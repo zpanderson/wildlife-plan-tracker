@@ -13,6 +13,7 @@ import '../domain/reminders/notification_requests.dart';
 import '../platform/notification_scheduler.dart';
 import '../widgets/schedule_widgets.dart' show entrySavedMessage;
 import 'app_routes.dart';
+import 'form_guards.dart';
 import 'screen_notice.dart';
 
 /// The phone's notifications (S03-5). Widget tests override it with a
@@ -192,17 +193,41 @@ final notificationsEnabledProvider = FutureProvider.autoDispose<bool?>((
 /// form it opened saves and closes to Home (a notification that started
 /// the app opens over Home), Home shows "Entry saved" (observation 60), as
 /// after "Log work". Completes when the pushed screen closes.
+///
+/// Before Home's route replaces the stack, the open forms with a change
+/// ([guards]) are asked first (D31, S04-19 AC5): "Keep editing" drops the
+/// tap, and nothing moves. Then every dialog and sheet on the root
+/// navigator closes (triage R3.2, AC6), so none is left over Home.
+///
+/// Before any other route is pushed, nothing asks, but while a form's Save
+/// runs ([FormGuards.refusesPush]) the tap is dropped and the form says
+/// "Saving…" (S04-47): the form closes by popping the top route when its
+/// save ends, which would otherwise close the pushed screen instead.
 Future<void> openNotificationRoute(
   GoRouter router,
   String route, {
   void Function()? onSavedOnHome,
+  FormGuards? guards,
 }) async {
   if (Uri.parse(route).path == AppRoutes.home) {
+    if (guards != null && !await guards.mayReplaceStack()) return;
+    closeRootPopups(router);
     router.go(route);
     return;
   }
+  if (guards != null && guards.refusesPush()) return;
   final result = await router.push<Object?>(route);
   if (result == true && _showsHome(router)) onSavedOnHome?.call();
+}
+
+/// Closes every dialog and modal sheet on [router]'s root navigator (its
+/// popup routes, from the top), as navigation that replaces the stack
+/// leaves the screen under them (D31, triage R3.2). Each closes with no
+/// answer, as a tap outside it would, so nothing it asked about is saved.
+void closeRootPopups(GoRouter router) {
+  router.routerDelegate.navigatorKey.currentState?.popUntil(
+    (route) => route is! PopupRoute,
+  );
 }
 
 /// Whether [router]'s top screen is Home.
@@ -257,6 +282,7 @@ class _NotificationTapsState extends ConsumerState<NotificationTaps> {
       openNotificationRoute(
         widget.router,
         route,
+        guards: ref.read(formGuardsProvider),
         onSavedOnHome: () {
           if (mounted) {
             ref.read(homeNoticeProvider.notifier).post(entrySavedMessage);

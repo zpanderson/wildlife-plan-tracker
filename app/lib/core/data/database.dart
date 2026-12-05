@@ -436,8 +436,9 @@ class AppDatabase extends _$AppDatabase {
           ],
         );
       }
-      for (final (i, number)
-          in _listItems(property['account_numbers']).indexed) {
+      for (final (i, number) in _listItems(
+        property['account_numbers'],
+      ).indexed) {
         final position = i + 1;
         await customStatement(
           'INSERT INTO appraisal_accounts (id, created_at, created_by, '

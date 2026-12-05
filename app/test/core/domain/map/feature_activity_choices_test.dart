@@ -66,11 +66,12 @@ void main() {
       expect(choices.outsidePlan, isNull);
       expect(choices.listed, [habitat, food, census]);
       expect(choices.offersShowAll, isTrue);
-      for (final a in [habitat, food, census]) {
-        expect(choices.isOutsidePlan(a), isFalse, reason: a.name);
-      }
-      for (final a in [erosion, predator, water, shelter]) {
-        expect(choices.isOutsidePlan(a), isTrue, reason: a.name);
+      // Changed on 2026-12-05 by S04-35 AC3: `isOutsidePlan` is gone, and
+      // these checks use what the app uses: the list marks the activity
+      // that is `outsidePlan`, and none is here. Was: the three planned
+      // aren't outside the plan, and the other four are.
+      for (final a in Activity.values) {
+        expect(a == choices.outsidePlan, isFalse, reason: a.name);
       }
     });
 
@@ -118,7 +119,9 @@ void main() {
         expect(choices.others, Activity.values);
         expect(choices.hasPlan, isFalse);
         expect(choices.outsidePlan, isNull);
-        expect(choices.isOutsidePlan(food), isFalse);
+        // Changed on 2026-12-05 by S04-35 AC3 (`outsidePlan`, not the gone
+        // `isOutsidePlan`).
+        expect(food == choices.outsidePlan, isFalse);
         expect(choices.offersShowAll, isFalse);
       }
     });
@@ -215,7 +218,9 @@ void main() {
       expect(choices.outsidePlan, food);
       expect(choices.listed, [habitat, food, census]);
       expect(choices.others, [erosion, predator, water, shelter]);
-      expect(choices.isOutsidePlan(food), isTrue);
+      // Changed on 2026-12-05 by S04-35 AC3 (`outsidePlan`, not the gone
+      // `isOutsidePlan`).
+      expect(food == choices.outsidePlan, isTrue);
       expect(choices.offersShowAll, isTrue);
       expect(
         outsidePlanActivityLabel(food),

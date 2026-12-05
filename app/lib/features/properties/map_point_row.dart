@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/data/database.dart';
+import '../../core/data/location_service_provider.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
-import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/inner_point.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/form_validation.dart';
@@ -112,22 +112,26 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
     final stored =
         widget.property.mapPoint != null ||
         widget.property.addressPoint != null;
-    final accuracy = _fixAccuracy;
-    final roughFix =
+    // "Accurate to about 650 ft" while the phone's rough fix shows, and
+    // none for an accuracy too large to show (S04-37 AC4).
+    final fixAccuracy = _fixAccuracy;
+    final roughFixLabel =
         !fromBoundary &&
-        point != null &&
-        point == _fixPoint &&
-        accuracy != null &&
-        accuracy > roughPositionMeters;
+            point != null &&
+            point == _fixPoint &&
+            fixAccuracy != null &&
+            fixAccuracy > roughPositionMeters
+        ? accuracyLabel(fixAccuracy)
+        : null;
     final value = switch (reading) {
       PropertyMapPoint(point: final point?) => formatCoordinates(point),
       PropertyMapPoint(reason: _?) => unreadableShapeLabel,
       _ => notPlacedLabel,
     };
+    // The texts come from `core/app/property_labels.dart`, as the
+    // overview's sheets say them (S04-16 AC1).
     final source = switch (reading.source) {
-      MapPointSource.boundary => fromBoundaryLabel,
-      MapPointSource.placed => placedOnMapLabel,
-      MapPointSource.address => fromAddressLabel,
+      final MapPointSource source => mapPointSourceLabel(source),
       null => null,
     };
     return Padding(
@@ -160,9 +164,9 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
               ],
             ),
           ),
-          if (roughFix)
+          if (roughFixLabel != null)
             FieldWarning(
-              accuracyLabel(accuracy),
+              roughFixLabel,
               key: const ValueKey('map-point-accuracy'),
             ),
           if (!fromBoundary)

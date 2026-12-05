@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/year_providers.dart';
-import '../../core/data/providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/map/feature_details.dart' show noActivityLabel;
 import '../../core/domain/map/geometry.dart';
@@ -13,10 +12,14 @@ import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/symbol_library.dart';
+import '../../core/domain/photos/photo_messages.dart'
+    show photoChangeFailedMessage;
 import '../../core/map/map_symbol_icon.dart';
+import '../../core/widgets/sheet_messenger.dart';
 import 'legend_card.dart';
+import 'map_data.dart' show saveMapFilter;
 
-/// The map filters' texts (S03-13 AC1, AC2, AC5).
+/// The map filters' texts (S03-13 AC1, AC2, AC5; S04-31 AC3).
 abstract final class MapFilterTexts {
   /// The AppBar action's tooltip, and the sheet's title.
   static const action = 'Filters';
@@ -42,6 +45,9 @@ abstract final class MapFilterTexts {
       '$name added. Your filters hide it.';
   static const show = 'Show';
 
+  /// A feature's sheet when the filters hide it, with [show] (S04-31 AC3).
+  static const hidesFeature = 'Your filters hide this feature.';
+
   static final _count = NumberFormat('#,##0', 'en_US');
 }
 
@@ -55,12 +61,14 @@ String _kindHeading(GeometryKind kind) => switch (kind) {
 /// Shows the "Filters" sheet for property [propertyId], starting from
 /// [filter] (S03-13 AC1), with the property's icon [choices] (S04-6 AC6).
 /// Each change is saved for the property on this phone at once, so the map
-/// behind the sheet follows it.
+/// behind the sheet follows it. A save refused once the sheet has closed
+/// says so through [onMessage], the Map tab's messenger (S04-35 AC15).
 Future<void> showMapFiltersSheet(
   BuildContext context, {
   required String propertyId,
   required MapFilter filter,
   required SymbolChoices choices,
+  ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -70,6 +78,7 @@ Future<void> showMapFiltersSheet(
     propertyId: propertyId,
     initial: filter,
     choices: choices,
+    onMessage: onMessage,
   ),
 );
 
@@ -81,6 +90,7 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
     required this.propertyId,
     required this.initial,
     required this.choices,
+    this.onMessage,
   });
 
   final String propertyId;
@@ -89,6 +99,10 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
   /// The property's icon choices, for the chips' pictures (S04-6 AC6).
   final SymbolChoices choices;
 
+  /// Where a failure shows once the sheet has closed: the Map tab's
+  /// messenger (S04-35 AC15), else the nearest messenger.
+  final ValueChanged<String>? onMessage;
+
   @override
   ConsumerState<MapFiltersSheet> createState() => _MapFiltersSheetState();
 }
@@ -96,22 +110,69 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
 class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
   late MapFilter _filter = widget.initial;
 
+  /// The sheet's own messenger, so a filter that can't be saved says so
+  /// over the sheet, where it can be read (S04-34 AC6, AC7).
+  final _sheetMessenger = GlobalKey<SheetMessengerState>();
+
+  /// The filter last known to be stored: the one the sheet opened with,
+  /// replaced by each save that succeeds (S04-35 AC15).
+  late MapFilter _stored = widget.initial;
+
+  /// How many taps have been made, so a save's end knows whether a tap
+  /// came since its own.
+  var _taps = 0;
+
+  /// Whether the last tap's save was refused, so the chips show [_stored].
+  var _lastRefused = false;
+
+  /// Where a failure shows once the sheet has closed: [onMessage], else
+  /// the nearest messenger. Read before an await, as a messenger is.
+  ValueChanged<String> _elsewhere() {
+    if (widget.onMessage case final show?) return show;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    return (message) =>
+        messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   /// Shows [filter] and saves it for the property (S03-7 AC7). Kept here
   /// too, so quick taps build on each other rather than on a stored value
   /// that hasn't come back yet.
+  ///
+  /// When it can't be saved, "The change couldn't be saved." shows over
+  /// the sheet, or in the Map tab once the sheet has closed, and the stored
+  /// filter and the map stay as they were (S04-34 AC6). Unless another tap
+  /// has come since (its own save decides then), the chips go back to the
+  /// filter last known to be stored, never to one that was never stored,
+  /// whichever of two refused saves ends first (S04-35 AC15).
   void _set(MapFilter filter) {
     if (filter == _filter) return;
+    final tap = ++_taps;
+    _lastRefused = false;
     setState(() => _filter = filter);
-    unawaited(
-      ref
-          .read(mapFilterStoreProvider)
-          .save(widget.propertyId, filter)
-          .catchError((Object _) {}),
-    );
+    final elsewhere = _elsewhere();
+    unawaited(() async {
+      if (await saveMapFilter(ref, widget.propertyId, filter)) {
+        _stored = filter;
+        // The last tap was refused: the chips follow what is stored.
+        if (_lastRefused && mounted) setState(() => _filter = _stored);
+        return;
+      }
+      if (tap == _taps) {
+        _lastRefused = true;
+        if (mounted) setState(() => _filter = _stored);
+      }
+      if (!(_sheetMessenger.currentState?.show(photoChangeFailedMessage) ??
+          false)) {
+        elsewhere(photoChangeFailedMessage);
+      }
+    }());
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SheetMessenger(key: _sheetMessenger, child: _content(context));
+
+  Widget _content(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final filter = _filter;

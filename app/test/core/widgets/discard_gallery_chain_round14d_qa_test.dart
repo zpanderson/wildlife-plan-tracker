@@ -96,7 +96,10 @@ void main() {
       origin: PhotoOrigin.camera,
     );
     expect(result.photos, hasLength(1));
-    photos.addPrepared(result.photos);
+    // Changed on 2026-12-05 by S04-35 AC3: `FormPhotoList.addPrepared` is
+    // gone (no caller in lib/); the photo is added as the app adds it.
+    photos.preparing(1, Future.value(result.photos));
+    await photos.idle;
   }
 
   Future<void> pickPhoto() async {
@@ -110,7 +113,10 @@ void main() {
       origin: PhotoOrigin.gallery,
     );
     expect(result.photos, hasLength(1));
-    photos.addPrepared(result.photos);
+    // Changed on 2026-12-05 by S04-35 AC3: `FormPhotoList.addPrepared` is
+    // gone (no caller in lib/); the photo is added as the app adds it.
+    photos.preparing(1, Future.value(result.photos));
+    await photos.idle;
   }
 
   Future<void> receiptPhoto(

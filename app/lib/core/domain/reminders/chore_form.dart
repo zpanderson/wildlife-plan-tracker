@@ -56,19 +56,16 @@ presetForFrequency(Frequency frequency) => switch (frequency.kind) {
 };
 
 /// Whether picking a practice may apply its preset ([presetForFrequency])
-/// to a chore whose editor shows [kind] under "Repeats" (S03-32 AC9): only
-/// while no day is chosen there, no weekday for Weekly ([weekdays] empty)
-/// and no day of the month for Monthly ([dayOfMonthChosen] false). Once a
-/// day is chosen, picking another practice changes only "For". A preset
-/// never changes the time.
+/// to a chore (S03-32 AC9, S04-29 AC4): only while no day is chosen under
+/// either kind of "Repeats", whichever one shows: no weekday for Weekly
+/// ([weekdays] empty) and no day of the month for Monthly
+/// ([dayOfMonthChosen] false). Once a day is chosen under either, picking
+/// another practice changes only "For", so a day chosen under the kind
+/// that isn't shown is never replaced. A preset never changes the time.
 bool presetApplies({
-  required ReminderRuleKind kind,
   required Iterable<int> weekdays,
   required bool dayOfMonthChosen,
-}) => switch (kind) {
-  ReminderRuleKind.weekly => weekdays.isEmpty,
-  ReminderRuleKind.monthly => !dayOfMonthChosen,
-};
+}) => weekdays.isEmpty && !dayOfMonthChosen;
 
 /// The row's and the editor's text for a chore whose practice isn't in the
 /// plan in effect today (S03-4 AC10, S03-32 AC1, O18).

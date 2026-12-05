@@ -8,6 +8,7 @@ import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/map/feature_badge.dart';
 import '../../core/map/map_providers.dart';
+import '../../core/widgets/system_bar.dart';
 import 'entry_providers.dart';
 
 /// The texts of an entry's "Location on map" (S03-10 AC8, AC9).
@@ -140,7 +141,7 @@ class _MapLocationPickerScreenState
       return const _Centered(LocationOnMapTexts.empty);
     }
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
       children: [
         ..._group('under', widget.activity.label, groups.under),
         ..._group('other', LocationOnMapTexts.otherFeatures, groups.other),

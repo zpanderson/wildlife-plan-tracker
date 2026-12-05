@@ -36,6 +36,11 @@ enum ReminderKind {
 
   /// The monthly plan notification (SCH-5).
   monthlyPlan,
+
+  /// The last notification, on the last day the scheduled reminders cover
+  /// (S04-20, O22): it asks the user to open the app, which schedules the
+  /// next days. One at most, under one fixed key (`schedule_ends.dart`).
+  scheduleEnds,
 }
 
 /// A notification to schedule (S03-2 AC16).
@@ -54,7 +59,10 @@ final class PlannedNotification {
   /// the notification id from it.
   final String key;
   final ReminderKind kind;
-  final String propertyId;
+
+  /// The property it is about, or null when it names none (the last
+  /// notification, [ReminderKind.scheduleEnds], S04-20 AC3).
+  final String? propertyId;
 
   /// When it fires, as a wall-clock value (see the library comment).
   final DateTime fireAt;

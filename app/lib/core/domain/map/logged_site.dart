@@ -1,7 +1,7 @@
 /// Whether an entry was logged on site (S03-6 AC15; LOG-14, Q75, O11).
 library;
 
-import 'feature_form.dart' show accuracyFeet;
+import 'feature_form.dart' show accuracyFeet, shownAccuracyMeters;
 import 'geo_point.dart';
 import 'geometry.dart';
 
@@ -13,6 +13,10 @@ enum LoggedSiteStatus {
 
   /// A position, but the property has no boundary.
   noBoundary,
+
+  /// A position, and the property has a stored boundary this version
+  /// can't read (D16; S04-29 AC2, Q131): no status can be worked out.
+  unreadableBoundary,
 
   /// Inside the boundary and accurate to [onSiteAccuracyMeters] or better.
   onSite,
@@ -30,13 +34,20 @@ const onSiteAccuracyMeters = 30.48;
 /// The status of a logged [position] with its [accuracyMeters] against
 /// [boundary], an area that may have several parts (S03-6 AC15). Inside
 /// means [containsPoint]: any part, not a hole, an edge counting as inside.
+/// With no [boundary], [boundaryUnreadable] tells a stored boundary this
+/// version can't read from none at all (S04-29 AC2, Q131).
 LoggedSiteStatus loggedSiteStatus(
   GeoPoint? position,
   double? accuracyMeters,
-  AreaGeometry? boundary,
-) {
+  AreaGeometry? boundary, {
+  bool boundaryUnreadable = false,
+}) {
   if (position == null) return LoggedSiteStatus.notRecorded;
-  if (boundary == null) return LoggedSiteStatus.noBoundary;
+  if (boundary == null) {
+    return boundaryUnreadable
+        ? LoggedSiteStatus.unreadableBoundary
+        : LoggedSiteStatus.noBoundary;
+  }
   if (!containsPoint(boundary, position)) return LoggedSiteStatus.outside;
   return accuracyMeters != null &&
           accuracyMeters >= 0 &&
@@ -122,7 +133,12 @@ const loggedOnSiteChip = 'Logged on site';
 /// - outside: "Logged outside the property boundary, at …";
 /// - no boundary: "Logged at …. Draw the property boundary on the map to
 ///   show whether entries were logged on site.";
+/// - a boundary this version can't read: "Logged at 30.75102, -98.67541"
+///   alone, with no accuracy and no status (S04-29 AC2, Q131);
 /// - not recorded (no [position]): "Where it was logged wasn't recorded".
+///
+/// An accuracy [shownAccuracyMeters] doesn't keep (a restored row's, say)
+/// is left out of the line, as none is (S04-37 AC2).
 String loggedSiteLine(
   LoggedSiteStatus status, {
   GeoPoint? position,
@@ -132,9 +148,12 @@ String loggedSiteLine(
     return loggedNotRecordedLine;
   }
   final at = formatCoordinates(position);
-  final accurate = accuracyMeters == null
+  // An accuracy too large to show is left out (S04-37 AC2); [status] was
+  // worked out from the stored value.
+  final shown = shownAccuracyMeters(accuracyMeters);
+  final accurate = shown == null
       ? ''
-      : ', accurate to about ${accuracyFeet(accuracyMeters)} ft';
+      : ', accurate to about ${accuracyFeet(shown)} ft';
   return switch (status) {
     LoggedSiteStatus.notRecorded => loggedNotRecordedLine,
     LoggedSiteStatus.onSite => 'Logged at $at$accurate',
@@ -144,6 +163,7 @@ String loggedSiteLine(
     LoggedSiteStatus.noBoundary =>
       'Logged at $at. Draw the property boundary on the map to show whether '
           'entries were logged on site.',
+    LoggedSiteStatus.unreadableBoundary => 'Logged at $at',
   };
 }
 

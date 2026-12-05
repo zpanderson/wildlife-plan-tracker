@@ -182,8 +182,7 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton(
-                  onPressed: () =>
-                      _setDate(suggestedEffectiveDate(startYear)),
+                  onPressed: () => _setDate(suggestedEffectiveDate(startYear)),
                   child: Text(
                     useSuggestedDateLabel(suggestedEffectiveDate(startYear)),
                   ),

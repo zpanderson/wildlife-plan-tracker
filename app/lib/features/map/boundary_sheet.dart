@@ -9,7 +9,9 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/geometry.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/sheet_messenger.dart';
 import 'map_data.dart';
 
 /// The property boundary's texts (S03-12).
@@ -145,26 +147,45 @@ enum BoundarySheetResult {
 
 /// The boundary's sheet (S03-12 AC6), when it is tapped or "Edit property
 /// boundary" is chosen. "Use as total acres" and "Delete boundary" are done
-/// from the sheet.
+/// from the sheet. Its messages show through [onMessage], the Map tab's
+/// messenger (S04-32 AC1).
 Future<BoundarySheetResult?> showBoundarySheet(
   BuildContext context, {
   required String propertyId,
+  ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<BoundarySheetResult>(
   context: context,
   showDragHandle: true,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (context) => BoundarySheet(propertyId: propertyId),
+  builder: (context) =>
+      BoundarySheet(propertyId: propertyId, onMessage: onMessage),
 );
+
+/// [onMessage], else a message in the nearest messenger of [context]. Read
+/// before an await, as a messenger is (S04-32 AC1).
+ValueChanged<String> _messages(
+  BuildContext context,
+  ValueChanged<String>? onMessage,
+) {
+  if (onMessage != null) return onMessage;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  return (message) => messenger?.showSnackBar(SnackBar(content: Text(message)));
+}
 
 /// The content of [showBoundarySheet]: "Measures 1,262.4 acres" (or "Can't
 /// be measured" with the reason as advice), "Total acres: 1,250", and "Edit
 /// shape" (one part with no holes, Q103), "Use as total acres" (when the
 /// acreage differs, AC3) and "Delete boundary".
 class BoundarySheet extends ConsumerStatefulWidget {
-  const BoundarySheet({super.key, required this.propertyId});
+  const BoundarySheet({super.key, required this.propertyId, this.onMessage});
 
   final String propertyId;
+
+  /// Shows the sheet's messages (a failed delete, total acres not changed)
+  /// in the Map tab's own messenger, so the map's overlays lift over them
+  /// (S04-32 AC1). Without it, they show in the nearest messenger.
+  final ValueChanged<String>? onMessage;
 
   @override
   ConsumerState<BoundarySheet> createState() => _BoundarySheetState();
@@ -172,6 +193,21 @@ class BoundarySheet extends ConsumerStatefulWidget {
 
 class _BoundarySheetState extends ConsumerState<BoundarySheet> {
   var _busy = false;
+
+  /// The sheet's own messenger, for a failure while the sheet stays open
+  /// (S04-34 AC7).
+  final _sheetMessenger = GlobalKey<SheetMessengerState>();
+
+  /// Where a failure from the sheet shows: over the sheet while it is
+  /// open, where it can be read (S04-34 AC7); else where the sheet's other
+  /// messages go. Read before an await, as a messenger is.
+  ValueChanged<String> _failures() {
+    final elsewhere = _messages(context, widget.onMessage);
+    return (message) {
+      if (_sheetMessenger.currentState?.show(message) ?? false) return;
+      elsewhere(message);
+    };
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -190,28 +226,37 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
       property: property,
       boundaryAcres: acres,
       ask: false,
+      onMessage: _failures(),
     );
   });
 
   Future<void> _delete() => _run(() async {
     final confirmed = await confirmDeleteBoundary(context);
     if (confirmed != true || !mounted) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      await ref
-          .read(propertyRepositoryProvider)
-          .clearBoundary(widget.propertyId);
-    } on Exception {
-      messenger?.showSnackBar(
-        const SnackBar(content: Text(BoundaryTexts.deleteFailed)),
-      );
+    final show = _failures();
+    // A refusal (an `ArgumentError`, or a `StateError` for a property
+    // that is gone) says so as a failed write does (S04-34 AC4).
+    final deleted = await writeSucceeded(
+      () =>
+          ref.read(propertyRepositoryProvider).clearBoundary(widget.propertyId),
+    );
+    if (!deleted) {
+      show(BoundaryTexts.deleteFailed);
       return;
     }
-    if (mounted) Navigator.of(context).pop(BoundarySheetResult.deleted);
+    // Only while the sheet's route is current (D04-17): once the Map tab
+    // has popped it (another property became current), it stays mounted
+    // for its exit animation, and a pop would pop the Map tab's page.
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop(BoundarySheetResult.deleted);
+    }
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SheetMessenger(key: _sheetMessenger, child: _content(context));
+
+  Widget _content(BuildContext context) {
     final property = ref.watch(propertyProvider(widget.propertyId));
     final boundary = ref.watch(mapBoundaryProvider(widget.propertyId));
     final theme = Theme.of(context);
@@ -348,12 +393,15 @@ Future<bool?> confirmDeleteBoundary(BuildContext context) => showDialog<bool>(
 ///   place.
 ///
 /// Total acres change only through "Use" (NFR-15: advice, never a block).
+/// A failed write says so through [onMessage], the Map tab's messenger
+/// (S04-32 AC1), else in the nearest messenger of [context].
 Future<void> useBoundaryAcres(
   BuildContext context,
   WidgetRef ref, {
   required Property property,
   required double? boundaryAcres,
   bool ask = true,
+  ValueChanged<String>? onMessage,
 }) async {
   final offer = boundaryAcresOffer(
     boundaryAcres: boundaryAcres,
@@ -412,19 +460,12 @@ Future<void> useBoundaryAcres(
         if (use != true) return;
       }
       if (!context.mounted) return;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      try {
-        await ref
+      final show = _messages(context, onMessage);
+      final used = await writeSucceeded(
+        () => ref
             .read(propertyRepositoryProvider)
-            .setTotalAcres(property.id, acres);
-      } on Exception {
-        messenger?.showSnackBar(
-          const SnackBar(content: Text(BoundaryTexts.useFailed)),
-        );
-      } on ArgumentError {
-        messenger?.showSnackBar(
-          const SnackBar(content: Text(BoundaryTexts.useFailed)),
-        );
-      }
+            .setTotalAcres(property.id, acres),
+      );
+      if (!used) show(BoundaryTexts.useFailed);
   }
 }

@@ -285,9 +285,7 @@ void main() {
       },
     );
 
-    testWidgets('S01-8 AC8: a canceled picker changes nothing', (
-      tester,
-    ) async {
+    testWidgets('S01-8 AC8: a canceled picker changes nothing', (tester) async {
       final (app, property) = await appWithProperty();
       await app.pump(tester);
       await tapText(tester, 'Import your plan');

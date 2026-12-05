@@ -46,12 +46,15 @@ abstract interface class NotificationScheduler {
   Future<bool?> requestPermission();
 }
 
-/// The channels' names and descriptions, shown in Android's settings.
-const _channels = {
+/// The channels' ids, names and descriptions, shown in Android's settings.
+/// The ids and names never change (D6); a description may (S04-35 AC7).
+const notificationChannels = {
   NotificationChannel.reminders: (
     id: 'reminders',
     name: 'Reminders',
-    description: 'Practice windows, the annual report and repeating chores',
+    description:
+        'Practice windows, the annual report, repeating chores and when '
+        'reminders stop',
   ),
   NotificationChannel.monthlyPlan: (
     id: 'monthly_plan',
@@ -119,6 +122,26 @@ class LocalNotificationScheduler implements NotificationScheduler {
         if (payload != null && payload.isNotEmpty) _taps.add(payload);
       },
     );
+    // The channels are created again at each start, so a phone that has
+    // them already shows their descriptions as this version words them
+    // (S04-35 AC7): Android updates an existing channel's name and
+    // description only, and keeps the user's settings for it. A channel
+    // that can't be created now is created with its first notification.
+    final android = _android;
+    if (android == null) return;
+    for (final channel in notificationChannels.values) {
+      try {
+        await android.createNotificationChannel(
+          AndroidNotificationChannel(
+            channel.id,
+            channel.name,
+            description: channel.description,
+          ),
+        );
+      } on PlatformException {
+        // Not this time.
+      }
+    }
   }
 
   @override
@@ -144,7 +167,7 @@ class LocalNotificationScheduler implements NotificationScheduler {
   @override
   Future<void> schedule(NotificationRequest request) async {
     await _init();
-    final channel = _channels[request.channel]!;
+    final channel = notificationChannels[request.channel]!;
     await _plugin.zonedSchedule(
       id: request.id,
       title: request.title,

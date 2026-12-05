@@ -9,8 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 
 import '../../core/app/current_property.dart';
+import '../../core/app/form_guards.dart';
+import '../../core/app/map_overview.dart';
 import '../../core/app/property_labels.dart' show placeOnMapLabel;
 import '../../core/data/database.dart';
+import '../../core/data/location_service_provider.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/drawing.dart';
@@ -20,14 +23,17 @@ import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/symbol_library.dart';
+import '../../core/domain/photos/photo_messages.dart'
+    show photoChangeFailedMessage;
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/base_layer.dart';
-import '../../core/map/map_credit.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_scene.dart';
 import '../../core/map/map_surface.dart';
 import '../../core/platform/address_lookup.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/add_property_prompt.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/property_title.dart';
 import 'add_sheet.dart';
 import 'boundary_sheet.dart';
@@ -39,7 +45,13 @@ import 'feature_sheet.dart';
 import 'filters_sheet.dart';
 import 'legend_card.dart';
 import 'map_data.dart';
+import 'map_buttons.dart';
+import 'map_overlays.dart';
 import 'move_point.dart';
+import 'network_watch.dart';
+import 'offline_banner.dart';
+import 'overview_map.dart';
+import 'property_marker_sheet.dart';
 
 /// The banner shown offline, or when tiles fail to load (S03-8 AC8, as
 /// S03-28 AC4 words it now that imagery can be saved).
@@ -84,12 +96,13 @@ const locationTimeoutMessage =
     'map.';
 
 /// The Map tab (S03-8): the current property on the satellite base layer,
-/// with its boundary and features.
+/// with its boundary and features, or, after "All properties", the
+/// overview of every property (S04-14, D28).
 ///
 /// With [focusFeatureId] (`/map?propertyId=…&featureId=…`, S03-10 AC9), it
 /// centers on that feature of property [focusPropertyId] and opens its
 /// sheet; a shape this version can't read opens the sheet without moving
-/// the camera.
+/// the camera. Such a route ends the overview (S04-14 AC5).
 class MapScreen extends ConsumerWidget {
   const MapScreen({super.key, this.focusPropertyId, this.focusFeatureId});
 
@@ -99,10 +112,24 @@ class MapScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(currentPropertyProvider);
+    final overview = ref.watch(mapOverviewProvider);
     if (current.hasValue) {
       final property = current.value;
       if (property != null) {
         final focus = focusFeatureId;
+        if (overview) {
+          // The overview is its own widget, so no tool of the property's
+          // map can run in it, and leaving it builds a fresh property map
+          // that starts where mapStart says (overview design 4.1).
+          if (focus == null) return const OverviewMap();
+          // A route that names a feature ends the overview here, since
+          // OpensForProperty selects only when it first opens (R6.4). A
+          // provider can't change while the tree builds; the property's
+          // map shows from this frame on.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) ref.read(mapOverviewProvider.notifier).end();
+          });
+        }
         return _PropertyMap(
           property: property,
           // Once the route's property is current (F10).
@@ -140,7 +167,8 @@ class _PropertyMap extends ConsumerStatefulWidget {
   ConsumerState<_PropertyMap> createState() => _PropertyMapState();
 }
 
-class _PropertyMapState extends ConsumerState<_PropertyMap> {
+class _PropertyMapState extends ConsumerState<_PropertyMap>
+    with MapNetworkWatch<_PropertyMap> {
   final _controller = MapSurfaceController();
 
   /// The property the camera last fitted, so it fits again only when the
@@ -152,24 +180,14 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// removed (S04-4 AC6).
   GeoPoint? _seenPropertyPoint;
 
-  /// The network check said the tile server can't be reached.
-  var _offline = false;
-
   /// The phone's address lookup said it is available, so the empty card
   /// may speak of suggestions (S04-3 AC10).
   var _lookupAvailable = false;
 
-  /// The surface said tiles failed to load.
-  var _tilesFailing = false;
-
-  /// A tile has loaded from the network since the tab opened, so a late
-  /// "offline" from the network check is out of date (S03-32 AC10).
-  var _tileLoaded = false;
-
   /// The height of the snack bar showing, as the Scaffold lays it out, so
   /// the overlays sit above it (S03-32 AC6).
   final _snackBarHeight = ValueNotifier<double>(0);
-  late final _snackBarProbe = _SnackBarProbe((height) {
+  late final _snackBarProbe = MapSnackBarProbe((height) {
     if (mounted) _snackBarHeight.value = height;
   });
 
@@ -219,6 +237,22 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   var _handleHeld = false;
   var _savingShape = false;
 
+  /// "Discard changes to this shape?" while it shows, shared by Cancel,
+  /// Back and a tapped reminder that come while it shows, so the user sees
+  /// one dialog (S04-33 AC3, AC4; as S04-19's guard, D04-12).
+  Future<bool>? _askingShape;
+
+  /// The registry of forms with a change (S04-19 AC4), which the shape
+  /// edit joins while its points differ from those when it began (S04-33
+  /// AC4). Read once: `ref` can't be read in [dispose].
+  late final FormGuards _guards;
+
+  /// The edit as the registry knows it.
+  late final FormGuard _shapeGuard = FormGuard(
+    ask: _askShapeToBeReplaced,
+    discard: _discardShapeToBeReplaced,
+  );
+
   /// The boundary was deleted: the camera fits the features once the map
   /// has caught up (S03-12 AC7).
   var _refitWithoutBoundary = false;
@@ -238,8 +272,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   @override
   void initState() {
     super.initState();
+    _guards = ref.read(formGuardsProvider);
     _focus = widget.focusFeatureId;
-    unawaited(_checkNetwork());
+    unawaited(checkNetwork());
     unawaited(_checkAddressLookup());
   }
 
@@ -276,6 +311,28 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         Navigator.of(context).popUntil((route) => route.settings is Page);
       });
     }
+  }
+
+  /// Whether this property's map is what the user sees (S04-30): the Map
+  /// tab is the shell's current branch, this map is built (not the
+  /// overview, nor another property's), and no route is pushed over it,
+  /// in the tab's navigator (a sheet) or over the shell (a screen or a
+  /// dialog). A position found while it isn't showing is dropped, as if
+  /// the user had canceled (S04-30 AC1).
+  bool get _showing {
+    if (!mounted) return false;
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    final shell = StatefulNavigationShell.maybeOf(context);
+    if (shell == null) return true;
+    final branches = shell.route.branches;
+    final index = shell.currentIndex;
+    if (index < 0 || index >= branches.length) return false;
+    final navigator = Navigator.maybeOf(context);
+    if (navigator == null ||
+        !identical(branches[index].navigatorKey.currentState, navigator)) {
+      return false;
+    }
+    return ModalRoute.of(shell.context)?.isCurrent ?? true;
   }
 
   /// Whether the Map tab's title may open "Switch property": not while a
@@ -324,6 +381,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       context,
       propertyId: widget.property.id,
       featureId: featureId,
+      // The sheet's messages show in the Map tab, over "Add" (S04-32 AC1).
+      onMessage: _showMessage,
     );
     if (!mounted) return;
     setState(() => _selected = null);
@@ -398,7 +457,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       if (mounted) setState(() => _findingPosition = false);
     }
     final drawing = _drawing;
-    if (!mounted || drawing == null) return;
+    // The map isn't showing as the fix comes: no point and no message, as
+    // if the user had canceled (S04-30 AC1).
+    if (!_showing || drawing == null) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -494,27 +555,43 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     }
     if (!mounted || save != true || !identical(_drawing, drawing)) return;
     final repository = ref.read(propertyRepositoryProvider);
-    if (!await _written(repository.setBoundary(widget.property.id, area))) {
+    // The property whose boundary this is, kept from before the write: by
+    // the time it lands, another property may be current (D04-13).
+    final propertyId = widget.property.id;
+    if (!await _written(repository.setBoundary(propertyId, area))) {
       _showMessage(BoundaryTexts.saveFailed);
       return;
     }
-    if (!mounted) return;
+    // Another property became current meanwhile: its map isn't fitted to
+    // this boundary, and nothing is offered to it (D04-13).
+    if (!_isCurrent(propertyId)) return;
     setState(_endDrawing);
     _controller.move(FitToBounds(boundsOf(area)));
-    await _offerBoundaryAcres(areaAcres(area));
+    await _offerBoundaryAcres(propertyId, areaAcres(area));
   }
 
-  /// S03-12 AC3's offer, with the property as stored now.
-  Future<void> _offerBoundaryAcres(double? acres) async {
+  /// Whether this map is still [propertyId]'s: another property becomes
+  /// current by any route while a write is in flight, and this state then
+  /// shows that one (`didUpdateWidget`).
+  bool _isCurrent(String propertyId) =>
+      mounted && widget.property.id == propertyId;
+
+  /// S03-12 AC3's offer for [propertyId], whose boundary was just saved,
+  /// with the property as stored now. Offered only while that property is
+  /// still current, so the offer never names or writes to another one
+  /// (D04-13).
+  Future<void> _offerBoundaryAcres(String propertyId, double? acres) async {
+    if (!_isCurrent(propertyId)) return;
     final property = await ref
         .read(propertyRepositoryProvider)
-        .getById(widget.property.id);
-    if (!mounted || property == null) return;
+        .getById(propertyId);
+    if (!mounted || !_isCurrent(propertyId) || property == null) return;
     await useBoundaryAcres(
       context,
       ref,
       property: property,
       boundaryAcres: acres,
+      onMessage: _showMessage,
     );
   }
 
@@ -526,17 +603,23 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     if (_moving != null || _placingAtCenter || _formOpen || _toolRunning) {
       return;
     }
+    // The property whose boundary the sheet shows, kept from before the
+    // sheet and the read: by the time either ends, another property may be
+    // current, and its map never opens an edit of this one's boundary
+    // (D04-14).
+    final propertyId = widget.property.id;
     final result = await showBoundarySheet(
       context,
-      propertyId: widget.property.id,
+      propertyId: propertyId,
+      onMessage: _showMessage,
     );
     if (!mounted || result == null) return;
     switch (result) {
       case BoundarySheetResult.editShape:
         final reading = await ref
             .read(propertyRepositoryProvider)
-            .getBoundary(widget.property.id);
-        if (!mounted) return;
+            .getBoundary(propertyId);
+        if (!_isCurrent(propertyId)) return;
         _startEdit(boundaryId, reading.area);
       case BoundarySheetResult.deleted:
         setState(() => _refitWithoutBoundary = true);
@@ -583,8 +666,15 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     });
   }
 
+  /// The handle is let go: an area's full S03-6 AC4 check runs once, so a
+  /// crossing anywhere keeps its message until it is fixed (S04-33 AC1).
   void _onVertexDragEnd(String id, int index) {
-    if (id == _editId) _handleHeld = false;
+    if (id != _editId) return;
+    final held = _handleHeld;
+    _handleHeld = false;
+    final edit = _edit;
+    if (edit == null || !held) return;
+    setState(() => _edit = edit.dragEnded());
   }
 
   void _undoMove() {
@@ -592,8 +682,64 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     if (edit != null) setState(() => _edit = edit.undo());
   }
 
-  /// "Cancel", or system back: the shape stays as it was saved.
-  void _cancelEdit() => setState(_endEdit);
+  /// Whether the edit holds moves that "Cancel" would drop: its points
+  /// differ from those when it began, and Save isn't writing them (S04-33
+  /// AC3). Moves that put every point back are no change.
+  bool get _shapeChanged => (_edit?.changed ?? false) && !_savingShape;
+
+  /// "Discard changes to this shape?" with "Keep editing" and "Discard";
+  /// true for "Discard" (S04-33 AC3). Cancel, Back and a tapped reminder
+  /// that come while it shows share it.
+  Future<bool> _askDiscardShape() => _askingShape ??= () async {
+    try {
+      return await askDiscardChanges(
+        context,
+        title: DrawingTexts.discardShapeTitle,
+      );
+    } finally {
+      _askingShape = null;
+    }
+  }();
+
+  /// "Cancel", or system back: the shape stays as it was saved. With the
+  /// shape changed, "Discard changes to this shape?" first: "Discard" puts
+  /// the shape back, and "Keep editing" stays in the edit with the moves
+  /// (S04-33 AC3).
+  Future<void> _cancelEdit() async {
+    final edit = _edit;
+    if (edit == null) return;
+    if (_shapeChanged && !await _askDiscardShape()) return;
+    // The same edit, still running: not ended meanwhile by a reminder's
+    // "Discard", another property or Save.
+    if (!mounted || !identical(_edit?.original, edit.original)) return;
+    setState(_endEdit);
+  }
+
+  /// Registers the edit with the form registry while it is changed, and
+  /// removes it once it isn't, or has ended (S04-33 AC4). Run on each
+  /// build, as `DiscardGuard` checks its form.
+  void _checkShapeGuard() {
+    if (_shapeChanged) {
+      _guards.register(this, _shapeGuard);
+    } else {
+      _guards.unregister(this);
+    }
+  }
+
+  /// The registry's question (S04-33 AC4, as S04-19 AC5): may a tapped
+  /// reminder's Home route replace the screen? Asks only while the shape is
+  /// changed.
+  Future<bool> _askShapeToBeReplaced() async {
+    if (!mounted || !_shapeChanged) return true;
+    return _askDiscardShape();
+  }
+
+  /// Every form said "Discard": the edit ends and the shape is back as it
+  /// was saved, before the route opens. Nothing is written.
+  Future<void> _discardShapeToBeReplaced() async {
+    _guards.unregister(this);
+    if (mounted && _edit != null) setState(_endEdit);
+  }
 
   /// "Save": the full check, then one write, so the shape's history gets
   /// one change (S03-7 AC17). The boundary's acreage is then offered when
@@ -613,19 +759,25 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       return;
     }
     setState(() => _savingShape = true);
+    // The property whose shape this is, kept from before the write: by the
+    // time it lands, another property may be current (D04-13).
+    final propertyId = widget.property.id;
     final Future<Object> write = id == boundaryId
         ? ref
               .read(propertyRepositoryProvider)
-              .setBoundary(widget.property.id, geometry as AreaGeometry)
+              .setBoundary(propertyId, geometry as AreaGeometry)
         : ref
               .read(mapFeatureRepositoryProvider)
               .setGeometry(id, toGeoJson(geometry));
     if (!await _written(write)) {
-      if (mounted) setState(() => _savingShape = false);
+      // Another property's tools are untouched; the edit already ended.
+      if (_isCurrent(propertyId)) setState(() => _savingShape = false);
       _showMessage(DrawingTexts.saveFailed);
       return;
     }
-    if (!mounted) return;
+    // Another property became current meanwhile: the edit ended with it,
+    // and nothing is offered to the property now shown (D04-13).
+    if (!_isCurrent(propertyId)) return;
     setState(_endEdit);
     if (id == boundaryId) {
       final before = areaAcres(edit.original as AreaGeometry);
@@ -634,25 +786,16 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
           before == null ||
           after == null ||
           roundAcres(before) != roundAcres(after);
-      if (changed) await _offerBoundaryAcres(after);
+      if (changed) await _offerBoundaryAcres(propertyId, after);
     }
   }
 
   /// Whether [write] succeeded. A refusal from the write path (an
   /// `ArgumentError` for a rule, a `StateError` for a row that's gone) or a
-  /// failed write gives false; the screen says so and the tool goes on.
-  static Future<bool> _written(Future<Object> write) async {
-    try {
-      await write;
-      return true;
-    } on Exception {
-      return false;
-    } on ArgumentError {
-      return false;
-    } on StateError {
-      return false;
-    }
-  }
+  /// failed write gives false ([writeSucceeded], S04-35 AC16); the screen
+  /// says so and the tool goes on. Any other error surfaces.
+  static Future<bool> _written(Future<Object> write) =>
+      writeSucceeded(() => write);
 
   /// System back while a tool runs does what its "Cancel" does (S03-11
   /// AC4), and so it does while the crosshair of "Point at the center of
@@ -663,7 +806,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     } else if (_drawing != null) {
       unawaited(_cancelDrawing());
     } else if (_edit != null) {
-      _cancelEdit();
+      unawaited(_cancelEdit());
     }
   }
 
@@ -718,7 +861,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     } finally {
       if (mounted) setState(() => _findingPosition = false);
     }
-    if (!mounted || _moving == null) return;
+    // The map isn't showing as the fix comes: no dialog and no message, as
+    // if the user had canceled (S04-30 AC1).
+    if (!_showing || _moving == null) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -759,11 +904,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       setState(() => _movedTo = null);
       return;
     }
-    try {
-      await ref
-          .read(mapFeatureRepositoryProvider)
-          .setGeometry(feature.id, toGeoJson(PointGeometry(to)));
-    } on Exception {
+    // A refusal (an `ArgumentError` or a `StateError`, S04-34 AC2) says so
+    // as a failed write does, and moving goes on.
+    final write = ref
+        .read(mapFeatureRepositoryProvider)
+        .setGeometry(feature.id, toGeoJson(PointGeometry(to)));
+    if (!await _written(write)) {
       _showMessage(MoveTexts.saveFailed);
       return;
     }
@@ -775,42 +921,32 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     _movedTo = null;
   });
 
+  /// The property marker tapped (S04-18 AC1): its sheet, with where its
+  /// point came from and "Place on map", which opens that route once the
+  /// sheet has closed. Only while no tool runs (AC2): then the surface has
+  /// no `onPropertyTap`, and a tap on the marker reaches the tool.
+  Future<void> _openPropertySheet(String propertyId) async {
+    if (_moving != null || _placingAtCenter || _formOpen || _toolRunning) {
+      return;
+    }
+    final placeOnMap = await showPropertyMarkerSheet(
+      context,
+      propertyId: propertyId,
+    );
+    // Another property became current while the sheet was open: it closed
+    // with no answer (S04-5 AC4).
+    if (!mounted || placeOnMap != true || propertyId != widget.property.id) {
+      return;
+    }
+    await context.push(AppRoutes.placeOnMap(propertyId));
+  }
+
   @override
   void dispose() {
+    _guards.unregister(this);
     _controller.dispose();
     _snackBarHeight.dispose();
     super.dispose();
-  }
-
-  /// Asks the network check once whether the tile server answers (S02-4).
-  Future<void> _checkNetwork() async {
-    try {
-      final layers = await ref.read(baseLayersProvider.future);
-      final online = await ref
-          .read(networkCheckProvider)
-          .isOnline(layers.defaultLayer.origin);
-      // An answer that comes after a tile has loaded from the network is
-      // out of date: the tiles got through (S03-32 AC10).
-      if (!mounted || online || _tileLoaded) return;
-      setState(() => _offline = true);
-    } on Object {
-      // No banner from the check; the tiles still report failures.
-    }
-  }
-
-  void _onTilesFailed() {
-    if (mounted) setState(() => _tilesFailing = true);
-  }
-
-  /// The first tile from the network since the tab opened, or the first
-  /// after failures (S03-8 AC8).
-  void _onTilesRecovered() {
-    if (!mounted) return;
-    setState(() {
-      _tileLoaded = true;
-      _tilesFailing = false;
-      _offline = false;
-    });
   }
 
   /// Moves the camera to where [view] starts once per property (S03-8 AC6,
@@ -925,8 +1061,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       if (mounted) setState(() => _findingPosition = false);
     }
     // Another property became current while the phone looked: the point
-    // was for the last one, so no form opens (S04-5 AC4).
-    if (!mounted || widget.property.id != propertyId) return;
+    // was for the last one, so no form opens (S04-5 AC4). Nor does one
+    // when the map isn't showing as the fix comes (another tab, a pushed
+    // screen, a sheet or dialog over it): no form and no message, as if
+    // the user had canceled (S04-30 AC1).
+    if (!_showing || widget.property.id != propertyId) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -1011,7 +1150,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// "Feeder 4 added" (S03-9 AC6); when the filters hide the new feature,
   /// "Feeder 4 added. Your filters hide it." with "Show", which shows its
-  /// activity and type again (S03-13 AC5).
+  /// activity and type again and sets any year (S03-13 AC5, S04-31 AC1).
   void _announceAdded(NewFeatureSaved saved) {
     final id = widget.property.id;
     final filter = ref.read(mapFilterProvider(id)).value ?? MapFilter.none();
@@ -1025,24 +1164,28 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       MapFilterTexts.addedButHidden(saved.name),
       action: SnackBarAction(
         label: MapFilterTexts.show,
-        onPressed: () => _saveFilter(
-          id,
-          (ref.read(mapFilterProvider(id)).value ?? filter)
-              .showingActivityAndTypeOf(feature),
-        ),
+        onPressed: () => unawaited(_showHidden(id, feature)),
       ),
     );
   }
 
+  /// The snack bar's "Show" (S03-13 AC5): a filter that can't be saved
+  /// says so, and the map stays as it was (S04-34 AC6).
+  Future<void> _showHidden(String propertyId, MapFeatureInfo feature) async {
+    if (!await showHiddenFeature(ref, propertyId, feature)) {
+      _showMessage(photoChangeFailedMessage);
+    }
+  }
+
   /// Saves [filter] for property [propertyId] on this phone (S03-7 AC7);
-  /// the map follows it.
+  /// the map follows it. One that can't be saved says so, and the map
+  /// stays as it was (S04-34 AC6).
   void _saveFilter(String propertyId, MapFilter filter) {
-    unawaited(
-      ref
-          .read(mapFilterStoreProvider)
-          .save(propertyId, filter)
-          .catchError((Object _) {}),
-    );
+    unawaited(() async {
+      if (!await saveMapFilter(ref, propertyId, filter)) {
+        _showMessage(photoChangeFailedMessage);
+      }
+    }());
   }
 
   /// "Filters" (S03-13 AC1), drawn with the property's icon [choices]
@@ -1054,10 +1197,20 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       propertyId: id,
       filter: ref.read(mapFilterProvider(id)).value ?? MapFilter.none(),
       choices: choices,
+      // A save refused once the sheet has closed says so here, as the
+      // feature and boundary sheets' failures do (S04-35 AC15).
+      onMessage: _showMessage,
     );
   }
 
+  /// Shows [message] in the Map tab's own messenger, replacing the one
+  /// showing, so the overlays and a tool's bar lift over it (S03-32 AC6,
+  /// S04-32). The feature and boundary sheets show theirs here too: while
+  /// a sheet is open, its message waits under it, and its time starts when
+  /// the sheet closes and the map is current again (S04-32 AC1).
   void _showMessage(String message, {SnackBarAction? action}) {
+    // The map has gone while a sheet was open (no property is left).
+    if (!mounted) return;
     (_messengerKey.currentState ?? ScaffoldMessenger.of(context))
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message), action: action));
@@ -1065,6 +1218,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   @override
   Widget build(BuildContext context) {
+    _checkShapeGuard();
     final property = widget.property;
     final layers = ref.watch(baseLayersProvider);
     final view = ref.watch(
@@ -1111,7 +1265,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         onClearFilters: () => _saveFilter(property.id, MapFilter.none()),
         controller: _controller,
         myLocation: _myLocation,
-        offline: _offline || _tilesFailing,
+        offline: mapOffline,
         lookupAvailable: _lookupAvailable,
         snackBarHeight: _snackBarHeight,
         locating: _locating,
@@ -1121,8 +1275,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         showCrosshair: _placingAtCenter || drawing != null,
         doubleTapZoom: !_toolRunning,
         onGoToMyLocation: _goToMyLocation,
-        onTilesFailed: _onTilesFailed,
-        onTilesRecovered: _onTilesRecovered,
+        onTilesFailed: onTilesFailed,
+        onTilesRecovered: onTilesRecovered,
         onTap: drawing == null ? null : _onTap,
         onLongPress: _onLongPress,
         onAddPoint: _openAddSheet,
@@ -1136,10 +1290,17 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         // can't report a tap on it (S03-13 AC5).
         onFeatureTap: _toolRunning ? null : _openFeature,
         onBoundaryTap: idle ? _openBoundary : null,
+        // The marker's sheet, only while no tool runs (S04-18 AC1, AC2).
+        // With it the real surface makes the marker a button of its own
+        // (S04-13 AC2, S04-18 AC3).
+        onPropertyTap: idle ? _openPropertySheet : null,
         onMarkerDrag: _onMarkerDrag,
         onMarkerDragEnd: _onMarkerDragEnd,
         onVertexDrag: edit == null ? null : _onVertexDrag,
         onVertexDragEnd: edit == null ? null : _onVertexDragEnd,
+        // The drawing and shape-editing bars lift over a message (S04-32
+        // AC2); the crosshair's and "Move"'s keep their place (S03-32 AC6).
+        liftToolBar: drawing != null || edit != null,
         toolBar: switch ((drawing, edit, moving)) {
           (final drawing?, _, _) => DrawingBar(
             drawing: drawing,
@@ -1186,6 +1347,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
             title: PropertyTitle(
               name: property.name,
               enabled: _canSwitchProperty,
+              // "All properties" (S04-14 AC2).
+              offerAllProperties: true,
             ),
             actions: [
               if (view.hasValue && layers.hasValue) ...[
@@ -1213,30 +1376,6 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         ),
       ),
     );
-  }
-}
-
-/// Where the Scaffold puts its floating action button, used only to hear
-/// the height of the snack bar it lays out, as it does to lift a floating
-/// action button over it (S03-32 AC6). The screen's button is an empty
-/// box; the map's own buttons are overlays, which `_MapOverlays` lifts.
-///
-/// The height is reported after the frame, since the Scaffold works it out
-/// during layout, and changes while the snack bar slides in and out.
-class _SnackBarProbe extends FloatingActionButtonLocation {
-  _SnackBarProbe(this.onHeight);
-
-  final ValueChanged<double> onHeight;
-  double _reported = 0;
-
-  @override
-  Offset getOffset(ScaffoldPrelayoutGeometry scaffoldGeometry) {
-    final height = scaffoldGeometry.snackBarSize.height;
-    if (height != _reported) {
-      _reported = height;
-      WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(_reported));
-    }
-    return Offset(0, scaffoldGeometry.contentBottom);
   }
 }
 
@@ -1272,11 +1411,13 @@ class _MapBody extends StatelessWidget {
     this.onPlaceOnMap,
     this.onFeatureTap,
     this.onBoundaryTap,
+    this.onPropertyTap,
     this.onMarkerDrag,
     this.onMarkerDragEnd,
     this.onVertexDrag,
     this.onVertexDragEnd,
     this.toolBar,
+    this.liftToolBar = false,
   });
 
   final BaseLayer layer;
@@ -1341,6 +1482,9 @@ class _MapBody extends StatelessWidget {
 
   /// The boundary's outline was tapped (S03-12 AC6).
   final VoidCallback? onBoundaryTap;
+
+  /// The property marker was tapped (S04-18 AC1); null while a tool runs.
+  final ValueChanged<String>? onPropertyTap;
   final void Function(String featureId, GeoPoint point)? onMarkerDrag;
   final ValueChanged<String>? onMarkerDragEnd;
 
@@ -1352,6 +1496,14 @@ class _MapBody extends StatelessWidget {
   /// shows: "Move"'s (S03-10 AC5), the drawing bar (S03-11 AC1) or the
   /// shape-editing bar (S03-11 AC6).
   final Widget? toolBar;
+
+  /// Whether [toolBar] lifts over a snack bar, as the overlays do (S04-32
+  /// AC2): the drawing and shape-editing bars. The snack bar's height then
+  /// comes out of the map, not the bar, so "Cancel" and "Finish" (or
+  /// "Save") sit above the message and can be tapped while it shows. The
+  /// crosshair bar of "Point at the center of the map" and "Move"'s bar
+  /// keep their place under a message (S03-32 AC6's checks).
+  final bool liftToolBar;
 
   /// The map's height that a tool's bar leaves at least, when the body has
   /// room for it: the credit at its largest, the margins and the three map
@@ -1400,6 +1552,7 @@ class _MapBody extends StatelessWidget {
                     onLongPress: onLongPress,
                     onFeatureTap: onFeatureTap,
                     onBoundaryTap: onBoundaryTap,
+                    onPropertyTap: onPropertyTap,
                     onMarkerDrag: onMarkerDrag,
                     onMarkerDragEnd: onMarkerDragEnd,
                     onVertexDrag: onVertexDrag,
@@ -1417,7 +1570,7 @@ class _MapBody extends StatelessWidget {
                   ),
                 Positioned.fill(
                   key: const ValueKey('map-overlays'),
-                  child: _MapOverlays(
+                  child: MapOverlays(
                     attribution: layer.attribution,
                     snackBarHeight: snackBarHeight,
                     bodyHeight: constraints.maxHeight,
@@ -1431,7 +1584,7 @@ class _MapBody extends StatelessWidget {
                           onClear: onClearFilters,
                         ),
                       if (findingPosition) const _FindingPosition(),
-                      if (offline) const _OfflineBanner(),
+                      if (offline) const OfflineBanner(text: offlineBannerText),
                     ],
                     // The legend, while open, takes the card's place. Both
                     // step aside while a tool runs; the card does too while
@@ -1454,11 +1607,21 @@ class _MapBody extends StatelessWidget {
                             onPlaceOnMap: busy ? null : onPlaceOnMap,
                           )
                         : null,
-                    buttons: _MapButtons(
+                    buttons: MapButtons(
                       controller: controller,
-                      locating: locating,
-                      enabled: !busy,
-                      onGoToMyLocation: onGoToMyLocation,
+                      last: IconButton.filled(
+                        style: mapButtonStyle(),
+                        tooltip: 'Go to my location',
+                        onPressed: busy ? null : onGoToMyLocation,
+                        icon: locating
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.my_location),
+                      ),
                     ),
                     action: showAdd
                         ? FloatingActionButton.extended(
@@ -1479,286 +1642,38 @@ class _MapBody extends StatelessWidget {
           // crosshair stays at the map's center (D03-111). Every bar scrolls
           // its own text, so it is capped at [maxBarHeight] and the map
           // keeps room for its buttons beside the crosshair (D03-140).
+          // A bar that lifts sits above the snack bar showing, and is capped
+          // in the body less the snack bar, so the map keeps that room too
+          // (S04-32 AC2).
           if (bar != null)
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: maxBarHeight(constraints.maxHeight),
-              ),
-              child: bar,
+            ValueListenableBuilder<double>(
+              valueListenable: snackBarHeight,
+              builder: (context, snackBar, _) {
+                final lift = liftToolBar
+                    ? math.min(snackBar, constraints.maxHeight)
+                    : 0.0;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: maxBarHeight(constraints.maxHeight - lift),
+                      ),
+                      child: bar,
+                    ),
+                    SizedBox(
+                      key: const ValueKey('tool-bar-lift'),
+                      height: lift,
+                    ),
+                  ],
+                );
+              },
             ),
         ],
       ),
     );
   }
-}
-
-/// The space between the map's edges, the credit and the overlays.
-const _overlayMargin = 8.0;
-
-/// The least height the status cards keep above the empty map card: the
-/// banner's icon and first lines, the rest a scroll away (D03-111).
-const _minStatusHeight = 120.0;
-
-/// The least height a bottom card that yields to the status cards (the
-/// legend) keeps: its "Close legend" and a row above it (S03-13). The empty
-/// map card keeps it too when a snack bar leaves little room (S03-32 AC6):
-/// its "Add a point" and a little above it.
-const _minYieldingCardHeight = 96.0;
-
-/// Everything drawn over the map, laid out so nothing covers the credit or
-/// another overlay at any text size (D03-111). Over the map, above the
-/// credit (measured by [MapCredit.heightFor], plus 8 dp):
-///
-/// - [statusCards], top left: messages about the map's state ("Finding
-///   your position…", the offline banner), in one column that scrolls when
-///   larger text makes it too tall. New status messages go here.
-/// - [bottomCard], bottom left: the card that invites the first step ("Put
-///   your property on the map"). It keeps its full height first, and the
-///   status cards keep at least [_minStatusHeight]; past that it scrolls,
-///   anchored at its bottom so its last button ("Add a point") stays in
-///   view, and "Draw boundary" above it is at most a scroll away. With
-///   [bottomCardYields] (the legend, S03-13 AC6, which the user opened and
-///   can close), it is the other way round: the status cards keep their
-///   full height first and the card at least [_minYieldingCardHeight],
-///   still anchored at its bottom, so "Close legend" stays in view.
-/// - [buttons], bottom right: the map's own buttons, in a column beside the
-///   two above, so neither runs under them. New map buttons go in
-///   `_MapButtons`.
-/// - [action], along the bottom, at the end: the screen's main action (the
-///   "Add" button), in a row of its own under everything else.
-///
-/// With [keepCenterClear] (a tool's bar shows: the crosshair while placing a
-/// point or drawing, the point being moved, which "Move" starts at the
-/// center, or the shape being edited), the status cards end above a 48 dp
-/// square at the map's center, with 8 dp to spare, and scroll within that
-/// space, so nothing covers the crosshair or the point and a drag there pans
-/// the map or moves the point (D03-140). The buttons sit at the right edge and the bottom card
-/// and the action step aside while a tool runs, so they stay clear of it.
-///
-/// Bars that replace the actions while a tool runs (the crosshair bar,
-/// "Move"'s bar, the drawing and shape-editing bars) go under the map, not
-/// over it: see `_MapBody`.
-class _MapOverlays extends StatelessWidget {
-  const _MapOverlays({
-    required this.attribution,
-    required this.snackBarHeight,
-    required this.bodyHeight,
-    required this.statusCards,
-    required this.bottomCard,
-    required this.buttons,
-    required this.action,
-    this.keepCenterClear = false,
-    this.bottomCardYields = false,
-  });
-
-  /// The base layer's credit, which the surface draws along the bottom.
-  final String attribution;
-
-  /// The snack bar showing at the bottom of the body, which is
-  /// [bodyHeight] tall: what it covers of the map (all of it, less a tool's
-  /// bar under the map) lifts the overlays, as the Scaffold lifts a
-  /// floating action button (S03-32 AC6). The credit stays where it is.
-  final ValueListenable<double> snackBarHeight;
-  final double bodyHeight;
-  final List<Widget> statusCards;
-  final Widget? bottomCard;
-  final Widget buttons;
-  final Widget? action;
-
-  /// Whether the map's center (the crosshair, or the point being moved)
-  /// must stay clear (D03-140).
-  final bool keepCenterClear;
-
-  /// Whether [bottomCard] gives way to the status cards (the legend).
-  final bool bottomCardYields;
-
-  @override
-  Widget build(BuildContext context) {
-    final action = this.action;
-    return LayoutBuilder(
-      builder: (context, constraints) => ValueListenableBuilder<double>(
-        valueListenable: snackBarHeight,
-        builder: (context, snackBar, _) => _layout(
-          context,
-          constraints,
-          action,
-          // Under the map, a tool's bar takes the snack bar's first part.
-          covered: math.max(
-            0.0,
-            snackBar - (bodyHeight - constraints.maxHeight),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _layout(
-    BuildContext context,
-    BoxConstraints constraints,
-    Widget? action, {
-    required double covered,
-  }) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      _overlayMargin,
-      _overlayMargin,
-      _overlayMargin,
-      math.max(
-            MapCredit.heightFor(context, attribution, constraints.maxWidth),
-            covered,
-          ) +
-          _overlayMargin,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _CardsColumn(
-                  statusCards: statusCards,
-                  bottomCard: bottomCard,
-                  bottomCardYields: bottomCardYields,
-                  // The crosshair's top, less the top margin and 8 dp
-                  // to spare, in the column's own coordinates.
-                  statusMaxHeight: keepCenterClear
-                      ? math.max(
-                          0.0,
-                          constraints.maxHeight / 2 -
-                              MapCrosshair.size / 2 -
-                              2 * _overlayMargin,
-                        )
-                      : double.infinity,
-                ),
-              ),
-              const SizedBox(width: _overlayMargin),
-              Align(alignment: Alignment.bottomCenter, child: buttons),
-            ],
-          ),
-        ),
-        if (action != null) ...[
-          const SizedBox(height: _overlayMargin),
-          Align(alignment: AlignmentDirectional.centerEnd, child: action),
-        ],
-      ],
-    ),
-  );
-}
-
-/// [_MapOverlays]' left column: the status cards at the top and the bottom
-/// card at the bottom.
-class _CardsColumn extends StatelessWidget {
-  const _CardsColumn({
-    required this.statusCards,
-    required this.bottomCard,
-    this.statusMaxHeight = double.infinity,
-    this.bottomCardYields = false,
-  });
-
-  final List<Widget> statusCards;
-  final Widget? bottomCard;
-
-  /// Whether [bottomCard] gives way to the status cards (the legend).
-  final bool bottomCardYields;
-
-  /// The most height the status cards take before they scroll: the space
-  /// above the crosshair while it shows (D03-140).
-  final double statusMaxHeight;
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomCard = this.bottomCard;
-    final hasStatus = statusCards.isNotEmpty;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final height = constraints.maxHeight;
-        if (bottomCardYields && hasStatus && bottomCard != null) {
-          // The status cards first, up to all but the card's least height;
-          // the card takes what is left.
-          final statusMax = math.min(
-            statusMaxHeight,
-            math.max(0.0, height - _overlayMargin - _minYieldingCardHeight),
-          );
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: statusMax),
-                child: _Scrolling(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: statusCards,
-                  ),
-                ),
-              ),
-              const SizedBox(height: _overlayMargin),
-              Flexible(child: _Scrolling(fromBottom: true, child: bottomCard)),
-            ],
-          );
-        }
-        // The card keeps its full height first, and the status cards at
-        // least [_minStatusHeight]; when a snack bar leaves too little room
-        // for both (S03-32 AC6), the card keeps at least
-        // [_minYieldingCardHeight], so its last button stays whole, and the
-        // status cards scroll in what is left.
-        final cardMax = hasStatus
-            ? math.min(
-                math.max(0.0, height - _overlayMargin),
-                math.max(
-                  _minYieldingCardHeight,
-                  height - _overlayMargin - _minStatusHeight,
-                ),
-              )
-            : height;
-        return Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (hasStatus)
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: statusMaxHeight),
-                  child: _Scrolling(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: statusCards,
-                    ),
-                  ),
-                ),
-              )
-            else
-              const SizedBox.shrink(),
-            if (hasStatus && bottomCard != null)
-              const SizedBox(height: _overlayMargin),
-            if (bottomCard != null)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: cardMax),
-                // Anchored at its bottom, so its buttons stay in view.
-                child: _Scrolling(fromBottom: true, child: bottomCard),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// [child] at its own height, scrolling when there isn't room for it. With
-/// [fromBottom], it is anchored at its bottom: its end shows first and its
-/// start scrolls into view.
-class _Scrolling extends StatelessWidget {
-  const _Scrolling({required this.child, this.fromBottom = false});
-
-  final Widget child;
-  final bool fromBottom;
-
-  @override
-  Widget build(BuildContext context) =>
-      SingleChildScrollView(primary: false, reverse: fromBottom, child: child);
 }
 
 /// "Showing 8 of 12 features" with "Clear", while the filters hide
@@ -1838,94 +1753,6 @@ class _FindingPosition extends StatelessWidget {
               child: Text(
                 findingPositionText,
                 style: TextStyle(color: colors.onSurface),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "+", "−" and "Go to my location" (S03-8 AC9, AC14), 48 dp each.
-class _MapButtons extends StatelessWidget {
-  const _MapButtons({
-    required this.controller,
-    required this.locating,
-    required this.enabled,
-    required this.onGoToMyLocation,
-  });
-
-  final MapSurfaceController controller;
-  final bool locating;
-
-  /// Whether "Go to my location" can be pressed (no request running).
-  final bool enabled;
-  final VoidCallback onGoToMyLocation;
-
-  @override
-  Widget build(BuildContext context) {
-    const size = Size(48, 48);
-    final style = IconButton.styleFrom(minimumSize: size, fixedSize: size);
-    return ListenableBuilder(
-      listenable: controller,
-      // A column; when the map is too short for one (large text on a small
-      // phone, with the crosshair bar up), the buttons wrap into a second
-      // column to its left rather than scroll out of view (D03-111).
-      builder: (context, _) => Wrap(
-        direction: Axis.vertical,
-        alignment: WrapAlignment.end,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          IconButton.filledTonal(
-            style: style,
-            tooltip: 'Zoom in',
-            onPressed: controller.canZoomIn ? controller.zoomIn : null,
-            icon: const Icon(Icons.add),
-          ),
-          IconButton.filledTonal(
-            style: style,
-            tooltip: 'Zoom out',
-            onPressed: controller.canZoomOut ? controller.zoomOut : null,
-            icon: const Icon(Icons.remove),
-          ),
-          IconButton.filled(
-            style: style,
-            tooltip: 'Go to my location',
-            onPressed: enabled ? onGoToMyLocation : null,
-            icon: locating
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.my_location),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      color: colors.secondaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.cloud_off, color: colors.onSecondaryContainer),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                offlineBannerText,
-                style: TextStyle(color: colors.onSecondaryContainer),
               ),
             ),
           ],

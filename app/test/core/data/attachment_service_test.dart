@@ -94,34 +94,53 @@ void main() {
         openRead: () => Stream.value([1]),
       );
       expect(
-        (await files([fileOf('a.pdf', [1]), big])).message,
+        (await files([
+          fileOf('a.pdf', [1]),
+          big,
+        ])).message,
         "Contract.pdf is larger than 50 MB, so it can't be attached.",
       );
       expect(
-        (await files([fileOf('Invoice.xlsx', [1])])).message,
+        (await files([
+          fileOf('Invoice.xlsx', [1]),
+        ])).message,
         startsWith("Invoice.xlsx can't be attached."),
       );
       expect(
-        (await files([fileOf('a.pdf', [1])], existing: 10)).message,
+        (await files([
+          fileOf('a.pdf', [1]),
+        ], existing: 10)).message,
         'An entry can have up to 10 receipts and documents.',
       );
       expect(
-        (await files([fileOf('a.pdf', [1])], existing: 100, target: AttachmentTarget.property)).message,
+        (await files(
+          [
+            fileOf('a.pdf', [1]),
+          ],
+          existing: 100,
+          target: AttachmentTarget.property,
+        )).message,
         'A property can have up to 100 documents.',
       );
       expect(root.listSync(recursive: true).whereType<File>(), isEmpty);
     });
 
-    test('S03-18 AC4: a copy that turns out larger than 50 MB is removed', () async {
-      final lying = PickedFile(
-        name: 'Scan.tif',
-        sizeBytes: 10,
-        openRead: () => Stream.value(List.filled(50000001, 0)),
-      );
-      final outcome = await files([lying]);
-      expect(outcome.message, "Scan.tif is larger than 50 MB, so it can't be attached.");
-      expect(root.listSync(recursive: true).whereType<File>(), isEmpty);
-    });
+    test(
+      'S03-18 AC4: a copy that turns out larger than 50 MB is removed',
+      () async {
+        final lying = PickedFile(
+          name: 'Scan.tif',
+          sizeBytes: 10,
+          openRead: () => Stream.value(List.filled(50000001, 0)),
+        );
+        final outcome = await files([lying]);
+        expect(
+          outcome.message,
+          "Scan.tif is larger than 50 MB, so it can't be attached.",
+        );
+        expect(root.listSync(recursive: true).whereType<File>(), isEmpty);
+      },
+    );
   });
 
   group('S03-18 AC2: receipt photos', () {
@@ -154,35 +173,54 @@ void main() {
     });
 
     test('S03-18 AC2: a gallery photo keeps its name, its type from its content, and goes to no gallery', () async {
-      final outcome = await photo('IMG_0002.jpg', pngBytes(), origin: PhotoOrigin.gallery);
+      final outcome = await photo(
+        'IMG_0002.jpg',
+        pngBytes(),
+        origin: PhotoOrigin.gallery,
+      );
       final document = outcome.documents.single;
       expect(document.fileName, 'IMG_0002.jpg');
       expect(document.mimeType, 'image/png');
       expect(document.galleryCopy, isNull);
       expect(gallery.saves, isEmpty);
       // Stored under the extension Document.fileKey works out from its name.
-      expect(stored('documents/$propertyId/${document.id}.jpg').existsSync(), isTrue);
+      expect(
+        stored('documents/$propertyId/${document.id}.jpg').existsSync(),
+        isTrue,
+      );
     });
 
-    test("S03-18 AC2: S03-15 AC16's states apply to a camera receipt", () async {
-      gallery.result = GallerySaveResult.refused;
-      final refused = await photo('a.jpg', jpegBytes());
-      expect(refused.galleryRefused, isTrue);
-      expect(refused.documents.single.galleryCopy, GalleryCopyState.failed);
-      gallery.result = GallerySaveResult.failed;
-      final failed = await photo('b.jpg', jpegBytes(seed: 2));
-      expect(failed.galleryFailed, isTrue);
-    });
+    test(
+      "S03-18 AC2: S03-15 AC16's states apply to a camera receipt",
+      () async {
+        gallery.result = GallerySaveResult.refused;
+        final refused = await photo('a.jpg', jpegBytes());
+        expect(refused.galleryRefused, isTrue);
+        expect(refused.documents.single.galleryCopy, GalleryCopyState.failed);
+        gallery.result = GallerySaveResult.failed;
+        final failed = await photo('b.jpg', jpegBytes(seed: 2));
+        expect(failed.galleryFailed, isTrue);
+      },
+    );
 
-    test('S03-18 AC4: a picked file that isn\'t a photo gives the type message', () async {
-      final outcome = await photo('IMG.gif', gifBytes(), origin: PhotoOrigin.gallery);
-      expect(outcome.documents, isEmpty);
-      expect(outcome.message, startsWith("IMG.gif can't be attached."));
-    });
+    test(
+      'S03-18 AC4: a picked file that isn\'t a photo gives the type message',
+      () async {
+        final outcome = await photo(
+          'IMG.gif',
+          gifBytes(),
+          origin: PhotoOrigin.gallery,
+        );
+        expect(outcome.documents, isEmpty);
+        expect(outcome.message, startsWith("IMG.gif can't be attached."));
+      },
+    );
   });
 
   test('S03-18 AC8: discard deletes the app\'s copies', () async {
-    final outcome = await files([fileOf('a.pdf', [1, 2, 3])]);
+    final outcome = await files([
+      fileOf('a.pdf', [1, 2, 3]),
+    ]);
     await service.discard(outcome.documents);
     expect(root.listSync(recursive: true).whereType<File>(), isEmpty);
   });

@@ -25,6 +25,14 @@ abstract final class SettingKeys {
   /// (`map.filters.<propertyId>`, S03-7 AC7). See `MapFilterStore`.
   static const mapFiltersPrefix = 'map.filters.';
 
+  /// Whether the overview draws the county lines and the counties' names,
+  /// "true" or "false"; no row reads as off (S04-45 AC2, D34). The app's
+  /// first map setting that isn't one property's: how the overview looks,
+  /// kept on this phone and never synced. It is a preference, not a fact
+  /// about the phone, so it isn't in [clearedByRestore] and a restored
+  /// backup keeps it. See `MapLayersStore`.
+  static const mapCountyLines = 'map.countyLines';
+
   /// Whether this phone has asked for the notification permission, "true"
   /// once it has (S03-5 AC9). It describes the phone, so a restore clears
   /// it.
@@ -52,6 +60,8 @@ abstract final class SettingKeys {
   /// a restore brings in another phone's database (S03-26 AC6, Q97). The
   /// device id is renewed instead. The location prompt's records follow
   /// D03-191 (Q130): the restored phone's entry forms ask afresh.
+  /// `DeviceIdentity.renew` removes them, so a database Android's own
+  /// backup brings loses them too (S04-21).
   static const clearedByRestore = <String>[
     remindersPermissionAsked,
     remindersScheduledAt,

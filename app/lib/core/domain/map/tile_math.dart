@@ -18,6 +18,42 @@ const maxSavedTiles = 5000;
 /// The most tile requests a save has open at once (Q102).
 const maxConcurrentTileRequests = 2;
 
+/// The failed requests in a row, counted in the order they finish, after
+/// which a save stops: the connection is taken to be lost (S04-24 AC2).
+/// Any answer from the server, a tile or "none there", starts the count
+/// again.
+const maxFailedInARow = 20;
+
+/// How long a save waits with no answer from the server before it stops:
+/// the connection is taken to be lost (S04-42 AC1, O41). The 60 seconds
+/// start with the save's first request, and any answer, a tile or "none
+/// there", starts them again; a failed request doesn't. Requests already
+/// open still end (each within the store's own timeout, 20 s), so a save
+/// on a network that never answers ends 60 to 80 s after the last answer.
+/// The map's view has no such limit.
+const maxSaveSilence = Duration(seconds: 60);
+
+/// JPEG's first bytes.
+const _jpegStart = [0xFF, 0xD8, 0xFF];
+
+/// PNG's first bytes.
+const _pngStart = [0x89, 0x50, 0x4E, 0x47];
+
+/// Whether [bytes] start as a JPEG (`FF D8 FF`) or a PNG (`89 50 4E 47`)
+/// does: the only tiles the store keeps or shows (S04-23 AC2, AC3). A
+/// server's error page or a captive portal's page never does, whatever
+/// its content type said.
+bool isTileImage(List<int> bytes) =>
+    _startsWith(bytes, _jpegStart) || _startsWith(bytes, _pngStart);
+
+bool _startsWith(List<int> bytes, List<int> prefix) {
+  if (bytes.length < prefix.length) return false;
+  for (var i = 0; i < prefix.length; i++) {
+    if (bytes[i] != prefix[i]) return false;
+  }
+  return true;
+}
+
 /// The northernmost and southernmost latitudes Web Mercator draws.
 const _maxLatitude = 85.0511287798066;
 
@@ -41,23 +77,36 @@ final class TileId {
   String toString() => '$z/$x/$y';
 }
 
+/// Web Mercator's x of longitude [longitude] at zoom [zoom], in tiles from
+/// the west edge: (λ + 180) / 360 · 2^zoom, with no floor. The zoom may
+/// be fractional (MAP-14's overview groups markers at half levels).
+double mercatorX(double longitude, double zoom) =>
+    (longitude + 180) / 360 * math.pow(2, zoom);
+
+/// Web Mercator's y of latitude [latitude] at zoom [zoom], in tiles from
+/// the north edge: (1 − ln(tan φ + sec φ) / π) / 2 · 2^zoom, with no
+/// floor. A latitude beyond Web Mercator's reach takes the edge's.
+double mercatorY(double latitude, double zoom) {
+  final phi = latitude.clamp(-_maxLatitude, _maxLatitude) * math.pi / 180;
+  return (1 - math.log(math.tan(phi) + 1 / math.cos(phi)) / math.pi) /
+      2 *
+      math.pow(2, zoom);
+}
+
 /// The column of longitude [longitude] at zoom [z]:
-/// ⌊(λ + 180) / 360 · 2^z⌋, within the zoom's columns.
+/// ⌊(λ + 180) / 360 · 2^z⌋ ([mercatorX]), within the zoom's columns.
 int tileColumn(double longitude, int z) {
   final n = 1 << z;
-  final x = ((longitude + 180) / 360 * n).floor();
+  final x = mercatorX(longitude, z.toDouble()).floor();
   return x.clamp(0, n - 1);
 }
 
 /// The row of latitude [latitude] at zoom [z]:
-/// ⌊(1 − ln(tan φ + sec φ) / π) / 2 · 2^z⌋, within the zoom's rows; a
-/// latitude beyond Web Mercator's reach takes the edge row.
+/// ⌊(1 − ln(tan φ + sec φ) / π) / 2 · 2^z⌋ ([mercatorY]), within the
+/// zoom's rows; a latitude beyond Web Mercator's reach takes the edge row.
 int tileRow(double latitude, int z) {
   final n = 1 << z;
-  final phi = latitude.clamp(-_maxLatitude, _maxLatitude) * math.pi / 180;
-  final y =
-      ((1 - math.log(math.tan(phi) + 1 / math.cos(phi)) / math.pi) / 2 * n)
-          .floor();
+  final y = mercatorY(latitude, z.toDouble()).floor();
   return y.clamp(0, n - 1);
 }
 

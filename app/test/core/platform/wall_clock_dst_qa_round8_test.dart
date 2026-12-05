@@ -74,7 +74,11 @@ Future<List<PlannedNotification>> _chorePlan({
     now: () => wallNow,
     horizonDays: 14,
   );
-  return sync.plan();
+  // The chores only: S04-20's last notification is planned beside them.
+  return [
+    for (final n in await sync.plan())
+      if (n.kind == ReminderKind.chore) n,
+  ];
 }
 
 void main() {

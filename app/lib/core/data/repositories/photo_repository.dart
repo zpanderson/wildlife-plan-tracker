@@ -140,12 +140,21 @@ class PhotoRepository extends StampedRepository {
   /// [captions] and [includeInReport], by photo id, give a photo the
   /// caption (S03-14 AC12's rule) and setting chosen on a form before it
   /// was saved (S03-16 AC9).
+  ///
+  /// [deletedAt], the target's own `deleted_at`, stores the photos deleted
+  /// at that time, so they go and come back with the photos deleted with
+  /// the target (S04-36, D3; [restoreDeletedWith]). They are numbered
+  /// after those photos and the ones that aren't deleted, and the limit
+  /// counts both, as both show once the target is restored. Only
+  /// `FeatureService.addPhotos` passes it; without it a deleted target is
+  /// written to as above.
   Future<List<Photo>> addAll(
     List<PreparedPhoto> prepared, {
     String? entryId,
     String? featureId,
     Map<String, String?> captions = const {},
     Map<String, bool> includeInReport = const {},
+    DateTime? deletedAt,
   }) async {
     if ((entryId == null) == (featureId == null)) {
       throw ArgumentError('Give exactly one of entryId and featureId');
@@ -183,7 +192,13 @@ class PhotoRepository extends StampedRepository {
           );
         }
       }
-      final live = await _liveOn(entryId: entryId, featureId: featureId);
+      final live = deletedAt == null
+          ? await _liveOn(entryId: entryId, featureId: featureId)
+          : await _onTarget(
+              entryId: entryId,
+              featureId: featureId,
+              deletedWith: deletedAt,
+            ).get();
       if (live.length + prepared.length > maxPhotosPerTarget) {
         throw ArgumentError.value(
           prepared.length,
@@ -196,51 +211,59 @@ class PhotoRepository extends StampedRepository {
       final rows = <Photo>[];
       for (final photo in prepared) {
         position++;
-        rows.add(
-          await writer.insert(
-            db.photos,
-            PhotosCompanion(
-              id: Value(photo.id),
-              propertyId: Value(propertyId),
-              logEntryId: Value(entryId),
-              mapFeatureId: Value(featureId),
-              position: Value(position),
-              origin: Value(photo.origin.name),
-              fileName: Value(photo.fileName),
-              mimeType: Value(photo.type.mimeType),
-              sizeBytes: Value(photo.sizeBytes),
-              width: Value(photo.size?.width),
-              height: Value(photo.size?.height),
-              orientation: Value(photo.orientation),
-              contentHash: Value(photo.contentHash),
-              takenAt: Value(
-                photo.takenAtSource == null ? null : photo.takenAt,
-              ),
-              takenAtSource: Value(
-                photo.takenAt == null ? null : photo.takenAtSource?.name,
-              ),
-              latitude: Value(
-                _hasLocation(photo) ? photo.location!.latitude : null,
-              ),
-              longitude: Value(
-                _hasLocation(photo) ? photo.location!.longitude : null,
-              ),
-              locationSource: Value(
-                _hasLocation(photo) ? photo.locationSource!.name : null,
-              ),
-              locationAccuracyM: Value(
-                _hasLocation(photo) &&
-                        photo.locationSource == PhotoValueSource.device
-                    ? photo.locationAccuracyMeters
-                    : null,
-              ),
-              caption: Value(cleanCaption(captions[photo.id])),
-              includeInReport: Value(
-                includeInReport[photo.id] ?? entryId != null,
-              ),
+        final row = await writer.insert(
+          db.photos,
+          PhotosCompanion(
+            id: Value(photo.id),
+            propertyId: Value(propertyId),
+            logEntryId: Value(entryId),
+            mapFeatureId: Value(featureId),
+            position: Value(position),
+            origin: Value(photo.origin.name),
+            fileName: Value(photo.fileName),
+            mimeType: Value(photo.type.mimeType),
+            sizeBytes: Value(photo.sizeBytes),
+            width: Value(photo.size?.width),
+            height: Value(photo.size?.height),
+            orientation: Value(photo.orientation),
+            contentHash: Value(photo.contentHash),
+            takenAt: Value(photo.takenAtSource == null ? null : photo.takenAt),
+            takenAtSource: Value(
+              photo.takenAt == null ? null : photo.takenAtSource?.name,
             ),
-            s,
+            latitude: Value(
+              _hasLocation(photo) ? photo.location!.latitude : null,
+            ),
+            longitude: Value(
+              _hasLocation(photo) ? photo.location!.longitude : null,
+            ),
+            locationSource: Value(
+              _hasLocation(photo) ? photo.locationSource!.name : null,
+            ),
+            locationAccuracyM: Value(
+              _hasLocation(photo) &&
+                      photo.locationSource == PhotoValueSource.device
+                  ? photo.locationAccuracyMeters
+                  : null,
+            ),
+            caption: Value(cleanCaption(captions[photo.id])),
+            includeInReport: Value(
+              includeInReport[photo.id] ?? entryId != null,
+            ),
           ),
+          s,
+        );
+        // A new row is never deleted (RowWriter.insert), so it is marked
+        // deleted at the target's time straight after, in this transaction.
+        rows.add(
+          deletedAt == null
+              ? row
+              : (await writer.update(
+                  db.photos,
+                  row.id,
+                  PhotosCompanion(deletedAt: Value(stampTime(deletedAt))),
+                  s,
+                ))!,
         );
         await _writeFileState(photo, s);
       }
@@ -277,16 +300,22 @@ class PhotoRepository extends StampedRepository {
         );
   }
 
+  /// The target's photos that aren't deleted, and with [deletedWith] those
+  /// deleted at that time too.
   SimpleSelectStatement<$PhotosTable, Photo> _onTarget({
     String? entryId,
     String? featureId,
+    DateTime? deletedWith,
   }) => db.select(db.photos)
     ..where(
       (p) =>
           (entryId != null
               ? p.logEntryId.equals(entryId)
               : p.mapFeatureId.equals(featureId!)) &
-          p.deletedAt.isNull(),
+          (deletedWith == null
+              ? p.deletedAt.isNull()
+              : p.deletedAt.isNull() |
+                    p.deletedAt.equals(stampTime(deletedWith))),
     )
     ..orderBy([
       (p) => OrderingTerm.asc(p.position),
@@ -304,25 +333,6 @@ class PhotoRepository extends StampedRepository {
   /// The feature's photos that aren't deleted, by position.
   Stream<List<Photo>> watchForFeature(String featureId) =>
       _onTarget(featureId: featureId).watch();
-
-  /// Every photo on the entry or the feature, deleted or not, for S03-14
-  /// AC9's screening (`ExistingPhoto`).
-  Future<List<ExistingPhoto>> existingOn({
-    String? entryId,
-    String? featureId,
-  }) async {
-    final rows =
-        await (db.select(db.photos)..where(
-              (p) => entryId != null
-                  ? p.logEntryId.equals(entryId)
-                  : p.mapFeatureId.equals(featureId!),
-            ))
-            .get();
-    return [
-      for (final row in rows)
-        (contentHash: row.contentHash, isDeleted: row.deletedAt != null),
-    ];
-  }
 
   /// The photo [id], or null when there is none or it is deleted.
   Future<Photo?> getById(String id) => (db.select(

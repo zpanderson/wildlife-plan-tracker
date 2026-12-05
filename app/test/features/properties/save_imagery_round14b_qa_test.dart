@@ -34,32 +34,44 @@ void main() {
   tearDown(() => support.deleteSync(recursive: true));
 
   /// Lets the store's file and request work run, a frame at a time, until
-  /// [done].
+  /// [done]. The limit is wall-clock time and generous: on a loaded machine
+  /// the writes can take far longer than on an idle one. Changed in QA
+  /// round 8 (2026-12-04; round 7's observation 34), as round 7 changed
+  /// round 5's test: it was 400 rounds of 10 ms. Each condition is still
+  /// checked after every frame and met on the first frame it holds, so
+  /// what the test asserts is unchanged.
   Future<void> runUntil(WidgetTester tester, bool Function() done) async {
-    for (var i = 0; i < 400 && !done(); i++) {
+    const limit = Duration(minutes: 3);
+    final clock = Stopwatch()..start();
+    while (!done() && clock.elapsed < limit) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
       await tester.pump();
     }
-    expect(done(), isTrue, reason: 'timed out');
+    expect(done(), isTrue, reason: 'timed out after ${clock.elapsed}');
   }
 
+  // 2026-12-04, S04-24 AC1: a tile that can't be written now stops the
+  // save, so the end reads S04-24's storage message where it read "Imagery
+  // saved, except 9 tiles …", and no request starts after the first
+  // failure. The gate moved from the 14th request to the 12th so the save
+  // is still seen part-way.
   testWidgets("QA S03-28 AC4 (D03-180): a save that can't write zoom 16: "
       'while saving, the size counts only the tiles written; at the end, '
-      "\"Imagery saved, except 9 tiles that couldn't be loaded. Try again "
-      'later." and the size on disk', (tester) async {
+      '"Saving stopped: imagery couldn\'t be stored on this phone. …" and '
+      'the size on disk', (tester) async {
     useScreenSize(tester);
     // Zoom 16's folder can't be made.
     File(p.join(support.path, 'map_tiles', 'usgs_imagery_only', '16'))
         .createSync(recursive: true);
-    // Requests after the 14th wait, so the save can be seen part-way: the
-    // 12 tiles of zoom 10 to 15 written, the first 2 of zoom 16 failed.
+    // Requests after the 12th wait, so the save can be seen part-way: the
+    // 12 tiles of zoom 10 to 15 written, the first 2 of zoom 16 open.
     final gate = Completer<void>();
     var requests = 0;
     final store = TileStore(
       client: MockClient((request) async {
-        if (++requests > 14) await gate.future;
+        if (++requests > 12) await gate.future;
         return http.Response.bytes(
           tile(),
           200,
@@ -95,33 +107,34 @@ void main() {
     await startSaving(tester);
     await runUntil(
       tester,
-      () => find.text('Saving imagery: 14 of 21').evaluate().isNotEmpty,
+      () => find.text('Saving imagery: 12 of 21').evaluate().isNotEmpty,
     );
-    expect(requests, 16, reason: '2 workers, both waiting');
-    // 12 tiles written; the 2 that failed add nothing (1.4 MB before the
-    // fix).
+    await runUntil(tester, () => requests == 14);
     expect(find.text('Saved imagery: 1.2 MB'), findsOneWidget);
 
     gate.complete();
     const message =
-        "Imagery saved, except 9 tiles that couldn't be loaded. Try again "
-        'later.';
+        "Saving stopped: imagery couldn't be stored on this phone. Free some "
+        'space and try again.';
     await runUntil(tester, () => find.text(message).evaluate().isNotEmpty);
     await runUntil(
       tester,
       () => find.text('Saved imagery: 1.2 MB').evaluate().isNotEmpty,
     );
     expect(find.text('Imagery saved for offline use'), findsNothing);
+    expect(find.textContaining('Imagery saved, except'), findsNothing);
     expect(await tester.runAsync(store.sizeBytes), 1200000);
-    expect(requests, 21);
+    // The 2 open when the first write failed, and none after.
+    expect(requests, 14);
 
     // The message was taken, so it doesn't show again.
     final container = ProviderScope.containerOf(
       tester.element(find.text('Saved imagery: 1.2 MB')),
     );
     expect(container.read(imagerySaverProvider), isNull);
-    // Let the snackbar go before the test ends.
+    // No snackbar now, but let any go before the test ends.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-  });
+    // Room for five waits at runUntil's limit (QA round 8).
+  }, timeout: const Timeout(Duration(minutes: 18)));
 }

@@ -15,6 +15,8 @@ import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/domain/ecoregion.dart';
 import 'package:wildlife_plan_tracker/core/map/base_layer.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
+import 'package:wildlife_plan_tracker/core/map/reference_lines.dart';
+import 'package:wildlife_plan_tracker/core/map/reference_lines_provider.dart';
 import 'package:wildlife_plan_tracker/core/map/tile_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
 import 'package:wildlife_plan_tracker/core/widgets/open_link.dart';
@@ -88,6 +90,21 @@ final fixtureLayers = BaseLayers(
   ],
 );
 
+/// The reference lines file's source (S04-17 AC9), on fixture data.
+final fixtureReferenceLines = ReferenceLinesData(
+  format: 1,
+  version: 1,
+  source: ReferenceSource(
+    name: 'Fixture state and county lines',
+    url: 'https://lines.example/2023/',
+    retrieved: DateTime.utc(2026, 11, 23),
+    license: 'Fixture terms',
+  ),
+  maxZoom: 10,
+  counties: const [],
+  lines: [],
+);
+
 /// Pumps the About screen alone on fixture data, with [opener] for links.
 /// Each `fail…` flag makes that file fail to load.
 Future<void> pumpAbout(
@@ -97,6 +114,7 @@ Future<void> pumpAbout(
   bool failEcoregions = false,
   bool failCatalog = false,
   bool failLayers = false,
+  bool failReferenceLines = false,
 }) async {
   Future<T> load<T>(bool fail, T value) => fail
       ? Future.error(const FormatException('broken'))
@@ -115,6 +133,9 @@ Future<void> pumpAbout(
         ),
         baseLayersProvider.overrideWith(
           (ref) => load(failLayers, fixtureLayers),
+        ),
+        referenceLinesProvider.overrideWith(
+          (ref) => load(failReferenceLines, fixtureReferenceLines),
         ),
         linkOpenerProvider.overrideWithValue(opener),
       ],
@@ -264,6 +285,22 @@ void main() {
 
   group('Name, version and "Important" (AC2)', () {
     testWidgets(
+      'S04-29 AC3: About\'s imagery sentence reads "Map imagery you view or save is kept on this phone, up to 500 MB, until you clear it in Property details."',
+      (tester) async {
+        useTallScreen(tester);
+        await pumpAbout(tester, opener: FakeLinkOpener());
+        expect(
+          find.text(
+            'Map imagery you view or save is kept on this phone, up to '
+            '500 MB, until you clear it in Property details.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Map imagery you view is'), findsNothing);
+      },
+    );
+
+    testWidgets(
       'S03-20 AC2, S04-3 AC7: the app\'s name, its real version and exactly the seven "Important" paragraphs',
       (tester) async {
         useTallScreen(tester);
@@ -291,8 +328,9 @@ void main() {
           'Showing or saving map imagery tells the imagery provider, the USGS '
               'National Map, roughly which area the map shows. Nothing else '
               'is sent.',
-          'Map imagery you view is kept on this phone, up to 500 MB, until '
-              'you clear it in Property details.',
+          // "view or save" since S04-29 AC3 (2026-12-04).
+          'Map imagery you view or save is kept on this phone, up to 500 MB, '
+              'until you clear it in Property details.',
           // S04-3 AC7: the address lookup's paragraph comes last.
           'When you type an address with signal, it is sent to Google '
               "through this phone's address lookup, to suggest matching "
@@ -330,6 +368,11 @@ void main() {
           'Retrieved Nov 24, 2026',
           'https://tiles.example/credit',
           'https://tiles.example/service?f=json',
+          // Changed on 2026-12-05 (S04-17 AC9, D39): the state outline and
+          // county lines' row, from its file, after the imagery's.
+          'Fixture state and county lines',
+          'Retrieved Nov 23, 2026',
+          'https://lines.example/2023/',
           // S04-6 AC9: the map icons' credits end the list, with no date;
           // S04-6 AC10: the "Licenses" row follows.
           'Map icons by Delapouite, Lorc, Caro Asercion, Sbed and Skoll, '

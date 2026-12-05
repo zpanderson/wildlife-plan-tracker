@@ -52,7 +52,8 @@ final class StoredMapFeature {
   DateTime? get deletedAt => row.deletedAt;
 
   @override
-  String toString() => 'StoredMapFeature(${row.id}, ${row.type}, deleted: '
+  String toString() =>
+      'StoredMapFeature(${row.id}, ${row.type}, deleted: '
       '${row.deletedAt != null})';
 }
 
@@ -172,7 +173,11 @@ class MapFeatureRepository extends StampedRepository {
         activity: Value(fields.activity),
         practiceKey: Value(fields.practiceKey),
       );
-      final changed = (await writer.changedColumns(db.mapFeatures, id, values))!;
+      final changed = (await writer.changedColumns(
+        db.mapFeatures,
+        id,
+        values,
+      ))!;
       if (changed.contains('geometry')) _checkShape(fields.type, shape!);
       _checkFields(fields, changed: changed);
       return StoredMapFeature(
@@ -257,13 +262,14 @@ class MapFeatureRepository extends StampedRepository {
   }
 
   /// S03-6 AC8 (the type's kind), AC3 (a line) and AC4 (an area, each
-  /// ring of each part).
+  /// ring of each part). The point limit blocks here, where shapes are
+  /// written, though `areaProblem` no longer checks it (S04-28 AC1).
   static void _checkShape(MapFeatureType type, Geometry shape) {
     validateFeature(type: type, geometry: shape);
     final problem = switch (shape) {
       PointGeometry() => null,
       LineGeometry(:final points) => validateLine(points),
-      AreaGeometry() => areaProblem(shape),
+      AreaGeometry() => areaPointCountProblem(shape) ?? areaProblem(shape),
     };
     if (problem != null) {
       throw ArgumentError.value(toGeoJson(shape), 'geometry', problem);

@@ -20,6 +20,7 @@ import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
+import '../../support/discard_helpers.dart' show discardShapeChanges;
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
 import '../log/map_location_test.dart' show openPicker, pickerRow;
@@ -572,6 +573,9 @@ void main() {
       map.surface.dragVertex(boundaryId, 0, [gp(29.99, -98.0)]);
       await tester.pump();
       await tapBar(tester, 'Cancel');
+      // Changed on 2026-12-05 (S04-33 AC3): with a point moved, Cancel asks
+      // "Discard changes to this shape?" first; "Discard" puts it back.
+      await discardShapeChanges(tester);
       expect(editBar, findsNothing);
       expect(
         map.surface.scene.boundary.single.parts.single.outer,

@@ -17,7 +17,6 @@ import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
-import 'package:wildlife_plan_tracker/core/domain/map/saved_imagery.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/tile_math.dart';
 import 'package:wildlife_plan_tracker/core/map/imagery_downloader.dart';
 import 'package:wildlife_plan_tracker/core/map/imagery_saver.dart';
@@ -188,6 +187,9 @@ Future<void> waitFor(bool Function() condition) async {
   }
 }
 
+// 2026-12-04, S04-23 AC1: fetchAndStore returns a TileSaveResult instead
+// of `int?`: where these tests expected null for a tile that couldn't be
+// written they now expect TileWriteFailed, and a size is TileStored(size).
 void main() {
   late Directory support;
   var now = DateTime.utc(2026, 12, 3, 15);
@@ -236,13 +238,19 @@ void main() {
           .createSync(recursive: true);
       final server = SizedServer();
       final tiles = store(server.client);
-      expect(await tiles.fetchAndStore(layer, 16, 5, 6), isNull);
+      expect(
+        await tiles.fetchAndStore(layer, 16, 5, 6),
+        const TileWriteFailed(),
+      );
       expect(server.paths, ['/tile/16/6/5']);
       expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
       expect(await tiles.read(layer.id, 16, 5, 6), isNull);
       expect(temporaries(), isEmpty);
       // Another column of the same zoom is written.
-      expect(await tiles.fetchAndStore(layer, 16, 4, 6), isNotNull);
+      expect(
+        await tiles.fetchAndStore(layer, 16, 4, 6),
+        TileStored(SizedServer.sizeOf('/tile/16/6/4')),
+      );
       expect(await tiles.holds(layer.id, 16, 4, 6), isTrue);
     });
 
@@ -253,7 +261,10 @@ void main() {
       await withFaults(io, () async {
         final server = SizedServer();
         final tiles = store(server.client);
-        expect(await tiles.fetchAndStore(layer, 16, 5, 6), isNull);
+        expect(
+          await tiles.fetchAndStore(layer, 16, 5, 6),
+          const TileWriteFailed(),
+        );
         expect(server.paths, hasLength(1));
         expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
         expect(await tiles.read(layer.id, 16, 5, 6), isNull);
@@ -270,7 +281,10 @@ void main() {
         final io = FaultyIO((step, path) => step == Step.rename);
         await withFaults(io, () async {
           final tiles = store(SizedServer().client);
-          expect(await tiles.fetchAndStore(layer, 16, 5, 6), isNull);
+          expect(
+            await tiles.fetchAndStore(layer, 16, 5, 6),
+            const TileWriteFailed(),
+          );
           expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
           expect(tileFile(16, 5, 6).existsSync(), isFalse);
           expect(temporaries(), isEmpty);
@@ -292,7 +306,10 @@ void main() {
         await withFaults(io, () async {
           final server = SizedServer();
           final tiles = store(server.client);
-          expect(await tiles.fetchAndStore(layer, 16, 5, 6), isNull);
+          expect(
+            await tiles.fetchAndStore(layer, 16, 5, 6),
+            const TileWriteFailed(),
+          );
           expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
           expect(temporaries(), hasLength(1));
           expect(tileBytesOnDisk(), 0);
@@ -304,7 +321,7 @@ void main() {
           await tiles.trimToCap();
           expect(temporaries(), isEmpty);
           expect(await tiles.sizeBytes(), 0);
-          expect(await tiles.fetchAndStore(layer, 16, 5, 6), size);
+          expect(await tiles.fetchAndStore(layer, 16, 5, 6), TileStored(size));
           expect(await tiles.holds(layer.id, 16, 5, 6), isTrue);
           expect(server.paths, hasLength(2));
         });
@@ -320,7 +337,10 @@ void main() {
           await withFaults(io, () async {
             final tiles = store(SizedServer().client);
             final size = SizedServer.sizeOf('/tile/16/6/5');
-            expect(await tiles.fetchAndStore(layer, 16, 5, 6), size);
+            expect(
+              await tiles.fetchAndStore(layer, 16, 5, 6),
+              TileStored(size),
+            );
             expect(await tiles.holds(layer.id, 16, 5, 6), isTrue);
             expect(await tiles.read(layer.id, 16, 5, 6), hasLength(size));
             expect(temporaries(), isEmpty);
@@ -432,7 +452,7 @@ void main() {
           final server = gated();
           final tiles = store(server.client);
           final Future<TileResult> viewed;
-          final Future<int?> saved;
+          final Future<TileSaveResult> saved;
           if (saveFirst) {
             saved = tiles.fetchAndStore(layer, 16, 5, 6);
             viewed = tiles.tile(layer, 16, 5, 6);
@@ -445,7 +465,7 @@ void main() {
           server.release();
           expect((await viewed).bytes, tileBytes(5));
           expect((await viewed).fetch, TileFetch.succeeded);
-          expect(await saved, isNull);
+          expect(await saved, const TileWriteFailed());
           expect(server.paths, hasLength(1));
           expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
           expect(temporaries(), isEmpty);
@@ -459,7 +479,7 @@ void main() {
           final server = gated();
           final tiles = store(server.client);
           final Future<TileResult> viewed;
-          final Future<int?> saved;
+          final Future<TileSaveResult> saved;
           if (saveFirst) {
             saved = tiles.fetchAndStore(layer, 16, 5, 6);
             viewed = tiles.tile(layer, 16, 5, 6);
@@ -471,7 +491,7 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 50));
           server.release();
           expect((await viewed).bytes, tileBytes(5));
-          expect(await saved, 100);
+          expect(await saved, const TileStored(100));
           expect(server.paths, hasLength(1));
           expect(await tiles.holds(layer.id, 16, 5, 6), isTrue);
         });
@@ -491,10 +511,14 @@ void main() {
       });
     }
 
+    // 2026-12-04, S04-24 AC1: a write that fails now stops the save, so the
+    // first lost write and the request still open (if any) end it: 5
+    // fetched, 1 or 2 failed and the rest never asked for, where it was 5
+    // and 8.
     test('QA S03-28 AC3 (D03-180): the disk fills after 5 tiles: 5 fetched '
-        'and 8 failed; at every progress report the bytes saved are at most '
-        'the bytes on disk and sizeBytes(), and at the end they equal '
-        'sizeBytes()', () async {
+        'and 1 or 2 failed, then it stops; at every progress report the bytes '
+        'saved are at most the bytes on disk and sizeBytes(), and at the '
+        'end they equal sizeBytes()', () async {
       await withFaults(fillsAfter(5), () async {
         final server = SizedServer();
         final tiles = store(server.client);
@@ -510,11 +534,11 @@ void main() {
             sizes.add(tiles.sizeBytes());
           },
         );
-        expect(server.paths, hasLength(13));
         expect(result.fetched, 5);
-        expect(result.failed, 8);
+        expect(result.failed, inInclusiveRange(1, 2));
+        expect(server.paths, hasLength(5 + result.failed));
         expect(result.alreadyStored, 0);
-        expect(result.stopped, isFalse);
+        expect(result.stopReason, ImagerySaveStop.storage);
 
         final held = [
           for (final t in plan.tiles.tiles)
@@ -534,9 +558,9 @@ void main() {
         expect(
           progress.last,
           ImageryProgress(
-            done: 13,
+            done: 5 + result.failed,
             total: 13,
-            failed: 8,
+            failed: result.failed,
             bytesSaved: heldBytes,
           ),
         );
@@ -545,8 +569,10 @@ void main() {
       });
     });
 
+    // 2026-12-04, S04-24 AC1: the first save stops after 1 or 2 failed
+    // writes; the 8 tiles not held are those and the ones never asked for.
     test('QA S03-28 AC3 (D03-180): with space freed, saving again fetches '
-        'only the 8 that failed, and ends with every tile held', () async {
+        'only the 8 not held, and ends with every tile held', () async {
       var room = 5;
       final io = FaultyIO((step, path) {
         if (step != Step.write) return false;
@@ -559,7 +585,8 @@ void main() {
         final first = SizedServer();
         final before = await TileStoreDownloader(store(first.client))
             .save(plan);
-        expect(before.failed, 8);
+        expect(before.failed, inInclusiveRange(1, 2));
+        expect(before.stopReason, ImagerySaveStop.storage);
         final missing = {
           for (final t in plan.tiles.tiles)
             if (!await store(first.client).holds(layer.id, t.z, t.x, t.y))
@@ -589,23 +616,31 @@ void main() {
 
     for (final step in Step.values.where((s) => s != Step.deleteTemp)) {
       final lost = step == Step.write || step == Step.rename;
-      test('QA S03-28 AC3 (D03-180): a save where ${step.name} fails for '
-          'zoom 16 counts ${lost ? '9 failed' : 'none failed'}', () async {
-        final io = FaultyIO((s, path) => s == step && zoomOf(path) == 16);
-        await withFaults(io, () async {
-          final tiles = store(SizedServer().client);
-          final result = await TileStoreDownloader(tiles).save(plan13());
-          expect(result.failed, lost ? 9 : 0);
-          expect(result.fetched, lost ? 4 : 13);
-          expect(await tiles.sizeBytes(), result.bytesSaved);
-          expect(temporaries(), isEmpty);
-        });
-      });
+      // 2026-12-04, S04-24 AC1: a lost write stops the save, so 1 or 2
+      // zoom-16 tiles (those open) fail, not all 9.
+      test(
+        'QA S03-28 AC3 (D03-180): a save where ${step.name} fails for '
+        'zoom 16 ${lost ? 'stops, 1 or 2 failed' : 'counts none failed'}',
+        () async {
+          final io = FaultyIO((s, path) => s == step && zoomOf(path) == 16);
+          await withFaults(io, () async {
+            final tiles = store(SizedServer().client);
+            final result = await TileStoreDownloader(tiles).save(plan13());
+            expect(result.failed, lost ? inInclusiveRange(1, 2) : 0);
+            expect(result.stopReason, lost ? ImagerySaveStop.storage : isNull);
+            expect(result.fetched, lost ? 4 : 13);
+            expect(await tiles.sizeBytes(), result.bytesSaved);
+            expect(temporaries(), isEmpty);
+          });
+        },
+      );
     }
 
+    // 2026-12-04, S04-24 AC1: a full disk now stops the save with the
+    // storage reason and message, where AC4's message counted 8 tiles.
     test('QA S03-28 AC4 (D03-180): the saver, the disk filling after 5 '
-        "tiles: the end message is AC4's for 8 tiles, and the saved size "
-        'is what is on disk', () async {
+        'tiles: it stops with the storage reason, and the saved size is '
+        'what is on disk', () async {
       await withFaults(fillsAfter(5), () async {
         final tiles = store(SizedServer().client);
         final container = ProviderContainer(
@@ -630,17 +665,10 @@ void main() {
         );
         final saving = container.read(imagerySaverProvider)!;
         final result = saving.result!;
-        expect(result.failed, 8);
-        expect(result.stopped, isFalse);
+        expect(result.failed, inInclusiveRange(1, 2));
+        expect(result.stopReason, ImagerySaveStop.storage);
         expect(saving.progress.bytesSaved, await tiles.sizeBytes());
         expect(sizes.every((s) => s <= result.bytesSaved), isTrue);
-        expect(
-          result.failed == 0
-              ? imagerySavedMessage
-              : imagerySavedExceptMessage(result.failed),
-          "Imagery saved, except 8 tiles that couldn't be loaded. Try again "
-          'later.',
-        );
       });
     });
 
@@ -690,7 +718,9 @@ void main() {
         final plan = plan13();
         final result = await TileStoreDownloader(store(server.client))
             .save(plan);
-        expect(result.failed, 9);
+        // 2026-12-04, S04-24 AC1: the first lost write stops the save, so
+        // 1 or 2 zoom-16 tiles fail, not 9; none of zoom 16 is held.
+        expect(result.failed, inInclusiveRange(1, 2));
         final saved = result.bytesSaved;
         expect(await store(server.client).sizeBytes(), 300 + saved);
 

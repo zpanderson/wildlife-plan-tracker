@@ -13,21 +13,73 @@ import 'logged_site.dart';
 /// same threshold as "Logged on site" (Q75).
 const roughPositionMeters = onSiteAccuracyMeters;
 
-/// [meters] in whole feet with the number format: 8 gives "26".
+/// The largest accuracy shown, in meters (100 km; S04-30 AC3, D04-9,
+/// S04-37). No phone reports a larger one, and larger values overflow the
+/// feet [accuracyFeet] shows: 1e308 m throws, 1e300 m shows a 19-digit
+/// number.
+const maxReadAccuracyMeters = 100000.0;
+
+/// An accuracy as it may be shown (S04-37 AC1): [meters] when it is finite,
+/// 0 or more and at most [maxReadAccuracyMeters], else null (none, `NaN`,
+/// an infinity, a negative number or one over the limit). Null shows as a
+/// fix with no accuracy does (S03-9's choice 3). Only what is shown
+/// changes: a stored accuracy keeps its value, and a status worked out
+/// from it (Logged on site) still reads the stored value.
+double? shownAccuracyMeters(double? meters) =>
+    meters == null ||
+        !meters.isFinite ||
+        meters < 0 ||
+        meters > maxReadAccuracyMeters
+    ? null
+    : meters;
+
+/// The new-feature route's `accuracy` (S04-30 AC3): a finite number from 0
+/// to [maxReadAccuracyMeters], in meters ([shownAccuracyMeters]). Anything
+/// else (none, text, `NaN`, `Infinity`, `-Infinity`, a negative number or
+/// one over the limit, from a hand-made link) is null, as a fix with no
+/// accuracy is (S03-9's choice 3).
+double? readAccuracyMeters(String? text) =>
+    shownAccuracyMeters(double.tryParse(text ?? ''));
+
+/// [meters] in whole feet with the number format: 8 gives "26". Only for an
+/// accuracy [shownAccuracyMeters] keeps: the texts below, Move's warning,
+/// an entry's "Logged on site" line and a photo's location line pass
+/// theirs through it first (S04-37; a test lists every caller).
 String accuracyFeet(double meters) =>
     formatNumber((meters * feetPerMeter).round());
 
-/// Section 1's Position accuracy: "Accurate to about 26 ft".
-String accuracyLabel(double meters) =>
-    'Accurate to about ${accuracyFeet(meters)} ft';
+/// Section 1's Position accuracy: "Accurate to about 26 ft", or null for an
+/// accuracy that isn't shown ([shownAccuracyMeters], S04-37).
+String? accuracyLabel(double? meters) {
+  final shown = shownAccuracyMeters(meters);
+  return shown == null ? null : 'Accurate to about ${accuracyFeet(shown)} ft';
+}
 
 /// The warning for a GPS point accurate to worse than 100 ft (S03-9 AC2),
-/// or null. It never blocks saving.
-String? roughPositionWarning(double meters) => meters > roughPositionMeters
-    ? 'Your position is only accurate to about ${accuracyFeet(meters)} ft. '
-          'Long-press the map to place the point exactly, or save it here '
-          'anyway.'
-    : null;
+/// or null, also for an accuracy that isn't shown (S04-37). It never
+/// blocks saving.
+String? roughPositionWarning(double? meters) {
+  final shown = shownAccuracyMeters(meters);
+  return shown != null && shown > roughPositionMeters
+      ? 'Your position is only accurate to about ${accuracyFeet(shown)} ft. '
+            'Long-press the map to place the point exactly, or save it here '
+            'anyway.'
+      : null;
+}
+
+/// The warning under the drawing bar for a point from "Add my position"
+/// less accurate than 100 ft (S04-30 AC4), or null, also for an accuracy
+/// that isn't shown (S04-37). Nothing is saved while drawing, so it
+/// doesn't speak of saving as [roughPositionWarning] does. It never
+/// blocks: the point is added.
+String? drawingRoughPositionWarning(double? meters) {
+  final shown = shownAccuracyMeters(meters);
+  return shown != null && shown > roughPositionMeters
+      ? 'Your position is only accurate to about ${accuracyFeet(shown)} ft. '
+            'Tap the map or use "Add point" to place this point exactly, or '
+            'keep it.'
+      : null;
+}
 
 /// The form's name for a feature's stored practice that no saved version
 /// has (a row from another phone, for instance).
@@ -74,10 +126,6 @@ final class FeatureActivityChoices {
   /// Whether "Show all activities" is offered: a plan that doesn't cover
   /// every activity.
   bool get offersShowAll => hasPlan && others.isNotEmpty;
-
-  /// Whether [activity] is marked as outside this year's plan.
-  bool isOutsidePlan(Activity activity) =>
-      hasPlan && !planned.contains(activity);
 }
 
 /// The Activity list's label for [activity] outside this year's plan

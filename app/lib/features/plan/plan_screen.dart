@@ -20,6 +20,7 @@ import '../../core/widgets/coverage_banner.dart';
 import '../../core/widgets/discard_edit.dart';
 import '../../core/widgets/plan_files.dart';
 import '../../core/widgets/plan_summary.dart';
+import '../../core/widgets/system_bar.dart';
 
 /// "Plan" (S02-13 AC1, AC2): the property's latest saved version as the app
 /// holds it, with "Edit plan", and a card while unsaved changes exist
@@ -123,7 +124,10 @@ class _PlanView extends ConsumerWidget {
           )
         : null;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: padAboveSystemBar(
+        context,
+        const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      ),
       children: [
         if (unsaved != null) ...[
           _UnsavedChangesCard(draft: unsaved),

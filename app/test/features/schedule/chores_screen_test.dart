@@ -13,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chore_editor.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chores_screen.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/plan_edit_helpers.dart';
 import '../../support/reminder_helpers.dart';
 import '../../support/test_app.dart';
@@ -237,8 +238,17 @@ void main() {
     },
   );
 
-  testWidgets('S03-4 AC7: a Weekly practice preselects Weekly and Monday; a Monthly practice preselects Monthly and day 1, '
-      'only while no day is chosen (S03-32 AC9)', (tester) async {
+  // Renamed on 2026-12-05 by S04-35 AC1 (v0.4.0 observation 31): since
+  // S04-29 AC4 this test shows no preset applying, only a day chosen under
+  // one kind keeping a practice's preset from applying. Was "S03-4 AC7: a
+  // Weekly practice preselects Weekly and Monday; a Monthly practice
+  // preselects Monthly and day 1, only while no day is chosen (S03-32
+  // AC9)". The presets applying are in chore_followups_test.dart.
+  testWidgets('S03-4 AC7, S04-29 AC4: a day chosen under one kind keeps a '
+      'practice\'s preset from applying: Monthly\'s day 15 and day 20 and '
+      'Weekly\'s Wed stay when a practice is picked (S03-32 AC9)', (
+    tester,
+  ) async {
     final plan = await choresPlan();
     await pumpTall(plan.app, tester);
     await openChores(tester);
@@ -257,7 +267,10 @@ void main() {
     expect(repeats(tester), ReminderRuleKind.monthly);
     expect(choreDay(tester), 15);
 
-    // From Weekly to a Monthly practice, which sets day 1.
+    // Changed on 2026-12-04 by S04-29 AC4: day 20 is chosen under Monthly,
+    // so a Monthly practice picked under Weekly no longer sets day 1; only
+    // "For" changes, and day 20 is kept. (Before, the preset applied
+    // because no weekday was chosen under Weekly.)
     await tester.tap(find.text('Monthly'));
     await tester.pumpAndSettle();
     await tapVisible(tester, find.byType(DropdownButtonFormField<int>));
@@ -266,8 +279,11 @@ void main() {
     await tester.tap(find.text('Weekly'));
     await tester.pumpAndSettle();
     await pickFor(tester, 'Water source checks');
-    expect(repeats(tester), ReminderRuleKind.monthly);
-    expect(choreDay(tester), 1);
+    expect(repeats(tester), ReminderRuleKind.weekly);
+    expect(selectedDays(tester), isEmpty);
+    await tester.tap(find.text('Monthly'));
+    await tester.pumpAndSettle();
+    expect(choreDay(tester), 20);
 
     // A practice done once leaves the editor as it is.
     await tester.tap(find.text('Weekly'));
@@ -662,8 +678,9 @@ void main() {
         await tester.pumpAndSettle();
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        // Changed on 2026-12-04 (S04-22 AC3, AC5): the editor has a change
+        // (Monthly), so Back now asks "Discard changes?"; "Discard" leaves.
+        await pageBackDiscarding(tester);
 
         await tester.tap(find.text('Old chore'));
         await tester.pumpAndSettle();

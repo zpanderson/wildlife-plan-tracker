@@ -22,6 +22,10 @@ abstract final class DrawingTexts {
   static const keepDrawing = 'Keep drawing';
   static const discard = 'Discard';
 
+  /// Cancel or Back with the shape's points moved (S04-33 AC3), with
+  /// `DiscardTexts`' "Keep editing" and "Discard" (`askDiscardChanges`).
+  static const discardShapeTitle = 'Discard changes to this shape?';
+
   /// The shape-editing bar's prompt (S03-11 AC6).
   static const editPrompt = 'Drag a point to move it.';
 
@@ -74,13 +78,14 @@ class DrawingBar extends StatelessWidget {
       false when drawing.meters != null => lengthLabel(drawing.meters!),
       _ => null,
     };
-    final accuracy = accuracyMeters;
     return _Bar(
       key: const ValueKey('drawing-bar'),
       prompt: drawing.prompt,
       measure: measure,
-      accuracy: accuracy == null ? null : accuracyLabel(accuracy),
-      warning: accuracy == null ? null : roughPositionWarning(accuracy),
+      // None for an accuracy too large to show (S04-37 AC4).
+      accuracy: accuracyLabel(accuracyMeters),
+      // Drawing's own wording: nothing is saved here (S04-30 AC4).
+      warning: drawingRoughPositionWarning(accuracyMeters),
       error: drawing.error,
       tools: drawing.target.closed
           ? SegmentedButton<DrawingTool>(

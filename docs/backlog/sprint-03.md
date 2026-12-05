@@ -4471,6 +4471,14 @@ Lines and areas
    One acre is 4,046.8564224 m², on the WGS84 ellipsoid (a = 6,378,137 m,
    f = 1/298.257223563). (Values replaced on 2026-11-30, M6, D18: the sphere
    read 0.11% high at 30°N.) [unit]
+
+   **Note on AC4 and AC5 (2026-12-04, S04-28):** `areaProblem` no longer
+   checks the point limit; `validateArea` does, as do `validateLine`, the
+   drawing tools and the repositories' writes (`areaPointCountProblem`). A
+   stored area over the limit, from a later version, is measured. Also,
+   `areaAcres` gives null ("Can't be measured") when a part's holes leave
+   it a net area of zero or less, and `partSquareMeters` sums the lobes of
+   a part whose edges cross (S03-14 AC11's ranking only).
 6. Given `rectangleFromCorners(a, b)`, then it returns 4 points: a, (a's
    latitude, b's longitude), b, (b's latitude, a's longitude). The sides run
    north–south and east–west. Two corners with the same latitude or the same
@@ -8197,6 +8205,14 @@ Location and labels
      malformed and is ignored.
   5. AC4: minutes and seconds of 60 or more aren't refused (AC4 doesn't ask
      it), so `(30/1, 4506144/100000, 0/1)` reads as written.
+
+  **Note (2026-12-04, S04-26):** assumption 4 now checks the whole offset
+  against −12:00 to +14:00, so "+14:01" and "−12:01" to "−14:00" are
+  ignored too (S04-26 AC1). AC1's sniffer no longer reads a byte over
+  `0x7F` through a mask, and reads a `ftyp` box of size 0 or 1 (S04-26
+  AC2). In AC9, "earlier in the pick" means an earlier *accepted* photo:
+  a copy of a photo left out by the limit is over the limit too (S04-26
+  AC3).
 - **Tests:** 102, in 6 files under `test/core/domain/photos/`.
 
 **QA (2026-12-01, round 11a)**
@@ -10088,9 +10104,10 @@ where its data comes from, so that I rely on it the right way.
    - "The app doesn't give tax or legal advice."
    - "Showing or saving map imagery tells the imagery provider, the USGS
      National Map, roughly which area the map shows. Nothing else is sent."
-   - "Map imagery you view is kept on this phone, up to 500 MB, until you
-     clear it in Property details."
-   The last two were added on 2026-11-30 (O13). "500 MB" is formatted from
+   - "Map imagery you view or save is kept on this phone, up to 500 MB,
+     until you clear it in Property details."
+   The last two were added on 2026-11-30 (O13). "view" became "view or
+   save" on 2026-12-04 (S04-29 AC3, observation 253). "500 MB" is formatted from
    `maxTileStoreBytes` (S03-8 AC12), so the text follows the constant.
    [widget]
 3. Given a section "Data sources", then it lists each source that the bundled

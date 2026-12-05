@@ -42,7 +42,12 @@ class Photos extends Table with CommonColumns {
   /// The name the picker gave.
   TextColumn get fileName => text()();
   TextColumn get mimeType => text().check(
-    mimeType.isIn(const ['image/jpeg', 'image/png', 'image/heic', 'image/heif']),
+    mimeType.isIn(const [
+      'image/jpeg',
+      'image/png',
+      'image/heic',
+      'image/heif',
+    ]),
   )();
 
   /// The original's size, unmodified (PHO-3).
@@ -61,15 +66,13 @@ class Photos extends Table with CommonColumns {
 
   /// The original's SHA-256 in lowercase hex: with the id, the file's
   /// identity (D12).
-  TextColumn get contentHash =>
-      text().check(contentHash.length.equals(64))();
+  TextColumn get contentHash => text().check(contentHash.length.equals(64))();
 
   /// When the photo was taken (UTC), and where that came from: `exif` or
   /// `device`. Both or neither.
   DateTimeColumn get takenAt => dateTime().nullable()();
-  TextColumn get takenAtSource => text().nullable().check(
-    takenAtSource.isIn(const ['exif', 'device']),
-  )();
+  TextColumn get takenAtSource =>
+      text().nullable().check(takenAtSource.isIn(const ['exif', 'device']))();
 
   /// The photo's own position (WGS84), from EXIF or the phone's GPS when
   /// taken in the app. Both or neither, with `location_source` set exactly
@@ -78,9 +81,8 @@ class Photos extends Table with CommonColumns {
       real().nullable().check(latitude.isBetweenValues(-90, 90))();
   RealColumn get longitude =>
       real().nullable().check(longitude.isBetweenValues(-180, 180))();
-  TextColumn get locationSource => text().nullable().check(
-    locationSource.isIn(const ['exif', 'device']),
-  )();
+  TextColumn get locationSource =>
+      text().nullable().check(locationSource.isIn(const ['exif', 'device']))();
   RealColumn get locationAccuracyM => real()
       .named('location_accuracy_m')
       .nullable()

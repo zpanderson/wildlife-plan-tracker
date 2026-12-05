@@ -20,11 +20,13 @@ LoggedSite? watchLoggedSite(WidgetRef ref, LogEntry entry) {
   }
   final boundary = ref.watch(propertyBoundaryProvider(entry.propertyId));
   if (!boundary.hasValue && !boundary.hasError) return null;
-  // A boundary that can't be read is treated as none (Q131).
+  // A stored boundary that can't be read gives the position alone (S04-29
+  // AC2, Q131); a boundary that failed to load is treated as none.
   final status = loggedSiteStatus(
     point,
     entry.loggedAccuracyM,
     boundary.value?.area,
+    boundaryUnreadable: boundary.value?.isUnreadable ?? false,
   );
   return (
     status: status,

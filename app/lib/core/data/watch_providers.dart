@@ -120,6 +120,14 @@ final recentPracticeKeysProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
+/// Whether the overview draws the county lines and the counties' names on
+/// this phone (S04-45 AC2): off while it is read, when no row is stored,
+/// and when it can't be read (the overview reads `.value ?? false`).
+final countyLinesProvider = StreamProvider<bool>(
+  (ref) => ref.watch(mapLayersStoreProvider).watchCountyLines(),
+  retry: noRetry,
+);
+
 /// The files linked to the plan version with this id, by position
 /// (S02-5).
 final planDocumentsProvider = StreamProvider.autoDispose

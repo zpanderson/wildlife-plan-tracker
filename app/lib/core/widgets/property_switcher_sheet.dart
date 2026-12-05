@@ -4,27 +4,47 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/app_routes.dart';
 import '../app/current_property.dart';
+import '../app/map_overview.dart';
 import '../data/watch_providers.dart';
 
+/// The sheet's first row on the Map tab, and the Map tab's title while the
+/// overview shows (S04-14 AC2, AC3; overview design, texts).
+const allPropertiesLabel = 'All properties';
+
 /// Opens the "Switch property" sheet (S01-7 AC8).
-Future<void> showPropertySwitcher(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const PropertySwitcherSheet(),
-    );
+///
+/// With [offerAllProperties] (the Map tab's title, S04-14 AC2), its first
+/// row is "All properties" when there are two or more properties.
+Future<void> showPropertySwitcher(
+  BuildContext context, {
+  bool offerAllProperties = false,
+}) => showModalBottomSheet<void>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => PropertySwitcherSheet(offerAllProperties: offerAllProperties),
+);
 
 /// Every property, with a check on the current one, and an "Add property"
-/// row. Tapping a property makes it current.
+/// row. Tapping a property makes it current, which also ends the Map tab's
+/// overview (D28).
+///
+/// With [offerAllProperties] and two or more properties, "All properties"
+/// comes first: tapping it shows the Map tab's overview, and while the
+/// overview shows, the sheet's one check is on it (S04-14 AC2, AC3).
 class PropertySwitcherSheet extends ConsumerWidget {
-  const PropertySwitcherSheet({super.key});
+  const PropertySwitcherSheet({super.key, this.offerAllProperties = false});
+
+  /// Whether the sheet may offer "All properties" (only the Map tab's).
+  final bool offerAllProperties;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final properties = ref.watch(propertiesProvider).value ?? const [];
     final currentId = ref.watch(currentPropertyIdProvider);
+    final allProperties = offerAllProperties && properties.length >= 2;
+    final overview = allProperties && ref.watch(mapOverviewProvider);
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -45,6 +65,21 @@ class PropertySwitcherSheet extends ConsumerWidget {
               child: ListView(
                 shrinkWrap: true,
                 children: [
+                  if (allProperties)
+                    ListTile(
+                      key: const ValueKey('switcher-all-properties'),
+                      title: const Text(allPropertiesLabel),
+                      trailing: overview
+                          ? const Icon(
+                              Icons.check,
+                              semanticLabel: 'Shown on the map',
+                            )
+                          : null,
+                      onTap: () {
+                        ref.read(mapOverviewProvider.notifier).show();
+                        Navigator.of(context).pop();
+                      },
+                    ),
                   for (final property in properties)
                     ListTile(
                       title: Text(
@@ -52,7 +87,7 @@ class PropertySwitcherSheet extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: property.id == currentId
+                      trailing: !overview && property.id == currentId
                           ? const Icon(
                               Icons.check,
                               semanticLabel: 'Current property',

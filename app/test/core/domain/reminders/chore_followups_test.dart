@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
-import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/chore_form.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/chore_reminders.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/reminder_settings.dart';
@@ -220,43 +219,53 @@ void main() {
     });
   });
 
+  // Changed on 2026-12-04 by S04-29 AC4 (carried-over item 26,
+  // observation 294): the preset applies only while no day is chosen under
+  // either kind, so `presetApplies` no longer takes the kind shown. Before,
+  // Weekly shown with a day of the month chosen, and Monthly shown with a
+  // weekday chosen, let the preset apply.
   group('S03-32 AC9: presetApplies', () {
-    test('S03-32 AC9: Weekly shown with no weekday chosen: the preset '
-        'applies; with any weekday chosen, it does not', () {
+    test('S03-32 AC9: no weekday and no day of the month chosen: the '
+        'preset applies; with a weekday chosen, it does not', () {
       expect(
-        presetApplies(
-          kind: ReminderRuleKind.weekly,
-          weekdays: const [],
-          dayOfMonthChosen: true,
-        ),
+        presetApplies(weekdays: const [], dayOfMonthChosen: false),
         isTrue,
       );
       expect(
+        presetApplies(weekdays: const [3, 5], dayOfMonthChosen: false),
+        isFalse,
+      );
+    });
+
+    test('S03-32 AC9: with a day of the month chosen, it does not', () {
+      expect(
+        presetApplies(weekdays: const [], dayOfMonthChosen: true),
+        isFalse,
+      );
+    });
+  });
+
+  group('S04-29 AC4: a day chosen under either kind', () {
+    test('S04-29 AC4: a saved "Every Saturday" chore switched to Monthly, '
+        'with no day of the month chosen: Saturday is still chosen under '
+        'Weekly, so the preset does not apply', () {
+      expect(
         presetApplies(
-          kind: ReminderRuleKind.weekly,
-          weekdays: const [3, 5],
+          weekdays: const [DateTime.saturday],
           dayOfMonthChosen: false,
         ),
         isFalse,
       );
     });
 
-    test('S03-32 AC9: Monthly shown with no day of the month chosen: the '
-        'preset applies; with one chosen, it does not', () {
+    test('S04-29 AC4: a day of the month chosen, then Weekly shown with no '
+        'weekday: the preset does not apply', () {
       expect(
-        presetApplies(
-          kind: ReminderRuleKind.monthly,
-          weekdays: const [6],
-          dayOfMonthChosen: false,
-        ),
-        isTrue,
+        presetApplies(weekdays: const [], dayOfMonthChosen: true),
+        isFalse,
       );
       expect(
-        presetApplies(
-          kind: ReminderRuleKind.monthly,
-          weekdays: const [],
-          dayOfMonthChosen: true,
-        ),
+        presetApplies(weekdays: const [6], dayOfMonthChosen: true),
         isFalse,
       );
     });

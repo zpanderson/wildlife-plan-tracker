@@ -8,6 +8,7 @@ import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_legend.dart';
 import '../../core/domain/map/symbol_library.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_scene.dart';
 
@@ -30,6 +31,41 @@ final mapFilterProvider = StreamProvider.autoDispose.family<MapFilter, String>(
   retry: noRetry,
 );
 
+/// "Show" (S03-13 AC5, S04-31, S04-38): saves property [propertyId]'s
+/// filter with [feature] on show again (its activity and type, and any
+/// year when the year hides it), and the map follows it. The years of
+/// work are the ones the map draws with, read at the tap; while they
+/// aren't loaded, the feature counts as having none, so the year goes.
+///
+/// Returns whether it was saved. A filter that can't be saved (an
+/// `Exception`, an `ArgumentError` or a `StateError`) leaves the map and
+/// the stored filter as they were, and the caller says "The change
+/// couldn't be saved." (S04-34 AC6). Other errors are bugs and still
+/// surface.
+Future<bool> showHiddenFeature(
+  WidgetRef ref,
+  String propertyId,
+  MapFeatureInfo feature,
+) => writeSucceeded(() async {
+  final years =
+      ref.read(entryYearsByFeatureProvider(propertyId)).value ?? const {};
+  await ref
+      .read(mapFilterStoreProvider)
+      .showFeature(propertyId, feature, entryYearsByFeature: years);
+});
+
+/// Saves [filter] for property [propertyId] on this phone (S03-7 AC7), and
+/// the map follows it. Returns whether it was saved: a filter that can't
+/// be saved leaves the map and the stored filter as they were, and the
+/// caller says so (S04-34 AC6).
+Future<bool> saveMapFilter(
+  WidgetRef ref,
+  String propertyId,
+  MapFilter filter,
+) => writeSucceeded(
+  () => ref.read(mapFilterStoreProvider).save(propertyId, filter),
+);
+
 /// The years of each feature's linked entries, for the year filter (S03-7
 /// AC8).
 final entryYearsByFeatureProvider = StreamProvider.autoDispose
@@ -48,6 +84,7 @@ final class MapView {
   MapView({
     required this.scene,
     required this.start,
+    required this.isEmpty,
     this.propertyPoint,
     MapFilter? filter,
     this.counts = const FeatureCounts(shown: 0, total: 0),
@@ -67,8 +104,9 @@ final class MapView {
 
   /// Whether the property has nothing to show, so the empty card shows
   /// (S04-4 AC5): no readable boundary, no feature with a readable shape
-  /// (shown or hidden by the filters) and no map point.
-  bool get isEmpty => start is MapStartTexas;
+  /// (shown or hidden by the filters) and no map point
+  /// ([mapHasNothingToShow]).
+  final bool isEmpty;
 
   /// The property's filter on this phone (S03-7 AC7).
   final MapFilter filter;
@@ -88,6 +126,7 @@ final class MapView {
   MapView withScene(MapScene scene) => MapView(
     scene: scene,
     start: start,
+    isEmpty: isEmpty,
     propertyPoint: propertyPoint,
     filter: filter,
     counts: counts,
@@ -202,6 +241,11 @@ final mapViewProvider = Provider.autoDispose
             boundary: area,
             features: features.requireValue,
             visible: visible,
+            mapPoint: propertyPoint,
+          ),
+          isEmpty: mapHasNothingToShow(
+            boundary: area,
+            features: features.requireValue,
             mapPoint: propertyPoint,
           ),
           propertyPoint: propertyPoint,

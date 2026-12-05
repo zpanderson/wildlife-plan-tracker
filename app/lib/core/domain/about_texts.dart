@@ -43,7 +43,8 @@ List<String> importantParagraphs({required int maxImageryBytes}) => [
   "The app doesn't give tax or legal advice.",
   'Showing or saving map imagery tells the imagery provider, the USGS '
       'National Map, roughly which area the map shows. Nothing else is sent.',
-  'Map imagery you view is kept on this phone, up to '
+  // "view or save" since S04-29 AC3 (S03-28's "Save imagery").
+  'Map imagery you view or save is kept on this phone, up to '
       '${formatStorageLimit(maxImageryBytes)}, until you clear it in Property '
       'details.',
   addressLookupParagraph,
@@ -64,6 +65,11 @@ const countyListFailedMessage = "The county list couldn't be loaded.";
 const ecoregionListFailedMessage = "The ecoregion list couldn't be loaded.";
 const practiceCatalogFailedMessage = "The practice catalog couldn't be loaded.";
 const mapImageryFailedMessage = "The map imagery source couldn't be loaded.";
+
+/// The row of the state outline and county lines (S04-17 AC9) when their
+/// file can't be loaded.
+const referenceLinesFailedMessage =
+    "The state and county lines couldn't be loaded.";
 
 final _urlPattern = RegExp(r'https://[^\s,()]+');
 final _retrievedPattern = RegExp(r'retrieved (\d{4})-(\d{2})-(\d{2})');

@@ -294,11 +294,7 @@ void main() {
         );
         expect(
           tester.getSemantics(title),
-          isSemantics(
-            isButton: true,
-            hasEnabledState: true,
-            isEnabled: false,
-          ),
+          isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
         );
         await tester.tap(title, warnIfMissed: false);
         await tester.pumpAndSettle();

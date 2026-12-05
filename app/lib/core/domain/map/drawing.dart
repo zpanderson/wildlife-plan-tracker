@@ -202,13 +202,20 @@ final class DrawingFinish {
 
 /// Moving the points of a saved line or area of one ring (S03-11 AC6). Each
 /// drag is one move, and Undo takes back the last move.
+///
+/// For an area, the full S03-6 AC4 check runs when editing starts, once
+/// when each drag ends ([dragEnded]) and on Save. While a handle moves only
+/// its two edges are checked, and a problem the last full check found stays
+/// in [error] until a full check no longer finds it (S04-33 AC1), so the
+/// bar never measures a shape that check refuses.
 final class ShapeEdit {
   ShapeEdit._({
     required this.closed,
     required this.original,
     required List<GeoPoint> points,
-    required List<({List<GeoPoint> points, String? error})> history,
+    required List<_ShapeEditStep> history,
     this.error,
+    this._checked,
   }) : points = List.unmodifiable(points),
        _history = List.unmodifiable(history);
 
@@ -221,8 +228,10 @@ final class ShapeEdit {
   );
 
   /// Editing [area], which must be one part with no holes (Q103). A stored
-  /// area that fails S03-6 AC4 starts with that message as [error], so it
-  /// can be fixed here (O12).
+  /// area that fails S03-6 AC4, or has more points than the limit, starts
+  /// with that message as [error], so it can be fixed here (O12). The limit
+  /// still blocks in the drawing tools (S04-28 AC1), though `areaProblem`
+  /// no longer checks it.
   factory ShapeEdit.area(AreaGeometry area) {
     if (!canEditShape(area)) {
       throw ArgumentError.value(
@@ -231,12 +240,14 @@ final class ShapeEdit {
         'Only an area of one part with no holes can be edited',
       );
     }
+    final problem = areaPointCountProblem(area) ?? areaProblem(area);
     return ShapeEdit._(
       closed: true,
       original: area,
       points: area.parts.single.outer,
       history: const [],
-      error: areaProblem(area),
+      error: problem,
+      checked: problem,
     );
   }
 
@@ -249,15 +260,22 @@ final class ShapeEdit {
   /// The points as they are now.
   final List<GeoPoint> points;
 
-  /// The crossing a moved vertex makes, or Save's error, shown in the bar.
+  /// The crossing a moved vertex makes, the last full check's problem, or
+  /// Save's error, shown in the bar.
   final String? error;
 
-  final List<({List<GeoPoint> points, String? error})> _history;
+  /// An area's problem as the last full check found it (when editing
+  /// began, when a drag ended, or on Save), or null; always null for a
+  /// line. It stays in [error] while a handle moves (S04-33 AC1).
+  final String? _checked;
+
+  final List<_ShapeEditStep> _history;
 
   /// Whether Undo can take back a move.
   bool get canUndo => _history.isNotEmpty;
 
-  /// Whether any point has moved from where it was saved.
+  /// Whether any point has moved from where it was when editing began, so
+  /// moves that put every point back are no change (S04-33 AC3).
   bool get changed {
     final before = original.allPoints.toList();
     if (before.length != points.length) return true;
@@ -270,7 +288,8 @@ final class ShapeEdit {
   /// Point [index] dragged to [to]. With [start], this is the first position
   /// of a new drag, so it begins a move that Undo takes back. Only the two
   /// edges that meet at the point are checked (map design 3.4); a crossing
-  /// shows as [error] without ending the drag.
+  /// shows as [error] without ending the drag. Without one, [error] is the
+  /// last full check's problem, if any (S04-33 AC1).
   ShapeEdit drag(int index, GeoPoint to, {required bool start}) {
     RangeError.checkValidIndex(index, points);
     final moved = [...points]..[index] = to;
@@ -279,8 +298,27 @@ final class ShapeEdit {
       closed: closed,
       original: original,
       points: moved,
-      history: start ? [..._history, (points: points, error: error)] : _history,
-      error: crosses ? areaEdgesCrossMessage : null,
+      history: start
+          ? [..._history, (points: points, error: error, checked: _checked)]
+          : _history,
+      error: crosses ? areaEdgesCrossMessage : _checked,
+      checked: _checked,
+    );
+  }
+
+  /// The drag has ended: for an area, S03-6 AC4's full check runs once, and
+  /// its problem, or none, is [error] from now on (S04-33 AC1). A line is
+  /// returned as it is: Save checks it.
+  ShapeEdit dragEnded() {
+    if (!closed) return this;
+    final problem = validateArea(points);
+    return ShapeEdit._(
+      closed: closed,
+      original: original,
+      points: points,
+      history: _history,
+      error: problem,
+      checked: problem,
     );
   }
 
@@ -294,12 +332,14 @@ final class ShapeEdit {
       points: last.points,
       history: _history.sublist(0, _history.length - 1),
       error: last.error,
+      checked: last.checked,
     );
   }
 
-  /// The acreage as the points move: null for a line, or while the moved
-  /// edges cross. Measured without the full check (D18's plane), which Save
-  /// runs.
+  /// The acreage as the points move: null for a line, or while [error]
+  /// shows (a crossing at the moved edges, or the last full check's
+  /// problem). Measured without the full check (D18's plane), which runs
+  /// when a drag ends and on Save.
   double? get acres => !closed || error != null
       ? null
       : unvalidatedAcres(AreaGeometry.ring(points));
@@ -319,6 +359,7 @@ final class ShapeEdit {
           points: points,
           history: _history,
           error: problem,
+          checked: closed ? problem : _checked,
         ),
       );
     }
@@ -329,6 +370,14 @@ final class ShapeEdit {
     );
   }
 }
+
+/// A move Undo takes back: the points before it, the error then, and the
+/// last full check's problem then.
+typedef _ShapeEditStep = ({
+  List<GeoPoint> points,
+  String? error,
+  String? checked,
+});
 
 /// What Save gave: the shape to store, or the edit to go on with.
 final class ShapeEditSave {

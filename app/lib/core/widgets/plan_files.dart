@@ -5,8 +5,9 @@ import '../data/database.dart';
 import '../data/mappers.dart';
 import '../data/providers.dart';
 import '../domain/plan_document.dart';
-import '../platform/document_files.dart';
+import '../data/document_files.dart';
 import '../platform/document_opener.dart';
+import 'system_bar.dart';
 
 /// One attached file as a row (shared labels): its name, and "Document ·
 /// 2.4 MB" or "Page photo · 2.1 MB". A file whose document row is deleted
@@ -122,7 +123,10 @@ class _PlanFilesSheet extends StatelessWidget {
         Flexible(
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: padAboveSystemBar(
+              context,
+              const EdgeInsets.only(bottom: 16),
+            ),
             children: [
               for (final document in documents)
                 PlanFileTile(

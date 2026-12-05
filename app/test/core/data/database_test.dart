@@ -61,24 +61,21 @@ void main() {
     // S02-5 AC1 replaces S01-6 AC1's version 1 and adds three tables;
     // S03-7 AC1 makes it version 3 with six more; S04-2 AC1 version 4
     // with one more.
-    test(
-      'S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1: the seventeen tables '
-      'exist and schemaVersion is 4',
-      () async {
-        final rows = await data.db
-            .customSelect(
-              "SELECT name FROM sqlite_master WHERE type = 'table' "
-              "AND name NOT LIKE 'sqlite_%'",
-            )
-            .get();
-        expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-        expect(data.db.schemaVersion, 4);
-        final version = await data.db
-            .customSelect('PRAGMA user_version')
-            .getSingle();
-        expect(version.read<int>('user_version'), 4);
-      },
-    );
+    test('S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1: the seventeen tables '
+        'exist and schemaVersion is 4', () async {
+      final rows = await data.db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%'",
+          )
+          .get();
+      expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
+      expect(data.db.schemaVersion, 4);
+      final version = await data.db
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.read<int>('user_version'), 4);
+    });
 
     test('S01-6 AC1: every table has the common columns', () async {
       for (final table in tables) {

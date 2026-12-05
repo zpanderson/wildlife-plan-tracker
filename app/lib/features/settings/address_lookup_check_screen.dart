@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/domain/address_lookup.dart';
 import '../../core/domain/property_details_input.dart';
 import '../../core/platform/address_lookup.dart';
+import '../../core/widgets/system_bar.dart';
 
 /// The address lookup check's texts (S04-1 AC9, Q171). Debug builds only,
 /// so they are the developer's words, not the app's.
 abstract final class LookupCheckTexts {
   static const title = 'Address lookup check';
-  static const entry = 'Address lookup check';
   static const intro =
       'Debug builds only (S04-1). Shows what this phone\'s address lookup '
       'returns for an address, exactly as received, before any rule reads '
@@ -272,7 +272,10 @@ class _AddressLookupCheckScreenState
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: padAboveSystemBar(
+          context,
+          const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        ),
         children: [
           const Text(LookupCheckTexts.intro),
           const SizedBox(height: 12),

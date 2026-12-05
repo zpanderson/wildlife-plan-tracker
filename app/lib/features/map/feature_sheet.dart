@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import '../../core/app/app_routes.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
+import '../../core/data/feature_service.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
@@ -22,6 +25,7 @@ import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_messages.dart';
 import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/feature_badge.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/widgets/add_photos_sheet.dart';
@@ -29,6 +33,8 @@ import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/entry_tile.dart';
 import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
+import '../../core/widgets/sheet_messenger.dart';
+import 'filters_sheet.dart' show MapFilterTexts;
 import 'map_data.dart';
 
 /// The feature sheet's texts (S03-10 AC1, AC2, AC6, AC7).
@@ -60,17 +66,23 @@ enum FeatureSheetResult {
 /// Opens feature [featureId]'s sheet over the map (S03-10 AC1). It returns
 /// [FeatureSheetResult.move] when "Move" was tapped,
 /// [FeatureSheetResult.editShape] for "Edit shape" (S03-11 AC6), else null. "Edit", "Log
-/// work here" and "Delete" are done from the sheet.
+/// work here" and "Delete" are done from the sheet. Its messages show
+/// through [onMessage], the Map tab's messenger (S04-32 AC1).
 Future<FeatureSheetResult?> showFeatureSheet(
   BuildContext context, {
   required String propertyId,
   required String featureId,
+  ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<FeatureSheetResult>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
   useSafeArea: true,
-  builder: (_) => FeatureSheet(propertyId: propertyId, featureId: featureId),
+  builder: (_) => FeatureSheet(
+    propertyId: propertyId,
+    featureId: featureId,
+    onMessage: onMessage,
+  ),
 );
 
 /// Feature [featureId]'s linked entries that aren't deleted, latest start
@@ -126,10 +138,16 @@ class FeatureSheet extends ConsumerStatefulWidget {
     super.key,
     required this.propertyId,
     required this.featureId,
+    this.onMessage,
   });
 
   final String propertyId;
   final String featureId;
+
+  /// Shows the sheet's messages ("Entry saved", a failed delete) in the Map
+  /// tab's own messenger, so the map's overlays lift over them (S04-32
+  /// AC1). Without it, they show in the nearest messenger.
+  final ValueChanged<String>? onMessage;
 
   @override
   ConsumerState<FeatureSheet> createState() => _FeatureSheetState();
@@ -145,8 +163,75 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   FeatureKey get _key =>
       (propertyId: widget.propertyId, featureId: widget.featureId);
 
+  /// The service that counts this feature's photos being prepared, and
+  /// its changes, so the placeholders follow photos picked on an earlier
+  /// sheet too (S04-26 AC4).
+  late final FeatureService _features;
+  late final StreamSubscription<String> _preparingChanged;
+
+  /// The once-only photo messages, once while this sheet is open (S03-15
+  /// AC7, AC16; S04-39 AC5), as the entry form keeps its own. A flow that
+  /// ends after the sheet closed still uses them; a sheet opened again
+  /// starts afresh.
+  final _notices = PhotoNotices();
+
+  @override
+  void initState() {
+    super.initState();
+    _features = ref.read(featureServiceProvider);
+    _preparingChanged = _features.photosPreparingChanged.listen((id) {
+      if (id == widget.featureId && mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_preparingChanged.cancel());
+    super.dispose();
+  }
+
+  /// Where the sheet's messages go: [FeatureSheet.onMessage], else the
+  /// nearest messenger. Read before an await, as a messenger is.
+  ValueChanged<String> _messages() {
+    if (widget.onMessage case final show?) return show;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    return (message) =>
+        messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// The sheet's own messenger, for a failure while the sheet stays open
+  /// (S04-34 AC7).
+  final _sheetMessenger = GlobalKey<SheetMessengerState>();
+
+  /// Where a failure from the sheet shows: over the sheet while it is
+  /// open, where it can be read (S04-34 AC7); else as [_messages]. Read
+  /// before an await, as a messenger is.
+  ValueChanged<String> _failures() {
+    final elsewhere = _messages();
+    return (message) {
+      if (_sheetMessenger.currentState?.show(message) ?? false) return;
+      elsewhere(message);
+    };
+  }
+
+  /// "Show" on "Your filters hide this feature." (S04-31 AC3): a filter
+  /// that can't be saved says so over the sheet, and the line stays
+  /// (S04-34 AC6).
+  Future<void> _showHidden(MapFeatureInfo feature) async {
+    final show = _failures();
+    if (!await showHiddenFeature(ref, widget.propertyId, feature)) {
+      show(photoChangeFailedMessage);
+    }
+  }
+
+  /// Closes the sheet with [result], once. It pops only while the sheet's
+  /// route is current (D04-17), as the boundary sheet's close for a
+  /// boundary deleted elsewhere does: the post-frame close for a feature
+  /// deleted elsewhere can run after the Map tab has popped the sheet, and
+  /// a pop then would pop the Map tab's page.
   void _close([FeatureSheetResult? result]) {
     if (_closing) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     _closing = true;
     Navigator.of(context).pop(result);
   }
@@ -168,12 +253,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             propertyId: widget.propertyId,
             mapFeatureId: feature.id,
           );
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final show = _messages();
     final saved = await _run(() => context.push<bool>(location));
     if (saved != true) return;
-    messenger?.showSnackBar(
-      const SnackBar(content: Text(FeatureSheetTexts.entrySaved)),
-    );
+    show(FeatureSheetTexts.entrySaved);
   }
 
   /// "Edit" (AC4): the feature form with the saved values. The sheet stays
@@ -181,79 +264,99 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   Future<void> _edit(MapFeatureInfo feature) =>
       _run(() => context.push<String>(AppRoutes.editMapFeature(feature.id)));
 
-  /// Photos being prepared for this feature: shown as placeholders until
-  /// they are saved (S03-17 AC2).
-  var _preparing = 0;
+  /// Photos being prepared for this feature, from this sheet or one closed
+  /// meanwhile: shown as placeholders until they are saved (S03-17 AC2),
+  /// and counted by feature id in [FeatureService] (S04-26 AC4).
+  int get _preparing => _features.photosPreparing(widget.featureId);
 
   /// "Add photos" (S03-17 AC1, AC2): S03-15's sheet; the photos are saved
   /// to the feature as soon as they are prepared, by a service that
-  /// outlives this sheet, so closing it meanwhile still saves them.
+  /// outlives this sheet, so closing it meanwhile still saves them, and
+  /// still counts them until then (S04-26 AC4, AC5).
   Future<void> _addPhotos(List<PhotoItem> saved) async {
-    final features = ref.read(featureServiceProvider);
+    final features = _features;
     final intake = ref.read(photoIntakeProvider);
     final featureId = widget.featureId;
-    var picked = 0;
-    await addPhotos(
-      context,
-      ref,
-      target: PhotoIntakeTarget(
-        kind: PhotoTarget.feature,
-        propertyId: widget.propertyId,
-        existing: [
-          for (final item in saved)
-            if (item.contentHash case final hash?)
-              (contentHash: hash, isDeleted: false),
-        ],
-        // Photos still being prepared count toward the 20 (D03-172).
-        reserved: _preparing,
-      ),
-      onPicked: (count, _) {
-        picked = count;
-        if (mounted) setState(() => _preparing += count);
-      },
-      onPrepared: (photos) async {
-        try {
-          if (photos.isEmpty) return const [];
-          await features.addPhotos(featureId, photos);
-          return [photosAddedMessage(photos.length)];
-        } on Object catch (error) {
-          if (error is! Exception &&
-              error is! ArgumentError &&
-              error is! StateError) {
-            rethrow;
-          }
-          // Not saved: their files go now, not with the sweep. A refusal
-          // (the feature filled meanwhile, D03-172) says why.
+    // The flow's messages, "2 photos added" included, show in the Map
+    // tab's messenger when the map gave one (S04-32 AC1, D04-10).
+    final onMessage = widget.onMessage;
+    PhotoPreparation? preparation;
+    try {
+      await addPhotos(
+        context,
+        ref,
+        target: PhotoIntakeTarget(
+          kind: PhotoTarget.feature,
+          propertyId: widget.propertyId,
+          existing: [
+            for (final item in saved)
+              if (item.contentHash case final hash?)
+                (contentHash: hash, isDeleted: false),
+          ],
+          // Photos still being prepared count toward the 20 (D03-172),
+          // those of a sheet closed meanwhile too (S04-26 AC4).
+          reserved: features.photosPreparing(featureId),
+        ),
+        notices: _notices,
+        onMessage: onMessage,
+        onPicked: (count, _) {
+          preparation = features.startPreparing(featureId, count);
+        },
+        onPrepared: (photos) async {
           try {
-            await intake.discard(photos);
-          } on Exception {
-            // The sweep takes them later.
+            if (photos.isEmpty) return const PreparedOutcome();
+            final stored = await features.addPhotos(
+              featureId,
+              photos,
+              preparation: preparation,
+            );
+            // The feature was deleted meanwhile: they went with it, as its
+            // delete dialog said, so nothing is said of them, gallery copy
+            // included (S04-36 AC4, D04-11).
+            if (stored.any((row) => row.deletedAt != null)) {
+              return const PreparedOutcome.storedDeleted();
+            }
+            return PreparedOutcome([photosAddedMessage(photos.length)]);
+          } on Object catch (error) {
+            // A refusal or a failed save (S04-35 AC16); anything else is a
+            // bug and surfaces.
+            if (!isWriteRefusal(error)) rethrow;
+            // Not saved: their files go now, not with the sweep. A refusal
+            // (the feature filled meanwhile, D03-172) says why.
+            try {
+              await intake.discard(photos);
+            } on Exception {
+              // The sweep takes them later.
+            }
+            // None was stored, so nothing says it was added (S04-39).
+            // The count given to the save, not the number picked: "The
+            // photos couldn't be added." for two or more (S04-34 AC8).
+            return PreparedOutcome.notStored([
+              error is ArgumentError
+                  ? overLimitMessage(PhotoTarget.feature, photos.length)
+                  : photosNotAddedMessage(photos.length),
+            ]);
+          } finally {
+            preparation?.end();
           }
-          return [
-            error is ArgumentError
-                ? overLimitMessage(PhotoTarget.feature, photos.length)
-                : photoFailedMessage,
-          ];
-        } finally {
-          if (mounted) setState(() => _preparing -= picked);
-        }
-      },
-    );
+        },
+      );
+    } finally {
+      // Preparing failed, or ended any other way: never left counted
+      // (S04-26 AC5).
+      preparation?.end();
+    }
   }
 
   /// Opens the viewer at [item], in its saved mode (S03-17 AC3).
   Future<void> _openPhoto(PhotoItem item) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final show = _messages();
     final result = await _run(
       () => context.push<Object?>(
         AppRoutes.featurePhoto(widget.featureId, item.id),
       ),
     );
-    if (result == photoViewerDeletedLast) {
-      messenger?.showSnackBar(
-        const SnackBar(content: Text(photoDeletedMessage)),
-      );
-    }
+    if (result == photoViewerDeletedLast) show(photoDeletedMessage);
   }
 
   /// "Delete" (AC6): "Delete Feeder 4?", then a soft delete, with its
@@ -262,8 +365,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   Future<void> _delete(MapFeatureInfo feature, int linkedEntries) async {
     final photos =
         ref.read(featurePhotosProvider(feature.id)).value ?? const [];
+    // Those being prepared go with it too (S04-36 AC3); the gallery copies
+    // are only known for saved ones.
     final withPhotos = deletedWithText(
-      photos.length,
+      photos.length + _preparing,
       anyInGallery: photos.any((photo) => photo.hasGalleryCopy),
     );
     final confirmed = await _run(
@@ -291,18 +396,25 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      _closing = true;
-      await ref.read(featureServiceProvider).softDelete(feature.id);
-    } on Exception {
+    final show = _failures();
+    _closing = true;
+    // A refusal (an `ArgumentError` or a `StateError`) says so as a failed
+    // write does; the sheet stays open, and the message shows over it
+    // (S04-34 AC7).
+    final deleted = await writeSucceeded(
+      () => ref.read(featureServiceProvider).softDelete(feature.id),
+    );
+    if (!deleted) {
       _closing = false;
-      messenger?.showSnackBar(
-        const SnackBar(content: Text(FeatureSheetTexts.deleteFailed)),
-      );
+      show(FeatureSheetTexts.deleteFailed);
       return;
     }
-    if (mounted) Navigator.of(context).pop();
+    // Only while the sheet's route is current (D04-17): once the Map tab
+    // has popped it (another property became current), it stays mounted
+    // for its exit animation, and a pop would pop the Map tab's page.
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<T?> _run<T>(Future<T?> Function() action) async {
@@ -316,7 +428,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SheetMessenger(key: _sheetMessenger, child: _content(context));
+
+  Widget _content(BuildContext context) {
     final features = ref.watch(mapFeaturesProvider(widget.propertyId));
     final plans = ref.watch(propertyPlansProvider(widget.propertyId));
     if (features.hasError || plans.hasError) {
@@ -340,6 +455,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
     }
     final rows = ref.watch(featureEntryRowsProvider(_key));
     final photos = ref.watch(featurePhotosProvider(widget.featureId)).value;
+    // Opened from an entry while the filters hide it (S04-31 AC3); the
+    // line goes once the feature is on the map again.
+    final filter = ref.watch(mapFilterProvider(widget.propertyId)).value;
+    final years = ref
+        .watch(entryYearsByFeatureProvider(widget.propertyId))
+        .value;
+    final hidden =
+        filter != null && years != null && filter.hides(feature, years);
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
@@ -349,6 +472,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         controller: controller,
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          if (hidden)
+            _HiddenByFilters(onShow: () => unawaited(_showHidden(feature!))),
           _Details(
             feature: feature!,
             choices: ref.watch(
@@ -403,6 +528,44 @@ class _Padded extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Padding(padding: const EdgeInsets.all(24), child: child);
+}
+
+/// "Your filters hide this feature." with "Show" (S04-31 AC3), at the top
+/// of the sheet of a feature the filters keep off the map.
+class _HiddenByFilters extends StatelessWidget {
+  const _HiddenByFilters({required this.onShow});
+
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('feature-sheet-hidden'),
+      padding: const EdgeInsets.fromLTRB(24, 0, 16, 8),
+      child: Row(
+        children: [
+          Icon(
+            Icons.filter_alt_outlined,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              MapFilterTexts.hidesFeature,
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: onShow,
+            child: const Text(MapFilterTexts.show),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The name, "Feeder · Supplemental food", practice, notes and measurement

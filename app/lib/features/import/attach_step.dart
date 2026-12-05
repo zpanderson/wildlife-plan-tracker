@@ -107,7 +107,9 @@ class _AttachStepState extends ConsumerState<AttachStep> {
 
   Future<void> _remove(Document document) async {
     final remove = await _confirm(
-      title: 'Remove ${document.fileName}?',
+      // The name as the list shows it: "B.pdf (deleted)" once its document
+      // row is deleted (S04-29 AC1, S03-31 AC5).
+      title: 'Remove ${document.title}?',
       text:
           'It will be removed from the plan. Nothing else in the plan '
           'changes.',

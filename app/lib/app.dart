@@ -3,15 +3,16 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app/app_routes.dart';
+import 'core/app/current_property.dart';
 import 'core/app/debug_checks.dart';
 import 'core/app/import_steps.dart';
 import 'core/app/notifications.dart';
 import 'core/app/property_route.dart';
 import 'core/app/today.dart';
 import 'core/data/providers.dart';
-import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
+import 'core/domain/map/feature_form.dart' show readAccuracyMeters;
 import 'core/domain/map/geojson.dart';
 import 'core/domain/map/map_symbol.dart';
 import 'core/widgets/photo_list.dart';
@@ -175,7 +176,9 @@ GoRouter buildRouter({
           child: FeatureFormScreen.add(
             propertyId: propertyId,
             geometry: geometry,
-            accuracyMeters: double.tryParse(query['accuracy'] ?? ''),
+            // A value from a hand-made link that isn't a finite number from
+            // 0 to 100 km counts as no accuracy (S04-30 AC3, D04-9).
+            accuracyMeters: readAccuracyMeters(query['accuracy']),
           ),
         );
       },
@@ -439,9 +442,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             null) {
           return;
         }
-        await ref
-            .read(localSettingsRepositoryProvider)
-            .setValue(SettingKeys.lastPropertyId, propertyId);
+        // The one selector (D28, S04-14 AC1): it also ends the Map tab's
+        // overview.
+        await ref.read(currentPropertySelectorProvider).select(propertyId);
       } on Exception {
         // Home opens for the current property.
       }

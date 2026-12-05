@@ -16,18 +16,23 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/address_lookup.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/high_fence.dart';
+import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/month_day.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/report_requirement.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/platform/address_lookup.dart';
 import '../../core/widgets/acreage_notice.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/county_field.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/district_section.dart';
 import '../../core/widgets/ecoregion_field.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/saving_notice.dart';
+import '../../core/widgets/system_bar.dart';
 import 'account_rows.dart';
 import 'additional_counties_field.dart';
 import 'address_suggestions.dart';
@@ -127,6 +132,12 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   /// Whether Sprint 1's ecoregion text was matched to the list yet (AC9).
   var _ecoregionMatched = false;
+
+  /// The location as the form opened, and as matched to the ecoregion list
+  /// once it loaded (AC9) while still unchanged: both are the opened value
+  /// for "Discard changes?", since the match isn't the user's (S04-22 AC1).
+  late final PropertyLocation _openedLocation;
+  PropertyLocation? _matchedOpened;
   late final _totalAcres = TextEditingController(
     text: _numberText(widget.initial?.totalAcres),
   );
@@ -178,7 +189,16 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     text: _stored?.highFenceNote,
   );
 
-  late final _owners = [for (final o in widget.owners) OwnerDraft.of(o)];
+  /// The physical address as cleaned ([cleanAddress]), following its four
+  /// fields: what an owner card's box "Mailing address is the property's
+  /// address" copies, and, while empty, why the box is disabled (S04-44).
+  late final _physical = ValueNotifier(_cleanPhysical());
+
+  /// The owner cards; a card whose saved mailing address is the physical
+  /// address opens with its box checked (S04-44 AC4).
+  late final _owners = [
+    for (final o in widget.owners) OwnerDraft.of(o, property: _physical.value),
+  ];
 
   /// The accounts, a stored account with no county preset to the County
   /// when there is one (section 1).
@@ -191,7 +211,17 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   /// (S02-7 AC6, S02-8).
   final _totalKey = GlobalKey<FormFieldState<String>>();
   final _wildlifeKey = GlobalKey<FormFieldState<String>>();
+
+  /// From the tap on Save until its save ends, the check of the fields
+  /// included: the guard is `busy` (S04-34 AC10).
   var _saving = false;
+
+  /// "Saving… The form closes when it's saved." (S04-34 AC10).
+  final _savingNotice = SavingNotice();
+
+  /// Set once Save has written the property: the form is closing, and
+  /// "Discard changes?" doesn't ask (S04-22).
+  var _closing = false;
 
   bool get _hasAddress {
     final stored = _stored;
@@ -215,9 +245,36 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     ),
   );
 
+  Address _cleanPhysical() => cleanAddress(
+    street: _street.text,
+    city: _city.text,
+    state: _state.text,
+    zip: _zip.text,
+  );
+
+  /// The physical address's fields changed, by typing or a pick.
+  void _physicalEdited() => _physical.value = _cleanPhysical();
+
+  /// The physical address changed once cleaned: each owner card with its
+  /// box checked follows it, as a pick fills fields (no pause, no lookup),
+  /// and its Name is checked again, since the copied values count as typed
+  /// on the card (S04-44 AC2, AC6, AC7).
+  void _followPhysical() {
+    for (final owner in _owners) {
+      if (!owner.atProperty.value) continue;
+      owner.follow(_physical.value);
+      owner.nameKey.currentState?.validate();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _openedLocation = _location;
+    for (final controller in [_street, _city, _state, _zip]) {
+      controller.addListener(_physicalEdited);
+    }
+    _physical.addListener(_followPhysical);
     // Asked once when the form opens; it sends nothing (S04-3's notes).
     // Nothing is looked up until the user edits an address (D23).
     final lookup = ref.read(addressLookupProvider);
@@ -240,6 +297,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   @override
   void dispose() {
     _addressSuggester.dispose();
+    _physical.dispose();
     for (final controller in [
       _name,
       _totalAcres,
@@ -263,12 +321,24 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     super.dispose();
   }
 
+  /// Save: one at a time, and none once the form is closing. Busy from
+  /// the tap until the save ends, so Back and a tapped reminder say
+  /// "Saving…" instead of asking (S04-34 AC10).
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _closing) return;
+    setState(() => _saving = true);
+    try {
+      await _validateAndSave();
+    } finally {
+      _savingNotice.hide();
+      if (mounted && !_closing) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _validateAndSave() async {
     // Every error shows, and the first is brought into view (S02-7 AC7).
     if (!await validateAndReveal(_formKey.currentState!)) return;
     if (!mounted) return;
-    _saving = true;
     // Save never waits on a lookup, and an answer arriving afterwards
     // changes nothing (S04-3 AC6).
     for (final suggester in _suggesters) {
@@ -282,20 +352,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     );
     final (month, day) = (_dueMonth, _dueDay);
     final stored = _stored;
-    // The address's point goes with the address (S04-2 AC5): kept while the
-    // address stays in its place, none once it moves or is cleared; a
-    // suggestion picked in this edit brings its own (S04-3 AC5).
-    final addressPoint = addressPointOnSave(
-      stored: Address(
-        street: stored?.addressStreet,
-        city: stored?.addressCity,
-        state: stored?.addressState,
-        zip: stored?.addressZip,
-      ),
-      storedPoint: stored?.addressPoint,
-      saved: address,
-      picked: _addressSuggester.picked,
-    );
+    final addressPoint = _addressPoint(address);
     // Start from the saved property, so fields this form doesn't show are
     // kept.
     final fields = (stored ?? const PropertyFields(name: '')).copyWith(
@@ -325,8 +382,13 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     );
     final counties = _accountCounties;
     final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    // Only the write is caught: the form stays open with its values, and
+    // Save can be tapped again (S04-34 AC9). What follows a saved write is
+    // as before.
+    final Property property;
     try {
-      final property = await ref
+      property = await ref
           .read(propertyServiceProvider)
           .save(
             propertyId: widget.initial?.id,
@@ -337,18 +399,146 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 ?accountFieldsOf(account, counties),
             ],
           );
-      if (!_isEdit) {
+    } catch (error) {
+      if (!isWriteRefusal(error)) rethrow;
+      messenger.showSnackBar(
+        const SnackBar(content: Text(propertySaveFailedMessage)),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (!_isEdit) {
+      // The save goes on until Home shows the new property: until then the
+      // form stays busy and registered, so a tapped reminder whose route
+      // is pushed is dropped rather than replaced by the `go` (S04-47 AC2,
+      // observation 103).
+      try {
         await selectCurrentProperty(ref, property.id);
-        router.go(AppRoutes.home);
-      } else if (router.canPop()) {
-        // Back to where Edit was opened: Home or Property details (S03-1
-        // AC6).
-        router.pop();
-      } else {
-        router.go(AppRoutes.home);
+      } finally {
+        // Saved: Back no longer asks, and the form isn't registered
+        // (S04-22).
+        if (mounted) setState(() => _closing = true);
       }
-    } finally {
-      _saving = false;
+      router.go(AppRoutes.home);
+      return;
+    }
+    // Saved: Back no longer asks, and the form isn't registered (S04-22).
+    setState(() => _closing = true);
+    if (router.canPop()) {
+      // Back to where Edit was opened: Home or Property details (S03-1
+      // AC6).
+      router.pop();
+    } else {
+      router.go(AppRoutes.home);
+    }
+  }
+
+  /// The point saved with [address], the physical address as cleaned
+  /// (S04-2 AC5): kept while the address stays in its place, none once it
+  /// moves or is cleared; a suggestion picked in this edit brings its own
+  /// (S04-3 AC5).
+  GeoPoint? _addressPoint(Address address) {
+    final stored = _stored;
+    return addressPointOnSave(
+      stored: Address(
+        street: stored?.addressStreet,
+        city: stored?.addressCity,
+        state: stored?.addressState,
+        zip: stored?.addressZip,
+      ),
+      storedPoint: stored?.addressPoint,
+      saved: address,
+      picked: _addressSuggester.picked,
+    );
+  }
+
+  /// The form's raw inputs for "Discard changes?" (D31, S04-22 AC1): what
+  /// Save writes, each text as typed. The address's point is the one Save
+  /// would write, so a picked suggestion that moves it is a change. A
+  /// blank owner card or account row, which Save drops, isn't listed.
+  ///
+  /// Each part is one entry, so a later input is one more entry here; an
+  /// owner card's are in [OwnerDraft.inputs].
+  List<Object?> _inputs() {
+    final counties = _accountCounties;
+    return [
+      _name.text,
+      _location == _matchedOpened ? _openedLocation : _location,
+      _additionalCounties,
+      _reportRequired,
+      _dueMonth,
+      _dueDay,
+      _totalAcres.text,
+      _wildlifeAcres.text,
+      _street.text,
+      _city.text,
+      _state.text,
+      _zip.text,
+      _addressPoint(
+        cleanAddress(
+          street: _street.text,
+          city: _city.text,
+          state: _state.text,
+          zip: _zip.text,
+        ),
+      ),
+      _locationText.text,
+      _legal.text,
+      _highFence,
+      _highFenceNote.text,
+      [
+        for (final account in _accounts)
+          if (accountFieldsOf(account, counties) != null)
+            (
+              id: account.id,
+              number: account.number.text,
+              county: effectiveCounty(account, counties),
+            ),
+      ],
+      [for (final owner in _owners) ?owner.inputs()],
+    ];
+  }
+
+  /// What "Discard changes?" listens to for typing (S04-22): every text
+  /// field and the address suggestions (a pick sets the point).
+  Listenable get _typing => Listenable.merge([
+    _name,
+    _totalAcres,
+    _wildlifeAcres,
+    _street,
+    _city,
+    _state,
+    _zip,
+    _addressSuggester,
+    _locationText,
+    _legal,
+    _highFenceNote,
+    for (final account in _accounts) account.number,
+    for (final owner in _owners) ...[...owner.texts, owner.atProperty],
+  ]);
+
+  /// "Discard" was chosen, from Back or a notification: the form is
+  /// leaving, so no lookup is asked from now on, as after Save (S04-3 AC6).
+  Future<void> _stopLookups() async {
+    for (final suggester in _suggesters) {
+      suggester.close();
+    }
+  }
+
+  /// The tapped reminder whose "Discard" ran [_stopLookups] was dropped
+  /// after all (a form under this one whose discard threw; S04-35 AC13,
+  /// observation 129): the form is open with its values, so the addresses
+  /// suggest again, with the lookup if it became available meanwhile, and
+  /// each owner card following the property's address still asks nothing.
+  void _resumeLookups() {
+    _addressSuggester
+      ..reopen()
+      ..lookup = _lookup;
+    for (final owner in _owners) {
+      owner.suggester
+        ..reopen()
+        ..lookup = _lookup
+        ..held = owner.atProperty.value;
     }
   }
 
@@ -391,232 +581,251 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     final ecoregions = ref.watch(ecoregionDataProvider).value;
     if (ecoregions != null && !_ecoregionMatched) {
       _ecoregionMatched = true;
+      final opened = _location == _openedLocation;
       _location = _location.matchEcoregionText(ecoregions);
+      if (opened) _matchedOpened = _location;
     }
     final directory = ref.watch(countyDirectoryProvider).value;
     final title = _isEdit ? editPropertyTitle : addPropertyTitle;
     final fenceAdvice = highFenceAdvice(_highFence, _highFenceNote.text);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: [TextButton(onPressed: _save, child: const Text(saveLabel))],
-      ),
-      // Each field checks itself as the user types (S02-7 AC5); a
-      // form-level mode would check every field once any one changed.
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _field(
-                _name,
-                nameLabel,
-                validator: propertyNameError,
-                capitalization: TextCapitalization.words,
-              ),
-              CountyField(location: _location, onChanged: _setLocation),
-              DistrictSection(location: _location),
-              AdditionalCountiesField(
-                counties: _additionalCounties,
-                countyFips: _location.countyFips,
-                onAdd: (county) => _setAdditionalCounties([
-                  ..._additionalCounties,
-                  county.fips,
-                ]),
-                onRemove: (fips) => _setAdditionalCounties([
-                  for (final code in _additionalCounties)
-                    if (code != fips) code,
-                ]),
-              ),
-              AnnualReportFields(
-                required: _reportRequired,
-                month: _dueMonth,
-                day: _dueDay,
-                suggestion: _suggestedDue(directory),
-                onRequiredChanged: (value) =>
-                    setState(() => _reportRequired = value),
-                onDueChanged: (month, day) => setState(() {
-                  _dueMonth = month;
-                  _dueDay = day;
-                }),
-              ),
-              _field(
-                _totalAcres,
-                totalAcresLabel,
-                fieldKey: _totalKey,
-                validator: (text) => acreageErrors(
-                  totalAcres: text,
-                  wildlifeAcres: _wildlifeAcres.text,
-                ).total,
-                number: true,
-                onChanged: (_) => _wildlifeKey.currentState?.validate(),
-              ),
-              _field(
-                _wildlifeAcres,
-                wildlifeAcresLabel,
-                fieldKey: _wildlifeKey,
-                validator: (text) => acreageErrors(
-                  totalAcres: _totalAcres.text,
-                  wildlifeAcres: text,
-                ).wildlife,
-                number: true,
-                // The minimum acreage note follows the typing (S02-8 AC6).
-                helper: acreageNoticeFor(
-                  ref,
-                  wildlifeAcres: _wildlifeAcres.text,
-                  ecoregionKey: _location.ecoregionKey,
-                ),
-                onChanged: (_) {
-                  setState(() {});
-                  _totalKey.currentState?.validate();
-                },
-              ),
-              EcoregionField(location: _location, onChanged: _setLocation),
-              const SizedBox(height: 8),
-              _heading(whereHeading),
-              // Suggestions show under the part typed in (D04-5); the notice
-              // stays under the State and ZIP row (S04-3 AC7).
-              AddressSuggestionsSlot(
-                suggester: _addressSuggester,
-                part: AddressPart.street,
-                field: _field(
-                  _street,
-                  streetAddressLabel,
-                  validator: streetError,
+    // Back asks before it drops a change (D31, S04-22 AC1).
+    return DiscardGuard(
+      inputs: _inputs,
+      listenable: _typing,
+      leaving: _closing,
+      // While Save runs, Back and a tapped reminder say "Saving…" and the
+      // form stays (S04-34 AC10).
+      busy: _saving,
+      onBusy: () => _savingNotice.show(context),
+      discard: _stopLookups,
+      onKept: _resumeLookups,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(title),
+          actions: [TextButton(onPressed: _save, child: const Text(saveLabel))],
+        ),
+        // Each field checks itself as the user types (S02-7 AC5); a
+        // form-level mode would check every field once any one changed.
+        body: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _field(
+                  _name,
+                  nameLabel,
+                  validator: propertyNameError,
                   capitalization: TextCapitalization.words,
-                  onChanged: (_) => _addressEdited(AddressPart.street),
                 ),
-              ),
-              AddressSuggestionsSlot(
-                suggester: _addressSuggester,
-                part: AddressPart.city,
-                field: _field(
-                  _city,
-                  cityLabel,
-                  validator: cityError,
-                  capitalization: TextCapitalization.words,
-                  onChanged: (_) => _addressEdited(AddressPart.city),
+                CountyField(location: _location, onChanged: _setLocation),
+                DistrictSection(location: _location),
+                AdditionalCountiesField(
+                  counties: _additionalCounties,
+                  countyFips: _location.countyFips,
+                  onAdd: (county) => _setAdditionalCounties([
+                    ..._additionalCounties,
+                    county.fips,
+                  ]),
+                  onRemove: (fips) => _setAdditionalCounties([
+                    for (final code in _additionalCounties)
+                      if (code != fips) code,
+                  ]),
                 ),
-              ),
-              AddressSuggestionsSlot(
-                suggester: _addressSuggester,
-                part: AddressPart.stateZip,
-                field: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _field(
-                        _state,
-                        stateLabel,
-                        validator: stateError,
-                        capitalization: TextCapitalization.characters,
-                        onChanged: (_) => _addressEdited(AddressPart.stateZip),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: _field(
-                        _zip,
-                        zipLabel,
-                        validator: zipError,
-                        keyboard: TextInputType.number,
-                        onChanged: (_) => _addressEdited(AddressPart.stateZip),
-                      ),
-                    ),
-                  ],
+                AnnualReportFields(
+                  required: _reportRequired,
+                  month: _dueMonth,
+                  day: _dueDay,
+                  suggestion: _suggestedDue(directory),
+                  onRequiredChanged: (value) =>
+                      setState(() => _reportRequired = value),
+                  onDueChanged: (month, day) => setState(() {
+                    _dueMonth = month;
+                    _dueDay = day;
+                  }),
                 ),
-              ),
-              AddressLookupNotice(suggester: _addressSuggester),
-              _field(
-                _locationText,
-                locationLabel,
-                validator: locationDescriptionError,
-                multiline: true,
-                helper: const Text(locationHelper, maxLines: 4),
-              ),
-              _field(
-                _legal,
-                legalDescriptionLabel,
-                validator: legalDescriptionError,
-                multiline: true,
-                helper: const Text(legalDescriptionHelper, maxLines: 3),
-              ),
-              _heading(highFenceLabel),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SegmentedButton<HighFence>(
-                  key: const ValueKey('high-fence'),
-                  segments: [
-                    for (final value in HighFence.values)
-                      ButtonSegment(value: value, label: Text(value.label)),
-                  ],
-                  selected: {?_highFence},
-                  emptySelectionAllowed: true,
-                  showSelectedIcon: false,
-                  // Tapping the chosen one clears it (S03-29 AC8).
-                  onSelectionChanged: (selected) => setState(
-                    () =>
-                        _highFence = selected.isEmpty ? null : selected.single,
+                _field(
+                  _totalAcres,
+                  totalAcresLabel,
+                  fieldKey: _totalKey,
+                  validator: (text) => acreageErrors(
+                    totalAcres: text,
+                    wildlifeAcres: _wildlifeAcres.text,
+                  ).total,
+                  number: true,
+                  onChanged: (_) => _wildlifeKey.currentState?.validate(),
+                ),
+                _field(
+                  _wildlifeAcres,
+                  wildlifeAcresLabel,
+                  fieldKey: _wildlifeKey,
+                  validator: (text) => acreageErrors(
+                    totalAcres: _totalAcres.text,
+                    wildlifeAcres: text,
+                  ).wildlife,
+                  number: true,
+                  // The minimum acreage note follows the typing (S02-8 AC6).
+                  helper: acreageNoticeFor(
+                    ref,
+                    wildlifeAcres: _wildlifeAcres.text,
+                    ecoregionKey: _location.ecoregionKey,
+                  ),
+                  onChanged: (_) {
+                    setState(() {});
+                    _totalKey.currentState?.validate();
+                  },
+                ),
+                EcoregionField(location: _location, onChanged: _setLocation),
+                const SizedBox(height: 8),
+                _heading(whereHeading),
+                // Suggestions show under the part typed in (D04-5); the notice
+                // stays under the State and ZIP row (S04-3 AC7).
+                AddressSuggestionsSlot(
+                  suggester: _addressSuggester,
+                  part: AddressPart.street,
+                  field: _field(
+                    _street,
+                    streetAddressLabel,
+                    validator: streetError,
+                    capitalization: TextCapitalization.words,
+                    onChanged: (_) => _addressEdited(AddressPart.street),
                   ),
                 ),
-              ),
-              _field(
-                _highFenceNote,
-                highFenceNoteLabel,
-                validator: highFenceNoteError,
-                multiline: true,
-                helper: fenceAdvice == null
-                    ? null
-                    : AdviceView(
-                        fenceAdvice,
-                        textKey: const ValueKey('high-fence-advice'),
+                AddressSuggestionsSlot(
+                  suggester: _addressSuggester,
+                  part: AddressPart.city,
+                  field: _field(
+                    _city,
+                    cityLabel,
+                    validator: cityError,
+                    capitalization: TextCapitalization.words,
+                    onChanged: (_) => _addressEdited(AddressPart.city),
+                  ),
+                ),
+                AddressSuggestionsSlot(
+                  suggester: _addressSuggester,
+                  part: AddressPart.stateZip,
+                  field: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _field(
+                          _state,
+                          stateLabel,
+                          validator: stateError,
+                          capitalization: TextCapitalization.characters,
+                          onChanged: (_) =>
+                              _addressEdited(AddressPart.stateZip),
+                        ),
                       ),
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 8),
-              AccountRows(
-                accounts: _accounts,
-                property: _accountCounties,
-                directory: directory,
-                onAdd: () => setState(
-                  // A new row is preset to the County (section 1).
-                  () =>
-                      _accounts.add(AccountDraft(county: _location.countyFips)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: _field(
+                          _zip,
+                          zipLabel,
+                          validator: zipError,
+                          keyboard: TextInputType.number,
+                          onChanged: (_) =>
+                              _addressEdited(AddressPart.stateZip),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                onRemove: (index) {
-                  setState(() => _accounts.removeAt(index).dispose());
-                  _recheckAccounts();
-                },
-                onCountyChanged: (index, county) {
-                  setState(
-                    () => _accounts[index]
-                      ..county = county
-                      ..touched = true,
-                  );
-                  _recheckAccounts();
-                },
-                onNumberChanged: (index) {
-                  setState(() => _accounts[index].touched = true);
-                  _recheckAccounts();
-                },
-              ),
-              const SizedBox(height: 8),
-              OwnerCards(
-                owners: _owners,
-                onAdd: () => setState(
-                  () => _owners.add(OwnerDraft()..suggester.lookup = _lookup),
+                AddressLookupNotice(suggester: _addressSuggester),
+                _field(
+                  _locationText,
+                  locationLabel,
+                  validator: locationDescriptionError,
+                  multiline: true,
+                  helper: const Text(locationHelper, maxLines: 4),
                 ),
-                onRemove: (index) =>
-                    setState(() => _owners.removeAt(index).dispose()),
-                onMoveUp: (index) => setState(
-                  () => _owners.insert(index - 1, _owners.removeAt(index)),
+                _field(
+                  _legal,
+                  legalDescriptionLabel,
+                  validator: legalDescriptionError,
+                  multiline: true,
+                  helper: const Text(legalDescriptionHelper, maxLines: 3),
                 ),
-                onChanged: () => setState(() {}),
-              ),
-            ],
+                _heading(highFenceLabel),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SegmentedButton<HighFence>(
+                    key: const ValueKey('high-fence'),
+                    segments: [
+                      for (final value in HighFence.values)
+                        ButtonSegment(value: value, label: Text(value.label)),
+                    ],
+                    selected: {?_highFence},
+                    emptySelectionAllowed: true,
+                    showSelectedIcon: false,
+                    // Tapping the chosen one clears it (S03-29 AC8).
+                    onSelectionChanged: (selected) => setState(
+                      () => _highFence = selected.isEmpty
+                          ? null
+                          : selected.single,
+                    ),
+                  ),
+                ),
+                _field(
+                  _highFenceNote,
+                  highFenceNoteLabel,
+                  validator: highFenceNoteError,
+                  multiline: true,
+                  helper: fenceAdvice == null
+                      ? null
+                      : AdviceView(
+                          fenceAdvice,
+                          textKey: const ValueKey('high-fence-advice'),
+                        ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+                AccountRows(
+                  accounts: _accounts,
+                  property: _accountCounties,
+                  directory: directory,
+                  onAdd: () => setState(
+                    // A new row is preset to the County (section 1).
+                    () => _accounts.add(
+                      AccountDraft(county: _location.countyFips),
+                    ),
+                  ),
+                  onRemove: (index) {
+                    setState(() => _accounts.removeAt(index).dispose());
+                    _recheckAccounts();
+                  },
+                  onCountyChanged: (index, county) {
+                    setState(
+                      () => _accounts[index]
+                        ..county = county
+                        ..touched = true,
+                    );
+                    _recheckAccounts();
+                  },
+                  onNumberChanged: (index) {
+                    setState(() => _accounts[index].touched = true);
+                    _recheckAccounts();
+                  },
+                ),
+                const SizedBox(height: 8),
+                OwnerCards(
+                  owners: _owners,
+                  propertyAddress: _physical,
+                  onAdd: () => setState(
+                    () => _owners.add(OwnerDraft()..suggester.lookup = _lookup),
+                  ),
+                  onRemove: (index) =>
+                      setState(() => _owners.removeAt(index).dispose()),
+                  onMoveUp: (index) => setState(
+                    () => _owners.insert(index - 1, _owners.removeAt(index)),
+                  ),
+                  onChanged: () => setState(() {}),
+                ),
+              ],
+            ),
           ),
         ),
       ),

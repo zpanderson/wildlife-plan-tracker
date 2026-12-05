@@ -73,7 +73,9 @@ void main() {
       localPath: 'unused',
       mimeType: 'application/pdf',
     );
-    if (bytes != null) await store.save(document.fileKey!, _picked(name, bytes));
+    if (bytes != null) {
+      await store.save(document.fileKey!, _picked(name, bytes));
+    }
     return document;
   }
 
@@ -124,10 +126,9 @@ void main() {
     final filled = await backfill.run();
     expect(filled, unorderedEquals([a.id, b.id, receipt.id]));
 
-    Future<Document> row(String id) async =>
-        (await (data.db.select(
-          data.db.documents,
-        )..where((d) => d.id.equals(id))).getSingle());
+    Future<Document> row(String id) async => (await (data.db.select(
+      data.db.documents,
+    )..where((d) => d.id.equals(id))).getSingle());
     expect((await row(a.id)).contentHash, sha256.convert([1, 2, 3]).toString());
     expect((await row(b.id)).contentHash, sha256.convert([4, 5, 6]).toString());
     expect(

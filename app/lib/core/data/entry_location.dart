@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/map/logged_site.dart';
 import '../platform/location_service.dart';
+import 'location_service_provider.dart';
 import 'providers.dart' show localSettingsRepositoryProvider;
 import 'repositories/local_settings_repository.dart';
 

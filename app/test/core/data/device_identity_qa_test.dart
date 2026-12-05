@@ -219,28 +219,25 @@ void main() {
   });
 
   group('QA S03-22: failures', () {
-    test(
-      'QA S03-22 S03-23 D03-2: when the device id file can\'t be written (an I/O error such as a full phone), start-up still sweeps the files within seconds',
-      () async {
-        final app = TestApp();
-        final stray = 'documents/${newId()}/${newId()}.pdf';
-        app.store.files[stray] = 1;
-        app.store.modified[stray] = app.now.subtract(const Duration(days: 2));
-        // FileDeviceIdStore.write throws a FileSystemException, an
-        // Exception: Riverpod 3 retries a FutureProvider that throws one
-        // (StateError, which the developer's test uses, is an Error and
-        // isn't retried), so `deviceIdProvider.future` stays pending.
-        app.deviceIds.error = const FileSystemException(
-          'No space left on device',
-        );
-        final container = ProviderContainer(overrides: app.overrides);
-        addTearDown(container.dispose);
+    test('QA S03-22 S03-23 D03-2: when the device id file can\'t be written (an I/O error such as a full phone), start-up still sweeps the files within seconds', () async {
+      final app = TestApp();
+      final stray = 'documents/${newId()}/${newId()}.pdf';
+      app.store.files[stray] = 1;
+      app.store.modified[stray] = app.now.subtract(const Duration(days: 2));
+      // FileDeviceIdStore.write throws a FileSystemException, an
+      // Exception: Riverpod 3 retries a FutureProvider that throws one
+      // (StateError, which the developer's test uses, is an Error and
+      // isn't retried), so `deviceIdProvider.future` stays pending.
+      app.deviceIds.error = const FileSystemException(
+        'No space left on device',
+      );
+      final container = ProviderContainer(overrides: app.overrides);
+      addTearDown(container.dispose);
 
-        await runStartUpTasks(container).timeout(const Duration(seconds: 5));
+      await runStartUpTasks(container).timeout(const Duration(seconds: 5));
 
-        expect(app.store.deleted, [stray]);
-      },
-    );
+      expect(app.store.deleted, [stray]);
+    });
 
     test('QA S03-22 AC2: a crash between the setting and the file (setting written, file not) gives a new id on the next start', () async {
       final data = TestData();

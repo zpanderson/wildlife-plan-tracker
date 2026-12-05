@@ -60,8 +60,10 @@ Future<void> pumpAbout(
   await tester.pumpAndSettle();
 }
 
+// Changed on 2026-12-05 (S04-17 AC9): 5,600 px tall, as About has one more
+// row (the state and county lines), so the whole list is still built.
 void useTallScreen(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 5200);
+  tester.view.physicalSize = const Size(1080, 5600);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
 }

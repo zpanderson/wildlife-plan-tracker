@@ -9,6 +9,7 @@ import 'package:wildlife_plan_tracker/core/data/reminder_sync.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/reminder_settings.dart';
+import 'package:wildlife_plan_tracker/core/domain/reminders/schedule_ends.dart';
 
 import '../../support/test_app.dart';
 
@@ -74,9 +75,11 @@ class _Phone {
     );
   }
 
-  /// The ids the phone holds, by the date in their key (`<choreId>|<date>`).
+  /// The ids the phone holds, by the date in their key (`<choreId>|<date>`):
+  /// the chore's, without S04-20's last notification.
   Map<String, int> get idsByDate => {
-    for (final n in scheduler.held.values) n.key.split('|')[1]: n.id,
+    for (final n in scheduler.held.values)
+      if (n.key != scheduleEndsKey) n.key.split('|')[1]: n.id,
   };
 
   /// The instant the phone holds for the chore on [date].
@@ -107,8 +110,10 @@ void main() {
       expect(phone.scheduler.calls, isNot(contains('cancelAll')));
       expect(
         phone.scheduler.scheduled.map((n) => n.id).toSet(),
-        ids.values.toSet(),
-        reason: 'every Monday moved by an hour',
+        {...ids.values, scheduleEndsId},
+        reason:
+            'every Monday moved by an hour, and the last notification '
+            '(S04-20, at 8:00 AM on the horizon\'s end)',
       );
       expect(phone.instantOn('2026-11-30'), DateTime.utc(2026, 11, 30, 15));
       for (final date in ids.keys) {
@@ -148,7 +153,8 @@ void main() {
       expect(phone.scheduler.canceled, isEmpty);
       expect(
         phone.scheduler.scheduled.map((n) => n.id).toSet(),
-        ids.values.toSet(),
+        // And the last notification (S04-20).
+        {...ids.values, scheduleEndsId},
       );
       expect(phone.instantOn('2026-11-30'), DateTime.utc(2026, 11, 30, 15));
       expect(
@@ -181,6 +187,8 @@ void main() {
       expect(phone.scheduler.scheduled.map((n) => n.id).toSet(), {
         for (final MapEntry(:key, :value) in ids.entries)
           if (key.compareTo('2027-03-14') > 0) value,
+        // The last notification (S04-20), on 2027-05-21, after it too.
+        scheduleEndsId,
       });
       expect(phone.instantOn('2027-03-08'), DateTime.utc(2027, 3, 8, 15));
       expect(phone.instantOn('2027-03-15'), DateTime.utc(2027, 3, 15, 15));
@@ -248,7 +256,8 @@ void main() {
       addTearDown(phone.app.db.close);
       await phone.seed(weekday: DateTime.monday, time: 8 * 60);
       await phone.sync.run();
-      final ids = phone.idsByDate.values.toSet();
+      // The chore's and the last notification's (S04-20).
+      final ids = {...phone.idsByDate.values, scheduleEndsId};
 
       for (final stored in [null, 'not json', '[1, 2]', '{"x": 3}']) {
         if (stored == null) {

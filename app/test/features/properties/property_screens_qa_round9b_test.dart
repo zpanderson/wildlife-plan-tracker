@@ -51,9 +51,10 @@ Future<int> _everyScreenful(WidgetTester tester, String where) async {
 /// overlap, so every row is still checked whole on some screenful.
 Future<void> _unclipTop(WidgetTester tester, Finder scrollable) async {
   final top = tester.getRect(scrollable).top;
-  for (final element in find
-      .byWidgetPredicate((w) => w is ButtonStyleButton || w is InkWell)
-      .evaluate()) {
+  for (final element
+      in find
+          .byWidgetPredicate((w) => w is ButtonStyleButton || w is InkWell)
+          .evaluate()) {
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize || !box.attached) continue;
     final rect = box.localToGlobal(Offset.zero) & box.size;
@@ -217,9 +218,14 @@ void main() {
     expect(john.mailingCity, 'Round Rock');
   });
 
-  testWidgets('QA S03-29 AC1, AC10 (observation 161): a new owner card with '
-      'only State changed to "CO" shows no error and is dropped on Save, '
-      'like an untouched card', (tester) async {
+  // Changed on 2026-12-04 for S04-27 AC1, which replaces observation 161's
+  // behavior: a State other than the prefilled "TX" now counts as a value,
+  // so the card asks for a name instead of being dropped.
+  testWidgets('QA S03-29 AC1, AC10 (observation 161; S04-27 AC1): a new '
+      'owner card with only State changed to "CO" shows "Enter the '
+      'owner\'s name" and blocks Save, and is dropped once removed', (
+    tester,
+  ) async {
     useScreenSize(tester, height: 2600);
     final app = TestApp();
     final property = await app.properties.create(
@@ -228,7 +234,10 @@ void main() {
     await openEdit(tester, app, property);
     await tapVisible(tester, find.text('Add owner'));
     await typeIn(tester, 'State', 'CO', index: 1);
-    expect(errorUnder(tester, 'Name', index: 1), isNull);
+    expect(errorUnder(tester, 'Name', index: 1), "Enter the owner's name");
+    await saveForm(tester);
+    expect(find.text('Edit property'), findsOneWidget);
+    await tapVisible(tester, find.text('Remove owner'));
     await saveForm(tester);
     expect(find.text('Edit property'), findsNothing);
     expect(await app.owners.getForProperty(property.id), isEmpty);
@@ -358,10 +367,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('QA S03-29 (observation 164): a stored additional county '
-      '"12345" from another writer shows as "County 12345"; adding Burnet '
-      'County and saving is refused below the form, unhandled, and the form '
-      'stays open with no message', (tester) async {
+  // Changed on 2026-12-05 by S04-34 AC9 (v0.4.0 observation 78): the
+  // refusal (an `ArgumentError`) reached the zone with no message. Save
+  // now catches it and says "The property couldn't be saved."; nothing
+  // reaches the zone, and the form stays open.
+  testWidgets('QA S03-29 (observation 164), S04-34 AC9: a stored additional '
+      'county "12345" from another writer shows as "County 12345"; adding '
+      'Burnet County and saving is refused below the form: "The property '
+      'couldn\'t be saved." shows, nothing goes unhandled, and the form '
+      'stays open', (tester) async {
     useScreenSize(tester, height: 2600);
     final app = TestApp();
     final property = await app.seedProperty(
@@ -375,7 +389,6 @@ void main() {
     await openEdit(tester, app, property);
     expect(find.text('County 12345'), findsOneWidget);
     await addAdditionalCounty(tester, 'Burnet', 'Burnet County');
-    // The form's Save doesn't catch the refusal: it reaches the zone.
     final errors = <Object>[];
     final save = find.widgetWithText(TextButton, 'Save');
     await tester.ensureVisible(save);
@@ -384,9 +397,14 @@ void main() {
       (error, _) => errors.add(error),
     );
     await tester.pumpAndSettle();
-    expect(errors, [isArgumentError]);
+    expect(errors, isEmpty);
     expect(find.text('Edit property'), findsOneWidget);
-    expect(find.byType(SnackBar), findsNothing);
+    expect(
+      find.widgetWithText(SnackBar, "The property couldn't be saved."),
+      findsOneWidget,
+    );
+    expect(find.text('County 12345'), findsOneWidget);
+    expect(find.text('Burnet County'), findsWidgets);
     final saved = (await app.properties.getById(property.id))!;
     expect(saved.additionalCounties, '["12345"]');
   });

@@ -79,9 +79,10 @@ Future<void> _openMenu(WidgetTester tester, String documentId) async {
 void main() {
   group('D03-170: leaving while Save waits for photos', () {
     testWidgets(
-      'S03-16 AC2, AC5 (D03-170): back while "Saving photos…" asks nothing '
-      'and leaves the form open; the save then stores the entry with its '
-      'photos, discards no file and closes the form once',
+      'S03-16 AC2, AC5 (D03-170; S04-25 AC2): back while "Saving photos…" '
+      'asks nothing, shows "Saving… The form closes when the entry is '
+      'saved." and leaves the form open; the save then stores the entry '
+      'with its photos, discards no file and closes the form once',
       (tester) async {
         final (photos, _, key) = await _ranch();
         await photos.pump(tester);
@@ -104,6 +105,12 @@ void main() {
           findsOneWidget,
           reason: 'still open',
         );
+        // Changed on 2026-12-05 for S04-25 AC2: Back was refused silently;
+        // it now says why.
+        expect(
+          find.text('Saving… The form closes when the entry is saved.'),
+          findsOneWidget,
+        );
 
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();
@@ -118,8 +125,8 @@ void main() {
 
     testWidgets(
       'S03-16 AC5 (D03-170): once Discard is chosen while photos are being '
-      'prepared, Save is disabled and a tap on it saves nothing; Discard '
-      'deletes the files and closes the form',
+      'prepared, the form closes at once (S04-47 AC4), so no Save can '
+      'follow; the photo is deleted once it is ready and nothing is saved',
       (tester) async {
         final (photos, _, key) = await _ranch();
         await photos.pump(tester);
@@ -132,10 +139,12 @@ void main() {
         await tester.tap(_inDialog('Discard'));
         await _frames(tester);
 
-        final save = find.widgetWithText(TextButton, 'Save');
-        expect(tester.widget<TextButton>(save).onPressed, isNull);
-        await tester.tap(save, warnIfMissed: false);
-        await _frames(tester);
+        // Changed on 2026-12-05 for S04-47 AC4 (observation 86): the form
+        // waited for the photo with Save disabled; it now closes at once,
+        // before the photo is ready, so there is no Save left to tap.
+        expect(find.byType(PhotoSection), findsNothing, reason: 'closed');
+        expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+        expect(photos.intake.discarded, isEmpty, reason: 'not ready yet');
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();
 

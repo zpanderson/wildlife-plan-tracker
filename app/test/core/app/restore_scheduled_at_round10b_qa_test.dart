@@ -21,6 +21,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repo
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/reminder_settings.dart';
+import 'package:wildlife_plan_tracker/core/domain/reminders/schedule_ends.dart';
 import 'package:wildlife_plan_tracker/core/platform/notification_scheduler.dart';
 
 import '../../support/notification_fakes.dart';
@@ -167,9 +168,12 @@ void main() {
     expect(planned, isNotEmpty);
     final held = schedulerB.held;
     // The restored chore's reminders, each once; B's own are canceled.
-    expect(held.keys.toSet().intersection(ownIds), isEmpty);
+    // S04-20's last notification has one fixed id on every phone: it stays.
+    expect(held.keys.toSet().intersection(ownIds), {scheduleEndsId});
     expect(
-      held.values.every((n) => '${n.title} ${n.body}'.contains('Home Ranch')),
+      held.values
+          .where((n) => n.id != scheduleEndsId)
+          .every((n) => '${n.title} ${n.body}'.contains('Home Ranch')),
       isTrue,
       reason: '${held.values.map((n) => '${n.title} / ${n.body}').toSet()}',
     );

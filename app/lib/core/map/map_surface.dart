@@ -8,9 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/map/geo_point.dart';
 import '../domain/map/geometry.dart';
 import '../domain/map/map_filter.dart';
+import '../domain/map/overview.dart' show propertyZoom;
 import 'base_layer.dart';
 import 'map_scene.dart';
 import 'surface/flutter_map_surface.dart';
+
+// The zoom for a property's map point lives beside the overview's rules,
+// which cap their fit at it (S04-12 AC4, AC7); screens read it from here.
+export '../domain/map/overview.dart' show propertyZoom;
 
 /// Where the map shows with nothing to fit: Texas (S03-8 AC6).
 final texasCenter = GeoPoint(31.0, -99.9);
@@ -21,36 +26,63 @@ const texasZoom = 6.0;
 /// The zoom for one point, and for "Go to my location" (S03-8 AC6, AC9).
 const pointZoom = 17.0;
 
-/// The zoom for a property's map point (S04-4 AC1): about a mile across on
-/// a phone, as suits a point that stands for a whole property.
-const propertyZoom = 15.0;
-
 /// The padding round fitted bounds, in dp (S03-8 AC6).
 const fitPadding = 48.0;
+
+/// What a map shows where it has no imagery (ARGB): the surface's
+/// background, and the overview's while it waits a frame to measure its
+/// status cards (S04-46 AC3).
+const mapBackgroundColor = 0xFF3A3A3A;
 
 /// A camera move a screen asks for.
 sealed class CameraMove {
   const CameraMove();
 }
 
-/// Fit [bounds] with [padding] dp all round.
+/// Fit [bounds] with [padding] dp on the left, right and bottom and
+/// [topPadding] dp at the top, going no deeper than [maxZoom] when it is
+/// set (S04-13 AC6; the overview's fit, overview design 4.5), and no deeper
+/// than the layer allows.
+///
+/// [topPadding] is [padding] unless given: the overview gives a larger one
+/// so its markers sit below its status cards (S04-46 AC2). Without it a
+/// fit is as it was, so the property map's fits don't change.
 final class FitToBounds extends CameraMove {
-  const FitToBounds(this.bounds, {this.padding = fitPadding});
+  const FitToBounds(
+    this.bounds, {
+    this.padding = fitPadding,
+    double? topPadding,
+    this.maxZoom,
+  }) : topPadding = topPadding ?? padding;
 
   final GeoBounds bounds;
+
+  /// The padding on the left, right and bottom, and at the top unless
+  /// [topPadding] is given.
   final double padding;
+
+  /// The padding at the top (S04-46 AC2).
+  final double topPadding;
+
+  /// The deepest zoom the fit may reach; null for the layer's deepest.
+  final double? maxZoom;
 
   @override
   bool operator ==(Object other) =>
       other is FitToBounds &&
       other.bounds == bounds &&
-      other.padding == padding;
+      other.padding == padding &&
+      other.topPadding == topPadding &&
+      other.maxZoom == maxZoom;
 
   @override
-  int get hashCode => Object.hash(bounds, padding);
+  int get hashCode => Object.hash(bounds, padding, topPadding, maxZoom);
 
   @override
-  String toString() => 'FitToBounds($bounds, $padding)';
+  String toString() =>
+      'FitToBounds($bounds, $padding'
+      '${topPadding == padding ? '' : ', topPadding: $topPadding'}'
+      '${maxZoom == null ? '' : ', maxZoom: $maxZoom'})';
 }
 
 /// Center the map on [center] at [zoom].
@@ -175,9 +207,9 @@ class MapSurfaceController extends ChangeNotifier {
 /// [mapSurfaceBuilderProvider] builds (the flutter_map one in the app, a
 /// fake in screen tests).
 ///
-/// It reports taps, long-presses, taps on a feature, a point or a vertex
-/// handle's position while it is dragged and when the drag ends, and when
-/// tiles fail to load and load again (S03-8 AC3, AC8).
+/// It reports taps, long-presses, taps on a feature or a property marker,
+/// a point or a vertex handle's position while it is dragged and when the
+/// drag ends, and when tiles fail to load and load again (S03-8 AC3, AC8).
 class MapSurface extends ConsumerWidget {
   const MapSurface({
     super.key,
@@ -189,6 +221,7 @@ class MapSurface extends ConsumerWidget {
     this.onLongPress,
     this.onFeatureTap,
     this.onBoundaryTap,
+    this.onPropertyTap,
     this.onMarkerDrag,
     this.onMarkerDragEnd,
     this.onVertexDrag,
@@ -215,6 +248,12 @@ class MapSurface extends ConsumerWidget {
   /// The boundary's outline was tapped (S03-12 AC6): within 24 dp of it,
   /// where no feature takes the tap.
   final VoidCallback? onBoundaryTap;
+
+  /// A property marker was tapped, anywhere in its box: the marker's
+  /// anchor's id (`SceneProperty.propertyId`; S04-13 AC2, overview design
+  /// 4.2). Without it a marker takes no taps, and a tap on it reaches the
+  /// map (S04-4 AC4).
+  final ValueChanged<String>? onPropertyTap;
 
   /// A draggable point moved to a position, while it is dragged.
   final void Function(String featureId, GeoPoint point)? onMarkerDrag;

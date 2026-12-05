@@ -10,6 +10,9 @@ export '../../core/app/property_labels.dart';
 const addPropertyTitle = 'Add property';
 const editPropertyTitle = editPropertyLabel;
 const saveLabel = 'Save';
+
+/// A failed Save (S04-34 AC9).
+const propertySaveFailedMessage = "The property couldn't be saved.";
 const nameLabel = 'Name';
 const totalAcresLabel = 'Total acres';
 const wildlifeAcresLabel = 'Wildlife acres';
@@ -78,6 +81,15 @@ const removeOwnerLabel = 'Remove owner';
 const moveUpLabel = 'Move up';
 const addOwnerLabel = 'Add owner';
 
+/// An owner card's box under Name (S04-44). The wording is the owner's
+/// call (Q187); this is the recommended text meanwhile.
+const mailingIsPropertyAddressLabel =
+    "Mailing address is the property's address";
+
+/// Under that box while the property's physical address is empty (S04-44
+/// AC1).
+const typePropertyAddressFirstHint = "Type the property's address above first.";
+
 // Property details (S03-1 AC4 to AC6, S03-29 AC13, AC27).
 const editLabel = 'Edit';
 const notSetLabel = 'Not set';
@@ -96,15 +108,12 @@ const noOwnersLabel = 'No owners listed. Add them in Edit property.';
 const propertyMissingMessage = 'This property no longer exists.';
 const propertyLoadFailedMessage = "This property couldn't be loaded.";
 
-// The map point (S03-29 AC19 to AC21; S04-2 AC7). "Place on map" is
-// `placeOnMapLabel`, in `core/app/property_labels.dart`, since the Map
-// tab's empty card has it too (S04-4).
+// The map point (S03-29 AC19 to AC21; S04-2 AC7). "Place on map", the
+// point's source texts, "Not placed" and the unreadable shape's text are
+// in `core/app/property_labels.dart`, since the Map tab's empty card
+// (S04-4) and the overview's sheets (S04-15, S04-16) show them too.
 const useMyLocationLabel = 'Use my current location';
 const removeMapPointLabel = 'Remove';
-const notPlacedLabel = 'Not placed';
-const fromBoundaryLabel = 'From the property boundary';
-const placedOnMapLabel = 'Placed on the map';
-const fromAddressLabel = 'From the address (approximate)';
 const findingPositionLabel = 'Finding your position…';
 const locationFailedMessage = "Couldn't get your location.";
 const mapPointSaveFailedMessage = "Couldn't save the point. Try again.";

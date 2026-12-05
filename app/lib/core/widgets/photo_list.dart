@@ -136,8 +136,8 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   /// them (S03-16 AC2). Placeholders that don't come back (a photo that
   /// fails to prepare) are dropped.
   ///
-  /// Photos that come back after the form has gone are discarded, files
-  /// and all.
+  /// Photos that come back after the form has gone, or after its new
+  /// photos were discarded ([discardNew]), are discarded, files and all.
   void preparing(
     int count,
     Future<List<PreparedPhoto>> prepared, {
@@ -156,7 +156,7 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     late final Future<void> done;
     done = prepared
         .then((photos) async {
-          if (_disposed) {
+          if (_disposed || _discarded) {
             await discardFiles(photos);
           } else {
             _addPrepared(photos, at: ids.isEmpty ? null : ids.first);
@@ -172,6 +172,15 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   }
 
   var _disposed = false;
+
+  /// The new photos were discarded ([discardNew]): any that finishes
+  /// preparing afterwards is discarded too, not added (S04-47 AC4), until
+  /// [keptAfterDiscard].
+  var _discarded = false;
+
+  /// The photos [discardNew] deleted the files of, still on the form until
+  /// it closes, or until [keptAfterDiscard] takes them off.
+  final _discardedIds = <String>{};
 
   @override
   void dispose() {
@@ -190,12 +199,6 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     }
     // In the order picked, where the first placeholder was.
     _items.insertAll(index < 0 ? _items.length : index, added);
-  }
-
-  /// Adds prepared [photos] at once, with no placeholders.
-  void addPrepared(List<PreparedPhoto> photos) {
-    _addPrepared(photos);
-    notifyListeners();
   }
 
   @override
@@ -245,10 +248,32 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   }
 
   /// Deletes the app's files of every new photo, when the form is
-  /// discarded (S03-16 AC5).
+  /// discarded (S03-16 AC5). Photos still being prepared aren't waited
+  /// for: each is deleted when its preparation ends, prepared or failed
+  /// (S04-47 AC4).
   Future<void> discardNew() async {
+    _discarded = true;
     final photos = newPhotos;
+    _discardedIds.addAll([for (final photo in photos) photo.id]);
     _prepared.clear();
     await discardFiles(photos);
+  }
+
+  /// The form was kept after [discardNew] (the navigation it was discarded
+  /// for was dropped; S04-35 AC13, D04-19). The photos whose files it
+  /// deleted leave the form, as they are gone (their gallery copies stay);
+  /// a photo still being prepared is added when it is ready, as before
+  /// [discardNew]; one that was ready meanwhile was deleted then and isn't
+  /// on the form. Saved photos and their pending edits are as they were.
+  void keptAfterDiscard() {
+    _discarded = false;
+    if (_discardedIds.isEmpty) return;
+    _items.removeWhere((item) => _discardedIds.contains(item.id));
+    for (final id in _discardedIds) {
+      _captions.remove(id);
+      _include.remove(id);
+    }
+    _discardedIds.clear();
+    if (!_disposed) notifyListeners();
   }
 }

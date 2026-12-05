@@ -45,6 +45,9 @@ http.Response jpeg([int marker = 7]) => http.Response.bytes(
   headers: {'content-type': 'image/jpeg'},
 );
 
+// 2026-12-04, S04-23 AC1: fetchAndStore returns a TileSaveResult instead
+// of `int?`: where these tests expected null for a tile that couldn't be
+// written they now expect TileWriteFailed, and a size is TileStored(size).
 void main() {
   late Directory support;
   var now = DateTime.utc(2026, 12, 2, 15);
@@ -286,15 +289,16 @@ void main() {
           expect(await store(client).holds(layer.id, t.z, t.x, t.y), isFalse);
         }
         expect(leftovers(), isEmpty);
+        // 2026-12-04, S04-24 AC1: a tile that can't be written now stops
+        // the save, so only the zoom-16 requests open when the first write
+        // failed are counted (1 or 2, maxConcurrentTileRequests), not all 9.
         expect(
-          (
-            failed: result.failed,
-            fetched: result.fetched,
-            bytes: result.bytesSaved,
-          ),
-          (failed: 9, fetched: 4, bytes: 400),
-          reason: 'the 9 zoom-16 tiles were not stored',
+          (fetched: result.fetched, bytes: result.bytesSaved),
+          (fetched: 4, bytes: 400),
+          reason: 'the zoom-16 tiles were not stored',
         );
+        expect(result.failed, inInclusiveRange(1, 2));
+        expect(result.stopReason, ImagerySaveStop.storage);
       },
       // D03-180 (fixed in 669acc5, re-checked in round 14b): before the
       // fix, TileStore._write swallowed the FileSystemException and
@@ -316,7 +320,10 @@ void main() {
       // Viewed.
       await tiles.tile(layer, 16, 14927, 27036);
       // Saved.
-      expect(await tiles.fetchAndStore(layer, 16, 14928, 27036), 100);
+      expect(
+        await tiles.fetchAndStore(layer, 16, 14928, 27036),
+        const TileStored(100),
+      );
       expect(requests, hasLength(2));
       final viewed = requests[0];
       final saved = requests[1];
@@ -350,7 +357,7 @@ void main() {
       final viewing = tiles.tile(layer, 16, 14927, 27036);
       await Future<void>.delayed(const Duration(milliseconds: 20));
       gate.complete();
-      expect(await saving, 100);
+      expect(await saving, const TileStored(100));
       expect((await viewing).bytes, tileBytes(7));
       expect(asked, 1);
     });

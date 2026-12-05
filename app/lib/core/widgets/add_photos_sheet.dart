@@ -100,12 +100,22 @@ class PhotoNotices {
 
   /// The once-only messages [result] calls for that haven't been shown,
   /// marking them shown.
-  List<String> take(PhotoIntakeResult result, PhotoTarget target) {
+  ///
+  /// Without [aboutStoredPhotos] the gallery copy messages, which say the
+  /// photo was added, are left out and stay unshown: the photos were
+  /// stored deleted with their feature (S04-36 AC4, D04-11), or not
+  /// stored (S04-39).
+  List<String> take(
+    PhotoIntakeResult result,
+    PhotoTarget target, {
+    bool aboutStoredPhotos = true,
+  }) {
     final messages = <String>[];
     if (result.locationOff && !_locationOff) {
       _locationOff = true;
       messages.add(locationOffForPhotosMessage(target));
     }
+    if (!aboutStoredPhotos) return messages;
     if (result.galleryRefused && !_galleryRefused) {
       _galleryRefused = true;
       messages.add(galleryRefusedMessage);
@@ -116,6 +126,33 @@ class PhotoNotices {
     }
     return messages;
   }
+}
+
+/// What [addPhotos]'s `onPrepared` did with the prepared photos: the
+/// [messages] to show first and, with [storedDeleted], that they were
+/// stored deleted with their feature, deleted meanwhile (S04-36), or with
+/// [notStored], that none was stored (S04-39), so no message says they
+/// were added (S04-36 AC4, D04-11; S04-39 AC1).
+final class PreparedOutcome {
+  const PreparedOutcome([this.messages = const [], this.storedDeleted = false])
+    : notStored = false;
+
+  /// Stored deleted with their feature: nothing is said of them.
+  const PreparedOutcome.storedDeleted() : this(const [], true);
+
+  /// None was stored (a failed save, or a refusal): [messages] say so,
+  /// and the gallery copy messages are left out (S04-39 AC1).
+  const PreparedOutcome.notStored(this.messages)
+    : storedDeleted = false,
+      notStored = true;
+
+  final List<String> messages;
+  final bool storedDeleted;
+  final bool notStored;
+
+  /// Whether the photos were stored live, so the gallery copy messages
+  /// about them are true.
+  bool get aboutStoredPhotos => !storedDeleted && !notStored;
 }
 
 /// The message for [failure] (S03-15 AC4).
@@ -139,17 +176,28 @@ String photoSourceMessage(PhotoSourceFailure failure) => switch (failure) {
 /// [onPicked] is told how many photos came back, and from where, before
 /// they are prepared, so the caller can show them with a progress indicator
 /// (S03-16 AC2, S03-17 AC2) and count them toward the limit and in its
-/// discard dialog (D03-172, D03-173). [onPrepared] gets the prepared photos before the snackbar
-/// shows, and returns messages to show first: S03-17 saves them there and
-/// says "2 photos added". Both are called even when the caller's widget
-/// has gone meanwhile, so they must not use its `ref` or `context`.
+/// discard dialog (D03-172, D03-173). [onPrepared] gets the prepared
+/// photos before the snackbar shows, and returns messages to show first:
+/// S03-17 saves them there and says "2 photos added". When it says they
+/// were stored deleted (S04-36), or not stored (S04-39), the gallery copy
+/// messages about them are left out too (D04-11) and stay unshown in
+/// [notices]; the intake's messages and the location notice still show.
+/// Both are called even when the caller's widget has gone meanwhile, so
+/// they must not use its `ref` or `context`.
+///
+/// [onMessage] shows the flow's snackbar text, every message of it (a
+/// refused camera or gallery, [onPrepared]'s, the intake's and the
+/// once-only ones): the feature sheet passes the Map tab's messenger
+/// (S04-32 AC1, D04-10). Without it, they show in the messenger nearest
+/// [context], as the entry form's do.
 Future<List<PreparedPhoto>> addPhotos(
   BuildContext context,
   WidgetRef ref, {
   required PhotoIntakeTarget target,
   PhotoNotices? notices,
   void Function(int count, PhotoOrigin origin)? onPicked,
-  Future<List<String>> Function(List<PreparedPhoto> photos)? onPrepared,
+  Future<PreparedOutcome> Function(List<PreparedPhoto> photos)? onPrepared,
+  ValueChanged<String>? onMessage,
 }) async {
   // Photos still being prepared from an earlier pick count too (D03-172).
   final remaining = target.remaining;
@@ -170,9 +218,10 @@ Future<List<PreparedPhoto>> addPhotos(
     }
     return const [];
   }
-  final messenger = ScaffoldMessenger.of(context);
+  // Read before the awaits below, as a messenger is.
+  final show = onMessage ?? _snackBarIn(ScaffoldMessenger.of(context));
   if (picked.failure case final failure?) {
-    _show(messenger, [photoSourceMessage(failure)]);
+    _show(show, [photoSourceMessage(failure)]);
     return const [];
   }
   if (picked.isCanceled) return const [];
@@ -183,17 +232,26 @@ Future<List<PreparedPhoto>> addPhotos(
   onPicked?.call(picked.photos.length, origin);
   final result = await intake.prepare(picked.photos, target, origin: origin);
   final first = onPrepared == null
-      ? const <String>[]
+      ? const PreparedOutcome()
       : await onPrepared(result.photos);
-  _show(messenger, [
-    ...first,
+  _show(show, [
+    ...first.messages,
     ...result.messages,
-    ...(notices ?? PhotoNotices()).take(result, target.kind),
+    ...(notices ?? PhotoNotices()).take(
+      result,
+      target.kind,
+      aboutStoredPhotos: first.aboutStoredPhotos,
+    ),
   ]);
   return result.photos;
 }
 
-void _show(ScaffoldMessengerState messenger, List<String> messages) {
+/// Shows a message as a snackbar in [messenger].
+ValueChanged<String> _snackBarIn(ScaffoldMessengerState messenger) =>
+    (message) => messenger.showSnackBar(SnackBar(content: Text(message)));
+
+/// Shows [messages] as one message, one per line, through [show].
+void _show(ValueChanged<String> show, List<String> messages) {
   if (messages.isEmpty) return;
-  messenger.showSnackBar(SnackBar(content: Text(messages.join('\n'))));
+  show(messages.join('\n'));
 }

@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 
 import '../../features/log/log_work_test.dart' show saveForm, storedEntries;
+import '../../support/discard_helpers.dart';
 import '../../support/home_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
@@ -194,9 +195,13 @@ void main() {
   });
 
   group('QA S03-5 AC8: a custom chore tapped while a form is open', () {
-    testWidgets('QA S03-5 AC8 (observation 121, as it is now): /home?'
-        'propertyId=B replaces the stack, so an open log form and its typed '
-        'notes are closed without a prompt', (tester) async {
+    // Updated for S04-19 (D31, 2026-12-04): observation 121 is fixed, so
+    // the tap asks "Discard changes?" first; "Discard" goes on as before.
+    testWidgets('QA S03-5 AC8 (observation 121, S04-19): /home?'
+        'propertyId=B asks "Discard changes?" over an open log form with '
+        'typed notes; "Discard" replaces the stack and closes it', (
+      tester,
+    ) async {
       useTallScreen(tester);
       final (app, home, creek, _) = await _ranches();
       final homePractices = await app.plans.getSavedPractices(home.id);
@@ -218,6 +223,8 @@ void main() {
 
       app.notifications.tap(_payload('/home?propertyId=${creek.id}'));
       await tester.pumpAndSettle();
+      expect(appBarText('Log work'), findsOneWidget);
+      await discardChanges(tester);
       expect(tester.takeException(), isNull);
       expect(appBarText('Creek Place'), findsOneWidget);
       expect(appBarText('Log work'), findsNothing);

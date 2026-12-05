@@ -263,9 +263,13 @@ void main() {
     );
   });
 
-  testWidgets('QA S03-11 AC6 (O12): a crossing the bar showed is no longer '
-      'shown after another point moves (its edges are clear), the acreage '
-      'reads again, and Save catches the crossing and writes nothing; Undo '
+  // Changed on 2026-12-05 by S04-33 AC1 (observation 213): it pinned that
+  // the message went and the crossing shape's net acreage showed once
+  // another point moved. Now the full check runs when that drag ends, so
+  // the message and "Can't be measured" stay; Save still writes nothing.
+  testWidgets('QA S03-11 AC6 (O12), S04-33 AC1: a crossing the bar showed '
+      'stays shown after another point moves (its edges are clear), with no '
+      'acreage, and Save catches the crossing and writes nothing; Undo '
       'twice puts it back', (tester) async {
     late String id;
     final map = await mapWithProperty(
@@ -292,12 +296,12 @@ void main() {
     // The east bulge moved a little: its own edges cross nothing.
     map.surface.dragVertex(id, handleAt(map, eastBulge), [gp(30.005, -97.984)]);
     await tester.pump();
-    expect(barText(tester, 'drawing-error'), isNull);
     expect(
-      barText(tester, 'drawing-measure'),
-      isNot("Can't be measured"),
-      reason: 'only the moved edges are checked while a handle moves',
+      barText(tester, 'drawing-error'),
+      "The area's edges cross. Move a point so they don't.",
+      reason: 'the full check runs when the drag ends (S04-33 AC1)',
     );
+    expect(barText(tester, 'drawing-measure'), "Can't be measured");
     await tapBar(tester, 'Save');
     expect(editBar, findsOneWidget);
     expect(

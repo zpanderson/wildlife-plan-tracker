@@ -144,12 +144,52 @@ final class MapFilter {
     year: year,
   );
 
-  /// This filter with [feature]'s activity (or "No activity") and type on
-  /// show again: the "Show" of S03-13 AC5. The year is kept.
-  MapFilter showingActivityAndTypeOf(MapFeatureInfo feature) => withActivity(
-    feature.activity,
-    shown: true,
-  ).withType(feature.type, shown: true);
+  /// This filter with [feature] on show again: the "Show" of S03-13 AC5,
+  /// S04-31 and S04-38. Its activity (or "No activity") and its type are
+  /// shown again, and the other hidden activities and types stay hidden.
+  /// The year becomes any year only when it hides the feature
+  /// ([hidesByYear] with [entryYearsByFeature], the years the map draws
+  /// with): always for a new feature, which has no entries yet (Q121), and
+  /// the year stays for a feature with work logged in it (S04-38, v0.4.0
+  /// observation 26). With no [entryYearsByFeature], the feature has no
+  /// work in any year.
+  MapFilter showing(
+    MapFeatureInfo feature, {
+    Map<String, Set<int>> entryYearsByFeature = const {},
+  }) {
+    final shown = withActivity(
+      feature.activity,
+      shown: true,
+    ).withType(feature.type, shown: true);
+    // S04-38, for the owner to confirm. Going back to S04-31's "Any year"
+    // every time is `return shown.withYear(null);` here.
+    return hidesByYear(feature, entryYearsByFeature)
+        ? shown.withYear(null)
+        : shown;
+  }
+
+  /// Whether this filter's year keeps [feature] off the map: a year is set
+  /// and [entryYearsByFeature] (as [visibleFeatures] takes it) has no work
+  /// on the feature in it. The year part of [hides] (S04-38).
+  bool hidesByYear(
+    MapFeatureInfo feature,
+    Map<String, Set<int>> entryYearsByFeature,
+  ) {
+    final year = this.year;
+    return year != null &&
+        !(entryYearsByFeature[feature.id]?.contains(year) ?? false);
+  }
+
+  /// Whether this filter keeps [feature] off the map, with
+  /// [entryYearsByFeature] as [visibleFeatures] takes it (S04-31 AC3). A
+  /// shape this version can't read is never drawn whatever the filter
+  /// says (D16), so the filter doesn't hide it.
+  bool hides(
+    MapFeatureInfo feature,
+    Map<String, Set<int>> entryYearsByFeature,
+  ) =>
+      feature.geometry != null &&
+      visibleFeatures([feature], this, entryYearsByFeature).isEmpty;
 
   @override
   bool operator ==(Object other) =>
@@ -189,13 +229,11 @@ List<MapFeatureInfo> visibleFeatures(
   MapFilter filter,
   Map<String, Set<int>> entryYearsByFeature,
 ) {
-  final year = filter.year;
   return [
     for (final feature in features)
       if (feature.geometry != null &&
           filter.shows(feature) &&
-          (year == null ||
-              (entryYearsByFeature[feature.id]?.contains(year) ?? false)))
+          !filter.hidesByYear(feature, entryYearsByFeature))
         feature,
   ];
 }
@@ -315,6 +353,20 @@ MapStart mapStart({
   if (mapPoint != null) return MapStartPropertyPoint(mapPoint);
   return const MapStartTexas();
 }
+
+/// Whether a property's map has nothing to show, so the empty card shows
+/// (S04-4 AC5): no readable [boundary] (one this version can't read is
+/// passed as null), no feature of [features] with a shape this version
+/// can read, shown or hidden by the filters, and no [mapPoint] (placed, or
+/// the address's; null when it comes from the boundary or there is none).
+bool mapHasNothingToShow({
+  required AreaGeometry? boundary,
+  required Iterable<MapFeatureInfo> features,
+  required GeoPoint? mapPoint,
+}) =>
+    boundary == null &&
+    !features.any((feature) => feature.geometry != null) &&
+    mapPoint == null;
 
 /// How many of a property's features the map draws, and how many it could:
 /// those with a shape this version can read (S03-13 AC2). [shown] is below

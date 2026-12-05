@@ -122,9 +122,9 @@ void main() {
   group('QA D03-170: every order of Save, Back and Discard', () {
     testWidgets(
       'QA S03-16 AC5, S03-18 AC8 (D03-170): Back and Discard while 2 photos '
-      'are prepared, with a new receipt; Save is then disabled, a tap and a '
-      'second Back do nothing; the photos finish: nothing saved, every new '
-      'copy discarded, the form closed once',
+      'are prepared, with a new receipt; the form closes at once (S04-47 '
+      'AC4); the photos finish: nothing saved, every new copy discarded, '
+      'the form closed once',
       (tester) async {
         final (photos, _, key) = await _ranch();
         await photos.pump(tester);
@@ -139,11 +139,15 @@ void main() {
         expect(_dialogTexts(), contains('Discard 2 new photos and 1 file?'));
         await tester.tap(_inDialog('Discard'));
         await _frames(tester);
-        expect(tester.widget<TextButton>(_save).onPressed, isNull);
-        await tester.tap(_save, warnIfMissed: false);
-        await tester.pageBack();
-        await _frames(tester);
+        // Changed on 2026-12-05 for S04-47 AC4 (observation 86): the form
+        // no longer waits for the photos after "Discard", so it is gone
+        // before they are ready, and there is no Save to tap and no second
+        // Back on it. The receipt's copy is discarded at once; the photos'
+        // when they are ready.
+        expect(find.byType(PhotoSection), findsNothing, reason: 'closed');
         expect(find.byType(AlertDialog), findsNothing);
+        expect(photos.attachments.discarded, hasLength(1));
+        expect(photos.intake.discarded, isEmpty, reason: 'not ready yet');
 
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();
@@ -244,9 +248,10 @@ void main() {
     );
 
     testWidgets(
-      'QA S03-16 AC2, AC4 (D03-170) on the edit form: Back while "Saving '
-      'photos…" asks nothing; the edit is saved with the new photo, which '
-      'keeps its file',
+      'QA S03-16 AC2, AC4 (D03-170; S04-25 AC2) on the edit form: Back '
+      'while "Saving photos…" asks nothing and shows "Saving… The form '
+      'closes when the entry is saved."; the edit is saved with the new '
+      'photo, which keeps its file',
       (tester) async {
         final (photos, property, _) = await _ranch();
         final entry = await photos.entry(property.id);
@@ -260,6 +265,12 @@ void main() {
         await tester.pageBack();
         await _frames(tester);
         expect(find.byType(AlertDialog), findsNothing);
+        // Changed on 2026-12-05 for S04-25 AC2: Back was refused silently
+        // (D03-170); it now says why.
+        expect(
+          find.text('Saving… The form closes when the entry is saved.'),
+          findsOneWidget,
+        );
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();
         expect(await photos.rowsOfEntry(entry.id), hasLength(1));
@@ -422,90 +433,113 @@ void main() {
       },
     );
 
-    testWidgets(
-      'QA S03-17 AC2 (D03-172): with 18 photos, 2 being prepared, the sheet '
-      'closed and opened again, and 2 more picked: never more than 20, the '
-      'extra 2 refused with S03-14 AC9\'s message and their files deleted, '
-      'nothing thrown',
-      (tester) async {
-        final photos = PhotoTestApp();
-        final property = await photos.map.property('Home Ranch');
-        final feeder = await photos.map.feeder(
-          property.id,
-          'Feeder 4',
-          at: gp(30.751024, -98.675413),
-        );
-        await photos.photos.addAll([
-          for (var i = 0; i < 18; i++) preparedPhoto(property.id),
-        ], featureId: feeder.id);
-        await photos.pump(tester);
-        await openMapTab(tester);
-        photos.intake.hold = Completer<void>();
-        final sheet = find.byType(FeatureSheet);
+    // S04-26 AC4 (2026-12-04, developer): unskipped. Observation 271 is
+    // fixed by counting the photos being prepared by feature id
+    // (FeatureService), so the reopened sheet offers only what is left:
+    // with 18 saved and 2 being prepared, nothing. The 2 more this test
+    // used to pick there can no longer be picked, so the steps after the
+    // reopened sheet now check that it is full and that the closed sheet's
+    // 2 are saved; the refusal message for photos prepared for a closed
+    // sheet is checked by S04-26's own test, where another writer fills
+    // the feature meanwhile (feature_photos_preparing_test.dart).
+    testWidgets('QA S03-17 AC2 (D03-172), S04-26 AC4: with 18 photos, 2 being '
+        'prepared and the sheet closed and opened again: the reopened sheet '
+        'shows the 2 and offers no more, never more than 20, nothing refused '
+        'or thrown', (tester) async {
+      final photos = PhotoTestApp();
+      final property = await photos.map.property('Home Ranch');
+      final feeder = await photos.map.feeder(
+        property.id,
+        'Feeder 4',
+        at: gp(30.751024, -98.675413),
+      );
+      await photos.photos.addAll([
+        for (var i = 0; i < 18; i++) preparedPhoto(property.id),
+      ], featureId: feeder.id);
+      await photos.pump(tester);
+      await openMapTab(tester);
+      photos.intake.hold = Completer<void>();
+      final sheet = find.byType(FeatureSheet);
 
-        Future<void> pickTwo(List<String> names) async {
-          photos.map.surface.tapFeature(feeder.id);
-          await _frames(tester);
-          final add = find.descendant(
-            of: sheet,
-            matching: find.widgetWithText(OutlinedButton, 'Add photos'),
-          );
-          await tester.scrollUntilVisible(
-            add,
-            100,
-            scrollable: find
-                .descendant(of: sheet, matching: find.byType(Scrollable))
-                .first,
-          );
-          await _frames(tester);
-          photos.galleryGives(names);
-          await tester.tap(add);
-          await _frames(tester);
-          await tester.tap(find.text('Choose from gallery'));
-          await _frames(tester);
-        }
-
-        await pickTwo(['a.jpg', 'b.jpg']);
-        Navigator.of(tester.element(sheet)).pop();
+      Future<void> pickTwo(List<String> names) async {
+        photos.map.surface.tapFeature(feeder.id);
         await _frames(tester);
-        await pickTwo(['c.jpg', 'd.jpg']);
-        photos.intake.hold!.complete();
-        await tester.pumpAndSettle();
+        final add = find.descendant(
+          of: sheet,
+          matching: find.widgetWithText(OutlinedButton, 'Add photos'),
+        );
+        await tester.scrollUntilVisible(
+          add,
+          100,
+          scrollable: find
+              .descendant(of: sheet, matching: find.byType(Scrollable))
+              .first,
+        );
+        await _frames(tester);
+        photos.galleryGives(names);
+        await tester.tap(add);
+        await _frames(tester);
+        await tester.tap(find.text('Choose from gallery'));
+        await _frames(tester);
+      }
 
-        expect(tester.takeException(), isNull);
-        final live =
-            (await (photos.db.select(
-              photos.db.photos,
-            )..where((p) => p.mapFeatureId.equals(feeder.id))).get()).where(
-              (row) => row.deletedAt == null,
-            );
-        expect(live, hasLength(20));
-        expect(photos.intake.discarded, hasLength(2));
-        final shown = [
-          for (final element
-              in find
-                  .descendant(
-                    of: find.byType(SnackBar),
-                    matching: find.byType(Text),
-                  )
-                  .evaluate())
-            (element.widget as Text).data,
-        ];
+      await pickTwo(['a.jpg', 'b.jpg']);
+      Navigator.of(tester.element(sheet)).pop();
+      await _frames(tester);
+      await pickTwo(['c.jpg', 'd.jpg']);
+      // The reopened sheet: full, with its rows disabled, so the gallery
+      // was opened once, for the first sheet's 2.
+      expect(
+        find.text('A map feature can have up to 20 photos.'),
+        findsOneWidget,
+      );
+      expect(photos.source.galleryLimits, [2]);
+      expect(photos.intake.calls, hasLength(1));
+      for (final id in ['preparing-0', 'preparing-1']) {
         expect(
-          find.text(
-            "A map feature can have up to 20 photos, so 2 weren't "
-            'added.',
+          find.descendant(
+            of: sheet,
+            matching: find.byKey(ValueKey('photo-$id')),
           ),
           findsOneWidget,
-          reason: 'snackbars: $shown',
         );
-      },
-      // Observation 271: the reopened sheet doesn't count the closed one's
-      // photos being prepared; the closed sheet's are then refused (never
-      // more than 20, files deleted) with no message ("2 photos added" is
-      // the only one shown).
-      skip: true,
-    );
+      }
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.byKey(const ValueKey('photo-preparing-2')),
+        ),
+        findsNothing,
+      );
+      photos.intake.hold!.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final live =
+          (await (photos.db.select(
+            photos.db.photos,
+          )..where((p) => p.mapFeatureId.equals(feeder.id))).get()).where(
+            (row) => row.deletedAt == null,
+          );
+      expect(live, hasLength(20));
+      expect(photos.intake.discarded, isEmpty);
+      final shown = [
+        for (final element
+            in find
+                .descendant(
+                  of: find.byType(SnackBar),
+                  matching: find.byType(Text),
+                )
+                .evaluate())
+          (element.widget as Text).data,
+      ];
+      expect(find.text('2 photos added'), findsOneWidget, reason: '$shown');
+      expect(
+        find.textContaining("weren't added"),
+        findsNothing,
+        reason: 'snackbars: $shown',
+      );
+    });
   });
 
   group('QA D03-173: the dialog counts photos being prepared', () {

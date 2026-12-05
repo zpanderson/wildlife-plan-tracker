@@ -21,6 +21,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/reminder_settings.dart';
+import 'package:wildlife_plan_tracker/core/domain/reminders/schedule_ends.dart';
 import 'package:wildlife_plan_tracker/start_up.dart';
 
 import '../../support/test_app.dart';
@@ -106,9 +107,11 @@ class _Phone {
     chore = await reminders.add(fields(time: time, weekdays: weekdays));
   }
 
-  /// The ids the phone holds, by the date in their key.
+  /// The chore's ids the phone holds, by the date in their key; S04-20's
+  /// last notification left out.
   Map<String, int> get idsByDate => {
-    for (final n in scheduler.held.values) n.key.split('|')[1]: n.id,
+    for (final n in scheduler.held.values)
+      if (n.key != scheduleEndsKey) n.key.split('|')[1]: n.id,
   };
 
   DateTime instantOn(String date) => scheduler.instants[idsByDate[date]]!;
@@ -287,7 +290,8 @@ void main() {
       phone.scheduler.clearCalls();
       await phone.sync.run();
       expect(phone.scheduler.canceled, isEmpty);
-      expect(phone.scheduledOnce('Chicago'), ids.values.toSet());
+      // And the last notification (S04-20), on 2027-06-08, moves too.
+      expect(phone.scheduledOnce('Chicago'), {...ids.values, scheduleEndsId});
       expect(phone.instantOn('2027-03-13'), DateTime.utc(2027, 3, 13, 14));
       expect(phone.instantOn('2027-03-14'), DateTime.utc(2027, 3, 14, 13));
       expect(phone.instantOn('2027-03-15'), DateTime.utc(2027, 3, 15, 13));
@@ -297,7 +301,7 @@ void main() {
       phone.scheduler.clearCalls();
       await phone.sync.run();
       expect(phone.scheduler.canceled, isEmpty);
-      expect(phone.scheduledOnce('back'), ids.values.toSet());
+      expect(phone.scheduledOnce('back'), {...ids.values, scheduleEndsId});
       expect(phone.scheduler.instants, first);
       await phone.expectConsistent('back');
 
@@ -363,14 +367,18 @@ void main() {
           }
           phone.scheduler.clearCalls();
           await phone.sync.run();
-          expect(phone.scheduler.canceled, isEmpty, reason: '$from');
+          // Only S04-20's last notification is canceled: it moves to the
+          // new horizon's end.
+          expect(phone.scheduler.canceled, [scheduleEndsId], reason: '$from');
           final scheduled = phone.scheduledOnce('$from');
+          expect(scheduled, contains(scheduleEndsId), reason: '$from');
+          final chores = scheduled.difference({scheduleEndsId});
           expect(
-            scheduled.intersection(heldBefore),
+            chores.intersection(heldBefore),
             isEmpty,
             reason: '$from: only the new days at the horizon',
           );
-          expect(scheduled, hasLength(3), reason: '$from: three new days');
+          expect(chores, hasLength(3), reason: '$from: three new days');
           await phone.expectConsistent('$from');
         }
       },
@@ -425,6 +433,7 @@ void main() {
         await phone.seed(time: 8 * 60);
         await phone.sync.run();
         final ids = phone.idsByDate.values.toSet();
+        final last = phone.scheduler.held[scheduleEndsId]!;
 
         _moveTo('America/Denver');
         await phone.reminders.update(
@@ -438,7 +447,9 @@ void main() {
         final canceled = phone.scheduler.canceled.toList();
         expect(canceled.toSet(), ids);
         expect(canceled, hasLength(ids.length));
-        expect(phone.scheduledOnce('time'), ids);
+        // S04-20's last notification is unchanged, at the reminder time
+        // (8:00 AM), but its instant moved: scheduled again, not canceled.
+        expect(phone.scheduledOnce('time'), {...ids, scheduleEndsId});
         final calls = phone.scheduler.calls;
         for (final id in ids) {
           expect(
@@ -452,8 +463,13 @@ void main() {
             phone.scheduler.instants[n.id]!,
             tz.local,
           );
-          expect((local.hour, local.minute), (9, 0), reason: n.key);
+          expect(
+            (local.hour, local.minute),
+            n.id == scheduleEndsId ? (8, 0) : (9, 0),
+            reason: n.key,
+          );
         }
+        expect(phone.scheduler.held[scheduleEndsId], last);
         await phone.expectConsistent('time');
 
         _moveTo('America/Phoenix');
@@ -461,7 +477,9 @@ void main() {
         phone.scheduler.clearCalls();
         await phone.sync.run();
         expect(phone.scheduler.scheduled, isEmpty);
-        expect(phone.scheduler.canceled.toSet(), ids);
+        // No reminder can come now, so the last notification goes too
+        // (S04-20 AC2).
+        expect(phone.scheduler.canceled.toSet(), {...ids, scheduleEndsId});
         expect(phone.scheduler.held, isEmpty);
         expect(await phone.stored(), isEmpty);
       },

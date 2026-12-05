@@ -2,7 +2,7 @@ name: wildlife_plan_tracker
 description: "Offline-first tracker for a Texas wildlife management plan."
 publish_to: 'none'
 
-version: 0.3.1+4
+version: 0.4.0+5
 
 environment:
   sdk: ^3.14.0
@@ -30,7 +30,7 @@ dependencies:
   crypto: ^3.0.8
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
-  flutter_map: ^8.3.2
+  flutter_map: ^8.3.2 # re-check `FlutterMapSurface._remount` on upgrade
   latlong2: ^0.10.1
   http: ^1.6.0
   geolocator: ^14.0.1
