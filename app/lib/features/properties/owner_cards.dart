@@ -446,7 +446,8 @@ class _OwnerCard extends StatelessWidget {
 /// address is empty, "Type the property's address above first." shows
 /// under it, and the box is disabled unless it is checked: a checked box
 /// stays enabled so it can be unchecked (AC6). A screen reader reads the
-/// box, its state and that text together.
+/// box, its state and that text together. The text is drawn in
+/// `onSurfaceVariant` even while the box is disabled (S04-49 AC1).
 class _AtPropertyBox extends StatelessWidget {
   const _AtPropertyBox({
     required this.checked,
@@ -475,7 +476,18 @@ class _AtPropertyBox extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             minTileHeight: 48,
             title: const Text(mailingIsPropertyAddressLabel),
-            subtitle: empty ? const Text(typePropertyAddressFirstHint) : null,
+            // Drawn in the helper-text color, not the disabled one, so the
+            // one line that says what to do reads at 4.5:1 or more against
+            // the card in both themes (S04-49 AC1, observation 89). Its own
+            // style wins over the tile's disabled text style.
+            subtitle: empty
+                ? Text(
+                    typePropertyAddressFirstHint,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                : null,
           );
         },
       ),

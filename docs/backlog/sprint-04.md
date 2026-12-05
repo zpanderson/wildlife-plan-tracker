@@ -13508,7 +13508,7 @@ and 3 widget tests (1 skipped, D04-17) in
 
 ### S04-48 A practice chore counts toward the last notification only while its practice applies
 
-Status: Todo
+Status: Ready for QA
 Traces: O48 (the owner's answer to Q191), O40, O22, SCH-6 (chores), SCH-8, PLN-6 (a plan's and a practice's years), PLN-9 (the version in effect), S04-41 AC1 (its reading, for one practice) and AC2 (narrowed for practice chores); v0.4.0 observation 68
 
 Added on 2026-12-05 from the owner's answer O48. With chore reminders
@@ -13599,9 +13599,133 @@ that the app asks me to open it only when a reminder could come.
 - Nothing stored changes: no text, schema, key, id, kind, channel (D6) or
   package.
 
+**Handoff (developer)**
+
+Built on 2026-12-05 on `573e27c`, in one batch with S04-49 and the fixes
+for D04-16 and D04-17 (Developer 1's last batch at build order step 7).
+AC1 to AC5 have tests. No text, schema, stored name, key, id, kind,
+channel or package change (D6). `ReminderSync` is unchanged.
+
+*What changed*
+
+- `app/lib/core/domain/dashboard.dart`: `PropertyPlans.hasPracticeFrom(today,
+  practiceKey)`, beside `hasPracticesFrom`: whether `planOn` gives the
+  practice with that `practiceKey` on `today` or a later day. Both now call
+  one private `_hasPracticeFrom(today, test)`, which holds the segments
+  (the days the version in effect can change) and asks `test` of each
+  practice, so the two can't disagree: `hasPracticesFrom` passes "any
+  practice", `hasPracticeFrom` "this key". Pure Dart, no clock read.
+- `app/lib/core/domain/reminders/schedule_ends.dart`: in
+  `remindersCouldCome`, with chore reminders on, an enabled chore counts
+  when it is custom (no `practiceKey`), or when
+  `property.plans.hasPracticeFrom(today, key)` holds. The doc comment's
+  chore line says so and names S04-48 and O48. The monthly notification,
+  window reminders and report reminders are as before.
+
+*Tests*
+
+- New `app/test/core/domain/reminders/schedule_ends_s04_48_test.dart`, 14
+  unit tests:
+  - AC1: each pinned case with today 2026-12-04 (2018 to 2020; "2024
+    onward"; limited to 2025 and to 2027; the version in effect lacks the
+    practice and one from Jan 1, 2027 has it; one from Jan 1, 2027 drops it,
+    on Dec 31, 2026 and Jan 1, 2027; 2026 only with a Dec-Feb window, at
+    00:00 and 23:59 on Dec 31 and on Jan 1; only in a draft, only in a
+    version never in effect; the plan in effect has other practices but not
+    this one). Each "doesn't count" case also checks that `planReminders`
+    over 1,096 days and `withScheduleEnds` plan nothing. Plus 300 seeded
+    plans where `hasPracticeFrom` equals `planOn` read day by day for each
+    of 4 shared keys, and `hasPracticesFrom` equals "some key".
+  - AC2: an enabled custom chore counts with no plan, no versions, an ended
+    plan, a current plan, and beside a practice chore that doesn't count; a
+    disabled chore (custom, or for a practice that applies) never counts;
+    "Only the monthly plan notification" (with chores on or by default) and
+    the monthly notification with chores off don't count a chore alone;
+    window kinds, the monthly notification and report reminders as before
+    (a plan that counts, an ended plan, a due date, "not required").
+  - AC3: 30 seeded random sets of 1 or 2 properties whose versions draw
+    practices from 4 shared keys (so later versions keep, add and drop
+    them), with 1 to 3 chores (custom, for a shared key, or for a key in no
+    plan; enabled two times in three), × all 128 switch combinations × 5
+    dates. Whenever `remindersCouldCome` is false, `planReminders` over
+    1,096 days and `withScheduleEnds` are empty. Both answers occur over a
+    thousand times; the narrowing (chore reminders on, only practice
+    chores enabled, still false) is reached at least 50 times; more than
+    10 sets have versions with different keys.
+- New `app/test/core/data/reminder_sync_schedule_ends_s04_48_test.dart`, 2
+  unit tests with the fake scheduler (AC4): a plan for 2018 to 2020 with a
+  weekly chore for its practice, run on 2019-11-29 (chore reminders and
+  the last notification planned), then on 2026-12-04: the last
+  notification is canceled and nothing is held; an enabled custom chore
+  brings it back (fires 2027-03-04 at 8:00). Once with chore reminders
+  only, once with the default settings.
+- Changed, each with a dated note naming O48 and observation 68 (AC5):
+  - `app/test/core/domain/reminders/schedule_ends_round18_qa_test.dart`,
+    `QA S04-41 (reading, as built): with chore reminders on, a practice
+    chore whose practice no longer applies still counts, …`: now expects
+    `remindersCouldCome` false and `withScheduleEnds` empty for that chore.
+    Its name keeps the old text and adds "changed by S04-48 (O48): that
+    chore no longer counts, and nothing is planned". Its other checks stay
+    (a practice chore whose practice applies brings reminders, and now
+    also checks that it counts; "Only the monthly plan notification", or a
+    disabled chore, plans nothing).
+  - **Another test that expected such a chore to count:**
+    `app/test/core/domain/reminders/schedule_ends_s04_41_test.dart`,
+    `S04-41 AC2: with chore reminders on (and "Only the monthly plan
+    notification" off), an enabled chore counts, as before`. Its practice
+    chore (for `burn`, on a fixture whose v1 has no practices) counted under
+    "as today". Now that chore expects false, and the same chore on a plan
+    with `burn` expects true. Its "Only the monthly plan notification"
+    check keeps the property without a plan practice (with one, the monthly
+    notification would count the plan). The custom chore's checks are
+    unchanged. Renamed to add "changed by S04-48 (O48): a practice chore
+    only while its practice applies".
+  - No other test changed for this story. S04-41's AC3 random check passes
+    unchanged: its chores are for keys of its own versions, and it checks
+    only the other direction.
+- **Probes:** with the old rule (any enabled chore counts), 7 of the 14 new
+  domain tests fail (AC1's six "doesn't count" cases and AC3's narrowing
+  count, 0 instead of at least 50), and so do both AC4 tests and the two
+  changed tests. With the plan-wide `hasPracticesFrom(today)` instead of
+  the key, 3 fail (the dropped practice, the other practices, the draft
+  and never-in-effect case). With `_hasPracticeFrom` reading only the first
+  segment (the version in effect today), 3 fail (the later version, the
+  300-plan check and AC3). Each was restored.
+
+*Readings taken*
+
+- **"In the plan", not "in season"**, as the notes say: a practice chore
+  counts while its practice is in the plan from today on, even if none of
+  the chore's days falls in the practice's window. So the rule may still
+  say yes when nothing comes (as S04-41's reading 1); AC3 checks only the
+  other way.
+- **The practice is matched by `practiceKey` only**, across versions, as
+  the reminders match it (`_practiceInSeason`). A chore whose key is in no
+  version (`gone` in AC3's generator) never counts.
+- **Several properties:** a chore counts by its own property's plans.
+- `remindersCouldCome` still returns at the first thing that counts, so
+  `hasPracticeFrom` is only read for an enabled practice chore with chore
+  reminders on.
+
+*For QA*
+
+- Nothing to see on a phone: the rule only decides whether the last
+  notification is scheduled. To try it: a property whose only plan's years
+  are over, with a chore for one of its practices, and only chore
+  reminders on: open the app, and no "Your reminders stop after today" is
+  pending. Add a custom chore, open the app again, and it is.
+- Checks for the batch are under S04-49's handoff.
+- Files for this story: `app/lib/core/domain/dashboard.dart`,
+  `app/lib/core/domain/reminders/schedule_ends.dart`,
+  `app/test/core/domain/reminders/schedule_ends_s04_48_test.dart`,
+  `app/test/core/data/reminder_sync_schedule_ends_s04_48_test.dart`,
+  `app/test/core/domain/reminders/schedule_ends_round18_qa_test.dart`,
+  `app/test/core/domain/reminders/schedule_ends_s04_41_test.dart`, and
+  this note.
+
 ### S04-49 The owner box's hint is easy to read, and its guard row is its own
 
-Status: Todo
+Status: Ready for QA
 Traces: NFR-5 (high contrast, readable outdoors), S04-44 AC1 and AC9, S04-43 AC5 (a guard row's `shows`); v0.4.0 observations 89 and 91 (added on 2026-12-05)
 
 Added on 2026-12-05 from v0.4.0 observations 89 and 91. Under an owner
@@ -13705,6 +13829,144 @@ QA's skipped test passes unskipped.
   closing: …` (`app/test/features/map/d04_14_retest_round27_qa_test.dart`),
   and add its twin for the feature sheet's "Delete". S04-34 AC4's and
   AC7's tests pass unchanged.
+
+**Handoff (developer)**
+
+Built on 2026-12-05 on `573e27c`, in one batch with S04-48 (built first)
+and the fixes for D04-16 and D04-17. AC1 to AC4 have tests. No text,
+schema, stored name, route or package change. S04-45's files, S04-35,
+S04-50 and D04-15 weren't touched.
+
+*What changed*
+
+- `app/lib/features/properties/owner_cards.dart` (`_AtPropertyBox`): the
+  subtitle "Type the property's address above first." is a `Text` with its
+  own style, `color: colorScheme.onSurfaceVariant`, which wins over the
+  tile's disabled text style (the notes' first way). The tile, its
+  `enabled`, its label, its row height and its semantics are unchanged; the
+  doc comment says the hint keeps that color while the box is disabled.
+- `app/test/support/system_bar_surfaces.dart`: the row "Edit property with
+  an owner card's box checked" finds a `CheckboxListTile` whose key is
+  `ValueKey('owner-at-property')` and whose value is true, not any checked
+  `CheckboxListTile` (AC4, observation 91), with a dated comment.
+
+*Tests*
+
+- New `app/test/features/properties/owner_at_property_s04_49_test.dart`, 7
+  widget tests:
+  - AC1, light and dark: on Add property with a new owner card, the hint's
+    `RichText` color is the theme's `onSurfaceVariant`, opaque, with at
+    least 4.5:1 against the card's color (WCAG's ratio, measured as QA's
+    round 23 test does); the label keeps the disabled color (alpha under
+    0.5, not the hint's), and the checkbox's `onChanged` is null.
+  - AC2: one semantics node with the label and the hint, unchecked,
+    disabled and with no tap action; the label's and the hint's texts give
+    that same node; two taps change nothing (unchecked, disabled, the card's
+    street still empty). And, light and dark: a box checked over a physical
+    address then cleared shows the hint (S04-44's reading 1) in
+    `onSurfaceVariant`, at 4.5:1 or more.
+  - AC4: the row opens Edit property and its `shows` finds exactly the
+    checked box by its key; the probe: on the Edit plan wizard's step 3
+    (activities), where the old finder finds checked tiles, the row's
+    `shows` finds nothing.
+- Changed (AC3), with a dated note naming observation 89:
+  `app/test/features/properties/owner_at_property_round23_qa_test.dart`,
+  the two `QA S04-44 AC1 (as built, observation 89): …` tests (light and
+  dark) now expect the hint opaque, equal to `onSurfaceVariant`, at 4.5:1
+  or more, with the box still disabled; `textContrastGuideline` still
+  passes. Their group and test names keep the old text and add "changed
+  by S04-49".
+- Unchanged and passing (AC3): every S04-44 test in
+  `app/test/features/properties/owner_at_property_test.dart`, AC9's four
+  at 320 dp with 2.0x text in both themes (checked and disabled) included;
+  the guard's four views of the row (`system_bar_guard_test.dart`), QA's
+  round 23 navigation bar test of the row, and the scan
+  (`test/core/system_bar_scan_test.dart`, 9 passed).
+- **Probes:** with the subtitle back to a plain `Text`, the two AC1 tests
+  and QA's two changed tests fail (the AC2 checked case passes, since an
+  enabled tile already draws its subtitle in `onSurfaceVariant`). With the
+  row's key check taken out, the AC4 probe fails. Each was restored.
+
+**Defects fixed in this batch**
+
+- **D04-16: fixed.** `app/lib/features/log/entry_form_screen.dart`
+  (`_addPhotos`): `addPhotos` gets an `onPrepared` that returns
+  `PreparedOutcome.notStored([])` when the form has gone (`!mounted`) or its
+  new photos were discarded (`_discarding`), and `PreparedOutcome()`
+  otherwise. It reads only the state's own fields, never `ref` or `context`
+  (S04-26 AC4). So the gallery copy messages are left out for a photo
+  deleted by "Discard"; a photo that reaches the form still gets its
+  gallery message once (S04-39 AC6's tests pass unchanged). The intake's
+  own failure lines and the location notice still show (observation 112).
+  Tests in `app/test/features/log/s04_47_round27_qa_test.dart`: QA's `QA
+  S04-47 D04-16: a camera photo ready after "Discard" closed the form is
+  deleted, and no message says it was added or kept in the app` is
+  unskipped, its "(as built)" twin deleted, and a twin with the gallery
+  copy refused added (`discardBeforeReady` takes `refused`); the file's
+  header notes the fix, dated. Probe: with `onPrepared` always returning
+  `PreparedOutcome()`, both fail.
+- **D04-17: fixed.** The sheets pop only while their route is current
+  (`ModalRoute.of(context)?.isCurrent == true`), as the boundary sheet's
+  close for a boundary deleted elsewhere already did:
+  - `app/lib/features/map/boundary_sheet.dart`, `_delete`'s pop after the
+    write.
+  - `app/lib/features/map/feature_sheet.dart`, `_delete`'s pop after the
+    write, and `_close`, which the post-frame close for a feature deleted
+    elsewhere calls (it now returns without setting `_closing` when the
+    route isn't current; "Move" and "Edit shape" call it from a tap, when
+    it is).
+  - The sheets' other pops don't run after an await: the dialogs' buttons
+    pop their own dialogs, and "Edit shape" on the boundary sheet pops from
+    its tap. `useBoundaryAcres` and the feature sheet's "Log work here",
+    "Edit" and photo viewer await but don't pop.
+  Tests in `app/test/features/map/d04_14_retest_round27_qa_test.dart`:
+  QA's `QA D04-14 (the deleted branch): the same, with the write ending
+  while the sheet is still closing: …` is unskipped; added `D04-17: the
+  feature sheet's "Delete" write ending while the sheet is still closing:
+  …` (a `FeatureService` whose `softDelete` is held) and `D04-17: the
+  feature deleted elsewhere while its sheet is still closing: the sheet's
+  own close doesn't pop the Map tab's page`. `_ranches` takes `extra`
+  overrides for them (the existing tests pass none). Probes: without the
+  `_delete` guards, the boundary and the feature "Delete" tests fail with
+  go_router's "popped the last page" assertion; without `_close`'s guard,
+  the "deleted elsewhere" test fails. S04-34 AC4's and AC7's tests pass
+  unchanged.
+
+*Readings taken*
+
+- AC1's "the box and its label still show as disabled" is read as the
+  label keeping the tile's disabled color and the checkbox having no
+  `onChanged`; only the hint's color changes.
+- AC2's "double tap" is checked as the node having no tap action and two
+  taps changing nothing (a widget test has no screen reader).
+- D04-17: when the feature sheet's route isn't current, `_close` does
+  nothing and leaves `_closing` false; the route is then already closing.
+
+*For QA*
+
+- The owner's phone check of the hint in daylight (round 23's step 3) is
+  made on this build: Add property, "Add owner", read the gray line under
+  the grayed-out box in light and dark themes.
+- Checks for the batch (S04-48, S04-49, D04-16, D04-17): `flutter
+  analyze` reports no issues; the full `flutter test` passed, 8,122 tests
+  with 13 skipped and none failing, run in 5 folder groups, two at a time
+  with `-j 2` (test/core/data and domain: 3,306 and 1 skipped, 331 s; the
+  rest of test/core: 1,015 and 7, 172 s; test/features/map: 1,553 and 2,
+  628 s; the other features: 1,774 and 1, 1,076 s; test/drift and the
+  top-level files: 474 and 2, 138 s; about 39 minutes of runs). The
+  tile store's "(race, as built)" test passed in its group. `build_runner`
+  leaves the tree clean. Formatted only the files changed.
+  `test/core/system_bar_scan_test.dart` and the guard's row pass.
+- Files: S04-49: `app/lib/features/properties/owner_cards.dart`,
+  `app/test/support/system_bar_surfaces.dart`,
+  `app/test/features/properties/owner_at_property_s04_49_test.dart`,
+  `app/test/features/properties/owner_at_property_round23_qa_test.dart`.
+  D04-16: `app/lib/features/log/entry_form_screen.dart`,
+  `app/test/features/log/s04_47_round27_qa_test.dart`. D04-17:
+  `app/lib/features/map/boundary_sheet.dart`,
+  `app/lib/features/map/feature_sheet.dart`,
+  `app/test/features/map/d04_14_retest_round27_qa_test.dart`. And this
+  note.
 
 ### S04-50 The overview fits again when the offline banner comes after its fit (optional)
 

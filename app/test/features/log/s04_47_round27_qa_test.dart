@@ -11,7 +11,9 @@
 //   the new files is dropped with no message.
 // - D04-16 (and as built): a camera photo whose gallery copy failed, ready
 //   after "Discard", says "The photo was added, … It's kept in the app."
-//   on the screen under the closed form, though it was deleted.
+//   on the screen under the closed form, though it was deleted. (Fixed on
+//   2026-12-05: no such message; the "(as built)" test was deleted, and a
+//   twin with the gallery copy refused was added.)
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -330,8 +332,12 @@ void main() {
   });
   group('QA S04-47 D04-16 (round 27)', () {
     /// A new entry with a camera photo held in preparation whose gallery
-    /// copy failed; Back, "Discard", then the photo is ready.
-    Future<PhotoTestApp> discardBeforeReady(WidgetTester tester) async {
+    /// copy failed (or, with [refused], was refused); Back, "Discard", then
+    /// the photo is ready.
+    Future<PhotoTestApp> discardBeforeReady(
+      WidgetTester tester, {
+      bool refused = false,
+    }) async {
       final (photos, property, key) = await ranch();
       await photos.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(key));
@@ -344,7 +350,8 @@ void main() {
             name: picked.single.name,
           ),
         ],
-        galleryFailed: true,
+        galleryFailed: !refused,
+        galleryRefused: refused,
       );
       photos.cameraGives('IMG_0001.jpg');
       final add = find.widgetWithText(OutlinedButton, 'Add photos');
@@ -374,15 +381,17 @@ void main() {
       await discardBeforeReady(tester);
       expect(find.text(galleryFailedMessage), findsNothing);
       expect(find.textContaining('The photo was added'), findsNothing);
-    }, skip: true); // D04-16
+    });
+    // Unskipped on 2026-12-05 with D04-16's fix (S04-48 and S04-49's
+    // batch); its "(as built)" twin, which expected the message, was
+    // deleted. The twin below has the gallery copy refused.
 
-    testWidgets('QA S04-47 D04-16 (as built): a camera photo whose gallery '
-        'copy failed, ready after "Discard" closed the form, is deleted, '
-        'yet Home then says "The photo was added, but it couldn\'t be saved '
-        'to the phone\'s gallery. It\'s kept in the app."', (tester) async {
-      await discardBeforeReady(tester);
-      // As built: the message says the photo was added and kept.
-      expect(find.text(galleryFailedMessage), findsOneWidget);
+    testWidgets('QA S04-47 D04-16: a camera photo whose gallery copy was '
+        'refused, ready after "Discard" closed the form, is deleted, and no '
+        'message says it was added', (tester) async {
+      await discardBeforeReady(tester, refused: true);
+      expect(find.text(galleryRefusedMessage), findsNothing);
+      expect(find.textContaining('The photo was added'), findsNothing);
     });
   });
 }

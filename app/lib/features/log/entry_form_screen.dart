@@ -825,6 +825,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         notices: _notices,
         onPicked: (count, origin) =>
             _photos.preparing(count, prepared.future, origin: origin),
+        // Photos ready after "Discard", or after the form has gone, are
+        // deleted ([FormPhotoList.preparing]), so no message may say they
+        // were added or kept in the app (D04-16). It reads only this
+        // state's own fields, never `ref` or `context` (S04-26 AC4).
+        onPrepared: (_) async => !mounted || _discarding
+            ? const PreparedOutcome.notStored([])
+            : const PreparedOutcome(),
       );
       if (!prepared.isCompleted) prepared.complete(photos);
     } on Exception {

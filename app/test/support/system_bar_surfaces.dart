@@ -447,8 +447,14 @@ final barSurfaces = <BarSurface>[
   BarSurface(
     "Edit property with an owner card's box checked",
     "route '/properties/:propertyId/edit'",
+    // The owner card's box by its key, checked (S04-49 AC4, observation 91,
+    // 2026-12-05): not any checked CheckboxListTile, which the plan
+    // wizard's activities step also shows.
     shows: find.byWidgetPredicate(
-      (widget) => widget is CheckboxListTile && widget.value == true,
+      (widget) =>
+          widget is CheckboxListTile &&
+          widget.key == const ValueKey('owner-at-property') &&
+          widget.value == true,
     ),
     open: pushThenTap(
       (w) => AppRoutes.editProperty(w.property.id),

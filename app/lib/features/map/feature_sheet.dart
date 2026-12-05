@@ -224,8 +224,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
     }
   }
 
+  /// Closes the sheet with [result], once. It pops only while the sheet's
+  /// route is current (D04-17), as the boundary sheet's close for a
+  /// boundary deleted elsewhere does: the post-frame close for a feature
+  /// deleted elsewhere can run after the Map tab has popped the sheet, and
+  /// a pop then would pop the Map tab's page.
   void _close([FeatureSheetResult? result]) {
     if (_closing) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     _closing = true;
     Navigator.of(context).pop(result);
   }
@@ -405,7 +411,12 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
       show(FeatureSheetTexts.deleteFailed);
       return;
     }
-    if (mounted) Navigator.of(context).pop();
+    // Only while the sheet's route is current (D04-17): once the Map tab
+    // has popped it (another property became current), it stays mounted
+    // for its exit animation, and a pop would pop the Map tab's page.
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<T?> _run<T>(Future<T?> Function() action) async {

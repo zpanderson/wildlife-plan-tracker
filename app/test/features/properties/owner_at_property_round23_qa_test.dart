@@ -487,15 +487,20 @@ void main() {
     });
   });
 
+  // Changed on 2026-12-05 by S04-49 AC3 (observation 89): the hint is now
+  // drawn in the theme's helper-text color (onSurfaceVariant), not the
+  // disabled color, so it has at least 4.5:1 against the card in both
+  // themes. The names keep the old text and add the change; the box itself
+  // still shows as disabled, and textContrastGuideline still passes.
   group('QA S04-44 AC1 (as built, observation 89): the reason under the '
-      'disabled box is drawn in the disabled color', () {
+      'disabled box is drawn in the disabled color; changed by S04-49: in '
+      'onSurfaceVariant', () {
     for (final brightness in Brightness.values) {
       testWidgets('QA S04-44 AC1 (as built, observation 89): "Type the '
           "property's address above first.\" has about 2.7:1 (light) or 3.6:1 "
           '(dark) contrast against the card (${brightness.name}), under 4.5:1; '
-          'textContrastGuideline skips it, as a disabled control', (
-        tester,
-      ) async {
+          'textContrastGuideline skips it, as a disabled control; changed by '
+          'S04-49 (observation 89): at least 4.5:1', (tester) async {
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         useScreenSize(tester, height: 2600);
@@ -523,8 +528,16 @@ void main() {
           background.computeLuminance(),
         ]..sort();
         final ratio = (lighter[1] + 0.05) / (lighter[0] + 0.05);
-        expect(color.a, lessThan(0.5), reason: 'the disabled color');
-        expect(ratio, lessThan(4.5), reason: 'ratio $ratio');
+        // S04-49 (observation 89): onSurfaceVariant, opaque, at least
+        // 4.5:1, where S04-44 as built drew it in the disabled color (alpha
+        // under 0.5) at under 4.5:1.
+        expect(color.a, 1.0, reason: 'not the disabled color');
+        expect(
+          color,
+          Theme.of(tester.element(hint)).colorScheme.onSurfaceVariant,
+        );
+        expect(ratio, greaterThanOrEqualTo(4.5), reason: 'ratio $ratio');
+        expect(_tile(tester, 0).enabled, isFalse, reason: 'still disabled');
 
         final handle = tester.ensureSemantics();
         try {

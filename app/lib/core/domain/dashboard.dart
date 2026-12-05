@@ -87,7 +87,25 @@ final class PropertyPlans {
   /// over days: the version in effect can change only on a version's first
   /// day or the day after its last, so between those days one version
   /// decides, over a range of years.
-  bool hasPracticesFrom(DateTime today) {
+  bool hasPracticesFrom(DateTime today) => _hasPracticeFrom(today, (_) => true);
+
+  /// Whether [planOn] gives the practice [practiceKey] on the calendar date
+  /// [today] or some later day (S04-48 AC1, O48): [hasPracticesFrom]'s
+  /// reading for that one practice, matched by its stable `practiceKey`
+  /// across versions. A practice chore counts toward the last notification
+  /// only while this holds.
+  bool hasPracticeFrom(DateTime today, String practiceKey) => _hasPracticeFrom(
+    today,
+    (practice) => practice.practiceKey == practiceKey,
+  );
+
+  /// [hasPracticesFrom] and [hasPracticeFrom] share these segments, so the
+  /// two can't disagree: whether [planOn] gives a practice passing [test]
+  /// on [today] or some later day.
+  bool _hasPracticeFrom(
+    DateTime today,
+    bool Function(PlannedPracticeInfo practice) test,
+  ) {
     final first = dateOnly(today);
     final changes = <DateTime>{first};
     for (final version in versions) {
@@ -108,6 +126,7 @@ final class PropertyPlans {
           ? starts[index + 1].subtract(const Duration(days: 1)).year
           : null;
       for (final practice in practicesOf(version.id)) {
+        if (!test(practice)) continue;
         if (_appliesInSomeYear(practice, version, start.year, lastYear)) {
           return true;
         }

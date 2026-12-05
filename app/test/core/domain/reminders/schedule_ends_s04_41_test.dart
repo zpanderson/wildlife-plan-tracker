@@ -372,8 +372,14 @@ void main() {
       expect(_could(_monthlyOnly, [endedWithChore]), isFalse);
     });
 
+    // Changed on 2026-12-05 by S04-48 (O48, observation 68): the practice
+    // chore below, whose practice is in no plan (v1 has no practices),
+    // counted under S04-41's "as today" and now doesn't. A practice chore
+    // whose practice is in the plan still counts. The custom chore's
+    // checks are unchanged.
     test('S04-41 AC2: with chore reminders on (and "Only the monthly plan '
-        'notification" off), an enabled chore counts, as before', () {
+        'notification" off), an enabled chore counts, as before; changed by '
+        'S04-48 (O48): a practice chore only while its practice applies', () {
       final choreOnly = hilltop(chores: [_chore]);
       expect(_could(_allOff.copyWith(chores: true), [choreOnly]), isTrue);
       expect(_could(ReminderSettings(), [choreOnly]), isTrue);
@@ -381,23 +387,23 @@ void main() {
         _last(_plan(settings: ReminderSettings(), properties: [choreOnly])),
         isNotNull,
       );
-      // A chore for a practice counts the same way: whether its practice
-      // still applies isn't asked (AC2 keeps "as today").
-      final practiceChore = hilltop(
-        chores: [
-          ChoreInfo(
-            id: 'c3',
-            practiceKey: 'burn',
-            rule: ChoreRule.monthly(1, timeOfDay: 9 * 60),
-          ),
-        ],
+      // A chore for a practice counts only while its practice applies from
+      // today on (S04-48, O48); before 2026-12-05 this one, for a practice
+      // in no plan, counted (S04-41 AC2's "as today").
+      final burnChore = ChoreInfo(
+        id: 'c3',
+        practiceKey: 'burn',
+        rule: ChoreRule.monthly(1, timeOfDay: 9 * 60),
       );
+      final notInPlan = hilltop(chores: [burnChore]);
+      expect(_could(_allOff.copyWith(chores: true), [notInPlan]), isFalse);
+      final practiceChore = hilltop(practices: [burn], chores: [burnChore]);
       expect(_could(_allOff.copyWith(chores: true), [practiceChore]), isTrue);
-      // Turned off by "Only the monthly plan notification": it doesn't.
+      // Turned off by "Only the monthly plan notification": it doesn't
+      // (the property without a plan practice, as before: with one, the
+      // monthly notification would count the plan).
       expect(
-        _could(_allOff.copyWith(chores: true, onlyMonthly: true), [
-          practiceChore,
-        ]),
+        _could(_allOff.copyWith(chores: true, onlyMonthly: true), [notInPlan]),
         isFalse,
       );
     });
