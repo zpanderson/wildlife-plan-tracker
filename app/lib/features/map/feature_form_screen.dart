@@ -73,6 +73,21 @@ final class NewFeatureSaved {
   String get name => feature.name;
 }
 
+/// The text under "Size" for [shape]: a line's length or an area's
+/// acreage, which runs the area's full shape check (`areaAcres`, S03-11
+/// AC2); null for a point or a shape this version can't read.
+String? shapeSizeLabel(Geometry? shape) => switch (shape) {
+  final LineGeometry line => lengthLabel(lengthMeters(line)),
+  final AreaGeometry area => acresLabel(areaAcres(area)),
+  PointGeometry() || null => null,
+};
+
+/// How the feature form works out its "Size": [shapeSizeLabel]. A seam,
+/// so a test can count the shape checks (S04-33 AC2).
+final shapeSizeLabelProvider = Provider<String? Function(Geometry? shape)>(
+  (ref) => shapeSizeLabel,
+);
+
 /// The value of the "No activity" and "None" choices in the dropdowns.
 /// Activity names and practice keys are never empty.
 const _none = '';
@@ -253,6 +268,21 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   var _closing = false;
 
   bool get _isNew => widget.initial == null;
+
+  /// "Size" and the shape it was worked out for: once per shape, not at
+  /// each rebuild, since an area's runs its full shape check (S04-33 AC2,
+  /// observation 217).
+  ({Geometry shape, String? label})? _size;
+
+  String? _sizeLabel(Geometry shape) {
+    final size = _size;
+    if (size != null && (identical(size.shape, shape) || size.shape == shape)) {
+      return size.label;
+    }
+    final label = ref.read(shapeSizeLabelProvider)(shape);
+    _size = (shape: shape, label: label);
+    return label;
+  }
 
   GeometryKind get _kind => widget.geometry?.kind ?? widget.initial!.info.kind;
 
@@ -696,10 +726,9 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                     point: point,
                     accuracyMeters: _isNew ? widget.accuracyMeters : null,
                   ),
-                if (widget.geometry case final LineGeometry line)
-                  _ShapeSize(lengthLabel(lengthMeters(line))),
-                if (widget.geometry case final AreaGeometry area)
-                  _ShapeSize(acresLabel(areaAcres(area))),
+                if (widget.geometry case final shape?
+                    when shape is LineGeometry || shape is AreaGeometry)
+                  _ShapeSize(_sizeLabel(shape) ?? ''),
               ],
             ),
           ),

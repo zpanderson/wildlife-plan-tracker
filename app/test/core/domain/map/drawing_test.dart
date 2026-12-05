@@ -448,7 +448,13 @@ void main() {
       var edit = ShapeEdit.area(stored);
       expect(edit.error, areaEdgesCrossMessage, reason: 'shown at the start');
       edit = edit.drag(4, p(29.994, -97.995), start: true);
-      expect(edit.error, isNull, reason: 'only the moved edges are checked');
+      // Changed on 2026-12-05 by S04-33 AC1: the moved edges are clear, but
+      // the last full check's crossing stays shown (it was null before).
+      expect(
+        edit.error,
+        areaEdgesCrossMessage,
+        reason: 'only the moved edges are checked, and the crossing stays',
+      );
       final saved = edit.save();
       expect(saved.geometry, isNull);
       expect(saved.edit!.error, areaEdgesCrossMessage);

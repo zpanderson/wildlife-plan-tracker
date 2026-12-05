@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 
 import '../../core/app/current_property.dart';
+import '../../core/app/form_guards.dart';
 import '../../core/app/map_overview.dart';
 import '../../core/app/property_labels.dart' show placeOnMapLabel;
 import '../../core/data/database.dart';
@@ -28,6 +29,7 @@ import '../../core/map/map_surface.dart';
 import '../../core/platform/address_lookup.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/add_property_prompt.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/property_title.dart';
 import 'add_sheet.dart';
 import 'boundary_sheet.dart';
@@ -45,6 +47,7 @@ import 'move_point.dart';
 import 'network_watch.dart';
 import 'offline_banner.dart';
 import 'overview_map.dart';
+import 'property_marker_sheet.dart';
 
 /// The banner shown offline, or when tiles fail to load (S03-8 AC8, as
 /// S03-28 AC4 words it now that imagery can be saved).
@@ -230,6 +233,22 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   var _handleHeld = false;
   var _savingShape = false;
 
+  /// "Discard changes to this shape?" while it shows, shared by Cancel,
+  /// Back and a tapped reminder that come while it shows, so the user sees
+  /// one dialog (S04-33 AC3, AC4; as S04-19's guard, D04-12).
+  Future<bool>? _askingShape;
+
+  /// The registry of forms with a change (S04-19 AC4), which the shape
+  /// edit joins while its points differ from those when it began (S04-33
+  /// AC4). Read once: `ref` can't be read in [dispose].
+  late final FormGuards _guards;
+
+  /// The edit as the registry knows it.
+  late final FormGuard _shapeGuard = FormGuard(
+    ask: _askShapeToBeReplaced,
+    discard: _discardShapeToBeReplaced,
+  );
+
   /// The boundary was deleted: the camera fits the features once the map
   /// has caught up (S03-12 AC7).
   var _refitWithoutBoundary = false;
@@ -249,6 +268,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   @override
   void initState() {
     super.initState();
+    _guards = ref.read(formGuardsProvider);
     _focus = widget.focusFeatureId;
     unawaited(checkNetwork());
     unawaited(_checkAddressLookup());
@@ -622,8 +642,15 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     });
   }
 
+  /// The handle is let go: an area's full S03-6 AC4 check runs once, so a
+  /// crossing anywhere keeps its message until it is fixed (S04-33 AC1).
   void _onVertexDragEnd(String id, int index) {
-    if (id == _editId) _handleHeld = false;
+    if (id != _editId) return;
+    final held = _handleHeld;
+    _handleHeld = false;
+    final edit = _edit;
+    if (edit == null || !held) return;
+    setState(() => _edit = edit.dragEnded());
   }
 
   void _undoMove() {
@@ -631,8 +658,64 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     if (edit != null) setState(() => _edit = edit.undo());
   }
 
-  /// "Cancel", or system back: the shape stays as it was saved.
-  void _cancelEdit() => setState(_endEdit);
+  /// Whether the edit holds moves that "Cancel" would drop: its points
+  /// differ from those when it began, and Save isn't writing them (S04-33
+  /// AC3). Moves that put every point back are no change.
+  bool get _shapeChanged => (_edit?.changed ?? false) && !_savingShape;
+
+  /// "Discard changes to this shape?" with "Keep editing" and "Discard";
+  /// true for "Discard" (S04-33 AC3). Cancel, Back and a tapped reminder
+  /// that come while it shows share it.
+  Future<bool> _askDiscardShape() => _askingShape ??= () async {
+    try {
+      return await askDiscardChanges(
+        context,
+        title: DrawingTexts.discardShapeTitle,
+      );
+    } finally {
+      _askingShape = null;
+    }
+  }();
+
+  /// "Cancel", or system back: the shape stays as it was saved. With the
+  /// shape changed, "Discard changes to this shape?" first: "Discard" puts
+  /// the shape back, and "Keep editing" stays in the edit with the moves
+  /// (S04-33 AC3).
+  Future<void> _cancelEdit() async {
+    final edit = _edit;
+    if (edit == null) return;
+    if (_shapeChanged && !await _askDiscardShape()) return;
+    // The same edit, still running: not ended meanwhile by a reminder's
+    // "Discard", another property or Save.
+    if (!mounted || !identical(_edit?.original, edit.original)) return;
+    setState(_endEdit);
+  }
+
+  /// Registers the edit with the form registry while it is changed, and
+  /// removes it once it isn't, or has ended (S04-33 AC4). Run on each
+  /// build, as `DiscardGuard` checks its form.
+  void _checkShapeGuard() {
+    if (_shapeChanged) {
+      _guards.register(this, _shapeGuard);
+    } else {
+      _guards.unregister(this);
+    }
+  }
+
+  /// The registry's question (S04-33 AC4, as S04-19 AC5): may a tapped
+  /// reminder's Home route replace the screen? Asks only while the shape is
+  /// changed.
+  Future<bool> _askShapeToBeReplaced() async {
+    if (!mounted || !_shapeChanged) return true;
+    return _askDiscardShape();
+  }
+
+  /// Every form said "Discard": the edit ends and the shape is back as it
+  /// was saved, before the route opens. Nothing is written.
+  Future<void> _discardShapeToBeReplaced() async {
+    _guards.unregister(this);
+    if (mounted && _edit != null) setState(_endEdit);
+  }
 
   /// "Save": the full check, then one write, so the shape's history gets
   /// one change (S03-7 AC17). The boundary's acreage is then offered when
@@ -702,7 +785,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     } else if (_drawing != null) {
       unawaited(_cancelDrawing());
     } else if (_edit != null) {
-      _cancelEdit();
+      unawaited(_cancelEdit());
     }
   }
 
@@ -816,8 +899,29 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     _movedTo = null;
   });
 
+  /// The property marker tapped (S04-18 AC1): its sheet, with where its
+  /// point came from and "Place on map", which opens that route once the
+  /// sheet has closed. Only while no tool runs (AC2): then the surface has
+  /// no `onPropertyTap`, and a tap on the marker reaches the tool.
+  Future<void> _openPropertySheet(String propertyId) async {
+    if (_moving != null || _placingAtCenter || _formOpen || _toolRunning) {
+      return;
+    }
+    final placeOnMap = await showPropertyMarkerSheet(
+      context,
+      propertyId: propertyId,
+    );
+    // Another property became current while the sheet was open: it closed
+    // with no answer (S04-5 AC4).
+    if (!mounted || placeOnMap != true || propertyId != widget.property.id) {
+      return;
+    }
+    await context.push(AppRoutes.placeOnMap(propertyId));
+  }
+
   @override
   void dispose() {
+    _guards.unregister(this);
     _controller.dispose();
     _snackBarHeight.dispose();
     super.dispose();
@@ -1081,6 +1185,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
 
   @override
   Widget build(BuildContext context) {
+    _checkShapeGuard();
     final property = widget.property;
     final layers = ref.watch(baseLayersProvider);
     final view = ref.watch(
@@ -1152,6 +1257,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         // can't report a tap on it (S03-13 AC5).
         onFeatureTap: _toolRunning ? null : _openFeature,
         onBoundaryTap: idle ? _openBoundary : null,
+        // The marker's sheet, only while no tool runs (S04-18 AC1, AC2).
+        // With it the real surface makes the marker a button of its own
+        // (S04-13 AC2, S04-18 AC3).
+        onPropertyTap: idle ? _openPropertySheet : null,
         onMarkerDrag: _onMarkerDrag,
         onMarkerDragEnd: _onMarkerDragEnd,
         onVertexDrag: edit == null ? null : _onVertexDrag,
@@ -1269,6 +1378,7 @@ class _MapBody extends StatelessWidget {
     this.onPlaceOnMap,
     this.onFeatureTap,
     this.onBoundaryTap,
+    this.onPropertyTap,
     this.onMarkerDrag,
     this.onMarkerDragEnd,
     this.onVertexDrag,
@@ -1339,6 +1449,9 @@ class _MapBody extends StatelessWidget {
 
   /// The boundary's outline was tapped (S03-12 AC6).
   final VoidCallback? onBoundaryTap;
+
+  /// The property marker was tapped (S04-18 AC1); null while a tool runs.
+  final ValueChanged<String>? onPropertyTap;
   final void Function(String featureId, GeoPoint point)? onMarkerDrag;
   final ValueChanged<String>? onMarkerDragEnd;
 
@@ -1406,6 +1519,7 @@ class _MapBody extends StatelessWidget {
                     onLongPress: onLongPress,
                     onFeatureTap: onFeatureTap,
                     onBoundaryTap: onBoundaryTap,
+                    onPropertyTap: onPropertyTap,
                     onMarkerDrag: onMarkerDrag,
                     onMarkerDragEnd: onMarkerDragEnd,
                     onVertexDrag: onVertexDrag,
