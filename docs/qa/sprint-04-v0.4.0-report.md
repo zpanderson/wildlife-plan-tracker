@@ -8476,3 +8476,468 @@ fixes D04-18):
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 31: S04-35, D04-15, D04-18 and S04-50
+
+On 2026-12-05, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard f4e6bd4`
+("Merge S04-35 into sprint-04"). The developer's work is two commits on
+`ce14a1e`: `0f04534` (every change but the formatting, 69 files with the
+sprint file) and `022c2d8` (formatting only, 41 files); `f4e6bd4` also
+brings QA rounds 29 and 30 and the day's design documents. QA touched no
+file under `app/lib/`; QA's mutation probes ran on a copy of `app/` in the
+scratchpad. No developer was running; the analyst was drafting
+`docs/backlog/sprint-05.md`.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-35 Housekeeping | 16 | 15 | 1 (AC13) | 0 | Failed QA |
+| S04-50 The overview fits again when the offline banner comes after its fit (optional), retest | 4 | 4 | 0 | 0 | Done |
+
+D04-15 (round 26) and D04-18 (round 30) are retested and **fixed**. One
+new defect: D04-19 (minor; not a regression, and no user can reach it
+today). Observations 127 to 133. AC7's new channel creation at start is a
+phone check (below), beside a criterion that passes as a `[unit]` one.
+
+### Results of analyze and test (round 31)
+
+Run from `app/` after `git reset --hard f4e6bd4`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's three new test files and the two docs |
+| `flutter analyze` | No issues found! (before QA's files and with them in place) |
+| `flutter test` (UTC) | All tests passed: 8269 passed, 13 skipped, 0 failed, in seven groups, at most two at a time, with `-j 2` (load average 4 to 8 on 4 cores; QA's probes and single-file runs overlapped some groups): `test/core` without `map` (6:41; 3898 passed, 8 skipped); `test/core/map` (1:30; 485 passed); `test/features/map`'s first 46 entries, `drawing/` included (4:33; 720 passed); its other 45 (4:46; 906 passed, 1 skipped); `plan`, `properties`, `schedule` and `settings` (8:52; 977 passed); `forms`, `home`, `import`, `links`, `log` and the two files directly in `test/features`, QA's AC13 file included (8:01; 801 passed, 2 skipped); `test/drift` and the 16 files directly in `test/`, `formatting_test.dart` included (2:26; 482 passed, 2 skipped). From 10:44 to 11:04 UTC, about 20 minutes on the clock (36:49 of group time). QA's two map files were written during the run and ran alone (below). Without QA's three files that is 8267 passed and 12 skipped: round 30's 8202 and 16, plus the developer's new tests, less the four deleted "(as built)" twins, with D04-15's test and D04-18's three moving from skipped to passed. The handoff's 8,252 is 15 lower; QA's groups name every file once and all passed, so the difference is in the handoff's tally, not a failure. `tile_store_round5_qa_test.dart` ran in `test/core/map`, which passed as a whole, its "(race, as built)" test included: no flake |
+| Run alone while writing | QA's three files with `formatting_test.dart`: 22 passed, 1 skipped (D04-19), 10 seconds; with `--run-skipped`, D04-19's test fails as reported. The D04-15 and S04-50 files together (`overview_fit_round26_qa_test.dart`, `flutter_map_surface_start_test.dart`, `overview_fit_banner_round30_qa_test.dart`, `overview_fit_banner_test.dart`, `map_start_tiles_test.dart`, `overview_fit_cards_test.dart`): 82 passed, 0 skipped. The spelling, layers and scan guards with QA's files in place: 47 passed |
+
+QA added 20 tests (19 run, 1 skipped for D04-19) in three new files, each
+formatted with `dart format` (the new format check passes with them). No
+production code, fixture or existing test was changed.
+
+- `app/test/core/map/flutter_map_surface_start_round31_qa_test.dart` (6
+  widget tests; D04-15 and D04-18's fix on the surface alone):
+  - opened at a fit, the map passes no `initialCameraFit`, and every tile
+    asked for is at the shown zoom and within the view's tile range plus
+    flutter_map's one-tile buffer;
+  - rotated (360 x 600 to 600 x 360) and resized (360 x 600 to 360 x 300)
+    after its start: the same center and zoom, no camera reported, still
+    no start fit, no tile at another zoom; and back;
+  - `_remount` (double-tap zoom switched off after a pan): a new
+    `MapController`, no start fit, the camera it had (to a millionth of a
+    degree, as `_restore` keeps it as a `GeoPoint`) from the new map's
+    first frame, and tiles only at that zoom;
+  - a remount with a move asked in the same frame: it starts at the
+    camera it had, then makes the move;
+  - (the fallback, as built) a map 360 dp wide and 0 dp tall: the start
+    as before (Texas, with the fit as flutter_map's start fit); it asks
+    for 9 tiles at zoom 6 around Texas's center and the world tile at
+    zoom 0; given a height, it asks only at the fit's zoom and ends where
+    the fit puts it (observation 128).
+- `app/test/features/map/map_start_round31_qa_test.dart` (11 widget tests;
+  the real surface in the app):
+  - a property with nothing to show: the Map tab opens at Texas and asks
+    for tiles only at zoom 6 (the default view is the view shown);
+  - a property placed by its map point only: it opens at the point and
+    asks only at that zoom, within its view;
+  - the developer's reading 1, measured (observation 127): opened offline
+    with the check answering at once, the overview's surface is built at
+    the card's fit (zoom 8.36), its first frame shows it, and the banner's
+    fit (zoom 7.54) is applied on attach; both at tile zoom 8; 30 tiles
+    asked for, 20 in the first view, none outside the view it ends at
+    with flutter_map's one-tile buffer;
+  - the overview rotated after its start: the same camera, no tile at
+    another zoom;
+  - S04-50 AC3 at 1.0x, 1.3x and 2.0x, opened offline with the check
+    answering at once: with every property placed (no card), each marker
+    below the banner and a tap on each disc opens its sheet; with the
+    card, each marker below the cards and the camera where "Show all
+    properties" then puts it (cards ending 220 dp into the map, Dalhart's
+    box top at 276 dp, at each size); on 640 x 360 dp with the card, the
+    camera where "Show all properties" puts it.
+- `app/test/features/log/s04_35_discard_throws_round31_qa_test.dart` (3
+  widget tests; S04-35 AC13 on the app's own forms, a test guard whose
+  discard throws registered under the form, then the registry asked as a
+  tapped Home reminder asks, "Discard"):
+  - D04-19's expected test (skipped): the Log work form usable again (Save
+    enabled, Back asks "Discard changes?", "Discard" closes it, nothing
+    written);
+  - D04-19 (as built): the Log work form stays discarding (Save disabled;
+    the app bar's back and system back do nothing, with no question and no
+    message; a later `mayReplaceStack` is refused);
+  - Add property in the same place is usable again: Back asks and
+    "Discard" closes it.
+
+**Mutation probes** (each on the scratch copy of `app/`, the file restored
+after):
+
+| Mutation | Caught by |
+| --- | --- |
+| The fitted start keeps flutter_map's start fit (`fit: fit` instead of `null` in `_startFor`'s last return) | 10: QA's round 30 D04-18 tests at 1.0x and 1.3x; QA's round 31 reading-1 test, three S04-50 AC3 tests, and the surface's no-start-fit, rotation and resize tests; the developer's D04-18 surface test |
+| `core/platform/location_service.dart` imports `package:…/core/data/database.dart` | `layers_test.dart`'s `S04-35 AC5: no file under lib/core/platform/ imports lib/core/data/` |
+| A new, untracked `test/qa_probe/new_probe_test.dart` written badly, a bad `lib/qa_probe.g.dart` and a bad file in `test/drift/app_database/generated/` | `formatting_test.dart` fails and names only the new test file, with the command to run; the generated paths are left out (4 s) |
+
+### What the change did
+
+- **D04-15 and D04-18** (`core/map/surface/flutter_map_surface.dart`):
+  `build` wraps `FlutterMap` in a `LayoutBuilder`; on the first layout
+  of each mounted map, `_startFor` works out the start from the move
+  waiting then (`_restore`, else the controller's `pending`): a fit
+  through flutter_map's `CameraFit.bounds(...).fit` on a `MapCamera` of
+  the map's size at Texas's start (`_fitInsets`, `_capZoom`, as
+  `_CameraView.apply`), a point's bounds at `pointZoom` (capped), a
+  center at its center; zooms clamped to the layer. The start goes in as
+  `initialCenter` and `initialZoom` with no `initialCameraFit`, except
+  with no size (0 dp or unbounded) or a fit that gives no finite camera,
+  where the start is as before. `_start` is kept per mounted map and
+  cleared by `_remount`.
+- **AC1, AC9:** two test names, comments rewrapped in five files, one
+  header corrected.
+- **AC2:** the `flutter_map` line in `pubspec.yaml` has its comment.
+- **AC3:** `FormPhotoList.addPrepared`, `PhotoRepository.existingOn`,
+  `LookupCheckTexts.entry`, `FeatureActivityChoices.isOutsidePlan`,
+  `OverviewData.fitKey` and the test's `texasFit` removed.
+- **AC4:** `debug_checks.dart`'s comment.
+- **AC5:** `locationServiceProvider` moves to
+  `core/data/location_service_provider.dart`, and `document_files.dart`
+  to `core/data/`; the new rule in `layers_test.dart`
+  (`platformImportViolations`).
+- **AC6:** `MapView.isEmpty` is a field from `mapHasNothingToShow`.
+- **AC7:** the description; the channels are created again at start.
+- **AC8, AC11, AC12:** test-only (a new year-10000 test, the format
+  check, the wider scan and the "Page not found" row).
+- **AC13:** `mayReplaceStack`'s discard loop inside the `try`; the
+  guard's `kept` clears the registry's discarding and lets a waiting Back
+  go on; `_discardToBeReplaced` no longer settles Back early.
+- **AC14:** `MapOverview.ender()` ends only while `ref.mounted`.
+- **AC15:** the filter sheet keeps the last stored filter and a tap
+  count, and shows a refusal after it closes through `onMessage`.
+- **AC16:** three places use `isWriteRefusal` or `writeSucceeded`.
+- **AC10:** `dart format` on 41 files.
+
+### S04-35 Housekeeping
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `git diff ce14a1e 0f04534`: `stored_files_qa_test.dart`'s name adds "and documents deleted more than 30 days ago"; `chores_screen_test.dart`'s test is "S03-4 AC7, S04-29 AC4: a day chosen under one kind keeps a practice's preset from applying: …", each with a dated note; nothing else in them changed (the first also follows AC5's import move). Both pass in the full run. | PASS |
+| 2 | Read: `flutter_map: ^8.3.2 # re-check \`FlutterMapSurface._remount\` on upgrade`; `pubspec.lock` unchanged. QA's `_remount` tests (above) check the remount with the new start. | PASS |
+| 3 | `grep` over `lib/`, `test/`, `docs/design/` and `CLAUDE.md`: no `addPrepared`, `existingOn`, `isOutsidePlan`, `LookupCheckTexts.entry`, `fitKey` or `texasFit` is left (only the private `_addPrepared`, `isOutsidePlanYears` and `ExistingPhoto`, which the app uses). `feature_activity_choices_test.dart` uses `outsidePlan` (dated notes; with `listed` still checked, the planned and unplanned activities are still told apart). The two QA tests that used `addPrepared` (`discard_gallery_chain_round14d_qa_test.dart`, twice, and `s04_47_discard_files_round27_qa_test.dart`) now use `preparing(1, Future.value(…))` and `await photos.idle`: read, `preparing` inserts at the placeholder, which on an idle list is the end, as `addPrepared` did, so the order, the list's state (not discarded) and what each test checks afterwards are the same; both pass. `flutter analyze`: no issues. | PASS |
+| 4 | Read: the comment names "the address lookup check's icon in About's app bar", which is the `IconButton` in `about_screen.dart`'s app bar (`debugChecksProvider`). | PASS |
+| 5 | Read: `locationServiceProvider` is only in `core/data/location_service_provider.dart` (checked by a new test); `core/platform/location_service.dart` imports only `dart:async` and `geolocator`. `document_files.dart` (reads a `Document` row) moved too, with `plan_files.dart` and two tests following: agreed, so the rule needs no exception. `platformImportViolations` resolves relative, `./../` and `package:` imports and exports (the developer's probes), and `libSources` reads `core/platform/` recursively. QA's probe (a `package:` import of `core/data/database.dart` in `location_service.dart`) fails the rule. | PASS |
+| 6 | `mapHasNothingToShow` (pure, `core/domain/map/map_filter.dart`) is the written condition; the developer's 3 unit tests, one of them checking it agrees with "the start is Texas" on 32 combinations. `map_data.dart` passes it the same boundary, features and point as `mapStart`. The card tests of S04-4, S04-11 and S04-3 AC10 aren't in the diff and pass in the full run. | PASS |
+| 7 | The developer's unit test: the "Reminders" description reads as AC7 says, id `reminders` and name "Reminders" unchanged, the monthly channel unchanged. The new creation at start: once per scheduler, after `initialize`, each channel with its id, name and description, at the default importance; a `PlatformException` doesn't stop scheduling. Read (the points asked about): the channel is built with the plugin's defaults (importance default, sound, vibration, badge on, lights off), which are exactly what the notifications' `AndroidNotificationDetails` use, so it is the channel the first notification made; Android's `createNotificationChannel` on an existing id updates only its name, description and group (and lowers importance only when asked to and the user hasn't changed it), so there is no second channel and the user's settings stay; the plugin's notifications use `createIfNotExists`, which is why the old description stayed until now. The phone check is in the steps below. | PASS (phone step for the start's creation) |
+| 8 | The developer's unit test: "9999:12:31 23:59:59" with "-12:00" reads as the instant 10000-01-01 11:59:59Z, `returnsNormally`; S03-14's test file isn't in the diff. | PASS |
+| 9 | `git diff ce14a1e 0f04534` of the six files: only comments change in `add_photos_sheet.dart`, `map_surface.dart`, `reference_lines.dart` and `show_hidden_feature_round6_qa_test.dart`; in `feature_photos_deleted_with_round11_qa_test.dart` the opening comment and one test name, with dated notes; no comment line over 80 columns remains in the files AC9 names. `FlutterMapSurface`'s class comment was already wrapped at `ce14a1e` (agreed; its other changes are D04-15's). | PASS |
+| 10 | QA ran AC10's command: `git archive` of `0f04534`'s `app/lib` and `app/test` into the scratchpad, `dart format` (3.50.1, the package's language version) on its 1,017 files (generated files excluded): "Formatted 1017 files (41 changed)", and `diff -r` against `022c2d8`'s `app/lib` and `app/test` is empty. `git diff --name-only 0f04534 022c2d8`: 41 `.dart` files, all under `app/lib` and `app/test`, none generated; `symbol_library_data.dart` keeps `// dart format off` (and its generator writes it). `content_hash_test.dart`'s braces are in `0f04534`; `022c2d8` only reflows its other lines. `flutter analyze`: no issues; the full run passes (counts above). | PASS |
+| 11 | `test/formatting_test.dart` lists the files from disk (`listSync(recursive: true)`), so a new or untracked file is covered (QA's probe); it leaves out `*.g.dart`, `*.steps.dart` and `test/drift/app_database/generated/`, matching what build_runner writes here (`build.yaml`: drift only); it fails, never skips, when `dart` can't run. The temporary-folder probe is in the test; QA's probe on the tree names the file and the command. About 4 s (dart format's own 3.98 s on 1,017 files). It passes on the tree as committed, with QA's files. Observation 133 (its edges). | PASS |
+| 12 | The developer's 18 tests in `system_bar_scan_test.dart`: lib's not-found page is found as `route errorBuilder app.dart buildRouter` and is on the list; one probe per new kind and per prefixed form (`showGeneralDialog`, `showAdaptiveDialog`, `showCupertinoModalPopup`, `showBottomSheet`, `Scaffold.of(c).showBottomSheet`, `m.showDialog`, `m.showModalBottomSheet`, `g.GoRoute`, `const g.GoRoute`, `m.Navigator…push` of `m.MaterialPageRoute`, `m.Navigator.push`, `m.showLicensePage`, `m.MaterialApp(home:)`, `GoRouter(errorBuilder:)`, `g.GoRouter(errorPageBuilder:)`) fails and names it; `useSafeArea` checked on the new kinds; a route pushed through a variable stays out, as the comment says. The guard opens "Page not found" by pushing `/no-such-page` at its four views (full run). Observation 131 (kinds still outside). | PASS |
+| 13 | The developer's unit and widget tests (generic forms whose discard only logs), QA's three changed tests and D04-12's tests pass. **But** on the app's Log work form, discarded by the registry before a form under it whose discard throws, the form isn't usable again: its own `_discarding` stays set, so Save is disabled and Back does nothing (QA's test; D04-19). Add property is usable again. | FAIL (D04-19) |
+| 14 | The developer's 5 unit tests (disposed during the read-back; during a held write that then completes, and that then fails with its own error; the overview still ends when alive; the ender itself) and QA's changed round 21 test (no exception, dated note). Read: `ender()` captures the notifier's `Ref` before the write and checks `ref.mounted`; `mapOverviewProvider` isn't auto-dispose and watches nothing, and its doc comment says what AC14 asks. S04-16 AC9's rebuild tests pass. | PASS |
+| 15 | The developer's 6 widget tests and QA's two changed round 25 tests (dated notes naming observations 96 and 97). Read, every order of two taps: both refused (either first) end at the stored filter; the first stored and the second refused (either first) end at the first; the first refused and the second stored end at the second; a tap resets `_lastRefused`. After the sheet closes, the refusal shows through `onMessage` (the Map tab's `_showMessage`, read before the await). The `UnsupportedError` case and S04-34 AC6's tests pass. | PASS |
+| 16 | Read: `_written` is `writeSucceeded(() => write)` (the future is handed over at once, so its error is caught there); the feature sheet's `catch` and the entry form's Save use `isWriteRefusal`, keeping the `ArgumentError` message and the rethrow. S03-16's, S04-34's and S04-39's tests and `write_refusal_round25_qa_test.dart` aren't in the diff and pass. Reading 5: observation 130. | PASS |
+
+**The points asked about (S04-35).**
+
+- **AC10, formatting only.** Exactly so (AC10 above): the formatter on
+  `0f04534` gives `022c2d8`'s files, byte for byte, and nothing else
+  changed in that commit.
+- **AC11.** It covers new files (they are read from disk, not from git)
+  and excludes exactly build_runner's outputs here. Its edges are trivial
+  (observation 133).
+- **AC3.** No remaining users. The two QA tests still check what they
+  did: the photo is added in the same place and state, and their later
+  steps and expectations are unchanged.
+- **AC5's moves.** Agreed, including `document_files.dart`: it reads a
+  database row, so `core/data/` is its layer, and the rule then needs no
+  exception. The rule is checked both ways by the developer's probes and
+  QA's.
+- **AC7.** Harmless by reading (above); the phone check is step 1 below.
+- **AC12.** As asked; the "Page not found" row is guarded at four views.
+- **AC13 and the developer's reading 2.** D04-12's tests pass. A Back
+  that shared the question now waits for the form's disposal or `kept`.
+  QA looked for a case where it hangs: the only caller,
+  `openNotificationRoute`, calls `router.go(home)` at once after a `true`
+  answer, and every `DiscardGuard` form (Log work, Add and Edit property,
+  the feature form, the chore form, the practice editor) is a route
+  outside the shell, which `go` disposes; the shape edit has no Back
+  waiting on the registry. So no Back hangs. But the "usable again"
+  point fails on the Log work form (D04-19): a form-level flag the guard
+  doesn't know about.
+- **AC14 to AC16.** Pass. `property_documents_section.dart`'s own rule:
+  observation 130.
+- **The changed existing tests** (`git diff ce14a1e 0f04534 -- app/test`):
+  each behavior change has a dated note, and each still checks what it
+  did: round 20's two (now "kept" and usable again), round 24's
+  `lowerKept` (now 1, naming observation 95, the edit still ended),
+  round 21's (no exception), round 25's two (stored filter, message in
+  the Map tab), round 26's D04-15 test (unskipped, twins deleted),
+  round 30's D04-18 tests (unskipped, twins deleted), AC1's and AC9's
+  names, AC3's three. The rest are import lines (AC5) and `texasFit`'s
+  removal.
+
+### D04-15 retest
+
+**Fixed.** QA's `QA D04-15: with the card, the overview asks for tiles
+only at the zoom of the view it shows (D30: no imagery beyond what the
+camera shows)` (`overview_fit_round26_qa_test.dart`) is unskipped and
+passes; its two "(as built)" twins are deleted with a dated note. The
+developer's tests: the property map at its boundary's fit and the
+overview without the card ask only at the zoom shown; the surface alone
+(a fit with its top padding, a capped fit, a point's bounds, a center
+deeper than the layer, nothing waiting) starts where the controller then
+leaves it. QA's: the default view (Texas, nothing to fit) and a property
+placed by its point ask only at the zoom shown; the tiles asked for at a
+fit lie within the view and flutter_map's one-tile buffer; a rotation or
+resize after the start keeps the camera and adds no other zoom, on the
+surface and on the overview; `_remount` starts at the camera it had, with
+no start fit. S04-46's measuring frame is unchanged (it builds no surface;
+round 26's tests pass), and S04-46 AC2's surface tests and QA's map 0 dp
+tall pass. QA's probe putting flutter_map's start fit back is caught by
+10 tests.
+
+- **The fallback (0 dp or unbounded).** As the story's notes allow, the
+  start is as before there. QA measured it: a map 0 dp tall asks for 9
+  Texas tiles at zoom 6 and the world tile at zoom 0 that no one sees,
+  and keeps flutter_map's start fit, applied when it gets a height
+  (observation 128). Unbounded: read only (the map can't lay out
+  unbounded in the app).
+- **Observation 123 (the fake surface).** Agreed: no change is needed.
+  On the real surface the start is now the move waiting at the first
+  layout, and on attach only the move waiting then is applied, which is
+  what the fake does; the guard against a start fit coming back is on the
+  real surface (QA's D04-18 tests, the developer's surface test, and the
+  probe above). The one place where the real surface still differs is
+  the 0 dp fallback (observation 128), which the fake can't show either
+  way.
+- **The developer's reading 1.** Confirmed and measured (observation
+  127): one frame at the card's fit before the banner's, both at tile
+  zoom 8 on 360 x 640 dp; all 30 tiles asked for lie within the final
+  view's tile range and its one-tile buffer, 20 of them within the first
+  view's. So no tile is asked for a view the user never sees beyond what
+  the view it ends at asks for. The frame itself is seen for about 16 ms.
+
+### D04-18 retest
+
+**Fixed.** QA's three `QA D04-18: at ${scale}x on 360 x 640 dp, opened
+with the check answering "offline" at once (after the first fit), …`
+tests (`overview_fit_banner_round30_qa_test.dart`) are unskipped and pass
+at 1.0x, 1.3x and 2.0x; the two "(as built)" twins are deleted with a
+dated note. QA's round 31 tests measure it: Dalhart's box top at 276 dp
+below cards ending at 220 dp at each size, and the camera exactly where
+"Show all properties" puts it. With `initialCameraFit` gone, flutter_map
+applies nothing after `onMapReady`, so the move applied on attach stays
+and `_noteCamera` sees no camera the user didn't make. The developer's
+surface test (a move replacing the waiting one before attach is where the
+camera ends) and QA's probe show it.
+
+### S04-50 The overview fits again when the offline banner comes after its fit (optional), retest
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | As in round 30 (fake surface: the developer's AC1 tests, QA's round 30 tests). Real surface: the round 30 tests at three text sizes (the banner moves the camera once, to where "Show all properties" puts it), and now also opened offline with the check answering at once (QA's D04-18 tests, now passing, and round 31's at 1.0x, 1.3x and 2.0x). | PASS |
+| 2 | As in round 30 (fake surface: the developer's 7 user moves and QA's pans, rounding and flickers; real surface: a drag before the banner moves nothing). With no start fit after attach, the real surface reports no camera of its own at the start any more, so a fit is marked moved only by the user. | PASS |
+| 3 | Real surface, 360 x 640 dp, Roboto, Dalhart and Amarillo placed and Home Ranch not: with the check answering after the surface is up (the developer's tests) and now at once (QA's three D04-18 tests and round 31's), at 1.0x, 1.3x and 2.0x, each marker's box lies wholly below the status cards (220 dp; Dalhart at 276 dp), a tap on each disc opens its sheet, no exception; with every property placed (no card), each marker below the banner at the three sizes; QA's round 26 test as changed for AC3 passes. | PASS |
+| 4 | `overview_fit_cards_test.dart` and `overview_fit_round26_qa_test.dart` as in round 30 (dated notes naming observation 104); S04-15's, S04-16's and S04-46's other camera tests pass in the full run. | PASS |
+
+The round 30 file's "(fake vs real, as built)" test still holds: the
+overview leaves the card's fit waiting when its surface is built, which
+is where the real surface now starts for one frame (observation 127).
+S04-50 is **Done**. Its phone step is round 30's (with S04-17 AC10's
+airplane-mode check); D04-18's race there (step 3) should no longer leave
+the top marker under the banner.
+
+### S04-43's guard and scan (round 31)
+
+The scan now finds more kinds (AC12) and one new surface in `lib/`, the
+router's not-found page, which has its row and is guarded at its four
+views. No other page, sheet, dialog or route is added. The guard, the
+scan, QA's every-control test, `layers_test.dart` and the two American
+spelling tests pass in the full run and again with QA's files in place.
+
+### Defects (round 31)
+
+#### D04-19 The Log work form discarded before a discard that throws can't be saved or left
+
+- **Story:** S04-35 AC13 (fourth point: "each form still open, … any
+  discarded before it, is usable again: it isn't left discarding, … and
+  Back … asks 'Discard changes?' while it has a change").
+- **Severity:** minor. No `discard` can throw today (the property form's
+  closes its suggesters; the entry form's stores catch their errors), so
+  no user can reach it. Not a regression: before S04-35 the same case
+  left every form stuck, the guard included.
+- **Steps (failing test):** `QA S04-35 AC13 (D04-19): the Log work form,
+  discarded by the registry before a form under it whose discard throws,
+  is usable again: …`
+  (`app/test/features/log/s04_35_discard_throws_round31_qa_test.dart`,
+  skipped with the ID). A guard whose `discard` throws is registered;
+  Log work is opened over Home Ranch and Notes is typed (the form
+  registers above it); `mayReplaceStack()` is called as a tapped Home
+  reminder does, and "Discard" chosen.
+- **Expected:** the error reaches the caller (it does), every form is
+  told `kept` (it is), and the Log work form is usable again: Save
+  enabled, Back asks "Discard changes?", "Discard" closes it with nothing
+  written.
+- **Actual:** the registry runs the form's `_discardNew` first, which sets
+  the form's own `_discarding` (by S04-47's design, "once Discard is
+  chosen, Save is refused"), deletes its new photos' files and marks its
+  photo and document lists discarded. The guard's `kept` clears only the
+  guard's state. So Save stays disabled, and the guard, seeing `busy`
+  (`_saving || _discarding`), turns Back into `onBusy`, which shows
+  nothing because no save runs: the app bar's back and system back do
+  nothing, and a later reminder is refused. The form can't be left but by
+  closing the app. Pinned by the "(as built)" twin.
+- **Where it could be fixed** (for the analyst): the guard could pass its
+  `kept` on to the form (for example a `DiscardGuard.onKept`), and the
+  Log work form clear its `_discarding` then; its photo and document
+  lists would need their "discarded" state undone too, or new photos
+  added afterwards are deleted as they arrive. Not in the two files AC13's
+  notes name. As no user can reach it, it may be deferred.
+
+### Observations (round 31; not defects)
+
+Numbered from 127.
+
+127. **Reading 1, measured: one frame at the card's fit** (D04-15's fix;
+    note). Opened offline with the check answering at once, the overview's
+    surface starts at the card's fit (zoom 8.36) and the banner's fit
+    (zoom 7.54) is applied on attach. Both are at tile zoom 8 on 360 x 640
+    dp; the 30 tiles asked for all lie within the final view and
+    flutter_map's one-tile buffer. Starting at the banner's fit would need
+    the overview to build its surface after the check answers (S04-50's
+    "not chosen"), so this is as good as the surface can do.
+128. **The 0 dp fallback still asks for tiles no one sees, and keeps
+    flutter_map's start fit** (D04-15's fallback; low, for later). A map
+    360 dp wide and 0 dp tall asks for 9 tiles at zoom 6 around Texas's
+    center and the world tile at zoom 0 (the waiting fit applied to no
+    height), then, given a height, applies its start fit after the move
+    applied on attach, as D04-18 did. The story's notes allow this start;
+    no screen in the app lays a map out 0 dp tall except QA's round 26
+    test. If it matters: hold the `TileLayer` until the map has a size,
+    and recompute the start then (a remount).
+129. **Add property's address suggestions stay off after a dropped
+    reminder** (S04-35 AC13; trivial, with D04-19). The registry's discard
+    (`_stopLookups`) closes the suggesters for good; told `kept`, the form
+    is usable again but suggests nothing more until it is opened again.
+    Unreachable today, like D04-19.
+130. **`property_documents_section.dart` keeps its own refusal rule**
+    (the developer's reading 5; trivial, for the analyst). It treats an
+    `Exception` or an `ArgumentError` as a refusal, not a `StateError`.
+    `addAttached` throws only `ArgumentError`s itself, and the row
+    writer's `StateError`s are for updates, so none reaches it today; if
+    one did, it would surface uncaught and leave the picked file to the
+    sweep. Using `isWriteRefusal` there would make the four places alike.
+131. **What the scan still doesn't find** (AC12; trivial). `showDatePicker`
+    and `showTimePicker` (used in `lib/`: two and one), `showMenu`,
+    `showSearch` and a `GoRouter.routingConfig(errorBuilder:)`. Round 14
+    found Flutter's date and time pickers keep their dialogs in a
+    `SafeArea`; AC12 names only its four kinds.
+132. **The round 30 "(fake vs real, as built)" test still names D04-18**
+    (trivial). It pins what the overview leaves waiting, which is still
+    true (observation 127), but its name says "(D04-18)" and "which is
+    where flutter_map starts"; it could say "reading 1" now.
+133. **The format check's edges** (AC11; trivial). It checks `lib/` and
+    `test/` only, as AC10 and AC11 say: `tool/`'s two generators are
+    formatted today but not checked. A hand-written file named `*.g.dart`
+    would be left out. A file the formatter can't parse fails the check
+    only when no other file is named (the analyzer reports it anyway).
+
+### The owner's phone steps (round 31)
+
+1. **S04-35 AC7, the "Reminders" channel** (new: the app now creates its
+   channels at each start). On a phone with v0.3.x or an earlier v0.4.0
+   build that has shown a reminder: in Android's Settings, Apps, Wildlife
+   Plan Tracker, Notifications, change the "Monthly plan" category (for
+   example to silent) and note the "Reminders" category's settings. Install
+   this build over it and open the app once. Check: there is still one
+   "Reminders" and one "Monthly plan" category (no duplicate); "Reminders"
+   reads "Practice windows, the annual report, repeating chores and when
+   reminders stop"; "Monthly plan" is still silent and "Reminders" keeps
+   its settings; a reminder still arrives as before (sound and pop-up as
+   they were). On a fresh install, both categories show after the first
+   start, before any reminder.
+2. **S04-50 and D04-18** (round 30's steps 1 to 6, on this build): step 3
+   should now show the map moving once after the banner every time, with
+   the top marker below the banner.
+3. Record the phone, its Android version, the build and what was seen.
+
+### Review of the code against CLAUDE.md and the decisions (round 31)
+
+| Rule | Finding |
+| --- | --- |
+| D21 | flutter_map types stay in `core/map/surface/`; `_startFor` uses `CameraFit`, `MapCamera` and `Epsg3857` there only. |
+| D10 | AC5's new rule holds: `core/platform/` imports nothing from `core/data/`; no feature imports another (`layers_test.dart`). |
+| `core/domain/` purity | `mapHasNothingToShow` is pure; no Flutter, Drift or clock. |
+| D6, O15 | No schema, stored name, key, route or text change; the channel's id and name are unchanged, only its description (D6 allows it). |
+| D30, NFR-7 | The surface asks only for tiles of the view it starts at, except in the 0 dp fallback (observation 128). |
+| NFR-15 | No validation added; the filter sheet and the write paths only report refusals. |
+| Offline, secrets, packages | Nothing needs the network; no secret; `pubspec.yaml` gains a comment only; `pubspec.lock` unchanged. |
+| American spelling (O34) | The new comments, names and tests are in American English; the spelling guards pass. |
+| Dead code | AC3 removed it; `_Start.fit` is read (the fallback); none found. |
+| Generated code | `build_runner` leaves the tree clean; generated files untouched by the formatting. |
+| Obvious bugs | D04-19 (minor, unreachable today). |
+| Skipped tests | 13 skipped in the full run: 12 for the test host (11 run only with `TZ=America/Chicago`, CI's second run, and one only with `SEED_MAP_BACKUP` set), none hiding a defect, and QA's D04-19 test. No test hides D04-15 or D04-18 any more. |
+
+### Sprint 4 (v0.4.0) status after round 31
+
+- S04-35: **Failed QA** (D04-19, minor; not a regression, and no user can
+  reach it today). Every other criterion passes; AC7's start-up channel
+  creation has a phone step. If the analyst defers D04-19 to the next
+  release, S04-35's other fifteen criteria are verified as built.
+- S04-50: **Done** (D04-18 fixed).
+- D04-15 and D04-18: **fixed** (retested).
+- S04-48, S04-49: Done (round 29). D04-16, D04-17: fixed.
+- S04-45: Done (round 28, AC12 Needs device).
+- S04-47: Done (round 27). D04-14: fixed.
+- S04-46: Done; S04-17: Done (AC10 Needs device) (round 26).
+- S04-34: Done (round 25).
+- S04-18, S04-33 (AC5 Needs device): Done (round 24). S04-40, S04-44:
+  Done (round 23). S04-25: Done (round 22). S04-16: Done (round 21).
+  S04-22: Done (round 20).
+- S04-15: Done (round 19, AC12 Needs device).
+- S04-19, S04-41, S04-42 (AC8 Needs device): Done (round 18).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: Done (round 14, AC6 Needs device).
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24 (AC6 needs a phone), S04-26, S04-27,
+  S04-28, S04-29, S04-30, S04-31, S04-32 (AC4 needs a phone): Done
+  (rounds 2 to 7). S04-37: round 8. S04-38: round 10.
+- Before the rounds: S04-1 (AC9's remaining lookups), S04-3 (AC9, and
+  D04-5's criterion 7) and S04-11 (AC4) need the owner's phone; S04-2,
+  S04-4 to S04-10 Done.
+
+**Open defects:** D04-19 (minor, S04-35). No other defect is open.
+
+**Release readiness.** Every story but S04-35 is `Done`; S04-35 fails on
+one minor defect that no user can reach. `flutter analyze` reports no
+issues, codegen is clean, and the full suite passes (8269 passed, 13
+skipped, none hiding a known defect but D04-19's). The open
+observations are low, trivial or notes. Whether v0.4.0 ships with
+D04-19 deferred is the main session's and analyst's call.
+
+**Phone checks still pending for the owner** (none done yet):
+
+- S04-1 AC9: the remaining address lookups on the debug-only check
+  screen (Q171).
+- S04-3 AC9 and D04-5's criterion 7: address suggestions on a phone.
+- S04-11 AC4: the empty map card with no signal.
+- S04-24 AC6: airplane mode during a save of imagery (round 5's steps).
+- S04-32 AC4: checklist item 112's Q142 check (round 5's steps).
+- S04-43 AC6: forms' last controls above 3-button and gesture navigation
+  (round 14's steps).
+- S04-42 AC8: imagery save stopping after a minute with no answer,
+  through a second phone's hotspot (round 18's steps).
+- S04-15 AC12: the overview map with three properties, airplane mode and
+  the largest text (round 19's steps).
+- S04-33 AC5: no lag typing in the shape's form on a release or profile
+  build (round 24's steps).
+- S04-17 AC10: Texas's outline and the credits on a release build, with
+  S04-46's and S04-50's airplane-mode checks (rounds 26 and 30's steps;
+  round 31's step 2).
+- S04-45 AC12: county lines and names on a release or profile build
+  (round 28's steps).
+- S04-35 AC7: the channels created at start (round 31's step 1).
+- Optional: S04-20 and S04-21 (round 2); S04-26 (round 4); S04-36 and
+  D04-11 (rounds 9 and 11); S04-39 (round 12); D04-12 (round 16);
+  S04-25 (round 22); S04-40 and S04-44, TalkBack and the hint in daylight
+  (round 23, again in round 29 for S04-49); S04-34's message colors
+  (round 25); S04-47 and D04-16 (rounds 27 and 29); S04-48 (round 29).
