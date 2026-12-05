@@ -35,17 +35,20 @@ const scheduleEndsBody =
 const scheduleEndsRoute = '/home';
 
 /// Whether a reminder could still come to this phone (S04-20 AC2, as
-/// narrowed by S04-41 and O40), from its [settings] and what the data
-/// layer loads for [properties], on and after [now]'s calendar date (a
-/// wall-clock value; the domain reads no clock). True when any of these
-/// holds:
+/// narrowed by S04-41 and O40, and by S04-48 and O48), from its [settings]
+/// and what the data layer loads for [properties], on and after [now]'s
+/// calendar date (a wall-clock value; the domain reads no clock). True
+/// when any of these holds:
 ///
 /// - a window reminder kind is on, and some property has a plan that
 ///   counts;
 /// - the monthly notification is on, and some property has a plan that
 ///   counts or a report due date;
 /// - report reminders are on, and some property has a report due date;
-/// - chore reminders are on, and some enabled chore exists.
+/// - chore reminders are on, and some enabled chore counts: a custom
+///   chore always; a practice chore only while its practice is in a plan
+///   that counts, from today on ([PropertyPlans.hasPracticeFrom], S04-48,
+///   O48).
 ///
 /// A plan counts when a saved version with a practice is in effect on
 /// today or a later day, in a year its plan covers and the practice applies
@@ -73,7 +76,15 @@ bool remindersCouldCome({
   for (final property in properties) {
     final hasReportDue = reportDueOf(property) != null;
     if (settings.reportDueOn && hasReportDue) return true;
-    if (settings.choresOn && property.chores.any((chore) => chore.enabled)) {
+    if (settings.choresOn &&
+        property.chores.any(
+          (chore) =>
+              chore.enabled &&
+              switch (chore.practiceKey) {
+                null => true,
+                final key => property.plans.hasPracticeFrom(today, key),
+              },
+        )) {
       return true;
     }
     if (settings.monthlyOn && hasReportDue) return true;

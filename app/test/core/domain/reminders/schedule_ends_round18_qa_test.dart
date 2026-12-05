@@ -291,11 +291,17 @@ void main() {
       );
     });
 
+    // Changed on 2026-12-05 by S04-48 AC5 (O48, observation 68): a
+    // practice chore counts only while its practice applies from today on,
+    // so this chore, whose practice is in no plan from now, no longer
+    // counts and no last notification is planned. The name keeps the old
+    // text and adds the change; the other checks stay.
     test('QA S04-41 (reading, as built): with chore reminders on, a practice '
         'chore whose practice no longer applies still counts, though it '
         'brings no reminder over 1,096 days, so the last notification is '
         'planned alone (observation 68); "Only the monthly plan '
-        'notification" or a disabled chore plans nothing', () {
+        'notification" or a disabled chore plans nothing; changed by S04-48 '
+        '(O48): that chore no longer counts, and nothing is planned', () {
       final now = at(2026, 12, 4, 10);
       PropertyScheduleInput ended({bool enabled = true}) => hilltop(
         versions: [version(startYear: 2018, endYear: 2020)],
@@ -311,13 +317,14 @@ void main() {
       );
       final property = ended();
       expect(property.plans.hasPracticesFrom(now), isFalse);
+      // S04-48 (O48): false, where S04-41 as built said true.
       expect(
         remindersCouldCome(
           now: now,
           settings: _choresOnly,
           properties: [property],
         ),
-        isTrue,
+        isFalse,
       );
       final others = planReminders(
         now: now,
@@ -326,14 +333,16 @@ void main() {
         horizonDays: 1096,
       );
       expect(others, isEmpty, reason: 'its practice is in no plan from now');
+      // S04-48 (O48): nothing, where S04-41 as built planned the last
+      // notification alone.
       expect(
         withScheduleEnds(
           now: now,
           settings: _choresOnly,
           properties: [property],
           others: others,
-        ).map((n) => n.kind),
-        [ReminderKind.scheduleEnds],
+        ),
+        isEmpty,
       );
       // A practice chore whose practice applies brings reminders, and counts.
       final current = hilltop(
@@ -349,6 +358,14 @@ void main() {
       expect(
         planReminders(now: now, settings: _choresOnly, properties: [current]),
         isNotEmpty,
+      );
+      expect(
+        remindersCouldCome(
+          now: now,
+          settings: _choresOnly,
+          properties: [current],
+        ),
+        isTrue,
       );
       // Off, or disabled: nothing counts and nothing is planned.
       for (final (settings, input) in [

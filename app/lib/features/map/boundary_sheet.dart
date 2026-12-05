@@ -244,7 +244,12 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
       show(BoundaryTexts.deleteFailed);
       return;
     }
-    if (mounted) Navigator.of(context).pop(BoundarySheetResult.deleted);
+    // Only while the sheet's route is current (D04-17): once the Map tab
+    // has popped it (another property became current), it stays mounted
+    // for its exit animation, and a pop would pop the Map tab's page.
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop(BoundarySheetResult.deleted);
+    }
   });
 
   @override
