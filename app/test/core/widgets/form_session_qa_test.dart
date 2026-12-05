@@ -7,6 +7,11 @@
 // reminder then shares, and Save's own question on a form with no change
 // (observation 4). A generic form of QA's own, opened by go_router as the
 // app's forms are, with the app's `openNotificationRoute`.
+//
+// QA Sprint 5 round 2 (2026-12-05), D05-1's fix: `leaveAfterFrame` closes
+// the form itself until its `go` has run, and never longer: a second call
+// meanwhile returns at once, a `go` that throws still ends it, and a form
+// replaced before its frame runs no `go` and leaves nothing closing.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -323,6 +328,97 @@ void main() {
       steps.confirm.complete(true);
       await tester.pumpAndSettle();
       expect(_log, isEmpty);
+    });
+  });
+
+  group('QA S05-19 (round 2): leaveAfterFrame (D05-1)', () {
+    testWidgets('QA D05-1 (round 2): the form closes itself from '
+        'leaveAfterFrame until its go has run; a second call meanwhile '
+        'returns at once and go runs once; then nothing closes itself', (
+      tester,
+    ) async {
+      final app = _App(const _Form());
+      final session = await app.open(tester);
+      var goes = 0;
+      void go() {
+        goes++;
+        app.router.pop();
+      }
+
+      final first = session.leaveAfterFrame(go);
+      var secondDone = false;
+      unawaited(session.leaveAfterFrame(go).then((_) => secondDone = true));
+      await tester.idle();
+      expect(secondDone, isTrue, reason: 'returns at once');
+      expect(session.phase, FormPhase.closed);
+      expect(session.mayPop, isTrue);
+      expect(app.guards.count, 0);
+      expect(app.guards.isSaving, isFalse);
+      expect(app.guards.mayPush, isFalse, reason: 'it closes itself');
+      expect(goes, 0, reason: 'not before the frame');
+
+      await tester.pump();
+      await first;
+      expect(goes, 1);
+      expect(app.guards.mayPush, isTrue);
+      await tester.pumpAndSettle();
+      expect(_formShown, findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+      unawaited(app.remind('/other'));
+      await tester.pumpAndSettle();
+      expect(find.text('Other'), findsOneWidget);
+    });
+
+    testWidgets('QA D05-1 (round 2): a go that throws still ends the '
+        'closing, so pushes go on; the error reaches the caller, and Back '
+        'then closes the form at once', (tester) async {
+      final app = _App(const _Form());
+      final session = await app.open(tester);
+      Object? caught;
+      final leaving = session
+          .leaveAfterFrame(() => throw StateError('go failed'))
+          .catchError((Object error) => caught = error);
+      expect(app.guards.mayPush, isFalse);
+      await tester.pump();
+      await leaving;
+      expect(caught, isA<StateError>());
+      expect(app.guards.mayPush, isTrue, reason: 'never closing for good');
+      expect(_formShown, findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(_formShown, findsNothing);
+      unawaited(app.remind('/other'));
+      await tester.pumpAndSettle();
+      expect(find.text('Other'), findsOneWidget);
+      expect(_log, isEmpty, reason: 'no discard: the form had left');
+    });
+
+    testWidgets('QA D05-1 (round 2): the stack replaced (a Home reminder) '
+        "before the frame: go doesn't run, nothing throws, and once the "
+        'form is gone nothing closes itself: a pushed reminder goes on', (
+      tester,
+    ) async {
+      final app = _App(const _Form());
+      final session = await app.open(tester);
+      var goes = 0;
+      final leaving = session.leaveAfterFrame(() {
+        goes++;
+        app.router.pop();
+      });
+      unawaited(app.remind(AppRoutes.home));
+      await tester.pumpAndSettle();
+      await leaving;
+      expect(goes, 0);
+      expect(tester.takeException(), isNull);
+      expect(_formShown, findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+      expect(app.guards.count, 0);
+      expect(app.guards.mayPush, isTrue);
+      unawaited(app.remind('/other'));
+      await tester.pumpAndSettle();
+      expect(find.text('Other'), findsOneWidget);
     });
   });
 }

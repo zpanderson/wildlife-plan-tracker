@@ -736,7 +736,7 @@ QA added 15 tests: 5 in `late_answers_qa_test.dart` and 10 in
 
 ### S05-19 One owner for a form's save and leave
 
-Status: Failed QA (D05-1, minor; QA Sprint 5 round 1)
+Status: Done (QA Sprint 5 round 2)
 Traces: NFR-15, D31, D42 (proposed, Q214), D3, D25, S04-19, S04-22, S04-25, S04-33, S04-34, S04-35 AC13, S04-47, D04-19; v0.4.0 observations 77, 103, 111, 134, 135, 136, 138; review R2, section 6, section 8 ("The registry's order")
 
 Plumbing; nothing a user can reach changes. A form's life (editing,
@@ -1138,9 +1138,27 @@ D05-1: fixed, on `55e9ded`. The status line is left for QA's retest.
   test and the source check); one form's `dispose` without
   `_session.dispose()` (the observation 6 source check).
 
+**QA (round 2, 2026-12-05, on `2146642`)**
+
+Done. D05-1 is fixed: QA's two round 1 tests run unskipped and pass, and
+AC9 passes (`docs/qa/sprint-05-report.md`, "Round 2"). A form closes
+itself from `leaveAfterFrame` until its `go` has run; a Home reminder in
+that frame goes on and the pop is skipped; `mayPush` reads `closing` for
+every registered form; `_routeGoing` ends in a `finally`, and a gone form
+unregisters, so no registration stays "closing" for good. Observation 6
+is closed (each form disposes its session). QA added 6 tests: 3 in
+`app/test/features/log/entry_form_screen_qa_test.dart` (the real form:
+a Home reminder in the frame after Save and after Back's "Discard"; a
+pushed reminder once the pop has run) and 3 in
+`app/test/core/widgets/form_session_qa_test.dart` (`leaveAfterFrame`
+called twice, a `go` that throws, the stack replaced). Observations 8
+(the source check is narrow) and 9 (Back's "Discard" on a form opened on
+its own: a Home reminder during `selectCurrentProperty`; trivial, older
+than the fix).
+
 ### S05-24 A refused property Save turns the address suggestions back on (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 2)
 Traces: PLN-1, NFR-15, S04-3 AC6, S04-27, S04-34 AC9, S04-44, D23; v0.4.0 observations 137, 139 (and 99)
 
 Optional; small. Added on 2026-12-05 from v0.4.0 observation 137. If it
@@ -1262,9 +1280,20 @@ developer ran in another worktree)
 - Logs: `dev-d05-1-s05-24-group-1.log` to `-8.log` and
   `dev-d05-1-s05-24-summary.txt` in the session's scratchpad.
 
+**QA (round 2, 2026-12-05, on `2146642`)**
+
+Done. AC1 to AC4 pass (`docs/qa/sprint-05-report.md`, "Round 2"): the
+refusal hook reopens the physical address's suggester and each owner
+card's before giving them the lookup and `held`; a successful Save never
+calls it; a lookup cut short by Save is asked at most once more, with no
+loop; S04-3's, S04-27's and S04-44's tests are unchanged, and the round
+32 observation 137 test is changed (not deleted) with a dated note and
+no "(as built)". QA added no test for this story; the developer's five
+cover each criterion through the whole form.
+
 ### S05-22 CI and the test shards
 
-Status: Ready for QA (AC2, AC3, AC5, AC6 need the first CI run)
+Status: Done (QA Sprint 5 round 2; AC3's `main`, tag and button runs, a docs-only push and `-j 4` left to observe)
 Traces: CLAUDE.md "Definition of done" and "Commands", `docs/releasing.md`; v0.4.0 observation 133; review R6, section 6
 
 Plumbing; nothing in the app changes. It waits for Q216, not Q214 or
@@ -1519,9 +1548,38 @@ handoff names each shard with its count, which `--run` prints first
     build debug APK", it is now "Analyze and build debug APK" plus the
     six test jobs.
 
+**QA (round 2, 2026-12-05, on `2146642`)**
+
+Done, with three checks left to observe on GitHub (observation 11 in
+`docs/qa/sprint-05-report.md`, "Round 2"). AC1, AC4, AC7 and the
+workflow's text pass on tests; the CI runs show the rest:
+
+- AC2: runs 47568628582 (`5bc44b9`) and 47573490012 (`2146642`) each have
+  the build job and six shards side by side, then "Slowest test files";
+  the zones add up (8,407 tests each at `5bc44b9`, `55e9ded`'s unsharded
+  8,384 plus the 23 new; 8,429 each at `2146642`). The release jobs are
+  unchanged but for `needs: [build, test]`; the first real release check
+  is v0.5.0's.
+- AC3: `17dabb8`'s run 47572890801 was canceled when `2146642` was pushed
+  (21:50:58); `main`, tags and the button get a group of their own (read;
+  no such run since: to observe).
+- AC4: no docs-only push yet (to observe).
+- AC5: both runs print two tables of 20 rows and keep six JSON reports.
+- AC6, recorded: before, 61:32 (run 47506000132 on `8af46de`); after,
+  13:51 and 14:06, the slowest "Test" step 12:46. `-j 4` wasn't tried (to
+  observe).
+- Checklist 9: no sqlite3 "jwt" failure in any shard; no retry needed
+  yet. Checklist 10: `main` has no branch protection or rulesets.
+
+QA added 3 tests in `app/test/tool/test_shards_qa_test.dart` (`--run` as
+a process with a stand-in `flutter`: an empty shard runs nothing; the
+arguments and exit code pass through; refused outside a package).
+Observation 10: a bad release version now shows as failed only when the
+shards end (about 13 minutes); nothing is built or published.
+
 ### S05-23 No test imports a test: the scan
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 2)
 Traces: T2 (proposed, Q216); review R6, section 6
 
 Plumbing; test only. It pins T2 if the owner agrees to the test rules.
@@ -1633,6 +1691,20 @@ both already dev dependencies).
   dependency, so the list still only shrinks in what it allows.
 - The scan doesn't check that `test/support/` holds no `_test.dart`
   file; it only treats one as a test file when imported.
+
+**QA (round 2, 2026-12-05, on `2146642`)**
+
+Done. AC1 and AC2 pass (`docs/qa/sprint-05-report.md`, "Round 2"). The
+scan run alone on a copy of `test/` at `2146642` finds 383 imports (185
+importers, 88 targets), and `--write` writes a file identical to the
+committed list, which hasn't changed since `17dabb8`: D05-1's and
+S05-24's tests added no import of a test file. Imports, exports, parts
+and configured imports are found; a `_test.dart` file in `test/support/`
+counts as a test file; an entry no longer needed fails. QA added 3 tests
+in `app/test/test_imports_qa_test.dart`: the scan on a tree on disk, the
+scan script and `--write` run as a process, and a cap at the first 383
+entries, so a regenerated list that grew fails (the number may only be
+lowered).
 
 ### S05-1 Schema v5: where features and the boundary were
 
