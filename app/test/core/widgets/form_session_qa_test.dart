@@ -1,0 +1,328 @@
+// QA's tests of `FormSession` (`core/widgets/form_session.dart`, S05-19,
+// D42), filed by unit (T1); helpers only from `test/support/` (T2).
+//
+// QA Sprint 5 round 1 (2026-12-05): the phases step by step (busy is
+// checking and writing until the form leaves; Save's own question is not),
+// what the registry answers in each, a discard begun by Back that a Home
+// reminder then shares, and Save's own question on a form with no change
+// (observation 4). A generic form of QA's own, opened by go_router as the
+// app's forms are, with the app's `openNotificationRoute`.
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
+import 'package:wildlife_plan_tracker/core/app/notifications.dart';
+import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
+import 'package:wildlife_plan_tracker/core/widgets/discard_guard.dart';
+
+import '../../support/discard_helpers.dart';
+
+/// What the form did, in order.
+final _log = <String>[];
+
+/// The steps of a save the test holds: each waits for its completer.
+class _Steps {
+  final check = Completer<bool>();
+  final confirm = Completer<bool>();
+  final write = Completer<void>();
+  final done = Completer<void>();
+}
+
+class _Form extends StatefulWidget {
+  const _Form({this.steps, this.confirms = false, this.discardWaits});
+
+  final _Steps? steps;
+  final bool confirms;
+  final Completer<void>? discardWaits;
+
+  @override
+  State<_Form> createState() => _FormState();
+}
+
+class _FormState extends State<_Form> {
+  final text = TextEditingController(text: 'Feeder 1');
+
+  late final session = FormSession(
+    inputs: () => [text],
+    discard: () async {
+      _log.add('discard');
+      await widget.discardWaits?.future;
+      _log.add('discarded');
+    },
+  );
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() {
+    final steps = widget.steps;
+    return session.save(
+      check: steps == null ? null : () => steps.check.future,
+      confirm: widget.confirms
+          ? () => steps?.confirm.future ?? Future.value(true)
+          : null,
+      write: () async {
+        await steps?.write.future;
+        _log.add('write');
+      },
+      refused: 'Not saved',
+      done: (_) async {
+        await steps?.done.future;
+        session.leave();
+        if (mounted) Navigator.of(context).pop();
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => DiscardGuard(
+    session: session,
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('The form'),
+        actions: [
+          ListenableBuilder(
+            listenable: session,
+            builder: (context, _) => TextButton(
+              onPressed: session.canSave ? save : null,
+              child: const Text('Save'),
+            ),
+          ),
+        ],
+      ),
+      body: TextField(key: const ValueKey('field'), controller: text),
+    ),
+  );
+}
+
+class _App {
+  _App(this.form);
+
+  final _Form form;
+  final container = ProviderContainer();
+
+  FormGuards get guards => container.read(formGuardsProvider);
+
+  late final router = GoRouter(
+    initialLocation: AppRoutes.home,
+    routes: [
+      GoRoute(
+        path: AppRoutes.home,
+        builder: (_, _) => Scaffold(appBar: AppBar(title: const Text('Home'))),
+      ),
+      GoRoute(
+        path: '/other',
+        builder: (_, _) => Scaffold(appBar: AppBar(title: const Text('Other'))),
+      ),
+      GoRoute(path: '/form', builder: (_, _) => form),
+    ],
+  );
+
+  /// Pumps the app and pushes the form over Home; with [change], types in
+  /// its field.
+  Future<FormSession> open(WidgetTester tester, {bool change = true}) async {
+    _log.clear();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(router.push<void>('/form'));
+    await tester.pumpAndSettle();
+    if (change) {
+      await tester.enterText(find.byKey(const ValueKey('field')), 'Feeder 2');
+      await tester.pump();
+    }
+    return tester.state<_FormState>(find.byType(_Form)).session;
+  }
+
+  Future<void> remind(String route) =>
+      openNotificationRoute(router, route, guards: guards);
+}
+
+Finder get _formShown => find.text('The form');
+Finder get _savingShown => find.text(DiscardTexts.saving);
+
+void main() {
+  group('QA S05-19 (round 1): the phases of a save', () {
+    testWidgets('QA S05-19 AC4, AC7 (readings 1, 3): checking is busy, Save\'s '
+        'own question is not, writing and what follows it are busy until '
+        'the form leaves; the registry reads each phase live and shows '
+        'nothing while it is asked', (tester) async {
+      final steps = _Steps();
+      final app = _App(_Form(steps: steps, confirms: true));
+      final session = await app.open(tester);
+      final guards = app.guards;
+
+      void expectPhase(
+        FormPhase phase, {
+        required bool busy,
+        required int count,
+      }) {
+        expect(session.phase, phase);
+        expect(session.busy, busy, reason: '$phase');
+        expect(guards.isSaving, busy, reason: '$phase');
+        expect(guards.mayPush, !busy, reason: '$phase');
+        expect(guards.count, count, reason: '$phase');
+        expect(_savingShown, findsNothing, reason: 'a pure query: $phase');
+      }
+
+      expectPhase(FormPhase.editing, busy: false, count: 1);
+      expect(session.canSave, isTrue);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expectPhase(FormPhase.checking, busy: true, count: 1);
+      expect(session.canSave, isFalse);
+
+      steps.check.complete(true);
+      await tester.pump();
+      expectPhase(FormPhase.asking, busy: false, count: 1);
+      expect(session.canSave, isFalse, reason: 'one save at a time');
+      expect(session.mayPop, isFalse);
+
+      steps.confirm.complete(true);
+      await tester.pump();
+      expectPhase(FormPhase.writing, busy: true, count: 1);
+
+      // A navigation dropped for it says "Saving…", once.
+      guards.tellSaving();
+      guards.tellSaving();
+      await tester.pump();
+      expect(_savingShown, findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+
+      steps.write.complete();
+      await tester.pump();
+      expect(_log, ['write']);
+      expect(session.phase, FormPhase.writing, reason: 'until it leaves');
+      expect(guards.isSaving, isTrue);
+
+      steps.done.complete();
+      await tester.pumpAndSettle();
+      expect(session.phase, FormPhase.closed);
+      expect(guards.isSaving, isFalse);
+      expect(guards.count, 0);
+      expect(_formShown, findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('QA S05-19: a check that fails ends the save there: the '
+        'form is editing again, Save is enabled, nothing is written', (
+      tester,
+    ) async {
+      final steps = _Steps();
+      final app = _App(_Form(steps: steps));
+      final session = await app.open(tester);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(session.phase, FormPhase.checking);
+      steps.check.complete(false);
+      await tester.pumpAndSettle();
+      expect(session.phase, FormPhase.editing);
+      expect(session.canSave, isTrue);
+      expect(app.guards.isSaving, isFalse);
+      expect(app.guards.count, 1, reason: 'still changed');
+      expect(_log, isEmpty);
+      expect(_formShown, findsOneWidget);
+    });
+  });
+
+  group('QA S05-19 (round 1): a discard begun by Back', () {
+    testWidgets('QA S05-19 (reading 2): while Back\'s "Discard" runs, a pushed '
+        'reminder is dropped with no message; a Home reminder then goes on, '
+        'the discard runs once, and Home opens', (tester) async {
+      final discardWaits = Completer<void>();
+      final app = _App(_Form(discardWaits: discardWaits));
+      final session = await app.open(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(dialogButton(DiscardTexts.discard));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(session.phase, FormPhase.discarding);
+      expect(_log, ['discard'], reason: 'the discard waits');
+      expect(app.guards.isSaving, isFalse);
+      expect(app.guards.mayPush, isFalse, reason: 'closing');
+
+      await app.remind('/other');
+      await tester.pump();
+      expect(find.text('Other'), findsNothing, reason: 'dropped');
+      expect(_savingShown, findsNothing, reason: 'with no message');
+
+      final home = app.remind(AppRoutes.home);
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsNothing, reason: 'nothing asked');
+      discardWaits.complete();
+      await home;
+      await tester.pumpAndSettle();
+      expect(_log, ['discard', 'discarded'], reason: 'once');
+      expect(_formShown, findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Other'), findsNothing);
+      expect(app.guards.count, 0);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group("QA S05-19 (round 1): Save's own question on a form with no "
+      'change', () {
+    testWidgets('QA S05-19 (as built, observation 4): while Save\'s own '
+        'question shows on an unchanged form, the form is neither busy nor '
+        'changed: a Home reminder replaces it with no question, and the '
+        'save the user began writes nothing', (tester) async {
+      final steps = _Steps();
+      final app = _App(_Form(steps: steps, confirms: true));
+      final session = await app.open(tester, change: false);
+      steps.check.complete(true);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.pump();
+      expect(session.phase, FormPhase.asking);
+      expect(app.guards.count, 0, reason: 'nothing counts');
+      expect(app.guards.mayPush, isTrue);
+
+      await app.remind(AppRoutes.home);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing, reason: 'no question');
+      expect(_formShown, findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+
+      steps.confirm.complete(true);
+      await tester.pumpAndSettle();
+      expect(_log, isEmpty, reason: 'nothing written');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('QA S05-19 (as built, observation 4): the same with Back: '
+        'the unchanged form closes with no question while Save\'s own '
+        'question waits, and nothing is written', (tester) async {
+      final steps = _Steps();
+      final app = _App(_Form(steps: steps, confirms: true));
+      final session = await app.open(tester, change: false);
+      steps.check.complete(true);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.pump();
+      expect(session.phase, FormPhase.asking);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(_formShown, findsNothing);
+      steps.confirm.complete(true);
+      await tester.pumpAndSettle();
+      expect(_log, isEmpty);
+    });
+  });
+}

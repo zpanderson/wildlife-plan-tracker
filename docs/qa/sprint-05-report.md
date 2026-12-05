@@ -1,0 +1,450 @@
+# Sprint 05 (v0.5.0) QA report
+
+Sprint 5's stories (`docs/backlog/sprint-05.md`, approved by the owner on
+2026-12-05). Defects are numbered from D05-1 and observations from 1. The
+test rules T1 to T4 (O58, `CLAUDE.md`) apply from this report on.
+
+## Round 1: S05-18 and S05-19
+
+On 2026-12-05, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard 9cdf400`
+("Merge S05-18 into sprint-05"). S05-19 is `35d05ab` (merged as
+`654db93`), S05-18 is `b7b2fc1` (merged as `9cdf400`), both built on
+`2dbe6c6`; `9cdf400` also has main's app-version fix. QA touched no file
+under `app/lib/`. QA's comparisons with the code before the two stories
+ran on a `git archive` of `2dbe6c6`'s `app/` in the scratchpad (with this
+tree's generated `database.g.dart`; no schema changed). A developer was
+building S05-22 (CI and the test shards) in its own worktree at the same
+time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-18 Late answers on the map: one check | 6 | 6 | 0 | 0 | Done |
+| S05-19 One owner for a form's save and leave | 10 | 9 | 1 (AC9: D05-1) | 0 | Failed QA (D05-1 minor) |
+
+One defect, D05-1 (minor): the Log work form that saved over another
+screen leaves its session (no longer busy) one frame before it pops, so a
+reminder pushed in that frame is popped in the form's place and the saved
+form stays. Its Save case is a regression of S04-47 AC1 (it passes on
+`2dbe6c6`); its Back-and-"Discard" case is older (it fails on `2dbe6c6`
+too). Observations 1 to 7.
+
+### Results of analyze and test (round 1)
+
+Run from `app/` after `git reset --hard 9cdf400`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's three new test files and one changed one, and the two docs |
+| `flutter analyze` | No issues found! (before QA's files, and again with them in place) |
+| `flutter test` (UTC) | All tests passed: **8370 passed, 14 skipped, 0 failed**, in eight folder groups (T4: S05-22's shards don't exist yet), at most two at a time (4 cores; QA's single-file runs and probes overlapped some groups, load average up to 14): `test/core/domain` (20:06 to 20:08, 2:07; 1981 passed); `test/core/data` (20:06 to 20:10, 4:38; 1343 passed, 1 skipped); `test/features/map`'s first 46 files, sorted (20:08 to 20:15, 6:50; 734 passed); its other 45 and `drawing/` (20:10 to 20:19, 8:46; 924 passed, 1 skipped); `plan`, `properties`, `schedule` and `settings` (20:15 to 20:32, 17:25; 987 passed); `log`, `forms`, `home`, `import`, `links` and the two files directly in `test/features` (20:20 to 20:35, 15:24; 802 passed, 3 skipped, QA's D05-1 file included); `test/core`'s `app`, `catalog`, `platform`, `widgets` and `map` and its five files (the spelling tests, `app_version_test.dart`, `layers_test.dart`, `system_bar_scan_test.dart`) (20:32 to 20:37, 4:56; 1102 passed, 7 skipped); the 17 files directly in `test/`, `test/drift`, and QA's two map files written after the map groups had started (`late_answers_qa_test.dart`, whose 11 earlier tests the first map group had already run, and `late_answer_scan_qa_test.dart`) (20:35 to 20:39, 3:32; 508 passed, 2 skipped). From 20:06 to 20:39 UTC, 33 minutes on the clock (63:38 of group time). The sum is 8381; less the 11 tests run twice, 8370. Without QA's 22 run tests that is 8348 passed and 12 skipped; the 12 are the test host's (11 run only with `TZ=America/Chicago`, one only with `SEED_MAP_BACKUP`), and QA's 2 are D05-1's. `tile_store_round5_qa_test.dart` ran in the `test/core/map` group, which passed as a whole, its "(race, as built)" test included, and again alone (12 passed): no flake. `app_version_test.dart` passes (main's fix is in `9cdf400`) |
+
+QA added 24 tests (22 run, 2 skipped for D05-1) in three new files and
+one merged file, each formatted with `dart format` (the format check
+passes with them). Every new file imports only `test/support/` (T2); the
+one changed file gains no import of a test file. No production code was
+changed; one fixture, `_HeldClear` in `late_answers_qa_test.dart`, can
+now also hold or refuse `setBoundary` (its earlier tests don't set it).
+
+- `app/test/features/map/late_answers_qa_test.dart` (5 widget tests added
+  as the group "QA S05-18 (round 1): the races whose behavior changed lose
+  nothing the user saved"; the file's 11 earlier tests are untouched):
+  - Back during the boundary's shape Save ends the edit; when the write
+    lands, the boundary is stored, nothing is offered and the camera isn't
+    fitted (handoff, "behavior changes", first point);
+  - the same with the write refused: "The shape couldn't be saved." still
+    shows, and the stored boundary is as it was;
+  - the feature sheet's "Delete Feeder 4?" confirmed after Creek Place
+    became current: nothing is deleted, no exception (third point);
+  - the same for "Delete boundary";
+  - observation 3: the acreage offer answered "Use" after Creek Place
+    became current writes nothing.
+- `app/test/features/map/late_answer_scan_qa_test.dart` (10 unit tests,
+  new; the scan's QA file, T1): the check taken away after the filter
+  sheet's save (in a closure), the overview's marker sheet, both waits of
+  the boundary sheet's `_delete` and "Use" in `useBoundaryAcres` fails the
+  scan; R4's seventh spelling (`mounted`) put back after the move's write
+  fails it; observation 1's four "(as built)" tests (what the rule lets
+  through) and observation 2's one (the two files left out).
+- `app/test/core/widgets/form_session_qa_test.dart` (5 widget tests, new;
+  `FormSession`'s QA file, T1, on a generic form of QA's own under
+  go_router with the app's `openNotificationRoute`):
+  - the phases step by step (check, Save's own question, write, `done`
+    until `leave()`): `phase`, `busy`, `canSave`, `mayPop`, and the
+    registry's `isSaving`, `mayPush` and `count` in each, nothing shown
+    while asked, "Saving…" once for two `tellSaving()` calls;
+  - a check that fails: editing again, Save enabled, nothing written;
+  - reading 2: while Back's "Discard" runs, a pushed reminder is dropped
+    with no message, a Home reminder then goes on, the discard runs once
+    and Home opens;
+  - observation 4's two "(as built)" tests.
+- `app/test/features/log/entry_form_screen_qa_test.dart` (4 widget tests,
+  new; the entry form's QA file, T1): D05-1's two expected tests (skipped)
+  and their two "(as built)" twins.
+
+Run the skipped tests with
+`flutter test --run-skipped test/features/log/entry_form_screen_qa_test.dart`:
+both fail as reported below. On `2dbe6c6` (QA's scratch copy, the test
+adapted only where `isSaving` and `mayPush` don't exist yet) the Save
+case's expected test passes and its twin fails; the Back case's expected
+test fails there too.
+
+**Comparison runs on `2dbe6c6`** (QA's new S05-18 tests on the code before
+the story): the two that the handoff's behavior changes predict fail there
+as expected (Back during the boundary's Save offers the acreage; the offer
+answered after the property change writes Hilltop Ranch's total acres,
+396.4); the two delete tests pass there too (the sheet had unmounted by
+the time the dialog was answered, so the old `mounted` check held).
+
+### S05-18 Late answers on the map: one check
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `asked_test.dart` (12): a map's token by property (stale on Creek Place, current again on Hilltop Ranch: it names a property), unmount, a run (`end()`, a new run doesn't revive it), `withoutRun()` keeping the property and view, `onScreen`, the overview's (no property); a sheet's token current with its route, stale under a pushed route, stale once popped while still mounted for its exit animation, never current with no route. `late_answers_test.dart`: a point tapped into a drawing while "Add my position" waits (the run goes on, the fix is added after it); a drag while "Use my location" waits (the dialog still comes); a canceled move's fix dropped though a new move of the same point began. Read: `ToolRun` is begun in `_startDrawing`, `_startEdit` and the sheet's "Move", and ended only in `_endDrawing`, `_endEdit` and `_endMove` (which `didUpdateWidget`, Save, Cancel and the discards call); `_setDrawing`, a tool change, `_onVertexDrag` and a marker drag don't touch it. QA's phase of the token on the real map: the five new QA tests. | PASS |
+| 2 | `late_answer_scan_test.dart`: the scan passes on `features/map/` (59 waits, 10 exempt; QA's probe counted the same), with a minimum per file for the seven files; the R4 spellings (`_isCurrent(`, `identical(_drawing, drawing)`, `identical(_edit?.original, …)`, `_moving?.id != feature.id`, `!_showing`, the two `ModalRoute…isCurrent` and `if (mounted) _cancelMove()`) are gone from the scanned files. Read: every `….still` in `lib/features/map/` either returns, ends its block with a return, or is the last statement; no wait is followed by a bare `mounted`. QA's mutation putting `mounted` back after the move's write fails the scan. | PASS |
+| 3 | The developer's four mutations (made from the real source by `withoutCheckAfter`, which checks the awaited expression so a mutation can't drift to another wait) and the exemption taken away each fail; the rule's small-source tests. QA's five more mutations fail it too. The 10 exemptions are listed with their reasons; QA reviewed each (below). The scan's limits: observation 1. | PASS |
+| 4 | `git diff 2dbe6c6 b7b2fc1 -- app/test`: none of `boundary_offer_d04_13_test.dart`, `shape_edit_round24_qa_test.dart`, `s04_34_map_round25_qa_test.dart`, `property_picker_test.dart`, `property_picker_qa_test.dart`, `property_marker_sheet_round24_qa_test.dart`, `map_position*_test.dart`, `draw_shapes_test.dart` or `shown_accuracy_test.dart` changed; all pass in the full run. The merge (below): all 11 tests of D04-14's and D04-17's two QA files are in `late_answers_qa_test.dart` with identical bodies, and pass. | PASS |
+| 5 | `late_answers_test.dart`'s AC5 test: Feeder 1's move confirmed with its write held, Creek Place made current, a move of Creek feeder begun and dragged; when the write lands the new move goes on (its bar and its dragged point) and Feeder 1's move is stored. Read: `_confirmMove` ends with `_cancelMove()` only when its token (with `_moveRun`) is still current; a failed write is said in both branches. | PASS |
+| 6 | `map_shown.dart` (pure, `core/domain/map/`, no Flutter import): `MapShown.today`, a `TodaysMap` with its own `==`; `MapAsking.shownView` defaults to it and `Asked.still` compares it. `asked_test.dart`'s AC6 tests (a test-only `_Year` view makes a token stale on the same property and current again with the view it named). The handoff names the helper for S05-4 AC6, S05-10 AC9, S05-14 AC6 and S05-8 AC7 (`asked.still`, `core/widgets/asked.dart`, with the tool's `ToolRun`). | PASS |
+
+**The points asked about (S05-18).**
+
+- **What "current" means.** Read against `asked.dart` and its uses, it is
+  right for each kind:
+  - *Property:* `shownPropertyId` is `widget.property.id`, which
+    `didUpdateWidget` follows; a token names the property, so Hilltop,
+    Creek, Hilltop again is current again, as `_isCurrent` was (the
+    developer's reading). Tool tokens can't come back that way, since the
+    change ended the run.
+  - *View:* today's only; compared with `==` (AC6).
+  - *Tool run:* the three runs begin and end exactly where the tools do
+    (AC1 above). Points, tool changes and drags keep the run.
+  - *`onScreen`:* only the three position fixes take it (S04-30's
+    `_showing`, now `isOnScreen`, unchanged); the other waits don't need
+    the map on screen, as before.
+  - *Sheet route:* `ModalRoute.of(context)` read when the token is
+    taken, and `isCurrent` read live at the check, so a dialog on the root
+    navigator over a sheet in the tab's navigator doesn't make it stale
+    (QA's delete tests and round 29's). A sheet's own dialog on the same
+    navigator would make it stale while it shows, and current again once
+    it is popped, which is when its answer arrives.
+- **The scan.** It matches `.still` by name, so a wrong token passes (one
+  taken after the wait, or another object's). So do a check that ends
+  nothing (`if (!asked.still) log();`), a positive check with more after
+  it, an answer used in a `return` or in the wait's own statement, and
+  waits that aren't `await` expressions (`await for`, `.then`). None of
+  these is in the code as built (read: every check returns or is last;
+  no `await for` or `.then` in `features/map/`). A wait in a loop is read
+  as unchecked unless the loop body's next statement is the check, which
+  is right. Observation 1 (low): the widget tests are the net, as the
+  handoff says; a stricter rule is cheap if wanted.
+- **The 10 exemptions.** Each reason is right, and none should be a
+  check: the phone's lookup and the network (2) are the same for every
+  property; the map's `_showHidden` and `_saveFilter` say only a failure,
+  through `_showMessage`, which checks `mounted` itself; the feature
+  sheet's `_showHidden` and `useBoundaryAcres`'s write say only a failure
+  in a messenger read before the wait; "Entry saved" and "Photo deleted"
+  are S04-32 AC1's (said in the Map tab whatever shows); `onPrepared`
+  stores the feature's photos whatever shows (S04-26 AC4).
+- **The two files not scanned.** "Change icons" is right to leave out (a
+  routed screen for the property in its route; its one wait checks
+  `mounted`, which is its rule). The feature form's two waits already
+  pass the scan as they are (observation 2, trivial): it could be scanned
+  at no cost, or left to S05-19's session, as the notes say.
+- **The behavior changes.** Each is what D44 says (an answer is used only
+  while what it was asked for is current) and none loses what the user
+  saved:
+  - Cancel or Back during a shape's Save: the shape or boundary is stored,
+    nothing is offered and the camera isn't fitted; a refusal is still
+    said (QA's two tests; on `2dbe6c6` the acreage was offered).
+  - A canceled move's fix dropped when a new move began: the developer's
+    test.
+  - The feature sheet's and the boundary sheet's "Delete" confirmed after
+    the Map tab popped the sheet: nothing is deleted, nothing throws (QA's
+    two tests). Before, only an answer within the sheet's exit animation
+    deleted; now none does, consistently.
+  - The filter sheet's refusal after it closed is said in the Map tab
+    (S04-35 AC15's tests pass); the county-lines switch drops a refusal
+    over a closing sheet (nothing to put back on a sheet that is going).
+  - "Go to my location" after a property change: the developer's test.
+  - The point form's announcement on another property's map: unreachable
+    today, as the handoff says (a reminder over a saving form is refused).
+  - **One the handoff doesn't list** (observation 3, trivial): the
+    boundary's acreage offer answered "Use" after another property became
+    current now writes nothing; before, it wrote the boundary's own
+    property's total acres. The offer stays over Creek Place's map, on
+    the root navigator, naming Hilltop Ranch (as before). It follows D44
+    and loses no saved data (the boundary is stored; total acres are
+    advice-driven and can be set in Edit property).
+- **The `use_build_context_synchronously` workarounds.** Safe. The
+  router (`GoRouter.of`) is app-wide and the navigator read in the two
+  sheets' `_delete` is the sheet's own; each is used only after
+  `asked.still`, which implies the State is mounted and (for a sheet) its
+  route is the top of that navigator, so `navigator.pop()` pops the
+  sheet. `_useBoundaryAcres` uses `context` only after its one caller's
+  check passed in the same synchronous step. `useBoundaryAcres` now
+  reads its messenger before its first wait, which is also safer.
+- **The merge on touch (T1).** `late_answers_qa_test.dart` holds round
+  27's 5 and round 29's 6 tests; QA compared each test's body with the
+  two deleted files at `2dbe6c6` (whitespace aside): all 11 identical. The
+  one shared `_HeldDelete` is round 27's (round 29's lacked only
+  `holdDelete()`). Its test-file imports are 5 (the two files had 9).
+- **A note for S05-3 and S05-12** (observation 5): the write sites' stale
+  branches (`_saveEdit`, `_saveBoundary`, `_confirmMove`) rely on a stale
+  token meaning the tool already ended (its `_end…` reset `_savingShape`
+  and the bars). Today that holds (only unmount, a property change or the
+  run's end make a token stale). Once a year or a date is a view, a view
+  change must end the tools too, or a Save whose view changed leaves its
+  bar saving.
+
+### S05-19 One owner for a form's save and leave
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `form_session_test.dart`'s source checks of the five forms and the guard. QA's `grep` over `lib/`: no `_saving`, `_closing` or `_discarding` field in the five forms, no `SavingNotice` built by a form, no `_savingNoticeShown` or `_savingNotice`, no `refusesPush`, `onKept`, `keptAfterDiscard` or `_resumeLookups`; each form has one `late final _session = FormSession(…)` given to `DiscardGuard(session:)`; the entry form's words are `savingText: EntryTexts.savingWait`. | PASS |
+| 2 | `git diff --name-status 2dbe6c6 35d05ab -- app/test`: 15 deleted, 7 changed, 1 added. QA compared every test of the merged files with the originals at `2dbe6c6`: `form_guards_test.dart` keeps its 8 earlier tests and round 20's two observation 70 tests unchanged (helper renamed), and the 5 busy tests change only `refusesPush()` to `mayPush`/`isSaving`/`tellSaving()`, with a dated note; `save_busy_test.dart` keeps its 13 tests and round 27's 3 with only helper renames, but for the one with the dated note (`refusesPush()` to `mayPush`); `shape_edit_discard_test.dart` keeps 18 and rewrites the AC13 one for AC3; `discard_guard_test.dart` changes 2 (dated notes); `shape_edit_round24_qa_test.dart` changes its two observation 77 tests (dated). The merged files add no import of a test file. Every widget test of the five forms and the shape edit passes in the full run. | PASS |
+| 3 | `form_session_test.dart`: three forms, the middle discard throwing (the others' discards run, Home opens, one error reported); Back's own discard throwing (observation 136: the form closes, one error); a shared Back with a throwing discard; no "kept" after discards. `form_guards_test.dart`: the registry's per-discard `try`, observation 135's per-form `kept`. Read: `mayReplaceStack` runs each discard in its own `try` after every "Discard" and returns true, and `kept` is told only on "Keep editing" or a question that throws; `FormSession._runDiscard` runs once and reports. `sprint-04.md` S04-35 AC13 has the dated "Reversed" note. `AddressSuggester.reopen()` and its two test files stay. | PASS |
+| 4 | `form_session_test.dart`'s AC4 test, and QA's phases test: `isSaving` and `mayPush` asked repeatedly show nothing; two `tellSaving()` calls show "Saving…" once; the busy form's question is never called (`mayReplaceStack` returns before asking). `notifications.dart` drops a pushed reminder on `!mayPush` and then calls `tellSaving()`. The out of scope row in `sprint-04.md` is marked done. | PASS |
+| 5 | `form_session_test.dart`'s AC5 tests (a controller set in code registers the form; a counting registry sees no call from rebuilds; the lower of two forms changing after the upper, the top is asked first). Read: the session registers once in `attach` (open order) and the registry reads `holds` live; the guard's `build` makes no registry call. | PASS |
+| 6 | `form_session_test.dart`'s two AC6 unit tests. Read: `_resolve` puts a controller's text in the snapshot and listens to it, and a `ValueListenable` or `FormInput` likewise. | PASS |
+| 7 | `form_session_test.dart`'s four AC7 tests (an in-form box: Back and a Home reminder ask "Discard changes?", a pushed reminder isn't dropped, "Discard" writes nothing, "Not now" ends the save). QA's phases test: `asking` is not busy, `isSaving` false and `mayPush` true while it shows. For an unchanged form see observation 4. | PASS |
+| 8 | `git diff 2dbe6c6 35d05ab`: `entry_form_save_waits_test.dart` only gains the observation 85 test; S04-25's other files are unchanged; all pass in the full run. | PASS |
+| 9 | `save_busy_test.dart`'s "S05-19 AC9" group (Log work for another property, opened with `go`) and S04-47 AC2's Add property test pass. **But** Log work pushed over Home, saved after a wait, leaves its session one frame before it pops: a reminder whose route is pushed in that frame is popped in the form's place, with no question, and the saved form stays (D05-1). On `2dbe6c6` the same tap is dropped and the form closes. | FAIL (D05-1) |
+| 10 | `form_session_test.dart`'s AC10 test (a second Back, before and after the drop, asks nothing; the first closes the form once). Observation 134's "(as built)" test is deleted with its file. | PASS |
+
+**The points asked about (S05-19).**
+
+- **`FormSession`'s phases.** Busy is checking and writing, and writing
+  lasts through `done` until `leave()`; Save's own question (`asking`) is
+  not busy; `discarding` is not busy but the registry's `closing` covers
+  Back's discard (QA's phases test and reading 2 test). Every form: the
+  entry form (check: the date and the reveal; write: the waits for photos
+  and the position, then the write; done: `_closeSaved`), the feature
+  form, Add and Edit property (Add stays busy through
+  `selectCurrentProperty`), the chore editor and the practice editor
+  (their "Delete" calls `leave()` before popping) each run their Save
+  through `_session.save`. The shape edit's registration is unchanged: a
+  `FormGuard(ask:, discard:)` registered only while changed, with no
+  `holds` or `busy` (so it counts while registered, and is never busy,
+  as before; S04-47's note test still pins a feature's write in flight).
+- **Behavior pinned in Sprint 4.** "Discard changes?" only when changed
+  (`discard_guard_test.dart`, unchanged tests); "Saving…" for Back and
+  reminders while writing (S04-25's and S04-34 AC10's tests, unchanged);
+  pushed reminders dropped while busy (S04-47 AC1's tests pass, but D05-1
+  in the frame after the save); Add property busy until Home (S04-47 AC2,
+  round 27's tests); D04-12's shared Back (`discard_guard_test.dart` and
+  the new D04-12 test with a discard). S04-35 AC13 is reversed as
+  decided.
+- **The registry.** `isSaving` and `mayPush` read `busy`, `closing` and
+  `holds` only; `holds` reads the inputs (it may attach listeners, but
+  shows and notifies nothing). `tellSaving()` is separate. A discard that
+  throws is reported and the navigation goes on; no form is told `kept`
+  after its discard ran.
+- **The developer's readings.**
+  1. Observation 85's frame: confirmed. The "(as built)" test is deleted
+     from `entry_form_save_waits_round22_qa_test.dart` with a dated note,
+     and `entry_form_save_waits_test.dart`'s new test pins the busy form
+     dropping the Home tap and the entry being saved. The other
+     observation 85 test of that file ("text that reaches the focused
+     field after the Save tap … is shown, though the entry is saved
+     without it") stays, still true.
+  2. Checking counts as busy: agreed (S04-34 AC10's reveal test needs it);
+     only Save's own question is not.
+  3. `FormGuard.closing`: agreed, and QA's reading 2 test shows it: a
+     pushed reminder dropped silently while Back's discard runs, a Home
+     reminder then going on with the discard run once. But it ends when
+     the session is closed, a frame before the pop (D05-1's Back case,
+     which is older than S05-19).
+  4. `FormGuard.kept` stays for D04-12: agreed; it is now only the
+     "navigation dropped" signal.
+- **The deleted tests.** Each of the 15 deleted files was about S04-35
+  AC13 or D04-19 (kept after a discard), or is merged. QA listed every
+  deleted test name: the ones not about "kept" are D04-12 with a
+  discard (now `form_session_test.dart`'s D04-12 test), a guard without
+  `kept` skipped quietly (now trivial: `kept?.call()`), Back's own
+  discard throwing (AC3's observation 136 test), and round 20's registry
+  tests (merged). Nothing else Sprint 4 pinned lost its only test.
+- **The session isn't disposed** (observation 6, trivial): no form
+  disposes its `FormSession` (a `ChangeNotifier`); the guard detaches it,
+  so it holds no listener on a controller and nothing leaks beyond the
+  form, but `dispose()` would make it explicit.
+
+### T1 to T3 for the new and merged files
+
+- **T1.** New: `asked_test.dart` (the unit `asked.dart`),
+  `late_answers_test.dart`, `late_answer_scan_test.dart`,
+  `form_session_test.dart`, and QA's `form_session_qa_test.dart`,
+  `late_answer_scan_qa_test.dart`, `entry_form_screen_qa_test.dart`: each
+  named for its unit, none for a round; rounds are in test names only.
+  Merged on touch: `late_answers_qa_test.dart`, `form_guards_test.dart`,
+  `save_busy_test.dart` (group "QA S04-47 AC2 (round 27)"),
+  `shape_edit_discard_test.dart`.
+- **T2.** The new files import only `test/support/`. The merged files add
+  no import of a test file; `late_answers_qa_test.dart` has 5 (the two
+  old files had 9), `save_busy_test.dart` its earlier ones. S05-23's
+  allow-list will find them.
+- **T3.** The "(as built)" tests that remain are listed below, with why.
+
+**The "(as built)" tests that remain** (42 in 22 files; names
+shortened):
+
+| File | Test | Why it stays |
+| --- | --- | --- |
+| `core/app/notification_popups_round16_qa_test.dart` | S04-19 AC6 (observation 61): Home's menu stays open over B's Home | Observation 61, no change decided |
+| `core/domain/map/shape_edit_round24_qa_test.dart` | S04-33 AC1 (observation 92): the bar measures a squeezed shape while held | Observation 92 |
+| `core/domain/reminders/schedule_ends_round18_qa_test.dart` (2) | S04-41 reading (observation 69): the last notification on Dec 31; a practice chore that no longer applies still counts | Observation 69 and S04-41's reading |
+| `core/domain/reminders/schedule_ends_s04_48_round29_qa_test.dart` | S04-48 reading: "in the plan", not "in season" | S04-48's reading |
+| `core/domain/write_refusal_round25_qa_test.dart` | S04-34 (observation 100): subtypes count as refusals | Observation 100; S05-21 (D45) changes it |
+| `core/map/flutter_map_surface_start_round31_qa_test.dart` | D04-15's 0 dp fallback | Observation 128 |
+| `core/map/imagery_stop_round5_qa_test.dart` | S04-24 AC2: a 503 stops with the connection reason | S04-24's reading (names no observation: observation 7) |
+| `core/map/tile_store_round5_qa_test.dart` (2) | S04-23 AC2: a cut-short JPEG is stored; AC3 (race): a legacy non-image deleted over a new tile | S04-23's readings (no observation named: observation 7); the race test is the known flake |
+| `core/widgets/form_session_qa_test.dart` (2) | S05-19: Save's own question on an unchanged form (Home reminder; Back) | Observation 4 (new) |
+| `features/log/entry_form_discard_round16_qa_test.dart` | S04-19 AC3 (observation 60): a form opened with `go` | Observation 60 |
+| `features/log/entry_form_save_waits_round22_qa_test.dart` (4) | S04-25: observations 84 (2), 86 and 85 (text after the Save tap) | Observations 84 to 86; S04-47 settled 84 and 86's behavior, which the names still describe |
+| `features/log/entry_form_screen_qa_test.dart` (2) | S05-19 (D05-1): the Save case and the Back case | D05-1 (new); deleted when it is fixed |
+| `features/log/s04_47_round27_qa_test.dart` | S04-47 reading 1: a pushed reminder dropped silently while "Discard" deletes the file | S04-47's reading 1; S05-19's reading 2 keeps it |
+| `features/map/late_answer_scan_qa_test.dart` (5) | S05-18: what the rule lets through (4); the two files left out (1) | Observations 1 and 2 (new) |
+| `features/map/late_answers_qa_test.dart` | D04-17 reading 5: the sheet stays open, empty, after "Add photos" | Observation 120 |
+| `features/map/overview_fit_banner_round30_qa_test.dart` | S04-50 (fake vs real) | Observations 127 and 132 |
+| `features/map/overview_map_round19_qa_test.dart` | S04-15 (observation 72): two choices before either is read back | Observation 72 |
+| `features/map/property_marker_sheet_round24_qa_test.dart` (2) | S04-18: "Point at my location" and (observation 93) "Go to my location" while the sheet opens | Observation 93; the first names none (observation 7) |
+| `features/map/s04_34_map_round25_qa_test.dart` | S04-34 AC7 (observation 98): the message covers "Delete boundary" | Observation 98 |
+| `features/map/shape_edit_round24_qa_test.dart` (4) | S04-33 AC1 (observation 92), AC3 (observation 94), AC3 Cancel during the write, AC4 (S04-47's note) | Observations 92 and 94; the other two pin S04-33's and S04-47's notes (no observation named: observation 7) |
+| `features/properties/owner_at_property_round23_qa_test.dart` (4) | S04-44 AC1 (observation 89), AC2, readings 4 and 5 | Observation 89 and S04-44's readings; AC2's names none (observation 7) |
+| `features/properties/property_form_suggestions_round32_qa_test.dart` | Observation 137: no lookup after a refused Save | Observation 137; S05-24 (optional) fixes it |
+
+(`owner_at_property_s04_49_test.dart`'s "the hint shows as built" is a
+developer's test whose name uses the words, not an "(as built)" test.)
+
+### S04-43's guard and scan, the layers test, the spelling tests and the format test
+
+No page, sheet, dialog or route is added by either story (`map_shown.dart`
+and `asked.dart` add none; `form_session.dart` shows a `SnackBar` and the
+existing `askDiscardChanges` dialog, still in `discard_guard.dart`, where
+S04-43's surface list names it). `system_bar_guard_test.dart`,
+`system_bar_scan_test.dart`, QA's `qa_s04_43_system_bar_test.dart`,
+`layers_test.dart` (`asked.dart` in `core/widgets/` imports only
+`core/domain/`; `map_shown.dart` imports nothing), the two American
+spelling tests and `formatting_test.dart` pass in the full run, the last
+with QA's files in place.
+
+### Defects (round 1)
+
+#### D05-1 A saved Log work form leaves its session a frame before it pops, so a reminder pushed then is popped in its place
+
+- **Story:** S05-19 AC9 ("a form that saved and then goes Home after a
+  wait … when a screen was pushed meanwhile, then that screen isn't
+  replaced with no question"), and S04-47 AC1, which S05-19 must keep.
+- **Severity:** minor. The window is one frame (about 16 ms) after the
+  write lands, and nothing saved is lost. A regression for the Save case:
+  on `2dbe6c6` the form stayed busy through that frame (`_markClosing`
+  kept `_saving`), and QA's expected test passes there.
+- **Steps (failing tests, skipped with the ID):**
+  `QA S05-19 (D05-1): Log work pushed over Home, saved after a wait for
+  the position; an Agenda reminder tapped before the frame that pops the
+  form is dropped, the form closes and Home shows`, and its Back twin
+  `QA S05-19 (D05-1): Log work changed, Back and "Discard"; …`
+  (`app/test/features/log/entry_form_screen_qa_test.dart`). Log work is
+  pushed over Home Ranch's Home; Save waits for the position, which then
+  comes; the write lands with no frame pumped; an Agenda reminder for
+  Creek Place is tapped; then frames.
+- **Expected:** the reminder is dropped (S04-47 AC1: the form closes by
+  popping the top route), the form closes, Home Ranch's Home shows and
+  stays current.
+- **Actual:** `_closeSaved` calls `_session.leave()`, then waits for
+  `endOfFrame`, then `router.pop(result)`. From `leave()` the session is
+  `closed`: not busy, not `closing`, not counted, so `mayPush` is true.
+  The Agenda is pushed, and the form's pop closes it instead; the saved
+  form stays on screen (Save disabled; Back closes it at once), and Creek
+  Place has become current through the Agenda's route, so Back lands on
+  Creek Place's Home. Pinned by the two "(as built)" twins.
+- **The Back case** (same file): after Back's "Discard",
+  `FormSession._leaving` sets `closed` (so `closing` ends) and then waits
+  for `endOfFrame` before `close()` pops the top route: the same
+  sequence. That case fails on `2dbe6c6` too, so it isn't a regression,
+  but it has the same cause and the same fix.
+- **Where it could be fixed** (for the developer): keep the form counted
+  as busy or closing until the pop itself (for example a phase or flag
+  for "leaving, not yet popped", read by `busy`/`closing`, with the
+  `PopScope` allowed to pop), or pop before the frame where that is
+  safe.
+
+### Observations (round 1; not defects)
+
+1. **What the scan lets through** (S05-18 AC3; low). It reads names: any
+   `….still` in the next statement's `if` passes, so a wrong token (one
+   taken after the wait, `ask().still`, or another object's `still`),
+   a check that ends nothing (`if (!asked.still) log();`, an empty
+   branch, or `if (asked.still) a(); b();`), an answer used in a `return`
+   or in the wait's own statement (`show(await g());`), and waits that
+   aren't `await` expressions (`await for`, `.then`) pass. None is in the
+   code as built. A stricter rule (a negated check must end, a positive
+   one must be last; the token named as a local taken before the first
+   wait) would close the first two cheaply. Pinned by QA's four "(as
+   built)" tests.
+2. **The feature form passes the scan already** (trivial). Its two waits
+   end their function; it could be scanned at no cost. Leaving it to
+   S05-19's session, as the notes say, is also fine. "Change icons" is
+   rightly out (a routed screen for its route's property).
+3. **An unlisted race change: the acreage offer's "Use" after a property
+   change** (S05-18; trivial). The offer stays on the root navigator over
+   Creek Place's map, naming Hilltop Ranch; "Use" now writes nothing
+   (before, Hilltop Ranch's total acres). It follows D44 and loses no
+   saved data; the handoff's list could name it. QA's test pins it.
+4. **Save's own question on an unchanged form** (S05-19 AC7, D42; low,
+   for the analyst before S05-11). While Save's question shows, an
+   unchanged form is neither busy nor changed, so it isn't counted: a
+   Home reminder replaces it and Back closes it, both with no question,
+   and the save the user began writes nothing. AC7 speaks of a changed
+   form; for S05-11's "Add" on a past year's map (a new form that may be
+   unchanged when Save is tapped), counting `asking` in `holds` would make
+   Back and a reminder ask "Discard changes?" instead. Pinned by QA's two
+   "(as built)" tests.
+5. **A token stale while its tool goes on** (S05-18; note for S05-3 and
+   S05-12). Today a stale token means the tool ended, so the write sites'
+   stale branches don't reset `_savingShape` or the bars. When a year or
+   a date becomes a view, a view change should end the tools (or those
+   branches reset their state).
+6. **`FormSession` is never disposed** (S05-19; trivial). See above.
+7. **"(as built)" names without an observation** (T3; trivial, for the
+   next round that touches them). Seven older tests name no observation or
+   defect: `imagery_stop_round5_qa_test.dart`'s, the two in
+   `tile_store_round5_qa_test.dart`, the first of
+   `property_marker_sheet_round24_qa_test.dart`, two of
+   `shape_edit_round24_qa_test.dart` (Cancel during the write; S04-47's
+   note) and AC2's in `owner_at_property_round23_qa_test.dart`. T3 asks
+   each to name one; their files move only when their unit is rewritten,
+   so they can be renamed then.
+
+### The owner's phone steps (round 1)
+
+None. Both stories are plumbing; their criteria are `[unit]` and
+`[widget]`, and nothing a user can reach changes but in races a phone
+can't stage on purpose.
+
+### Review of the code against CLAUDE.md and the decisions (round 1)
+
+| Rule | Finding |
+| --- | --- |
+| D44 | One token, one spelling, a scan; R4's seven spellings gone; the view in the token (AC6). |
+| D42 | One session per form; phases as decided; pure queries; discards are cleanup; S04-35 AC13 reversed with a dated note. D05-1 in the frame after `leave()`. |
+| D10, `core/domain/` purity | `map_shown.dart` is pure Dart in `core/domain/map/`; `asked.dart` and `form_session.dart` are in `core/widgets/`, importing only `core/domain/`, `core/app/` and their own folder (`form_session.dart` and `discard_guard.dart` import each other, which Dart allows); no feature imports another (`layers_test.dart`). |
+| D21 | No flutter_map type outside `core/map/surface/`. |
+| NFR-15 | No validation added or removed; refusals are still said. |
+| D6, O15 | No schema, stored name, key, route or text change. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package added. |
+| American spelling (O34) | New names, comments and tests are in American English; the spelling guards pass. |
+| Dead code | None found: `refusesPush`, `onKept`, `keptAfterDiscard` and `_resumeLookups` are gone with their callers; `AddressSuggester.reopen()` stays on purpose for S05-24. |
+| Generated code | `build_runner` leaves the tree clean. |
+| Obvious bugs | D05-1 (minor). |
+| Skipped tests | 14 skipped in the full run: the test host's 12 (none hiding a defect) and QA's two D05-1 tests. |
+
+### Sprint 5 (v0.5.0) status after round 1
+
+- S05-18: **Done**.
+- S05-19: **Failed QA** (D05-1, minor; the Save case is a one-frame
+  regression of S04-47 AC1, the Back case is older). Every other
+  criterion passes.
+
+**Open defects:** D05-1 (minor, S05-19).
