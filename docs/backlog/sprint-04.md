@@ -12669,7 +12669,7 @@ widget tests (1 skipped for D04-15) in
 
 ### S04-47 A reminder tapped while a form saves, and "Discard" with photos being prepared
 
-Status: Ready for QA
+Status: Done
 Traces: D31 (accepted, O36), D03-170, S03-5 AC8 (`openNotificationRoute`), S03-16 AC5, S04-19 AC5, S04-25 AC3, AC4 and AC6, S04-34 AC10; SCH-4, SCH-5, SCH-6 and SCH-7 (the reminders whose route is pushed), LOG-1, PHO-1; v0.4.0 observations 84 and 86 (added on 2026-12-05)
 
 Added on 2026-12-05 from v0.4.0 observations 84 and 86. While a form's
@@ -13028,6 +13028,47 @@ opens.
   in that frame is still pushed.
 - D04-14's `deleted` branch (`_refitWithoutBoundary`) still has no
   property check. It only refits the map that is showing.
+
+**QA (round 27, 2026-12-05, on `3eab04d`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 27: S04-47 and
+D04-14"); all four criteria pass. `refusesPush()` asks the registrations
+newest first, stops at the first busy one and never calls `ask`,
+`discard` or `kept`; a disposed form is unregistered and answers false,
+and a changed, idle form is pushed over with no question
+(`notification_discard_test.dart` is unchanged and passes). QA's probes,
+on a copy of `app/`: without the check in `openNotificationRoute` the
+developer's ten tests and QA's three fail; with Add property's
+`_closing` set before the selection again, the developer's test and two
+of QA's fail; without `_discarded`, the developer's test and QA's
+real-file test fail; without `_attachFiles`' `_discarding` check, QA's
+new test fails. Add property's window holds when the selection throws
+(the error goes on as before, the form unregistered) and when the form
+is disposed during it. On real files, nothing is left in the app's
+folder after "Discard" with photos still being prepared, and the gallery
+copy stays. The changed tests keep their other checks; QA's two
+observation 85 tests are unchanged. QA agrees with the readings: the
+silent drop while the form discards (observation 110), `_close` with
+`go` (nothing opens the form so today), the failure messages after
+"Discard" (observation 112); reading 5's untested check now has QA's
+test. **D04-14 is fixed** (retested: QA's test unskipped and passing,
+its "(as built)" twin gone, a probe back to `mounted` fails it, and a
+switch while the sheet is open opens no edit). The `deleted` branch
+can't refit another property's map (the switch pops the sheet with no
+result). Two new defects, outside the criteria and not caused by the
+story: **D04-16** (minor), a camera photo whose gallery copy failed,
+ready after "Discard", makes the screen under the closed form say "The
+photo was added, … It's kept in the app." (`addPhotos`' gallery
+messages, as before S04-47 while the form waited); **D04-17** (minor), a
+boundary or feature sheet's delete whose write ends while the sheet is
+closing after a property switch pops the Map tab's page (go_router's
+"You have popped the last page" in a debug build). Observations 110 to
+114. QA added 6 widget tests (1 skipped, D04-16) in
+`app/test/features/log/s04_47_round27_qa_test.dart`, 3 in
+`app/test/features/forms/s04_47_add_property_round27_qa_test.dart`, 3
+unit tests in `app/test/core/widgets/s04_47_discard_files_round27_qa_test.dart`
+and 3 widget tests (1 skipped, D04-17) in
+`app/test/features/map/d04_14_retest_round27_qa_test.dart`.
 
 ### S04-48 A practice chore counts toward the last notification only while its practice applies
 
