@@ -6,7 +6,7 @@
 library;
 
 /// The app's version as `pubspec.yaml` gives it: `<name>+<build>`.
-const appVersion = '0.3.1+4';
+const appVersion = '0.4.0+5';
 
 /// [version] as the About screen shows it: "Version 0.1.0 (build 1)" for
 /// `0.1.0+1`, and "Version 0.3.0" for `0.3.0`, which has no build number.
