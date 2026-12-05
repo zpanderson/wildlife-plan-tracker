@@ -180,7 +180,11 @@ class AttachmentService {
         fileName: name,
         mimeType: type!.mimeType,
         kind: kind,
-        file: PickedFile(name: name, sizeBytes: size, openRead: source.openRead),
+        file: PickedFile(
+          name: name,
+          sizeBytes: size,
+          openRead: source.openRead,
+        ),
       );
       if (copied.message case final message?) {
         return AttachOutcome(message: message);
@@ -265,10 +269,7 @@ class AttachmentService {
     );
     final key = _keyOf(document);
     if (key == null) {
-      return (
-        document: null,
-        message: unsupportedAttachmentMessage(fileName),
-      );
+      return (document: null, message: unsupportedAttachmentMessage(fileName));
     }
     try {
       final bytes = await store.save(key, file);

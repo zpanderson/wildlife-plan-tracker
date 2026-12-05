@@ -75,13 +75,14 @@ void main() {
     practiceKey: practiceKey,
   );
 
-  Future<String> rawGeometry(String id) async => (await data.db
-          .customSelect(
-            'SELECT geometry FROM map_features WHERE id = ?',
-            variables: [Variable<String>(id)],
-          )
-          .getSingle())
-      .read<String>('geometry');
+  Future<String> rawGeometry(String id) async =>
+      (await data.db
+              .customSelect(
+                'SELECT geometry FROM map_features WHERE id = ?',
+                variables: [Variable<String>(id)],
+              )
+              .getSingle())
+          .read<String>('geometry');
 
   Future<void> rawFeature(String id, String type, String geometry) =>
       data.db.customStatement(
@@ -202,8 +203,7 @@ void main() {
         // A line of one point once repeats are dropped.
         fields(
           type: MapFeatureType.fence,
-          geometry:
-              '{"type":"LineString","coordinates":[[-98,30],[-98,30]]}',
+          geometry: '{"type":"LineString","coordinates":[[-98,30],[-98,30]]}',
           activity: null,
         ),
         // An area whose edges cross.
@@ -385,10 +385,7 @@ void main() {
       expect(pondRow.name, 'The pond');
       expect(pondRow.notes, 'Spring fed');
       expect(pondRow.updatedBy, 'user-1');
-      expect(
-        (await features.getFeature('f-collection'))!.row.name,
-        'Renamed',
-      );
+      expect((await features.getFeature('f-collection'))!.row.name, 'Renamed');
     });
   });
 

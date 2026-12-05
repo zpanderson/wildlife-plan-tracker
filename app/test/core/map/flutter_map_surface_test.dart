@@ -79,7 +79,8 @@ class Harness {
               onTap: calls.taps.add,
               onLongPress: calls.longPresses.add,
               onFeatureTap: calls.featureTaps.add,
-              onVertexDrag: (id, i, point) => calls.vertexDrags.add((id, i, point)),
+              onVertexDrag: (id, i, point) =>
+                  calls.vertexDrags.add((id, i, point)),
               onVertexDragEnd: (id, i) => calls.vertexDragEnds.add((id, i)),
               onMarkerDrag: (id, point) => calls.markerDrags.add((id, point)),
               onMarkerDragEnd: calls.markerDragEnds.add,
@@ -368,7 +369,9 @@ void main() {
     ) async {
       final harness = Harness();
       await harness.pump(tester);
-      final options = tester.widget<FlutterMap>(find.byType(FlutterMap)).options;
+      final options = tester
+          .widget<FlutterMap>(find.byType(FlutterMap))
+          .options;
       expect(options.interactionOptions.flags & InteractiveFlag.rotate, 0);
       expect(
         options.interactionOptions.flags & InteractiveFlag.pinchZoom,
@@ -430,7 +433,10 @@ void main() {
       'file', () {
     final layers = diskBaseLayers();
     expect(layers.defaultLayer.id, layers.layers.first.id);
-    expect(layers.defaultLayer.maxZoom, layers.defaultLayer.maxNativeZoom + overZoomLevels);
+    expect(
+      layers.defaultLayer.maxZoom,
+      layers.defaultLayer.maxNativeZoom + overZoomLevels,
+    );
     expect(handleTargetSize, 48);
   });
 }

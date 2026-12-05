@@ -1018,7 +1018,10 @@ void main() {
           final error = await _start(
             file,
             whenOpen: (db) async {
-              expect(await _userVersion(db), 4); // S04-2: the latest version is 4.
+              expect(
+                await _userVersion(db),
+                4,
+              ); // S04-2: the latest version is 4.
               expect(await _pragmaInt(db, 'foreign_keys'), 1);
               expect(
                 await db.customSelect('PRAGMA foreign_key_check').get(),
@@ -1237,7 +1240,10 @@ void main() {
           ),
           whenOpen: (db) async {
             await expectOnAndEnforced(db, 'foreign keys on at setup');
-            expect(await _userVersion(db), 4); // S04-2: the latest version is 4.
+            expect(
+              await _userVersion(db),
+              4,
+            ); // S04-2: the latest version is 4.
             expect(
               (await db
                       .customSelect('SELECT COUNT(*) AS n FROM properties')

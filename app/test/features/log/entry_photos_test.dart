@@ -229,10 +229,7 @@ void main() {
         await addPhotosVia(tester, 'Choose from gallery');
         await tapSave(tester);
         expect(find.text("The entry couldn't be saved."), findsOneWidget);
-        expect(
-          await storedEntries(photos),
-          isEmpty,
-        );
+        expect(await storedEntries(photos), isEmpty);
         expect(await photos.db.select(photos.db.photos).get(), isEmpty);
         expect(find.byType(PhotoThumbnail), findsOneWidget);
       },

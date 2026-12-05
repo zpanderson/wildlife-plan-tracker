@@ -397,7 +397,10 @@ void main() {
     final version = await retried
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 4); // S04-2: the latest version is 4.
+    expect(
+      version.read<int>('user_version'),
+      4,
+    ); // S04-2: the latest version is 4.
     expect(
       (await retried.select(retried.planDocuments).get()).single.documentId,
       'document-1',

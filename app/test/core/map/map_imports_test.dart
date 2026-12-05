@@ -74,7 +74,7 @@ void main() {
         mapPackageViolations(
           'core/map/surface/flutter_map_surface.dart',
           "import 'package:flutter_map/flutter_map.dart';\n"
-          "import 'package:latlong2/latlong.dart';\n",
+              "import 'package:latlong2/latlong.dart';\n",
         ),
         isEmpty,
       );
@@ -82,7 +82,7 @@ void main() {
         mapPackageViolations(
           'features/map/map_screen.dart',
           "import 'package:flutter_riverpod/flutter_riverpod.dart';\n"
-          "import '../../core/map/map_surface.dart';\n",
+              "import '../../core/map/map_surface.dart';\n",
         ),
         isEmpty,
       );

@@ -76,11 +76,7 @@ void main() {
         'undoDone each give their rows one deleted_at, with a clock that '
         'moves between reads', () async {
       final clock = tickingClock();
-      final plans = PlanRepository(
-        data.db,
-        clock: clock,
-        currentUserId: user,
-      );
+      final plans = PlanRepository(data.db, clock: clock, currentUserId: user);
       final links = PlanDocumentRepository(
         data.db,
         clock: clock,
@@ -175,31 +171,36 @@ void main() {
   });
 
   group('QA S03-21 AC2: the sink runs inside the repository transaction', () {
-    test('QA S03-21 AC2: a sink that fails on the third change of '
-        'discardDraft leaves the draft and all its practices as they were',
-        () async {
-      final sink = _CountingSink();
-      final plans = PlanRepository(
-        data.db,
-        clock: data.stamps.clock,
-        currentUserId: data.stamps.currentUserId,
-        changeSink: sink,
-      );
-      final property = await data.property();
-      final draft = await plans.getOrCreateDraft(property.id);
-      for (final d in ['One', 'Two', 'Three']) {
-        await plans.addPractice(draft.id, practice(d));
-      }
-      sink
-        ..changes.clear()
-        ..failOn = 3;
+    test(
+      'QA S03-21 AC2: a sink that fails on the third change of '
+      'discardDraft leaves the draft and all its practices as they were',
+      () async {
+        final sink = _CountingSink();
+        final plans = PlanRepository(
+          data.db,
+          clock: data.stamps.clock,
+          currentUserId: data.stamps.currentUserId,
+          changeSink: sink,
+        );
+        final property = await data.property();
+        final draft = await plans.getOrCreateDraft(property.id);
+        for (final d in ['One', 'Two', 'Three']) {
+          await plans.addPractice(draft.id, practice(d));
+        }
+        sink
+          ..changes.clear()
+          ..failOn = 3;
 
-      await expectLater(plans.discardDraft(draft.id), throwsStateError);
+        await expectLater(plans.discardDraft(draft.id), throwsStateError);
 
-      expect(sink.changes, hasLength(3));
-      expect(await data.rawCount('planned_practices', 'deleted_at IS NULL'), 3);
-      expect(await data.rawCount('plan_versions', 'deleted_at IS NULL'), 1);
-    });
+        expect(sink.changes, hasLength(3));
+        expect(
+          await data.rawCount('planned_practices', 'deleted_at IS NULL'),
+          3,
+        );
+        expect(await data.rawCount('plan_versions', 'deleted_at IS NULL'), 1);
+      },
+    );
 
     test('QA S03-21 AC2: a sink that fails during an entry update leaves '
         'the entry and its history unwritten', () async {
@@ -241,8 +242,7 @@ void main() {
     });
   });
 
-  group('QA S03-21 AC3: history through the repository, as S02-5 wrote it',
-      () {
+  group('QA S03-21 AC3: history through the repository, as S02-5 wrote it', () {
     test('QA S03-21 AC3: LogEntryRepository.update with every editable field '
         'changed (valid values) records one changes row per field with its '
         'column name and JSON value, and none for plan_version_id', () async {
@@ -285,22 +285,24 @@ void main() {
       expect(updated.planVersionId, version.id);
       expect(updated.updatedBy, 'user-2');
 
-      final rows = await ChangeRecorder(
-        data.db,
-      ).changesFor(logEntriesTable, added.id);
-      expect({for (final r in rows) r.field: (r.oldValue, r.newValue)}, {
-        'practice_key': ('"key-1"', null),
-        'activity': ('"habitatControl"', '"supplementalWater"'),
-        'start_date': ('"2026-02-01"', '"2026-02-03"'),
-        'end_date': ('"2026-02-01"', '"2026-02-09"'),
-        'amount': ('12.5', '300.0'),
-        'unit': ('"acres"', '"gallons"'),
-        'description': (null, r'"Filled the \"big\" trough"'),
-        'hours': ('3.25', '0.5'),
-        'cost_cents': ('125000', '0'),
-        'performed_by': ('"Pat"', null),
-        'notes': ('"First"', null),
-      });
+      final rows = await ChangeRecorder(data.db)
+          .changesFor(logEntriesTable, added.id);
+      expect(
+        {for (final r in rows) r.field: (r.oldValue, r.newValue)},
+        {
+          'practice_key': ('"key-1"', null),
+          'activity': ('"habitatControl"', '"supplementalWater"'),
+          'start_date': ('"2026-02-01"', '"2026-02-03"'),
+          'end_date': ('"2026-02-01"', '"2026-02-09"'),
+          'amount': ('12.5', '300.0'),
+          'unit': ('"acres"', '"gallons"'),
+          'description': (null, r'"Filled the \"big\" trough"'),
+          'hours': ('3.25', '0.5'),
+          'cost_cents': ('125000', '0'),
+          'performed_by': ('"Pat"', null),
+          'notes': ('"First"', null),
+        },
+      );
       for (final r in rows) {
         expect(r.createdBy, 'user-2');
         expect(r.createdAt, stampTime(data.stamps.now));
@@ -323,9 +325,8 @@ void main() {
       data.stamps.advance(const Duration(minutes: 5));
       expect(await data.entries.restore(deletion), isTrue);
 
-      final rows = await ChangeRecorder(
-        data.db,
-      ).changesFor(logEntriesTable, added.id);
+      final rows = await ChangeRecorder(data.db)
+          .changesFor(logEntriesTable, added.id);
       expect([for (final r in rows) r.field], ['deleted_at', 'deleted_at']);
       final iso = jsonEncode(stampTime(deletion.deletedAt).toIso8601String());
       expect(iso, '"2026-03-14T10:35:15.123Z"');
@@ -335,21 +336,23 @@ void main() {
   });
 
   group('QA S03-21 AC4: advice is never checked below the screens', () {
-    test('QA S03-21 AC4: a plan with no activities is saved by activateDraft',
-        () async {
-      final property = await data.property();
-      final draft = await data.plans.getOrCreateDraft(property.id);
-      await data.plans.updateDraft(
-        draft.id,
-        const PlanVersionsCompanion(
-          startYear: Value(2026),
-          activities: Value([]),
-        ),
-      );
-      final saved = await data.plans.activateDraft(draft.id);
-      expect(saved.status, PlanVersionStatus.active);
-      expect(saved.activities, isEmpty);
-    });
+    test(
+      'QA S03-21 AC4: a plan with no activities is saved by activateDraft',
+      () async {
+        final property = await data.property();
+        final draft = await data.plans.getOrCreateDraft(property.id);
+        await data.plans.updateDraft(
+          draft.id,
+          const PlanVersionsCompanion(
+            startYear: Value(2026),
+            activities: Value([]),
+          ),
+        );
+        final saved = await data.plans.activateDraft(draft.id);
+        expect(saved.status, PlanVersionStatus.active);
+        expect(saved.activities, isEmpty);
+      },
+    );
 
     test('QA S03-21 AC4: a plan with a ticked activity that has no practice, '
         'and fewer than 4 activities, is saved', () async {
@@ -371,7 +374,8 @@ void main() {
         'years, and before any plan, is saved', () async {
       final property = await data.property();
       final version = await data.activePlan(property.id, startYear: 2026);
-      final key = (await data.plans.getPractices(version.id)).single
+      final key = (await data.plans.getPractices(version.id))
+          .single
           .practiceKey;
       final draft = await data.plans.startEdit(property.id);
       await data.plans.updateDraft(
@@ -457,19 +461,20 @@ void main() {
       );
       final version = await data.activePlan(property.id);
       final mark = await data.completions.markDone(property.id, 'k', 2026);
-      final reminder = await ReminderRepository(
-        data.db,
-        clock: data.stamps.clock,
-        currentUserId: data.stamps.currentUserId,
-      ).add(
-        ReminderFields(
-          propertyId: property.id,
-          ruleKind: ReminderRuleKind.monthly,
-          dayOfMonth: 1,
-          timeOfDay: 420,
-          title: 'Check water',
-        ),
-      );
+      final reminder =
+          await ReminderRepository(
+            data.db,
+            clock: data.stamps.clock,
+            currentUserId: data.stamps.currentUserId,
+          ).add(
+            ReminderFields(
+              propertyId: property.id,
+              ruleKind: ReminderRuleKind.monthly,
+              dayOfMonth: 1,
+              timeOfDay: 420,
+              title: 'Check water',
+            ),
+          );
       final before = await data.db
           .customSelect(
             'SELECT (SELECT group_concat(updated_at) FROM documents) || '
@@ -606,82 +611,84 @@ void main() {
   });
 
   group('QA S03-21 AC5: writes that change nothing', () {
-    test('QA S03-21 AC5: marking done twice, moving a file to its own place, '
-        'and a time that differs only below the millisecond write nothing',
-        () async {
-      final sink = _CountingSink();
-      final completions = CompletionRepository(
-        data.db,
-        clock: data.stamps.clock,
-        currentUserId: data.stamps.currentUserId,
-        changeSink: sink,
-      );
-      final links = PlanDocumentRepository(
-        data.db,
-        clock: data.stamps.clock,
-        currentUserId: data.stamps.currentUserId,
-        changeSink: sink,
-      );
-      final property = await data.property();
-      final mark = await completions.markDone(property.id, 'k', 2026);
-      final draft = await data.plans.getOrCreateDraft(property.id);
-      final ids = <String>[];
-      for (final name in ['a.pdf', 'b.pdf']) {
-        ids.add(
-          (await data.documents.add(
-            propertyId: property.id,
-            kind: DocumentKind.planSource,
-            fileName: name,
-            localPath: 'documents/$name',
-          )).id,
+    test(
+      'QA S03-21 AC5: marking done twice, moving a file to its own place, '
+      'and a time that differs only below the millisecond write nothing',
+      () async {
+        final sink = _CountingSink();
+        final completions = CompletionRepository(
+          data.db,
+          clock: data.stamps.clock,
+          currentUserId: data.stamps.currentUserId,
+          changeSink: sink,
         );
-      }
-      await links.link(draft.id, ids);
-      final linked = await links.linksFor(draft.id);
-      sink.changes.clear();
-      data.stamps
-        ..advance(const Duration(days: 1))
-        ..user = 'user-2';
+        final links = PlanDocumentRepository(
+          data.db,
+          clock: data.stamps.clock,
+          currentUserId: data.stamps.currentUserId,
+          changeSink: sink,
+        );
+        final property = await data.property();
+        final mark = await completions.markDone(property.id, 'k', 2026);
+        final draft = await data.plans.getOrCreateDraft(property.id);
+        final ids = <String>[];
+        for (final name in ['a.pdf', 'b.pdf']) {
+          ids.add(
+            (await data.documents.add(
+              propertyId: property.id,
+              kind: DocumentKind.planSource,
+              fileName: name,
+              localPath: 'documents/$name',
+            )).id,
+          );
+        }
+        await links.link(draft.id, ids);
+        final linked = await links.linksFor(draft.id);
+        sink.changes.clear();
+        data.stamps
+          ..advance(const Duration(days: 1))
+          ..user = 'user-2';
 
-      expect(await completions.markDone(property.id, 'k', 2026), mark);
-      await links.move(draft.id, ids.first, 1);
-      await links.move(draft.id, ids.last, 2);
-      expect(await links.linksFor(draft.id), linked);
+        expect(await completions.markDone(property.id, 'k', 2026), mark);
+        await links.move(draft.id, ids.first, 1);
+        await links.move(draft.id, ids.last, 2);
+        expect(await links.linksFor(draft.id), linked);
 
-      final deleted = await data.writer.softDelete(
-        data.db.reminders,
-        newId(),
-        data.stamps.stamp,
-      );
-      expect(deleted, isNull);
+        final deleted = await data.writer.softDelete(
+          data.db.reminders,
+          newId(),
+          data.stamps.stamp,
+        );
+        expect(deleted, isNull);
 
-      // The stored deleted_at is to the millisecond; a value with extra
-      // microseconds is the same instant as stored.
-      final entry = await data.entries.add(
-        EntryFields(
-          propertyId: property.id,
-          practiceKey: 'k',
-          activity: Activity.census,
-          startDate: DateTime.utc(2026, 3, 1),
-        ),
-      );
-      final deletion = (await data.entries.softDelete(entry.id))!;
-      final stored = (await (data.db.select(
-        data.db.logEntries,
-      )..where((e) => e.id.equals(entry.id))).getSingle());
-      final same = await RowWriter(data.db, sink: sink).update(
-        data.db.logEntries,
-        entry.id,
-        LogEntriesCompanion(
-          deletedAt: Value(
-            deletion.deletedAt.add(const Duration(microseconds: 999)),
+        // The stored deleted_at is to the millisecond; a value with extra
+        // microseconds is the same instant as stored.
+        final entry = await data.entries.add(
+          EntryFields(
+            propertyId: property.id,
+            practiceKey: 'k',
+            activity: Activity.census,
+            startDate: DateTime.utc(2026, 3, 1),
           ),
-        ),
-        (at: DateTime.utc(2026, 5), by: 'user-3'),
-      );
-      expect(same!.updatedAt, stored.updatedAt);
-      expect(same.updatedBy, stored.updatedBy);
-      expect(sink.changes, isEmpty);
-    });
+        );
+        final deletion = (await data.entries.softDelete(entry.id))!;
+        final stored = (await (data.db.select(
+          data.db.logEntries,
+        )..where((e) => e.id.equals(entry.id))).getSingle());
+        final same = await RowWriter(data.db, sink: sink).update(
+          data.db.logEntries,
+          entry.id,
+          LogEntriesCompanion(
+            deletedAt: Value(
+              deletion.deletedAt.add(const Duration(microseconds: 999)),
+            ),
+          ),
+          (at: DateTime.utc(2026, 5), by: 'user-3'),
+        );
+        expect(same!.updatedAt, stored.updatedAt);
+        expect(same.updatedBy, stored.updatedBy);
+        expect(sink.changes, isEmpty);
+      },
+    );
   });
 }

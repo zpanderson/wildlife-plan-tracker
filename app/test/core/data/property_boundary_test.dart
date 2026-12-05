@@ -66,10 +66,7 @@ void main() {
   test('S03-7 AC6: an area with a part that fails S03-6 AC4 throws an '
       'ArgumentError and writes nothing', () async {
     await expectLater(
-      data.properties.setBoundary(
-        propertyId,
-        AreaGeometry([_part1, _bowTie]),
-      ),
+      data.properties.setBoundary(propertyId, AreaGeometry([_part1, _bowTie])),
       throwsA(
         isA<ArgumentError>().having(
           (e) => e.message,
@@ -81,22 +78,24 @@ void main() {
     expect(await stored(), isNull);
   });
 
-  test('S03-7 AC6: clearBoundary sets it to null and leaves the map point',
-      () async {
-    const point = '{"type":"Point","coordinates":[-97.995,30.005]}';
-    await data.db.customStatement(
-      'UPDATE properties SET map_point = ? WHERE id = ?',
-      [point, propertyId],
-    );
-    await data.properties.setBoundary(propertyId, AreaGeometry([_part1]));
-    await data.properties.clearBoundary(propertyId);
-    final property = (await data.properties.getById(propertyId))!;
-    expect(property.boundary, isNull);
-    expect(property.mapPoint, point);
-    final reading = await data.properties.getBoundary(propertyId);
-    expect(reading.area, isNull);
-    expect(reading.isUnreadable, isFalse);
-  });
+  test(
+    'S03-7 AC6: clearBoundary sets it to null and leaves the map point',
+    () async {
+      const point = '{"type":"Point","coordinates":[-97.995,30.005]}';
+      await data.db.customStatement(
+        'UPDATE properties SET map_point = ? WHERE id = ?',
+        [point, propertyId],
+      );
+      await data.properties.setBoundary(propertyId, AreaGeometry([_part1]));
+      await data.properties.clearBoundary(propertyId);
+      final property = (await data.properties.getById(propertyId))!;
+      expect(property.boundary, isNull);
+      expect(property.mapPoint, point);
+      final reading = await data.properties.getBoundary(propertyId);
+      expect(reading.area, isNull);
+      expect(reading.isUnreadable, isFalse);
+    },
+  );
 
   test("S03-7 AC6: a stored boundary that can't be read gives no boundary "
       'and a reason, without throwing (D16)', () async {
@@ -130,16 +129,18 @@ void main() {
     );
   });
 
-  test('S03-7 AC6: saving the property form leaves the boundary as it is',
-      () async {
-    await data.properties.setBoundary(propertyId, AreaGeometry([_part1]));
-    final property = (await data.properties.getById(propertyId))!;
-    await data.properties.update(
-      propertyId,
-      PropertyFields.of(property).copyWith(name: 'Renamed Ranch'),
-    );
-    expect(await stored(), toGeoJson(AreaGeometry([_part1])));
-  });
+  test(
+    'S03-7 AC6: saving the property form leaves the boundary as it is',
+    () async {
+      await data.properties.setBoundary(propertyId, AreaGeometry([_part1]));
+      final property = (await data.properties.getById(propertyId))!;
+      await data.properties.update(
+        propertyId,
+        PropertyFields.of(property).copyWith(name: 'Renamed Ranch'),
+      );
+      expect(await stored(), toGeoJson(AreaGeometry([_part1])));
+    },
+  );
 
   test('S03-7 AC17: a boundary change writes one changes row with the '
       'earlier text; a change to the property name writes none', () async {
@@ -159,11 +160,10 @@ void main() {
     await data.properties.clearBoundary(propertyId);
 
     final changes = await recorder.changesFor('properties', propertyId);
-    expect([for (final c in changes) c.field], [
-      'boundary',
-      'boundary',
-      'boundary',
-    ]);
+    expect(
+      [for (final c in changes) c.field],
+      ['boundary', 'boundary', 'boundary'],
+    );
     expect(changes[0].oldValue, isNull);
     expect(changes[0].newValue, changeValue(toGeoJson(first)));
     expect(changes[1].oldValue, changeValue(toGeoJson(first)));

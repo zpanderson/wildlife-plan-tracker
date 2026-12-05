@@ -332,9 +332,10 @@ void main() {
       expect(after.accountNumbers, ['R1']);
       expect(after.updatedAt, before.updatedAt);
       expect(after.updatedBy, before.updatedBy);
-      expect({for (final c in sink.changes) c.table.name}, {
-        'appraisal_accounts',
-      });
+      expect(
+        {for (final c in sink.changes) c.table.name},
+        {'appraisal_accounts'},
+      );
       expect(await data.rawCount('changes', "table_name = 'properties'"), 0);
     });
   });

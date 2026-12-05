@@ -110,47 +110,41 @@ void main() {
         },
       );
 
-      testWidgets(
-        'QA S03-8 AC8 (D03-111): at text scale $scale on a 360 x 740 '
-        'dp phone (${brightness.name}), the offline banner and the credit are '
-        'clear of the map buttons',
-        (tester) async {
-          final r = await pumpMap(
-            tester,
-            scale: scale,
-            brightness: brightness,
-            withFeature: true,
-          );
-          for (final b in r.buttons) {
-            expect(b.overlaps(r.banner), isFalse, reason: '$b ${r.banner}');
-            expect(b.overlaps(r.credit), isFalse, reason: '$b ${r.credit}');
-          }
-        },
-      );
+      testWidgets('QA S03-8 AC8 (D03-111): at text scale $scale on a 360 x 740 '
+          'dp phone (${brightness.name}), the offline banner and the credit are '
+          'clear of the map buttons', (tester) async {
+        final r = await pumpMap(
+          tester,
+          scale: scale,
+          brightness: brightness,
+          withFeature: true,
+        );
+        for (final b in r.buttons) {
+          expect(b.overlaps(r.banner), isFalse, reason: '$b ${r.banner}');
+          expect(b.overlaps(r.credit), isFalse, reason: '$b ${r.credit}');
+        }
+      });
 
-      testWidgets(
-        'QA S03-8 AC2 AC6 (D03-111): at text scale $scale on a 360 '
-        'x 740 dp phone (${brightness.name}), with no target, the card '
-        "doesn't cover the credit",
-        (tester) async {
-          final r = await pumpMap(
-            tester,
-            scale: scale,
-            brightness: brightness,
-            withFeature: false,
-          );
-          expect(r.card, isNotNull);
-          expect(
-            r.card!.overlaps(r.credit),
-            isFalse,
-            reason: 'card ${r.card}, credit ${r.credit}',
-          );
-          for (final b in r.buttons) {
-            expect(b.overlaps(r.card!), isFalse);
-          }
-          expect(tester.takeException(), isNull);
-        },
-      );
+      testWidgets('QA S03-8 AC2 AC6 (D03-111): at text scale $scale on a 360 '
+          'x 740 dp phone (${brightness.name}), with no target, the card '
+          "doesn't cover the credit", (tester) async {
+        final r = await pumpMap(
+          tester,
+          scale: scale,
+          brightness: brightness,
+          withFeature: false,
+        );
+        expect(r.card, isNotNull);
+        expect(
+          r.card!.overlaps(r.credit),
+          isFalse,
+          reason: 'card ${r.card}, credit ${r.credit}',
+        );
+        for (final b in r.buttons) {
+          expect(b.overlaps(r.card!), isFalse);
+        }
+        expect(tester.takeException(), isNull);
+      });
     }
   }
 }

@@ -135,9 +135,9 @@ void main() {
       final result = scene([gate, fence]);
       expect(result.points.single.color, noActivityColor);
       expect(result.lines.single.color, noActivityColor);
-      final area = scene([
-        feature('area', MapFeatureType.otherArea),
-      ]).areas.single;
+      final area = scene([feature('area', MapFeatureType.otherArea)])
+          .areas
+          .single;
       expect(area.strokeColor, 0xFF9E9E9E);
       expect(area.fillColor, 0x4D9E9E9E);
     });
@@ -205,12 +205,10 @@ void main() {
         all,
         filter: MapFilter(hiddenActivities: [Activity.supplementalFood]),
       );
-      expect(byActivity.featureIds, unorderedEquals([
-        'pasture',
-        'route',
-        'gate',
-        'fence',
-      ]));
+      expect(
+        byActivity.featureIds,
+        unorderedEquals(['pasture', 'route', 'gate', 'fence']),
+      );
       final byNoActivity = scene(all, filter: MapFilter(hideNoActivity: true));
       expect(byNoActivity.featureIds, isNot(contains('gate')));
       expect(byNoActivity.featureIds, isNot(contains('fence')));

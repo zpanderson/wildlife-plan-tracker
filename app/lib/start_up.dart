@@ -115,12 +115,9 @@ Future<void> runStartUpTasks(
   // for it.
   try {
     unawaited(
-      container
-          .read(tileStoreProvider)
-          .trimToCap()
-          .catchError((Object _) {
-            // Trimmed on the next start.
-          }),
+      container.read(tileStoreProvider).trimToCap().catchError((Object _) {
+        // Trimmed on the next start.
+      }),
     );
   } on Object {
     // Trimmed on the next start.
