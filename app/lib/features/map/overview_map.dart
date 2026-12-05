@@ -87,7 +87,9 @@ double overviewGroupingZoom(double zoom) => (zoom * 2).floorToDouble() / 2;
 /// many, and its "Show" opens "Not on the map", where each can be placed
 /// (S04-16). With none placed, the camera shows Texas with the card. Each
 /// fit keeps the markers below the status cards (the card and the offline
-/// banner) as they are laid out when the camera moves (S04-46).
+/// banner) as they are laid out when the camera moves (S04-46). When the
+/// banner shows after a fit that didn't count it, and the camera is still
+/// where that fit put it, the same fit is made again counting it (S04-50).
 class OverviewMap extends ConsumerStatefulWidget {
   const OverviewMap({super.key});
 
@@ -145,6 +147,17 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
   /// Whether the last build showed a status card.
   var _hasStatusCards = false;
 
+  /// Whether the last build showed the offline banner: the status cards a
+  /// fit made after that build's layout measures (S04-50).
+  var _bannerShown = false;
+
+  /// The overview's last fit, kept to make it again below the offline
+  /// banner (S04-50), or null before the first.
+  _LastFit? _lastFit;
+
+  /// How many fits are waiting for the frame's layout (`_move`).
+  var _fitsWaiting = 0;
+
   /// Whether the surface is built. When the overview opens with a status
   /// card, it is built from the frame after the cards are first laid out,
   /// so its first view is the fit that counts them, and it never asks for
@@ -183,6 +196,7 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
   void _onCamera() {
     final zoom = _controller.zoom;
     if (zoom == null || !mounted) return;
+    _noteCamera();
     final level = overviewGroupingZoom(zoom);
     if (level != _groupZoom) setState(() => _groupZoom = level);
   }
@@ -213,18 +227,26 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
     for (final placed in data.placed) placed.id: placed.point,
   };
 
-  /// Moves the camera to [start].
-  void _move(OverviewStart start) {
+  /// Moves the camera to [start]. With [again], the move is that fit made
+  /// again below the offline banner (S04-50), dropped if another fit or
+  /// the user has moved the camera since it was asked for.
+  void _move(OverviewStart start, {_LastFit? again}) {
     if (_controller.view == null && !_hasStatusCards) {
       // Before the surface is on screen, with no status card: it starts
       // there, with the start's padding (S04-46 AC3: nothing to measure).
-      _controller.move(overviewCameraMove(start));
+      final move = overviewCameraMove(start);
+      _lastFit = _LastFit(start, move, banner: false);
+      _controller.move(move);
     } else {
       // After layout, so the status cards are measured as laid out when the
       // camera moves (S04-46 AC3); and moving the camera notifies
       // listeners, which can't happen in build.
+      _fitsWaiting++;
       WidgetsBinding.instance
-        ..addPostFrameCallback((_) => _moveNow(start))
+        ..addPostFrameCallback((_) {
+          _fitsWaiting--;
+          _moveNow(start, again: again);
+        })
         // A button's tap (not a build) waits for a frame too.
         ..ensureVisualUpdate();
     }
@@ -232,9 +254,61 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
 
   /// Moves the camera to [start] now, with the fit's top padding for the
   /// status cards as laid out (S04-46 AC1, AC3). Only after layout.
-  void _moveNow(OverviewStart start) {
+  void _moveNow(OverviewStart start, {_LastFit? again}) {
     if (!mounted) return;
-    _controller.move(overviewCameraMove(start, topPadding: _fitTopPadding()));
+    final move = overviewCameraMove(start, topPadding: _fitTopPadding());
+    if (again != null) {
+      // Another fit since, or the user moved the camera: it stays.
+      if (!identical(again, _lastFit) || again.moved) return;
+      if (move == again.move) {
+        // The banner leaves the fit as it was (its top padding was already
+        // the cap): the camera is already there.
+        again.banner = _bannerShown;
+        return;
+      }
+    }
+    final fit = _lastFit = _LastFit(start, move, banner: _bannerShown);
+    _controller.move(move);
+    // Where the move put the camera, if the surface didn't report it.
+    if (identical(fit, _lastFit)) _noteCamera();
+  }
+
+  /// Notes whether the camera is still where the last fit put it (S04-50):
+  /// the first camera the surface gives once the fit is applied is where
+  /// the fit put it, and any other after it is the user's (a pan, a pinch,
+  /// a double tap, "+" or "−").
+  void _noteCamera() {
+    final fit = _lastFit;
+    final center = _controller.center;
+    final zoom = _controller.zoom;
+    if (fit == null || fit.moved || center == null || zoom == null) return;
+    // A fit waiting for the surface isn't applied yet.
+    if (_controller.pending != null) return;
+    final at = fit.camera;
+    if (at == null) {
+      fit.camera = (center: center, zoom: zoom);
+    } else if (at.center != center || (at.zoom - zoom).abs() > 1e-6) {
+      fit.moved = true;
+    }
+  }
+
+  /// The offline banner shows after the last fit, which didn't count it,
+  /// and the camera is still where that fit put it: the same fit is made
+  /// again, with the top padding for the status cards as laid out with
+  /// the banner (S04-50 AC1). Not when a fit is already waiting for this
+  /// frame's layout: that one counts the banner. A center (`OverviewCenter`)
+  /// stays: `keepCenterClear` keeps it clear.
+  void _fitAgainBelowBanner() {
+    final fit = _lastFit;
+    if (!_bannerShown ||
+        fit == null ||
+        fit.banner ||
+        fit.moved ||
+        _fitsWaiting > 0 ||
+        fit.start is! OverviewFit) {
+      return;
+    }
+    _move(fit.start, again: fit);
   }
 
   /// The fit's top padding for the status cards as last laid out (0 dp of
@@ -440,9 +514,11 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
         if (offline) const OfflineBanner(text: overviewOfflineBannerText),
       ];
       _hasStatusCards = statusCards.isNotEmpty;
+      _bannerShown = offline;
       if (!_surfaceReady && !_hasStatusCards) _surfaceReady = true;
       if (_surfaceReady) {
         _fitWhenPlacedChange(overview);
+        _fitAgainBelowBanner();
       } else {
         _awaitStatusCards();
       }
@@ -539,6 +615,27 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
       ),
     );
   }
+}
+
+/// The overview's last fit (S04-50): its start (the placed properties, or
+/// a group's after its "Zoom in"), the move made, whether the offline
+/// banner was laid out when the move measured the status cards, where the
+/// move put the camera, and whether the camera has moved since.
+class _LastFit {
+  _LastFit(this.start, this.move, {required this.banner});
+
+  final OverviewStart start;
+  final CameraMove move;
+
+  /// Whether the fit counted the offline banner.
+  bool banner;
+
+  /// The camera once the move was applied, or null until the surface
+  /// gives it.
+  ({GeoPoint center, double zoom})? camera;
+
+  /// Whether the camera has moved since, not by the overview.
+  var moved = false;
 }
 
 class _Centered extends StatelessWidget {

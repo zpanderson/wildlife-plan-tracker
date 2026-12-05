@@ -262,15 +262,30 @@ void main() {
   });
 
   group('S04-46 AC4: the status cards alone don\'t move the camera', () {
-    testWidgets('S04-46 AC4: the offline banner showing and going, and the '
-        'text size changing, don\'t move the camera; the next "Show all '
-        'properties" counts the cards showing then', (tester) async {
+    // Changed on 2026-12-05 for S04-50 AC4 (v0.4.0 observation 104): the
+    // banner now shows after a pan, so the camera isn't where the fit put
+    // it and nothing moves. With the camera still at the fit, the banner
+    // makes the fit again once (the next test, and
+    // overview_fit_banner_test.dart).
+    testWidgets('S04-46 AC4: the offline banner showing (after a pan) and '
+        'going, and the text size changing, don\'t move the camera; the next '
+        '"Show all properties" counts the cards showing then', (tester) async {
       await phone(tester, 1.0);
       final (f, _, _) = await twoPlaced();
       await f.app.addProperty('Creek Place'); // Not placed.
       await openOverview(tester, f);
       expect(movesOf(f), hasLength(1));
       final first = (movesOf(f).single as FitToBounds).topPadding;
+
+      // A pan (S04-50 AC4): the camera leaves the fit.
+      final camera = f.surface.camera!;
+      camera.center = GeoPoint(
+        camera.center.latitude,
+        camera.center.longitude + 0.01,
+      );
+      camera.onChanged!();
+      await tester.pumpAndSettle();
+      expect(movesOf(f), hasLength(1));
 
       // The banner shows: the cards are taller, and nothing moves.
       f.surface.tilesFailed();
@@ -303,6 +318,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(movesOf(f), hasLength(3));
       expect(movesOf(f).last, movesOf(f).first);
+    });
+
+    testWidgets('S04-50 AC4: the offline banner showing with the camera still '
+        'at the fit makes one move: the same fit below the card and the '
+        'banner; its going and the text size changing move nothing', (
+      tester,
+    ) async {
+      await phone(tester, 1.0);
+      final (f, _, _) = await twoPlaced();
+      await f.app.addProperty('Creek Place'); // Not placed.
+      await openOverview(tester, f);
+      expect(movesOf(f), hasLength(1));
+      final first = movesOf(f).single as FitToBounds;
+
+      f.surface.tilesFailed();
+      await tester.pumpAndSettle();
+      expect(find.byType(OfflineBanner), findsOneWidget);
+      expect(movesOf(f), hasLength(2));
+      final again = movesOf(f).last as FitToBounds;
+      expect(again, fitBelowCards(tester, await startOf(f)));
+      expect(again.bounds, first.bounds);
+      expect(again.topPadding, greaterThan(first.topPadding));
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      await tester.pumpAndSettle();
+      f.surface.tilesRecovered();
+      await tester.pumpAndSettle();
+      expect(find.byType(OfflineBanner), findsNothing);
+      expect(movesOf(f), hasLength(2));
     });
   });
 
