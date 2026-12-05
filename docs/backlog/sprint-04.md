@@ -3706,7 +3706,7 @@ after the other in one column.
 | 4 | S04-15 The overview map | S04-22 "Discard changes?" on the other forms | The overview and the overlays moved out of `map_screen.dart` against the property form, owner cards, feature form, chore editor and practice editor. |
 | 5 | S04-16 Properties that aren't on the map | S04-25 The entry form while Save waits | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details), `overview_map.dart`, `overview_sheet.dart` and the selector (`core/app/current_property.dart`, S04-16 AC9) against `entry_form_screen.dart` and the guard's registration (`core/widgets/discard_guard.dart`, S04-25 AC6) (S04-19 is merged). |
 | 6 | S04-18 The marker's sheet on its own map (optional), then S04-33 Editing a shape | S04-40 An owner card keeps a State typed on its own; then S04-44 An owner's mailing address can be the property's (one batch) | `map_screen.dart`, `features/map/drawing/` and the feature form's Size against `core/domain/property_details_input.dart`, `owner_cards.dart`, `property_form_screen.dart` and `property_texts.dart`. S04-22 (owner cards' guard) and S04-16 (`property_texts.dart`'s move) are merged. S04-33 needs S04-22 and S04-28. |
-| 7 | S04-34 Failed writes show a message | S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details, and (AC9 and AC10, added on 2026-12-04 from v0.4.0 observations 78 and 76) the property form, the feature form and the chore editor: S04-33 (the feature form) and S04-40 and S04-44 (the property form) are merged by then, and so is S04-25, whose guard rule (AC6) AC10 uses. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. |
+| 7 | S04-34 Failed writes show a message | S04-46 The overview's fit keeps markers below its status cards; then S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details, and (AC9 and AC10, added on 2026-12-04 from v0.4.0 observations 78 and 76) the property form, the feature form and the chore editor: S04-33 (the feature form) and S04-40 and S04-44 (the property form) are merged by then, and so is S04-25, whose guard rule (AC6) AC10 uses. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. S04-46 (added on 2026-12-05 from v0.4.0 observation 79) touches `overview_map.dart`, `map_overlays.dart`, `FitToBounds` in `core/map/map_surface.dart`, the real and fake surfaces' fit and `core/domain/map/overview.dart`, none of which S04-34 changes. It comes before S04-17, which changes `overview_map.dart` too, and it doesn't wait for the county design. |
 | 8 | S04-35 Housekeeping, alone, last | — | It renames and moves code many stories touch (the location provider, dead code, `pubspec.yaml`), so it runs once they are merged. |
 
 - **S04-17** needs S04-12, S04-13 and S04-16, and now the architect's
@@ -3769,10 +3769,12 @@ The owner accepted D28 to D31 on 2026-12-04 (O36), so MAP-14 and the
 "Discard changes?" stories follow the updated order under "Build order";
 the overlays S04-32 touched are moved by S04-15 as written.
 
-v0.4.0 ships when S04-12 to S04-16 and S04-19 to S04-44 are `Done`
-(S04-36 to S04-38 added on 2026-12-04 by the triage below, S04-39 the
-same day from observations 44 and 45, and S04-40 to S04-44 the same day
-from the owner's answers O39 to O41, report and request). S04-17 ships if
+v0.4.0 ships when S04-12 to S04-16, S04-19 to S04-44 and S04-46 are
+`Done` (S04-36 to S04-38 added on 2026-12-04 by the triage below, S04-39
+the same day from observations 44 and 45, S04-40 to S04-44 the same day
+from the owner's answers O39 to O41, report and request, and S04-46 on
+2026-12-05 from observation 79; S04-45 is kept for county lines). S04-17
+ships if
 its criteria, amended for county lines (O37), are built and `Done`, and
 S04-18 if it is `Done`. A `[manual, Needs device]` criterion (S04-42
 AC8, S04-43 AC6) is recorded when the owner or QA sends it, as for S04-24
@@ -8726,7 +8728,7 @@ S04-25 does for the entry form. Both are built in one pass per form.
 ### S04-35 Housekeeping
 
 Status: Todo
-Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04; D31 (accepted, O36), S04-19 AC5 and v0.4.0 observation 77 (AC13), added on 2026-12-04
+Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04; D31 (accepted, O36), S04-19 AC5 and v0.4.0 observation 77 (AC13), added on 2026-12-04; D28, S04-16 AC9 and v0.4.0 observation 80 (AC14), added on 2026-12-05
 
 Plumbing story, last and alone. No user meets any of these, except AC7's
 channel description, which shows only in Android's notification settings
@@ -8857,6 +8859,26 @@ for the app.
     `app/test/core/widgets/discard_guard_round20_qa_test.dart` change to
     expect this, each with a dated note. Added on 2026-12-04 from v0.4.0
     observation 77. [unit, widget]
+14. Given `CurrentPropertySelector.select` waiting when the whole provider
+    scope is disposed (the app closing, or a test ending), then nothing is
+    called on the disposed overview notifier, and no error comes from it:
+    - disposed while it waits for the read-back: `select` returns with
+      no exception;
+    - disposed while its write waits, and the write then completes (a
+      held settings repository, as QA's round 21 tests use): the same.
+      A write that fails still throws its own error (S04-16 AC9).
+
+    The app's ender calls `end` only while the overview's notifier is
+    still mounted. S04-16 AC9's cases are unchanged: with the selector
+    rebuilt while the write or the read-back waits, the overview still
+    ends. QA's `QA S04-16 AC9 (observation 80, as built): …` test
+    (`app/test/features/map/not_on_map_round21_qa_test.dart`), which
+    expects Riverpod's `UnmountedRefException`, changes to expect this,
+    with a dated note; with the check taken out, it fails. And
+    `mapOverviewProvider`'s doc comment (`app/lib/core/app/map_overview.dart`)
+    says that the selector takes its notifier before the write and relies
+    on it depending on no other provider, so that it outlives a rebuild of
+    the selector. Added on 2026-12-05 from v0.4.0 observation 80. [unit]
 
 **Notes for the developer**
 
@@ -8916,6 +8938,21 @@ for the app.
   first time, so Back's own "Discard" can then close the form. It runs
   after S04-25 and S04-34, which change the same guard and the forms'
   `busy`.
+- (Added on 2026-12-05 for AC14, v0.4.0 observation 80.) **Files:**
+  `app/lib/core/app/current_property.dart` (the provider's
+  `endOverview`) and `app/lib/core/app/map_overview.dart` (the doc
+  comment only). One way: the ender reads the notifier before the write,
+  as today, and returns a function that calls `end` only while that
+  notifier's `ref.mounted` is true (Riverpod 3). Catching the unmounted
+  error instead would also hide other errors from `end`. The check
+  doesn't cover a later `mapOverviewProvider` that watches another
+  provider: Riverpod would then make a new notifier on each rebuild, the
+  old one would be unmounted, and the overview would stay on. The doc
+  comment is there so that whoever makes that change also changes the
+  ender (for example, to read the notifier again at the end while the
+  selector is mounted). No user meets AC14: only the app closing does,
+  and the router catches it. D28 holds: the write comes first and the
+  overview ends explicitly.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
@@ -10830,6 +10867,146 @@ scope table).
 - It runs after S04-40 in one batch (both change `owner_cards.dart`).
 - No schema, stored name or package change. Two new texts.
 
+### S04-46 The overview's fit keeps markers below its status cards
+
+Status: Todo
+Traces: MAP-14, S04-12 AC4 (unchanged), S04-15 AC2, AC6 and AC7 (the fits), S04-16 AC2 and AC6 (the card), overview design 4.5, D21, D03-111, D03-140; v0.4.0 observation 79 and QA round 21's reading of `keepCenterClear` (added on 2026-12-05)
+
+Added on 2026-12-05 from v0.4.0 observation 79. The overview's fit keeps
+72 dp from each edge of the map (`overviewFitPadding`) but doesn't count
+the status cards at the top left: S04-16's "Not on the map" card and the
+offline banner. So with any property not placed, the placed property the
+fit puts nearest the top left sits under the card, at every text size and
+online too, and a tap on its marker opens "Not on the map" instead. "Show
+all properties" fits it there again. QA measured, on 360 x 640 dp with
+Roboto (the map 504 dp tall): the card ends 112 dp into the map at 1.0x
+("Show" wraps under the text on 360 dp), 114 dp at 1.3x and 168 dp at
+2.0x. Offline, the card and the banner reach the 212 dp that
+`keepCenterClear` leaves them (to 220 dp) at every size.
+
+As a landowner who hasn't placed every ranch yet, I want the overview to
+show each placed ranch clear of the card at the top, so that I can tap the
+one nearest the top left without panning first.
+
+**Acceptance criteria**
+
+1. Given `overviewFitTopPadding(cardsBottom:, mapHeight:)`, a pure
+   function in `core/domain/map/overview.dart` (dp as doubles, with no
+   Flutter type; `core/domain/` stays pure), where `cardsBottom` is the
+   status cards' bottom edge measured from the map's top (0 with no
+   status card), then it treats that edge as the map's top edge: it is
+   `cardsBottom` + `overviewFitPadding`. It never leaves less than
+   `overviewMarkerHeight` (56 dp) between itself and the bottom padding
+   (`overviewFitPadding`), and is never less than `overviewFitPadding`:
+   it is min(`cardsBottom` + 72, max(72, `mapHeight` − 72 − 56)). For
+   example: 0 and 504 give 72; 112 and 504 give 184; 220 and 504 give
+   292; 220 and 224 give 96; 80 and 150 give 72. [unit]
+2. Given `FitToBounds` (`core/map/map_surface.dart`), then it takes a top
+   padding of its own (for example `topPadding`, a double, defaulting to
+   `padding`), part of its `==` and `hashCode`. The real surface fits with
+   `padding` on the left, right and bottom and the top padding at the top,
+   both for the start and for a later move. A `FitToBounds` without it
+   fits as today, so the property map's fits don't change. flutter_map's
+   types stay in `core/map/surface/` (D21). On the real surface at 360 x
+   640 dp, a fit of two points with a top padding of 200 puts the northern
+   point at least 200 dp below the map's top and the southern one at least
+   72 dp above its bottom (within 1 dp). [unit, widget]
+3. Given the overview with one or more status cards showing, when the
+   camera fits (when the overview opens, when the placed points change,
+   on "Show all properties", and on "Zoom in" in a group's sheet), then
+   the move is `overviewStart`'s fit with the top padding of AC1, for the
+   status cards as laid out when the move is made. With no status card,
+   each move is exactly as today, so S04-14's and S04-15's camera tests
+   that show no card pass unchanged. An `OverviewCenter` (every point at
+   one place) is unchanged: `keepCenterClear` keeps the map's center
+   clear of the cards. When the overview opens with the card showing,
+   the camera still makes one move (S04-15 AC2), and that move already
+   counts the card. At 360 x 640 dp with Roboto, at 1.0x, 1.3x and 2.0x,
+   online with one property not placed, the move's top padding equals the
+   card's bottom edge, measured from the map's top, plus 72. [widget,
+   fake surface]
+4. Given a fit made, when only the status cards change (the offline
+   banner shows or goes, or the text size changes), then the camera
+   doesn't move: S04-15 AC7's list of what moves it is unchanged. The
+   next fit ("Show all properties") counts the cards showing then.
+   [widget, fake surface]
+5. Given QA's case on the real surface (flutter_map) at 360 x 640 dp with
+   Roboto, at 1.0x, 1.3x and 2.0x: Dalhart and Amarillo placed and one
+   property not placed, then:
+   - online, when the overview opens and again after "Show all
+     properties", each placed property's marker (its drawn box) lies
+     wholly below the card's bottom edge, and a tap on each marker's disc
+     opens its sheet, not "Not on the map";
+   - offline (the card and the banner), after "Show all properties", the
+     same holds below the status cards' bottom edge (the end of their
+     scrolling column);
+   - no exception.
+
+   QA's three `QA S04-16 (observation 79, as built): …` tests
+   (`app/test/features/map/not_on_map_round21_qa_test.dart`) change to
+   expect this, each with a dated note naming observation 79. [widget]
+6. Given a map too short for the cards and the fit (640 x 360 dp, 2.0x
+   text, offline, one property not placed), when the overview opens and
+   on "Show all properties", then the top padding is AC1's cap (the fit
+   keeps 56 dp of height), the camera moves with no exception, and the
+   markers show. [widget]
+7. Given the comments, then:
+   - `overview_map.dart`'s comment at `keepCenterClear` says what it
+     keeps clear: the marker the fit centers, a group of properties at
+     one point or close enough that the fit stops at `propertyZoom`, and
+     any marker the user pans to the center; one placed property gets
+     Texas's fit (overview design 4.5), not the center; and the other
+     markers are kept below the status cards by the fit's top padding
+     (this story). It no longer says that a single marker sits at the
+     map's center;
+   - `MapOverlays`' doc comments (the class and the `keepCenterClear`
+     field, `app/lib/features/map/map_overlays.dart`) name both uses: on
+     the property map while a tool's bar shows (D03-140), and always on
+     the overview, for the marker the fit centers (S04-16).
+
+   [manual: read in review]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/map/overview.dart`
+  (`overviewFitTopPadding`), `app/lib/core/map/map_surface.dart`
+  (`FitToBounds`'s top padding), `app/lib/core/map/surface/flutter_map_surface.dart`
+  (both places that make `CameraFit.bounds`: the start and `move`),
+  `app/test/support/fake_map_surface.dart` (if it reads the padding),
+  `app/lib/features/map/map_overlays.dart` (it reports the status cards'
+  bottom edge; the doc comments) and `app/lib/features/map/overview_map.dart`
+  (`overviewCameraMove` takes the top padding; `_fitAll`,
+  `_fitWhenPlacedChange` and "Zoom in"; the comment).
+- **Measuring:** for example, an optional callback or `ValueNotifier` on
+  `MapOverlays` for the status column's bottom edge in the map's
+  coordinates (0 with no status card), reported after layout, as
+  `MapSnackBarProbe` reports the snack bar's height: a camera move can't
+  happen during layout. The property map doesn't pass it, so nothing
+  changes there.
+- **The first fit:** when the overview opens with a status card, the
+  first move waits for the cards' first report. Don't let the surface
+  start at another view for a frame meanwhile: it would ask for tiles of
+  a place the user never sees. One way: build the surface from the frame
+  after the report (for that one frame the overlays show over the map's
+  background). With no status card, nothing waits.
+- **What doesn't change:** `overviewStart`, `overviewFitPadding` and
+  S04-12 AC4; `OverviewCenter`; the property map's fits; what moves the
+  camera (S04-15 AC7); `keepCenterClear` and the cards' layout. A larger
+  top padding leaves a smaller area, so the fit's zoom can be a little
+  lower and markers may group a little sooner (S04-12 groups at the
+  camera's zoom). That is expected.
+- **Tests that change:** those that compare the overview's camera move
+  with `overviewStart`'s while a status card shows. For example, S04-15
+  AC2's "three sources placed, one not", S04-16 AC4's placements while
+  the card still shows, S04-16 AC6's Texas fit with the card, and QA's
+  tests that do the same. Each changes to expect AC3's top padding, with
+  a dated note naming observation 79. No other expectation changes.
+- **Not chosen:** a shorter card ("Show" on the text's line at 1.0x).
+  It would help only at 1.0x and without the banner, and the card is laid
+  out like the property map's filter bar.
+- No schema, stored name, text, route or package change. Nothing is
+  stored.
+
 ### Out of scope for v0.4.0
 
 What a reader might expect here, and where it goes instead.
@@ -10848,6 +11025,7 @@ What a reader might expect here, and where it goes instead.
 | Saving the wide view's imagery for use with no signal (Q178) | MAP-11, MAP-14 | Later; the tile store and the planner already take any bounds |
 | Drawing each property's boundary on the overview; marking the current property among the markers; a second way in (such as "Show on map" on the Properties tab); starting "Place on map" where the overview's camera is | MAP-14 | Later, when asked (overview design 9) |
 | The property map's empty start fitting `texasBounds` instead of `texasZoom` (finding V6) | MAP-1 | Later; one line |
+| A sign that the map's status cards scroll when they're cut. While the map's center is kept clear (the property map's tools, D03-140, and the overview always, S04-16), the cards get 212 dp on a 360 x 640 dp phone, so the offline banner's end is a scroll away at every text size, with nothing to show it (QA round 21, with v0.4.0 observation 79) | MAP-1, MAP-14 | Later: the next pass on the map's overlays, for both maps at once (`MapOverlays`). The owner's phone check (S04-15 AC12) can say whether it is needed sooner |
 | "Go to my location"'s failure messages after the Map tab is left: checking `_showing`, as the three requests that show "Finding your position…" do (v0.4.0 observation 2) | MAP-3 | Later: the next change to the property map's location requests, after MAP-14's stories |
 | A bound on S04-28's lobe split before crossed shapes can arrive: no measuring in `featureLocation` for a one-part area, and the absolute shoelace sum past some number of crossings (v0.4.0 observation 12) | MAP-7, SYN-4 | The first sprint that brings shapes from outside the drawing tools (MAP-7's import or sync), as one of its criteria |
 | Saved imagery: watching the boundary while a save runs, so "Save imagery for offline use" isn't disabled for a frame when it ends (v0.4.0 observation 23); checking a JPEG's end marker, or a save reading the tiles it counts as stored (observation 24) | MAP-11 | Later, with the saved imagery's next change (for example Q178's save for the overview) |
@@ -10886,7 +11064,7 @@ data change.
 | Q185 | (owner away) CLAUDE.md's stack row for `analyzer` reads "Write-path scan in tests (dev only, D03-50)", but the package is now used by four test scans: the write-path scan, S04-37's scan of `accuracyFeet`'s callers and QA's scans (v0.4.0 observation 37). May the row say so? | **Open, for the owner; nothing waits on it.** Every use is dev-only, `lib/` doesn't import it, and CLAUDE.md's package policy lets the team add `tools.dart.dev` packages without asking, so nothing is built differently. CLAUDE.md is the owner's file, so the team leaves the row as it is. **Recommended (owner away; recommended, not built):** yes: the row's first column reads "Source scans in tests (dev only; D03-50, S04-37)". **Owner, 2026-12-04 (O42): yes; CLAUDE.md updated by the main session.** |
 | Q186 | (owner, 2026-12-04) "Can we improve the suggestion to pop up quicker instead of having you type the whole address line and only suggest once you click off it?" | **Answered with the owner on 2026-12-04: as designed, no story.** Suggestions are asked after a pause in typing (`lookupPause`, 1 s), never per keystroke (D23, S04-3), once the street has at least 6 characters and two words (`minLookupLength`). Android's lookup matches whole addresses: it finds the place only once the street name is complete, so with a two-word street name the list comes when the address is complete. The owner: "I get that now." Suggestions as the user types, like Google Maps, would need Google's Places service with an API key and billing, which isn't planned (O24; out of scope table). If the list is ever hidden by the keyboard while the street field has focus, that is a defect against D04-5, whose phone check (criterion 7) is still open; nothing here shows it, so no question is raised for it. |
 | Q187 | (2026-12-04) S04-44's box on an owner card: the owner suggested "I live at that property". An owner card can be another person (a co-owner who lives elsewhere, a trust's trustee), and the box is about the mailing address. Which wording? | **Recommended, and the assumption meanwhile:** "Mailing address is the property's address". It reads right for any owner and says what is copied. Changing it is one text in `property_texts.dart`. |
-| Q190 | (2026-12-04, v0.4.0 observation 73) The overview's marker sheet shows each property's name "in full, on two lines at most" (S04-15 AC4, overview design 4.3), but a name can have up to 100 characters. On a 360 dp phone, two lines beside "Open map" hold about 50 characters at the normal text size, 29 at 1.3x and 16 at the largest (2.0x), and longer names are cut with "…": at 2.0x, "Rancho Las Golondrinas" is cut. Should the sheet show the whole name on more lines, or keep two lines? | **Recommended, and the assumption meanwhile: the whole name, on as many lines as it needs**, in the marker's sheet and in "Not on the map" (S04-16 AC7). The sheets scroll already, most ranch names are short, and the sheet is where a name the marker shortened is read whole (design 4.3). Other ways: keep two lines and show the full name when it is tapped (hidden, and one more tap); or, at large text sizes, put "Open map" under the texts so the name has the row's full width (about twice the characters per line), which can be added to the first if rows at 2.0x look too tall at S04-15 AC12's phone check (step 8). Going back to two lines is one line in each sheet and its tests. |
+| Q190 | (2026-12-04, v0.4.0 observation 73) The overview's marker sheet shows each property's name "in full, on two lines at most" (S04-15 AC4, overview design 4.3), but a name can have up to 100 characters. On a 360 dp phone, two lines beside "Open map" hold about 50 characters at the normal text size, 29 at 1.3x and 16 at the largest (2.0x), and longer names are cut with "…": at 2.0x, "Rancho Las Golondrinas" is cut. Should the sheet show the whole name on more lines, or keep two lines? | **Recommended, and the assumption meanwhile: the whole name, on as many lines as it needs**, in the marker's sheet and in "Not on the map" (S04-16 AC7). The sheets scroll already, most ranch names are short, and the sheet is where a name the marker shortened is read whole (design 4.3). Other ways: keep two lines and show the full name when it is tapped (hidden, and one more tap); or, at large text sizes, put "Open map" under the texts so the name has the row's full width (about twice the characters per line), which can be added to the first if rows at 2.0x look too tall at S04-15 AC12's phone check (step 8). Going back to two lines is one line in each sheet and its tests. *(Added on 2026-12-05 from v0.4.0 observation 81: QA's measurements of S04-16 as built, on 360 x 640 dp with Roboto.)* The cost at the largest text size (2.0x): a 100-character name's row is taller than its sheet's list. In "Not on the map" the row is 816 dp in a 448 dp list (the name 15 lines, 116 dp wide beside "Place on map"); in a marker's sheet it is 832 dp in a 344 dp list (about 12 lines, 159 dp wide beside "Open map"). At 1.0x the row is 156 dp and at 1.3x 290 dp. Every line and the button reach the screen by scrolling and nothing overflows (S04-16 AC7), but at 2.0x the name's start and the button aren't in view together. With the button under the name at large sizes, the name has the row's full width, about twice the characters per line, and the row is roughly half as tall. **The recommendation stands:** the whole name. The button under the name at large sizes is the add-on if the owner finds those rows too tall; it is a small story. |
 | Q191 | (2026-12-04, v0.4.0 observation 68) With chore reminders on, any enabled chore keeps the last notification ("Your reminders stop after today") coming (S04-41 AC2: "as today"). A chore for a practice comes only on days its practice is in the plan in effect and in season, so on a phone whose plan has ended and whose only chore is for one of its practices, the last notification still comes every 90 days though no reminder can. Should such a chore count only while its practice can still bring a reminder? | **Assumption meanwhile: as built** (S04-41 AC2; QA's round 18 "as built" test pins it). **Recommended:** yes, in line with O40 ("count only what can still bring a reminder"): a practice chore counts only while its practice is in the plan in effect on today or a later day (S04-41 AC1's reading, for that one practice); a custom chore counts as today. It narrows the rule beyond O40's two answers, so it is the owner's call. If yes, a small new story changes one condition in `remindersCouldCome` (`schedule_ends.dart`, which no story still `Todo` touches) and QA's test, with nothing stored; it can join v0.4.0 in Developer 2's column. |
 
 ### Observations triaged during v0.4.0 (owner away)
@@ -10981,6 +11159,22 @@ and S04-34 already use.
 - **Owner question, 0.**
 - **No change, 0.**
 
+Observations 79 to 83 (round 21, S04-16) were triaged by the analyst on
+2026-12-05 by the same rule. Only stories still `Todo` take criteria;
+S04-25, being built, is left as it is. No new owner question is needed:
+S04-46 keeps `overviewStart` and S04-12 AC4 as they are, 81 adds QA's
+measurements to Q190, whose recommendation stands, and 83 applies D31 as
+S04-19 and S04-22 did.
+
+- **Fix in v0.4.0 (new stories), 1:** 79 (S04-46), with QA's two notes
+  on the comments about `keepCenterClear` (S04-46 AC7). It is built in
+  Developer 2's column at step 7, before S04-17.
+- **Added to an existing story, 1:** 80 (S04-35 AC14).
+- **Later sprint, 0.** With 79, round 21's note that the status cards
+  scroll with no sign of it joins "Out of scope for v0.4.0".
+- **Owner question, 1:** 81 (Q190's text extended; no new question).
+- **No change, 2:** 82 (QA fixed it; test only) and 83.
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
@@ -11061,6 +11255,11 @@ and S04-34 already use.
 | 76 | Back while Save writes, on the property form, the feature form, the chore editor and the practice editor, asks "Discard changes?": "Discard" doesn't stop the save (the chore is saved anyway), a write that ends under the dialog closes the dialog instead of the form (on the feature form, with a debug assertion), and the property form's Edit can pop the screen under it (minor) | **Add to S04-34** (AC10) | A form that closes on "Discard" and saves anyway, or stays open after saving, is wrong, even though the window is one local write (a sync or a slow phone could widen it). The fix is S04-25's: pass `busy` (with `setState`) and an `onBusy` message, so Back and a tapped reminder show "Saving… The form closes when it's saved." and S04-25 AC6 registers the form while Save waits. One general text, since these forms don't save an entry and each form's title says what it saves. It goes in S04-34, not S04-25: 78 changes the same four Saves (one pass per form), and S04-34 runs at step 7 after S04-25 (the guard rule), S04-33 (the feature form) and S04-40 and S04-44 (the property form), with nothing beside it touching these files, while S04-25 runs at step 5 before them. QA's three snags are in S04-34's notes. |
 | 77 | A `discard` that throws in `mayReplaceStack()` is outside observation 70's `try`: the forms below it are neither discarded nor told `kept`, and the form whose discard ran stays open with Back doing nothing | **Add to S04-35** (AC13) | No user meets it: no discard can throw today. It completes observation 70's change, which the developer made beyond S04-22, so a later discard that can throw can't leave a form that Back can't close. Guard housekeeping with no visible change, so it joins S04-35, which runs last, after S04-25's and S04-34's changes to the same guard and forms. |
 | 78 | A failed write on the property form, the chore editor and the practice editor shows no message, and the error goes unhandled (minor) | **Add to S04-34** (AC9) | Exactly S04-34's purpose, though its criteria and files named other screens. Not only a broken database reaches it: QA's observation 164 test shows a value another writer stored makes the property form's write refuse today. Three texts in S04-34's style ("The … couldn't be saved."), catching the three error types its notes name; the feature form's catch takes `ArgumentError` and `StateError` too, so the four forms agree. |
+| 79 | With any property not placed, the "Not on the map" card covers the placed property the fit puts nearest the top left, at 1.0x, 1.3x and 2.0x, online too, and "Show all properties" fits it under the card again. With it: the overview's comment says a single marker sits at the map's center (one placed property gets Texas's fit), and `MapOverlays`' doc comment gives only the tools' use of `keepCenterClear` | **Fix in v0.4.0: S04-46** | Any user with a property not placed meets it at every text size, and a tap on that marker opens the card's sheet instead. Counting the status cards in the fit's top padding fixes it at every size, with the offline banner too. A shorter card would help only at 1.0x and without the banner, and the card is laid out like the property map's filter bar. It is a story of its own, not a criterion on S04-17, which may wait for the county design (O37); it runs just before S04-17, which also changes `overview_map.dart`. `overviewStart` and S04-12 AC4 don't change. The padding is a pure function of two numbers in `core/domain/`, and flutter_map's types stay in `core/map/surface/` (D21). The two comments are fixed with the code they describe (S04-46 AC7). QA's other note, that the cards' 212 dp leave the banner's end a scroll away with no sign that they scroll, is as on the property map since D03-140, and hides nothing for good: a sign is "Later" (out of scope table). |
+| 80 | A select still waiting when the whole provider scope is disposed now throws Riverpod's `UnmountedRefException`; before S04-16 it waited for good | **Add to S04-35** (AC14) | No user meets it: only the app closing does, and the router catches it, but a widget test that ends during a select would see it. The fix is one check (`ref.mounted`) before `end`, and a doc comment on `mapOverviewProvider` saying the selector relies on it depending on no other provider, which is what makes the ender taken before the write safe. Plumbing in `current_property.dart`, which no other `Todo` story touches. S04-35 runs last. |
+| 81 | At 2.0x on 360 x 640 dp a 100-character name's row is taller than its sheet: 816 dp in a 448 dp list in "Not on the map", and 832 dp in a 344 dp list in a marker's sheet | **Owner question Q190** (its text extended); S04-16 AC7 unchanged | AC7 holds: the whole name and the button reach the screen by scrolling, and nothing overflows. The heights are the cost of Q190's recommendation, so they go where the owner chooses. The recommendation stands: the case is the longest name at the largest text size, and most ranch names are short. The other way, the button under the name at large sizes (about half the height), stays the add-on for the owner's phone check. |
+| 82 | S04-43's guard rows for the two overview sheets named only each sheet's type, which also matches its loading and empty state (QA fixed both; test only) | No change | QA's fix follows "Build order"'s note from observation 50, and both rows reached the full sheet, so nothing in the app was missed. |
+| 83 | "Place on map" isn't a guarded form: Back or a tapped reminder drops a pan with no question | No change | Confirmed against D31 and S04-19: "changed" compares a form's raw inputs, each text field's text and each selection (S04-19 AC1), and "Place on map" has none. Its one input is the camera under the cross, which one pan redoes, and nothing is written until Save. S04-19 and S04-22 guard the forms with fields, and the property map's crosshair isn't guarded either. The map tools that build what one gesture can't redo ask with their own dialogs ("Discard this drawing?"; S04-33's "Discard changes to this shape?"). If the owner wants crosshair screens to ask too, that is a small later story, with the camera's start as the snapshot. |
 
 ### For the next requirements re-export (v0.4.0)
 
