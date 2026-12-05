@@ -7779,3 +7779,361 @@ S04-45 AC12, on a release or profile build. The developer's seven steps
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 29: S04-48, S04-49, D04-16 and D04-17
+
+On 2026-12-05, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard ea0714b` ("Merge S04-48 and S04-49
+into sprint-04"). The developer's commit is `6e8c2da`, built on `573e27c`
+and merged as `ea0714b`. `git diff 573e27c ea0714b -- app/lib` is byte for
+byte `git diff 573e27c 6e8c2da -- app/lib` (six files); the merge's first
+parent, `8ab8e53`, adds QA round 28 (tests and documents only). QA
+touched no file under `app/lib/`; QA's mutation probes ran on a copy of
+`app/` in the scratchpad. A developer was building S04-50
+(`overview_map.dart`) in its own worktree on the same machine meanwhile.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-48 A practice chore counts toward the last notification only while its practice applies | 5 | 5 | 0 | 0 | Done |
+| S04-49 The owner box's hint is easy to read, and its guard row is its own | 4 | 4 | 0 | 0 | Done |
+
+D04-16 and D04-17 (round 27) are retested and **fixed**. No new defect.
+Observations 120 to 122.
+
+### Results of analyze and test (round 29)
+
+Run from `app/` after `git reset --hard ea0714b`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's three new test files and the two docs |
+| `flutter analyze` | No issues found! (before QA's files and with them in place) |
+| `flutter test` (UTC) | All tests passed: 8150 passed, 13 skipped, 0 failed, with QA's files in place. Background commands stop after 30 minutes here, so the run took seven groups, at most two at a time, with `-j 2` (load average 3 to 15 on 4 cores; a developer was also building on the machine): `test/core/data` and `test/core/domain` (11:35; 3313 passed, 1 skipped); the rest of `test/core` (`app`, `catalog`, `map`, `platform`, `widgets` and the 5 files directly in it; 6:59 with `flutter analyze` first; 1015 passed, 7 skipped); `test/features/map`'s first 43 files (10:41; 684 passed); its other 42 and `drawing/` (5:55; 880 passed, 2 skipped); `forms`, `home`, `import`, `links`, `log` and the two files directly in `test/features` (11:19; 799 passed, 1 skipped); `plan`, `properties`, `schedule` and `settings` (7:58; 977 passed); `test/drift` and the 16 files directly in `test/` (2:23; 474 passed, 2 skipped). From 09:09 to 09:43 UTC, about 34 minutes on the clock (56:50 of group time). The groups ran 8142 tests: QA's properties file (2) and 5 of QA's 6 map tests were in them, while QA's domain file and its sixth map test were written during the run; QA's three files then ran alone (0:12; 15 passed), so 8150 in all. Without QA's files that is 8135 passed and 13 skipped: round 28's 8108 and 15, plus the developer's 23 new tests (14 and 2 unit, 7 widget), D04-16's test unskipped and a twin added less its deleted "(as built)" twin, and D04-17's test unskipped and two twins added. `tile_store_round5_qa_test.dart` ran in the rest of `test/core`, which passed as a whole, its "(race, as built)" test included: no flake |
+| Run alone while writing | QA's three files: 7 passed (unit, 1 second), 2 passed and 6 passed (widget, 7 seconds). |
+
+QA added 15 tests in three new files. No production code, fixture or
+existing test was changed. The three files are formatted with `dart
+format`.
+
+- `app/test/core/domain/reminders/schedule_ends_s04_48_round29_qa_test.dart`
+  (7 unit tests; S04-48 AC1, AC3 and the "in the plan" reading), chore
+  reminders on and every other kind off, a daily chore:
+  - today on the first day of the only version with the practice
+    (2026-12-04, at 23:59) and on its last day (2027-03-31) counts; the
+    day after (2027-04-01, a version without it in effect) doesn't, and
+    nothing is planned, though the plan still counts for the window kinds;
+  - a practice limited to 2025 and 2027 in an ongoing plan counts on
+    2026-12-04 and on Dec 31, 2027 at 23:59, not on Jan 1, 2028;
+  - a practice limited to a year its plan doesn't cover (plan 2024 to
+    2026, practice 2027): `planOn` never gives it, and it doesn't count;
+  - a key in no version beside a current "2024 onward" plan with S03-3's
+    six practices: doesn't count, nothing planned;
+  - two ranches: a chore on the one whose plan ended doesn't count because
+    the other ranch's current plan has the same key; the same chore on the
+    ranch whose plan has it does;
+  - (reading, as built) a practice limited to 2031 in an ongoing plan
+    counts on 2026-12-04 though none of its reminders falls within 1,096
+    days, so the last notification is planned alone; from 2031 the chore
+    comes (observation 122);
+  - an independent seeded check (200 plans of 1 to 4 versions: drafts,
+    active and superseded, some never in effect or ending before they
+    start, practices from 3 shared keys with years inside and outside
+    their plan's, windows that may wrap): at each version's first day and
+    the day before, its last day and the day after, the Dec 31 and Jan 1
+    around its end year, and a random day, for each key and one in no
+    version, `hasPracticeFrom` and `remindersCouldCome` for one practice
+    chore equal "`planOn` gives the key on some day from today" (read day
+    by day from 2016 to 2050); when false, a sample of runs over 1,096
+    days plans nothing.
+- `app/test/features/properties/owner_at_property_round29_qa_test.dart`
+  (2 widget tests; S04-49 AC4): the guard row's `shows` finds nothing for
+  a new owner card's box on Add property (keyed, unchecked, disabled), nor
+  for a saved owner's box unchecked on Edit property (keyed, enabled, the
+  mailing address elsewhere); ticked, it finds exactly that box.
+- `app/test/features/map/d04_17_retest_round29_qa_test.dart` (6 widget
+  tests; D04-17 and the developer's reading 5):
+  - the feature deleted elsewhere while the feature sheet's "Add photos"
+    sheet is over it (the same navigator, so the feature sheet's route
+    isn't current): the "Add photos" sheet stays and the feature sheet
+    with it; Back on the "Add photos" sheet, and the feature sheet closes
+    on its own, the Map tab on Home Ranch, no edit, no exception;
+  - the feature deleted elsewhere while "Log work here"'s form is over the
+    sheet: the form stays, the sheet closes under it (the form is on the
+    root navigator, so the sheet's route is still current in the Map
+    tab's), and Back shows the map;
+  - the same with the sheet's "Delete Feeder 4?" dialog open: the dialog
+    stays, the sheet closes under it; "Cancel" then leaves the map; with
+    "Delete" instead, the delete of a feature already deleted ends with
+    no exception and no sheet;
+  - the boundary cleared elsewhere while the boundary sheet's delete
+    dialog is open: the dialog stays, the sheet closes under it, "Cancel"
+    leaves Hilltop Ranch's map;
+  - (as built, observation 120) the sheet's own "Delete" with its write
+    held and "Add photos" opened during it: when the write ends the "Add
+    photos" sheet isn't popped, the feature is deleted; once that sheet is
+    closed, the feature's sheet stays open and empty until Back, which
+    closes it onto the map.
+
+**Mutation probes** (each on the scratch copy of `app/`, the files
+restored after):
+
+| Mutation | Caught by |
+| --- | --- |
+| A practice chore counted by the plan (`hasPracticesFrom(today)`) instead of its key | QA's first-day test, key-in-no-version test and seeded check (the developer found 3 of theirs fail too) |
+| `_close`'s current-route check taken out | QA's "Add photos" test (the deleted feature's sheet pops the "Add photos" sheet in its place); the developer's "deleted elsewhere while closing" test |
+| The entry form's `onPrepared` always "stored" | QA's two D04-16 tests (the failed and the refused gallery copy) |
+
+### What the change did
+
+- `core/domain/dashboard.dart`: `PropertyPlans.hasPracticeFrom(today,
+  practiceKey)`; it and `hasPracticesFrom` call one private
+  `_hasPracticeFrom(today, test)`, which builds the segments and skips a
+  practice failing `test` before asking `_appliesInSomeYear`.
+- `core/domain/reminders/schedule_ends.dart`: with chore reminders on, an
+  enabled chore counts when custom, or when its property's
+  `hasPracticeFrom(today, key)` holds; the doc comment says so.
+- `features/properties/owner_cards.dart`: the hint `Text` has its own
+  style, `color: colorScheme.onSurfaceVariant`.
+- `features/log/entry_form_screen.dart` (D04-16): `_addPhotos` passes an
+  `onPrepared` returning `PreparedOutcome.notStored([])` when `!mounted ||
+  _discarding`, else `PreparedOutcome()`.
+- `features/map/boundary_sheet.dart` and `feature_sheet.dart` (D04-17):
+  `_delete` pops only while mounted and the route is current; the feature
+  sheet's `_close` returns, leaving `_closing` false, when the route isn't
+  current.
+
+### S04-48 A practice chore counts toward the last notification only while its practice applies
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, unit (`schedule_ends_s04_48_test.dart`): each pinned case with today 2026-12-04 (2018 to 2020; "2024 onward"; limited to 2025 and 2027; the version in effect lacks it and one from Jan 1, 2027 has it; one from Jan 1, 2027 drops it, on Dec 31 and Jan 1; 2026 only with Dec–Feb, at 00:00 and 23:59 on Dec 31 and on Jan 1; only in a draft, only in a version never in effect; the plan in effect has other practices), each "doesn't count" also planning nothing over 1,096 days; 300 seeded plans where `hasPracticeFrom` equals `planOn` read day by day and `hasPracticesFrom` equals "some key". QA, unit: today on a version's first day and the day after its last; a practice in two years; one limited to a year its plan doesn't cover; a key in no version beside a current plan; a chore counted by its own property's plans only; the independent seeded check at version boundaries and year ends. Read: `_hasPracticeFrom` is S04-41's segments with the test applied per practice, so for "any" it is the old `hasPracticesFrom` unchanged; no clock read. | PASS |
+| 2 | Developer, unit: a custom chore counts with no plan, no versions, an ended plan, a current plan and beside a practice chore that doesn't; a disabled chore, custom or for a practice that applies, never; "Only the monthly plan notification" (chores on, and the defaults) and monthly with chores off don't count a chore alone; window kinds, monthly and report reminders as before. Read: the `switch` on `practiceKey` is reached only for an enabled chore with `choresOn`, and the lines for the other kinds are unchanged. | PASS |
+| 3 | Developer, unit: 30 seeded sets × 128 switch combinations × 5 dates; whenever `remindersCouldCome` is false, `planReminders` over 1,096 days and `withScheduleEnds` are empty; the narrowing is reached at least 50 times. S04-41's AC3 check passes unchanged. QA, unit: the exact equivalence above, so a "no" never hides a chore reminder on any later day. | PASS |
+| 4 | Developer, unit with the fake scheduler (`reminder_sync_schedule_ends_s04_48_test.dart`, 2): run on 2019-11-29 (the chore's reminders and the last notification held), then on 2026-12-04: the last notification canceled, nothing held, `plan()` empty; an enabled custom chore plans it again (2027-03-04 at 8:00); once with chore reminders only, once with the defaults. Read: `ReminderSync` is unchanged and asks `withScheduleEnds`. | PASS |
+| 5 | The round 18 test changed as asked: `remindersCouldCome` false and `withScheduleEnds` empty, a dated note naming O48 and observation 68, the name keeping its text and adding the change; its other checks stay (the practice chore that applies brings reminders and now also counts; "Only the monthly plan notification" and a disabled chore plan nothing). The one other test changed is named in the handoff (below). `git show --stat 6e8c2da` changes no other test for this story. | PASS |
+
+**The points asked about (S04-48).**
+
+- **One private `_hasPracticeFrom`.** Both public methods are one line
+  over it, so they can't disagree. The cases asked about: a plan that has
+  ended (the developer's 2018 to 2020; QA's seeded plans); "2024 onward"
+  (counts); one year only (2025 doesn't, 2027 does; QA: a year the plan
+  doesn't cover never does); added or dropped by a later version on Jan 1
+  (the developer's two, and QA's first day and day after the last);
+  Dec–Feb in a plan for 2026 only (counts through Dec 31 at 23:59, not on
+  Jan 1, as `planOn` reads the year); drafts and versions never in effect
+  (never); a key in no version (never, beside a current plan too). QA's
+  seeded check found no case where the rule and `planOn` disagree.
+- **Custom and disabled chores, the other kinds.** As before (AC2's tests
+  and the code read). "Only the monthly plan notification" still turns
+  chores off through `choresOn`.
+- **`ReminderSync`** cancels the pending last notification when only a
+  practice chore of an ended plan remains, and plans it again for a
+  custom chore (AC4's tests).
+- **The developer's reading 1** (`S04-41 AC2: … an enabled chore counts,
+  as before`, changed). QA agrees it still checks what S04-41 asked,
+  adjusted only by O48: the custom chore's three checks are untouched; the
+  practice chore now counts only on a plan with its practice and not
+  without one. Its last check, "Only the monthly plan notification" with
+  the practice chore, now uses the property without the practice, so it
+  is false with or without the switch and no longer shows the switch's
+  effect. It can't be otherwise (with the practice in the plan, the
+  switch turns the monthly notification on, which counts the plan), and
+  the switch's effect on a chore alone is still checked by S04-41 AC2's
+  "Only the monthly plan notification … with only an enabled chore" test
+  and S04-48 AC2's test (observation 121).
+- **The developer's reading 2** ("in the plan", not "in season"). It never
+  says no when a reminder will come: a practice chore's reminder comes
+  only on a day `planOn` gives its key in season, and the rule is false
+  only when `planOn` gives the key on no day from today (QA's exact
+  check). It may say yes when none comes within the horizon (QA's 2031
+  test; observation 122), as S04-41's reading 1 already allows; O48 asks
+  only for no last notification when no reminder could come.
+
+### S04-49 The owner box's hint is easy to read, and its guard row is its own
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, widget (`owner_at_property_s04_49_test.dart`, light and dark): on Add property with a new owner card, the hint's `RichText` color is `onSurfaceVariant`, opaque, at 4.5:1 or more against the card's color; the label keeps the disabled color (alpha under 0.5); the checkbox's `onChanged` is null. QA measured (the same test with a print, on the scratch copy): light 8.87:1 (`onSurfaceVariant` 0xFF424940 on the card 0xFFF7FBF1), dark 10.97:1 (0xFFC2C9BD on 0xFF10140F); the label stays at 2.66:1 and 3.63:1, disabled as before. | PASS |
+| 2 | Developer, widget: one semantics node with the label and the hint, unchecked, disabled, no tap action, the label's and the hint's texts giving that same node; two taps change nothing (the street stays empty); light and dark, a checked box over a cleared physical address shows the hint in `onSurfaceVariant` at 4.5:1 or more. Read: only the subtitle's `Text` changed; the tile, its key, `enabled` and `minTileHeight` are unchanged, and `CheckboxListTile` merges its label, hint and state into one node as before. | PASS |
+| 3 | `owner_at_property_test.dart` is unchanged (`git show --stat 6e8c2da`) and passes in the full run, AC9's four tests at 320 dp with 2.0x text in both themes, checked and disabled, included. QA's two round 23 tests now expect `onSurfaceVariant`, opaque, at 4.5:1 or more with the box still disabled, `textContrastGuideline` still passing, with a dated note naming observation 89 and the names keeping their text plus "changed by S04-49". | PASS |
+| 4 | `system_bar_surfaces.dart`'s row finds a `CheckboxListTile` keyed `ValueKey('owner-at-property')` with `value == true`, with a dated comment. Developer, widget: the row opens Edit property and `shows` finds exactly that box; the probe on the Edit plan wizard's step 3, where the old finder finds checked tiles, finds nothing. QA, widget: nothing for the keyed box unchecked (disabled on Add property, enabled on Edit property), the box once ticked. The guard's four views of the row (`system_bar_guard_test.dart`) and the scan pass in the full run. | PASS |
+
+**The points asked about (S04-49).**
+
+- **The hint's color and its node.** `onSurfaceVariant` in both themes,
+  8.87:1 and 10.97:1, well over 4.5:1; one node as before (AC2's test).
+- **The two changed round 23 tests** keep their setup, guideline and
+  semantics checks and change only the color and ratio expectations,
+  with the note asked for.
+- **The guard row** keys on the box and its value; QA's tests show it
+  finds the box only when checked; the developer's probe on the plan
+  wizard finds nothing.
+- **The daylight check** stays a phone step: no widget test measures
+  glare. It is in the phone steps below (round 23's step 3, on this
+  build).
+
+### D04-16 retest
+
+**Fixed.** QA's `QA S04-47 D04-16: a camera photo ready after "Discard"
+closed the form is deleted, and no message says it was added or kept in
+the app` (`s04_47_round27_qa_test.dart`) is unskipped and passes; its
+"(as built)" twin is deleted; the twin with the gallery copy refused is
+added and passes (`galleryRefusedMessage` and any "The photo was added"
+absent). The file's header has a dated line. QA's probe (`onPrepared`
+always `PreparedOutcome()`): both fail. Read: the callback reads only
+`mounted` and `_discarding`, never `ref` or `context` (S04-26 AC4);
+`_discarding` is set before `_photos.discardNew()` sets `_discarded`, so
+a photo the list discards is never called stored; a photo that reaches
+the form still gets its gallery message once. S04-39 AC6's tests are
+unchanged (`git show --stat 6e8c2da`) and pass in the full run, and so do
+the intake's failure lines and the location notice (observation 112, no
+change).
+
+### D04-17 retest
+
+**Fixed.** QA's `QA D04-14 (the deleted branch): the same, with the write
+ending while the sheet is still closing: …` is unskipped with a dated
+note and passes, still reaching the case (`closing` true). The
+developer's twins pass: the feature sheet's "Delete" write ending while
+the sheet closes, and the feature deleted elsewhere while its sheet
+closes. QA's probe without `_close`'s check fails the second and QA's
+"Add photos" test. S04-34 AC4's and AC7's tests are unchanged and pass.
+
+**The developer's reading 5** (a feature deleted elsewhere while another
+route sits above its sheet: `_close` does nothing and leaves `_closing`
+false). In the app, forms, the photo viewer and dialogs open on the root
+navigator, so the sheet's route stays current in the Map tab's navigator
+and the sheet closes under them at once (QA's "Log work here" and dialog
+tests). The one route that can sit above it in its own navigator is the
+"Add photos" sheet. Then the close does nothing, and when that sheet
+closes the feature sheet becomes current, rebuilds (its post-frame close
+read `ModalRoute.of`, so it depends on the route's state) and closes on
+its own (QA's test). Before the fix the close popped the "Add photos"
+sheet instead and set `_closing`, so the feature's sheet stayed open
+empty. So no sheet is left open for a feature deleted elsewhere. One
+narrow case does stay open, empty, until Back: the sheet's own "Delete"
+with "Add photos" opened during its write (`_closing` is already set, so
+no close is scheduled); not a regression and only for a tap within a
+local write (observation 120).
+
+**Every other pop after an await in the map's sheets.** Read:
+- `boundary_sheet.dart`: `_delete`'s pop (now guarded); the close for a
+  boundary deleted elsewhere (already guarded, post-frame); "Edit shape"
+  pops from its tap (`_busy` blocks it during a write); the finish sheet's
+  and the dialogs' buttons pop their own routes; `_use` awaits
+  `useBoundaryAcres`, which pops only its own dialogs.
+- `feature_sheet.dart`: `_delete`'s pop (guarded) and `_close` (guarded);
+  "Log work here", "Edit", the photo viewer and "Add photos" await but
+  don't pop; the delete dialog's buttons pop the dialog.
+- The overview sheets' `closeSheet` already removes a route that isn't
+  current (`removeRoute`); the marker and add sheets pop from taps.
+  `map_icons_screen.dart` and `feature_form_screen.dart` pop their own
+  screens after a save, not a sheet.
+
+### S04-43's guard and scan (round 29)
+
+No new surface: no page, sheet, dialog or route is added. S04-49 changes
+one row's `shows` (above); the guard's four views of it,
+`system_bar_scan_test.dart` (9 passed), QA's every-control test,
+`layers_test.dart` and the two American spelling tests pass in the full
+run.
+
+### Defects (round 29)
+
+None.
+
+### Observations (round 29; not defects)
+
+Numbered from 120.
+
+120. **The feature sheet's own "Delete" with "Add photos" opened during
+    the write leaves the sheet open, empty, until Back** (D04-17, the
+    developer's reading 5; trivial). `_delete` sets `_closing` before the
+    write; if "Add photos" is tapped while it runs (the button isn't
+    blocked by `_closing`), the write ends with the sheet's route not
+    current, so it doesn't pop (right: it would pop the "Add photos"
+    sheet), and the build, seeing `_closing`, schedules no close. When the
+    "Add photos" sheet closes, an empty 120 dp sheet with its drag handle
+    stays until Back, a swipe or a tap outside. Before the fix the pop
+    closed the "Add photos" sheet and left the same empty sheet, so not a
+    regression; the window is a local write. If wanted: `_delete` could
+    remove its route when it isn't current, as the overview sheets'
+    `closeSheet` does (`removeRoute`), or "Add photos" could do nothing
+    while `_closing`. QA's "(as built)" test pins it.
+121. **S04-41 AC2's changed test no longer shows "Only the monthly plan
+    notification" turning a practice chore off** (S04-48, the
+    developer's reading 1; trivial). Its last check uses a practice chore
+    whose practice isn't in the plan, which is false with or without the
+    switch. No fixture can do better (with the practice in the plan the
+    switch's monthly notification counts the plan), and the switch's
+    effect on a chore alone is checked elsewhere (S04-41 AC2's custom
+    chore test, S04-48 AC2). A comment saying the check is kept for the
+    custom chore's sake would make that clear.
+122. **"In the plan" can plan the last notification alone years ahead**
+    (S04-48's reading; note). A practice limited to a later year (2031 in
+    QA's test) counts from today, though none of its reminders falls
+    within the 1,096-day horizon; the last notification then fires at the
+    horizon's end, and the next run plans again. As S04-41's reading 1
+    and observation 69; O48 asks only that it not come when no reminder
+    could, which holds.
+
+### The owner's phone steps (round 29)
+
+Neither story has a `[manual]` criterion. On this build:
+
+1. **The hint in daylight** (S04-49, observation 89; round 23's step 3).
+   Add property, scroll to Owners, "Add owner", and read "Type the
+   property's address above first." under the grayed-out box outdoors,
+   in the light and the dark theme. The box and its label should still
+   look grayed out; the hint should read like the other helper lines.
+2. **TalkBack on the disabled box** (round 23's step 1): one stop with the
+   label, the hint, "not checked" and "disabled"; a double tap does
+   nothing.
+3. **S04-48** (optional): on a phone whose only plan's years are over,
+   with a chore for one of its practices and only chore reminders on,
+   open the app: no "Your reminders stop after today" is pending (Android
+   Settings, the app's notifications, or wait for it). Add a custom
+   chore, open the app again: it is.
+4. **D04-16** (round 27's step 2, optional): with storage access off, a
+   new entry, "Add photos", "Take photo", then right after, Back and
+   "Discard": no message says the photo was added.
+5. Record the phone, the build and what was seen.
+
+### Review of the code against CLAUDE.md and the decisions (round 29)
+
+| Rule | Finding |
+| --- | --- |
+| `core/domain/` purity | `dashboard.dart` and `schedule_ends.dart` stay pure Dart; no clock or time zone read (`today` is passed in). |
+| D6, O15 | No schema, stored name, key, id, kind, channel, route, text, backup or package change. |
+| D10 | Each change stays in its file's layer; no feature imports another (`layers_test.dart` passes). |
+| NFR-5, NFR-10 | The hint now reads at 8.87:1 and 10.97:1; one semantics node, the guidelines and 320 dp at 2.0x pass. |
+| NFR-15 | No new validation; the reminders' rule only decides whether the last notification is planned. |
+| S04-26 AC4 | The entry form's `onPrepared` reads only the state's own fields. |
+| Texts | No text changed; the spelling guards pass. |
+| Offline, secrets, packages | Nothing needs the network; no secret; `pubspec.yaml` and `pubspec.lock` unchanged. |
+| Privacy | QA's tests use made-up properties and people (Home Ranch, Hilltop Ranch, Creek Place, Jane Doe). |
+| Dead code | None found. |
+| Obvious bugs | None in the criteria; observation 120 (trivial, pre-existing). |
+
+### Sprint 4 (v0.4.0) status after round 29
+
+- S04-48: **Done**. S04-49: **Done**. D04-16 and D04-17 (round 27):
+  **fixed** (retested). Observations 120 and 121 are trivial, 122 a note.
+- S04-45: Done (round 28, AC12 Needs device).
+- S04-47: Done (round 27). D04-14: fixed.
+- S04-46: Done; S04-17: Done (AC10 Needs device) (round 26). D04-15
+  (minor) is with S04-35's batch.
+- S04-34: Done (round 25).
+- S04-18, S04-33: Done (round 24). S04-40, S04-44: Done (round 23).
+  S04-25: Done (round 22). S04-16: Done (round 21). S04-22: Done (round
+  20).
+- S04-15: Done (round 19, AC12 Needs device).
+- S04-19, S04-41, S04-42: Done (round 18; S04-42 AC8 Needs device).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
