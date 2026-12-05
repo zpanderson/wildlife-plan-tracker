@@ -10,6 +10,11 @@
 // reminder's route be pushed, and the form's pop closed it instead) are
 // deleted (T3): the session now closes itself until the pop has run
 // (`FormSession.leaveAfterFrame`).
+//
+// QA Sprint 5 round 2 (2026-12-05), D05-1's retest: in the same frame a
+// Home reminder (which replaces the stack) still goes on and the form's
+// pop then doesn't close the new screen; and once the pop has run, the
+// form no longer closes itself, so the next pushed reminder goes on.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
+import 'package:wildlife_plan_tracker/core/app/property_route.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
@@ -51,6 +57,13 @@ Finder get _logForm => find.byType(EntryFormScreen, skipOffstage: false);
 
 String _agendaOf(Property creek) =>
     '/schedule?propertyId=${creek.id}&month=2026-12';
+
+/// A custom chore's Home route for [creek] (S03-5 AC8): it replaces the
+/// stack and makes Creek Place current.
+String _homeOf(Property creek) => Uri(
+  path: AppRoutes.home,
+  queryParameters: {propertyIdParam: creek.id},
+).toString();
 
 /// Log work for Home Ranch's first practice, pushed over Home; Save
 /// tapped and waiting for the position; then the position comes and the
@@ -182,6 +195,69 @@ void main() {
           home.id,
         );
         expect(await app.entries.getForYear(home.id, 2026), isEmpty);
+      },
+    );
+  });
+
+  group('QA S05-19 (round 2): D05-1 retested on the entry form', () {
+    testWidgets(
+      'QA D05-1 (round 2): Log work saved after a wait; a Home reminder for '
+      'Creek Place tapped before the frame that pops the form goes on: Creek '
+      "Place's Home shows, the form's pop closes nothing else, and nothing "
+      'closes itself afterwards',
+      (tester) async {
+        final (app, home, creek, location) = await _ranches();
+        final guards = await _savedNotYetPopped(tester, app, home, location);
+        expect(guards.mayPush, isFalse, reason: 'the form closes itself');
+        app.notifications.tap(_payloadFor(_homeOf(creek)));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(_logForm, findsNothing);
+        expect(appBarText('Creek Place'), findsOneWidget);
+        expect(
+          await app.settings.getValue(SettingKeys.lastPropertyId),
+          creek.id,
+        );
+        expect(await app.entries.getForYear(home.id, 2026), hasLength(1));
+        expect(guards.count, 0);
+        expect(guards.mayPush, isTrue, reason: 'no stale closing');
+      },
+    );
+
+    testWidgets(
+      'QA D05-1 (round 2): Log work saved after a wait; once the frame has '
+      'popped the form, it no longer closes itself: an Agenda reminder '
+      'tapped then is pushed and shows',
+      (tester) async {
+        final (app, home, creek, location) = await _ranches();
+        final guards = await _savedNotYetPopped(tester, app, home, location);
+        await tester.pump();
+        expect(guards.count, 0);
+        expect(guards.mayPush, isTrue, reason: 'the pop has run');
+        app.notifications.tap(_payloadFor(_agendaOf(creek)));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(_logForm, findsNothing);
+        expect(appBarText('Agenda'), findsOneWidget);
+        expect(await app.entries.getForYear(home.id, 2026), hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'QA D05-1 (round 2): Log work changed, Back and "Discard"; a Home '
+      'reminder for Creek Place tapped before the frame that pops the form '
+      "goes on: Creek Place's Home shows and nothing is written",
+      (tester) async {
+        final (app, home, creek, _) = await _ranches();
+        final guards = await _discardedNotYetPopped(tester, app, home);
+        expect(guards.mayPush, isFalse, reason: 'the form closes itself');
+        app.notifications.tap(_payloadFor(_homeOf(creek)));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(_logForm, findsNothing);
+        expect(appBarText('Creek Place'), findsOneWidget);
+        expect(await app.entries.getForYear(home.id, 2026), isEmpty);
+        expect(guards.mayPush, isTrue, reason: 'no stale closing');
       },
     );
   });

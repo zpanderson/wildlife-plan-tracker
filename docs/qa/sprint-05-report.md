@@ -448,3 +448,357 @@ can't stage on purpose.
   criterion passes.
 
 **Open defects:** D05-1 (minor, S05-19).
+
+## Round 2: D05-1, S05-22, S05-23 and S05-24
+
+On 2026-12-05, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard 2146642`
+("Merge D05-1's fix and S05-24 into sprint-05"). S05-22 is `501ecc0`
+(merged as `5bc44b9`), S05-23 is `d8a8915` (merged as `17dabb8`), and
+D05-1's fix with S05-24 and observation 6 is `0611469` (merged as
+`2146642`). QA touched no file under `app/lib/`, `app/tool/` or
+`.github/`. QA's mutation probes ran on a `git archive` of `2146642`'s
+`app/` in the scratchpad. The CI evidence was read with `gh api` (REST).
+A developer was building S05-1 (schema v5) on this machine at the same
+time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-19 One owner for a form's save and leave (D05-1 retest) | 10 | 10 | 0 | 0 | Done |
+| S05-24 A refused property Save turns the address suggestions back on | 4 | 4 | 0 | 0 | Done |
+| S05-22 CI and the test shards | 7 | 7 (AC3's `main`, tag and button half, AC4's real push and `-j 4` left to observe) | 0 | 0 | Done |
+| S05-23 No test imports a test: the scan | 2 | 2 | 0 | 0 | Done |
+
+No defects. D05-1 is fixed. Observations 8 to 11 (low or trivial).
+
+### Results of analyze and test (round 2)
+
+Run from `app/` after `git reset --hard 2146642`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's two new and two changed test files and the two docs |
+| `flutter analyze` | No issues found! (before QA's files, and again with them in place) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time | All passed: **8,423 passed, 12 skipped, 0 failed**. Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 223 of 667 files, 2,915 passed, 3 skipped, 21:53:11 to 22:14:39 (21:28). Shard 2: 222 of 667 files, 2,595 passed, 7 skipped, 21:53:11 to 22:11:04 (17:53, beside shard 1). Shard 3: 222 of 667 files, 2,913 passed, 2 skipped, 22:29:59 to 22:47:22 (17:23, beside QA's own files). 56:44 of shard time. Shards 1 and 3 each include QA's 3 new tests in a changed file (`entry_form_screen_qa_test.dart` was loaded after QA changed it; `form_session_qa_test.dart`); without them the counts are CI's UTC shards at `2146642` exactly (2,912, 2,595, 2,910; 8,417 passed and 12 skipped of 8,429). The 12 skipped are the test host's (11 need `TZ=America/Chicago`, one `SEED_MAP_BACKUP`) |
+| QA's four new and changed files, alone | 19 passed (QA's 12 new tests and the files' 7 earlier ones), 22:30 to 22:31 |
+| A shard 3 started by mistake | At 22:11 QA started shard 3 with its two new files already in `test/`, so the split was of 669 files; its runner couldn't be stopped and ran to its end: 223 of 669 files, 2,917 passed, 2 skipped, 18:24, which is the committed shard 3 less `test_imports_test.dart` and plus `test_imports_qa_test.dart` and `test/tool/test_shards_test.dart`. It isn't counted above. For the committed shard 3, QA set its two new files aside until the shard had listed its files, then put them back |
+
+Logs: `qa-s05-round2-shard-1.log` to `-3.log`,
+`qa-s05-round2-shard-3-on-669-files.log`, `qa-s05-round2-qa-files.log`,
+`qa-s05-round2-analyze.log` and the CI job logs in `qa-s05-round2-ci/`,
+in the session's scratchpad.
+
+QA added 12 tests (all run, none skipped) in two new files and two
+changed ones, each formatted with `dart format` (the format check passes
+with them). No new or changed file imports a test file (T2; the
+allow-list stays at 383 entries).
+
+- `app/test/features/log/entry_form_screen_qa_test.dart` (3 widget tests,
+  group "QA S05-19 (round 2): D05-1 retested on the entry form"): Log
+  work saved after a wait, a Home reminder for Creek Place tapped before
+  the frame that pops the form: it goes on, Creek Place's Home shows, the
+  form's pop closes nothing else, the entry is saved once, and afterwards
+  `count` is 0 and `mayPush` true; the same after Back's "Discard"
+  (nothing written); and once the frame has popped the saved form, an
+  Agenda reminder is pushed and shows (the form no longer closes itself).
+- `app/test/core/widgets/form_session_qa_test.dart` (3 widget tests, group
+  "QA S05-19 (round 2): leaveAfterFrame (D05-1)"): the form closes itself
+  from `leaveAfterFrame` until `go` has run, a second call meanwhile
+  returns at once and `go` runs once, then pushes go on; a `go` that
+  throws still ends the closing (the error reaches the caller, and Back
+  then closes the form at once); the stack replaced before the frame:
+  `go` doesn't run, nothing throws, nothing is left closing and a pushed
+  reminder goes on.
+- `app/test/tool/test_shards_qa_test.dart` (3 unit tests, new; the
+  script's QA file, T1): `--run` run as a process from a small package of
+  its own, with a stand-in `flutter` first on the `PATH`: an empty shard
+  prints `Shard 3 of 3: 0 of 2 files.`, runs nothing and exits 0; a
+  shard's run passes the arguments after `--` before its files and exits
+  with flutter's code (3); `--run` outside a package is refused with 64.
+- `app/test/test_imports_qa_test.dart` (3 unit tests, new; the scan's QA
+  file, T1, beside the developer's `test_imports_test.dart`): the scan on
+  a tree on disk (a support file that re-exports a test file is an
+  importer; a `_test.dart` file in `test/support/` is a test file; a file
+  imported twice counts once; `.g.dart` files, `lib/` and other files are
+  left out); the scan script run alone prints the imports and, with
+  `--write`, writes a list that then passes, and a re-export taken away
+  makes its entry "no longer needed"; and the allow-list never holds more
+  than its first 383 entries, so a regenerated list that grew fails (the
+  number may be lowered, never raised).
+
+**Mutation probes** (on the scratch copy, each alone, then restored):
+
+| Probe | Caught by |
+| --- | --- |
+| `leaveAfterFrame` without the route check (`if (!_attached) return;`) | QA's three Home-reminder tests: the entry form's Save and Back cases (Creek Place's Home missing) and the generic form's |
+| `_routeGoing` cleared only when `go` returns (no `finally`) | QA's "a go that throws" test only; `form_session_test.dart` passes |
+| `tool/test_shards.dart` without `if (files.isEmpty) return;` | QA's empty-shard test only; `test_shards_test.dart` passes |
+
+### D05-1 (retest) and S05-19
+
+D05-1 is fixed, and S05-19's AC9 now passes. AC1 to AC8 and AC10 passed
+in round 1; the fix changes none of them, and their tests pass in the
+full run.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 9 | QA's two round 1 tests run unskipped and pass (`entry_form_screen_qa_test.dart`, the Save case and the Back case: a pushed Agenda reminder in the frame before the pop is dropped, the form closes, Home Ranch stays current); their two "(as built)" twins are deleted, with a dated note (T3). `form_session_test.dart`'s group "D05-1" (5) and `form_guards_test.dart`'s (1). QA's six round 2 tests (above). `save_busy_test.dart`'s "S05-19 AC9" group and S04-47's tests pass in the full run. | PASS |
+
+**The points asked about (D05-1).**
+
+- **Busy or closing until the call that removes the route.** Read in
+  `form_session.dart`: the registration's `closing` is `_routeGoing ||
+  (_backDiscards && !_closed)`. `leaveAfterFrame(go)` sets `_routeGoing`
+  before `leave()`, waits for `endOfFrame`, runs `go` only while the
+  guard is attached and its route is active (`ModalRoute.isActiveOf`),
+  and clears `_routeGoing` in a `finally`, so the closing ends after `go`
+  (or its skip) and never before. The entry form's `_closeSaved` (pop
+  case) and the session's `_leaving` (Back's "Discard", every form) use
+  it; the Save of a form opened with `go` stays busy through
+  `selectCurrentProperty` and calls `leave()` in the step that calls
+  `router.go`. The D05-1 tests show `mayPush` false from the write's end
+  to the pop, with nothing counted, nothing saving and no "Saving…".
+- **A Home reminder in that frame goes on, and `go` is skipped.**
+  `mayReplaceStack` asks nothing of a form that has left (`holds` is
+  false once closed), so the reminder replaces the stack; after the frame
+  the form's route is no longer active and `go` doesn't run. The
+  developer's generic test, and QA's on the real entry form for both the
+  Save and the Back case; with the route check taken away, all three
+  fail (probes above).
+- **`mayPush` reads `closing` for every registered form.** Read in
+  `form_guards.dart`: `!isSaving && !_open.values.any(closing)` (before:
+  only the counted forms). `FormGuard.closing`'s doc says so. The
+  registry test: a form whose `holds` is false but that closes itself
+  refuses a push and is neither counted, saving nor asked.
+- **The source check.** `form_session_test.dart`'s "no form waits for a
+  frame itself" passes: no `endOfFrame` in the five forms, and the
+  statement after each `_session.leave();` isn't an `await`. QA read the
+  five forms: every `leave()` is followed in the same step by its pop or
+  `go` (the chore and practice editors' "Delete" pop before awaiting the
+  delete; Add property awaits `selectCurrentProperty` before `leave()`).
+  The check is narrow (observation 8).
+- **Can a stale closing registration refuse pushes for good?** No.
+  `_routeGoing` is cleared in a `finally` once `go` has run, thrown or
+  been skipped (QA's throwing-`go` test; without the `finally` only that
+  test fails); `_backDiscards && !_closed` is false from `leave()` on;
+  and a disposed guard unregisters the session, so a form that is gone
+  can't answer at all (QA's replaced-stack tests end with `count` 0 and a
+  reminder pushed). The one wait is `endOfFrame`: while the app is in the
+  background no frame is drawn, so a form that left in the very frame the
+  app was hidden stays "closing" until the first frame after it returns.
+  That is bounded and harmless (a reminder tapped then is dropped rather
+  than popped in the form's place).
+- **Observation 6 (round 1) is closed.** Each of the five forms calls
+  `_session.dispose()` first in its `dispose` (the developer's source
+  check; QA read the five changes). Flutter unmounts the guard, a child,
+  before the form's state, so the guard has detached the session and
+  removed its listener by then. `FormSession.dispose` sets `_closed` and
+  drops its listeners; every later `_update` and `_inputsChanged` checks
+  `_closed` before notifying, so a write that lands after the form has
+  gone throws nothing (the developer's "Observation 6" widget test).
+- **Back on a Log work form opened on its own:** observation 9 (reading
+  only, older than the fix).
+
+### S05-24 A refused property Save turns the address suggestions back on
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `property_form_screen_test.dart` (new, the form's unit file): Edit property, Save refused (`refuseWrites`): the next physical-address edit asks after the pause and the list shows, John's card (box checked) follows and asks nothing, Jane's card asks and its list shows, nothing more after; a box checked after the refusal asks nothing and one unchecked asks on its next edit (S04-44); Add property likewise. `property_form_suggestions_round32_qa_test.dart`'s observation 137 test is changed, not deleted: it expects 2 requests, the second for the new street, has a dated note and lost "(as built)" (T3). Read: `save(onRefused: _resumeLookups)`; `_resumeLookups` returns once unmounted, reopens the physical address's suggester and gives it the lookup, then for each owner card reopens its suggester and gives it the lookup and `held` from its box, in that order (both setters do nothing while closed). | PASS |
+| 2 | `property_form_screen_test.dart`'s AC2 test: a lookup held through a successful Save, answered afterwards: asked once, no list, the property saved with no address point. Read: `FormSession.save` calls `onRefused` only in the refusal branch (`isWriteRefusal`), never after a write that returned; the form then leaves. | PASS |
+| 3 | `property_form_screen_test.dart`'s AC3 test: a lookup held when Save closes the suggesters, the write refused, then released: its query is asked once more and that answer shows; a return to the field, pauses and the same text typed again ask nothing (2 requests in all). Read in `address_suggestions.dart`: `close()` forgets `_lastAsked` only while a request runs; `_ask` clears `_asking` even when closed and, once reopened, asks only when the current query isn't the last one asked; a timer or an answer never asks the last query again (only a user action after "unavailable" does, S04-27 AC2), so it can't loop. An answer that comes while closed asks nothing until the user's next pause (`address_suggester_reopen_test.dart`'s D04-19 test). | PASS |
+| 4 | `git diff --name-status 55e9ded 2146642 -- app/test`: under `test/features/properties/` only the new `property_form_screen_test.dart` and the round 32 file changed; S04-3's, S04-27's and S04-44's suggestion tests (`address_suggestions*_test.dart`, `address_suggester*_test.dart`, `owner_at_property*_test.dart`, `address_form*_test.dart` and the `core/` lookup tests) are unchanged and pass in the full run. | PASS |
+
+Not covered by a widget test, as the handoff says: `held` given again
+after the reopen matters only if a box changes while the write runs; the
+round 32 unit test pins the setters being ignored while closed and
+taking effect after `reopen()`. A write that fails with an error that
+isn't a refusal still leaves the suggesters closed; that isn't AC1's case
+(only a refusal shows "The property couldn't be saved.").
+
+### S05-22 CI and the test shards
+
+The CI runs read:
+
+| Run | Commit | Event | Result | Start to end (UTC) |
+| --- | --- | --- | --- | --- |
+| 47506000132 | `8af46de` (sprint-04) | push | success | 09:46:55 to 10:48:27, **61:32**; one job, its "Test" 27:38, then "Test in Central time" 26:33 |
+| 47566851516 | `55e9ded` | push (the last unsharded run) | success | 20:41:11 to 21:35:41; UTC 8,370 passed and 14 skipped, Central 8,379 passed and 5 skipped |
+| 47568628582 | `5bc44b9` (S05-22) | push | success | 21:00:10 to 21:14:01, **13:51** |
+| 47572890801 | `17dabb8` (S05-23) | push | **canceled** (the API's `cancelled`) | 21:44:32 to 21:51:16 |
+| 47573490012 | `2146642` (D05-1, S05-24) | push | success | 21:50:58 to 22:05:04, **14:06** |
+
+Run 47568628582: "Analyze and build debug APK" 21:00:13 to 21:08:11
+(7:58; analyze 0:28, the debug APK 5:46) and the six "Test in …, shard k
+of 3" jobs from 21:00:13 or 21:00:14, side by side; their "Test" steps
+took 8:09 (Central 1), 8:33 (Central 3), 8:44 (UTC 1), 8:51 (UTC 2),
+10:20 (Central 2) and 12:46 (UTC 3); then "Slowest test files" 21:13:34
+to 21:14:01; "Build release-signed APK" and "Publish GitHub Release"
+skipped. Run 47573490012: the build job 7:15, the shard jobs 8:16 to
+13:04.
+
+| Run | Zone | Shard 1 | Shard 2 | Shard 3 | Total |
+| --- | --- | --- | --- | --- | --- |
+| `5bc44b9` | UTC | 222 of 665 files: 2,654 passed, 5 skipped | 222: 2,631, 7 | 221: 3,108, 2 | 8,393 passed, 14 skipped (8,407) |
+| `5bc44b9` | Central | 222: 2,657, 2 | 222: 2,635, 3 | 221: 3,110, 0 | 8,402 passed, 5 skipped (8,407) |
+| `2146642` | UTC | 223 of 667 files: 2,912, 3 | 222: 2,595, 7 | 222: 2,910, 2 | 8,417 passed, 12 skipped (8,429) |
+| `2146642` | Central | 223: 2,915, 0 | 222: 2,599, 3 | 222: 2,912, 0 | 8,426 passed, 3 skipped (8,429) |
+
+Each zone's three shards add up to the file count, and both zones run the
+same tests: 8,407 at `5bc44b9`, which is `55e9ded`'s unsharded 8,384 plus
+S05-22's 23 new tests, and 8,429 at `2146642`. No log of the 12 finished
+shard jobs, the 6 canceled ones or the build jobs has a sqlite3 download
+failure ("jwt" appears nowhere; the debug build's retry line appears only
+as the script's own text).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `test_shards_test.dart` (12): the real list and lists of 0 to 20 files split for N from 1 to 8, every file in exactly one shard, sorted, sizes within one, file i in shard i mod N; the list on a temporary package; the command line and its refusals; the script run as a process. QA's `test_shards_qa_test.dart` (3): `--run` as a process, an empty shard running nothing (with the guard taken away, only this test fails), the arguments and exit code passed through. QA's local run used the same three commands (above), and CI's "Test" step runs the same script. | PASS |
+| 2 | `ci_workflow_test.dart` (10) and `release_signing_qa_test.dart`'s three changed tests (dated notes). The two runs above: eight jobs (build, six shards, slowest files) and the two skipped release jobs; the shards start with the build job; each "Test" step's first line is `Shard k of 3: n of N files.`; both zones in full. **The Release button and a pushed tag** (read; no release has run since): S05-22's change to `ci.yml` moves the two test steps into the `test` matrix and adds the build job's new name, the two new jobs, `concurrency`, `paths-ignore` (push only) and `release-build`'s `needs: [build, test]`. The version check is still the build job's first step after checkout, with the same `if:`; `release-build`'s and `release`'s `if:`, steps, pins and secrets are unchanged, and `release` still needs `[build, release-build]`. The first real check is v0.5.0's release run. The spelling scans pass on the new workflow unchanged. | PASS |
+| 3 | `ci_workflow_test.dart`'s AC3 test pins the group's expression. **Two pushes:** `17dabb8` at 21:44:32 and `2146642` at 21:50:58. Run 47572890801 shows `cancelled`: its six shards and the build job were canceled at 21:51:13 to 21:51:16, and "Slowest test files", "Build release-signed APK" and "Publish GitHub Release" before they started; 47573490012 ran to its end. Read: a push to a branch other than `main` gets `ci-refs/heads/<branch>`; a push to `main`, a tag (`refs/tags/…`), the button (`workflow_dispatch`) and a pull request get `ci-run-<run id>`, a group of their own, so `cancel-in-progress` can't touch them. No push to `main` and no tag has run since: to observe at the v0.5.0 merge and release. | PASS (`main`, tag and button to observe) |
+| 4 | `ci_workflow_test.dart`'s two AC4 tests: the three patterns, under `push` only, against planning paths and paths that must run, and every `'../…'` path in `test/`, `tool/` and the workflow resolved outside `app/`, none filtered. QA searched `test/` and `tool/` for other ways out of `app/` (`'..'` joins, climbs from `Platform.resolvedExecutable`): the only ones climb to the Flutter SDK, not the repository. The interpolated `'../docs/design/data/texas-counties-census-…'` is read as its prefix under `docs/design/data/`, which isn't filtered. GitHub applies no path filter to a tag. No docs-only push has happened yet (`2146642` is the tip of `sprint-05`): to observe. | PASS (a real docs-only push to observe) |
+| 5 | Both runs' "Slowest test files" logs: "### The 20 slowest test files (utc)" and "(central)", each a table of 20 rows (seconds, tests, file; `system_bar_guard_test.dart` first, at 66.7 s and 43.8 s, in run 47568628582); the step pipes it through `tee -a "$GITHUB_STEP_SUMMARY"` (the summary page itself can't be read over REST: the check run's output is empty). Both runs' artifacts: `test-report-utc-1..3` and `test-report-central-1..3` (200 to 223 KB each, kept to 2027-03-05) and `app-debug-apk`. | PASS |
+| 6 | Before: 61:32 (run 47506000132 on `8af46de`). After: 13:51 and 14:06 (the two sharded runs; the slowest "Test" step 12:46). Recorded here, since the handoff was written before the first run. `-j 4` wasn't tried: to observe (checklist item 5). | PASS (`-j 4` to observe) |
+| 7 | `formatting_test.dart`: the main check names the three `tool/` scripts, and the new probe (a badly formatted `tool/` script fails and is named, then passes). It passes in the full run with QA's files in place. | PASS |
+
+**The points asked about (S05-22).**
+
+- **The shard script.** Every file in exactly one shard (AC1's tests and
+  both runs' counts). An empty shard with `--run` prints its line and
+  runs nothing (QA's process test). Only `test/**/*_test.dart` files are
+  listed, so helpers don't run on their own, as before.
+- **The path filter.** `docs/design/*.md` is ignored; `docs/design/data/`,
+  `docs/design/map-symbol-library.json` and the root's `tool/ecoregions/`
+  are not (the tests' paths, and the scan of every `'../…'` path).
+- **The concurrency groups.** As read above: `main`, tags, the button and
+  pull requests each get the run's id.
+- **`release-build` needs `[build, test]`**: the release APK is built
+  only after the build job and all six shards pass.
+- **`if: success() || failure()`** on "Slowest test files": it ran after
+  the shards in both finished runs and was canceled with run
+  47572890801.
+- **The format check** covers `app/tool/` (AC7).
+- **sqlite3's "618 jwt:expired"** (checklist item 9): not seen in 12
+  finished shard jobs, 6 canceled ones and 3 build jobs. No retry is
+  needed yet; keep watching, as the checklist says.
+- **Branch protection** (checklist item 10): `main` has none (not
+  protected, no required checks, no rulesets), so no required check's
+  name needs changing.
+- **A release with a bad version:** observation 10.
+
+### S05-23 No test imports a test: the scan
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `test_imports_test.dart`'s AC1 tests: an import not on the list fails naming both files, and passes on the list; a climbing relative path, `./`, `package:wildlife_plan_tracker/../test/`, a configured import, an export, a part and a second prefixed import are each found (the last once); support files, app code, `dart:` and packages aren't; a `_test.dart` in `test/support/` is; a support file importing a test file is held to the list; every import in today's tree is on it. QA's on-disk test (above). Read: `testImportsIn` takes every `UriBasedDirective` and every configuration of a `NamespaceDirective` from the analyzer's parse, resolves relative and own-package URIs under `app/`, and `isTestFile` is the `_test.dart` ending alone. | PASS |
+| 2 | `test_imports_test.dart`'s AC2 tests: an entry no longer needed fails, naming it; a list out of order or with an entry twice fails; the format round-trips; the file is exactly today's imports. QA ran the scan alone on a copy of `test/` at `2146642`: **383** imports, from 185 files (184 test files and `test/support/system_bar_checks.dart`) to 88 test files; `--write` on the copy wrote a file identical to the committed one; `dart run test/support/test_import_scan.dart` from `app/` printed "383 imports between test files.". The list is unchanged from `17dabb8` to `2146642`, so D05-1 and S05-24 changed no count: their new and changed tests import only `test/support/` (and the round 32 file's import, already allowed). QA's on-disk `--write` test and its cap at 383 (above). | PASS |
+
+### Round 1's other observations
+
+Observations 1 to 5 and 7 are unchanged by this round's code: the late
+answer scan, the acreage offer and the map's tokens weren't touched (the
+feature form only gained its `dispose` line), and observation 4's two
+"(as built)" tests still pass (Save's own question on an unchanged form;
+`holds` didn't change). Observation 6 is closed (above), and v0.4.0's
+observations 137 and 139 are closed by S05-24.
+
+### T1 to T3 for the new and changed test files
+
+- **T1.** New: `test/tool/test_shards_test.dart` (the script),
+  `test/ci_workflow_test.dart` (the workflow), `test/test_imports_test.dart`
+  (the test tree's imports), `test/features/properties/property_form_screen_test.dart`
+  (the form), and QA's `test/tool/test_shards_qa_test.dart` and
+  `test/test_imports_qa_test.dart`: each named for its unit, none for a
+  round. Changed: `form_session_test.dart`, `form_guards_test.dart`,
+  `formatting_test.dart` and `release_signing_qa_test.dart` (dated
+  notes), and QA's `form_session_qa_test.dart` and
+  `entry_form_screen_qa_test.dart` (the round in the group and test names
+  and the header). The round 32 file keeps its name: AC1 asked for its
+  test to change in place, and S05-24 didn't rewrite its unit, so merge on
+  touch doesn't move it yet.
+- **T2.** No new or changed file adds an import of a test file (S05-23's
+  scan passes with QA's files in place: 383 entries). The round 32 file's
+  import of `property_form_discard_test.dart` is on the list.
+- **T3.** QA's two D05-1 "(as built)" twins are deleted, and the round 32
+  observation 137 test lost "(as built)" when it changed to expect the
+  fix.
+
+**The "(as built)" tests that remain** (37 in 20 files): round 1's table
+less its rows for `entry_form_screen_qa_test.dart` (2, deleted with
+D05-1's fix) and `property_form_suggestions_round32_qa_test.dart` (1,
+fixed by S05-24). Every other row stands, for the reason given there.
+(Round 1's text said 42; its table listed 40. QA counted the test names
+again this round: 37, besides `owner_at_property_s04_49_test.dart`'s "the
+hint shows as built", which isn't an "(as built)" test.)
+
+### Defects (round 2)
+
+None.
+
+### Observations (round 2; not defects)
+
+8. **The source check "no form waits after `leave()`" is narrow** (D05-1;
+   low). It finds `endOfFrame` in the five forms and an `await` as the
+   statement right after `_session.leave();`. It doesn't see a wait after
+   another statement (`_session.leave(); x(); await y; pop();`), a
+   post-frame callback, or the entry form's `leaving?.call()` in
+   `_close`. As built, every `leave()` is followed in the same step by its
+   pop or `go` (QA's reading), and the widget tests (the developer's five
+   and QA's six) are the net.
+9. **Back's "Discard" on a Log work form opened on its own** (D05-1;
+   trivial; reading only, older than the fix). Such a form (opened with
+   `go`, from a notification or a cold start) closes through `_close`,
+   which awaits `selectCurrentProperty` before `router.go(home)`.
+   `leaveAfterFrame` checks the route before calling it, not after that
+   wait, so a Home reminder tapped during the property's write goes on
+   and is then replaced by the form's `go(home)`: Home shows either way,
+   for whichever property was selected last. The window is one settings
+   write, and no test stages it. If it matters, `_close` could check
+   `mounted` and the route again after the wait.
+10. **A release with a bad version shows as failed only when the shards
+    end** (S05-22; trivial). The build job still stops in under a minute
+    and nothing is built or published, as `docs/releasing.md` says, but
+    the run goes on until the six shards finish (about 13 minutes)
+    before it shows as failed. The doc's "about 25 minutes" is for the
+    main session to update after v0.5.0's release (the handoff says so).
+    Also, "Print the 20 slowest test files" pipes into `tee` with no
+    `pipefail`, so an error from the script wouldn't fail that step (it
+    only informs).
+11. **Still to observe on GitHub** (S05-22 AC3, AC4, AC6): a push to
+    `main` while another `main` run goes on (both finish), a tag's and
+    the button's runs (never canceled; release-build after all six
+    shards), a docs-only push (no run) and one under `docs/design/data/`
+    (a run), and `-j 4`. The v0.5.0 merge and release are the next
+    chance.
+
+### The owner's phone steps (round 2)
+
+None: D05-1's window is one frame, S05-24 is covered by widget tests
+through the whole form with the fake lookup, and S05-22 and S05-23 are CI
+and test plumbing.
+
+### Review of the code against CLAUDE.md and the decisions (round 2)
+
+| Rule | Finding |
+| --- | --- |
+| D42 | The session still owns the form's life; `leaveAfterFrame` adds no phase, only how long its registration says "closing". |
+| D10, layers | `form_session.dart` imports only `core/` (unchanged); `layers_test.dart` passes. |
+| NFR-15 | No validation added or removed; a refused property Save is still said, and its suggestions are advice that never block. |
+| D6, O15 | No schema, stored name, key, route or text change. |
+| Offline, secrets, packages | Nothing new needs the network (the suggestions use the phone's lookup, as before); no secret; no package. The workflow adds `actions/download-artifact@v4` (official), and its new jobs read no secret and may only read. |
+| American spelling (O34) | New names, comments, tests and workflow text are in American English; the spelling guards pass. |
+| Dead code | None: `AddressSuggester.reopen()` is now used; the D05-1 twins are gone. |
+| Generated code | `build_runner` leaves the tree clean. |
+| Obvious bugs | None found. |
+| Skipped tests | The test host's 12 (11 need `TZ=America/Chicago`, one `SEED_MAP_BACKUP`); none hides a defect. |
+
+### Sprint 5 (v0.5.0) status after round 2
+
+- S05-18: **Done** (round 1).
+- S05-19: **Done** (D05-1 fixed).
+- S05-22: **Done**, with observation 11's checks left to observe on
+  GitHub.
+- S05-23: **Done**.
+- S05-24: **Done**.
+
+**Open defects:** none.
