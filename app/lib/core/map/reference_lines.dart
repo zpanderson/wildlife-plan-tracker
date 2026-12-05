@@ -311,6 +311,16 @@ const texasLineId = 'texas';
 const stateEdgeColor = 0xFFFFFFFF;
 const stateEdgeWidth = 1.5;
 
+/// The reference line of the county lines (S04-45 AC3): the lines with
+/// two counties.
+const countiesLineId = 'counties';
+
+/// The county lines (S04-45 AC3; overview design 10.6): light gray, solid
+/// and opaque, 1 dp, so the state's edge, wider and white, reads over
+/// them. Named, for the phone check to tune.
+const countyLineColor = 0xFFBDBDBD;
+const countyLineWidth = 1.0;
+
 /// The overview's reference lines, made once from the file, when it is
 /// read (S04-17 AC7; finding C9): every scene gets these same objects, so
 /// the surface keeps its line layer while they are the same and the map
@@ -325,19 +335,47 @@ final class OverviewReferenceLines {
       );
 
   /// The file's plain values: the county lines and the counties' names,
-  /// labels and radii are kept for S04-45.
+  /// label points and radii, which the names' rule reads (S04-45).
   final ReferenceLinesData data;
 
   /// The outline of Texas: the lines with one county, as one reference
   /// line (D32).
   final SceneReferenceLine texas;
 
-  late final List<SceneReferenceLine> _shown = List.unmodifiable([texas]);
+  /// The county lines: the lines with two counties, as one reference line
+  /// (S04-45 AC3), made once, when the option first shows them.
+  late final SceneReferenceLine counties = SceneReferenceLine(
+    id: countiesLineId,
+    rings: [for (final line in data.countyLines) line.points],
+    color: countyLineColor,
+    width: countyLineWidth,
+  );
+
+  late final List<SceneReferenceLine> _outline = List.unmodifiable([texas]);
+
+  /// The county lines first, so the state's edge is drawn over their ends
+  /// (S04-45 AC3).
+  late final List<SceneReferenceLine> _withCounties = List.unmodifiable([
+    counties,
+    texas,
+  ]);
 
   /// The reference lines at the overview's grouping zoom [groupingZoom]
-  /// (`overviewGroupingZoom`; S04-17 AC5, overview design 10.6): [texas]
-  /// while it is at most the file's `maxZoom`, and none deeper or before
-  /// the camera has a zoom. The same list each time.
-  List<SceneReferenceLine> at(double? groupingZoom) =>
-      groupingZoom != null && groupingZoom <= data.maxZoom ? _shown : const [];
+  /// (`overviewGroupingZoom`; S04-17 AC5, S04-45 AC3; overview design
+  /// 10.6) while it is at most the file's `maxZoom` ([shownAt]): [texas],
+  /// or with [countyLines] (the option is on) [counties] then [texas].
+  /// None deeper or before the camera has a zoom. The same list for the
+  /// same answer each time.
+  List<SceneReferenceLine> at(
+    double? groupingZoom, {
+    bool countyLines = false,
+  }) {
+    if (!shownAt(groupingZoom)) return const [];
+    return countyLines ? _withCounties : _outline;
+  }
+
+  /// Whether the lines, and the counties' names, show at [groupingZoom]:
+  /// at most the file's `maxZoom`, and never before the camera has a zoom.
+  bool shownAt(double? groupingZoom) =>
+      groupingZoom != null && groupingZoom <= data.maxZoom;
 }

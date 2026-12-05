@@ -268,6 +268,32 @@ final class SceneReferenceLine {
   String toString() => 'SceneReferenceLine($id, ${rings.length} rings)';
 }
 
+/// A name drawn with the reference lines (S04-45 AC8; D33): a county's
+/// name, centered on [point], which the names' rule chose
+/// (`placeCountyNames`). Renderers draw it there as it is: they never
+/// place, move or drop a name. It takes no taps and isn't read by a screen
+/// reader.
+final class SceneReferenceLabel {
+  const SceneReferenceLabel({required this.text, required this.point});
+
+  final String text;
+
+  /// Where the text's center is drawn.
+  final GeoPoint point;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SceneReferenceLabel &&
+      other.text == text &&
+      other.point == point;
+
+  @override
+  int get hashCode => Object.hash(text, point);
+
+  @override
+  String toString() => 'SceneReferenceLabel($text, $point)';
+}
+
 /// A reference line's color unless it has its own: opaque white (S04-17
 /// AC4, D32; it replaces S04-13 AC5's white at 60%).
 const referenceLineColor = 0xFFFFFFFF;
@@ -333,12 +359,13 @@ const sketchStrokeColor = 0xFFFFFFFF;
 /// A new area's fill while it is drawn.
 const sketchFillColor = 0x33FFFFFF;
 
-/// Everything a map draws, bottom to top: [reference], [boundary],
-/// [areas], [lines], [properties], [points], [sketch], [handles], and then
-/// [myLocation].
+/// Everything a map draws, bottom to top: [reference], [referenceLabels],
+/// [boundary], [areas], [lines], [properties], [points], [sketch],
+/// [handles], and then [myLocation].
 final class MapScene {
   MapScene({
     List<SceneReferenceLine> reference = const [],
+    List<SceneReferenceLabel> referenceLabels = const [],
     List<SceneArea> boundary = const [],
     List<SceneArea> areas = const [],
     List<SceneLine> lines = const [],
@@ -348,6 +375,7 @@ final class MapScene {
     this.sketch,
     this.myLocation,
   }) : reference = List.unmodifiable(reference),
+       referenceLabels = List.unmodifiable(referenceLabels),
        boundary = List.unmodifiable(boundary),
        areas = List.unmodifiable(areas),
        lines = List.unmodifiable(lines),
@@ -359,6 +387,7 @@ final class MapScene {
   /// tell by identity which layers are unchanged.
   MapScene._shared({
     required this.reference,
+    required this.referenceLabels,
     required this.boundary,
     required this.areas,
     required this.lines,
@@ -373,10 +402,17 @@ final class MapScene {
   static final empty = MapScene();
 
   /// Reference lines (the outline of Texas on the overview, S04-12 AC5,
-  /// S04-17 AC5): above the imagery and under everything else, taking no
+  /// S04-17 AC5, and the county lines with the option on, S04-45 AC3):
+  /// above the imagery and under everything else, taking no
   /// taps. Empty on a property's own map. A surface keeps its line layer
   /// while these are the same objects in the same order (S04-17 AC7).
   final List<SceneReferenceLine> reference;
+
+  /// Names drawn with [reference] (the counties' names on the overview,
+  /// S04-45 AC8): above the reference lines and under everything else,
+  /// taking no taps and left out of the screen reader's tree. Empty by
+  /// default, and on a property's own map.
+  final List<SceneReferenceLabel> referenceLabels;
 
   /// The boundary, a white dashed outline with no fill, under everything
   /// but [reference].
@@ -409,6 +445,7 @@ final class MapScene {
   /// the same lists.
   MapScene withMyLocation(GeoPoint? location) => MapScene._shared(
     reference: reference,
+    referenceLabels: referenceLabels,
     boundary: boundary,
     areas: areas,
     lines: lines,
@@ -424,6 +461,7 @@ final class MapScene {
   /// the finger.
   MapScene withMovingPoint(ScenePoint point) => MapScene(
     reference: reference,
+    referenceLabels: referenceLabels,
     boundary: boundary,
     areas: areas,
     lines: lines,
@@ -452,6 +490,7 @@ final class MapScene {
           ]);
     return MapScene._shared(
       reference: reference,
+      referenceLabels: referenceLabels,
       boundary: withoutBoundary ? const [] : boundary,
       areas: drop(areas, (a) => a.featureId),
       lines: drop(lines, (l) => l.featureId),
@@ -469,6 +508,7 @@ final class MapScene {
   MapScene withSketch(SceneSketch? sketch, List<SceneHandle> handles) =>
       MapScene._shared(
         reference: reference,
+        referenceLabels: referenceLabels,
         boundary: boundary,
         areas: areas,
         lines: lines,
@@ -613,7 +653,8 @@ MapScene buildMapScene(
 ///   several;
 /// - `selected` on the marker whose members include [selection], drawn
 ///   last;
-/// - [reference] as the reference lines;
+/// - [reference] as the reference lines, and [referenceLabels] as their
+///   names (S04-45);
 /// - no boundary, feature, point, sketch, handle or position.
 ///
 /// Renderers draw it as it is: they never group and never make a label.
@@ -621,6 +662,7 @@ MapScene buildOverviewScene(
   List<OverviewMarker> markers, {
   String? selection,
   List<SceneReferenceLine> reference = const [],
+  List<SceneReferenceLabel> referenceLabels = const [],
 }) {
   final properties = <SceneProperty>[];
   SceneProperty? selected;
@@ -645,7 +687,11 @@ MapScene buildOverviewScene(
       properties.add(scene);
     }
   }
-  return MapScene(reference: reference, properties: [...properties, ?selected]);
+  return MapScene(
+    reference: reference,
+    referenceLabels: referenceLabels,
+    properties: [...properties, ?selected],
+  );
 }
 
 /// How large [area] looks, for ordering only: the outer rings' shoelace

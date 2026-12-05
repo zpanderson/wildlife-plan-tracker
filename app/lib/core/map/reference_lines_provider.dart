@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/map/county_names.dart';
 import 'reference_lines.dart';
 
 /// Asset path of the reference lines (`assets/map/` is declared in
@@ -35,4 +36,10 @@ final overviewReferenceLinesProvider = FutureProvider<OverviewReferenceLines>(
   (ref) async =>
       OverviewReferenceLines(await ref.watch(referenceLinesProvider.future)),
   retry: (_, _) => null,
+);
+
+/// The counties' names rule the overview calls (S04-45 AC4; D33):
+/// `placeCountyNames`. A seam, so a test can count the calls (AC9).
+final countyNamesRuleProvider = Provider<CountyNamesRule>(
+  (ref) => placeCountyNames,
 );

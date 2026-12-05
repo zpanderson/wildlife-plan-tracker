@@ -77,7 +77,14 @@ class FakeMapSurface {
   /// a real surface starts (S04-46 AC3).
   final pendingAtBuild = <CameraMove?>[];
 
+  /// The names (`MapScene.referenceLabels`) each surface was given when it
+  /// was built, in order (S04-45 AC8).
+  final labelsAtBuild = <List<SceneReferenceLabel>>[];
+
   MapScene get scene => last!.scene;
+
+  /// The names the last surface was given (S04-45 AC8).
+  List<SceneReferenceLabel> get referenceLabels => scene.referenceLabels;
   MapSurface get surface => last!;
 
   Override get override => mapSurfaceBuilderProvider.overrideWithValue(_build);
@@ -86,6 +93,7 @@ class FakeMapSurface {
     last = surface;
     built.add(surface);
     pendingAtBuild.add(surface.controller.pending);
+    labelsAtBuild.add(surface.scene.referenceLabels);
     return _FakeSurfaceWidget(fake: this, surface: surface);
   }
 

@@ -16,6 +16,7 @@ import 'entry_service.dart';
 import 'feature_service.dart';
 import 'file_sweep.dart';
 import 'map_filter_store.dart';
+import 'map_layers_store.dart';
 import 'plan_import_service.dart';
 import 'property_service.dart';
 import 'repositories/appraisal_account_repository.dart';
@@ -282,6 +283,11 @@ final featureServiceProvider = Provider<FeatureService>(
 /// The map's filters, per property, on this phone (S03-7 AC7).
 final mapFilterStoreProvider = Provider<MapFilterStore>(
   (ref) => MapFilterStore(ref.watch(localSettingsRepositoryProvider)),
+);
+
+/// The overview's map layers on this phone (S04-45 AC2).
+final mapLayersStoreProvider = Provider<MapLayersStore>(
+  (ref) => MapLayersStore(ref.watch(localSettingsRepositoryProvider)),
 );
 
 /// The system picker for plan documents. Widget tests override it.
