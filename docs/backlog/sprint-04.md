@@ -3598,7 +3598,31 @@ Updated by the analyst on 2026-12-04 from the owner's answers of that day
   change. Changes to the map by year (the owner: features moved from one
   year to another): the architect is designing it in
   `docs/design/map-history.md`, likely for v0.5.0. The analyst writes
-  their stories once the designs are in.
+  their stories once the designs are in. *(2026-12-05: the county lines
+  are S04-17, changed, and S04-45; the map by year is v0.5.0's, O49 and
+  O50.)*
+
+Updated by the analyst on 2026-12-05 from the owner's answers of that day
+(O43 to O52), the architect's revision of `docs/design/map-overview.md`
+section 10 for the Census Bureau's county file ("overview design 10.5"
+and so on), and QA rounds 23 and 24:
+
+- **County lines and names** (D32 to D34 accepted, O43; the "All
+  properties" map only, O44; the Census Bureau's file, O45; `maxZoom` 10,
+  O51; D39 accepted, O52): S04-17 is changed to ship the Census file's
+  outline of Texas and the data the option reads, with About's credit,
+  and S04-45 adds the option. S04-12 and S04-13, `Done`, each have a
+  dated note. Q188 and Q189 are answered, and so are the design's
+  questions 3 and 4 (O51, O52).
+- Q187 (O46) and Q190 (O47) are answered as built; nothing changes.
+- **Q191 (O48): yes.** S04-48 counts a practice chore toward the last
+  notification only while its practice is in the plan from today on.
+- **Observations 88 to 95** (rounds 23 and 24) are triaged under
+  "Observations triaged during v0.4.0": 89 and 91 became S04-49, 94 a
+  sentence in "Texts and labels", and 95 a sentence in S04-35 AC13.
+  D04-13 (round 24) is fixed in S04-34's batch, with no story.
+- The map by year (O49, O50) is for v0.5.0; its stories come with
+  Sprint 5.
 
 ### Goal
 
@@ -3606,7 +3630,9 @@ The Map tab's property picker offers "All properties", a map of every
 property at its map point. Each marker has its name, markers that would
 overlap become one with a count, and each property opens its own map. The
 properties not yet on the map are listed with "Place on map". It works with
-no signal, over an outline of Texas. Alongside it, the app stops dropping
+no signal, over an outline of Texas, with county lines and names as an
+option the user turns on (added on 2026-12-05; O37, O45). Alongside it,
+the app stops dropping
 work silently: a form asks before it discards changes, and so does a tapped
 reminder over a changed form. Reminders warn before they run out, and saving
 imagery stops when it can't go on. The small fixes carried over from
@@ -3667,8 +3693,10 @@ Each carried-over item and each item v0.3.1 deferred, with where it goes.
 | The owner's report: options at the bottom of forms cut off by Android's 3-button navigation bar | S04-43 (added on 2026-12-04) |
 | The owner's request: a box on an owner card for "the mailing address is the property's" | S04-44 (added on 2026-12-04) |
 | The owner's question: address suggestions sooner, while typing | **No story:** as designed (Q186) |
-| O37: county lines and names on the overview, as an option | **Being designed** by the architect (a new section of `docs/design/map-overview.md`); its stories come after, and S04-17 will likely change |
-| The owner's question: changes to the map by year | **Being designed** by the architect (`docs/design/map-history.md`), likely for v0.5.0 |
+| O37: county lines and names on the overview, as an option (O43 to O45, O51, O52; overview design 10) | S04-17 (changed on 2026-12-05: the Census Bureau's outline, the lines' data and About's credit) and S04-45 (the option, added on 2026-12-05) |
+| The owner's question: changes to the map by year | **Not this sprint:** v0.5.0, before Drive sync (O49, O50; `docs/design/map-history.md`, D35 to D38), with Sprint 5's stories |
+| O48: a practice chore counts toward the last notification only while its practice is in the plan from today on (Q191; v0.4.0 observation 68) | S04-48 (added on 2026-12-05) |
+| v0.4.0 observations 89 and 91: the owner box's hint in the disabled color, and its guard row's `shows` | S04-49 (added on 2026-12-05) |
 
 ### Build order
 
@@ -3706,15 +3734,22 @@ after the other in one column.
 | 4 | S04-15 The overview map | S04-22 "Discard changes?" on the other forms | The overview and the overlays moved out of `map_screen.dart` against the property form, owner cards, feature form, chore editor and practice editor. |
 | 5 | S04-16 Properties that aren't on the map | S04-25 The entry form while Save waits | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details), `overview_map.dart`, `overview_sheet.dart` and the selector (`core/app/current_property.dart`, S04-16 AC9) against `entry_form_screen.dart` and the guard's registration (`core/widgets/discard_guard.dart`, S04-25 AC6) (S04-19 is merged). |
 | 6 | S04-18 The marker's sheet on its own map (optional), then S04-33 Editing a shape | S04-40 An owner card keeps a State typed on its own; then S04-44 An owner's mailing address can be the property's (one batch) | `map_screen.dart`, `features/map/drawing/` and the feature form's Size against `core/domain/property_details_input.dart`, `owner_cards.dart`, `property_form_screen.dart` and `property_texts.dart`. S04-22 (owner cards' guard) and S04-16 (`property_texts.dart`'s move) are merged. S04-33 needs S04-22 and S04-28. |
-| 7 | S04-34 Failed writes show a message; then S04-47 A reminder tapped while a form saves, and "Discard" with photos being prepared | S04-46 The overview's fit keeps markers below its status cards; then S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details, and (AC9 and AC10, added on 2026-12-04 from v0.4.0 observations 78 and 76) the property form, the feature form and the chore editor: S04-33 (the feature form) and S04-40 and S04-44 (the property form) are merged by then, and so is S04-25, whose guard rule (AC6) AC10 uses. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. S04-46 (added on 2026-12-05 from v0.4.0 observation 79) touches `overview_map.dart`, `map_overlays.dart`, `FitToBounds` in `core/map/map_surface.dart`, the real and fake surfaces' fit and `core/domain/map/overview.dart`, none of which S04-34 changes. It comes before S04-17, which changes `overview_map.dart` too, and it doesn't wait for the county design. S04-47 (added on 2026-12-05 from v0.4.0 observations 84 and 86) runs after S04-34 in the same column: both change the entry form, and its AC2 needs the `busy` that S04-34 AC10 gives the four other forms. It touches `core/app/notifications.dart`, `core/app/form_guards.dart`, `core/widgets/discard_guard.dart`, `core/widgets/photo_list.dart` and the entry form, none of which S04-46 or S04-17 changes. |
+| 7 | S04-34 Failed writes show a message (being built, with D04-13's fix); then S04-47 A reminder tapped while a form saves, and "Discard" with photos being prepared; then S04-48 A practice chore counts toward the last notification only while its practice applies, and S04-49 The owner box's hint is easy to read (one batch) | S04-46 The overview's fit keeps markers below its status cards; then S04-17 The outline of Texas and the county lines' data; then S04-45 County lines and names | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details, and (AC9 and AC10, added on 2026-12-04 from v0.4.0 observations 78 and 76) the property form, the feature form and the chore editor: S04-33 (the feature form) and S04-40 and S04-44 (the property form) are merged by then, and so is S04-25, whose guard rule (AC6) AC10 uses. S04-17 (changed on 2026-12-05) touches `overview_map.dart`, `core/map/map_scene.dart`, the real surface, a new asset with its script in `app/tool/` and its parser in `core/map/`, About's data sources and two tests that pin reference lines, none of which S04-34 changes; it no longer touches `pubspec.yaml`. S04-46 (added on 2026-12-05 from v0.4.0 observation 79) touches `overview_map.dart`, `map_overlays.dart`, `FitToBounds` in `core/map/map_surface.dart`, the real and fake surfaces' fit and `core/domain/map/overview.dart`, none of which S04-34 changes. It comes before S04-17, which changes `overview_map.dart` too, and it doesn't wait for the county design. S04-47 (added on 2026-12-05 from v0.4.0 observations 84 and 86) runs after S04-34 in the same column: both change the entry form, and its AC2 needs the `busy` that S04-34 AC10 gives the four other forms. It touches `core/app/notifications.dart`, `core/app/form_guards.dart`, `core/widgets/discard_guard.dart`, `core/widgets/photo_list.dart` and the entry form, none of which S04-46, S04-17 or S04-45 changes. Added on 2026-12-05: S04-45 (O37, O43, O44) follows S04-17 in the same column, since both change `overview_map.dart`, `map_scene.dart` and the real surface; it also touches the fake surface, `map_buttons.dart`, `local_settings_repository.dart`, a new `core/domain/map/county_names.dart` and a new sheet in `features/map/`, none of which Developer 1's stories change. S04-48 (O48) changes `core/domain/reminders/schedule_ends.dart`, `core/domain/dashboard.dart` and their tests, which no other `Todo` story touches. S04-49 (observations 89 and 91) changes `features/properties/owner_cards.dart` and one row of S04-43's guard list, after S04-34, whose AC9 and AC10 change the property form. Neither touches what S04-47 changes, so the two are one small batch after it. S04-45's new guard row and S04-49's changed one are in the same test file; as the note on S04-43's guard says, that is part of each story, not a reason to reorder. |
 | 8 | S04-35 Housekeeping, alone, last | — | It renames and moves code many stories touch (the location provider, dead code, `pubspec.yaml`), so it runs once they are merged. |
 
-- **S04-17** needs S04-12, S04-13 and S04-16, and now the architect's
-  county lines design (O37, a new section of
-  `docs/design/map-overview.md`): the analyst amends S04-17, or adds a
-  story beside it, once that design is in. It never runs beside S04-35
-  (`pubspec.yaml`). If it isn't ready when everything else is `Done`,
-  v0.4.0 ships without the outline, and nothing else changes.
+- **S04-17** needs S04-12, S04-13, S04-16 and S04-46. *Changed on
+  2026-12-05:* the county design is in (overview design 10; D32 to D34
+  accepted, O43; D39, O52), the data is in the repository
+  (`docs/design/data/texas-counties-census-500k.json`, O45) and `maxZoom`
+  10 is the owner's (O51), so it waits for nothing else. It no longer
+  touches `pubspec.yaml`. If it isn't `Done` when everything else is,
+  v0.4.0 ships without the outline and without S04-45, and nothing else
+  changes.
+- **S04-45** (added on 2026-12-05) needs S04-17. If it isn't `Done` when
+  the rest is, v0.4.0 ships with the outline and without the option;
+  nothing else depends on it (overview design 10.13).
+- **S04-48 and S04-49** (added on 2026-12-05) are small and touch
+  different files, so they are one batch.
 - **S04-18** is optional. It can slip to a later sprint at no cost.
 - **One batch:** S04-41 and S04-42 are small and touch different files.
   S04-40 and S04-44 both change the owner cards, so S04-40 is built first
@@ -3722,7 +3757,8 @@ after the other in one column.
 - **S04-43's guard:** its scan (S04-43 AC5) fails when a page, sheet or
   dialog isn't on the guard's list, so the stories after it that add one
   (S04-15's marker sheet, S04-16's "Not on the map" sheet, S04-19's and
-  S04-33's dialogs, S04-44's box on the property form) add a line to that
+  S04-33's dialogs, S04-44's box on the property form, and S04-45's "Map layers" sheet,
+  added on 2026-12-05) add a line to that
   list. That is part of each story, not a reason to reorder. Each new
   row's `shows` names something only the full surface has (a field or a
   button), not only the screen's type, which also matches the screen's
@@ -3769,17 +3805,22 @@ The owner accepted D28 to D31 on 2026-12-04 (O36), so MAP-14 and the
 "Discard changes?" stories follow the updated order under "Build order";
 the overlays S04-32 touched are moved by S04-15 as written.
 
-v0.4.0 ships when S04-12 to S04-16, S04-19 to S04-44, S04-46 and S04-47
-are `Done` (S04-36 to S04-38 added on 2026-12-04 by the triage below,
-S04-39 the same day from observations 44 and 45, S04-40 to S04-44 the
-same day from the owner's answers O39 to O41, report and request, S04-46
-on 2026-12-05 from observation 79, and S04-47 the same day from
-observations 84 and 86; S04-45 is kept for county lines). S04-17
-ships if
-its criteria, amended for county lines (O37), are built and `Done`, and
-S04-18 if it is `Done`. A `[manual, Needs device]` criterion (S04-42
-AC8, S04-43 AC6) is recorded when the owner or QA sends it, as for S04-24
-AC6; it doesn't hold the story's other criteria. The owner's phone checks
+v0.4.0 ships when S04-12 to S04-16, S04-19 to S04-44 and S04-46 to
+S04-49 are `Done` (S04-36 to S04-38 added on 2026-12-04 by the triage
+below, S04-39 the same day from observations 44 and 45, S04-40 to S04-44
+the same day from the owner's answers O39 to O41, report and request,
+S04-46 on 2026-12-05 from observation 79, S04-47 the same day from
+observations 84 and 86, S04-48 the same day from O48, and S04-49 from
+observations 89 and 91). S04-17 and S04-45, changed and added on
+2026-12-05 for the county lines (O43 to O45), are planned for v0.4.0. If
+S04-45 isn't `Done` when the rest is, v0.4.0 can ship with the outline
+and without the option; without S04-17 it ships with neither (overview
+design 10.13). Nothing else depends on them. S04-18 is `Done` (QA round
+24). With S04-17, v0.4.0's release notes credit the U.S. Census Bureau
+for the outline and the county lines (D39). A `[manual, Needs device]`
+criterion (S04-42 AC8, S04-43 AC6, S04-33 AC5, S04-17 AC10, S04-45 AC12)
+is recorded when the owner or QA sends it, as for S04-24 AC6; it doesn't
+hold the story's other criteria. The owner's phone checks
 still open from v0.3.1 (S04-1 AC9, S04-3 AC9, D04-5 criterion 7, S04-11
 AC4) are recorded when the owner sends them. They aren't stories here.
 S04-25's optional phone check (the three steps in its handoff) is
@@ -3790,6 +3831,35 @@ position…" or "Saving photos…"), and whether it reads "Saving… The form
 closes when the entry is saved." when Back is pressed during the wait.
 If nothing is said when the wait starts, a small later story adds an
 announcement (NFR-10, Next); none is built before the check.
+
+Added on 2026-12-05 from QA rounds 23 and 24 (with v0.4.0 observations
+89 and 90): these checks are recorded the same way when the owner sends
+them, and none holds a story.
+
+- **The owner card's box with TalkBack** (S04-44; round 23's steps 1, 2
+  and 4). On Add property, "Add owner", the disabled box under Name is
+  one stop that reads "Mailing address is the property's address", "Type
+  the property's address above first.", "not checked", "checkbox" and
+  "disabled" (in any order), and a double tap does nothing. With a
+  street typed above and the box checked, the next swipe reaches Street
+  or PO box: record whether it reads the property's street and says
+  "read only" (observation 90). A tap on a checked card's Street brings
+  no keyboard, and a long-press still copies. If the copied fields read
+  as broken, a small later story gives them a sign; none is built before
+  the check.
+- **The box's hint in daylight** (round 23's step 3), in the light and
+  dark themes, once S04-49 is built (observation 89).
+- **S04-33 AC5** (`[manual, Needs device]`; round 24's steps 1 to 3): on
+  a release or profile build, draw an area with as many points as is
+  practical, tap Finish, type a 20-letter name quickly, delete it and
+  type in Notes; record any lag, the phone and the point count. Its
+  optional step 4: on the seeded 2,000-point boundary, "Edit shape",
+  drag a handle and let go, and record whether letting go stalls.
+- **S04-18 AC3 with TalkBack** (optional; round 24): on a property's own
+  map with its marker showing, the marker is read on its own as
+  "Property location, Home Ranch" and "button", not with the map's
+  credit, and a double tap opens its sheet; while a line is being drawn
+  it is read with the credit, and a double tap does nothing.
 
 ### Texts and labels
 
@@ -3806,10 +3876,14 @@ New texts used by these stories. The stories quote them exactly.
 | The overview's card for properties with no map point, with "Show" (S04-16) | "1 property isn't on the map", "2 properties aren't on the map" |
 | That card's sheet, its title (S04-16) | "Not on the map" |
 | The overview's offline banner (S04-15) | "You're offline. Imagery you've viewed or saved still shows, and other areas stay blank until you reconnect. Your properties still show." |
-| About, "Data sources", for the outline (S04-17 AC6; changed on 2026-12-04 with Q179's answer, Natural Earth) | "State outline: Natural Earth (public domain)" |
+| About, "Data sources", the row for the outline and the county lines (the asset's `source.name`; S04-17 AC9; changed on 2026-12-05 with O45 and D39: it replaces "State outline: Natural Earth (public domain)", which was never built) | "State outline and county lines: U.S. Census Bureau, 2023 cartographic boundary files" |
+| That row when the file can't be loaded (S04-17 AC9) | "The state and county lines couldn't be loaded." |
+| The overview's fourth map button, its tooltip, and its sheet's title (S04-45) | "Map layers" |
+| That sheet's switch (S04-45) | "County lines and names" |
+| Under the switch (S04-45) | "Approximate. They show when the map is zoomed out." |
 | Where a point comes from, in the overview's sheets (S04-15, S04-16, S04-18; existing texts, moved to `core/` by S04-16) | "From the property boundary", "Placed on the map", "From the address (approximate)", "Not placed", "Shape can't be shown in this version" |
 | A form with changes, on Back or a tapped reminder (S04-19, S04-22): title, text, buttons | "Discard changes?", "What you changed here won't be saved.", "Keep editing", "Discard" |
-| "Edit shape" with changes, on Cancel or Back (S04-33): title, buttons | "Discard changes to this shape?", "Keep editing", "Discard" |
+| "Edit shape" with changes, on Cancel or Back (S04-33): title, text, buttons (the text, the forms' own from `askDiscardChanges`, added to this row on 2026-12-05 from v0.4.0 observation 94) | "Discard changes to this shape?", "What you changed here won't be saved.", "Keep editing", "Discard" |
 | The last notification (S04-20): title, then text (the text is O22's) | "Your reminders stop after today", "Open Wildlife Plan Tracker to keep your reminders coming." |
 | Saving imagery stopped by a write failure (S04-24) | "Saving stopped: imagery couldn't be stored on this phone. Free some space and try again." |
 | Saving imagery stopped by failed requests (S04-24) | "Saving stopped: the connection was lost. Try again later." |
@@ -3820,7 +3894,7 @@ New texts used by these stories. The stories quote them exactly.
 | A feature's sheet when the filters hide it, with "Show" (S04-31) | "Your filters hide this feature." |
 | About's imagery sentence (S04-29) | "Map imagery you view or save is kept on this phone, up to 500 MB, until you clear it in Property details." |
 | The Remove dialog for a plan file whose document is deleted (S04-29) | "Remove B.pdf (deleted)?" |
-| An owner card's box, under Name (S04-44; wording for the owner, Q187) | "Mailing address is the property's address" |
+| An owner card's box, under Name (S04-44; the owner's wording, Q187, O46) | "Mailing address is the property's address" |
 | Under that box while the property's physical address is empty (S04-44) | "Type the property's address above first." |
 | A feature's sheet when the save of two or more photos fails (S04-34 AC8, added on 2026-12-04 from v0.4.0 observation 46; one photo keeps "The photo couldn't be added. Try again.") | "The photos couldn't be added. Try again." |
 | A failed Save on the property form, the chore editor and the practice editor (S04-34 AC9, added on 2026-12-04 from v0.4.0 observation 78; the feature form keeps "The feature couldn't be saved.") | "The property couldn't be saved.", "The chore couldn't be saved.", "The practice couldn't be saved." |
@@ -3834,6 +3908,14 @@ Traces: MAP-14 (O17; reaches `docs/requirements.md` at the next re-export), D21,
 
 Plumbing story: pure Dart, with no screen. It makes every rule the overview
 draws from, so S04-13 to S04-16 only show what it decides.
+
+*Note added on 2026-12-05 (O43, overview design 10.13):* what the county
+lines design first asked of this story is now in S04-17 and S04-45, and
+nothing here changes. `texasBounds` stands as built (overview design
+10.5); S04-17 AC8 checks that it holds the Census file's lines and label
+points. `SceneReferenceLine` keeps its `id` and `rings` and gains a color
+and a width in S04-17 (AC4); the scene gains `referenceLabels` in S04-45
+(AC8). The criteria, and the code QA passed in round 13, stand.
 
 **Acceptance criteria**
 
@@ -4099,6 +4181,15 @@ Traces: MAP-14, D21, D26, D29 (accepted, O36), NFR-5; S04-4 AC4 (the marker take
 
 Plumbing story: the renderer draws S04-12's markers and reports a tap on
 one, on the real surface with blank tiles and on the fake.
+
+*Note added on 2026-12-05 (O43, overview design 10.13):* AC5's "white at
+about 60% opacity" is replaced by S04-17 AC4 (D32, accepted on
+2026-12-05): reference lines are opaque, each in its own color and
+width, and the one expectation that pins 60% changes there. The surface
+keeps its reference layer apart from its other layers (S04-17 AC7,
+overview design finding C9) and draws the counties' names (S04-45 AC8).
+Nothing else in the story changes; its criteria stand as QA passed them
+in round 15.
 
 **Acceptance criteria**
 
@@ -5399,65 +5490,162 @@ them) and 83 ("Place on map" isn't a guarded form; QA recommends no
 change). `flutter analyze` no issues; `flutter test` 7635 passed, 12
 skipped, none failed.
 
-### S04-17 The outline of Texas
+### S04-17 The outline of Texas and the county lines' data
 
 Status: Todo
-Traces: MAP-14, D13, D20, D30 (accepted, O36), NFR-2, NFR-3, NFR-7 (About's credits); overview design 4.6; Q177 (O37), Q179 (O36)
+Traces: MAP-14, D13, D20, D21, D30 (accepted, O36), D32 (accepted, O43), D39 (accepted, O52), NFR-2, NFR-3, NFR-7 (About's credits), CAD-1 (the counties' names and codes); overview design 4.6, 10.5, 10.6, 10.8 and 10.9, findings C7 to C9; Q177 (O37), Q179 (O36; replaced by O45), Q189 (O45), O51
 
-*Updated on 2026-12-04.* The data is in hand (Q179; Natural Earth agreed,
-O36), and D28 to D31 are accepted, so nothing waits on the owner. The
-owner wants county lines and names too, as an option the user turns on
-(O37). The architect is designing it now (a new section of
-`docs/design/map-overview.md`), and this story will likely change with
-it: the analyst amends it, or adds a story beside it, before it is built
-(step 7 of "Build order"). It may slip without holding v0.4.0.
+*Changed on 2026-12-05* from the owner's answers O43 (D32 to D34
+accepted), O45 (the Census Bureau's county file in place of Natural
+Earth, in v0.4.0), O51 (`maxZoom` 10, the Bureau's display scale) and
+O52 (D39), and the architect's revision of overview design section 10
+(10.13). Its ten criteria replace the first plan's AC1 to AC6, and its
+title now names the county lines' data. The outline of Texas is the
+Census file's lines with one county (D32); the same file carries the
+county lines and names that S04-45 draws, so the asset, its parser and
+the scene's line style are built once, here. Nothing waits on the owner:
+the cut-out is in the repository
+(`docs/design/data/texas-counties-census-500k.json`), and how deep the
+lines show is one number in it (O51, D39).
 
 As a landowner looking at the overview with no signal, I want to see the
 outline of Texas under the markers, so that I can tell where each ranch is.
 
 **Acceptance criteria**
 
-1. Given `assets/map/reference_lines.json`, then it has `format`, `version`
-   and one line, `texas`, with its name, `source`, `retrieved` date and
-   license (public domain), and its rings as longitude and latitude pairs
-   to 4 decimal places. The file is under 20 KB and under 1,000 points.
-   The handoff records the real size and point count. [unit]
-2. Given the parser, then it is strict, as `parseBaseLayers` is: an
-   unknown `format`, a missing key, a coordinate out of range, an id that
-   repeats, or more than 2,000 points in all is an error. A valid file
-   parses to the scene's reference lines. [unit]
-3. Given the overview, with and without signal, then the outline is drawn
-   under the markers (S04-13 AC5). It is loaded when the overview first
-   opens, never at the app's start. [widget]
-4. Given the file can't be read (a parse error, or the asset missing in a
-   test), then the overview shows without it and fits as before, and
-   nothing waits for the file. [widget]
-5. Given `texasBounds` (S04-12), then it holds every point of the outline.
-   [unit]
-6. Given About, then "Data sources" has the line "State outline:
-   Natural Earth (public domain)". [widget]
+1. Given the cut-out `docs/design/data/texas-counties-census-500k.json`,
+   when the script in `app/tool/` (for example
+   `generate_reference_lines.dart`) runs, then it writes
+   `app/assets/map/reference_lines.json` with `format` 1, `version` 1,
+   `source` (`name`: About's row text, from "Texts and labels"; `url`;
+   and the cut-out's `retrieved` and `license`), `maxZoom` copied from the
+   cut-out (10, O51), 254 counties (`fips`, `name`, `labelPoint`,
+   `labelRadiusM`) and 796 lines (`counties`, `points`): 123 with one
+   county and 673 with two, 19,231 points in all, to 5 decimal places.
+   The file is under 500 KB, and the handoff records its real size. A
+   test reads the asset and the cut-out and fails when their counties,
+   lines, `maxZoom`, `retrieved` or `license` differ. [unit]
+2. Given the asset's parser (in `app/lib/core/map/`, strict as
+   `parseBaseLayers` is), when it reads a file with any of these, then it
+   gives an error that names what is wrong: an unknown `format`; a missing
+   key; a coordinate out of range; a `fips` that repeats; a line that
+   names a county the file doesn't have, or the same county twice; a line
+   with no county or more than two; a line with fewer than 2 points; a
+   `labelRadiusM` that isn't above 0; a `maxZoom` that isn't a multiple of
+   0.5 from 0 to 22; more than 30,000 points, 2,000 lines or 1,000
+   counties. A closed line (its first point repeated as its last) is
+   valid, and the shipped asset parses. Each limit is tested at its edge
+   (30,000 points pass and 30,001 fail; `maxZoom` 10.5 passes and 10.25
+   fails). [unit]
+3. Given the parsed asset and `app/assets/catalog/counties.json`, then
+   the 254 counties' FIPS codes and names are equal, spelling included
+   (CAD-1). [unit]
+4. Given `SceneReferenceLine`, then it gains a `color` (ARGB) and a
+   `width` (dp), defaulting to opaque white (`referenceLineColor` becomes
+   `0xFFFFFFFF`) and 1.5 dp, both part of `==` and `hashCode`. When the
+   surface draws a scene's reference lines, then each line's runs are
+   drawn in its own color and width. This replaces "white at about 60%
+   opacity" in S04-13 AC5 (D32): the expectation of an opacity of 0.6 in
+   `app/test/core/map/overview_marker_surface_test.dart` (about lines 757
+   to 760) changes to an opaque line, with a dated note naming D32, and
+   every other scene and surface test passes as it is. [unit, widget]
+5. Given the overview with the asset read, with and without signal, when
+   its grouping zoom (`overviewGroupingZoom`: the camera's zoom rounded
+   down to a half level) is at most `maxZoom`, then the lines with one
+   county are drawn as one reference line `texas`, 1.5 dp, opaque white,
+   above the tiles and under the markers, taking no taps. When the
+   grouping zoom is deeper, then no reference line is drawn. With
+   `maxZoom` 10: drawn at a camera zoom of 10.4, and not at 10.5. The
+   lines with two counties aren't drawn (S04-45 adds them). No request is
+   made for the lines. [widget]
+6. Given the app starting, then the asset isn't read: a provider reads it
+   once, when the overview or About first needs it, and keeps it. Given
+   the asset can't be read (a parse error, or the asset missing in a
+   test), when the overview opens, then it shows without reference lines
+   and fits as before, and nothing waits for the file. [widget]
+7. Given the overview, then it makes its reference lines once, when the
+   file is read, and puts the same objects in every scene. Given the
+   surface, when a new scene has the same reference lines (the same
+   objects in the same order, whatever list holds them), then its
+   reference layer is the same widget as before, so the map package
+   doesn't project and thin the lines again: after the markers regroup,
+   and after a marker is selected (finding C9). When the lines change
+   (the grouping zoom crosses `maxZoom`, or S04-45's switch), then the
+   layer is replaced once. [widget]
+8. Given `texasBounds` (S04-12, unchanged), then it holds every point of
+   every line and every label point in the asset. QA's test in
+   `app/test/core/domain/map/overview_round13_qa_test.dart` (about lines
+   480 to 505) reads the Census cut-out in place of the Natural Earth
+   files, with a dated note, and `texas-counties-natural-earth-10m.json`
+   and `texas-outline-natural-earth-50m.json` are removed from
+   `docs/design/data/` in the same change. No test is left skipped for
+   want of a file. [unit]
+9. Given About's "Data sources", then it has a row built from the
+   asset's `source`, as the other data files' rows are (S03-20 AC3):
+   "State outline and county lines: U.S. Census Bureau, 2023 cartographic
+   boundary files", "Retrieved Dec 5, 2026" and its link. While the asset
+   loads, the row behaves as the other rows do; when it can't be read,
+   the row shows "The state and county lines couldn't be loaded.". The
+   row doesn't say "public domain", and nothing is added to the
+   "Licenses" page (overview design 10.9). A test fails when the asset is
+   bundled and the row is missing (D39). [widget]
+10. Given the owner's phone with a release build, when the overview shows
+    the state view, with signal and in airplane mode, then the outline of
+    Texas shows; when the map is zoomed in until the screen is less than
+    about 20 miles across, then it is gone. The phone and what was seen
+    are recorded. [manual, Needs device]
 
 **Notes for the developer**
 
-- **The data** (Q179, answered by the main session on 2026-12-04): Texas
-  is already cut out, from Natural Earth's 1:50m states and provinces
-  (public domain), in `docs/design/data/texas-outline-natural-earth-50m.json`:
-  459 points in 6 rings (the mainland and five barrier islands), about
-  9 KB, rounded to 4 decimal places, with its source, commit and license.
-  The census.gov file isn't reachable from the cloud machine. Generate the
-  asset from that file with a script in `app/tool/` (as
-  `generate_symbol_library.dart` is), so it can be made again. No new
-  package.
-- **Files:** new `app/assets/map/reference_lines.json`, declared in
-  `app/pubspec.yaml`; a parser in `app/lib/core/map/` (for example
-  `reference_lines.dart`), as `base_layer.dart` is; a provider that loads
-  it once; `app/lib/features/map/overview_map.dart`; About's data sources
-  (`app/lib/core/domain/about_texts.dart`).
-- No county lines in these criteria (Q177). The owner has since asked
-  for them as an option (O37), designed by the architect; wait for the
-  amended criteria before building. The format takes a second entry,
-  keyed by the FIPS codes `counties.json` already has, with no change to
-  the parser or the scene.
+- *(Changed on 2026-12-05; the first plan's notes on the Natural Earth
+  file and "No county lines in these criteria" no longer apply.)*
+- **The data** (overview design 10.5): the cut-out is the Census Bureau's
+  2023 county file at 1:500,000, Texas only, each border stored once, with
+  its note, source, checksum, terms, `retrieved` date and `maxZoom`. The
+  generator reshapes and copies; it doesn't simplify, round or work out
+  label points, which the cut-out already carries. `source.name` is
+  About's row text, not the cut-out's long `source`. `source.url` is the
+  Bureau's directory for the 2023 files (overview design 10.9), not the
+  zip's own address, unless the owner prefers the Bureau's page; it is
+  the asset's one place. `format` 1 has never shipped, so nothing here is
+  a format change, and D13 keeps it readable from now on.
+- **Files** (overview design 10.13): new `app/tool/generate_reference_lines.dart`,
+  `app/assets/map/reference_lines.json` and a parser and provider in
+  `app/lib/core/map/` (for example `reference_lines.dart`, as
+  `base_layer.dart` is); `app/lib/core/map/map_scene.dart`;
+  `app/lib/core/map/surface/flutter_map_surface.dart` (the one line layer
+  straight above the tiles reads each line's color and width; the
+  reference layer kept apart from the scene's other layers, AC7);
+  `app/lib/features/map/overview_map.dart`;
+  `app/lib/features/settings/about_screen.dart` and
+  `app/lib/core/domain/about_texts.dart`; the two tests in AC4 and AC8;
+  and the two files removed from `docs/design/data/`. `assets/map/` is
+  already declared in `app/pubspec.yaml`, so `pubspec.yaml` doesn't
+  change. No package.
+- **The parser hands plain values on:** the lines with one county become
+  the `texas` reference line; the lines with two, and each county's
+  `fips`, name, label point and radius, are kept for S04-45 (its names'
+  rule imports nothing from `core/map/`).
+- **`maxZoom` is a half level** (overview design 10.6): the lines show
+  while the overview's grouping zoom is at most `maxZoom`, so the event
+  that regroups the markers also shows and hides them, and nothing new
+  is watched. It applies to the outline too, which is the same file
+  under the same terms; past it the overview shows markers on imagery,
+  or on the gray background with no signal. O51 keeps 10; going deeper
+  would be the owner's decision, recorded with the file (D39), and one
+  number in the cut-out.
+- **Styles** are named constants, for the phone check to tune: the
+  state's edge 1.5 dp, white, solid and opaque (findings C4 and C8).
+  Opaque lines of one style are drawn as one path.
+- **Finding C9:** the scene's constructor copies its lists, so keep the
+  reference layer by the identity of the line objects, not of the list.
+  Selecting or regrouping must not replace the line layer's widget.
+- **The terms (D39):** the file is drawn and credited, and nothing in the
+  app measures on it or works out a county from it. About's row is the
+  required credit; the release notes for v0.4.0 credit the Bureau too
+  (the main session).
+- No schema, stored name, `local_settings` key, route or package change.
+  Two new texts (About's row and its failure line).
 
 ### S04-18 The property marker's sheet on its own map (optional)
 
@@ -9089,7 +9277,7 @@ S04-25 does for the entry form. Both are built in one pass per form.
 ### S04-35 Housekeeping
 
 Status: Todo
-Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04; D31 (accepted, O36), S04-19 AC5 and v0.4.0 observation 77 (AC13), added on 2026-12-04; D28, S04-16 AC9 and v0.4.0 observation 80 (AC14), added on 2026-12-05
+Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04; D31 (accepted, O36), S04-19 AC5 and v0.4.0 observation 77 (AC13), added on 2026-12-04; D28, S04-16 AC9 and v0.4.0 observation 80 (AC14), added on 2026-12-05; S04-33 AC4 and v0.4.0 observation 95 (AC13's wording and QA's round 24 test), added on 2026-12-05
 
 Plumbing story, last and alone. No user meets any of these, except AC7's
 channel description, which shows only in Android's notification settings
@@ -9213,13 +9401,24 @@ for the app.
       discarded before it, is usable again: it isn't left discarding, it
       is registered again while it has a change, and Back (the app bar's
       or system back) asks "Discard changes?" while it has a change and
-      closes it at once when it doesn't.
+      closes it at once when it doesn't;
+    - a guard whose `discard` ends what it guards, rather than leaving a
+      form open, has ended once discarded: the shape edit (S04-33),
+      discarded before a form whose `discard` threw, stays ended with
+      its shape back and nothing written, as the user's "Discard" asked,
+      and isn't asked again or registered again. (Added on 2026-12-05
+      from v0.4.0 observation 95.)
 
     Nothing is written. QA's `QA observation 77 (as built): …` tests in
     `app/test/core/app/form_guards_round20_qa_test.dart` and
     `app/test/core/widgets/discard_guard_round20_qa_test.dart` change to
-    expect this, each with a dated note. Added on 2026-12-04 from v0.4.0
-    observation 77. [unit, widget]
+    expect this, each with a dated note. So does QA's `QA S04-33 AC4 (as
+    built): the edit asked first, then a form under it whose discard
+    throws: …` (`app/test/features/map/shape_edit_round24_qa_test.dart`):
+    the form under the edit is then told `kept` once (today it expects
+    none, "S04-35 AC13 is not built yet"), with a dated note naming
+    observation 95, and its other checks stay. Added on 2026-12-04 from
+    v0.4.0 observation 77. [unit, widget]
 14. Given `CurrentPropertySelector.select` waiting when the whole provider
     scope is disposed (the app closing, or a test ending), then nothing is
     called on the disposed overview notifier, and no error comes from it:
@@ -11494,6 +11693,156 @@ disabled and checked box. QA added 14 widget tests in
 `app/test/features/properties/owner_at_property_round23_qa_test.dart` and
 4 unit tests in `app/test/core/data/owner_address_round23_qa_test.dart`.
 
+### S04-45 County lines and names
+
+Status: Todo
+Traces: MAP-14, O37, O43 (D32 to D34 accepted), O44 (the "All properties" map only), O45, O51 (`maxZoom` 10), D21, D29, D32, D33, D34, D39 (accepted, O52), NFR-2, NFR-5; overview design 10.4, 10.6, 10.7 and 10.8, findings C5 and C6
+
+Added on 2026-12-05 from the owner's answers O37, O43 and O44 and
+overview design 10.13. It builds on S04-17's asset, parser and line
+style. One switch, off until the user turns it on, adds the county lines
+and the counties' names to the "All properties" map, and the phone keeps
+the choice. Names are placed by a pure rule, so they never overlap each
+other or a property's marker.
+
+As a landowner with places in several counties, I want to turn on county
+lines and names on the map of all my properties, so that I can see which
+county each one is in.
+
+**Acceptance criteria**
+
+1. Given the overview with S04-17's asset read, then it has a fourth map
+   button, "Map layers" (a 48 dp target, with that tooltip), under "Show
+   all properties". When it is tapped, then a sheet titled "Map layers"
+   opens with the switch "County lines and names" and, under it,
+   "Approximate. They show when the map is zoomed out." On a fresh
+   install the switch is off. Given a property's own map, then it has no
+   such button (O44). The sheet passes `androidTapTargetGuideline` and
+   `textContrastGuideline` in both themes, nothing overflows at 320 dp
+   with 2.0x text, and S04-43's guard list has a row for the sheet whose
+   `shows` names its switch. [widget]
+2. Given the switch, when it is turned on or off, then the choice is kept
+   in `local_settings` under `map.countyLines` ("true" or "false"; no row
+   reads as off) and read again after a restart. It is in no synced
+   table, and it isn't in `SettingKeys.clearedByRestore`: a restored
+   backup keeps it (D34). [unit, widget]
+3. Given the switch on, when the grouping zoom is at most `maxZoom`, then
+   the lines with two counties are drawn too, as a second reference line
+   `counties`, 1 dp, in its own opaque color (a named constant, for
+   example `0xFFBDBDBD`), listed before `texas` so the state's edge is
+   drawn over their ends, and taking no taps. Deeper than `maxZoom`,
+   neither line shows (S04-17 AC5). Given the switch off, then only
+   `texas` shows. Turning the switch changes the lines at once, with no
+   camera move, with and without signal, and no request is made for
+   them. [widget]
+4. Given the names' rule, a pure function in `core/domain/map/` (for
+   example `county_names.dart`, importing nothing from `core/map/`), with
+   the counties' labels, the zoom the markers were grouped at, the text
+   scale and the markers' boxes, then:
+   - past `maxZoom` it returns no name;
+   - a name is returned only when its box (`characters × 6.4 + 8` dp by
+     14 dp at 11 sp, times the text scale; named constants) fits its
+     county's circle: half the box's diagonal is no more than
+     `labelRadiusM` in dp at the label's latitude and that zoom;
+   - with no markers, at text scale 1, zooms 6, 7, 8 and 10 give 1, 61,
+     238 and 254 names with the constants as designed. The test pins
+     what the final constants give, and the handoff records any
+     difference from these counts;
+   - at text scales 1.3 and 2 it never gives more names than at 1, and
+     gives fewer at zooms 7 and 8.
+   [unit]
+5. Given the shipped file, at every half zoom level from 5 to `maxZoom`
+   and at text scales 1, 1.3 and 2, with no markers, then no two returned
+   names' boxes overlap. [unit]
+6. Given a marker's box (96 by 56 dp as drawn, with S04-13 AC8's offset,
+   `overviewMarkerBoxOffset`) over a label point, then the name moves to
+   the first place clear of every marker, trying steps of 12 dp up, down,
+   left and right of the label point in that fixed order, as far as its
+   box stays inside the circle; with no clear place it isn't returned.
+   Given a seeded random set of markers across Texas at several zooms,
+   then no returned name's box overlaps a marker's box, and the same
+   input always gives the same output. [unit]
+7. Given each of the 254 names, at text scales 1 and 1.3, then Flutter's
+   measured width in the names' drawn style is no more than the rule's
+   width. [widget]
+8. Given `MapScene`, then it gains `referenceLabels` (a text and a point
+   each; empty by default; part of `==`; carried by every method that
+   copies a scene, as `reference` is). Given the surface, then it draws
+   each name centered on its point in the names' style (11 sp, white
+   with a dark outline, no pill; named constants), never cut short, in
+   one layer above the reference lines and under every other layer,
+   taking no taps and outside the screen reader's tree. On the real
+   surface with blank tiles, a name's center is on its point at zoom 8
+   (within 1 dp). The fake surface records the names it is given.
+   [widget]
+9. Given the overview with the switch on, then the names are worked out
+   again only when the markers regroup (the grouping zoom changes), the
+   set of markers changes or the switch changes: panning, and zooming
+   within one half level, don't call the rule (a test counts the calls
+   through a seam). [widget]
+10. Given S04-17's asset can't be read, when the overview opens, then it
+    shows without lines or names, and the "Map layers" button isn't
+    shown. [widget]
+11. Given a property's own map, then its scene has no reference lines and
+    no names, whatever the switch says, and the existing scene and
+    surface tests pass as they are. [unit, widget]
+12. Given the owner's phone with a release or profile build and the
+    switch on, then: the state view pans and pinches smoothly (the
+    slowest frame from the performance overlay is recorded, and whether a
+    pinch that crosses a whole zoom level stutters); the names read on
+    imagery and, in airplane mode, on the gray background, in both
+    themes; a name beside a marker doesn't touch it; and the lines and
+    names are gone once the screen is less than about 20 miles across.
+    [manual, Needs device]
+
+**Notes for the developer**
+
+- **Files** (overview design 10.13): new
+  `app/lib/core/domain/map/county_names.dart` (the rule) and a sheet in
+  `app/lib/features/map/` (for example `map_layers_sheet.dart`);
+  `app/lib/core/map/map_scene.dart` (`referenceLabels`), the real surface
+  (`core/map/surface/flutter_map_surface.dart`) and the fake
+  (`app/test/support/fake_map_surface.dart`),
+  `app/lib/features/map/overview_map.dart`,
+  `app/lib/features/map/map_buttons.dart`,
+  `app/lib/core/data/repositories/local_settings_repository.dart` (the
+  key in `SettingKeys`), and S04-43's guard list
+  (`app/test/support/system_bar_surfaces.dart`) for the sheet.
+- **The setting** lives in `core/` (for example beside the map filters'
+  store, `core/data/map_filter_store.dart`), since a feature imports no
+  other feature (D10). It is the app's first map setting that isn't one
+  property's (finding C6). It is stored where the overview's mode is not
+  (D28): the mode is where the user is, this is how the overview looks
+  once there.
+- **The rule's input** is plain values from S04-17's parser: each
+  county's name, label point and `labelRadiusM`, and `maxZoom`. Markers'
+  boxes are S04-12's, in world dp at the grouping zoom
+  (`overviewWorldPosition`), moved by `overviewMarkerBoxOffset` as drawn.
+  The radius in dp uses Web Mercator's meters in a dp at the label's
+  latitude and that zoom, which is how the file's radius was measured
+  (overview design 10.5; 10.7, step 3).
+- **When it runs:** on a regroup, a change in the markers and a change of
+  the switch; never per frame. The real zoom is never below the one the
+  rule used, so a circle on the screen is never smaller than the rule
+  assumed.
+- **Text size:** the names follow the phone's text size, with no cap; a
+  name that doesn't fit at that size isn't shown. AC7 holds the estimate
+  against Flutter's own measure.
+- **The lines are S04-17's objects,** made once. With the switch on, the
+  scene's reference list is `counties` then `texas`; off, `texas`. Both
+  are the same objects in every scene, so S04-17 AC7's layer is kept on a
+  regroup, and the line layer is replaced only when the switch turns or
+  the grouping zoom crosses `maxZoom`.
+- **The screen reader:** names are left out (254 would bury the markers,
+  which are what the overview is for). The county a property is in is on
+  its marker's sheet (S04-15), from the property's record.
+- **The terms (D39):** nothing reads a county from these lines; the app
+  only draws them.
+- **Phone check (AC12):** write the steps in the handoff, as S04-33's
+  were.
+- No schema, stored name or package change. One `local_settings` key and
+  three texts ("Texts and labels").
+
 ### S04-46 The overview's fit keeps markers below its status cards
 
 Status: Todo
@@ -11773,6 +12122,158 @@ I type for the reminder is lost.
 - No schema, stored name, route, text or package change. No page, sheet
   or dialog is added, so S04-43's guard list is unchanged.
 
+### S04-48 A practice chore counts toward the last notification only while its practice applies
+
+Status: Todo
+Traces: O48 (the owner's answer to Q191), O40, O22, SCH-6 (chores), SCH-8, PLN-6 (a plan's and a practice's years), PLN-9 (the version in effect), S04-41 AC1 (its reading, for one practice) and AC2 (narrowed for practice chores); v0.4.0 observation 68
+
+Added on 2026-12-05 from the owner's answer O48. With chore reminders
+on, any enabled chore keeps the last notification ("Your reminders stop
+after today") coming (S04-41 AC2: "as today"). A chore for a practice
+comes only on days when its practice is in the plan in effect and in
+season (`planChoreReminders`), so on a phone whose plan has ended and
+whose only chore is for one of its practices, the last notification
+still comes every 90 days though no reminder can.
+
+As a landowner whose plan has ended, I want no "Your reminders stop after
+today" notification for a chore of a practice that no longer applies, so
+that the app asks me to open it only when a reminder could come.
+
+**Acceptance criteria**
+
+1. Given `remindersCouldCome` with chore reminders on ("Only the monthly
+   plan notification" off), the window reminders and the monthly
+   notification off, and a property whose only enabled chore is for a
+   practice, then the chore counts only while that practice (by its
+   `practiceKey`) is in a saved version in effect on today or a later
+   day, in a year its plan covers and the practice applies in: S04-41
+   AC1's reading, for that one practice. Pinned, with today 2026-12-04
+   unless named:
+   - a plan for 2018 to 2020 with the practice: doesn't count
+     (observation 68's case);
+   - a plan "2024 onward" with the practice: counts;
+   - in an ongoing plan, the practice limited to 2025: doesn't count;
+     limited to 2027: counts;
+   - the version in effect today lacks the practice, and a version from
+     Jan 1, 2027 has it (the same `practiceKey`): counts;
+   - a version from Jan 1, 2027 drops the practice: counts on Dec 31,
+     2026, and doesn't on Jan 1, 2027;
+   - a plan for 2026 only, the practice's window Dec–Feb: counts on
+     Dec 31, 2026, and doesn't on Jan 1, 2027;
+   - the practice only in a draft, or only in a version never in effect:
+     doesn't count;
+   - the plan in effect from today has other practices but not this one:
+     the chore doesn't count, so nothing is planned.
+   [unit]
+2. Given chore reminders on, then an enabled custom chore (no
+   `practiceKey`) counts as today, whatever the plan; a disabled chore
+   never counts. "Only the monthly plan notification", and the monthly
+   notification with chore reminders off, are as S04-41 AC2 says (a chore
+   alone doesn't count). Window reminders, the monthly notification and
+   report reminders count as before. [unit]
+3. Given S04-41 AC3's seeded random check, with practice and custom
+   chores, enabled and not, and practices kept, added and dropped across
+   versions, then whenever `planReminders` from that date over 1,096 days
+   gives any notification, `remindersCouldCome` is true. The narrowing is
+   exercised: with chore reminders on and only practice chores enabled,
+   `remindersCouldCome` is false at least 50 times. [unit]
+4. Given `ReminderSync` on a phone whose only plan ended in 2020, with
+   chore reminders on, a practice chore for one of its practices and a
+   last notification pending from an earlier run, when it runs, then no
+   last notification is planned and the pending one is canceled. With an
+   enabled custom chore added, it is planned again. [unit, with the fake
+   scheduler]
+5. Given QA's round 18 test `QA S04-41 (reading, as built): with chore
+   reminders on, a practice chore whose practice no longer applies still
+   counts, …` (`app/test/core/domain/reminders/schedule_ends_round18_qa_test.dart`),
+   then it changes to expect `remindersCouldCome` false and
+   `withScheduleEnds` empty for that chore, with a dated note naming O48
+   and observation 68; its other checks (a practice chore whose practice
+   applies brings reminders; "Only the monthly plan notification" or a
+   disabled chore plans nothing) stay. Any other test that expects a
+   practice chore whose practice doesn't apply from its `now` to count is
+   named in the handoff with its change. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/reminders/schedule_ends.dart` (the one
+  condition in `remindersCouldCome` for chores, and its doc comment's
+  chore line), `app/lib/core/domain/dashboard.dart` (a helper beside
+  `PropertyPlans.hasPracticesFrom`, for example
+  `hasPracticeFrom(today, practiceKey)`, or an optional `practiceKey` on
+  `hasPracticesFrom`, sharing its segments so the two can't disagree),
+  and the tests. `ReminderSync` should need no change.
+- **"In the plan", not "in season":** a practice chore counts while its
+  practice is in the plan from today on, even if none of the chore's
+  days falls in the practice's window. The rule may say yes when nothing
+  comes (S04-41's reading 1); AC3 checks only the other way.
+- **`practiceKey` is stable across versions,** so a practice kept by a
+  later version is the same practice, and one added by a later version
+  counts from today too.
+- S04-41 AC2's "an enabled chore counts, as today" now holds for custom
+  chores only. S04-41 is `Done` and isn't edited; this story changes it.
+- Nothing stored changes: no text, schema, key, id, kind, channel (D6) or
+  package.
+
+### S04-49 The owner box's hint is easy to read, and its guard row is its own
+
+Status: Todo
+Traces: NFR-5 (high contrast, readable outdoors), S04-44 AC1 and AC9, S04-43 AC5 (a guard row's `shows`); v0.4.0 observations 89 and 91 (added on 2026-12-05)
+
+Added on 2026-12-05 from v0.4.0 observations 89 and 91. Under an owner
+card's disabled box, "Type the property's address above first." is the
+tile's subtitle, so it is drawn in the disabled color with the label:
+about 2.7:1 in the light theme and 3.6:1 in the dark against the card.
+WCAG exempts an inactive control's own text, and `textContrastGuideline`
+skips it, but this line is the only one that says what to do. And
+S04-43's guard row for the checked box finds any checked
+`CheckboxListTile`, which the plan wizard's activities step also shows.
+
+As a landowner adding an owner before typing the ranch's address, I want
+the line under the grayed-out box to be easy to read outdoors, so that I
+know what to do first.
+
+**Acceptance criteria**
+
+1. Given an owner card's box disabled because the property's physical
+   address is empty (S04-44 AC1), then "Type the property's address
+   above first." is drawn in the theme's helper-text color
+   (`onSurfaceVariant`), not the disabled color, with at least 4.5:1
+   contrast against the card in the light and dark themes. The box and
+   its label still show as disabled. A test measures the hint's color
+   against the card's in both themes. [widget]
+2. Given that box, then a screen reader still hears one node with the
+   label, the hint, unchecked and disabled (S04-44 AC1), and a double tap
+   changes nothing. Given the box checked over an empty physical address,
+   then the hint shows as built (S04-44's reading 1), in the same color.
+   [widget]
+3. Given S04-44's tests, then each passes unchanged, AC9's at 320 dp with
+   2.0x text in both themes, checked and disabled, included (no overflow,
+   the row at least 48 dp, `androidTapTargetGuideline` and
+   `textContrastGuideline`). QA's `QA S04-44 AC1 (as built, observation
+   89): …` tests (`app/test/features/properties/owner_at_property_round23_qa_test.dart`)
+   change to expect at least 4.5:1, with a dated note naming observation
+   89. [widget]
+4. Given S04-43's guard row "Edit property with an owner card's box
+   checked" (`app/test/support/system_bar_surfaces.dart`), then its
+   `shows` finds the box by its key (`ValueKey('owner-at-property')`)
+   with the box checked, not any checked `CheckboxListTile`. A probe: the
+   row's `shows` finds nothing on the plan wizard's activities step with
+   its checked tiles. The guard's views for the row pass. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/properties/owner_cards.dart`
+  (`_AtPropertyBox`), the guard row, QA's round 23 test, and a new test.
+- **One way** (observation 89): give the subtitle's `Text` its own style
+  with `onSurfaceVariant`, which wins over the tile's disabled text
+  style, or draw the hint as a line under the tile with the box's
+  semantics kept as one node (AC2). Either keeps the text, the box's row
+  height and S04-44's behavior.
+- The owner's phone check of the hint in daylight ("Build order", round
+  23's step 3) is made on this build.
+- No text, schema, stored name, route or package change.
+
 ### Out of scope for v0.4.0
 
 What a reader might expect here, and where it goes instead.
@@ -11786,8 +12287,11 @@ What a reader might expect here, and where it goes instead.
 | "A hole must be inside its part" and "parts can't overlap" as shape problems (carried-over item 11); with them, a reason under "Can't be measured" for a part with no area left (v0.4.0 observation 13) | MAP-7 | The sprint that builds MAP-7's import (Next); S04-28 does "never a negative acreage" now |
 | Changes arriving from another phone under an open form; drafts of a form | SYN-4 | The sync design pass; D31 keeps no drafts |
 | Background rescheduling of reminders (workmanager), which replaces the last notification, and so also sends the reminders the 400-notification cap leaves for the last notification's day (v0.4.0 observation 8) | SCH-8, NFR-8 | With sync (O22) |
-| County lines and names on the overview, as an option the user turns on (Q177, O37) | MAP-14 | Being designed by the architect (a new section of `docs/design/map-overview.md`, 2026-12-04); stories after the design, in v0.4.0 if ready (S04-17 will likely change), else later. A data change (D30) |
-| Changes to the map by year: features moved from one year to another (the owner's question, 2026-12-04) | MAP (the design traces it) | Being designed by the architect (`docs/design/map-history.md`), likely for v0.5.0 |
+| County lines on a property's own map | MAP-14, D34 | Not planned (O44). The Census file's terms keep it to small scales (D39); it would need the Bureau's full-detail TIGER/Line lines, cut the same way, with the coast from elsewhere (overview design 10.10) |
+| County lines from the Bureau's full-detail TIGER/Line file, to show them closer in | MAP-14, D39 | Only if the owner wants the lines closer in for good (overview design 10.12, question 3; O51 keeps the Bureau's scale). Showing this file to `maxZoom` 12.5 would be one number in the cut-out, past the Bureau's stated scale (D39) |
+| Working out a property's county from the map (for example advice for O16's additional counties or O17's accounts) | CAD-1, D39 | Not from the Census file: its terms rule it out (overview design 10.9, 10.10). A later feature starts from a file that allows it |
+| Other reference lines (roads, rivers, ecoregions) | MAP-14 | Later, if asked; the "Map layers" sheet (S04-45) is where they would go (D30) |
+| Changes to the map by year: features moved from one year to another (the owner's question, 2026-12-04) | MAP (the design traces it) | v0.5.0, before Drive sync (O49, O50; `docs/design/map-history.md`, D35 to D38), with Sprint 5's stories |
 | Saving the wide view's imagery for use with no signal (Q178) | MAP-11, MAP-14 | Later; the tile store and the planner already take any bounds |
 | Drawing each property's boundary on the overview; marking the current property among the markers; a second way in (such as "Show on map" on the Properties tab); starting "Place on map" where the overview's camera is | MAP-14 | Later, when asked (overview design 9) |
 | The property map's empty start fitting `texasBounds` instead of `texasZoom` (finding V6) | MAP-1 | Later; one line |
@@ -11811,17 +12315,22 @@ Each has the assumption the developer uses until the owner answers.
 Numbering continues from v0.3.1's (Q175). Q176 to Q180 are the architect's
 questions 1 to 5 (overview design 7), and their assumptions are the
 architect's recommendations. Q188 and Q189 are the county questions in
-`docs/design/map-overview.md`, waiting for the owner; Q190 and Q191 come
-from the triage of observations 50 to 75. Every one of Q176 to Q180 is
+`docs/design/map-overview.md` (10.12), answered by the owner on
+2026-12-05 (O44, O45); Q190 and Q191 come
+from the triage of observations 50 to 75, and were answered the same day
+(O47, O48). The county design's questions 3 (`maxZoom`) and 4 (D39) were
+answered the same day too (O51, O52), so they have no number here. On
+2026-12-05 no question is open, and the triage of observations 88 to 95
+raises none. Every one of Q176 to Q180 is
 chosen to be reversible with no
 data change.
 
 | # | Question | Assumption |
 | --- | --- | --- |
 | Q176 | (owner away; assumption in use) On the overview, does tapping a property's marker show a small sheet first (name, county and acres, where the point came from, "Open map"), or switch to that property at once? | **A sheet first** (S04-15 AC4, D29). There is one current property for the whole app (D25), so a mis-tap would otherwise change the property Home and "Log work" use. It costs one more tap, and it is also how properties under one marker are told apart. If the owner prefers switching at once for a single property, only the tap handler changes. **Owner, 2026-12-04 (O36): agreed, a sheet first.** |
-| Q177 | (owner away; assumption in use) County lines on the overview, as well as the outline of Texas? | **The outline only** for v0.4.0 (S04-17). County lines without names say little, and names need label placement. The data file takes them later, with no change to the parser or the scene. **Owner, 2026-12-04 (O37): county lines and names too, as an option the user turns on.** The architect designs it; MAP-14's stories are amended. *(2026-12-04: the design is in progress; S04-17 will likely change, and new stories follow the design.)* |
+| Q177 | (owner away; assumption in use) County lines on the overview, as well as the outline of Texas? | **The outline only** for v0.4.0 (S04-17). County lines without names say little, and names need label placement. The data file takes them later, with no change to the parser or the scene. **Owner, 2026-12-04 (O37): county lines and names too, as an option the user turns on.** The architect designs it; MAP-14's stories are amended. *(2026-12-04: the design is in progress; S04-17 will likely change, and new stories follow the design.)* *(2026-12-05: S04-17, changed, and S04-45, from overview design 10 with the owner's O43 to O45, O51 and O52.)* |
 | Q178 | (owner away; assumption in use) Imagery for the overview's wide view with no signal: save nothing extra, or add "Save imagery" for the overview? | **Nothing extra** (D30). With no signal the overview shows markers and names over the outline, and a wide view opened once with signal still shows. Saving the state's box (about 500 tiles) can be added later on the same tile store. **Owner, 2026-12-04 (O36): agreed, nothing extra.** |
-| Q179 | Can the owner download the Census Bureau's states file at 1:20,000,000 (`cb_2023_us_state_20m.zip`, public domain) and send it to the main session? The cloud machine is refused by census.gov, as it was by usgs.gov (O23). | **Answered by the main session on 2026-12-04, no download needed:** Texas comes from Natural Earth's 1:50m states and provinces (public domain), read from its public GitHub repository (`nvkelso/natural-earth-vector`), and is saved in `docs/design/data/texas-outline-natural-earth-50m.json` (459 points, about 9 KB). About credits Natural Earth (S04-17 AC6). The owner may still prefer the Census file; swapping it is a data change only. **Owner, 2026-12-04 (O36): Natural Earth agreed.** |
+| Q179 | Can the owner download the Census Bureau's states file at 1:20,000,000 (`cb_2023_us_state_20m.zip`, public domain) and send it to the main session? The cloud machine is refused by census.gov, as it was by usgs.gov (O23). | **Answered by the main session on 2026-12-04, no download needed:** Texas comes from Natural Earth's 1:50m states and provinces (public domain), read from its public GitHub repository (`nvkelso/natural-earth-vector`), and is saved in `docs/design/data/texas-outline-natural-earth-50m.json` (459 points, about 9 KB). About credits Natural Earth (S04-17 AC6). The owner may still prefer the Census file; swapping it is a data change only. **Owner, 2026-12-04 (O36): Natural Earth agreed.** *(2026-12-05: replaced by the Census Bureau's county file at 1:500,000, O45 and Q189; S04-17 removes the Natural Earth files from `docs/design/data/`, and About credits the Bureau.)* |
 | Q180 | (owner away; assumption in use) Is the last notification (O22) sent when nothing is scheduled inside the 90 days, for example with reminders on and the next window five months away? | **Yes, on the 90th day,** because that is when a silent stop would lose a reminder. It isn't sent when no reminder could ever come: every reminder off, or no plan, chore or report due date (S04-20 AC2). **Owner, 2026-12-04 (O36): agreed.** |
 | Q181 | (owner away) May stories build on the proposed decisions D28 to D31 before the owner accepts them? `docs/design/decisions.md` says that no story follows them until they are accepted. | **Answered by the main session on 2026-12-04: no.** `decisions.md`'s rule stands: v0.3.1's stories built on D22 to D27 only after the owner accepted them. So S04-12 to S04-19, S04-22 and S04-33 wait for the owner, and so do S04-25, S04-34 and S04-35 (see "While the owner is away"). The stories that don't follow D28 to D31 are built meanwhile. **Owner, 2026-12-04 (O36): D28 to D31 are accepted, so the waiting stories are built now.** |
 | Q182 | (owner away; no assumption needed yet) S04-27 makes an owner card with only State "CO" ask for the owner's name. Once a name is typed, Save stores the owner with no mailing State, because S03-29 AC2 drops a State with no street, city or ZIP. Should an owner card keep a State typed on its own? | **Open, for the owner.** Built as S03-29 AC2 says (the State is dropped), and a test pins it. Recommended: keep it, since S04-27's story says nothing typed should vanish on Save. That is a change to S03-29 AC2 for owner cards only: a code change with no migration. **Owner, 2026-12-04 (O39): keep the State.** For owner cards only: S04-40. |
@@ -11830,8 +12339,10 @@ data change.
 | Q185 | (owner away) CLAUDE.md's stack row for `analyzer` reads "Write-path scan in tests (dev only, D03-50)", but the package is now used by four test scans: the write-path scan, S04-37's scan of `accuracyFeet`'s callers and QA's scans (v0.4.0 observation 37). May the row say so? | **Open, for the owner; nothing waits on it.** Every use is dev-only, `lib/` doesn't import it, and CLAUDE.md's package policy lets the team add `tools.dart.dev` packages without asking, so nothing is built differently. CLAUDE.md is the owner's file, so the team leaves the row as it is. **Recommended (owner away; recommended, not built):** yes: the row's first column reads "Source scans in tests (dev only; D03-50, S04-37)". **Owner, 2026-12-04 (O42): yes; CLAUDE.md updated by the main session.** |
 | Q186 | (owner, 2026-12-04) "Can we improve the suggestion to pop up quicker instead of having you type the whole address line and only suggest once you click off it?" | **Answered with the owner on 2026-12-04: as designed, no story.** Suggestions are asked after a pause in typing (`lookupPause`, 1 s), never per keystroke (D23, S04-3), once the street has at least 6 characters and two words (`minLookupLength`). Android's lookup matches whole addresses: it finds the place only once the street name is complete, so with a two-word street name the list comes when the address is complete. The owner: "I get that now." Suggestions as the user types, like Google Maps, would need Google's Places service with an API key and billing, which isn't planned (O24; out of scope table). If the list is ever hidden by the keyboard while the street field has focus, that is a defect against D04-5, whose phone check (criterion 7) is still open; nothing here shows it, so no question is raised for it. |
 | Q187 | (2026-12-04) S04-44's box on an owner card: the owner suggested "I live at that property". An owner card can be another person (a co-owner who lives elsewhere, a trust's trustee), and the box is about the mailing address. Which wording? | **Recommended, and the assumption meanwhile:** "Mailing address is the property's address". It reads right for any owner and says what is copied. Changing it is one text in `property_texts.dart`. **Answered by the owner on 2026-12-05 (O46): "Mailing address is the property's address", as built.** |
+| Q188 | (2026-12-04; overview design 10.12, question 1) County lines on the "All properties" map only, or on each property's own map too? | **Recommended:** the "All properties" map only (D34): lines at a property's scale need a more exact source. **Answered by the owner on 2026-12-05 (O44): the "All properties" map only.** S04-45 (AC1, AC11). |
+| Q189 | (2026-12-04; overview design 10.12, question 2) Would you like more exact county lines on the "All properties" map? | **Answered by the owner on 2026-12-05 (O45): yes, the Census Bureau's county file at 1:500,000, in v0.4.0,** which replaces Natural Earth for the outline too (D32). The architect cut and measured it (overview design 10.2, 10.5). Its display scale is followed (O51: `maxZoom` 10), and About credits the Bureau (D39, O52). S04-17 (changed) and S04-45. |
 | Q190 | (2026-12-04, v0.4.0 observation 73) The overview's marker sheet shows each property's name "in full, on two lines at most" (S04-15 AC4, overview design 4.3), but a name can have up to 100 characters. On a 360 dp phone, two lines beside "Open map" hold about 50 characters at the normal text size, 29 at 1.3x and 16 at the largest (2.0x), and longer names are cut with "…": at 2.0x, "Rancho Las Golondrinas" is cut. Should the sheet show the whole name on more lines, or keep two lines? | **Recommended, and the assumption meanwhile: the whole name, on as many lines as it needs**, in the marker's sheet and in "Not on the map" (S04-16 AC7). The sheets scroll already, most ranch names are short, and the sheet is where a name the marker shortened is read whole (design 4.3). Other ways: keep two lines and show the full name when it is tapped (hidden, and one more tap); or, at large text sizes, put "Open map" under the texts so the name has the row's full width (about twice the characters per line), which can be added to the first if rows at 2.0x look too tall at S04-15 AC12's phone check (step 8). Going back to two lines is one line in each sheet and its tests. *(Added on 2026-12-05 from v0.4.0 observation 81: QA's measurements of S04-16 as built, on 360 x 640 dp with Roboto.)* The cost at the largest text size (2.0x): a 100-character name's row is taller than its sheet's list. In "Not on the map" the row is 816 dp in a 448 dp list (the name 15 lines, 116 dp wide beside "Place on map"); in a marker's sheet it is 832 dp in a 344 dp list (about 12 lines, 159 dp wide beside "Open map"). At 1.0x the row is 156 dp and at 1.3x 290 dp. Every line and the button reach the screen by scrolling and nothing overflows (S04-16 AC7), but at 2.0x the name's start and the button aren't in view together. With the button under the name at large sizes, the name has the row's full width, about twice the characters per line, and the row is roughly half as tall. **The recommendation stands:** the whole name. The button under the name at large sizes is the add-on if the owner finds those rows too tall; it is a small story. **Answered by the owner on 2026-12-05 (O47): the whole name, as recommended and built (S04-16 AC7).** |
-| Q191 | (2026-12-04, v0.4.0 observation 68) With chore reminders on, any enabled chore keeps the last notification ("Your reminders stop after today") coming (S04-41 AC2: "as today"). A chore for a practice comes only on days its practice is in the plan in effect and in season, so on a phone whose plan has ended and whose only chore is for one of its practices, the last notification still comes every 90 days though no reminder can. Should such a chore count only while its practice can still bring a reminder? | **Assumption meanwhile: as built** (S04-41 AC2; QA's round 18 "as built" test pins it). **Recommended:** yes, in line with O40 ("count only what can still bring a reminder"): a practice chore counts only while its practice is in the plan in effect on today or a later day (S04-41 AC1's reading, for that one practice); a custom chore counts as today. It narrows the rule beyond O40's two answers, so it is the owner's call. If yes, a small new story changes one condition in `remindersCouldCome` (`schedule_ends.dart`, which no story still `Todo` touches) and QA's test, with nothing stored; it can join v0.4.0 in Developer 2's column. **Answered by the owner on 2026-12-05 (O48): yes, as recommended; a new v0.4.0 story follows.** |
+| Q191 | (2026-12-04, v0.4.0 observation 68) With chore reminders on, any enabled chore keeps the last notification ("Your reminders stop after today") coming (S04-41 AC2: "as today"). A chore for a practice comes only on days its practice is in the plan in effect and in season, so on a phone whose plan has ended and whose only chore is for one of its practices, the last notification still comes every 90 days though no reminder can. Should such a chore count only while its practice can still bring a reminder? | **Assumption meanwhile: as built** (S04-41 AC2; QA's round 18 "as built" test pins it). **Recommended:** yes, in line with O40 ("count only what can still bring a reminder"): a practice chore counts only while its practice is in the plan in effect on today or a later day (S04-41 AC1's reading, for that one practice); a custom chore counts as today. It narrows the rule beyond O40's two answers, so it is the owner's call. If yes, a small new story changes one condition in `remindersCouldCome` (`schedule_ends.dart`, which no story still `Todo` touches) and QA's test, with nothing stored; it can join v0.4.0 in Developer 2's column. **Answered by the owner on 2026-12-05 (O48): yes, as recommended; a new v0.4.0 story follows.** S04-48. |
 
 ### Observations triaged during v0.4.0 (owner away)
 
@@ -11962,6 +12473,27 @@ no text.
   S04-25's optional check, also with TalkBack on.
 - **No change, 2:** 85 and 87.
 
+Observations 88 to 95 (round 23, S04-40 and S04-44; round 24, S04-18 and
+S04-33) were triaged by the analyst on 2026-12-05 by the same rule. Only
+stories still `Todo` take criteria (S04-17, S04-35, S04-45 to S04-49);
+S04-34, being built, is left as it is. D04-13 (round 24) is a defect, not
+an observation: it is fixed in S04-34's batch and needs no story. No new
+owner question is needed: 89 changes a color, not a text or a rule, and
+S04-44 AC1's words hold; 92 keeps S04-33 AC1 as QA read it, and the fix
+the owner could ask for would keep AC1's words; 94 records a sentence the
+dialog already shows.
+
+- **Fix in v0.4.0 (new stories), 2, in one story:** 89 and 91 (S04-49),
+  built in Developer 1's column at step 7 with S04-48, after S04-47.
+- **Added to an existing story, 1:** 95 (S04-35 AC13's wording, and QA's
+  round 24 test with it).
+- **Later sprint, 0.**
+- **Owner question, 0.** 90 joins the phone checks under "Build order"
+  (round 23's steps, with the box's TalkBack check), and so do round
+  24's (S04-33 AC5 and S04-18 AC3). 92 is for the owner to read here.
+- **No change, 5:** 88, 90, 92, 93 and 94. With them, 94 adds the
+  dialog's sentence to the S04-33 row of "Texts and labels".
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
@@ -12051,6 +12583,14 @@ no text.
 | 85 | The lock and the registration take effect at the frame after the Save tap: keyboard text arriving in that frame shows but isn't saved, and a Home tap in it still replaces an unchanged form (trivial) | No change | It lasts one frame (about 16 ms). No one can pull down the notification shade and tap a reminder within it, or type on the screen's keyboard while tapping Save; only a hardware key pressed in that instant could, and its letter shows on a form that then closes with what was shown at the tap. A pushed reminder in that frame (84's case) is as unreachable. The fix would register the form outside the guard's build, a second path to keep in step with `_check` for every form that passes `busy`. QA's two "as built" tests pin today's behavior. |
 | 86 | After "Discard" while a photo is being prepared, the form stays open up to 30 s with no sign: Back shows nothing, and the fields still take typing, which is dropped (minor) | **Fix in v0.4.0: S04-47** (AC4) | The user chose to leave, so the form closes at once, without waiting for the photo; no lock, message or new text is needed. D03-170 holds: nothing is saved, and each photo still being prepared is deleted when it is ready, as the photo list already does for a form that is gone (S03-16 AC5). "Discard" from a tapped Home route then goes Home at once too, not after the photo. A "Discarding…" lock was weighed: it would say what is happening, but it adds a text and keeps the user waiting for something they discarded. It goes with 84 because both change how the busy entry form ends, in the same files. |
 | 87 | Nothing is announced to a screen reader when Save's wait starts; what TalkBack says for Save's changed label and for the message's snack bar needs a phone | No change; the owner's phone check ("Build order": S04-25's optional check, also with TalkBack on) | NFR-10 (screen-reader labels) is Next. The fields are still read, and Save's node reads the wait and is disabled (QA's test). The user has just double-tapped Save, so TalkBack's focus is on the control whose label changes, and Flutter's snack bars are live regions; whether TalkBack speaks them needs a phone, and an announcement added before that could make it say the same thing twice. If the check finds nothing is said when the wait starts, a small later story adds an announcement. |
+| 88 | The lookup's notice ("With signal, the address you type is sent to Google to suggest matches.") still shows under an owner card whose box is checked, though nothing is typed or sent from it while checked (trivial) | No change | The notice is the disclosure for the card's fields (O24), and it is true of them: once the box is unchecked, what is typed there is sent. Nothing is sent while it is checked (S04-44 AC2, QA's tests), so hiding it gains no privacy, and it would move the card's layout under the user's finger at each check and uncheck. QA's test pins it as built. |
+| 89 | "Type the property's address above first." under the disabled box is drawn in the disabled color, about 2.7:1 (light) and 3.6:1 (dark) against the card, though it is the only line that says what to do (minor) | **Fix in v0.4.0: S04-49** (AC1 to AC3) | Every new owner card on Add property shows it until the address is typed, and NFR-5 asks for high contrast outdoors. WCAG 1.4.3 exempts an inactive control's own text, and `textContrastGuideline` skips it, but this line is an instruction, not the control's label. The helper-text color (`onSurfaceVariant`), with the box and its label still disabled, changes no text, rule or stored value, so S04-44 AC1 holds and the owner isn't asked. It runs after S04-34, which changes the property form. |
+| 90 | With the box checked, the copied Street, City, State and ZIP look like editable fields; a tap focuses one with no keyboard (trivial) | No change now; the owner's phone check ("Build order": the owner card's box with TalkBack) | S04-44's reading 2 chose `readOnly` for full contrast on purpose, and the checked box just above says why. Whether it reads as broken, and whether TalkBack says "read only", needs a phone. If it reads as broken, a small later story gives the fields a sign; nothing is built before the check. |
+| 91 | S04-43's guard row for the checked owner box finds any checked `CheckboxListTile`, which the plan wizard's activities step also shows (trivial; test only) | **Fix in v0.4.0: S04-49** (AC4) | "Build order"'s note on S04-43's guard (observation 50) asks that a row's `shows` name something only the full surface has; the box's key, `owner-at-property`, does. It goes with 89, which changes the same box and must keep that row passing. |
+| 92 | While a handle is held, a shape squeezed under 1 square meter shows "<0.1 acres" until let go; the full check then says "in a line" and "Can't be measured" (S04-33 AC1; low) | No change in v0.4.0; for the owner to read here | QA reads S04-33 AC1 as allowing it: its first sentence keeps the held check "as today" (the two moved edges), the value shown is the shape's real size, Save can't be tapped while the only finger holds a handle, and a Save tapped with a second finger runs the full check and refuses it. Nothing wrong can be saved, and letting go corrects the bar. If the owner wants the bar never to measure such a shape even while held, a small later story counts a ring under 1 square meter as "Can't be measured" while held (a linear check). That makes AC1's last sentence ("never shows a net acreage that Save would refuse") hold while held too, without changing its words, so no question is raised. |
+| 93 | "Go to my location"'s fix moves the camera and draws the dot behind the property marker's sheet; S04-18's handoff said a fix that comes under the sheet is dropped (trivial; a reading) | No change | QA corrected the reading: S04-30 drops the fixes of the three requests that open or add something ("Point at my location", "Add my position", "Use my location"); "Go to my location" only moves the camera, as it does behind the feature and boundary sheets. Nothing opens or is saved, and the user sees the result when the sheet closes. QA's test pins it. |
+| 94 | "Discard changes to this shape?" shows the sentence "What you changed here won't be saved.", which "Texts and labels" didn't list for S04-33 (trivial) | No change (the sentence is added to the S04-33 row of "Texts and labels") | It is true, and it is the forms' own sentence: the edit uses `askDiscardChanges`, as S04-19's handoff and observation 70 intended, so every "Discard changes?" dialog reads alike. Dropping it would make the shape's dialog the one without it. Sprint 3's "Discard this drawing?" keeps none. |
+| 95 | S04-35 AC13 says each form still open after a throwing `discard` is usable again, but the shape edit's `discard` ends the edit; and QA's round 24 test expects no `kept` on the form under the edit (trivial) | **Add to S04-35** (AC13's wording and its tests) | AC13 now says that a guard whose `discard` ends what it guards (the shape edit) has ended once discarded, with its shape back, as the user's "Discard" asked, and that QA's `QA S04-33 AC4 (as built): the edit asked first, then a form under it whose discard throws: …` (`shape_edit_round24_qa_test.dart`) changes with it to expect the form under the edit told `kept`. Wording and one test; no behavior beyond AC13's own. |
 
 ### For the next requirements re-export (v0.4.0)
 
@@ -12062,7 +12602,9 @@ of v0.3.1's list above is replaced by item 1 here.
    each at its map point. It is reached from the Map tab's property picker.
    Properties close together show as one marker with a count. Properties
    with no map point are listed, each with 'Place on map'. It works with no
-   signal, over an outline of Texas."
+   signal, over an outline of Texas, with county lines and names as an
+   option the user turns on." (The last sentence was extended on
+   2026-12-05 from overview design 10.13, with S04-45.)
 2. **SCH-4 or SCH-8:** "When reminders are scheduled on the phone, one last
    notification on the last day they cover asks the user to open the app
    to keep them coming (O22)."
@@ -12132,7 +12674,10 @@ proposed; Q176 to Q179). The owner accepted D28 to D31 the same day
 
 ### Coming: county lines, and the map by year
 
-Recorded on 2026-12-04; no stories yet.
+Recorded on 2026-12-04; no stories yet. *Updated on 2026-12-05:* county
+lines and names are S04-17 (changed) and S04-45 in v0.4.0 (O43 to O45,
+O51, O52; overview design 10). The map by year is planned for v0.5.0,
+before Drive sync (O49, O50), with Sprint 5's stories.
 
 - **County lines and names on the overview** (O37), as an option the user
   turns on, beside the outline of Texas. The architect is designing the
