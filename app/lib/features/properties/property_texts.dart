@@ -78,6 +78,15 @@ const removeOwnerLabel = 'Remove owner';
 const moveUpLabel = 'Move up';
 const addOwnerLabel = 'Add owner';
 
+/// An owner card's box under Name (S04-44). The wording is the owner's
+/// call (Q187); this is the recommended text meanwhile.
+const mailingIsPropertyAddressLabel =
+    "Mailing address is the property's address";
+
+/// Under that box while the property's physical address is empty (S04-44
+/// AC1).
+const typePropertyAddressFirstHint = "Type the property's address above first.";
+
 // Property details (S03-1 AC4 to AC6, S03-29 AC13, AC27).
 const editLabel = 'Edit';
 const notSetLabel = 'Not set';

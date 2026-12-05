@@ -54,12 +54,23 @@ void main() {
       expect(ownerCardHasValue(zip: '  ', phone: '\t'), isFalse);
     });
 
-    test('QA S04-27 AC1 (reading 1, Q182, as built): a name and only State '
-        '"CO" clean to no mailing address, so the State isn\'t saved', () {
+    // Changed on 2026-12-05 for S04-40 AC7 (O39, the owner's answer to
+    // Q182): the cleanAddress checks stay, since that is the property's
+    // rule (S03-29 AC2, unchanged for the property, S04-40 AC2); the
+    // owner's rule, cleanOwnerAddress, keeps the State (S04-40 AC1). The
+    // name was "… clean to no mailing address, so the State isn't saved".
+    test('QA S04-27 AC1 (reading 1 replaced by S04-40, O39): only State '
+        '"CO" cleans to no address by the property\'s rule (cleanAddress), '
+        'and to State "CO" alone by the owner\'s (cleanOwnerAddress)', () {
       expect(ownerNameError('Jane Roe', state: 'CO'), isNull);
       final address = cleanAddress(state: 'CO');
       expect(address.isEmpty, isTrue);
       expect(address.state, isNull);
+      final owner = cleanOwnerAddress(state: 'CO');
+      expect(owner, const Address(state: 'CO'));
+      expect(owner.street, isNull);
+      expect(owner.city, isNull);
+      expect(owner.zip, isNull);
     });
   });
 

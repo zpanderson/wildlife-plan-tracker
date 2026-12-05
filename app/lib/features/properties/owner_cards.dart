@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/database.dart';
@@ -16,23 +17,42 @@ final class OwnerDraft {
     String state = defaultAddressState,
     String zip = '',
     String phone = '',
+    bool atProperty = false,
   }) : name = TextEditingController(text: name),
        street = TextEditingController(text: street),
        city = TextEditingController(text: city),
        state = TextEditingController(text: state),
        zip = TextEditingController(text: zip),
-       phone = TextEditingController(text: phone);
+       phone = TextEditingController(text: phone),
+       atProperty = ValueNotifier(atProperty) {
+    suggester.held = atProperty;
+  }
 
-  /// A card for the stored [owner], keeping its id.
-  factory OwnerDraft.of(PropertyOwner owner) => OwnerDraft(
-    id: owner.id,
-    name: owner.name,
-    street: owner.mailingStreet ?? '',
-    city: owner.mailingCity ?? '',
-    state: owner.mailingState ?? '',
-    zip: owner.mailingZip ?? '',
-    phone: owner.phone ?? '',
-  );
+  /// A card for the stored [owner], keeping its id. With [property], the
+  /// physical address as the form opens (cleaned), the box "Mailing address
+  /// is the property's address" opens checked when the owner's saved
+  /// mailing address is the same address ([sameAddress], S04-44 AC4), and
+  /// the card then shows the property's text (a case change at most).
+  factory OwnerDraft.of(PropertyOwner owner, {Address? property}) {
+    final mailing = Address(
+      street: owner.mailingStreet,
+      city: owner.mailingCity,
+      state: owner.mailingState,
+      zip: owner.mailingZip,
+    );
+    final atProperty = property != null && sameAddress(mailing, property);
+    final shown = atProperty ? property : mailing;
+    return OwnerDraft(
+      id: owner.id,
+      name: owner.name,
+      street: shown.street ?? '',
+      city: shown.city ?? '',
+      state: shown.state ?? '',
+      zip: shown.zip ?? '',
+      phone: owner.phone ?? '',
+      atProperty: atProperty,
+    );
+  }
 
   /// The stored owner's id; null for a new card.
   final String? id;
@@ -42,6 +62,37 @@ final class OwnerDraft {
   final TextEditingController state;
   final TextEditingController zip;
   final TextEditingController phone;
+
+  /// Whether "Mailing address is the property's address" is checked
+  /// (S04-44), for the form's run only: nothing stores it. While it is,
+  /// the mailing address follows the physical address ([follow]), its
+  /// fields are read only and its lookup asks nothing.
+  final ValueNotifier<bool> atProperty;
+
+  /// Checks or unchecks the box (S04-44 AC2, AC5). Checking copies
+  /// [property], the physical address as cleaned, into the mailing
+  /// address; unchecking leaves the copied values in the fields, which are
+  /// the owner's own from then on.
+  void setAtProperty(bool value, Address property) {
+    atProperty.value = value;
+    suggester.held = value;
+    if (value) follow(property);
+  }
+
+  /// Sets the mailing address's fields to [property], the physical address
+  /// as cleaned, as a pick fills them: not a user edit, so no pause and no
+  /// lookup (S04-44's notes). A part [property] lacks is emptied, so a
+  /// cleared physical address empties the card (AC6).
+  void follow(Address property) {
+    void set(TextEditingController controller, String? text) {
+      if (controller.text != (text ?? '')) controller.text = text ?? '';
+    }
+
+    set(street, property.street);
+    set(city, property.city);
+    set(state, property.state);
+    set(zip, property.zip);
+  }
 
   /// The Name field, checked again when another field of the card changes.
   final nameKey = GlobalKey<FormFieldState<String>>();
@@ -59,9 +110,10 @@ final class OwnerDraft {
   /// The owner as saved, cleaned (S03-29 AC2); null for a card with every
   /// field blank, which is dropped (AC10). The prefilled State alone, or an
   /// empty one, counts as blank; another State doesn't (S04-27 AC1), so
-  /// such a card is never dropped: its Name's error blocks Save first.
+  /// such a card is never dropped: its Name's error blocks Save first, and
+  /// once a name is typed that State is kept on its own (S04-40, O39).
   OwnerFields? toFields() {
-    final address = cleanAddress(
+    final address = cleanOwnerAddress(
       street: street.text,
       city: city.text,
       state: state.text,
@@ -101,12 +153,15 @@ final class OwnerDraft {
   /// The card's raw inputs for "Discard changes?" (D31, S04-22 AC1): its
   /// id and each field as typed; null for a card Save drops ([toFields]),
   /// so a blank card added and left is no change. An input added to the
-  /// card later is one more entry here.
+  /// card later is one more entry here: the box "Mailing address is the
+  /// property's address" is (S04-44 AC8). While it is checked, the address
+  /// fields hold what Save writes (they follow the physical address).
   List<Object?>? inputs() => toFields() == null
       ? null
       : [
           id,
           name.text,
+          atProperty.value,
           street.text,
           city.text,
           state.text,
@@ -127,6 +182,7 @@ final class OwnerDraft {
 
   void dispose() {
     suggester.dispose();
+    atProperty.dispose();
     for (final controller in texts) {
       controller.dispose();
     }
@@ -134,12 +190,14 @@ final class OwnerDraft {
 }
 
 /// "Owners" on the property form (S03-29 AC8, AC10): a card per owner with
-/// "Name", "Street or PO box", "City", "State", "ZIP" and "Phone", "Remove
-/// owner", and "Move up" on every card but the first; then "Add owner".
+/// "Name", the box "Mailing address is the property's address" (S04-44),
+/// "Street or PO box", "City", "State", "ZIP" and "Phone", "Remove owner",
+/// and "Move up" on every card but the first; then "Add owner".
 class OwnerCards extends StatelessWidget {
   const OwnerCards({
     super.key,
     required this.owners,
+    required this.propertyAddress,
     required this.onAdd,
     required this.onRemove,
     required this.onMoveUp,
@@ -147,11 +205,17 @@ class OwnerCards extends StatelessWidget {
   });
 
   final List<OwnerDraft> owners;
+
+  /// The physical address on the same form, as cleaned ([cleanAddress]):
+  /// what a checked box copies, and, while empty, why the box is disabled
+  /// (S04-44 AC1, AC2).
+  final ValueListenable<Address> propertyAddress;
   final VoidCallback onAdd;
   final ValueChanged<int> onRemove;
   final ValueChanged<int> onMoveUp;
 
-  /// A name changed, so the cards below may now repeat it, or no longer do.
+  /// A name changed, so the cards below may now repeat it, or no longer do;
+  /// or a card's box was checked or unchecked.
   final VoidCallback onChanged;
 
   @override
@@ -171,13 +235,14 @@ class OwnerCards extends StatelessWidget {
           _OwnerCard(
             key: ObjectKey(owner),
             owner: owner,
+            propertyAddress: propertyAddress,
             earlierNames: [
               for (final other in owners.take(index)) other.name.text,
             ],
             canMoveUp: index > 0,
             onRemove: () => onRemove(index),
             onMoveUp: () => onMoveUp(index),
-            onNameChanged: onChanged,
+            onChanged: onChanged,
           ),
         TextButton.icon(
           onPressed: onAdd,
@@ -193,19 +258,23 @@ class _OwnerCard extends StatelessWidget {
   const _OwnerCard({
     super.key,
     required this.owner,
+    required this.propertyAddress,
     required this.earlierNames,
     required this.canMoveUp,
     required this.onRemove,
     required this.onMoveUp,
-    required this.onNameChanged,
+    required this.onChanged,
   });
 
   final OwnerDraft owner;
+  final ValueListenable<Address> propertyAddress;
   final List<String> earlierNames;
   final bool canMoveUp;
   final VoidCallback onRemove;
   final VoidCallback onMoveUp;
-  final VoidCallback onNameChanged;
+
+  /// The name or the box changed.
+  final VoidCallback onChanged;
 
   void _revalidateName(String _) => owner.nameKey.currentState?.validate();
 
@@ -225,8 +294,19 @@ class _OwnerCard extends StatelessWidget {
     onPicked: () => _revalidateName(''),
   );
 
+  /// The box was checked or unchecked (S04-44 AC2, AC5): the Name's check
+  /// reads the copied values as typed on the card (AC7).
+  void _setAtProperty(bool value) {
+    owner.setAtProperty(value, propertyAddress.value);
+    _revalidateName('');
+    onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
+    // While the box is checked the address follows the physical address,
+    // read only (S04-44 AC2).
+    final following = owner.atProperty.value;
     return Card.outlined(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -240,7 +320,12 @@ class _OwnerCard extends StatelessWidget {
               fieldKey: owner.nameKey,
               validator: (text) => owner.nameError(text, earlierNames),
               capitalization: TextCapitalization.words,
-              onChanged: (_) => onNameChanged(),
+              onChanged: (_) => onChanged(),
+            ),
+            _AtPropertyBox(
+              checked: owner.atProperty.value,
+              propertyAddress: propertyAddress,
+              onChanged: _setAtProperty,
             ),
             // Suggestions show under the part typed in (D04-5); the notice
             // stays under the State and ZIP row (S04-3 AC7).
@@ -249,6 +334,7 @@ class _OwnerCard extends StatelessWidget {
               _text(
                 owner.street,
                 ownerStreetLabel,
+                readOnly: following,
                 validator: streetError,
                 capitalization: TextCapitalization.words,
                 onChanged: (_) => _addressEdited(AddressPart.street),
@@ -259,6 +345,7 @@ class _OwnerCard extends StatelessWidget {
               _text(
                 owner.city,
                 cityLabel,
+                readOnly: following,
                 validator: cityError,
                 capitalization: TextCapitalization.words,
                 onChanged: (_) => _addressEdited(AddressPart.city),
@@ -273,6 +360,7 @@ class _OwnerCard extends StatelessWidget {
                     child: _text(
                       owner.state,
                       stateLabel,
+                      readOnly: following,
                       validator: stateError,
                       capitalization: TextCapitalization.characters,
                       onChanged: (_) => _addressEdited(AddressPart.stateZip),
@@ -284,6 +372,7 @@ class _OwnerCard extends StatelessWidget {
                     child: _text(
                       owner.zip,
                       zipLabel,
+                      readOnly: following,
                       validator: zipError,
                       keyboard: TextInputType.number,
                       onChanged: (_) => _addressEdited(AddressPart.stateZip),
@@ -330,11 +419,13 @@ class _OwnerCard extends StatelessWidget {
     TextCapitalization capitalization = TextCapitalization.none,
     TextInputType keyboard = TextInputType.text,
     ValueChanged<String>? onChanged,
+    bool readOnly = false,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       key: fieldKey,
       controller: controller,
+      readOnly: readOnly,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       decoration: InputDecoration(
         labelText: label,
@@ -348,4 +439,46 @@ class _OwnerCard extends StatelessWidget {
       onChanged: onChanged,
     ),
   );
+}
+
+/// The box "Mailing address is the property's address" under an owner's
+/// Name (S04-44 AC1), on a row at least 48 dp tall. While the physical
+/// address is empty, "Type the property's address above first." shows
+/// under it, and the box is disabled unless it is checked: a checked box
+/// stays enabled so it can be unchecked (AC6). A screen reader reads the
+/// box, its state and that text together.
+class _AtPropertyBox extends StatelessWidget {
+  const _AtPropertyBox({
+    required this.checked,
+    required this.propertyAddress,
+    required this.onChanged,
+  });
+
+  final bool checked;
+  final ValueListenable<Address> propertyAddress;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ValueListenableBuilder<Address>(
+        valueListenable: propertyAddress,
+        builder: (context, address, _) {
+          final empty = address.isEmpty;
+          return CheckboxListTile(
+            key: const ValueKey('owner-at-property'),
+            value: checked,
+            enabled: checked || !empty,
+            onChanged: (value) => onChanged(value ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            minTileHeight: 48,
+            title: const Text(mailingIsPropertyAddressLabel),
+            subtitle: empty ? const Text(typePropertyAddressFirstHint) : null,
+          );
+        },
+      ),
+    );
+  }
 }

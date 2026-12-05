@@ -37,6 +37,9 @@ enum AddressPart { street, city, stateZip }
 /// - An unavailable, empty or failed lookup shows nothing (NFR-15).
 /// - After [close] (the form is saving or closing) nothing is asked and
 ///   every answer is ignored.
+/// - While [held] (an owner card whose address follows the property's,
+///   S04-44) nothing is asked, no list shows and an answer that comes is
+///   ignored; once released, the user's next edit asks as before.
 class AddressSuggester extends ChangeNotifier {
   AddressSuggester({
     required this.street,
@@ -84,6 +87,7 @@ class AddressSuggester extends ChangeNotifier {
   /// of them is never shown.
   var _round = 0;
   var _closed = false;
+  var _held = false;
   var _suggestions = const <AddressSuggestion>[];
 
   /// The query [suggestions] answer, or null with none showing.
@@ -102,6 +106,22 @@ class AddressSuggester extends ChangeNotifier {
     if (_closed || identical(value, _lookup)) return;
     _lookup = value;
     notifyListeners();
+  }
+
+  /// Whether the address follows another one and asks nothing (S04-44
+  /// AC2): an owner card with "Mailing address is the property's address"
+  /// checked. Holding it stops the pause, hides the list and drops any
+  /// answer on its way; releasing it asks nothing by itself.
+  bool get held => _held;
+  set held(bool value) {
+    if (_closed || value == _held) return;
+    _held = value;
+    if (!value) return;
+    _pause?.cancel();
+    _pause = null;
+    _userDue = false;
+    _round++;
+    _show(const [], null);
   }
 
   /// The suggestions showing, at most [maxSuggestions].
@@ -129,7 +149,7 @@ class AddressSuggester extends ChangeNotifier {
   /// The user changed the street, city, state or ZIP ([part]; with none,
   /// the part last edited): the pause starts again.
   void userEdited([AddressPart? part]) {
-    if (_closed || _lookup == null) return;
+    if (_closed || _held || _lookup == null) return;
     if (part != null) _editedPart = part;
     _pause?.cancel();
     _pause = Timer(lookupPause, _paused);
@@ -141,7 +161,7 @@ class AddressSuggester extends ChangeNotifier {
   /// a list it brings shows under [part]. Otherwise nothing happens: a
   /// query that got suggestions, or no match, isn't asked again.
   void userReturned(AddressPart part) {
-    if (_closed || _lookup == null) return;
+    if (_closed || _held || _lookup == null) return;
     if (!_lastUnavailable || _currentQuery != _lastAsked) return;
     _editedPart = part;
     _pause?.cancel();
@@ -216,7 +236,7 @@ class AddressSuggester extends ChangeNotifier {
   /// answer arriving, so it can't loop (S04-27 AC2, overview design 5.5).
   void _askIfDue() {
     final lookup = _lookup;
-    if (_closed || lookup == null || _asking) return;
+    if (_closed || _held || lookup == null || _asking) return;
     final userDue = _userDue;
     _userDue = false;
     final query = _currentQuery;

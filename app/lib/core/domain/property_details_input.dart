@@ -139,7 +139,9 @@ String? _singleLine(String? text) {
 }
 
 /// The address as saved from what the user typed (S03-29 AC2). Used for
-/// the property's physical address and each owner's mailing address.
+/// the property's physical address; an owner's mailing address goes
+/// through [cleanOwnerAddress], which keeps a State typed on its own
+/// (S04-40).
 Address cleanAddress({
   String? street,
   String? city,
@@ -160,6 +162,56 @@ Address cleanAddress({
     state: hasAddress ? _singleLine(state)?.toUpperCase() : null,
     zip: cleanZip,
   );
+}
+
+/// An owner's mailing address as saved from an owner card (S04-40, O39):
+/// [cleanAddress]'s result, except that a State typed on its own is kept.
+/// With street, city and ZIP blank and a State that is a value of its own
+/// ([ownerStateIsValue]: not empty and not the prefilled "TX"), the address
+/// is that State alone, trimmed and in capitals. The property's physical
+/// address keeps [cleanAddress] (S03-29 AC2, unchanged for it).
+Address cleanOwnerAddress({
+  String? street,
+  String? city,
+  String? state,
+  String? zip,
+}) {
+  final address = cleanAddress(
+    street: street,
+    city: city,
+    state: state,
+    zip: zip,
+  );
+  if (!address.isEmpty || state == null || !ownerStateIsValue(state)) {
+    return address;
+  }
+  return Address(state: _singleLine(state)?.toUpperCase());
+}
+
+/// Whether addresses [a] and [b] are the same address (S04-44 AC4): each of
+/// the four parts compared trimmed, with inner spaces collapsed and
+/// ignoring case, as `suggestionsFrom` compares addresses; a part blank on
+/// one side only differs. An address with every part blank is never the
+/// same as another, so an owner card opens with "Mailing address is the
+/// property's address" checked only over a physical address.
+bool sameAddress(Address a, Address b) {
+  List<String?> key(Address address) => [
+    for (final part in [
+      address.street,
+      address.city,
+      address.state,
+      address.zip,
+    ])
+      _singleLine(part)?.toLowerCase(),
+  ];
+  final keyA = key(a);
+  final keyB = key(b);
+  if (keyA.every((part) => part == null)) return false;
+  if (keyB.every((part) => part == null)) return false;
+  for (var i = 0; i < keyA.length; i++) {
+    if (keyA[i] != keyB[i]) return false;
+  }
+  return true;
 }
 
 /// A multi-line text as saved (Location, Legal description, High fence

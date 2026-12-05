@@ -9966,7 +9966,7 @@ and 47 (two comment leftovers) are trivial, for the analyst.
 
 ### S04-40 An owner card keeps a State typed on its own
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-1 (owners' mailing addresses), O39 (the owner's answer to Q182), O16, S03-29 AC2 (changed for owner cards only), S04-27 AC1 and its reading 1, NFR-14, NFR-15
 
 Added on 2026-12-04 from the owner's answer O39.
@@ -10050,6 +10050,92 @@ State, for owner cards only.
 - No schema, stored name, text or package change. Stored rows aren't
   rewritten: an owner saved before this story without the State stays
   as it is.
+
+**Handoff (developer, 2026-12-05)**
+
+Built on `593bc7d`, in one batch with S04-44 (built after it, in the same
+files). AC1 to AC7 have tests; none is `[manual]`. No schema, stored
+name, text, route or package change; stored rows aren't rewritten.
+
+*What changed*
+
+- `app/lib/core/domain/property_details_input.dart`: new
+  `cleanOwnerAddress({street, city, state, zip})`, the owner's rule. It
+  returns `cleanAddress`'s result, except when that is empty and
+  `ownerStateIsValue(state)` holds: then it is `Address(state: …)` with
+  the State trimmed (inner spaces collapsed, as every part is) and in
+  capitals. `cleanAddress` itself is unchanged (AC2); its doc comment now
+  says it is the physical address's rule and points to the owner's.
+- `app/lib/features/properties/owner_cards.dart`: `OwnerDraft.toFields()`
+  cleans the mailing address with `cleanOwnerAddress`; its doc comment
+  says a lone State is kept once a name is typed. `ownerCardHasValue`,
+  `ownerNameError`, the repository and Property details are untouched, as
+  the notes say.
+
+*Tests* (new ones named `S04-40 ACn: …`)
+
+- New `app/test/core/domain/owner_address_test.dart`: AC1 (4 unit tests:
+  "CO", "co", " co " and a tab give "CO", also with blank parts; "TX",
+  "tx", " TX ", empty, spaces and null give an empty address; with a
+  street, city or ZIP it equals `cleanAddress`'s result) and AC2 (1:
+  `cleanAddress(state: 'CO')` and "OK" stay empty). The same file holds
+  S04-44 AC4's four unit tests.
+- New `app/test/features/properties/owner_lone_state_test.dart` (13
+  widget tests): AC3 (Jane Roe with only "CO": stored State "CO" and no
+  street, city or ZIP; Property details shows "CO" in her row and not "No
+  mailing address"; Edit opens her card with State "CO"; " co " saves
+  "CO"), AC4 (a named card with the prefilled "TX", "tx", " TX " or an
+  empty State saves no mailing address; the same with no name shows no
+  error and is dropped), AC5 ("Tex" and "ZZ" show the State's error, Save
+  stays on the form, nothing stored) and AC6 (Add property with only
+  State "OK" stores no physical address). AC3's first test fails before
+  the change (mailing State null).
+- Changed for AC7, each with a dated note naming O39:
+  - `app/test/features/properties/address_form_fixes_test.dart`, "S04-27
+    AC1: a new owner card whose only change is State "CO" …": its last
+    check expects mailing State "CO", and street, city and ZIP null.
+  - `app/test/features/properties/address_form_round7_qa_test.dart`: now
+    "QA S04-27 AC1 (reading 1 replaced by S04-40, O39): a name and only
+    State "CO" saves the owner with mailing State "CO" and no street,
+    city or ZIP", expecting that.
+  - `app/test/core/domain/address_form_round7_qa_test.dart`: now "QA
+    S04-27 AC1 (reading 1 replaced by S04-40, O39): only State "CO"
+    cleans to no address by the property's rule (cleanAddress), and to
+    State "CO" alone by the owner's (cleanOwnerAddress)". Its
+    `cleanAddress` checks stay; `cleanOwnerAddress` is checked beside them.
+- No other test pinned the old behavior. I searched the tests for owner
+  cards given a lone State and for owners expected with no mailing State:
+  `property_screens_qa_round9b_test.dart`'s "only State CO" card is
+  removed before Save; `property_form_details_test.dart`'s "ZZ" and
+  "CO" cards have a street; round 20's blank card with "OK" checks the
+  snapshot, which reads the raw texts. None changed.
+
+*Checks (the batch, S04-40 and S04-44, 2026-12-05)*
+
+`flutter analyze`: no issues. `flutter test`, in six groups of at most
+two at a time: 7701 passed, 12 skipped, 0 failed, from 01:27 to 01:56
+UTC (about 29 minutes; 46 minutes of group time). The tile store's
+"(race, as built)" test passed. `build_runner` leaves the tree clean.
+Only the files changed here were formatted.
+
+*Readings*
+
+1. "Trimmed" also collapses inner spaces, as for every part of an
+   address. It makes no difference to what can be saved: a State with an
+   inner space ("C O") fails `stateError`, which blocks Save (AC5).
+2. `cleanOwnerAddress` keeps any lone State that `ownerStateIsValue`
+   accepts, valid or not ("zz" gives "ZZ"; a unit test says so). Nothing
+   invalid is stored because the State's own error blocks Save first, and
+   the owner repository checks `stateError` too.
+
+*For QA*
+
+- The physical address's Save still calls `cleanAddress`
+  (`property_form_screen.dart`, `_save` and `_inputs`), so a lone State
+  there is still dropped (AC6).
+- S04-44's box never copies a lone State: a physical address with only a
+  State is empty once cleaned, so a checked card follows it to four
+  empty fields (S04-44 AC7's test).
 
 ### S04-41 The last notification counts only what can still bring a reminder
 
@@ -10823,7 +10909,7 @@ trivial, for the developer.
 
 ### S04-44 An owner's mailing address can be the property's address
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-1 (owners' mailing addresses), O16, S03-29 AC2 and AC8, S04-3 (suggestions; `keepPoints`), S04-27 AC1, S04-40, D22 (the address's point stays with the physical address), D31 (the snapshot), NFR-5, NFR-15; the owner's request of 2026-12-04; Q187
 
 Added on 2026-12-04 from the owner's request: a box on the owner's card
@@ -10910,6 +10996,143 @@ scope table).
   Save (a case change at most).
 - It runs after S04-40 in one batch (both change `owner_cards.dart`).
 - No schema, stored name or package change. Two new texts.
+
+**Handoff (developer, 2026-12-05)**
+
+Built on `593bc7d` after S04-40, in the same batch. AC1 to AC9 have
+tests; none is `[manual]`. Nothing new is stored: no schema, stored name,
+route or package change. Two new texts, in `property_texts.dart`. The
+wording is Q187's recommended text, as the assumption meanwhile.
+
+*What changed*
+
+- `app/lib/core/domain/property_details_input.dart`: `sameAddress(a, b)`
+  (AC4): the four parts compared trimmed, inner spaces collapsed and
+  ignoring case; a part blank on one side only differs; an address with
+  every part blank is never the same as another, so an empty physical
+  address never opens a box checked.
+- `app/lib/features/properties/property_texts.dart`:
+  `mailingIsPropertyAddressLabel` ("Mailing address is the property's
+  address") and `typePropertyAddressFirstHint` ("Type the property's
+  address above first.").
+- `app/lib/features/properties/owner_cards.dart`:
+  - `OwnerDraft.atProperty`, a `ValueNotifier<bool>` for the form's run
+    only. `OwnerDraft.of(owner, property:)` opens it checked when
+    `sameAddress(mailing, property)`, and then fills the card with the
+    property's text (the notes' "Case").
+  - `setAtProperty(value, property)`: checking copies the physical
+    address and holds the card's suggester; unchecking releases it and
+    leaves the copied values in the fields (AC5).
+  - `follow(property)`: sets the four controllers from the physical
+    address as cleaned, as a pick fills fields (not a user edit: no pause
+    and no lookup). A part the address lacks is emptied (AC6).
+  - `inputs()` lists the box after the name (AC8). With the box on, the
+    four address entries are the followed texts, which are what Save
+    writes.
+  - The card: the box under Name (`_AtPropertyBox`, a
+    `CheckboxListTile` keyed `owner-at-property`, `minTileHeight: 48`,
+    the box leading). It is disabled while the physical address is empty
+    and the box isn't checked, with the hint as its subtitle, so a screen
+    reader hears the label, the hint and "disabled" together. While
+    checked, Street, City, State and ZIP are `readOnly`.
+  - `OwnerCards` takes `propertyAddress`, a `ValueListenable<Address>`.
+- `app/lib/features/properties/property_form_screen.dart`: `_physical`, a
+  `ValueNotifier<Address>` of the physical address as cleaned, updated
+  from its four controllers (so typing and a pick both count). When its
+  value changes, each checked card follows it and its Name is checked
+  again (AC7). The owner cards open against `_physical`'s first value
+  (the saved address, cleaned). `_typing` also listens to each card's box.
+- `app/lib/features/properties/address_suggestions.dart`:
+  `AddressSuggester.held`. While it is set, `userEdited`, `userReturned`
+  and `_askIfDue` do nothing. Setting it cancels a running pause, hides
+  the list and bumps the round, so an answer already on its way isn't
+  shown. Clearing it asks nothing by itself.
+
+*Tests* (all named `S04-44 ACn: …`)
+
+- `app/test/core/domain/owner_address_test.dart`: AC4's 4 unit tests
+  (the same address with case and spaces; four different ones, each way
+  round; a part blank on one side; empty addresses never the same).
+- New `app/test/features/properties/owner_at_property_test.dart` (27
+  widget tests):
+  - AC1 (2): the box's place under Name and above the street, its row's
+    height, disabled with the hint, the semantics (label and hint,
+    enabled state false, unchecked), a tap that changes nothing; the box
+    enabled by a street, city or ZIP and disabled again when it's
+    cleared, with "tx", "OK" or an empty State alone.
+  - AC2 (4): copying as cleaned, read only, following each edit; a
+    picked suggestion followed, with only the physical query asked (the
+    Texas box), nothing asked from the card's read-only fields, and the
+    point kept with the property; checking during the card's own pause
+    asks nothing; after an "unavailable" answer for the same address,
+    returning to the checked card's fields asks nothing. That last test
+    fails with `held` taken out of the suggester.
+  - AC3 (1): the owner's saved address equals the property's saved
+    address, the property's point is unchanged, and Property details
+    shows the owner's address.
+  - AC4 (5): opened checked over a saved address that differs only in
+    case and spaces (Save writes the property's text); opened unchecked
+    for a different address, a ZIP blank on the owner only, and an empty
+    physical address (with and without the owner's address).
+  - AC5 (1), AC6 (2), AC7 (4): see the criteria. AC7 also covers a blank
+    card checked and then left with an empty physical address: no error,
+    and the card is dropped.
+  - AC8 (4): opened checked and closed unchanged, by both backs, shows no
+    dialog; unchecking a box opened checked is a change though the texts
+    don't change, and checking it again is none; checking is a change,
+    unchecking with the copied texts left is still one, typing the old
+    street back is none, and "Discard" leaves every table as it was.
+    Both AC8 change tests fail with the box taken out of `inputs()`.
+  - AC9 (4): the box checked and disabled, at 320 x 640 dp with 2.0x
+    text (Roboto), in light and dark: no exception, the row within the
+    width and at least 48 dp, `androidTapTargetGuideline` and
+    `textContrastGuideline` pass, and the form scrolls to "Add owner"
+    with nothing overflowing.
+- `app/test/support/system_bar_surfaces.dart` (S04-43's guard): a new row,
+  "Edit property with an owner card's box checked", which opens Edit
+  property and checks Jane Doe's box (`pushThenTap`). Its `shows` is a
+  checked `CheckboxListTile`, which only the full form has. It adds 4
+  guard tests and 1 QA test. The form's last control is still "Add
+  owner", so the other rows' `shows` are unchanged.
+- No existing test changed for this story.
+
+*Checks:* as in S04-40's handoff (one run for the batch).
+
+*Readings*
+
+1. **The hint** shows whenever the physical address is empty. That
+   includes a checked box over an emptied address (AC6), where the box
+   stays enabled so it can be unchecked. "Disabled" means unchecked and
+   empty.
+2. **Read only** is `readOnly`, not `enabled: false`. The copied text
+   keeps its full contrast and can still be selected and copied, and the
+   fields' checks still run.
+3. **A checked card's Name** is checked again on each change to the
+   physical address, as the card's own address fields already do when
+   edited. So a blank Name shows "Enter the owner's name" as soon as the
+   box is checked (AC7), and the error goes if the address is emptied.
+4. **A checked card over an empty physical address** with no name and no
+   phone is a blank card: Save drops it and the snapshot ignores it, like
+   any blank card (S04-22's handoff asked for this decision). With a name
+   it saves with no mailing address (AC6).
+5. **Opening checked and the snapshot.** The card opens with the
+   property's text, and the snapshot is taken with it. So a form opened
+   for an owner whose saved text differs only in case closes with no
+   dialog, though Save would have rewritten that case. Nothing the user
+   typed is lost, and it is the notes' "a case change at most".
+6. **Unchecking** asks no lookup by itself. The next edit in the card's
+   fields asks as on any card (AC5's test).
+
+*For QA*
+
+- One `ValueKey('owner-at-property')` on each card's box (siblings in
+  different cards); tests use `.at(i)`.
+- `_physical` changes only when the cleaned address changes, so a
+  selection change or a space typed at the end of the street doesn't
+  rewrite the cards.
+- No `[manual]` criterion. On a phone, worth a look at QA's discretion:
+  TalkBack on the disabled box should read the label, then the hint, then
+  "disabled".
 
 ### S04-46 The overview's fit keeps markers below its status cards
 

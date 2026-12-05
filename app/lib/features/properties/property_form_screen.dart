@@ -187,7 +187,16 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     text: _stored?.highFenceNote,
   );
 
-  late final _owners = [for (final o in widget.owners) OwnerDraft.of(o)];
+  /// The physical address as cleaned ([cleanAddress]), following its four
+  /// fields: what an owner card's box "Mailing address is the property's
+  /// address" copies, and, while empty, why the box is disabled (S04-44).
+  late final _physical = ValueNotifier(_cleanPhysical());
+
+  /// The owner cards; a card whose saved mailing address is the physical
+  /// address opens with its box checked (S04-44 AC4).
+  late final _owners = [
+    for (final o in widget.owners) OwnerDraft.of(o, property: _physical.value),
+  ];
 
   /// The accounts, a stored account with no county preset to the County
   /// when there is one (section 1).
@@ -228,10 +237,36 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     ),
   );
 
+  Address _cleanPhysical() => cleanAddress(
+    street: _street.text,
+    city: _city.text,
+    state: _state.text,
+    zip: _zip.text,
+  );
+
+  /// The physical address's fields changed, by typing or a pick.
+  void _physicalEdited() => _physical.value = _cleanPhysical();
+
+  /// The physical address changed once cleaned: each owner card with its
+  /// box checked follows it, as a pick fills fields (no pause, no lookup),
+  /// and its Name is checked again, since the copied values count as typed
+  /// on the card (S04-44 AC2, AC6, AC7).
+  void _followPhysical() {
+    for (final owner in _owners) {
+      if (!owner.atProperty.value) continue;
+      owner.follow(_physical.value);
+      owner.nameKey.currentState?.validate();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _openedLocation = _location;
+    for (final controller in [_street, _city, _state, _zip]) {
+      controller.addListener(_physicalEdited);
+    }
+    _physical.addListener(_followPhysical);
     // Asked once when the form opens; it sends nothing (S04-3's notes).
     // Nothing is looked up until the user edits an address (D23).
     final lookup = ref.read(addressLookupProvider);
@@ -254,6 +289,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   @override
   void dispose() {
     _addressSuggester.dispose();
+    _physical.dispose();
     for (final controller in [
       _name,
       _totalAcres,
@@ -436,7 +472,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     _legal,
     _highFenceNote,
     for (final account in _accounts) account.number,
-    for (final owner in _owners) ...owner.texts,
+    for (final owner in _owners) ...[...owner.texts, owner.atProperty],
   ]);
 
   /// "Discard" was chosen, from Back or a notification: the form is
@@ -713,6 +749,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 const SizedBox(height: 8),
                 OwnerCards(
                   owners: _owners,
+                  propertyAddress: _physical,
                   onAdd: () => setState(
                     () => _owners.add(OwnerDraft()..suggester.lookup = _lookup),
                   ),

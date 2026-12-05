@@ -438,6 +438,21 @@ final barSurfaces = <BarSurface>[
     shows: find.text('John Doe'),
     open: push((w) => AppRoutes.editProperty(w.property.id)),
   ),
+  // S04-44 AC9 (2026-12-05): the property form with Jane Doe's box
+  // "Mailing address is the property's address" checked, so her card's
+  // address fields are read only and follow the physical address. `shows`
+  // is the checked box, which only the full form has.
+  BarSurface(
+    "Edit property with an owner card's box checked",
+    "route '/properties/:propertyId/edit'",
+    shows: find.byWidgetPredicate(
+      (widget) => widget is CheckboxListTile && widget.value == true,
+    ),
+    open: pushThenTap(
+      (w) => AppRoutes.editProperty(w.property.id),
+      (_) => find.byKey(const ValueKey('owner-at-property')).first,
+    ),
+  ),
   BarSurface(
     'Place on map',
     "route '/properties/:propertyId/place-on-map'",
