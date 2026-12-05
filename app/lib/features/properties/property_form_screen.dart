@@ -525,6 +525,23 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     }
   }
 
+  /// The tapped reminder whose "Discard" ran [_stopLookups] was dropped
+  /// after all (a form under this one whose discard threw; S04-35 AC13,
+  /// observation 129): the form is open with its values, so the addresses
+  /// suggest again, with the lookup if it became available meanwhile, and
+  /// each owner card following the property's address still asks nothing.
+  void _resumeLookups() {
+    _addressSuggester
+      ..reopen()
+      ..lookup = _lookup;
+    for (final owner in _owners) {
+      owner.suggester
+        ..reopen()
+        ..lookup = _lookup
+        ..held = owner.atProperty.value;
+    }
+  }
+
   /// The user changed the physical address's [part] (S04-3 AC1, D04-5).
   void _addressEdited(AddressPart part) => _addressSuggester.userEdited(part);
 
@@ -581,6 +598,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       busy: _saving,
       onBusy: () => _savingNotice.show(context),
       discard: _stopLookups,
+      onKept: _resumeLookups,
       child: Scaffold(
         appBar: AppBar(
           title: Text(title),

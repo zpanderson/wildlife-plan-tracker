@@ -87,6 +87,11 @@ Future<PhotoTestApp> _formOverThrowingGuard(
 }
 
 void main() {
+  // Changed on 2026-12-05 (D04-19 fixed): the test below was skipped with
+  // the ID and now runs; its "(as built)" twin, which pinned the Log work
+  // form left discarding (Save disabled, Back doing nothing, a later
+  // reminder refused), is deleted. The guard now tells the form it was
+  // kept (`DiscardGuard.onKept`), and the form clears its own discarding.
   group('QA S04-35 AC13: the app\'s forms discarded before a discard that '
       'throws', () {
     testWidgets('QA S04-35 AC13 (D04-19): the Log work form, discarded by '
@@ -104,35 +109,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(_logForm, findsNothing);
       expect(await photos.db.select(photos.db.logEntries).get(), isEmpty);
-    }, skip: true); // D04-19
-
-    testWidgets('QA S04-35 AC13 (D04-19, as built): the Log work form, '
-        'discarded by the registry before a form under it whose discard '
-        'throws, stays discarding: Save is disabled, and Back (the app '
-        'bar\'s or system back) does nothing, with no question and no '
-        'message, so the form can\'t be left', (tester) async {
-      await _formOverThrowingGuard(tester);
-      expect(_logForm, findsOneWidget);
-      // The guard is usable again and registers the form (it is changed
-      // and, to the guard, busy)...
-      expect(formGuardsOf(tester).count, 1);
-      // ...but the form's own `_discarding` stays set: Save is disabled.
-      expect(tester.widget<TextButton>(_save).onPressed, isNull);
-      // The app bar's back: no question, no message; the form stays.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(discardChangesDialog, findsNothing);
-      expect(find.byType(SnackBar), findsNothing);
-      expect(_logForm, findsOneWidget);
-      // System back: the same.
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(discardChangesDialog, findsNothing);
-      expect(_logForm, findsOneWidget);
-      // A tapped Home reminder is refused too (the form is "busy").
-      expect(await formGuardsOf(tester).mayReplaceStack(), isFalse);
-      await tester.pumpAndSettle();
-      expect(_logForm, findsOneWidget);
     });
 
     testWidgets('QA S04-35 AC13: Add property, discarded by the registry '

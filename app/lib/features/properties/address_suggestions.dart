@@ -36,7 +36,8 @@ enum AddressPart { street, city, stateZip }
 ///   an answer is shown only while its query is still the current one.
 /// - An unavailable, empty or failed lookup shows nothing (NFR-15).
 /// - After [close] (the form is saving or closing) nothing is asked and
-///   every answer is ignored.
+///   every answer is ignored, until [reopen] (the form was kept after all:
+///   a tapped reminder's navigation dropped, D04-19).
 /// - While [held] (an owner card whose address follows the property's,
 ///   S04-44) nothing is asked, no list shows and an answer that comes is
 ///   ignored; once released, the user's next edit asks as before.
@@ -201,6 +202,19 @@ class AddressSuggester extends ChangeNotifier {
     _pause?.cancel();
     _pause = null;
     _round++;
+    // A request running now is answered to no one: once reopened, its
+    // query is asked again rather than taken as answered.
+    if (_asking) _lastAsked = null;
+  }
+
+  /// Asks again after [close]: the form that closed it is open after all,
+  /// because a tapped reminder's navigation that discarded it was dropped
+  /// (S04-35 AC13, observation 129, D04-19). Nothing is asked by this
+  /// alone; the user's next edit asks as before. A list showing when it
+  /// closed still shows.
+  void reopen() {
+    _closed = false;
+    _userDue = false;
   }
 
   @override
@@ -255,8 +269,9 @@ class AddressSuggester extends ChangeNotifier {
     } on Object {
       result = const AddressLookupUnavailable();
     }
-    if (_closed) return;
+    // Cleared even when closed, so a [reopen] can ask.
     _asking = false;
+    if (_closed) return;
     // "Unavailable" isn't this query's answer: the user's next action on
     // the address asks it again (S04-27 AC2). A pick since then has made
     // its own address the last one asked; that stays.

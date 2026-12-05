@@ -109,10 +109,27 @@ class FormDocumentList extends ChangeNotifier {
     if (prepared != null) await discardFiles([prepared]);
   }
 
+  /// The documents [discardNew] deleted the copies of, still on the form
+  /// until it closes, or until [keptAfterDiscard] takes them off.
+  final _discardedIds = <String>{};
+
   /// Deletes the copies of every new document, when the form is discarded.
   Future<void> discardNew() async {
     final documents = _prepared.values.toList();
+    _discardedIds.addAll(_prepared.keys);
     _prepared.clear();
     await discardFiles(documents);
+  }
+
+  /// The form was kept after [discardNew] (the navigation it was discarded
+  /// for was dropped; S04-35 AC13, D04-19): the documents whose copies it
+  /// deleted leave the form, as they are gone (a gallery copy stays). Saved
+  /// documents and their pending kinds and removals are as they were.
+  void keptAfterDiscard() {
+    if (_discardedIds.isEmpty) return;
+    _items.removeWhere((item) => _discardedIds.contains(item.id));
+    _discardedIds.forEach(_kinds.remove);
+    _discardedIds.clear();
+    notifyListeners();
   }
 }

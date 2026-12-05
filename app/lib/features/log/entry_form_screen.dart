@@ -393,7 +393,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// "Discard" was chosen: the form deletes the new files and closes at
   /// once; photos still being prepared, and receipts still being added, are
   /// deleted when they come back (S04-47 AC4). Save is refused from then on
-  /// (D03-170).
+  /// (D03-170), unless a tapped reminder's navigation that discarded the
+  /// form is dropped after all ([_keptAfterDiscard], D04-19).
   var _discarding = false;
 
   /// The text fields, which change without a rebuild: the guard listens
@@ -940,6 +941,19 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     await _documents.discardNew();
   }
 
+  /// The tapped reminder whose "Discard" ran [_discardNew] was dropped after
+  /// all (a form under this one whose discard threw; S04-35 AC13, D04-19):
+  /// the form is usable again with its values, Save included. The new
+  /// photos and files whose copies were deleted leave the form, since they
+  /// are gone; photos and receipts still being prepared are added when
+  /// they are ready, as before "Discard". Saved photos and documents, and
+  /// their pending edits, are as they were.
+  void _keptAfterDiscard() {
+    _photos.keptAfterDiscard();
+    _documents.keptAfterDiscard();
+    if (mounted) setState(() => _discarding = false);
+  }
+
   /// Marks the form as closing and waits for the frame that lets the route
   /// pop: until then, the guard's `PopScope` would still hold it (S03-16
   /// AC5).
@@ -1049,7 +1063,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     // "Saving…" instead, and the form is registered, changed or not
     // (S04-25 AC2, AC3, AC6); a reminder whose route is pushed is dropped
     // with it (S04-47 AC1). Once Discard is chosen, Save is refused, so
-    // only Discard closes the form.
+    // only Discard closes the form, unless the reminder's navigation is
+    // dropped after all (D04-19).
     return DiscardGuard(
       inputs: _inputs,
       listenable: _texts,
@@ -1058,6 +1073,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       onBusy: _savingNotice,
       ask: _askLeave,
       discard: _discardNew,
+      onKept: _keptAfterDiscard,
       close: () => _close(GoRouter.of(context), false),
       child: _scaffold(theme, practice, number, warning),
     );

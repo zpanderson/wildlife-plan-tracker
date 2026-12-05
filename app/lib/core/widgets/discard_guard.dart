@@ -56,6 +56,10 @@ Future<bool> askDiscardChanges(
 ///   or not, so a save that waits is never lost to it (S04-25 AC6), and so
 ///   is a notification's pushed route, which the form's close would pop
 ///   (S04-47).
+/// - When a notification's Home route ran [discard] and was then dropped
+///   (a form under this one whose own discard threw, S04-35 AC13), the
+///   guard is usable again and [onKept] lets the form undo what [discard]
+///   set, so the form is usable again too (D04-19).
 ///
 /// Text fields change without the form rebuilding, so give their
 /// controllers as [listenable]; anything else that changes [inputs] must
@@ -70,6 +74,7 @@ class DiscardGuard extends ConsumerStatefulWidget {
     this.onBusy,
     this.ask,
     this.discard,
+    this.onKept,
     this.close,
     required this.child,
   });
@@ -98,6 +103,15 @@ class DiscardGuard extends ConsumerStatefulWidget {
   /// Drops what the form holds that isn't saved, after "Discard" and
   /// before the form closes or is replaced.
   final Future<void> Function()? discard;
+
+  /// Told when navigation that replaces the stack ran [discard] (or it
+  /// threw) and was then dropped: a form under this one whose own discard
+  /// threw (S04-35 AC13). The form undoes what [discard] set that would
+  /// keep it from being used (its own "discarding", lookups it stopped),
+  /// so it is usable again with its values; what [discard] deleted stays
+  /// deleted and must not show as present (D04-19). Not told after Back's
+  /// own "Discard", or when [discard] never ran.
+  final VoidCallback? onKept;
 
   /// Closes the form after "Discard". By default the route pops.
   final FutureOr<void> Function()? close;
@@ -218,7 +232,14 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
       // nor closes, which would undo that navigation. Back goes on only if
       // the navigation is dropped (a form under this one kept its changes).
       final replacing = _replacing;
-      if (replacing != null && (await replacing.future || !mounted)) return;
+      if (replacing != null) {
+        if (await replacing.future || !mounted) return;
+        // Kept after the registry's discard ran: the form, told so
+        // ([DiscardGuard.onKept]), rebuilds with what it undid (its own
+        // `busy`, D04-19) before Back goes on with it.
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      }
       // Save can't have started meanwhile: the dialog covered it.
       if (_discarding || _left || widget.leaving || widget.busy) return;
       setState(() => _discarding = true);
@@ -290,15 +311,21 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
   /// editing" here or under it, a question that threw, or a discard that
   /// threw, S04-35 AC13): a Back that shared the question goes on, and a
   /// form the registry was discarding is usable again: no longer
-  /// discarding, registered again while it has a change (`_check`), and
-  /// Back asks again.
+  /// discarding, the form told ([DiscardGuard.onKept], D04-19), registered
+  /// again while it has a change (`_check`), and Back asks again.
   void _keptByRegistry() {
-    if (_discardingToBeReplaced) {
-      _discardingToBeReplaced = false;
-      _discarding = false;
-      if (mounted) setState(() {});
+    try {
+      if (_discardingToBeReplaced) {
+        _discardingToBeReplaced = false;
+        _discarding = false;
+        if (mounted) {
+          widget.onKept?.call();
+          setState(() {});
+        }
+      }
+    } finally {
+      _settleReplacing(replaced: false);
     }
-    _settleReplacing(replaced: false);
   }
 
   @override
