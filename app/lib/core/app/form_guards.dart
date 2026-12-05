@@ -20,17 +20,19 @@ final class FormGuard {
   final void Function()? kept;
 }
 
-/// The forms that are open with a change (D31, S04-19 AC4).
+/// The forms that are open with a change (D31, S04-19 AC4), or whose Save
+/// waits (S04-25 AC6).
 ///
-/// A guarded form is registered only while it has a change: once it
-/// closes, saves or is back to its snapshot, it isn't. Navigation that
+/// A guarded form is registered only while it has a change or its Save
+/// waits: once it closes, saves, or is back to its snapshot with no save
+/// waiting, it isn't. Navigation that
 /// replaces the stack (a notification's Home route) asks them first with
 /// [mayReplaceStack]. `DiscardGuard` registers a form; a surface that isn't
 /// a form (an edit on the map) registers with [register] and [unregister].
 class FormGuards {
   final _open = <Object, FormGuard>{};
 
-  /// Whether any form has a change.
+  /// Whether any form has a change or a Save waiting.
   bool get hasChanges => _open.isNotEmpty;
 
   /// Whether [owner] is registered.
@@ -90,5 +92,6 @@ class FormGuards {
   }
 }
 
-/// The open forms with a change (S04-19 AC4).
+/// The open forms with a change, or whose Save waits (S04-19 AC4, S04-25
+/// AC6).
 final formGuardsProvider = Provider<FormGuards>((ref) => FormGuards());

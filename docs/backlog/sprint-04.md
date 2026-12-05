@@ -6760,7 +6760,7 @@ and `app/test/features/properties/save_imagery_round5_qa_test.dart`.
 
 ### S04-25 The entry form while Save waits
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-1, LOG-14, S03-15 AC7, S03-16 AC2, S03-19 AC2, D03-170, D31 (accepted, O36); carried-over item 23 (observations 272 and 235); S04-19 AC4 (widened) and v0.4.0 observation 58 (AC6, added on 2026-12-04)
 
 As a landowner saving an entry with a camera photo, I want the form to show
@@ -6824,6 +6824,154 @@ what gets saved.
   AC6's test fails.
 - Update QA's tests that pin Back being refused silently (D03-170) for
   the message, and name them in the handoff.
+
+**Handoff (developer)**
+
+Built on 2026-12-05. D31 applies; nothing here follows D32 to D34. No
+schema, stored data, route, package or surface change; one text added.
+None of S04-16's files is touched.
+
+*What changed*
+
+- `app/lib/core/widgets/discard_guard.dart` (AC6): `_check` registers the
+  form while `(_changed || widget.busy) && !widget.leaving && !_left`.
+  This widens S04-19 AC4 for every guarded form that passes `busy`. Today
+  only the entry form does; S04-22's four forms pass none, so nothing
+  changes for them (S04-34 AC10 is theirs). The doc comments say so.
+  `_askToBeReplaced` already answered "busy" before looking at the
+  inputs, so an unchanged form that is registered while Save waits calls
+  `onBusy` and refuses, with no dialog.
+- `app/lib/core/app/form_guards.dart`: doc comments only (the registry
+  holds forms with a change or a Save waiting).
+- `app/lib/core/widgets/entry_texts.dart`: `EntryTexts.savingWait`,
+  "Saving… The form closes when the entry is saved."
+- `app/lib/features/log/entry_form_screen.dart`:
+  - AC1, AC5: a new `_locked`, set once Save's checks pass (in the same
+    microtask as the tap, so no input comes between) and cleared when the
+    save ends without closing. While it is set, the form's column is
+    wrapped in `IgnorePointer` and `ExcludeFocus`: no field, switch,
+    dropdown, date picker, "Location on map", photo, receipt menu or
+    button takes a tap, and the focused field loses its focus, so the
+    keyboard closes and typing reaches nothing. The scroll view is outside
+    them, so the form still scrolls. The app bar's Save was already
+    disabled with "Saving photos…" or "Finding your position…".
+  - AC2, AC3, AC6: the guard gets `onBusy: _savingNotice`, which shows the
+    message as a snack bar, once while it shows (a second Back doesn't
+    queue another).
+  - AC4: when the save ends, the message is hidden, so "The entry couldn't
+    be saved." shows at once instead of waiting 4 s behind it, and the
+    message doesn't linger on Home after the form closes.
+
+*Tests*
+
+- New `app/test/features/log/entry_form_save_waits_test.dart`, 10 tests
+  (1 unit for the text, 9 widget):
+  - AC1, AC5 (photo wait, unplanned form): with the Notes field focused,
+    Save shows "Saving photos…" and is disabled; Notes loses its focus
+    and the keyboard has no client; typing into Notes and Hours, "Date
+    range", the date picker, the Activity and Unit dropdowns, "Location
+    on map", "Add photos", "Attach files" and the receipt's menu change
+    nothing and open nothing. The entry then holds exactly the tapped
+    values, its photo and its receipt.
+  - AC1, AC5 (position wait): "Finding your position…", disabled; the
+    form scrolls; typing and "Date range" change nothing; the entry has
+    the tapped notes and the fix.
+  - AC2: the app bar's back and system back (one test each): the message,
+    no dialog, the form stays; a second press shows one snack bar; the
+    save then closes the form once and the message goes.
+  - AC3: a Home tap for B on a changed form waiting for the position: the
+    message, no dialog, the form stays, the current property stays; after
+    the save, Home Ranch's Home still shows its overdue chore, and the
+    reminder tapped again opens B.
+  - AC4: a refused write after the wait (with Back pressed during it):
+    "The entry couldn't be saved." shows within a second and the message
+    is gone; Save is enabled; the notes are kept and can be typed again;
+    "Date range" toggles; Back asks "Discard changes?".
+  - AC6: an unchanged new entry: not registered at open, registered from
+    the tap; a Home tap for B shows the message with no dialog and is
+    dropped (B not current); system back shows it too; the fix comes: one
+    entry with it, the form closes, nothing registered.
+  - AC6, AC4: after a refused write the unchanged form isn't registered
+    (registered again only while changed), a Home tap then goes on to B;
+    and Back closes it at once.
+- `app/test/core/widgets/discard_guard_test.dart` (the developer's):
+  two new guard tests for AC6 on its sample form (unchanged and
+  registered while Save waits, refused and told, unregistered when saved;
+  after a failed save, registered only while changed). The sample form's
+  Save can now fail (its wait completed with a `StateError`).
+- Existing tests changed with the wider rule, each with a dated note:
+  - QA's `QA S04-19 AC5 (round 16 observation 58, as built): …` in
+    `entry_form_discard_round16_qa_test.dart` is now `QA S04-19 AC5
+    (round 16 observation 58; S04-25 AC6): …`: the unchanged form is
+    registered while Save waits, the Home tap shows the message with no
+    dialog and is dropped, and after the 5 s the entry is saved once
+    without the late fix and the form closes to Home Ranch.
+  - QA's `QA S04-19 AC5 (the developer's reading): …` in the same file
+    also expects the message (renamed with "S04-25 AC3").
+  - Back refused silently (D03-170), now expecting the message:
+    - QA's `QA S03-16 AC2, AC4 (D03-170) on the edit form: …` in
+      `entry_form_round13b_qa_test.dart`;
+    - QA's `QA S03-19 AC2 with D03-170: back while "Finding your
+      position…" asks nothing; …` in `logged_position_round13b_qa_test.dart`
+      (two presses, one message);
+    - the developer's `S03-16 AC2, AC5 (D03-170): back while "Saving
+      photos…" asks nothing …` in `entry_form_photo_fixes_test.dart`.
+  - Not changed: QA's two round 12b tests that press Back while Save runs
+    (`entry_photos_round12b_qa_test.dart`,
+    `entry_documents_round12b_qa_test.dart`) don't pin silence, and
+    still pass. No S04-22 test changes: those forms pass no `busy`.
+    `discard_guard_test.dart`'s S04-19 AC4 group ("only while it has a
+    change") still passes as written: none of its forms waits on Save.
+- Probes, each run and then undone:
+  - Registration while `busy` removed: both new guard tests, the two AC6
+    tests and QA's rewritten observation 58 test fail.
+  - `_locked` never set: both AC1 tests fail.
+  - `onBusy` not passed: 10 fail: both AC2 tests, the AC3, AC4 and first
+    AC6 tests, and the five changed existing tests above.
+  - The message not hidden when the save ends: both AC2 tests and the AC4
+    test fail.
+- `flutter analyze`: no issues. Full `flutter test`, in four folder
+  groups (two at a time, about 32 minutes in all): 7,592 passed, 12
+  skipped (QA's skipped tests elsewhere), none failed; the round 5 tile
+  store flake didn't show. Codegen leaves the tree clean. `system_bar_scan_test.dart` passes (no
+  surface added: a snack bar isn't one).
+
+*Readings I took*
+
+- **AC3's "the chore still shows on Home afterwards".** Home doesn't list
+  custom chores, so I read it as: the dropped tap changes nothing, and
+  what the reminder was about is still there. The test checks Home
+  Ranch's overdue chore row after the save, and that the same reminder
+  tapped again opens B's Home with its practice.
+- **AC1's "camera photo".** The test holds a gallery photo in
+  preparation; the camera's goes through the same intake and the same
+  wait (S03-16 AC2), so the lock is the same.
+- **AC1's "can't be changed" is a lock, not a disabled look.** The fields
+  keep their colors; Save's label says why nothing responds, and Back
+  says it in words. Graying every field would mean passing `enabled` to
+  each; I kept it to one wrapper. Easy to change if the owner wants it.
+- **The lock starts once Save's checks pass**, not at the tap itself:
+  when a field is wrong, Save brings it into view and focuses it (S02-7
+  AC7), which a lock from the tap would stop. A valid form's checks end
+  in the same microtask as the tap, so nothing can be typed between.
+- **"Discard" while photos are prepared** (D03-170) still makes the form
+  `busy` without saving. Back then returns silently through the guard's
+  own `_discarding`, as before; `_savingNotice` also shows only while
+  `_saving`, so "Saving…" never shows for a discard.
+- **One message at a time.** A second Back while it shows shows nothing
+  new; after it has gone (4 s), Back shows it again.
+
+*For QA*
+
+- The wider registration in `discard_guard.dart`, and that S04-22's forms
+  are unaffected (they pass no `busy`).
+- The four changed tests and QA's rewritten observation 58 test.
+- No `[manual]` criteria. An optional phone check:
+  1. Log work with location on, somewhere the fix is slow (indoors).
+  2. Type a note, tap Save: "Finding your position…". Tap the note: the
+     keyboard doesn't open.
+  3. Press Back: "Saving… The form closes when the entry is saved." The
+     form stays, then closes when saved, with the note.
 
 ### S04-26 Photos: small rule gaps, and photos being prepared for a closed sheet
 

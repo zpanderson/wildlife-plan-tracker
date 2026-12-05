@@ -342,6 +342,19 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   var _range = false;
   var _saving = false;
 
+  /// Save has checked the form and waits (for photos or the position) or
+  /// writes: until the save ends, no field, chip, picker or button can be
+  /// changed, so the entry holds what was shown at the tap (S04-25 AC1,
+  /// AC5). Set in the same microtask as the tap's checks, so no input
+  /// comes between them.
+  var _locked = false;
+
+  /// "Saving… The form closes when the entry is saved." shows, on
+  /// [_savingMessenger] (S04-25 AC2): while it shows it is the messenger's
+  /// current snack bar, since it was shown after hiding the one before.
+  var _savingNoticeShown = false;
+  ScaffoldMessengerState? _savingMessenger;
+
   /// "Location on map": the chosen features, kept in memory and written
   /// only on Save, like the other fields (S03-10 AC8).
   late Set<String> _featureIds;
@@ -631,8 +644,36 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     try {
       await _validateAndSave();
     } finally {
-      if (mounted && !_closing) setState(() => _saving = false);
+      // The save has ended: "Saving…" has nothing more to say, and
+      // "The entry couldn't be saved." shows at once (S04-25 AC4).
+      final messenger = _savingMessenger;
+      if (_savingNoticeShown && messenger != null && messenger.mounted) {
+        messenger.hideCurrentSnackBar();
+      }
+      if (mounted && !_closing) {
+        setState(() {
+          _saving = false;
+          _locked = false;
+        });
+      }
     }
+  }
+
+  /// Back or a tapped reminder while Save waits (S04-25 AC2, AC3, AC6):
+  /// the form stays, and says why. Once while it shows, so repeated taps
+  /// don't queue it.
+  void _savingNotice() {
+    if (!mounted || !_saving || _savingNoticeShown) return;
+    final messenger = ScaffoldMessenger.of(context);
+    _savingMessenger = messenger;
+    _savingNoticeShown = true;
+    messenger.hideCurrentSnackBar();
+    unawaited(
+      messenger
+          .showSnackBar(const SnackBar(content: Text(EntryTexts.savingWait)))
+          .closed
+          .then((_) => _savingNoticeShown = false),
+    );
   }
 
   Future<void> _validateAndSave() async {
@@ -644,6 +685,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (!mounted) return;
     final values = _validate().values;
     if (values == null) return;
+    // From here until the save ends, nothing on the form can change
+    // (S04-25 AC1, AC5).
+    setState(() => _locked = true);
     // S03-19 AC2: from Save, the position gets at most 5 more seconds.
     final position = _startPositionWait();
     // Photos still being prepared are saved with the entry (S03-16 AC2).
@@ -991,13 +1035,16 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _photos.place = _photoPlace();
     // S04-19: Back asks while the form has changes. While Save runs
     // (waiting for photos included) leaving isn't offered: the save goes on
-    // and closes the form (D03-170). Once Discard is chosen, Save is
-    // refused, so only Discard closes the form.
+    // and closes the form (D03-170); Back and a tapped reminder show
+    // "Saving…" instead, and the form is registered, changed or not
+    // (S04-25 AC2, AC3, AC6). Once Discard is chosen, Save is refused, so
+    // only Discard closes the form.
     return DiscardGuard(
       inputs: _inputs,
       listenable: _texts,
       leaving: _closing,
       busy: _saving || _discarding,
+      onBusy: _savingNotice,
       ask: _askLeave,
       discard: _discardNew,
       close: () => _close(GoRouter.of(context), false),
@@ -1058,218 +1105,234 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         // A column, not a lazy list, so every field is built and checked.
         child: SingleChildScrollView(
           padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (practice != null)
-                Padding(
-                  key: const ValueKey('log-header'),
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        practice.description,
-                        style: theme.textTheme.titleMedium,
+          // While Save waits, the form still scrolls, but nothing on it
+          // takes a tap or the keyboard's focus (S04-25 AC1).
+          child: IgnorePointer(
+            ignoring: _locked,
+            child: ExcludeFocus(
+              excluding: _locked,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (practice != null)
+                    Padding(
+                      key: const ValueKey('log-header'),
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            practice.description,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          Text(
+                            practice.activity.label,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        practice.activity.label,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                    )
+                  else ...[
+                    _gap(
+                      DropdownButtonFormField<Activity>(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        initialValue: _activity,
+                        decoration: _decoration('Activity'),
+                        isExpanded: true,
+                        items: [
+                          for (final activity in Activity.values)
+                            DropdownMenuItem(
+                              value: activity,
+                              child: Text(activity.label),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _activity = value ?? _activity),
                       ),
-                    ],
-                  ),
-                )
-              else ...[
-                _gap(
-                  DropdownButtonFormField<Activity>(
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    initialValue: _activity,
-                    decoration: _decoration('Activity'),
-                    isExpanded: true,
-                    items: [
-                      for (final activity in Activity.values)
-                        DropdownMenuItem(
-                          value: activity,
-                          child: Text(activity.label),
-                        ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _activity = value ?? _activity),
-                  ),
-                ),
-                _gap(
-                  TextFormField(
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    controller: _whatWasDone,
-                    decoration: _decoration('What was done'),
-                    validator: (_) => _error(EntryField.whatWasDone),
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                ),
-              ],
-              if (!_range)
-                _dateField(
-                  'Date',
-                  _startText,
-                  EntryField.startDate,
-                  end: false,
-                ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: SwitchListTile(
-                  title: const Text('Date range'),
-                  value: _range,
-                  onChanged: _setRange,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
-              ),
-              if (_range) ...[
-                _dateField(
-                  'Start date',
-                  _startText,
-                  EntryField.startDate,
-                  end: false,
-                ),
-                _dateField('End date', _endText, EntryField.endDate, end: true),
-              ],
-              if (practice != null)
-                _gap(
-                  TextFormField(
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    controller: _amount,
-                    decoration: _decoration('Amount').copyWith(
-                      suffixText: practice.unit?.label,
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      helper: warning,
                     ),
-                    onChanged: _amountChanged,
-                    validator: (_) => _error(EntryField.amount),
-                    keyboardType: number,
-                  ),
-                )
-              else
-                _gap(
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextFormField(
-                          autovalidateMode: AutovalidateMode.onUserInteraction,
-                          controller: _amount,
-                          decoration: _decoration('Amount')
-                              .copyWith(helper: warning),
-                          onChanged: _amountChanged,
-                          validator: (_) => _error(EntryField.amount),
-                          keyboardType: number,
-                        ),
+                    _gap(
+                      TextFormField(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        controller: _whatWasDone,
+                        decoration: _decoration('What was done'),
+                        validator: (_) => _error(EntryField.whatWasDone),
+                        textCapitalization: TextCapitalization.sentences,
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButtonFormField<PracticeUnit>(
-                          autovalidateMode: AutovalidateMode.onUserInteraction,
-                          key: _unitKey,
-                          initialValue: _unit,
-                          decoration: _decoration('Unit'),
-                          isExpanded: true,
-                          items: [
-                            for (final unit in PracticeUnit.values)
-                              DropdownMenuItem(
-                                value: unit,
-                                child: Text(unit.label),
-                              ),
-                          ],
-                          validator: (_) => _error(EntryField.unit),
-                          onChanged: (value) => setState(() => _unit = value),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              _gap(
-                TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _hours,
-                  decoration: _decoration('Hours worked'),
-                  validator: (_) => _error(EntryField.hours),
-                  keyboardType: number,
-                ),
-              ),
-              _gap(
-                TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _cost,
-                  decoration: _decoration('Cost').copyWith(
-                    prefixText: r'$',
-                    floatingLabelBehavior: FloatingLabelBehavior.always,
-                  ),
-                  validator: (_) => _error(EntryField.cost),
-                  keyboardType: number,
-                ),
-              ),
-              _gap(
-                TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _performedBy,
-                  decoration: _decoration('Performed by'),
-                  validator: (_) => _error(EntryField.performedBy),
-                  textCapitalization: TextCapitalization.words,
-                ),
-              ),
-              _gap(
-                TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _notes,
-                  decoration: _decoration('Notes'),
-                  validator: (_) => _error(EntryField.notes),
-                  minLines: 2,
-                  maxLines: 6,
-                  textCapitalization: TextCapitalization.sentences,
-                ),
-              ),
-              _gap(_locationOnMap()),
-              // S03-16 AC1: below "Location on map".
-              _gap(
-                PhotoSection(
-                  items: _photos.items,
-                  onOpen: _openPhoto,
-                  onAdd: _addPhotos,
-                ),
-              ),
-              // S03-18 AC1: below "Photos"; changes apply with Save.
-              _gap(
-                DocumentsSection(
-                  title: receiptsSectionTitle,
-                  items: _documents.items,
-                  removeTarget: PhotoTarget.entry.thisLabel,
-                  onOpen: (item) => openDocumentItem(context, ref, item),
-                  onKindChanged: (item, kind) =>
-                      _documents.setKind(item.id, kind),
-                  onRemove: (item) => _documents.remove(item.id),
-                  buttons: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      onPressed: _addReceiptPhoto,
-                      icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text(addReceiptPhotoLabel),
-                    ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      onPressed: _attachFiles,
-                      icon: const Icon(Icons.attach_file),
-                      label: const Text(attachFilesLabel),
                     ),
                   ],
-                ),
+                  if (!_range)
+                    _dateField(
+                      'Date',
+                      _startText,
+                      EntryField.startDate,
+                      end: false,
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: SwitchListTile(
+                      title: const Text('Date range'),
+                      value: _range,
+                      onChanged: _setRange,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                  ),
+                  if (_range) ...[
+                    _dateField(
+                      'Start date',
+                      _startText,
+                      EntryField.startDate,
+                      end: false,
+                    ),
+                    _dateField(
+                      'End date',
+                      _endText,
+                      EntryField.endDate,
+                      end: true,
+                    ),
+                  ],
+                  if (practice != null)
+                    _gap(
+                      TextFormField(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        controller: _amount,
+                        decoration: _decoration('Amount').copyWith(
+                          suffixText: practice.unit?.label,
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                          helper: warning,
+                        ),
+                        onChanged: _amountChanged,
+                        validator: (_) => _error(EntryField.amount),
+                        keyboardType: number,
+                      ),
+                    )
+                  else
+                    _gap(
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              controller: _amount,
+                              decoration: _decoration('Amount')
+                                  .copyWith(helper: warning),
+                              onChanged: _amountChanged,
+                              validator: (_) => _error(EntryField.amount),
+                              keyboardType: number,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            flex: 2,
+                            child: DropdownButtonFormField<PracticeUnit>(
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              key: _unitKey,
+                              initialValue: _unit,
+                              decoration: _decoration('Unit'),
+                              isExpanded: true,
+                              items: [
+                                for (final unit in PracticeUnit.values)
+                                  DropdownMenuItem(
+                                    value: unit,
+                                    child: Text(unit.label),
+                                  ),
+                              ],
+                              validator: (_) => _error(EntryField.unit),
+                              onChanged: (value) =>
+                                  setState(() => _unit = value),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  _gap(
+                    TextFormField(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      controller: _hours,
+                      decoration: _decoration('Hours worked'),
+                      validator: (_) => _error(EntryField.hours),
+                      keyboardType: number,
+                    ),
+                  ),
+                  _gap(
+                    TextFormField(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      controller: _cost,
+                      decoration: _decoration('Cost').copyWith(
+                        prefixText: r'$',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
+                      validator: (_) => _error(EntryField.cost),
+                      keyboardType: number,
+                    ),
+                  ),
+                  _gap(
+                    TextFormField(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      controller: _performedBy,
+                      decoration: _decoration('Performed by'),
+                      validator: (_) => _error(EntryField.performedBy),
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                  ),
+                  _gap(
+                    TextFormField(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      controller: _notes,
+                      decoration: _decoration('Notes'),
+                      validator: (_) => _error(EntryField.notes),
+                      minLines: 2,
+                      maxLines: 6,
+                      textCapitalization: TextCapitalization.sentences,
+                    ),
+                  ),
+                  _gap(_locationOnMap()),
+                  // S03-16 AC1: below "Location on map".
+                  _gap(
+                    PhotoSection(
+                      items: _photos.items,
+                      onOpen: _openPhoto,
+                      onAdd: _addPhotos,
+                    ),
+                  ),
+                  // S03-18 AC1: below "Photos"; changes apply with Save.
+                  _gap(
+                    DocumentsSection(
+                      title: receiptsSectionTitle,
+                      items: _documents.items,
+                      removeTarget: PhotoTarget.entry.thisLabel,
+                      onOpen: (item) => openDocumentItem(context, ref, item),
+                      onKindChanged: (item, kind) =>
+                          _documents.setKind(item.id, kind),
+                      onRemove: (item) => _documents.remove(item.id),
+                      buttons: [
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: _addReceiptPhoto,
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: const Text(addReceiptPhotoLabel),
+                        ),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: _attachFiles,
+                          icon: const Icon(Icons.attach_file),
+                          label: const Text(attachFilesLabel),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

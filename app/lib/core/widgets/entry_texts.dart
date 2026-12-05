@@ -41,6 +41,10 @@ abstract final class EntryTexts {
   static const gone = 'This entry was deleted.';
   static const back = 'Back';
 
+  /// Back, or a tapped reminder, while the entry form's Save waits
+  /// (S04-25 AC2, AC3, AC6).
+  static const savingWait = 'Saving… The form closes when the entry is saved.';
+
   /// The entry or its plan couldn't be read.
   static const loadFailed = "This entry couldn't be loaded.";
 }

@@ -244,9 +244,10 @@ void main() {
     );
 
     testWidgets(
-      'QA S03-16 AC2, AC4 (D03-170) on the edit form: Back while "Saving '
-      'photos…" asks nothing; the edit is saved with the new photo, which '
-      'keeps its file',
+      'QA S03-16 AC2, AC4 (D03-170; S04-25 AC2) on the edit form: Back '
+      'while "Saving photos…" asks nothing and shows "Saving… The form '
+      'closes when the entry is saved."; the edit is saved with the new '
+      'photo, which keeps its file',
       (tester) async {
         final (photos, property, _) = await _ranch();
         final entry = await photos.entry(property.id);
@@ -260,6 +261,12 @@ void main() {
         await tester.pageBack();
         await _frames(tester);
         expect(find.byType(AlertDialog), findsNothing);
+        // Changed on 2026-12-05 for S04-25 AC2: Back was refused silently
+        // (D03-170); it now says why.
+        expect(
+          find.text('Saving… The form closes when the entry is saved.'),
+          findsOneWidget,
+        );
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();
         expect(await photos.rowsOfEntry(entry.id), hasLength(1));

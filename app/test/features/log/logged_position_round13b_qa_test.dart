@@ -208,9 +208,10 @@ void main() {
     );
 
     testWidgets(
-      'QA S03-19 AC2 with D03-170: back while "Finding your position…" asks '
-      'nothing; the entry is saved with its receipt and the fix, and no '
-      'copy is discarded',
+      'QA S03-19 AC2 with D03-170 (S04-25 AC2): back while "Finding your '
+      'position…" asks nothing and shows "Saving… The form closes when the '
+      'entry is saved."; the entry is saved with its receipt and the fix, '
+      'and no copy is discarded',
       (tester) async {
         final location = HeldEntryLocation();
         final (photos, _, key) = await _ranch(location);
@@ -229,6 +230,12 @@ void main() {
         await _frames(tester);
         expect(find.byType(AlertDialog), findsNothing);
         expect(_finding, findsOneWidget, reason: 'still open');
+        // Changed on 2026-12-05 for S04-25 AC2: Back was refused silently
+        // (D03-170); it now says why, once for both presses.
+        expect(
+          find.text('Saving… The form closes when the entry is saved.'),
+          findsOneWidget,
+        );
 
         location.answers.single.complete(_fix);
         await tester.pumpAndSettle();

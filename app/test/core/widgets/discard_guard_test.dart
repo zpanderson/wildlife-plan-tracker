@@ -18,7 +18,8 @@ import '../../support/discard_helpers.dart';
 final saved = <String>[];
 
 /// A form with a text field and a selection, guarded, that "Save" writes
-/// to [saved] and closes. [busy] holds Save waiting until completed.
+/// to [saved] and closes. `saveWaits` holds Save waiting until completed;
+/// completed with an error, the save fails and the form stays.
 class _SampleForm extends StatefulWidget {
   const _SampleForm({this.saveWaits, this.onBusy});
 
@@ -43,7 +44,12 @@ class _SampleFormState extends State<_SampleForm> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    await widget.saveWaits?.future;
+    try {
+      await widget.saveWaits?.future;
+    } on StateError {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
     if (!mounted) return;
     saved.add('${_name.text} ($_kind)');
     setState(() => _closing = true);
@@ -466,6 +472,63 @@ void main() {
       expect(find.text('Start'), findsOneWidget);
       expect(saved, isEmpty);
       harness.guards.unregister(under);
+    });
+  });
+
+  group('S04-25 AC6: the guard registers the form while Save waits, '
+      'changed or not (S04-19 AC4 widened)', () {
+    testWidgets('S04-25 AC6: an unchanged form is registered from the Save '
+        'tap until the save ends; the registry is refused with no dialog '
+        'and the form is told; once saved, it isn\'t registered', (
+      tester,
+    ) async {
+      final waits = Completer<void>();
+      var told = 0;
+      final harness = _Harness(saveWaits: waits, onBusy: () => told++);
+      await harness.pump(tester);
+      expect(harness.guards.hasChanges, isFalse);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(harness.guards.count, 1);
+
+      expect(await harness.guards.mayReplaceStack(), isFalse);
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(told, 1);
+      expect(formOpen, findsOneWidget);
+      await systemBack(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(formOpen, findsOneWidget);
+      expect(told, 2);
+
+      waits.complete();
+      await tester.pumpAndSettle();
+      expect(formOpen, findsNothing);
+      expect(saved, ['Feeder 4 (Feeder)']);
+      expect(harness.guards.hasChanges, isFalse);
+    });
+
+    testWidgets('S04-25 AC6: after a save that fails, the form is '
+        'registered again only while it has a change', (tester) async {
+      final waits = Completer<void>();
+      final harness = _Harness(saveWaits: waits);
+      await harness.pump(tester);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(harness.guards.count, 1);
+
+      waits.completeError(StateError('refused'));
+      await tester.pumpAndSettle();
+      expect(formOpen, findsOneWidget);
+      expect(saved, isEmpty);
+      expect(harness.guards.hasChanges, isFalse);
+      await tester.enterText(nameField, 'Feeder 5');
+      await tester.pump();
+      expect(harness.guards.count, 1);
+      await tester.enterText(nameField, 'Feeder 4');
+      await tester.pump();
+      expect(harness.guards.hasChanges, isFalse);
+      expect(await harness.guards.mayReplaceStack(), isTrue);
     });
   });
 

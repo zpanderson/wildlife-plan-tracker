@@ -310,8 +310,9 @@ void main() {
   });
 
   group('QA S04-19 AC5: a reminder tapped while Save waits', () {
-    testWidgets('QA S04-19 AC5 (the developer\'s reading): Save waiting for '
-        'a photo on a changed form drops a Home tap with no dialog; the '
+    testWidgets('QA S04-19 AC5 (the developer\'s reading; S04-25 AC3): Save '
+        'waiting for a photo on a changed form drops a Home tap with no '
+        'dialog and shows "Saving…"; the '
         'save then finishes, the form closes to the screen under it, and '
         'the current property stays', (tester) async {
       final (photos, home, key) = await ranch();
@@ -328,6 +329,12 @@ void main() {
       await _frames(tester);
       expect(find.byType(AlertDialog), findsNothing);
       expect(_logForm, findsOneWidget);
+      // Added on 2026-12-05 for S04-25 AC3: the tap is no longer dropped
+      // silently.
+      expect(
+        find.text('Saving… The form closes when the entry is saved.'),
+        findsOneWidget,
+      );
 
       photos.intake.hold!.complete();
       await tester.pumpAndSettle();
@@ -345,12 +352,19 @@ void main() {
       expect(_guards(tester).hasChanges, isFalse);
     });
 
+    // Changed on 2026-12-05 for S04-25 AC6 (v0.4.0 observation 58): this
+    // test pinned, as built, the lost save (the unchanged form wasn't
+    // registered, so the Home tap replaced it and nothing was saved). The
+    // form is now registered while Save waits, changed or not: the tap is
+    // dropped with "Saving…", and the save goes on.
     testWidgets(
-      'QA S04-19 AC5 (round 16 observation 58, as built): Save waiting for '
-      'the position on an UNCHANGED new form isn\'t registered, so a Home '
-      'tap replaces the form at once and the entry is never saved',
+      'QA S04-19 AC5 (round 16 observation 58; S04-25 AC6): Save waiting '
+      'for the position on an UNCHANGED new form is registered, so a Home '
+      'tap shows "Saving… The form closes when the entry is saved." with '
+      'no dialog and is dropped; after the 5 s the entry is saved once, '
+      'without the late fix, and the form closes',
       (tester) async {
-        final (photos, _, key) = await ranch();
+        final (photos, home, key) = await ranch();
         final creek = await photos.app.addProperty('Creek Place');
         final location = _HeldLocation();
         photos.app.entryLocation = location;
@@ -363,18 +377,34 @@ void main() {
           find.widgetWithText(TextButton, findingPositionLabel),
           findsOneWidget,
         );
+        expect(_guards(tester).count, 1);
 
         photos.app.notifications.tap(_payload(_homeOf(creek)));
         await _frames(tester);
         expect(find.byType(AlertDialog), findsNothing);
-        expect(_logForm, findsNothing);
-        expect(appBarText('Creek Place'), findsOneWidget);
-        // Past Save's 5 s wait, and the fix answering late: nothing is saved.
+        expect(
+          find.text('Saving… The form closes when the entry is saved.'),
+          findsOneWidget,
+        );
+        expect(_logForm, findsOneWidget);
+        expect(appBarText('Creek Place'), findsNothing);
+        // Past Save's 5 s wait, and the fix answering late: saved once,
+        // without it.
         await _frames(tester, 60);
-        location.answers.single.complete(null);
+        location.answers.single.complete(
+          LoggedFix.tryCreate(30.0051234, -97.9951234, 8),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(await _entries(photos), isEmpty);
+        expect(_logForm, findsNothing);
+        expect(appBarText('Home Ranch'), findsOneWidget);
+        final saved = (await _entries(photos)).single;
+        expect(saved.loggedLatitude, isNull);
+        expect(
+          await photos.app.settings.getValue(SettingKeys.lastPropertyId),
+          home.id,
+        );
+        expect(_guards(tester).hasChanges, isFalse);
       },
     );
   });
