@@ -4590,7 +4590,7 @@ so that it stays on earlier years' maps with its entries and photos.
 
 ### S05-20 Map tools and a change of property
 
-Status: Ready for QA
+Status: Failed QA (QA Sprint 5 round 9; D05-5 major, D05-6 minor)
 Traces: MAP-3, USR-2, D25, D31, D43 (proposed, Q213, Q214), S04-5 AC3, S04-33 AC4, S05-4 AC7; review R3, section 6
 
 What ends unsaved work asks first, at the place that ends it (D43).
@@ -4835,6 +4835,39 @@ forms' own (`DiscardTexts`).
      boxes stack under S05-20's question as S05-4's do; its "Change date"
      picker too. `_savingMove` and `_savingShape` should also cover its
      writes ("It moved later", "Fix position").
+
+**QA (round 9, 2026-12-06, on `ee9ba0d`)**
+
+Failed QA on one major defect, D05-5, and one minor defect, D05-6
+(`docs/qa/sprint-05-report.md`, "Round 9: S05-20"). AC1, AC2 and AC5 to
+AC10 pass. AC3 and AC4 fail.
+
+- **D05-5 (major; AC3, AC4).** Home's "Switch property" sheet calls
+  `navigator.pop()` after `selectCurrentProperty` returns, without
+  checking that it is still open (`property_switcher_sheet.dart:99`).
+  - While S05-20's question, asked from that sheet, shows, a tapped
+    Home reminder closes the sheet with the root popups (D31). That
+    happens for the same property (the question closes as "Keep
+    editing"), or for another property after "Discard" on the shared
+    question.
+  - The late pop then takes the app's last page off the stack. go_router
+    asserts in debug. In a release build, going by go_router's code, the
+    app is left with no screen.
+  - Fix: pop only while the sheet is open, or close it before selecting.
+    Then commit QA's two tests from `qa-s05-round9-d05-5-repro.dart.txt`
+    in the session's scratchpad.
+- **D05-6 (minor; AC4; the developer's reading 3).** A same-property
+  Home reminder closes "Move Feeder 4 here?" as "Cancel", so on return
+  "Move" is there without its drag, unasked.
+  - Save's box over a shape edit keeps the moves in the same case.
+  - Fix: keep the drag when the box is closed by the reminder, not by
+    the user. Otherwise the analyst writes that exception into AC4.
+  - QA's "(as built, D05-6)" test goes with the fix.
+- The callers, the always-wrapped Map route and the changed tests were
+  each checked; see the report. `ee9ba0d` keeps what round 8's test
+  checked. QA added 11 tests to `tool_discard_test.dart` and renamed one
+  "(as built)" test that S05-20 AC5 now asks for (T3). Observations 47
+  to 49 are for the analyst; none needs the owner.
 
 ### S05-10 Fixing a past year's map: "Move" and "Edit shape"
 

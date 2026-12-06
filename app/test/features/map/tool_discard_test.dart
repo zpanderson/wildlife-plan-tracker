@@ -7,6 +7,8 @@
 // the tool (AC7); the dialog is on S04-43's list (AC8); a change of the
 // view shown asks too (AC9), a filter that keeps it doesn't (AC10). With
 // the fake surface; today is Nov 28, 2026.
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
@@ -27,6 +30,7 @@ import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
@@ -38,6 +42,7 @@ import '../../support/discard_helpers.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/place_write_fakes.dart';
+import '../../support/schedule_helpers.dart' show locationOf;
 import '../../support/system_bar_surfaces.dart' show barSurfaces;
 import '../../support/test_app.dart' show appBarText;
 import '../../support/year_map_helpers.dart';
@@ -252,6 +257,53 @@ double buttonHeight(WidgetTester tester, String label) => tester
       ),
     )
     .height;
+
+/// A property repository whose `setBoundary` waits for [gate] while it is
+/// set (QA S05-20 AC5, round 9).
+class _HeldBoundary extends PropertyRepository {
+  _HeldBoundary(super.db, {required super.clock})
+    : super(currentUserId: () async => 'local:test-user');
+
+  Completer<void>? gate;
+
+  @override
+  Future<Property> setBoundary(String propertyId, AreaGeometry area) async {
+    final held = gate;
+    if (held != null) await held.future;
+    return super.setBoundary(propertyId, area);
+  }
+}
+
+/// Pumps [r]'s app with [properties] as its property repository, on the
+/// Map tab (QA round 9).
+Future<void> _openHeld(
+  WidgetTester tester,
+  Ranch r,
+  _HeldBoundary properties,
+) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...r.map.app.overrides,
+        ...mapOverrides(
+          tiles: r.map.tiles,
+          surface: r.map.surface,
+          location: r.map.location,
+        ),
+        propertyRepositoryProvider.overrideWithValue(properties),
+      ],
+      child: const WildlifePlanTrackerApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await openMapTab(tester);
+}
+
+/// The shape edit bar's [label] button.
+Finder _editBarButton(String label) => find.descendant(
+  of: find.byKey(const ValueKey('shape-edit-bar')),
+  matching: find.text(label),
+);
 
 void main() {
   group(
@@ -1058,6 +1110,271 @@ void main() {
       await closeFiltersSheet(tester);
       expect(toolBar(Tool.drawing), findsOneWidget);
       expect(ranch.map.surface.scene.sketch!.points, hasLength(1));
+    });
+  });
+
+  group('QA S05-20 (round 9)', () {
+    testWidgets('QA S05-20 AC2 (round 9): "Keep editing" from the Properties '
+        'list keeps the list on screen, Home Ranch current and the drawing; '
+        'nothing is written', (tester) async {
+      final r = await Ranch.make();
+      final before = await r.stored();
+      await r.open(tester);
+      await r.start(tester, Tool.drawing);
+      await chooseCreek(tester, r, Caller.propertiesList);
+      expect(toolDiscardTitled(titleFor(Tool.drawing)), findsOneWidget);
+      await answerToolQuestion(tester, discard: false);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(locationOf(tester), AppRoutes.properties);
+      expect(await r.current(), r.home.id);
+      await openMapTab(tester);
+      expect(appBarText('Home Ranch'), findsOneWidget);
+      r.expectKept(Tool.drawing);
+      expect(await r.stored(), before);
+    });
+
+    for (final tool in Tool.values) {
+      testWidgets('QA S05-20 AC2 (round 9): ${tool.name}: "Keep editing" on a '
+          'reminder\'s Home route for Creek Place drops the tap: the Map tab '
+          'stays on screen with the tool, Home Ranch is current, and nothing '
+          'is written', (tester) async {
+        final r = await Ranch.make();
+        final before = await r.stored();
+        await r.open(tester);
+        await r.start(tester, tool);
+        tapReminder(r, '/home?propertyId=${r.creek.id}');
+        await tester.pumpAndSettle();
+        expect(toolDiscardTitled(titleFor(tool)), findsOneWidget);
+        await answerToolQuestion(tester, discard: false);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(locationOf(tester), startsWith(AppRoutes.map));
+        expect(await r.current(), r.home.id);
+        expect(appBarText('Home Ranch'), findsOneWidget);
+        r.expectKept(tool);
+        expect(await r.stored(), before);
+      });
+    }
+
+    testWidgets('QA S05-20 (round 9): Home\'s picker asks, and a reminder for '
+        'Creek Place that comes while the question shows shares it: one '
+        'dialog; "Keep editing" drops both: the picker closes, Home shows '
+        'Home Ranch, and the drawing is kept', (tester) async {
+      // With "Discard", or with a reminder for Home Ranch itself, the
+      // picker's late pop takes the last page off the stack (D05-5).
+      final r = await Ranch.make();
+      final before = await r.stored();
+      await r.open(tester);
+      await r.start(tester, Tool.drawing);
+      await chooseOnHome(tester, 'Creek Place');
+      expect(toolDiscardDialog, findsOneWidget);
+      tapReminder(r, '/home?propertyId=${r.creek.id}');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget, reason: 'shared');
+      await answerToolQuestion(tester, discard: false);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(locationOf(tester), AppRoutes.home);
+      expect(await r.current(), r.home.id);
+      expect(appBarText('Home Ranch'), findsOneWidget);
+      await openMapTab(tester);
+      r.expectKept(Tool.drawing);
+      expect(await r.stored(), before);
+    });
+
+    // A feature's shape edit whose write runs: shape_edit_round24_qa_test's
+    // "QA S04-33 AC4, S05-20 AC5" test (renamed in round 9).
+    testWidgets('QA S05-20 AC5 (round 9): the boundary\'s shape edit whose '
+        'Save writes holds nothing: a reminder for Creek Place asks nothing '
+        'and goes on, and the write lands', (tester) async {
+      final r = await Ranch.make();
+      final properties = _HeldBoundary(r.map.db, clock: r.map.app.clock);
+      await _openHeld(tester, r, properties);
+      final before = (await r.map.app.properties.getById(r.home.id))!.boundary;
+      await r.start(tester, Tool.boundary);
+      properties.gate = Completer<void>();
+      await tester.tap(_editBarButton(DrawingTexts.save));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      tapReminder(r, '/home?propertyId=${r.creek.id}');
+      await tester.pumpAndSettle();
+      expect(toolDiscardDialog, findsNothing);
+      expect(await r.current(), r.creek.id);
+      properties.gate!.complete();
+      properties.gate = null;
+      await tester.pumpAndSettle();
+      final after = (await r.map.app.properties.getById(r.home.id))!.boundary;
+      expect(after, isNot(before));
+      expect(after, contains('-97.97'));
+    });
+
+    testWidgets('QA S05-20 AC5 (round 9): a boundary drawn and saved, whose '
+        'write runs, holds nothing: a reminder for Creek Place asks nothing '
+        'and goes on, and the boundary is stored on Home Ranch', (
+      tester,
+    ) async {
+      final map = FeatureTestApp();
+      final home = await map.property('Home Ranch');
+      final creek = await map.app.addProperty('Creek Place');
+      final properties = _HeldBoundary(map.db, clock: map.app.clock);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...map.app.overrides,
+            ...mapOverrides(
+              tiles: map.tiles,
+              surface: map.surface,
+              location: map.location,
+            ),
+            propertyRepositoryProvider.overrideWithValue(properties),
+          ],
+          child: const WildlifePlanTrackerApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openMapTab(tester);
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(AddSheetTexts.boundary));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.boundary));
+      await tester.pumpAndSettle();
+      for (final point in rectangle.parts.first.outer.take(4)) {
+        map.surface.tap(point);
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('drawing-bar')),
+          matching: find.text('Finish'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final save = find.descendant(
+        of: find.byType(BoundaryFinishSheet),
+        matching: find.text('Save'),
+      );
+      expect(save, findsOneWidget);
+      // With the question still possible: a reminder now would ask.
+      expect(toolGuardsOf(tester).asksFor(creek.id), isTrue);
+      properties.gate = Completer<void>();
+      await tester.tap(save);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(toolGuardsOf(tester).asksFor(creek.id), isFalse);
+
+      map.app.notifications.tap(
+        notificationPayload(
+          route: '/home?propertyId=${creek.id}',
+          fireAt: DateTime.utc(2026, 12, 10, 8),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(toolDiscardDialog, findsNothing);
+      expect(appBarText('Creek Place'), findsOneWidget);
+      properties.gate!.complete();
+      properties.gate = null;
+      await tester.pumpAndSettle();
+      expect((await map.app.properties.getById(home.id))!.boundary, isNotNull);
+      expect((await map.app.properties.getById(creek.id))!.boundary, isNull);
+    });
+
+    testWidgets('QA S05-20 AC4 (round 9, as built, D05-6): "Move Feeder 4 '
+        'here?" open when a reminder for Home Ranch itself is tapped: nothing '
+        'is asked and Home shows; back on the Map tab "Move" is there, but '
+        'the point is back where it was stored: the drag is lost unasked', (
+      tester,
+    ) async {
+      final r = await Ranch.make();
+      final before = await r.stored();
+      await r.open(tester);
+      await r.start(tester, Tool.move);
+      r.map.surface.endMarkerDrag(r.feeder);
+      await tester.pumpAndSettle();
+      expect(find.text(moveFeatureTitle('Feeder 4')), findsOneWidget);
+
+      tapReminder(r, '/home?propertyId=${r.home.id}');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(appBarText('Home Ranch'), findsOneWidget);
+      await openMapTab(tester);
+      expect(toolBar(Tool.move), findsOneWidget, reason: 'the tool is there');
+      expect(
+        r.map.surface.scene.points
+            .singleWhere((p) => p.featureId == r.feeder)
+            .point,
+        isNot(movedTo),
+        reason: 'D05-6: the drag is gone',
+      );
+      expect(toolGuardsOf(tester).asksFor(r.creek.id), isFalse);
+      expect(await r.stored(), before);
+    });
+
+    testWidgets('QA S05-20 (round 9, as built, observation 47): a link to '
+        'Feeder 4 with no date, opened from another tab during a drawing '
+        'with a point, asks nothing: the drawing goes on, the camera moves '
+        'to the feeder, and no sheet opens', (tester) async {
+      final r = await Ranch.make();
+      await r.open(tester);
+      await r.start(tester, Tool.drawing);
+      final moves = r.map.surface.camera!.moves.length;
+      await openTab(tester, 'Entries');
+      await goTo(tester, AppRoutes.mapFeature(r.home.id, r.feeder));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(locationOf(tester), startsWith(AppRoutes.map));
+      r.expectKept(Tool.drawing);
+      expect(find.byType(FeatureSheet), findsNothing);
+      expect(r.map.surface.camera!.moves.length, greaterThan(moves));
+    });
+
+    testWidgets('QA S05-20 AC1, AC8 (round 9): a 100-character property name '
+        'on a 360 x 640 dp phone at 2.0x text: the question scrolls, nothing '
+        'overflows, and "Keep editing" is reached and keeps the drawing', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final name = 'Long Name Ranch ${'x' * 84}';
+      expect(name.length, 100);
+      final map = FeatureTestApp();
+      final home = await map.property(name);
+      await map.app.properties.setBoundary(home.id, rectangle);
+      await map.app.addProperty('Creek Place');
+      await map.pump(tester);
+      await openMapTab(tester);
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(AddSheetTexts.line));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.line));
+      await tester.pumpAndSettle();
+      expect(toolBar(Tool.drawing), findsOneWidget);
+      map.surface.tap(gp(30.002, -97.998));
+      await tester.pumpAndSettle();
+
+      await chooseOnHome(tester, 'Creek Place');
+      expect(tester.takeException(), isNull);
+      expect(toolDiscardTitled(ToolDiscardTexts.drawing(name)), findsOneWidget);
+      final keep = find.descendant(
+        of: toolDiscardDialog,
+        matching: find.widgetWithText(TextButton, DiscardTexts.keepEditing),
+      );
+      await tester.ensureVisible(keep);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(keep).height, greaterThanOrEqualTo(48));
+      await tester.tap(keep);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        await map.app.settings.getValue(SettingKeys.lastPropertyId),
+        home.id,
+      );
+      await openMapTab(tester);
+      expect(map.surface.scene.sketch!.points, hasLength(1));
     });
   });
 }

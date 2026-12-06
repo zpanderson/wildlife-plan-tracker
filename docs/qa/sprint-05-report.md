@@ -3231,3 +3231,429 @@ S05-21, S05-16 and S05-3's retest have no `[manual]` criteria.
   and S05-6: **Todo**.
 
 **Open defects:** none.
+
+## Round 9: S05-20
+
+On 2026-12-06, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard ee9ba0d`
+("Point QA round 8's D05-4 test at the map's tool guards"). S05-20 is
+`28864d2` (merged as `92c4d34`), built on `78791c1`; `ee9ba0d` changes
+one test after the merge. QA touched no file under `app/lib/`. A
+developer was building S05-25 on this machine at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-20 Map tools and a change of property | 10 | 8 | 2 (AC3, AC4: D05-5; AC4: D05-6) | 0 | Failed QA (D05-5 major, D05-6 minor) |
+
+- **D05-5 (major).** Home's "Switch property" sheet pops itself after
+  `selectCurrentProperty` returns, without checking that it is still
+  open. While S05-20's question (asked from that sheet) shows, a tapped
+  Home reminder closes the sheet with the root popups (D31). When the
+  question then ends, the sheet's late `pop()` takes the app's last
+  page off the stack. This happens with a reminder for the same property
+  (the question closes as "Keep editing") or with "Discard" on a shared
+  question for another property. Before S05-20 nothing could come
+  between the tap and the pop.
+- **D05-6 (minor).** A same-property Home reminder closes "Move Feeder 4
+  here?" as "Cancel", so on return "Move" is there but its drag is gone,
+  unasked. AC4 says the tools are there as left. This is the developer's
+  reading 3.
+- Everything else passes. Every caller handles the `bool` as the
+  analyst's assumption says. The always-wrapped Map route breaks none of
+  S03-10 AC9's, S05-12's or S04-5's tests. The changed tests still check
+  their stories, adjusted only by D43.
+- **Observations 47 to 49** are new. None needs the owner.
+
+### Results of analyze and test (round 9)
+
+Run from `app/` after `git reset --hard ee9ba0d`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's two changed test files and the two docs |
+| `flutter analyze` | No issues found! (before QA's tests, and again with them) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,087 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time | All passed: **9,164 passed, 12 skipped, 0 failed** (695 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 232 files, 3,018 passed, 4 skipped, 19:39:04 to 20:03:54 (24:50). Shard 2: 232 files, 3,218 passed, 5 skipped, 19:45:10 to 20:10:35 (25:25, beside shard 1). Shard 3: 231 files, 2,928 passed, 3 skipped, 20:04:15 to 20:21:34 (17:19, beside the end of shard 2). 67:34 of shard time; no shard hung. Shard 1 ran `tool_discard_test.dart` as committed. QA added its 11 tests after that file had run, then ran them on their own (11 passed, also in `TZ=America/Chicago`) and the whole file once (62 passed). Shard 3 ran with QA's rename. With QA's tests, 9,175 pass. The 12 skipped are the test host's (`TZ=America/Chicago` or `SEED_MAP_BACKUP`) |
+
+Logs are in the session's scratchpad:
+
+- `qa-s05-round9-shard1.log` to `-shard3.log`, with `-shardk-files.txt`
+  for each shard's file list and `.start` and `.end` for its times;
+- `qa-s05-round9-analyze.log` and `qa-s05-round9-setup.log`;
+- `qa-s05-round9-qa-tests.log` (QA's 11 tests on their own) and
+  `qa-s05-round9-tool-discard-file.log` (the whole file, 62);
+- `qa-s05-round9-d05-5-discard.log` and `qa-s05-round9-d05-5-same.log`
+  (D05-5's two failing runs), with the two tests in
+  `qa-s05-round9-d05-5-repro.dart.txt`.
+
+QA added 11 tests, all run, none skipped, all formatted, in a
+`group('QA S05-20 (round 9)')` at the end of `tool_discard_test.dart`,
+S05-20's file (T1). They use `Ranch` and the file's other helpers, plus
+`locationOf` from `test/support/schedule_helpers.dart`. No test file
+imports another (T2). D05-5's two failing tests are not committed: each
+leaves the binding broken, so the tests after it fail too. Their code is
+in the scratchpad file above and in D05-5.
+
+- AC2 by caller (5): "Keep editing" from the Properties list keeps the
+  list on screen (`/properties`), Home Ranch current and the drawing.
+  For each of the four tools, "Keep editing" on a reminder's Home route
+  for Creek Place drops the tap: the Map tab stays on screen with the
+  tool, and nothing is written.
+- Sharing (1): Home's picker asks, a reminder for Creek Place that comes
+  while the question shows shares it (one dialog), and "Keep editing"
+  drops both. The picker closes, Home shows Home Ranch and the drawing
+  is kept. The "Discard" half is D05-5.
+- AC5 (2): the boundary's "Edit shape" whose Save writes (held
+  `setBoundary`), and a boundary drawn and saved whose write runs
+  (`_savingBoundary`). Each holds nothing: a reminder for Creek Place
+  asks nothing and goes on, and the write lands on Home Ranch. While
+  "Property boundary"'s finish sheet shows, the drawing still counts.
+  The feature's shape edit is `shape_edit_round24_qa_test.dart`'s test,
+  renamed (T3, below), and S05-20's "Move" test is the developer's.
+- "(as built, D05-6)" (1): "Move Feeder 4 here?" open when a reminder
+  for Home Ranch itself is tapped. Nothing is asked and Home shows; back
+  on the Map tab "Move" is there with the point back where it was
+  stored, and nothing is left to ask about.
+- "(as built, observation 47)" (1): a link to Feeder 4 with no date,
+  opened from another tab during a drawing with a point. Nothing is
+  asked, the drawing goes on, the camera moves to the feeder, and no
+  sheet opens.
+- Long names (1): on a 360 x 640 dp phone at 2.0x text, with a
+  100-character property name, the question scrolls and nothing
+  overflows. "Keep editing" (48 dp) is reached and keeps the drawing.
+
+QA also renamed one test (T3): `shape_edit_round24_qa_test.dart`'s "QA
+S04-33 AC4 (as built, S04-47's note): a Home reminder while a feature's
+write is in flight goes on at once with no question" is now "QA S04-33
+AC4, S05-20 AC5: …", with a dated note. S05-20 AC5 asks for exactly
+this, so it is no longer "as built". The body is unchanged.
+
+### S05-20 Map tools and a change of property
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `tool_discard_test.dart` S05-20 AC1: each of the four tools, Creek Place chosen on Home, shows one dialog titled as "Texts and labels" says, with the forms' sentence, "Keep editing" and "Discard", and nothing changes under it. A drawing asks from Home's picker, the Properties list and a reminder's Home route; from a reminder's pushed route (the Agenda) before it opens; from a route pushed another way, and from the Map tab's own route, when it opens; and from Add property's save. The titles' unit test. `current_property_selector_test.dart` "S05-20" (5) and `form_guards_test.dart` "S05-20: the map's tools" (4). Read: `select` asks `askBefore(id)` before the write, so every caller is covered by one check (list below). An entry saved for another property can't reach the question (reading 1, confirmed) | PASS |
+| 2 | `tool_discard_test.dart` S05-20 AC2 (4 tools, Home's picker): the property, the tool with its work and the Map tab as they were, nothing written. "Keep editing" over "Move Feeder 4 here?" goes back to the box. QA: by caller (the Properties list stays on screen; a reminder's Home route leaves the Map tab on screen) for all four tools, and with a reminder sharing the picker's question. Read: `select` returns false before `setValue` and `endOverview()`. Every caller that would move on checks the `bool` (below) | PASS |
+| 3 | `tool_discard_test.dart` S05-20 AC3 (4 tools): "Discard" ends the tool, writes nothing, Creek Place is current, and back on Home Ranch nothing is left. The Map tab, offstage and paused, ends the tool itself. The changed S04-5 AC4, S04-19 AC6 and S05-4 AC6 tests. Read: `_askToDiscardTool` calls `setState(_endTools)` on "Discard" before `select` writes. **But** with Home's picker as the caller and a shared reminder answered "Discard", the app's last page is popped (D05-5) | FAIL (D05-5) |
+| 4 | `tool_discard_test.dart` S05-20 AC4 (4 tools): Home, Entries and Properties and back, then a reminder for Home Ranch and Home Ranch chosen on Home: nothing asked, the tool as left, nothing written. The changed S04-33 AC4 and S05-4 AC7 groups (the same property asks nothing; Save's box closes and the edit keeps its moves). **But** "Move Feeder 4 here?" closed by that reminder loses the drag (D05-6), and Home's picker with its question open plus that reminder pops the app's last page (D05-5) | FAIL (D05-5, D05-6) |
+| 5 | `tool_discard_test.dart` S05-20 AC5 (4 tools with nothing unsaved; moves that put every point back); a "Move" whose write is held asks nothing and the write lands. QA: the boundary's shape edit and a drawn boundary, each with its write held. `shape_edit_round24_qa_test.dart`'s renamed test (a feature's shape write). Read: `_unsavedToolTitle` is null for no point, `_movedTo == null`, `!_shapeChanged` (`_savingShape` included), `_savingBoundary` and `_savingMove`. Each flag is reset by its tool's end and after a failed write | PASS |
+| 6 | `tool_discard_test.dart` S05-20 AC6 (4 tools): the title is disabled and a tap opens no sheet. `property_picker_test.dart` S04-5 AC3 as before. Read: `_canSwitchProperty` is unchanged | PASS |
+| 7 | `tool_discard_test.dart` S05-20 AC7 (3): the form, then the tool, each once, then Home with Creek Place; "Keep editing" on the form asks no tool; "Discard" on the form then "Keep editing" on the tool keeps both (the form still changed, the drawing with two points). `form_guards_test.dart` "S05-20 AC7" (5, `then`'s order, its "Keep editing", a form's "Keep editing", no form, a Save running). The changed S04-33 AC4 / S05-19 AC3 tests (a form whose question or discard throws). Read: `mayReplaceStack(then:)` calls `then` after every form's "Discard" and before any form's discard; `tellKept` on its false | PASS |
+| 8 | `tool_discard_test.dart` S05-20 AC8: the row `dialog features/map/map_screen.dart _PropertyMapState._askDiscardTool` is on S04-43's list; both buttons are at least 48 dp. S04-43's guard and scan pass in the shards. QA: at 2.0x text with a 100-character name | PASS |
+| 9 | `tool_discard_test.dart` S05-20 AC9: for a drawing, a "Move" and a shape edit, another year in "Filters" asks; "Keep editing" keeps the chips, the saved filter, the view and the tool, and "Discard" chooses the year with nothing written. "Show everything" with the current year asks. An entry's "Location on map" with a date from another tab asks; "Keep editing" opens no visit and no sheet, and the camera stays. A tool with nothing unsaved and the crosshair end unasked. "Clear" asks nothing (D05-4). "Show"'s plumbing. The changed `year_map_test.dart` and `map_on_date_test.dart` tests. `late_answer_scan_qa_test.dart`'s probe of `_set`'s new wait. Read: `_askBeforeView` is the one function; "Clear", "Show today", the visit card, `_openLink`, the filter sheet's `askBefore` and `showHiddenFeature(askBefore:)` all go through it. Each caller takes its token before the wait and checks it after. The year card's and the visit card's buttons can't run with a tool until S05-10 (reading 7) | PASS |
+| 10 | `tool_discard_test.dart` S05-20 AC10: an activity chip, a type chip and "Only features with work logged" during a drawing with a point ask nothing, the drawing goes on, and each filter is saved. Read: `_askBeforeView` is null when `mapShownBy` of the next filter is the view shown; only the year changes it | PASS |
+
+**Every caller of a property change (AC1).** In `lib/`,
+`selectCurrentProperty` and `CurrentPropertySelector.select` are called
+from these places:
+
+| Caller | Handles `false` | Finding |
+| --- | --- | --- |
+| Home's "Switch property" sheet (`property_switcher_sheet.dart`) | Pops the sheet either way | The sheet may already have been closed by a reminder's `closeRootPopups` while the question showed. Its `pop()` then removes the app's last page: **D05-5** |
+| Properties list (`properties_screen.dart`) | Yes: stays on the list | QA's test |
+| Add property's save (`property_form_screen.dart`) | Goes Home either way | The analyst's assumption: saved, form closed, Home shows the property that was current. The form is busy while it asks, so a reminder then says "Saving…" |
+| An entry saved for another property (`entry_form_screen.dart` `_close`) | Goes Home either way | The analyst's assumption. Only reached when the form was opened with `go` (no shell, so no tool); a form for another property makes it current, and asks, when it opens (reading 1) |
+| `OpensForProperty._select` (`property_route.dart`) | Yes: `leaveDroppedRoute` (pop, else Home), after a `mounted` check | The log form's, the Map route's (a link) and the other wrapped routes |
+| The Agenda (`agenda_screen.dart`) | Yes, as `OpensForProperty` | — |
+| The router's `/home?propertyId=` (`app.dart`) | Home opens either way, showing the current property | A link or a reminder's Home route (asked before it, so `select` then finds nothing to ask) |
+| The overview's "Open map" (`overview_map.dart`) | Ignores it | It can't ask: while the overview shows, no property map is mounted, so no tool is registered. "All properties" is only on the Map tab's sheet, whose title is off while a tool runs |
+
+`openNotificationRoute` asks through `askBeforeProperty` (the selector's
+`askBefore`): Home's route as `mayReplaceStack`'s `then`, and a pushed
+route that names another property before it is pushed. "Keep editing"
+drops the tap. The D44 token: the map's own waits (`_askToDiscardTool`,
+`_saveFilterAsking`, `_setVisitAsking`, `_openLink`, the filter sheet's
+`_set`) each take `ask()` before the wait and check `still` after it, and
+the late-answer scan passes. `select` itself isn't a screen. The one
+caller that does something on screen after the new wait without checking
+is the switcher sheet (D05-5). The scan covers only the Map tab's
+screens and sheets.
+
+**The always-wrapped Map route (change 4).** `/map` with and without
+`propertyId` now builds the same widget, so a link opened over the
+bare tab no longer remounts the map. Checked:
+
+- S03-10 AC9 (a link opens the feature's sheet): `feature_sheet_test.dart`
+  and the link tests in `year_map_test.dart` and `map_on_date_test.dart`
+  pass. `_focusOnce` still goes to `mapOf(id)` afterward, so the same
+  link can be followed again.
+- S05-12's visits: `map_on_date_test.dart` passes. Its AC4 test changed
+  only by the drawing's question.
+- S04-5's picker: `property_picker_test.dart` and
+  `property_picker_qa_test.dart` pass.
+- `OpensForProperty` with a null id does nothing. A new id follows in
+  `didUpdateWidget`; the same id doesn't make it current again (as R6.4
+  says).
+- One new effect, with a tool running: a link that changes no view now
+  keeps the tool, moves the camera and opens no sheet (observation 47).
+  Before, the remount dropped the tool unasked and the sheet opened.
+
+**The changed tests.** Each has a dated note and still checks its
+story, adjusted only by D43:
+
+- S04-33 AC4 (`shape_edit_discard_test.dart`, `shape_edit_round24_qa_test.dart`):
+  the edit is read from the tools' registry, and the question is
+  S05-20's. "Keep editing" and "Discard" still pin what they did.
+  - The same property asking nothing is new (AC4).
+  - The tests with a form whose question or discard throws now ask the
+    form first (AC7), as D31's stack order says.
+  - Round 24's second QA test now pins "Keep editing" after a form's
+    "Discard". The throwing discard it covered before is still covered by
+    its first test and S05-19 AC3's.
+- S05-4 AC6 (`place_change_box_test.dart`): another property's reminder
+  asks first, and "Discard" closes the box and picker with nothing
+  written.
+- S05-4 AC7: split by D43. Another property asks S05-20's question over
+  Save's box, the same property asks nothing and keeps the edit, and
+  "Keep editing" goes back to the box.
+- S05-3 AC5 (`year_map_test.dart`) and QA's reading-3 test: the year
+  asks first, then the tool ends.
+- S05-12 AC4 (`map_on_date_test.dart`): the visit asks about the
+  drawing; "Move" with no drag still ends unasked (AC5).
+- S04-5 AC4 (`property_picker_test.dart`): every tool still ends on a
+  change of property, after the question for the three with unsaved
+  work.
+- S04-5 AC4's "Move Feeder 4 here?" and QA's `property_picker_qa_test.dart`
+  pair: the question first. "Discard this drawing?" answers for it
+  (D04-12).
+- S04-19 AC6 (`notification_discard_test.dart`): the root dialogs still
+  close before Home opens. The box closes after S05-20's "Discard"; the
+  drawing's own question answers for the reminder.
+- `late_answer_scan_qa_test.dart`: the save moved to `_apply`, and `_set`'s
+  new wait has its probe.
+- **`ee9ba0d`** (round 8's D05-4 test): `guards.hasChanges` on the forms'
+  registry became `tools.asksFor('another property')` on the tools'
+  registry, before and after "Clear". Both read "a change of property
+  would ask about this edit", the guard the test meant. The rest of the
+  test (the saved filter, no question, the edit with its moves, Save
+  writing them) is unchanged. It keeps what it checked.
+
+**The developer's readings 1 to 7.**
+
+1. **An entry saved for another property.** Confirmed. The log form
+   with `propertyId` is wrapped in `OpensForProperty`, which asks when
+   it opens. `_close`'s `select` runs only when the form can't pop,
+   that is, when it was opened with `go`, so the shell and any tool are
+   already gone.
+2. **"Clear" and "Show" can't change the view with a tool running.**
+   Confirmed. `clearedFilter` keeps the year on a year's map. `showingInView`
+   keeps a year that has the feature, and a new feature is in the
+   current year.
+3. **"Move Feeder 4 here?" closed by a same-property reminder.** QA
+   counts it as a defect against AC4 (D05-6). AC1 names "a 'Move' whose
+   point has moved" as unsaved work. AC4 says that after a same-property
+   reminder all three tools are there "as left". The edit's Save box
+   keeps the moves in the same case (S05-4 AC7's new test), and a drawing
+   keeps its points under "Discard this drawing?". Only "Move" loses its
+   work unasked. It is minor (one drag to redo, nothing written wrongly,
+   and it is as before S05-20). If the analyst prefers to read a box
+   closed by D31 as "Cancel", AC4 needs that exception written in.
+4. **A question already showing answers for both.** Confirmed for the
+   drawing's and the shape's questions (`property_picker_qa_test.dart`,
+   `notification_discard_test.dart`, `shape_edit_discard_test.dart`) and
+   for S05-20's own (QA's sharing test). Home's picker sharing with a
+   reminder fails on "Discard", but that is the sheet's pop (D05-5), not
+   the sharing.
+5. **A tool with nothing unsaved survives A, B, A from Home.** Confirmed.
+   Nothing is lost, and a later write still goes to A, which is current.
+   As before.
+6. **`go` to a route outside the shell drops the tools.** Not reachable
+   by a user (observation 48).
+7. **For S05-10.** Agreed. `_askBeforeView` already guards the year
+   card's "Show today" and the visit card's button. Only the flags need
+   extending for S05-10's writes.
+
+### T1 to T3 for the new and changed test files (round 9)
+
+- **T1.**
+  - `tool_discard_test.dart` is new, named for the tools' question, as
+    `shape_edit_discard_test.dart` is for the edit's. Its tests carry
+    S05-20's AC numbers.
+  - The unit changes are in `form_guards_test.dart` and
+    `current_property_selector_test.dart`. The other changed files are
+    the units whose tests D43 changed.
+  - QA's tests are a `group('QA S05-20 (round 9)')` in
+    `tool_discard_test.dart`. No file is named for a round.
+  - `shape_edit_round24_qa_test.dart` is named for a round. S05-20
+    rewrote the edit's registration, not the edit, so the file doesn't
+    move (merge on touch).
+- **T2.**
+  - The new helpers are in `test/support/discard_helpers.dart`.
+  - No new or changed file imports a test file.
+  - `notification_discard_test.dart`'s import of
+    `entry_documents_test.dart` is on S05-23's allow-list from before.
+  - `test_imports_test.dart` passes in shard 3, with QA's changes.
+- **T3.**
+  - The developer added no "(as built)" test.
+  - "S05-20 AC9 (S05-3, S05-12 as built)" names AC9's own words ("as
+    S05-3 and S05-12 built them"), not an observation. Calling it "S05-20
+    AC9 (S05-3, S05-12)" would read less like a T3 test (trivial).
+  - QA renamed the S04-47 note test (above) and added two: D05-6's and
+    observation 47's.
+  - That makes 52 "(as built)" tests: round 8's 51, less one, plus two.
+  - **Those that remain, and why:** as in round 8. D05-6's goes with
+    its fix, and observation 47's goes with the analyst's answer.
+
+### Defects (round 9)
+
+**D05-5 (S05-20, major): Home's "Switch property" sheet pops the app's
+last page when a reminder closed it while S05-20's question showed.**
+
+- Steps:
+  1. Home Ranch is current, and the Map tab has a drawing with a point.
+  2. On Home, tap the title and choose Creek Place. "Discard your
+     drawing on Home Ranch?" shows over the sheet.
+  3. Without answering, tap a reminder whose route is Home (`/home?propertyId=…`),
+     either for Home Ranch or for Creek Place.
+  4. For Home Ranch: the reminder asks nothing (AC4), so `closeRootPopups`
+     closes the question (as "Keep editing") and the sheet, and Home
+     opens. For Creek Place: the question is shared; tap "Discard".
+- Expected: Home shows (Home Ranch, or Creek Place after "Discard"),
+  with the shell and its tabs, and nothing else is popped.
+- Actual: `property_switcher_sheet.dart:99`'s `navigator.pop()` runs
+  after `selectCurrentProperty` returns, though the sheet is gone. It
+  pops the shell's page, the last one. In a debug build go_router
+  asserts "You have popped the last page off of the stack, there are no
+  pages left to show". In a release build the assertion is off and the
+  router is left with an empty match list, so no screen is left to show.
+  QA read this in go_router 18.1.4's `_completeRouteMatch` and didn't run
+  a release build.
+- Failing tests: the two in `qa-s05-round9-d05-5-repro.dart.txt` (the
+  `Ranch` helpers of `tool_discard_test.dart`). Each fails with that
+  assertion and leaves the binding broken for the tests after it. The
+  same-property one, for `group('QA S05-20 (round 9)')`:
+
+  ```dart
+  testWidgets('QA S05-20 AC4 (round 9): a reminder for Home Ranch itself '
+      'while the question for Creek Place shows closes it as "Keep '
+      'editing": Home shows Home Ranch, and the drawing is kept', (
+    tester,
+  ) async {
+    final r = await Ranch.make();
+    await r.open(tester);
+    await r.start(tester, Tool.drawing);
+    await chooseOnHome(tester, 'Creek Place');
+    expect(toolDiscardDialog, findsOneWidget);
+    tapReminder(r, '/home?propertyId=${r.home.id}');
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(await r.current(), r.home.id);
+    expect(appBarText('Home Ranch'), findsOneWidget);
+    await openMapTab(tester);
+    r.expectKept(Tool.drawing);
+  });
+  ```
+
+  The other is QA's sharing test with `discard: true`, expecting Creek
+  Place current, Home with its tabs and no tool.
+- Why now: before S05-20, `select` waited only for its write, so nothing
+  could come between the tap and the pop. The question makes that wait
+  as long as the user takes. "Keep editing" on a shared question works:
+  the reminder is dropped and the sheet is still there to pop (QA's
+  test).
+- Suggested fix, for the developer: pop only while the sheet is still
+  open. For example, check `ModalRoute.of(context)`'s `isCurrent`, or
+  close the sheet first and then select, as "Add property" does. Then
+  commit the two tests. D44's "check after every wait" applies to
+  this sheet too, but its scan covers only the Map tab's screens and
+  sheets.
+
+**D05-6 (S05-20, minor): a same-property reminder loses a "Move"'s drag
+unasked.**
+
+- Steps: "Move" on Feeder 4, drag it, let go: "Move Feeder 4 here?"
+  shows. Tap a reminder whose route is Home for the same property.
+- Expected (AC4): nothing is asked, and on return "Move" is there as
+  left, with the point where it was dragged (the box may close).
+- Actual: nothing is asked and Home shows. Back on the Map tab, "Move"
+  is there, but the point is back where it was stored. `closeRootPopups`
+  closes the box with null, which `_confirmMove` reads as "Cancel"
+  (`_movedTo = null`). Save's box over a shape edit, in the same case,
+  goes back to the edit with its moves.
+- Test: "QA S05-20 AC4 (round 9, as built, D05-6)" in
+  `tool_discard_test.dart` pins today's behavior; its fix deletes it.
+- Before S05-20 it was the same, so this is not a regression. A fix
+  could tell a box closed by the reminder from one the user canceled,
+  for example by giving "Cancel" its own answer and keeping the drag on
+  null. The other choice is for the analyst to write that exception into
+  AC4.
+
+### Observations (round 9; not defects)
+
+47. **A link that changes no view, opened while a tool runs, moves the
+    camera and opens no sheet** (S05-20 change 4, S03-10 AC9; low, for
+    the analyst).
+    - An entry's "Location on map" with no date (or whose date opens
+      the view shown), tapped on another tab during a drawing with a
+      point, asks nothing. The drawing goes on, the camera moves to the
+      feature, and no sheet opens (`_openFeature` returns while a tool
+      runs).
+    - Before S05-20 the link remounted the map: the drawing was dropped
+      unasked and the sheet opened. Now nothing is lost, but the link
+      does only half of S03-10 AC9.
+    - The choices are: ask AC1's question so the sheet can open, or leave
+      the camera where it was. QA's "(as built, observation 47)" test
+      pins it.
+48. **`go` to a route outside the shell isn't reachable with a tool
+    running** (the developer's reading 6; no change).
+    - Every `go` in `lib/` to a route outside the shell is in a branch
+      taken only when the screen can't pop, that is, when it was itself
+      opened with `go`. These are the chore editor, the plan wizard's
+      leave, the entry form's `_close`, and the feature form's `mapOf`
+      (a shell route).
+    - Only a cold start (a notification) or a test opens one that way,
+      and then there is no shell and so no tool.
+    - Reminders push their routes, and the Home route is in the shell.
+      The other `go`s with the shell up (the entry screen's to Entries
+      and a Map link, a restore's to Properties) are to shell routes,
+      which keep the Map branch. A user can't lose a tool this way.
+49. **"Keep editing" on a link for another property lands on Home**
+    (S05-20 AC2; trivial).
+    - A Map link for Creek Place opened from the Entries tab ends in
+      `leaveDroppedRoute`, which can't pop the tab's route and goes Home.
+    - Home Ranch, the drawing and the Map tab are as they were, so AC2
+      holds. The user just doesn't land back on the Entries tab, where
+      they tapped, or on the Map tab.
+
+### The owner's phone steps (round 9)
+
+S05-20 has no `[manual]` criteria. The developer's phone check (draw a
+line with a point, then pick another property on Home: the question names
+the drawing and the property) is covered by the widget tests. D05-5's
+release behavior (no page left) is worth one look on a phone once fixed:
+repeat its steps and check that Home shows with its tabs.
+
+### Review of the code against CLAUDE.md and the decisions (round 9)
+
+| Rule | Finding |
+| --- | --- |
+| D43 (O55) | One registry for the tools, asked inside D25's function (`select`), whoever calls. Leaving a tab asks nothing, and the same property asks nothing. "Discard" ends the tool itself, and the view's changes go through one function. Every tool with unsaved work registers, one `ToolGuard` per map `State` |
+| D25 as amended | A change of property still ends every tool (`didUpdateWidget`); one with unsaved work was asked first |
+| D31 | The forms are asked first and the tools are `then`. `closeRootPopups` still runs after both answers. D05-5 is the one place where a closed popup's owner acts after the wait |
+| D44 | The map's new waits take and check their token. The late-answer scan passes with a probe for the filter sheet's new wait. The switcher sheet in `core/widgets` isn't scanned (D05-5) |
+| S05-19 | Registration by `State` (`initState`/`dispose`), not `build`; `_checkShapeGuard` is gone |
+| S04-43 | The new dialog has its row and the guard passes |
+| D10, layers | `ToolDiscardTexts` is pure Dart in `core/domain/map/`. `form_guards.dart` and `current_property.dart` stay in `core/app/`, and `notifications.dart` imports the selector from `core/app`. `layers_test.dart` passes |
+| O34 | The new texts and names are in American English, and the spelling tests pass |
+| NFR-15 | The question is about losing work, not a rule; nothing blocks a save |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | None found. `FormGuards.register` and `unregister` now serve only forms, and their docs say so |
+| Obvious bugs | D05-5. The listener `_follow` keeps when the Map route goes from an id to none is harmless: it only sends Home if that property is deleted, as before. In `_confirmMove`, `_savingMove` isn't reset on the `!asked.still` return, but that run has ended through `_endMove`, which resets it |
+
+### Sprint 5 (v0.5.0) status after round 9
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-9 and S05-7: **Done** (round 7).
+- S05-3, S05-21, S05-16: **Done** (round 8).
+- S05-4: **Done** (round 8), with AC10 a phone check.
+- S05-20: **Failed QA** (round 9), D05-5 (major) and D05-6 (minor).
+- S05-17: **Todo**, moved to the next release with L3.
+- S05-25 (being built), S05-5, S05-10, S05-11, S05-14, S05-8 and S05-6:
+  **Todo**. S05-10 needs S05-20.
+
+**Open defects:** D05-5 (S05-20, major), D05-6 (S05-20, minor).
