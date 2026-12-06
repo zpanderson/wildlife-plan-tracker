@@ -1,0 +1,342 @@
+// S05-15: the map's status cards show they scroll. While the cards'
+// column is cut, a "More" chip sits on its bottom edge (AC1); a tap scrolls
+// on by what shows less 48 dp, or to the end, and a screen reader reads
+// "More messages" (AC2); it is drawn once, by MapOverlays, for both maps,
+// and leaves the cards' taps, the clear center and the measured bottom
+// edge as they were (AC3). MapOverlays pumped on its own, and the property
+// map and the overview with the fake surface.
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/map_overview.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
+import 'package:wildlife_plan_tracker/features/map/map_overlays.dart';
+import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/offline_banner.dart';
+
+import '../../support/feature_helpers.dart';
+import '../../support/year_map_helpers.dart';
+
+Finder get more => find.byKey(const ValueKey('map-status-more'));
+Finder get morePill => find.byKey(const ValueKey('map-status-more-pill'));
+
+/// The status cards' scroll view.
+Finder get statusScroll => find
+    .ancestor(
+      of: find.byKey(const ValueKey('card-0')),
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
+/// A card [n] of [height] dp, with a button that records its taps.
+Widget card(int n, double height, List<int> taps) => SizedBox(
+  key: ValueKey('card-$n'),
+  height: height,
+  child: Card(
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: TextButton(
+        key: ValueKey('card-$n-button'),
+        onPressed: () => taps.add(n),
+        child: Text('Card $n'),
+      ),
+    ),
+  ),
+);
+
+/// MapOverlays alone on a [size] screen, with [cards] of these heights.
+Future<(List<int>, MapStatusCardsMeasure)> pumpOverlays(
+  WidgetTester tester, {
+  required List<double> cards,
+  Size size = const Size(360, 640),
+  bool keepCenterClear = false,
+  Brightness brightness = Brightness.light,
+}) async {
+  tester.view.physicalSize = size * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  final taps = <int>[];
+  final measure = MapStatusCardsMeasure();
+  final snackBar = ValueNotifier<double>(0);
+  addTearDown(snackBar.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(brightness: brightness),
+      home: Scaffold(
+        body: SizedBox.expand(
+          child: MapOverlays(
+            attribution: 'USGS',
+            snackBarHeight: snackBar,
+            bodyHeight: size.height,
+            keepCenterClear: keepCenterClear,
+            statusCardsMeasure: measure,
+            statusCards: [
+              for (final (n, height) in cards.indexed) card(n, height, taps),
+            ],
+            bottomCard: null,
+            buttons: const SizedBox(width: 48, height: 48),
+            action: null,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (taps, measure);
+}
+
+ScrollPosition position(WidgetTester tester) =>
+    tester.state<ScrollableState>(statusScroll).position;
+
+void main() {
+  group('S05-15 AC1: the "More" chip while the cards are cut', () {
+    testWidgets('S05-15 AC1: cards taller than their space show the chip, '
+        'centered on the column\'s bottom edge, in inverseSurface and '
+        'onInverseSurface, its target at least 48 dp each way', (tester) async {
+      await pumpOverlays(tester, cards: [300, 300, 300]);
+      expect(more, findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+      final target = tester.getRect(more);
+      expect(target.height, greaterThanOrEqualTo(48));
+      expect(target.width, greaterThanOrEqualTo(48));
+      final pill = tester.getRect(morePill);
+      expect(pill.height, 32);
+      final column = tester.getRect(statusScroll);
+      expect(target.bottom, column.bottom);
+      expect(target.center.dx, closeTo(column.center.dx, 0.5));
+      final colors = Theme.of(tester.element(more)).colorScheme;
+      final decoration =
+          tester.widget<Container>(morePill).decoration! as ShapeDecoration;
+      expect(decoration.color, colors.inverseSurface);
+      expect(
+        tester.widget<Text>(find.text('More')).style?.color,
+        colors.onInverseSurface,
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.arrow_downward)).color,
+        colors.onInverseSurface,
+      );
+    });
+
+    testWidgets('S05-15 AC1: the dark theme\'s chip takes its colors too', (
+      tester,
+    ) async {
+      await pumpOverlays(
+        tester,
+        cards: [300, 300, 300],
+        brightness: Brightness.dark,
+      );
+      final colors = Theme.of(tester.element(more)).colorScheme;
+      expect(colors.brightness, Brightness.dark);
+      final decoration =
+          tester.widget<Container>(morePill).decoration! as ShapeDecoration;
+      expect(decoration.color, colors.inverseSurface);
+    });
+
+    testWidgets('S05-15 AC1: no chip when everything fits', (tester) async {
+      await pumpOverlays(tester, cards: [100, 100]);
+      expect(more, findsNothing);
+    });
+
+    testWidgets('S05-15 AC1: no chip at the column\'s end, and it comes back '
+        'when the cards are scrolled up', (tester) async {
+      await pumpOverlays(tester, cards: [300, 300, 300]);
+      position(tester).jumpTo(position(tester).maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(more, findsNothing);
+      position(tester).jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(more, findsOneWidget);
+    });
+
+    testWidgets('S05-15 AC1: with the center kept clear (the overview, or a '
+        'tool\'s bar), the cards end above the crosshair and the chip shows '
+        'at their cut', (tester) async {
+      await pumpOverlays(tester, cards: [150, 150], keepCenterClear: true);
+      expect(more, findsOneWidget);
+      final column = tester.getRect(statusScroll);
+      expect(column.bottom, lessThanOrEqualTo(640 / 2 - MapCrosshair.size / 2));
+      expect(tester.getRect(more).bottom, column.bottom);
+    });
+
+    testWidgets('S05-15 AC1: on a 360 x 640 dp phone, offline, with the '
+        'count showing and the center kept clear for "Point at the center '
+        'of the map", the property map\'s cards are cut and show the chip', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final ranch = await YearRanch.make();
+      ranch.map.app.network.online = false;
+      await ranch.saveFilter(
+        MapFilter(hiddenActivities: [Activity.supplementalFood]),
+      );
+      await ranch.open(tester);
+      expect(find.byType(OfflineBanner), findsOneWidget);
+      expect(filterBar, findsOneWidget);
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
+      await tester.pumpAndSettle();
+      expect(find.byType(MapCrosshair), findsOneWidget);
+      expect(more, findsOneWidget);
+      // Scrolled to the end, the banner's end is reached and the chip goes.
+      final scroll = find
+          .ancestor(of: filterBar, matching: find.byType(Scrollable))
+          .first;
+      final at = tester.state<ScrollableState>(scroll).position;
+      at.jumpTo(at.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(more, findsNothing);
+      expect(
+        tester.getRect(find.byType(OfflineBanner)).bottom,
+        lessThanOrEqualTo(tester.getRect(scroll).bottom + 0.5),
+      );
+    });
+  });
+
+  group('S05-15 AC2: a tap scrolls on; dragging still scrolls', () {
+    testWidgets('S05-15 AC2: a tap scrolls on by what shows, less 48 dp, or '
+        'to the end if that is nearer', (tester) async {
+      await pumpOverlays(tester, cards: [300, 300, 300, 300]);
+      final shows = position(tester).viewportDimension;
+      final end = position(tester).maxScrollExtent;
+      expect(position(tester).pixels, 0);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(position(tester).pixels, closeTo(shows - 48, 0.01));
+      while (more.evaluate().isNotEmpty) {
+        final before = position(tester).pixels;
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        final after = position(tester).pixels;
+        expect(
+          after,
+          closeTo(before + shows - 48 > end ? end : before + shows - 48, 0.01),
+        );
+      }
+      expect(position(tester).pixels, closeTo(end, 0.01));
+    });
+
+    testWidgets('S05-15 AC2: the cards still scroll by dragging', (
+      tester,
+    ) async {
+      await pumpOverlays(tester, cards: [300, 300, 300]);
+      await tester.drag(
+        find.byKey(const ValueKey('card-0')),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      expect(position(tester).pixels, greaterThan(100));
+    });
+
+    testWidgets('S05-15 AC2: a screen reader reads "More messages", a '
+        'button it can tap', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpOverlays(tester, cards: [300, 300, 300]);
+      expect(
+        tester.getSemantics(more),
+        matchesSemantics(
+          label: 'More messages',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(find.bySemanticsLabel('More'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('S05-15 AC2: the chip passes the tap-target and contrast '
+        'guidelines', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpOverlays(tester, cards: [300, 300, 300]);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
+    });
+  });
+
+  group('S05-15 AC3: drawn once, by MapOverlays, for both maps', () {
+    testWidgets('S05-15 AC3: the cards\' taps and order are as they were', (
+      tester,
+    ) async {
+      final (taps, _) = await pumpOverlays(tester, cards: [100, 100, 600]);
+      await tester.tap(find.byKey(const ValueKey('card-0-button')));
+      await tester.tap(find.byKey(const ValueKey('card-1-button')));
+      await tester.pumpAndSettle();
+      expect(taps, [0, 1]);
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('card-0'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('card-1'))).dy),
+      );
+    });
+
+    testWidgets('S05-15 AC3: the measured bottom edge is the column\'s, as '
+        'before: the chip sits inside it', (tester) async {
+      final (_, measure) = await pumpOverlays(
+        tester,
+        cards: [300, 300, 300],
+        keepCenterClear: true,
+      );
+      final measured = measure.measure()!;
+      final column = tester.getRect(statusScroll);
+      final overlays = tester.getRect(find.byType(MapOverlays));
+      expect(measured.cardsBottom, closeTo(column.bottom - overlays.top, 0.01));
+      expect(tester.getRect(more).bottom, lessThanOrEqualTo(column.bottom));
+    });
+
+    testWidgets('S05-15 AC3: the overview\'s cards show the chip too, from '
+        'the same MapOverlays', (tester) async {
+      tester.view.physicalSize = const Size(360, 640) * 3;
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final map = FeatureTestApp();
+      map.app.network.online = false;
+      final a = await map.property('Home Ranch');
+      await map.app.properties.setBoundary(a.id, rectangle);
+      await map.app.addProperty('Creek Place'); // Not on the map.
+      await map.pump(tester);
+      await openMapTab(tester);
+      ProviderScope.containerOf(tester.element(find.byType(MapScreen)))
+          .read(mapOverviewProvider.notifier)
+          .show();
+      await tester.pumpAndSettle();
+      expect(find.byType(OfflineBanner), findsOneWidget);
+      expect(more, findsOneWidget);
+      expect(
+        find.ancestor(of: more, matching: find.byType(MapOverlays)),
+        findsOneWidget,
+      );
+    });
+
+    test('S05-15 AC3: the chip is built in map_overlays.dart alone; both '
+        'maps give their cards to MapOverlays', () {
+      final dir = Directory('lib');
+      final builders = [
+        for (final file in dir.listSync(recursive: true).whereType<File>())
+          if (file.path.endsWith('.dart') &&
+              file.readAsStringSync().contains('_MoreChip('))
+            file.path.replaceAll(r'\', '/'),
+      ];
+      expect(builders, ['lib/features/map/map_overlays.dart']);
+      for (final file in [
+        'lib/features/map/map_screen.dart',
+        'lib/features/map/overview_map.dart',
+      ]) {
+        final source = File(file).readAsStringSync();
+        expect(source, contains('MapOverlays('), reason: file);
+        expect(source, contains('statusCards:'), reason: file);
+        expect(source, isNot(contains(MapOverlayTexts.moreMessages)));
+      }
+    });
+  });
+}

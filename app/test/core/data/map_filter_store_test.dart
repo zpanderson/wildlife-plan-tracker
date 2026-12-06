@@ -140,4 +140,46 @@ void main() {
       );
     });
   });
+
+  group('S05-3 AC2: "Only features with work logged" is saved with the '
+      'filter', () {
+    test('S05-3 AC2: the switch, on or off, with a year or "Any year", reads '
+        'back as saved, and only for its property', () async {
+      for (final saved in [
+        MapFilter(year: 2023, onlyWithWork: false),
+        MapFilter(year: 2023),
+        MapFilter(onlyWithWork: false),
+        MapFilter(),
+      ]) {
+        await store.save('property-a', saved);
+        expect(await store.load('property-a'), saved, reason: '$saved');
+        expect(await store.watch('property-a').first, saved);
+        expect(await store.load('property-b'), MapFilter.none());
+      }
+    });
+
+    test('S05-3 AC2: a filter saved before the switch (v0.4.0\'s text) reads '
+        'as on, with its year', () async {
+      await settings.setValue(
+        MapFilterStore.keyFor('property-a'),
+        '{"hiddenActivities":[],"hideNoActivity":false,"hiddenTypes":[],'
+        '"year":2023}',
+      );
+      final read = await store.load('property-a');
+      expect(read.onlyWithWork, isTrue);
+      expect(read, MapFilter(year: 2023));
+    });
+
+    test('S05-3 AC2: "Any year" keeps the saved switch: a year chosen again '
+        'finds it as it was', () async {
+      final off = MapFilter(year: 2023, onlyWithWork: false);
+      await store.save('property-a', off.withYear(null));
+      final anyYear = await store.load('property-a');
+      expect(anyYear.onlyWithWork, isFalse);
+      expect(
+        anyYear.withYear(2025),
+        MapFilter(year: 2025, onlyWithWork: false),
+      );
+    });
+  });
 }

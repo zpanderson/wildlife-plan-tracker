@@ -157,6 +157,59 @@ class FeatureTestApp {
     ],
   );
 
+  /// A placement of feature [featureId] written by SQL (S05-3): from [from]
+  /// (`YYYY-MM-DD`; null from the beginning), holding [shape] (GeoJSON
+  /// text; null for "not there"), made at [createdAt]. The derived
+  /// `map_features.geometry` isn't touched.
+  Future<void> rawPlacement(
+    String id,
+    String propertyId,
+    String featureId, {
+    String? from,
+    String? shape,
+    String createdAt = '2026-03-14T11:00:00.000Z',
+  }) => db.customStatement(
+    'INSERT INTO map_feature_placements (id, created_at, created_by, '
+    'updated_at, updated_by, deleted_at, property_id, map_feature_id, '
+    'effective_from, geometry) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)',
+    [
+      id,
+      createdAt,
+      'other-user',
+      createdAt,
+      'other-user',
+      propertyId,
+      featureId,
+      from,
+      shape,
+    ],
+  );
+
+  /// A boundary row of property [propertyId] written by SQL (S05-3): from
+  /// [from] (null from the beginning), holding [outline] (GeoJSON text;
+  /// null for no boundary). `properties.boundary` isn't touched.
+  Future<void> rawBoundaryRow(
+    String id,
+    String propertyId, {
+    String? from,
+    String? outline,
+    String createdAt = '2026-03-14T11:00:00.000Z',
+  }) => db.customStatement(
+    'INSERT INTO property_boundaries (id, created_at, created_by, '
+    'updated_at, updated_by, deleted_at, property_id, effective_from, '
+    'boundary) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+    [
+      id,
+      createdAt,
+      'other-user',
+      createdAt,
+      'other-user',
+      propertyId,
+      from,
+      outline,
+    ],
+  );
+
   /// The stored row of feature [id].
   Future<MapFeature> row(String id) =>
       (db.select(db.mapFeatures)..where((f) => f.id.equals(id))).getSingle();

@@ -1,0 +1,684 @@
+// S05-3: the year's map. A year chosen in "Filters" draws each feature
+// where it last stood that year (AC1), with the count and the legend of the
+// view (AC3), that year's boundary (AC4), the past year's card (AC5), the
+// sheet as the view draws it (AC6), the tools off on a past year (AC7),
+// "Show" by design 6.3's table (AC8) and a place this version can't read
+// listed and not drawn (AC9). With the fake surface; today is Nov 28, 2026.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
+import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
+import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
+import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/move_point.dart';
+
+import '../../support/feature_helpers.dart';
+import '../../support/test_app.dart';
+import '../../support/year_map_helpers.dart';
+
+/// [text] in a snack bar in the Map tab.
+Finder mapSnack(String text) => find.descendant(
+  of: find.byType(MapScreen),
+  matching: find.descendant(
+    of: find.byType(SnackBar),
+    matching: find.text(text),
+  ),
+);
+
+/// The sheet's measurement of a food plot of [shape].
+String featureMeasureText(Geometry shape) => featureMeasure(
+  MapFeatureInfo(
+    id: 'x',
+    type: MapFeatureType.foodPlot,
+    name: 'x',
+    geometry: shape,
+  ),
+).text;
+
+void main() {
+  group('S05-3 AC1: each feature where it last stood that year', () {
+    testWidgets('S05-3 AC1: a past year draws each feature where it last '
+        'stood that year, and features that weren\'t there aren\'t drawn', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      // 2023: Feeder 1 at its first place, Feeder 2 (taken down in 2024)
+      // and Feeder 4; Feeder 3 wasn't there yet.
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(ranch.pointOf(ranch.f1), feeder1Before);
+
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2025));
+      await closeFiltersSheet(tester);
+      // 2025: Feeder 1 where it moved to, Feeder 3 put in, Feeder 2 gone.
+      expect(ranch.drawn, {ranch.f1, ranch.f3, ranch.f4});
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2024));
+      await closeFiltersSheet(tester);
+      // 2024: Feeder 2 taken down in March is on it; Feeder 1 where it
+      // last stood that year.
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+    });
+
+    testWidgets('S05-3 AC1: "Any year" is today\'s map; the current year is '
+        'today\'s map and what was taken down earlier this year', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      expect(ranch.drawn, {ranch.f1, ranch.f3});
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+
+      await ranch.saveFilter(MapFilter(year: 2026, onlyWithWork: false));
+      await tester.pumpAndSettle();
+      expect(ranch.drawn, {ranch.f1, ranch.f3, ranch.f4});
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+      // No card for the current year.
+      expect(yearCard, findsNothing);
+    });
+  });
+
+  group('S05-3 AC2: the switch on the map', () {
+    testWidgets('S05-3 AC2: on (the default), a year shows only features '
+        'with work logged in it, as MAP-9; off, every feature there that '
+        'year', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2023));
+      expect(ranch.drawn, {ranch.f1});
+      expect(switchShown(tester).value, isTrue);
+
+      await tapInSheet(tester, onlyWithWorkSwitch);
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
+      await tapInSheet(tester, onlyWithWorkSwitch);
+      expect(ranch.drawn, {ranch.f1});
+      expect(await ranch.storedFilter(), MapFilter(year: 2023));
+    });
+  });
+
+  group('S05-3 AC3: the count, the legend, the camera and the empty card', () {
+    testWidgets('S05-3 AC3: "Showing 1 of 3 features" counts the year\'s '
+        'features, and the legend what the year shows', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await ranch.open(tester);
+      expect(
+        find.descendant(
+          of: yearCard,
+          matching: find.text('Showing 1 of 3 features'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip(LegendTexts.action));
+      await tester.pumpAndSettle();
+      final legend = tester.widget<MapLegendCard>(find.byType(MapLegendCard));
+      expect(legend.legend.activities, [Activity.supplementalFood]);
+    });
+
+    testWidgets('S05-3 AC3: a year that shows nothing starts the camera '
+        'where today\'s map would, and "Put your property on the map" '
+        'doesn\'t show for a property with something in another year', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      // 2023 for a ranch whose only feature was put in in 2025.
+      for (final id in [ranch.f1, ranch.f2, ranch.f4]) {
+        await ranch.map.features.softDelete(id);
+      }
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(ranch.drawn, isEmpty);
+      expect(find.text(emptyMapTitle), findsNothing);
+      // Where today's map starts: Feeder 3, at the zoom for one point.
+      final camera = ranch.map.surface.camera!;
+      expect(camera.center, gp(30.731, -98.655));
+
+      final moves = [...camera.moves];
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2025));
+      await tapInSheet(tester, yearChip(null));
+      await closeFiltersSheet(tester);
+      // Changing the year doesn't move the camera.
+      expect(camera.moves, moves);
+    });
+
+    testWidgets('S05-3 AC3: a property with nothing in any year shows "Put '
+        'your property on the map" on a year\'s map too', (tester) async {
+      final map = FeatureTestApp();
+      final property = await map.property('Bare Ranch');
+      await map.app.addPlan(
+        property.id,
+        startYear: 2023,
+        practices: [practiceFields('Fill feeders', Activity.supplementalFood)],
+      );
+      await MapFilterStore(map.app.settings)
+          .save(property.id, MapFilter(year: 2023));
+      await map.pump(tester);
+      await openMapTab(tester);
+      expect(find.text(emptyMapTitle), findsOneWidget);
+      expect(yearCard, findsOneWidget);
+    });
+  });
+
+  group('S05-3 AC4: the year\'s boundary', () {
+    testWidgets('S05-3 AC4: a year whose boundary differs from today\'s '
+        '(rows written directly) draws that year\'s', (tester) async {
+      final ranch = await YearRanch.make(boundary: true);
+      await ranch.open(tester);
+      expect(ranch.boundaryDrawn, boundaryNow.parts.first.outer);
+
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await tester.pumpAndSettle();
+      expect(ranch.boundaryDrawn, boundaryBefore.parts.first.outer);
+
+      await ranch.saveFilter(MapFilter(year: 2024));
+      await tester.pumpAndSettle();
+      expect(ranch.boundaryDrawn, boundaryNow.parts.first.outer);
+    });
+
+    testWidgets('S05-3 AC4: the boundary\'s sheet on a past year measures '
+        'that year\'s boundary', (tester) async {
+      final ranch = await YearRanch.make(boundary: true);
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await ranch.open(tester);
+      ranch.map.surface.tapBoundary();
+      await tester.pumpAndSettle();
+      final acres = areaAcres(boundaryBefore)!;
+      expect(
+        inBoundarySheet(find.text(BoundaryTexts.measures(acres))),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('S05-3 AC5: the past year\'s card', () {
+    testWidgets('S05-3 AC5: one card reads "Showing the 2023 map" with "Show '
+        'today", and holds the count and "Clear" when the filters hide '
+        'something', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(yearCard, findsOneWidget);
+      expect(
+        find.descendant(
+          of: yearCard,
+          matching: find.text('Showing the 2023 map'),
+        ),
+        findsOneWidget,
+      );
+      expect(yearCardShowToday, findsOneWidget);
+      expect(yearCardClear, findsNothing);
+      expect(filterBar, findsNothing);
+
+      // The switch on hides Feeder 2 and Feeder 4: the count joins the
+      // card, and there is still one card.
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await tester.pumpAndSettle();
+      expect(yearCard, findsOneWidget);
+      expect(
+        find.descendant(
+          of: yearCard,
+          matching: find.text('Showing 1 of 3 features'),
+        ),
+        findsOneWidget,
+      );
+      expect(yearCardClear, findsOneWidget);
+      expect(filterBar, findsNothing);
+
+      // "Clear" on the year's card shows everything there that year.
+      await tester.tap(yearCardClear);
+      await tester.pumpAndSettle();
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+    });
+
+    testWidgets('S05-3 AC5: "Show today" saves "Any year" and keeps the '
+        'other filters', (tester) async {
+      final ranch = await YearRanch.make();
+      final filter = MapFilter(
+        hiddenActivities: [Activity.census],
+        hiddenTypes: const [],
+        year: 2023,
+        onlyWithWork: false,
+      );
+      await ranch.saveFilter(filter);
+      await ranch.open(tester);
+      await tester.tap(yearCardShowToday);
+      await tester.pumpAndSettle();
+      expect(await ranch.storedFilter(), filter.withYear(null));
+      expect(yearCard, findsNothing);
+      expect(ranch.drawn, {ranch.f1, ranch.f3});
+    });
+
+    testWidgets('S05-3 AC5: a "Show today" that can\'t be saved says so and '
+        'the map stays', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      final store = RefusingFilterStore(ranch.map.app.settings);
+      await ranch.open(tester, store: store);
+      store.refuse = true;
+      await tester.tap(yearCardShowToday);
+      await tester.pumpAndSettle();
+      expect(mapSnack(photoChangeFailedMessage), findsOneWidget);
+      expect(yearCard, findsOneWidget);
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
+    });
+
+    testWidgets('S05-3 AC5: no card for "Any year" or the current year', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      expect(yearCard, findsNothing);
+      await ranch.saveFilter(MapFilter(year: 2026));
+      await tester.pumpAndSettle();
+      expect(yearCard, findsNothing);
+      await ranch.saveFilter(MapFilter(year: 2025));
+      await tester.pumpAndSettle();
+      expect(yearCard, findsOneWidget);
+    });
+
+    testWidgets('S05-3 AC5: the card stays while a tool runs: a drawing '
+        'begun on today\'s map ends when a past year is chosen, and the '
+        'card shows', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.line));
+      await tester.pumpAndSettle();
+      ranch.map.surface.tap(gp(30.75, -98.66));
+      await tester.pumpAndSettle();
+      expect(find.byType(DrawingBar), findsOneWidget);
+
+      // The year changes under the drawing (the filters stay reachable
+      // while a tool runs): the drawing was on today's map, so it ends,
+      // and the card is there.
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2023));
+      await closeFiltersSheet(tester);
+      expect(find.byType(DrawingBar), findsNothing);
+      expect(yearCard, findsOneWidget);
+    });
+  });
+
+  group('S05-3 AC6: the sheet shows the feature as the view draws it', () {
+    testWidgets('S05-3 AC6: on a year\'s map, the line for the place shown; '
+        'on today\'s map only "Here since …"', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text('Here until Jun 13, 2024')),
+        findsOneWidget,
+      );
+      await closeFeatureSheet(tester);
+      ranch.map.surface.tapFeature(ranch.f2);
+      await tester.pumpAndSettle();
+      expect(inFeatureSheet(find.text('Removed Mar 1, 2024')), findsOneWidget);
+      await closeFeatureSheet(tester);
+
+      await ranch.saveFilter(MapFilter(year: 2025, onlyWithWork: false));
+      await tester.pumpAndSettle();
+      ranch.map.surface.tapFeature(ranch.f3);
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text('Here since May 1, 2025')),
+        findsOneWidget,
+      );
+      await closeFeatureSheet(tester);
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text('Here since Jun 14, 2024')),
+        findsOneWidget,
+      );
+      await closeFeatureSheet(tester);
+
+      // Today's map: "Here since …" for a dated place, no line for a
+      // feature with one place and no date (none here: add one).
+      await ranch.saveFilter(MapFilter());
+      await tester.pumpAndSettle();
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text('Here since Jun 14, 2024')),
+        findsOneWidget,
+      );
+      await closeFeatureSheet(tester);
+      final plain = await ranch.map.feeder(ranch.property.id, 'Feeder 5');
+      await tester.pumpAndSettle();
+      ranch.map.surface.tapFeature(plain.info.id);
+      await tester.pumpAndSettle();
+      expect(inFeatureSheet(find.text('Feeder 5')), findsOneWidget);
+      expect(placeLineFinder, findsNothing);
+    });
+
+    testWidgets('S05-3 AC6: the measurement is from the shape the view '
+        'draws', (tester) async {
+      final ranch = await YearRanch.make();
+      final plot = await ranch.map.add(
+        ranch.property.id,
+        'Food plot 1',
+        boundaryNow,
+        activity: Activity.supplementalFood,
+      );
+      await ranch.map.rawPlacement(
+        'plot-2025',
+        ranch.property.id,
+        plot.info.id,
+        from: '2025-01-01',
+        shape: toGeoJson(boundaryBefore),
+      );
+      await ranch.saveFilter(MapFilter(year: 2024, onlyWithWork: false));
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(plot.info.id);
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text(featureMeasureText(boundaryNow))),
+        findsOneWidget,
+      );
+      await closeFeatureSheet(tester);
+      await ranch.saveFilter(MapFilter(year: 2025, onlyWithWork: false));
+      await tester.pumpAndSettle();
+      ranch.map.surface.tapFeature(plot.info.id);
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text(featureMeasureText(boundaryBefore))),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('S05-3 AC6: on the current year, "Move" starts from the '
+        'shape the view draws', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2026, onlyWithWork: false));
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      await tester.tap(featureSheetButton(FeatureSheetTexts.move));
+      await tester.pumpAndSettle();
+      final moving = ranch.map.surface.scene.points.where((p) => p.draggable);
+      expect(moving.single.featureId, ranch.f1);
+      expect(moving.single.point, feeder1After);
+    });
+
+    testWidgets('S05-3 AC6: a view changed while the sheet was open starts '
+        'neither "Move" nor "Edit shape"', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2026, onlyWithWork: false));
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      // The view changes while the sheet is open (another way to the
+      // filter, such as a second phone's sync, stands in here).
+      await ranch.saveFilter(MapFilter());
+      await tester.pumpAndSettle();
+      expect(featureSheet, findsOneWidget);
+      await tester.tap(featureSheetButton(FeatureSheetTexts.move));
+      await tester.pumpAndSettle();
+      expect(ranch.map.surface.scene.points.where((p) => p.draggable), isEmpty);
+      expect(find.text(MoveTexts.useMyLocation), findsNothing);
+    });
+  });
+
+  group('S05-3 AC7: the tools are off on a past year', () {
+    testWidgets('S05-3 AC7: the feature\'s sheet says "This map can\'t be '
+        'changed yet." above its buttons; "Move" and "Delete" are off and '
+        '"Log work here" works', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      final line = inFeatureSheet(find.text("This map can't be changed yet."));
+      expect(line, findsOneWidget);
+      final logWork = featureSheetButton(FeatureSheetTexts.logWorkHere);
+      expect(
+        tester.getTopLeft(line).dy,
+        lessThan(tester.getTopLeft(logWork).dy),
+      );
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.move)),
+        isFalse,
+      );
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.delete)),
+        isFalse,
+      );
+      expect(enabled(tester, logWork), isTrue);
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.edit)),
+        isTrue,
+      );
+
+      await tester.tap(logWork);
+      await tester.pumpAndSettle();
+      expect(featureSheet, findsNothing, reason: 'the log form is pushed');
+    });
+
+    testWidgets('S05-3 AC7: "Edit shape" is off on a past year', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      final route = await ranch.map.add(
+        ranch.property.id,
+        'Route 1',
+        LineGeometry([gp(30.70, -98.60), gp(30.72, -98.62)]),
+      );
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(route.info.id);
+      await tester.pumpAndSettle();
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.editShape)),
+        isFalse,
+      );
+    });
+
+    testWidgets('S05-3 AC7: "Add" is off: no button, and a long-press opens '
+        'nothing', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(find.text(addLabel), findsNothing);
+      ranch.map.surface.longPress(gp(30.75, -98.66));
+      await tester.pumpAndSettle();
+      expect(find.byType(MapScreen), findsOneWidget);
+      expect(find.text('New point'), findsNothing);
+      // "Show today" is the way out.
+      await tester.tap(yearCardShowToday);
+      await tester.pumpAndSettle();
+      expect(find.text(addLabel), findsOneWidget);
+    });
+
+    testWidgets('S05-3 AC7: the boundary\'s sheet says "The boundary can be '
+        'changed on today\'s map." with its tools off', (tester) async {
+      final ranch = await YearRanch.make(boundary: true);
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await ranch.open(tester);
+      ranch.map.surface.tapBoundary();
+      await tester.pumpAndSettle();
+      expect(
+        inBoundarySheet(
+          find.text("The boundary can be changed on today's map."),
+        ),
+        findsOneWidget,
+      );
+      Finder button(String label) => inBoundarySheet(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
+      expect(enabled(tester, button(BoundaryTexts.editShape)), isFalse);
+      expect(enabled(tester, button(BoundaryTexts.delete)), isFalse);
+      expect(button(BoundaryTexts.useAsTotalAcres), findsNothing);
+    });
+
+    testWidgets('S05-3 AC7: on the current year the tools stay on', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2026));
+      await ranch.open(tester);
+      expect(find.text(addLabel), findsOneWidget);
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text("This map can't be changed yet.")),
+        findsNothing,
+      );
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.move)),
+        isTrue,
+      );
+    });
+  });
+
+  group('S05-3 AC8: "Show" by design 6.3\'s table', () {
+    testWidgets('S05-3 AC8: a feature there that year with no work in it, '
+        'opened from an entry: the sheet\'s "Show" turns the switch off and '
+        'keeps the year', (tester) async {
+      final ranch = await YearRanch.make();
+      final entry = await ranch.map.app.logWork(
+        propertyId: ranch.property.id,
+        activity: Activity.supplementalFood,
+        description: 'Filled the feeder',
+        date: DateTime.utc(2025, 7, 1),
+      );
+      await ranch.map.links.setFeatures(entry.id, [ranch.f2]);
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await ranch.open(tester);
+      expect(ranch.drawn, {ranch.f1});
+
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      await tester.tap(find.text('Location on map: Feeder 2'));
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text(MapFilterTexts.hidesFeature)),
+        findsOneWidget,
+      );
+      await tester.tap(inFeatureSheet(find.text(MapFilterTexts.show)));
+      await tester.pumpAndSettle();
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+    });
+
+    testWidgets('S05-3 AC8: a feature not there that year and on today\'s '
+        'map: "Show" sets "Any year"', (tester) async {
+      final ranch = await YearRanch.make();
+      final entry = await ranch.map.app.logWork(
+        propertyId: ranch.property.id,
+        activity: Activity.supplementalFood,
+        description: 'Filled the feeder',
+        date: DateTime.utc(2025, 7, 1),
+      );
+      await ranch.map.links.setFeatures(entry.id, [ranch.f3]);
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(ranch.drawn.contains(ranch.f3), isFalse);
+
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      await tester.tap(find.text('Location on map: Feeder 3'));
+      await tester.pumpAndSettle();
+      await tester.tap(inFeatureSheet(find.text(MapFilterTexts.show)));
+      await tester.pumpAndSettle();
+      expect(await ranch.storedFilter(), MapFilter(onlyWithWork: false));
+      expect(ranch.drawn, {ranch.f1, ranch.f3});
+    });
+
+    testWidgets('S05-3 AC8: a feature not there that year nor on today\'s '
+        'map: "Show" sets the last year it was there', (tester) async {
+      final ranch = await YearRanch.make();
+      final entry = await ranch.map.app.logWork(
+        propertyId: ranch.property.id,
+        activity: Activity.supplementalFood,
+        description: 'Filled the feeder',
+        date: DateTime.utc(2024, 2, 1),
+      );
+      await ranch.map.links.setFeatures(entry.id, [ranch.f2]);
+      await ranch.saveFilter(MapFilter(year: 2025));
+      await ranch.open(tester);
+
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      await tester.tap(find.text('Location on map: Feeder 2'));
+      await tester.pumpAndSettle();
+      await tester.tap(inFeatureSheet(find.text(MapFilterTexts.show)));
+      await tester.pumpAndSettle();
+      // Its last year, 2024, has its work: the switch stays on.
+      expect(await ranch.storedFilter(), MapFilter(year: 2024));
+      expect(ranch.drawn.contains(ranch.f2), isTrue);
+    });
+  });
+
+  group('S05-3 AC9: a place this version can\'t read', () {
+    testWidgets('S05-3 AC9 (D16): the year\'s placement has a shape this '
+        'version can\'t read: the feature is listed and not drawn', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.map.rawPlacement(
+        'p1-odd',
+        ranch.property.id,
+        ranch.f1,
+        from: '2023-01-01',
+        shape: collectionGeoJson,
+      );
+      final entry = await ranch.map.app.logWork(
+        propertyId: ranch.property.id,
+        activity: Activity.supplementalFood,
+        description: 'Filled the feeder',
+        date: DateTime.utc(2023, 8, 1),
+      );
+      await ranch.map.links.setFeatures(entry.id, [ranch.f1]);
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(ranch.drawn, {ranch.f2, ranch.f4});
+
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      await tester.tap(find.text('Location on map: Feeder 1'));
+      await tester.pumpAndSettle();
+      expect(featureSheet, findsOneWidget);
+      expect(
+        inFeatureSheet(find.text("Shape can't be shown in this version")),
+        findsOneWidget,
+      );
+      expect(featureSheetButton(FeatureSheetTexts.move), findsNothing);
+    });
+  });
+}

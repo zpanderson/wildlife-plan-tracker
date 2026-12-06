@@ -65,6 +65,9 @@ abstract final class BoundaryTexts {
   static const deleteMessage = 'Total acres stays as it is.';
   static const deleteConfirm = 'Delete';
 
+  /// The boundary's sheet on a past year, until S05-8 (S05-3 AC7).
+  static const changeOnToday = "The boundary can be changed on today's map.";
+
   static const saveFailed = "The boundary couldn't be saved.";
   static const useFailed = "Total acres couldn't be changed.";
   static const deleteFailed = "The boundary couldn't be deleted.";
@@ -150,17 +153,26 @@ enum BoundarySheetResult {
 /// boundary" is chosen. "Use as total acres" and "Delete boundary" are done
 /// from the sheet. Its messages show through [onMessage], the Map tab's
 /// messenger (S04-32 AC1).
+///
+/// It shows the boundary the map's view draws (S05-3 AC4). Without
+/// [changeable] (a past year, until S05-8), "Edit shape", "Use as total
+/// acres" and "Delete boundary" are off and it says "The boundary can be
+/// changed on today's map." (S05-3 AC7).
 Future<BoundarySheetResult?> showBoundarySheet(
   BuildContext context, {
   required String propertyId,
+  bool changeable = true,
   ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<BoundarySheetResult>(
   context: context,
   showDragHandle: true,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (context) =>
-      BoundarySheet(propertyId: propertyId, onMessage: onMessage),
+  builder: (context) => BoundarySheet(
+    propertyId: propertyId,
+    changeable: changeable,
+    onMessage: onMessage,
+  ),
 );
 
 /// [onMessage], else a message in the nearest messenger of [context]. Read
@@ -179,9 +191,18 @@ ValueChanged<String> _messages(
 /// shape" (one part with no holes, Q103), "Use as total acres" (when the
 /// acreage differs, AC3) and "Delete boundary".
 class BoundarySheet extends ConsumerStatefulWidget {
-  const BoundarySheet({super.key, required this.propertyId, this.onMessage});
+  const BoundarySheet({
+    super.key,
+    required this.propertyId,
+    this.changeable = true,
+    this.onMessage,
+  });
 
   final String propertyId;
+
+  /// Whether the boundary shown can be changed here: false on a past year
+  /// until S05-8 (S05-3 AC7).
+  final bool changeable;
 
   /// Shows the sheet's messages (a failed delete, total acres not changed)
   /// in the Map tab's own messenger, so the map's overlays lift over them
@@ -266,7 +287,9 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet>
 
   Widget _content(BuildContext context) {
     final property = ref.watch(propertyProvider(widget.propertyId));
-    final boundary = ref.watch(mapBoundaryProvider(widget.propertyId));
+    // The boundary the map's view draws: today's, or the year's (S05-3
+    // AC4).
+    final boundary = ref.watch(mapShownBoundaryProvider(widget.propertyId));
     final theme = Theme.of(context);
     if (property.hasError || boundary.hasError) {
       return const _Padded(Text("The boundary couldn't be loaded."));
@@ -276,7 +299,10 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet>
     }
     final row = property.requireValue;
     final reading = boundary.requireValue;
-    if (row == null || row.boundary == null) {
+    final changeable = widget.changeable;
+    if (row == null ||
+        (reading.area == null && !reading.isUnreadable) ||
+        (changeable && row.boundary == null)) {
       // Deleted, here or elsewhere: the sheet closes, after the frame and
       // only while its route is current (D04-17).
       final asked = ask();
@@ -325,6 +351,26 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet>
             style: theme.textTheme.bodyLarge,
           ),
           const SizedBox(height: 16),
+          // A past year's boundary can't be changed yet (S05-3 AC7).
+          if (!changeable) ...[
+            Row(
+              key: const ValueKey('boundary-sheet-cant-be-changed'),
+              children: [
+                Icon(
+                  Icons.lock_outline,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    BoundaryTexts.changeOnToday,
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -332,7 +378,7 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet>
               if (canEditShape(area))
                 OutlinedButton.icon(
                   style: outlined,
-                  onPressed: _busy
+                  onPressed: _busy || !changeable
                       ? null
                       : () =>
                             Navigator.of(context)
@@ -340,7 +386,8 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet>
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text(BoundaryTexts.editShape),
                 ),
-              if (offer is! NoAcresOffer)
+              // The acreage offered is today's boundary's only (S05-8 AC4).
+              if (offer is! NoAcresOffer && changeable)
                 OutlinedButton.icon(
                   style: outlined,
                   onPressed: _busy ? null : () => _use(row, acres),
@@ -349,7 +396,7 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet>
                 ),
               OutlinedButton.icon(
                 style: outlined,
-                onPressed: _busy ? null : _delete,
+                onPressed: _busy || !changeable ? null : _delete,
                 icon: const Icon(Icons.delete_outline),
                 label: const Text(BoundaryTexts.delete),
               ),

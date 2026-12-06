@@ -3,7 +3,10 @@
 // `map_filters_round13a_qa_test.dart` changed with it), and without a year
 // it does as before (AC2). A hidden feature opened from an entry's
 // "Location on map" says "Your filters hide this feature." with "Show"
-// (AC3). With the fake surface.
+// (AC3). With the fake surface. S05-3 AC8 (2026-12-06): for a feature
+// that was there in the year with no work logged in it, "Show" now turns
+// "Only features with work logged" off and keeps the year; those tests
+// changed with a dated note.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -60,9 +63,13 @@ Future<void> openFromEntry(
 
 void main() {
   group('S04-31 AC1: "Show" with a year set', () {
-    testWidgets('S04-31 AC1: "Feeder 4 added. Your filters hide it." with a '
-        'year, an activity and a type set: "Show" shows the activity and '
-        'type again and sets "Any year", and the feature shows on the map', (
+    // S05-3 AC8 (2026-12-06): Feeder 4 is on the 2026 map with no work
+    // logged in it, so "Show" turns "Only features with work logged" off
+    // and keeps 2026 (design 6.3's table), where S04-31 set "Any year".
+    testWidgets('S04-31 AC1, S05-3 AC8: "Feeder 4 added. Your filters hide '
+        'it." with a year, an activity and a type set: "Show" shows the '
+        'activity and type again and turns "Only features with work logged" '
+        'off, keeping the year, and the feature shows on the map', (
       tester,
     ) async {
       final map = FeatureTestApp();
@@ -100,6 +107,8 @@ void main() {
         MapFilter(
           hiddenActivities: [Activity.census],
           hiddenTypes: [MapFeatureType.gate],
+          year: 2026,
+          onlyWithWork: false,
         ),
       );
       // Feeder 4 shows, and so do the others: nothing else hides them.
@@ -108,12 +117,18 @@ void main() {
       expect(filterBar, findsNothing);
     });
 
-    testWidgets('S04-31 AC1: with only a year set, "Show" sets "Any year" '
-        'and the new feature shows', (tester) async {
+    // S05-3 (2026-12-06): a past year's map can't be added to until S05-11
+    // (S05-3 AC7), so the feeder is added under the current year, 2026, in
+    // place of 2025; it is on that map with no work logged, so "Show" turns
+    // "Only features with work logged" off and keeps the year (AC8), where
+    // S04-31 set "Any year".
+    testWidgets('S04-31 AC1, S05-3 AC8: with only a year set, "Show" turns '
+        '"Only features with work logged" off, keeps the year, and the new '
+        'feature shows', (tester) async {
       final map = FeatureTestApp();
       final property = await map.property('Hilltop Ranch');
       await MapFilterStore(map.app.settings)
-          .save(property.id, MapFilter(year: 2025));
+          .save(property.id, MapFilter(year: 2026));
       await map.pump(tester);
       await openMapTab(tester);
 
@@ -125,7 +140,10 @@ void main() {
       expect(drawn(map), isEmpty);
       await tester.tap(snackShow);
       await tester.pumpAndSettle();
-      expect(await storedFilter(map, property.id), MapFilter.none());
+      expect(
+        await storedFilter(map, property.id),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
       expect(drawn(map), hasLength(1));
     });
   });
@@ -170,9 +188,14 @@ void main() {
   });
 
   group('S04-31 AC3: a hidden feature opened from an entry', () {
-    testWidgets('S04-31 AC3: hidden by the year and its activity, its sheet '
-        'says "Your filters hide this feature." with "Show"; "Show" puts it '
-        'on the map, selected, with its sheet still open', (tester) async {
+    // S05-3 AC8 (2026-12-06): Feeder 1 is on the 2026 map with work
+    // logged only in 2025, so "Show" turns "Only features with work
+    // logged" off and keeps 2026 (design 6.3's table), where S04-31 set
+    // "Any year".
+    testWidgets('S04-31 AC3, S05-3 AC8: hidden by the year and its '
+        'activity, its sheet says "Your filters hide this feature." with '
+        '"Show"; "Show" puts it on the map, selected, with its sheet still '
+        'open', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(
         property.id,
@@ -222,12 +245,15 @@ void main() {
       expect(hiddenLine, findsNothing);
       expect(drawn(map), {feeder.id});
       expect(selectedPoint(map), feeder.id);
-      // As AC1's: the activity and type, and "Any year"; the rest kept.
+      // As AC1's: the activity and type, and the switch off with the year
+      // kept (S05-3 AC8); the rest kept.
       expect(
         await storedFilter(map, property.id),
         MapFilter(
           hiddenActivities: [Activity.census],
           hiddenTypes: [MapFeatureType.gate],
+          year: 2026,
+          onlyWithWork: false,
         ),
       );
       expect(drawn(map).contains(gate.id), isFalse);

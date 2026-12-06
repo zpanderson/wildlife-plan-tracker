@@ -56,12 +56,16 @@ List<String> legendKeys(WidgetTester tester) => [
     (element.widget.key! as ValueKey<String>).value,
 ];
 
-String barText(WidgetTester tester) => tester
+/// The count, "Showing 8 of 12 features", in the filter bar or, on a past
+/// year, in [card], the year's card (S05-3 AC5).
+String barText(WidgetTester tester, {Finder? card}) => tester
     .widgetList<Text>(
-      find.descendant(of: filterBar, matching: find.byType(Text)),
+      find.descendant(of: card ?? filterBar, matching: find.byType(Text)),
     )
     .map((t) => t.data)
-    .firstWhere((d) => d != null && d.startsWith('Showing'))!;
+    .firstWhere(
+      (d) => d != null && d.startsWith('Showing') && !d.endsWith(' map'),
+    )!;
 
 void main() {
   group('QA S03-13 (D16, D17): types and shapes this version may not know', () {
@@ -272,9 +276,13 @@ void main() {
     // pinned the Sprint 3 behavior ("Show" kept the year, so the new feeder
     // stayed hidden and the bar still counted it). "Show" now also sets
     // "Any year", so the feeder shows and the bar goes.
-    testWidgets('QA S03-13 AC5 (Q121), S04-31 AC1: with a year set, "Show" '
-        'shows the type again and sets "Any year", so the new feeder shows '
-        'and the bar goes', (tester) async {
+    // S05-3 AC8 (2026-12-06): the new feeder was there in 2026 with no work
+    // logged, so "Show" now turns "Only features with work logged" off and
+    // keeps the year (design 6.3's table), where S04-31 set "Any year".
+    testWidgets('QA S03-13 AC5 (Q121), S04-31 AC1, S05-3 AC8: with a year '
+        'set, "Show" shows the type again and turns "Only features with '
+        'work logged" off, keeping the year, so the new feeder shows and the '
+        'bar goes', (tester) async {
       final map = FeatureTestApp();
       final property = await map.property('Hilltop Ranch');
       await map.feeder(property.id, 'Feeder 1');
@@ -294,7 +302,10 @@ void main() {
       );
       await tester.tap(find.widgetWithText(SnackBarAction, 'Show'));
       await tester.pumpAndSettle();
-      expect(await storedFilter(map, property.id), MapFilter.none());
+      expect(
+        await storedFilter(map, property.id),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
       // S04-31 AC1: both feeders show (nothing else hides Feeder 1).
       expect(drawn(map), hasLength(2));
       expect(filterBar, findsNothing);
@@ -315,7 +326,12 @@ void main() {
           .save(property.id, MapFilter(year: 2024));
       await map.pump(tester);
       await openMapTab(tester);
-      expect(barText(tester), 'Showing 0 of 12 features');
+      // S05-3 AC5 (2026-12-06): 2024 is a past year, so the count is in
+      // its card, "Showing the 2024 map", not a bar of its own.
+      expect(
+        barText(tester, card: find.byKey(const ValueKey('map-year-card'))),
+        'Showing 0 of 12 features',
+      );
       expect(drawn(map), isEmpty);
       expect(find.text(emptyMapTitle), findsNothing);
       expect(

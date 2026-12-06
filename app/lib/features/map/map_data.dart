@@ -1,12 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app/today.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/geo_point.dart';
+import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/inner_point.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_legend.dart';
+import '../../core/domain/map/map_shown.dart';
+import '../../core/domain/map/map_views.dart';
+import '../../core/domain/map/placements.dart';
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/map/map_providers.dart';
@@ -15,7 +21,9 @@ import '../../core/map/map_scene.dart';
 export '../../core/map/map_providers.dart' show mapBoundaryProvider;
 
 /// The property's features as the map's rules read them (S03-7), mapped
-/// once per change of the table, not per frame (map design 3.7).
+/// once per change of the table, not per frame (map design 3.7). Each is
+/// as stored, with its placements: the views read them through
+/// [mapShownFeaturesProvider].
 final mapFeaturesProvider = StreamProvider.autoDispose
     .family<List<MapFeatureInfo>, String>(
       (ref, propertyId) => ref
@@ -31,11 +39,119 @@ final mapFilterProvider = StreamProvider.autoDispose.family<MapFilter, String>(
   retry: noRetry,
 );
 
-/// "Show" (S03-13 AC5, S04-31, S04-38): saves property [propertyId]'s
-/// filter with [feature] on show again (its activity and type, and any
-/// year when the year hides it), and the map follows it. The years of
-/// work are the ones the map draws with, read at the tap; while they
-/// aren't loaded, the feature counts as having none, so the year goes.
+/// The view the property's map shows (S05-3; design 6.1): today's map with
+/// "Any year", else the year chosen in "Filters" ([mapShownBy]).
+final mapShownProvider = Provider.autoDispose
+    .family<AsyncValue<MapShown>, String>(
+      (ref, propertyId) =>
+          ref.watch(mapFilterProvider(propertyId)).whenData(mapShownBy),
+    );
+
+/// The property's live boundary rows (S05-1 AC8), for a year's boundary
+/// (S05-3 AC4) and for "nothing in any year" (AC3).
+final mapBoundaryRowsProvider = StreamProvider.autoDispose
+    .family<List<Placement>, String>(
+      (ref, propertyId) =>
+          ref.watch(propertyRepositoryProvider).watchBoundaryRows(propertyId),
+      retry: noRetry,
+    );
+
+/// The property's features in the view its map shows (S05-3 AC1; design
+/// 6.4): [features], every live feature as stored, and [shown], those the
+/// view has, each as the view draws it with its place shown.
+final class MapShownFeatures {
+  MapShownFeatures({
+    required this.view,
+    required this.features,
+    required this.shown,
+  });
+
+  /// The view resolved for.
+  final MapShown view;
+
+  /// Every live feature, as stored.
+  final List<MapFeatureInfo> features;
+
+  /// The features the view has, in [features]' order, each as the view
+  /// draws it ([featureAt]) with its place.
+  final List<PlaceShown<MapFeatureInfo>> shown;
+
+  late final Map<String, PlaceShown<MapFeatureInfo>> _byId = {
+    for (final item in shown) item.item.id: item,
+  };
+
+  /// Feature [id] as the view draws it, with its place; null when the view
+  /// hasn't it.
+  PlaceShown<MapFeatureInfo>? inView(String id) => _byId[id];
+
+  /// Feature [id] as stored; null when it isn't a live feature.
+  MapFeatureInfo? stored(String id) {
+    for (final feature in features) {
+      if (feature.id == id) return feature;
+    }
+    return null;
+  }
+
+  /// The features the view has, as it draws them.
+  List<MapFeatureInfo> get drawn => [for (final item in shown) item.item];
+}
+
+/// [MapShownFeatures] of property [propertyId]: the one place the map's
+/// features are resolved for its view, before the filter and the scene
+/// see them (design 6.4, D37). The scene, the legend, the counts, the
+/// feature sheet and the map's tools take the features from here.
+final mapShownFeaturesProvider = Provider.autoDispose
+    .family<AsyncValue<MapShownFeatures>, String>((ref, propertyId) {
+      final features = ref.watch(mapFeaturesProvider(propertyId));
+      final view = ref.watch(mapShownProvider(propertyId));
+      for (final value in [features, view]) {
+        if (value case AsyncError(:final error, :final stackTrace)) {
+          return AsyncError(error, stackTrace);
+        }
+      }
+      if (!features.hasValue || !view.hasValue) return const AsyncLoading();
+      final all = features.requireValue;
+      return AsyncData(
+        MapShownFeatures(
+          view: view.requireValue,
+          features: all,
+          shown: featuresIn(view.requireValue, all),
+        ),
+      );
+    });
+
+/// The boundary the property's map draws in its view (S05-3 AC4): today's
+/// stored boundary on today's map, that year's on a year's map.
+final mapShownBoundaryProvider = Provider.autoDispose
+    .family<AsyncValue<BoundaryReading>, String>((ref, propertyId) {
+      final view = ref.watch(mapShownProvider(propertyId));
+      final today = ref.watch(mapBoundaryProvider(propertyId));
+      final rows = ref.watch(mapBoundaryRowsProvider(propertyId));
+      for (final value in [view, today, rows]) {
+        if (value case AsyncError(:final error, :final stackTrace)) {
+          return AsyncError(error, stackTrace);
+        }
+      }
+      if (!view.hasValue || !today.hasValue || !rows.hasValue) {
+        return const AsyncLoading();
+      }
+      return AsyncData(
+        boundaryIn(
+          view.requireValue,
+          propertyId: propertyId,
+          today: today.requireValue,
+          rows: rows.requireValue,
+        ),
+      );
+    });
+
+/// "Show" (S03-13 AC5, S04-31, S04-38, S05-3 AC8): saves property
+/// [propertyId]'s filter with [feature] on show again, by design 6.3's
+/// "Show" table ([showingInView]): its activity and type, then the
+/// smallest change that shows it (the year kept when it was there that
+/// year, "Only features with work logged" turned off when that is what
+/// hides it). The years of work are the ones the map draws with, read at
+/// the tap; while they aren't loaded, the feature counts as having none.
 ///
 /// Returns whether it was saved. A filter that can't be saved (an
 /// `Exception`, an `ArgumentError` or a `StateError`) leaves the map and
@@ -49,9 +165,21 @@ Future<bool> showHiddenFeature(
 ) => writeSucceeded(() async {
   final years =
       ref.read(entryYearsByFeatureProvider(propertyId)).value ?? const {};
-  await ref
-      .read(mapFilterStoreProvider)
-      .showFeature(propertyId, feature, entryYearsByFeature: years);
+  final currentYear = ref.read(todayProvider).year;
+  final store = ref.read(mapFilterStoreProvider);
+  // The filter saved now, not one the map read earlier (S04-31 AC4).
+  // No check: the filter is the property's own, read and saved whatever
+  // shows, as MapFilterStore.showFeature did; only a failure is said.
+  final filter = await store.load(propertyId);
+  await store.save(
+    propertyId,
+    showingInView(
+      filter,
+      feature,
+      entryYearsByFeature: years,
+      currentYear: currentYear,
+    ),
+  );
 });
 
 /// Saves [filter] for property [propertyId] on this phone (S03-7 AC7), and
@@ -78,8 +206,9 @@ final entryYearsByFeatureProvider = StreamProvider.autoDispose
 
 /// What the map shows for a property: the scene, and where the camera
 /// starts ([mapStart], S04-4 AC1); with the filter, how many features it
-/// shows, and its legend (S03-13); and the property's icon choices, which
-/// the legend and the filter sheet draw with (S04-6 AC6).
+/// shows, and its legend (S03-13); the property's icon choices, which the
+/// legend and the filter sheet draw with (S04-6 AC6); and the view it
+/// shows (S05-3).
 final class MapView {
   MapView({
     required this.scene,
@@ -90,6 +219,8 @@ final class MapView {
     this.counts = const FeatureCounts(shown: 0, total: 0),
     MapLegend? legend,
     required this.choices,
+    this.shown = MapShown.today,
+    this.pastYear = false,
   }) : filter = filter ?? MapFilter.none(),
        legend = legend ?? MapLegend();
 
@@ -102,16 +233,14 @@ final class MapView {
   /// when it comes from the boundary, or there is none (S04-4 AC6).
   final GeoPoint? propertyPoint;
 
-  /// Whether the property has nothing to show, so the empty card shows
-  /// (S04-4 AC5): no readable boundary, no feature with a readable shape
-  /// (shown or hidden by the filters) and no map point
-  /// ([mapHasNothingToShow]).
+  /// Whether the property has nothing to show in any year, so the empty
+  /// card shows (S04-4 AC5, S05-3 AC3; [nothingInAnyYear]).
   final bool isEmpty;
 
   /// The property's filter on this phone (S03-7 AC7).
   final MapFilter filter;
 
-  /// "Showing 8 of 12 features" (S03-13 AC2).
+  /// "Showing 8 of 12 features" (S03-13 AC2): of the view's features.
   final FeatureCounts counts;
 
   /// The legend of what is on show (S03-13 AC6).
@@ -120,6 +249,19 @@ final class MapView {
   /// The property's icon choices, as the scene's points were drawn with
   /// (S04-6 AC6).
   final SymbolChoices choices;
+
+  /// The view the map shows (S05-3).
+  final MapShown shown;
+
+  /// Whether [shown] is a year before today's: the year's card shows and
+  /// the tools are off (S05-3 AC5, AC7).
+  final bool pastYear;
+
+  /// The year [shown] shows when it is a past year; else null.
+  int? get pastYearShown => switch (shown) {
+    YearMap(:final year) when pastYear => year,
+    _ => null,
+  };
 
   /// This view with [scene] in place of its own: the shape being drawn or
   /// edited, or the point being moved, drawn over it.
@@ -132,6 +274,8 @@ final class MapView {
     counts: counts,
     legend: legend,
     choices: choices,
+    shown: shown,
+    pastYear: pastYear,
   );
 }
 
@@ -165,21 +309,29 @@ final mapPropertyPointProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
-/// The property's [MapView]. The scene is built again only when the
-/// features, boundary, map point, filter, entry years, icon choices or
-/// selection change (map design 3.7, S04-9).
+/// The property's [MapView], in the view its filter chooses (S05-3): the
+/// features and the boundary are resolved for the view once
+/// ([mapShownFeaturesProvider], [mapShownBoundaryProvider]) and the scene,
+/// the legend and the counts are given them (D21). The scene is built
+/// again only when the features, boundary, map point, filter, entry years,
+/// icon choices or selection change (map design 3.7, S04-9).
 final mapViewProvider = Provider.autoDispose
     .family<AsyncValue<MapView>, MapViewKey>((ref, key) {
-      final features = ref.watch(mapFeaturesProvider(key.propertyId));
-      final boundary = ref.watch(mapBoundaryProvider(key.propertyId));
+      final shownFeatures = ref.watch(mapShownFeaturesProvider(key.propertyId));
+      final shownBoundary = ref.watch(mapShownBoundaryProvider(key.propertyId));
+      final todaysBoundary = ref.watch(mapBoundaryProvider(key.propertyId));
+      final boundaryRows = ref.watch(mapBoundaryRowsProvider(key.propertyId));
       final property = ref.watch(mapPropertyPointProvider(key.propertyId));
       final filter = ref.watch(mapFilterProvider(key.propertyId));
       final years = ref.watch(entryYearsByFeatureProvider(key.propertyId));
       // The property's own icons (S04-9): the map draws once they are read.
       final symbols = ref.watch(symbolChoicesProvider(key.propertyId));
+      final today = ref.watch(todayProvider);
       for (final value in [
-        features,
-        boundary,
+        shownFeatures,
+        shownBoundary,
+        todaysBoundary,
+        boundaryRows,
         property,
         filter,
         years,
@@ -189,18 +341,24 @@ final mapViewProvider = Provider.autoDispose
           return AsyncError(error, stackTrace);
         }
       }
-      if (!features.hasValue ||
-          !boundary.hasValue ||
+      if (!shownFeatures.hasValue ||
+          !shownBoundary.hasValue ||
+          !todaysBoundary.hasValue ||
+          !boundaryRows.hasValue ||
           !property.hasValue ||
           !filter.hasValue ||
           !years.hasValue ||
           !symbols.hasValue) {
         return const AsyncLoading();
       }
-      final area = boundary.requireValue.area;
+      final resolved = shownFeatures.requireValue;
+      final features = resolved.drawn;
+      final area = shownBoundary.requireValue.area;
+      final todaysArea = todaysBoundary.requireValue.area;
       final (:name, point: mapPoint) = property.requireValue;
       // The marker shows a placed point or the address's; with a readable
-      // boundary its outline shows the property instead (S04-4 AC3).
+      // boundary in the view its outline shows the property instead
+      // (S04-4 AC3).
       final propertyPoint = switch (mapPoint) {
         PropertyMapPoint(
           :final point?,
@@ -220,43 +378,77 @@ final mapViewProvider = Provider.autoDispose
           ),
       ];
       final choices = symbols.requireValue;
+      final saved = filter.requireValue;
+      final workYears = years.requireValue;
       final scene = buildMapScene(
-        features.requireValue,
+        features,
         area,
-        filter.requireValue,
+        saved,
         key.selection,
-        entryYearsByFeature: years.requireValue,
+        entryYearsByFeature: workYears,
         properties: markers,
         choices: choices,
       );
-      final visible = visibleFeatures(
-        features.requireValue,
-        filter.requireValue,
-        years.requireValue,
-      );
+      final visible = visibleFeatures(features, saved, workYears);
+      // A view that shows nothing starts where today's map would (S05-3
+      // AC3); changing the view never moves the camera (the screen fits
+      // once per property).
+      final viewShowsNothing =
+          area == null && !features.any((f) => f.geometry != null);
+      final start = viewShowsNothing && resolved.view is! TodaysMap
+          ? _todaysStart(
+              resolved.features,
+              todaysArea,
+              saved,
+              workYears,
+              propertyPoint,
+            )
+          : mapStart(
+              boundary: area,
+              features: features,
+              visible: visible,
+              mapPoint: propertyPoint,
+            );
       return AsyncData(
         MapView(
           scene: scene,
-          start: mapStart(
-            boundary: area,
-            features: features.requireValue,
-            visible: visible,
-            mapPoint: propertyPoint,
-          ),
-          isEmpty: mapHasNothingToShow(
-            boundary: area,
-            features: features.requireValue,
+          start: start,
+          isEmpty: nothingInAnyYear(
+            todaysBoundary: todaysArea,
+            boundaryRows: boundaryRows.requireValue,
+            features: resolved.features,
             mapPoint: propertyPoint,
           ),
           propertyPoint: propertyPoint,
-          filter: filter.requireValue,
-          counts: FeatureCounts.of(features.requireValue, visible),
+          filter: saved,
+          counts: FeatureCounts.of(features, visible),
           legend: MapLegend.of(
             visible,
             hasBoundary: area != null,
             hasPropertyLocation: markers.isNotEmpty,
           ),
           choices: choices,
+          shown: resolved.view,
+          pastYear: isPastYear(resolved.view, today),
         ),
       );
     });
+
+/// Where today's map would start ([mapStart]) for [stored], the live
+/// features, with [todaysArea] and the filter's other choices under "Any
+/// year".
+MapStart _todaysStart(
+  List<MapFeatureInfo> stored,
+  AreaGeometry? todaysArea,
+  MapFilter filter,
+  Map<String, Set<int>> workYears,
+  GeoPoint? propertyPoint,
+) {
+  final todays = featuresIn(MapShown.today, stored).map((f) => f.item).toList();
+  return mapStart(
+    boundary: todaysArea,
+    features: todays,
+    visible: visibleFeatures(todays, filter.withYear(null), workYears),
+    mapPoint: propertyPoint,
+  );
+}
