@@ -1,10 +1,14 @@
 // S03-10: saving an entry with its map features in one transaction (AC8),
 // the queries the sheet and the Entry screen read (AC2, AC9), and moving a
 // point (AC5).
+// S05-7 AC5: an entry's links stay as they are when its features moved or
+// weren't there on its date, and reading its places stores nothing.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_service.dart';
+import 'package:wildlife_plan_tracker/core/data/photo_providers.dart'
+    show photoFeatureOf;
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
@@ -14,7 +18,10 @@ import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_links.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 
 import 'data_test_helpers.dart';
 
@@ -305,6 +312,160 @@ void main() {
         moves.single.oldValue,
         changeValue('{"type":"Point","coordinates":[-98.67,30.75]}'),
       );
+    });
+  });
+
+  group('S05-7 AC5: the links stay as they are, and nothing resolved is '
+      'stored (D7, D18, D19)', () {
+    /// Every row of every table, as raw SQL reads it.
+    Future<Map<String, List<Map<String, Object?>>>> everyRow() async => {
+      for (final table in data.db.allTables)
+        table.actualTableName: [
+          for (final row
+              in await data.db
+                  .customSelect(
+                    'SELECT * FROM "${table.actualTableName}" ORDER BY rowid',
+                  )
+                  .get())
+            row.data,
+        ],
+    };
+
+    /// Feeder 4 at its first place from the beginning, moved on Jun 14,
+    /// 2024, taken down on Mar 1, 2026: rows written below the
+    /// repositories, as another phone could leave them.
+    Future<String> movedThenGone() async {
+      final id = await feature('Feeder 4');
+      for (final (rowId, from, shape) in [
+        (
+          'p-moved',
+          '2024-06-14',
+          toGeoJson(PointGeometry(GeoPoint(30.76, -98.66))),
+        ),
+        ('p-gone', '2026-03-01', null),
+      ]) {
+        await data.db.customStatement(
+          'INSERT INTO map_feature_placements (id, created_at, created_by, '
+          'updated_at, updated_by, deleted_at, property_id, map_feature_id, '
+          'effective_from, geometry) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)',
+          [
+            rowId,
+            '2026-03-14T11:00:00.000Z',
+            'other-user',
+            '2026-03-14T11:00:00.000Z',
+            'other-user',
+            propertyId,
+            id,
+            from,
+            shape,
+          ],
+        );
+      }
+      return id;
+    }
+
+    test('S05-7 AC5: entry_features keeps its columns: nothing about a '
+        'place is added to the link', () async {
+      final columns = await data.db
+          .customSelect(
+            'SELECT name FROM pragma_table_info(\'entry_features\')',
+          )
+          .get();
+      expect(
+        {for (final c in columns) c.read<String>('name')},
+        {
+          'id',
+          'created_at',
+          'created_by',
+          'updated_at',
+          'updated_by',
+          'deleted_at',
+          'property_id',
+          'log_entry_id',
+          'map_feature_id',
+        },
+      );
+    });
+
+    test("S05-7 AC5: an entry naming a feature on a date it wasn't there is "
+        'linked by the same row as one on a date it was', () async {
+      final feeder = await movedThenGone();
+      final there = await service.add(
+        fields('2023-07-01'),
+        featureIds: [feeder],
+      );
+      final gone = await service.add(
+        fields('2026-04-01'),
+        featureIds: [feeder],
+      );
+      for (final entry in [there, gone]) {
+        final row = (await data.db.select(data.db.entryFeatures).get())
+            .singleWhere((l) => l.logEntryId == entry.id);
+        expect(row.id, EntryFeatureRepository.linkId(entry.id, feeder));
+        expect(row.mapFeatureId, feeder);
+        expect(row.propertyId, propertyId);
+        expect(row.deletedAt, isNull);
+      }
+    });
+
+    test("S05-7 AC5: moving the entry's date across the move and the "
+        'removal leaves its link row exactly as it was', () async {
+      final feeder = await movedThenGone();
+      final entry = await service.add(
+        fields('2023-07-01'),
+        featureIds: [feeder],
+      );
+      final before = await data.db.select(data.db.entryFeatures).get();
+      for (final date in ['2025-01-01', '2026-04-01', '2023-07-02']) {
+        data.stamps.advance(const Duration(minutes: 1));
+        final update = await service.update(
+          entry.id,
+          fields(date),
+          featureIds: [feeder],
+        );
+        expect(update.changed, isTrue);
+        expect(await data.db.select(data.db.entryFeatures).get(), before);
+      }
+    });
+
+    test("S05-7 AC5: reading an entry's places (the picker's groups, the "
+        'advice, the link and its photos\' fallback) writes nothing', () async {
+      final feeder = await movedThenGone();
+      final entry = await service.add(
+        fields('2026-04-01'),
+        featureIds: [feeder],
+      );
+      final stored = await everyRow();
+
+      final named = await links.watchFeaturesForEntry(entry.id).first;
+      final info = named.single.info;
+      final date = entry.startDate;
+      expect(
+        entryFeaturesAdvice([
+          (info: info, deleted: false),
+        ], date: date).single.text,
+        "Feeder 4 wasn't on the map on Apr 1, 2026. The entry keeps it.",
+      );
+      expect(
+        pickerGroups(
+          activity: Activity.supplementalFood,
+          date: date,
+          live: [info],
+        ).notThere.single.id,
+        feeder,
+      );
+      expect(photoFeatureOf(named.single).on(date).geometry, isNull);
+      expect(
+        featureLinkOpens(
+          info,
+          date: date,
+          saved: MapShown.today,
+          today: DateTime.utc(2026, 12, 31),
+        ).notThereOn,
+        date,
+      );
+
+      expect(await everyRow(), stored);
     });
   });
 }

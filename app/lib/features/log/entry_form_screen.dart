@@ -977,12 +977,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     };
   }
 
-  /// Opens "Choose locations on the map" (S03-10 AC8).
+  /// Opens "Choose locations on the map" (S03-10 AC8), grouped by the
+  /// entry's start date as it is now (S05-7 AC2).
   Future<void> _chooseLocations() async {
     final chosen = await chooseMapLocations(
       context,
       propertyId: widget.propertyId,
       activity: widget.planned?.activity ?? _activity,
+      date: _start,
       chosen: _featureIds,
     );
     if (chosen == null || !mounted) return;
@@ -1032,6 +1034,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         for (final id in _featureIds)
           if (features[id] case final feature?) photoFeatureOf(feature),
       ],
+      // A photo with no time taken is dated by the entry (S05-7 AC4).
+      entryDate: _start,
       // A new entry's position as found so far (S03-19 AC8).
       loggedAt: saved == null ? _position?.point : loggedPointOf(saved),
       loggedAccuracyMeters: saved == null
@@ -1311,13 +1315,18 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   /// "Location on map": "None", or the chosen features in section 1's
   /// "Linked features" format. Tapping it opens the picker (S03-10 AC8).
+  /// Under it, advice for each chosen feature that wasn't on the map on the
+  /// entry's start date (S05-7 AC3); it never blocks Save (O18).
   Widget _locationOnMap() {
     final features = _propertyFeatures() ?? const {};
+    final chosen = [for (final id in _featureIds) ?features[id]];
     final text = linkedFeaturesText([
-      for (final id in _featureIds)
-        if (features[id] case final feature?) linkedFeatureOf(feature),
+      for (final feature in chosen) linkedFeatureOf(feature),
     ]);
-    return InkWell(
+    final advice = entryFeaturesAdvice([
+      for (final feature in chosen) namedFeatureOf(feature),
+    ], date: _start);
+    final field = InkWell(
       key: const ValueKey('location-on-map'),
       onTap: _chooseLocations,
       borderRadius: BorderRadius.circular(4),
@@ -1328,6 +1337,21 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         ),
         child: Text(text ?? LocationOnMapTexts.none),
       ),
+    );
+    if (advice.isEmpty) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        field,
+        Padding(
+          key: const ValueKey('location-on-map-advice'),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final a in advice) AdviceView(a)],
+          ),
+        ),
+      ],
     );
   }
 

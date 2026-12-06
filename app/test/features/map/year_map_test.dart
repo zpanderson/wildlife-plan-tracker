@@ -616,9 +616,12 @@ void main() {
       await ranch.open(tester);
       expect(ranch.drawn.contains(ranch.f3), isFalse);
 
-      await pushTo(tester, AppRoutes.entry(entry.id));
-      await tester.tap(find.text('Location on map: Feeder 3'));
-      await tester.pumpAndSettle();
+      // S05-7 (2026-12-06): the entry's link now carries its date, which
+      // opens a visit to that day here (design 6.1, case (b)), with no
+      // "Show". This row is reached in the saved year through the route
+      // without a date (QA observation 40's path); design 6.3 leaves it to
+      // a past year's "Add" (S05-11).
+      await goTo(tester, AppRoutes.mapFeature(ranch.property.id, ranch.f3));
       await tester.tap(inFeatureSheet(find.text(MapFilterTexts.show)));
       await tester.pumpAndSettle();
       expect(await ranch.storedFilter(), MapFilter(onlyWithWork: false));
@@ -638,9 +641,12 @@ void main() {
       await ranch.saveFilter(MapFilter(year: 2025));
       await ranch.open(tester);
 
-      await pushTo(tester, AppRoutes.entry(entry.id));
-      await tester.tap(find.text('Location on map: Feeder 2'));
-      await tester.pumpAndSettle();
+      // S05-7 (2026-12-06): the entry's link now carries its date, which
+      // opens a visit to that day here (design 6.1, case (b)), with no
+      // "Show". This row is reached in the saved year through the route
+      // without a date (QA observation 40's path); design 6.3 leaves it to
+      // a past year's "Add" (S05-11).
+      await goTo(tester, AppRoutes.mapFeature(ranch.property.id, ranch.f2));
       await tester.tap(inFeatureSheet(find.text(MapFilterTexts.show)));
       await tester.pumpAndSettle();
       // Its last year, 2024, has its work: the switch stays on.

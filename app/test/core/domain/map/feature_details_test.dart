@@ -1,5 +1,7 @@
 // S03-10: what the feature sheet says, and how an entry names its features
 // (section 1's "Linked features").
+// S05-7: the picker's groups and the advice by the entry's date, and how a
+// deleted feature or one with no rows reads (AC2, AC3, AC6).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
@@ -10,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -328,6 +331,8 @@ void main() {
         'case', () {
       final groups = pickerGroups(
         activity: Activity.supplementalFood,
+        // Every feature here is one place from the beginning (S05-7 AC2).
+        date: DateTime.utc(2026, 3, 14),
         live: [
           info('1', 'feeder 2', activity: Activity.supplementalFood),
           info('2', 'Gate', type: MapFeatureType.gate),
@@ -342,6 +347,7 @@ void main() {
       expect(groups.under.map((x) => x.name), ['Feeder 1', 'feeder 2']);
       expect(groups.other.map((x) => x.name), ['Camera', 'Gate']);
       expect(groups.deleted.map((x) => x.name), ['Brush', 'Feeder 9']);
+      expect(groups.notThere, isEmpty);
     });
   });
 
@@ -361,6 +367,232 @@ void main() {
 
     test('S03-10 AC5: "Move Feeder 4 here?"', () {
       expect(moveFeatureTitle('Feeder 4'), 'Move Feeder 4 here?');
+    });
+  });
+
+  group('S05-7: an entry reads its features on its date', () {
+    final here = PointGeometry(p(30.75, -98.67));
+    final there = PointGeometry(p(30.76, -98.66));
+
+    Placement row(String id, {String? from, Geometry? shape}) => Placement(
+      id: id,
+      effectiveFrom: from == null ? null : DateTime.parse('${from}T00:00:00Z'),
+      geometry: shape,
+    );
+
+    /// A feeder with [rows] as its live placements; `geometry` is today's
+    /// shape (or where it last stood), as the repository derives it.
+    MapFeatureInfo feeder(
+      String id,
+      String name,
+      List<Placement> rows, {
+      Activity? activity = Activity.supplementalFood,
+      Geometry? geometry,
+    }) => MapFeatureInfo(
+      id: id,
+      type: MapFeatureType.feeder,
+      name: name,
+      geometry: geometry ?? here,
+      activity: activity,
+      placements: rows,
+    );
+
+    // Feeder 1 moved on Jun 14, 2024; Feeder 2 taken down on Mar 1, 2024;
+    // Feeder 3 put in on May 1, 2025; Gate always there, no activity.
+    final feeder1 = feeder('f1', 'Feeder 1', [
+      row('a', shape: here),
+      row('b', from: '2024-06-14', shape: there),
+    ], geometry: there);
+    final f2 = feeder('f2', 'Feeder 2', [
+      row('c', shape: here),
+      row('d', from: '2024-03-01'),
+    ]);
+    final f3 = feeder('f3', 'feeder 3', [
+      row('e', from: '2025-05-01', shape: here),
+    ]);
+    final gate = feeder('g', 'Gate', [row('h', shape: here)], activity: null);
+
+    test('S05-7 AC2: the features there on the date come first, by '
+        'activity, and the others under "Not there on that date", sorted by '
+        'name; deleted ones stay under "Deleted"', () {
+      final live = [f3, gate, f2, feeder1];
+      final groups = pickerGroups(
+        activity: Activity.supplementalFood,
+        date: DateTime.utc(2023, 7, 1),
+        live: live,
+        deletedLinked: [f3],
+      );
+      expect(groups.under.map((x) => x.name), ['Feeder 1', 'Feeder 2']);
+      expect(groups.other.map((x) => x.name), ['Gate']);
+      expect(groups.notThere.map((x) => x.name), ['feeder 3']);
+      expect(groups.deleted.map((x) => x.name), ['feeder 3']);
+    });
+
+    test('S05-7 AC2: another date regroups them: the day of a move, the day '
+        'it was taken down and the day it was put in', () {
+      List<String> notThere(DateTime date) => [
+        for (final f in pickerGroups(
+          activity: Activity.supplementalFood,
+          date: date,
+          live: [feeder1, f2, f3, gate],
+        ).notThere)
+          f.name,
+      ];
+      expect(notThere(DateTime.utc(2024, 2, 29)), ['feeder 3']);
+      expect(notThere(DateTime.utc(2024, 3, 1)), ['Feeder 2', 'feeder 3']);
+      expect(notThere(DateTime.utc(2025, 4, 30)), ['Feeder 2', 'feeder 3']);
+      expect(notThere(DateTime.utc(2025, 5, 1)), ['Feeder 2']);
+      // Every one is listed once, in one group.
+      final groups = pickerGroups(
+        activity: Activity.supplementalFood,
+        date: DateTime.utc(2025, 5, 1),
+        live: [feeder1, f2, f3, gate],
+      );
+      expect(
+        [
+          ...groups.under,
+          ...groups.other,
+          ...groups.notThere,
+        ].map((x) => x.id).toSet(),
+        {'f1', 'f2', 'f3', 'g'},
+      );
+      expect(groups.under.map((x) => x.name), ['Feeder 1', 'feeder 3']);
+    });
+
+    test('S05-7 AC3: "Feeder 2 wasn\'t on the map on Mar 3, 2025. The entry '
+        'keeps it." for each feature not there, by name; a note that never '
+        'blocks', () {
+      final advice = entryFeaturesAdvice([
+        (info: f3, deleted: false),
+        (info: f2, deleted: false),
+        (info: feeder1, deleted: false),
+      ], date: DateTime.utc(2025, 3, 3));
+      expect(advice.map((a) => a.text), [
+        "Feeder 2 wasn't on the map on Mar 3, 2025. The entry keeps it.",
+        "feeder 3 wasn't on the map on Mar 3, 2025. The entry keeps it.",
+      ]);
+      expect(advice.every((a) => a.kind == AdviceKind.note), isTrue);
+      expect(
+        entryFeaturesAdvice([
+          (info: f2, deleted: false),
+        ], date: DateTime.utc(2024, 2, 29)),
+        isEmpty,
+      );
+      expect(
+        entryFeaturesAdvice([
+          (info: f3, deleted: false),
+        ], date: DateTime.utc(2025, 5, 1)),
+        isEmpty,
+      );
+    });
+
+    test('S05-7 AC6: a deleted feature reads as one place from the '
+        'beginning holding its stored shape, whatever rows it has: there '
+        'on every date, with no advice', () {
+      // Put in on May 1, 2025 and taken down later, then deleted; its
+      // rows are handed out as they were.
+      final deleted = feeder('f9', 'Feeder 4', [
+        row('x', from: '2025-05-01', shape: there),
+        row('y', from: '2026-01-01'),
+      ], geometry: there);
+      final history = linkedFeatureHistory(deleted, deleted: true);
+      expect(history.rows.single.isFromTheBeginning, isTrue);
+      expect(history.rows.single.geometry, there);
+      for (final date in [
+        DateTime.utc(2021, 3, 3),
+        DateTime.utc(2025, 6, 1),
+        DateTime.utc(2026, 3, 3),
+      ]) {
+        expect(history.onDate(date)?.shape, there);
+        expect(
+          entryFeaturesAdvice([(info: deleted, deleted: true)], date: date),
+          isEmpty,
+        );
+      }
+      // Live, the same rows read as they are.
+      expect(
+        entryFeaturesAdvice([
+          (info: deleted, deleted: false),
+        ], date: DateTime.utc(2021, 3, 3)).single.text,
+        "Feeder 4 wasn't on the map on Mar 3, 2021. The entry keeps it.",
+      );
+    });
+
+    test('S05-7 AC6: a live feature with no placement rows reads as one place '
+        'from the beginning holding its stored shape: never under "Not '
+        'there on that date", and no advice', () {
+      final bare = feeder('f8', 'Feeder 8', const [], geometry: there);
+      final history = linkedFeatureHistory(bare, deleted: false);
+      expect(history.rows.single.isFromTheBeginning, isTrue);
+      expect(history.rows.single.geometry, there);
+      for (final date in [DateTime.utc(1990), DateTime.utc(2026, 11, 28)]) {
+        expect(
+          pickerGroups(
+            activity: Activity.supplementalFood,
+            date: date,
+            live: [bare],
+          ).under.single.id,
+          'f8',
+        );
+        expect(
+          entryFeaturesAdvice([(info: bare, deleted: false)], date: date),
+          isEmpty,
+        );
+      }
+    });
+
+    test('S05-7 AC6: a feature with nothing stored at all (no rows and no '
+        'shape) says nothing about the date: listed as there, no advice', () {
+      final empty = MapFeatureInfo(
+        id: 'e',
+        type: MapFeatureType.feeder,
+        name: 'Feeder 0',
+        geometry: null,
+        placements: const [],
+      );
+      expect(linkedFeatureHistory(empty, deleted: false).isEmpty, isTrue);
+      expect(
+        pickerGroups(
+          activity: Activity.supplementalFood,
+          date: DateTime.utc(2024),
+          live: [empty],
+        ).notThere,
+        isEmpty,
+      );
+      expect(
+        entryFeaturesAdvice([
+          (info: empty, deleted: false),
+        ], date: DateTime.utc(2024)),
+        isEmpty,
+      );
+    });
+
+    test('S05-7 AC6: a feature whose stored shape this version can\'t read '
+        '(D16) is still there', () {
+      const odd = MapFeatureInfo(
+        id: 'u',
+        type: MapFeatureType.feeder,
+        name: 'Feeder 7',
+        geometry: null,
+        unreadableReason: 'A newer shape',
+        placements: [],
+      );
+      for (final deleted in [false, true]) {
+        expect(
+          entryFeaturesAdvice([
+            (info: odd, deleted: deleted),
+          ], date: DateTime.utc(2021, 3, 3)),
+          isEmpty,
+        );
+      }
+      final groups = pickerGroups(
+        activity: Activity.supplementalFood,
+        date: DateTime.utc(2021, 3, 3),
+        live: [odd],
+      );
+      // No activity: under "Other features".
+      expect(groups.other.single.id, 'u');
+      expect(groups.notThere, isEmpty);
     });
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/map/boundary.dart';
+import '../domain/map/feature_details.dart' show linkedFeatureHistory;
 import '../domain/map/geo_point.dart';
 import '../domain/photos/photo_item.dart';
 import '../domain/photos/photo_location.dart';
@@ -74,12 +75,17 @@ final photoFeatureProvider = StreamProvider.autoDispose
       retry: (_, _) => null,
     );
 
-/// [feature] as a photo's fallback: its name and shape.
-PhotoLocationFeature photoFeatureOf(StoredMapFeature feature) =>
-    (name: feature.info.name, geometry: feature.info.geometry);
+/// [feature] as a photo's fallback: its name and where it was over time,
+/// read on the photo's date (S05-7 AC4). A deleted feature is one place
+/// from the beginning holding its stored shape (AC6).
+PhotoFeature photoFeatureOf(StoredMapFeature feature) => PhotoFeature(
+  feature.info.name,
+  linkedFeatureHistory(feature.info, deleted: feature.deletedAt != null),
+);
 
 /// What a saved entry's photos fall back to (S03-16 AC11): its one linked
-/// feature, and where it was logged; [noPhotoPlace] while loading.
+/// feature, read on each photo's date (S05-7 AC4), and where it was logged;
+/// [noPhotoPlace] while loading.
 final entryPhotoPlaceProvider = Provider.autoDispose.family<PhotoPlace, String>(
   (ref, entryId) {
     final entry = ref.watch(_entryRowProvider(entryId)).value;
@@ -90,6 +96,7 @@ final entryPhotoPlaceProvider = Provider.autoDispose.family<PhotoPlace, String>(
         .value;
     return entryPhotoPlace(
       linked: [for (final feature in linked) photoFeatureOf(feature)],
+      entryDate: entry.startDate,
       loggedAt: loggedPointOf(entry),
       loggedAccuracyMeters: entry.loggedAccuracyM,
       boundary: boundary?.area,
@@ -98,13 +105,14 @@ final entryPhotoPlaceProvider = Provider.autoDispose.family<PhotoPlace, String>(
 );
 
 /// What a feature's photos fall back to (S03-17 AC4): the feature itself,
-/// as it is now.
+/// read on each photo's date, when it was taken, else the day it was added
+/// (S05-7 AC4).
 final featurePhotoPlaceProvider = Provider.autoDispose
     .family<PhotoPlace, String>((ref, featureId) {
       final feature = ref.watch(photoFeatureProvider(featureId)).value;
       return feature == null
           ? noPhotoPlace
-          : (feature: photoFeatureOf(feature), logged: null);
+          : (feature: photoFeatureOf(feature), logged: null, entryDate: null);
     });
 
 /// Where [entry] was logged (LOG-14), or null.

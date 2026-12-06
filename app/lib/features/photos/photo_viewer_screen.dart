@@ -324,8 +324,15 @@ class _PhotoPage extends StatelessWidget {
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 4),
+              // On the photo's date (S05-7 AC4): taken, else the entry's
+              // start date, else the day it was added, as shown here.
               Text(
-                photoLocationIn(item.position, place).label,
+                photoLocationIn(
+                  item.position,
+                  place,
+                  takenOn: item.takenAt?.toLocal(),
+                  addedOn: item.addedAt?.toLocal(),
+                ).label,
                 key: const ValueKey('viewer-location'),
                 style: theme.textTheme.bodyMedium,
               ),
