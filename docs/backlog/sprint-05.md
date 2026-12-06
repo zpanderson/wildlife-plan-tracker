@@ -148,6 +148,7 @@ which can start once S05-2 is merged, for Sprint 6 (design 11; Q212).
 | Review R7: the overview's camera (D46, proposed, the rule for the next camera story) | No story now: review L3 with S05-17 if it is built, otherwise later ("Out of scope"); L4 with the reports design |
 | v0.4.0 observations 115 to 139 (`sprint-04.md`, "Observations triaged during v0.4.0") | 120: S05-5 AC8. 130: S05-21 AC3. 133: S05-22 AC7. 134, 135, 136 and 138: S05-19 (AC3, AC10). 137 and 139: S05-24 (optional). 123, 126, 128 and 132: later, with review L3. The rest: no change |
 | D04-19 (QA round 31) | Fixed in v0.4.0 (QA round 32); nothing carries over. S05-19 replaces what its fix added (review R2) |
+| v0.5.0 QA observations 1 to 36 (rounds 1 to 5) and the developers' readings left for the analyst (added on 2026-12-06) | "Observations triaged during v0.5.0": 5 and the change of view: S05-20 AC9 and AC10. 22: S05-5 AC9. 24: S05-10 AC12. 29: S05-14 AC8. 30: S05-7 AC6. 35: S05-8 AC9. 32, 33 and S05-3's `showFeature`: S05-25 (new). 14, 15, 26, 31 and 34: later, the sync design pass. The rest: no change |
 
 ## Build order
 
@@ -174,8 +175,8 @@ without them, the table is the order written before the review.
 | 1 | S05-1 Schema v5 | S05-2 Reading the map for a date or a year; then S05-13 What a change may do; then S05-21 Write refusals: the type, and one rule in every screen (Q215) | S05-2 and S05-13 are pure Dart in `core/domain/map/` (and `map_filter.dart`) and need no table. S05-1 is alone in `database.dart`, the tables, the registry and the repositories. The one shared type, `MapFeatureInfo`, gains its placements in S05-1 with a default; S05-2 uses a plain placement value of its own, so neither waits. S05-21 is in `core/domain/write_refusal.dart`, the photo and document limits' throws, `map_icons_screen.dart`, `place_on_map_screen.dart`, `map_point_row.dart`, `property_documents_section.dart` and `feature_sheet.dart`'s `onPrepared` (after S05-18, step 0); S05-1 changes none of them |
 | 2 | S05-9 The writes | S05-3 The year's map, with S05-15 (optional, one batch) | Both need step 1 merged. S05-9 stays in `core/data/` (repositories, services) and calls S05-13's rules; S05-3 is the first to change `map_screen.dart`, `map_data.dart`, `core/data/map_filter_store.dart`, `filters_sheet.dart`, `feature_sheet.dart` and `map_overlays.dart` |
 | 3 | (S05-9, if still open) | S05-12 The map on a date, with S05-17 (optional, one batch) | S05-12 changes `map_screen.dart` (`void _focusOnce`), `app.dart` and `app_routes.dart`, and gives the feature's sheet (`feature_sheet.dart`) its "It wasn't on the map on …" line, so it follows S05-3 in the same column; S05-9 touches none of them |
-| 4 | S05-4 "It moved" or "Fix position", then S05-16 (optional, one batch) | S05-7 Entries and photos | From here Developer 1 has `map_screen.dart` and `move_point.dart`. S05-7 is in `features/log/`, `core/data/photo_providers.dart`, `core/domain/photos/photo_location.dart` and the photo viewer; it doesn't decide what a link opens (S05-12 does) |
-| 5 | S05-20 Map tools and a change of property (Q213, Q215); then S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-20 is in `core/app/form_guards.dart`, `core/app/current_property.dart`, `notifications.dart` and the map's three tools in `map_screen.dart`, after S05-18 and S05-19; S05-5 changes none of them. S05-10 builds on S05-4's dialog in `map_screen.dart` and `move_point.dart`, and (with S05-20) on its question. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
+| 4 | S05-4 "It moved" or "Fix position", then S05-16 (optional, one batch) | S05-7 Entries and photos; then S05-25 The writes refuse what no screen offers (added on 2026-12-06) | From here Developer 1 has `map_screen.dart` and `move_point.dart`. S05-7 is in `features/log/`, `core/data/photo_providers.dart`, `core/domain/photos/photo_location.dart` and the photo viewer; it doesn't decide what a link opens (S05-12 does). S05-25 is in `core/data/place_writes.dart`, `core/data/map_filter_store.dart` and `core/domain/map/placement_changes.dart` and their tests, which neither S05-4 nor S05-7 changes; it lands before S05-8 and S05-6, which call the writes it changes |
+| 5 | S05-20 Map tools and a change of property (Q213, Q215); then S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-20 is in `core/app/form_guards.dart`, `core/app/current_property.dart`, `notifications.dart` and the map's three tools in `map_screen.dart`, after S05-18 and S05-19, and (AC9, added on 2026-12-06) `features/map/filters_sheet.dart`, whose year asks first; S05-5 changes none of them. S05-10 builds on S05-4's dialog in `map_screen.dart` and `move_point.dart`, and (with S05-20) on its question. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
 | 6 | S05-8 The boundary by date | S05-11 A past year's "Add"; then S05-14 A past year's "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge; its change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's, and the second to merge takes the first. S05-14 is in `feature_sheet.dart` after S05-5 and S05-11 |
 | 7 | S05-6 "Where it's been" (whoever is free) | — | It needs S05-9, S05-10 and S05-12, and changes `feature_sheet.dart` after S05-5, S05-11 and S05-14, and `map_screen.dart` after S05-8 |
 
@@ -197,6 +198,10 @@ without them, the table is the order written before the review.
 - S05-8 needs S05-9 and S05-10.
 - S05-6 needs S05-9, S05-10 and S05-12.
 - S05-15 goes with S05-3, S05-16 after S05-4, S05-17 with S05-12.
+- *(Added on 2026-12-06.)* S05-25 needs S05-9 `Done` (QA's retest of
+  D05-2 and D05-3) and S05-3 (`showHiddenFeature`). S05-8 needs S05-25
+  (`addToYear`'s order, its AC4), and S05-6 needs it (AC2 and AC3).
+  S05-20 AC9 needs S05-12 (a visit), which the order already has.
 
 The review's stories, while Q215 is yes (added on 2026-12-05):
 
@@ -413,8 +418,25 @@ answer to Q213; nothing stored depends on them.
 
 | Where | Text | Source |
 | --- | --- | --- |
-| Before another property becomes current while a map tool holds unsaved work (S05-20 AC1): the title, by tool | A drawing: "Discard your drawing on Home Ranch?". "Move": "Discard the move of Feeder 4 on Home Ranch?". A feature's "Edit shape": "Discard changes to the shape of Food plot 2 on Home Ranch?". The boundary's: "Discard changes to the property boundary on Home Ranch?" | Analyst's proposal (Q213) |
+| Before another property becomes current while a map tool holds unsaved work (S05-20 AC1), and before the view shown changes then (S05-20 AC9, added on 2026-12-06): the title, by tool | A drawing: "Discard your drawing on Home Ranch?". "Move": "Discard the move of Feeder 4 on Home Ranch?". A feature's "Edit shape": "Discard changes to the shape of Food plot 2 on Home Ranch?". The boundary's: "Discard changes to the property boundary on Home Ranch?" | Analyst's proposal (Q213) |
 | Its text and buttons | "What you changed here won't be saved." (the forms' own sentence, `askDiscardChanges`); "Keep editing", "Discard" | S04-19, S04-33 ("Texts and labels" in `sprint-04.md`) |
+
+**Texts that fill gaps in the design (added on 2026-12-06)**
+
+From "Observations triaged during v0.5.0" (QA observations 21 to 24 and
+29). The owner approved the design's texts as written (Q206, O54); these
+cover cases those texts don't, follow their patterns, and are the
+analyst's. Nothing stored depends on them, so any one can change later.
+The first four are built (S05-13), and QA agreed with each.
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The maps line when only today's map changes: a "No longer there" or "No boundary from" dated after Jan 1 of this year, which keeps the feature on this year's map marked "Removed" (S05-5, S05-8, S05-14; S05-13 AC8) | "Maps that change: today's." | Fills a gap: 6.11 has six forms (S05-13's reading 2, QA observation 21), 2026-12-06 |
+| The advice on "On the property since" or "Change date" that moves a place later, past another (S05-5, S05-6; S05-13 AC7) | "That is after the place from Mar 3, 2024, so the order of places changes." The place named is the one the new date now follows: the last one passed when moving later, the first when moving earlier ("before") | Fills a gap: 6.11 gives only "before" (S05-13's reading 4, QA observation 22), 2026-12-06 |
+| The same advice past a "not there" row (S05-5 AC9, S05-6) | "That is after the removal on Jun 2, 2025, so the order of places changes." ("before" when moving earlier) | Fills a gap (QA observation 22's note), 2026-12-06 |
+| The advice on a date with one entry on the other side of it (S05-5, S05-14; S05-13 AC7) | "1 entry after Jan 1, 2025 names Feeder 4. The entry keeps it." ("before" for "It wasn't there yet") | Fills a gap: 6.3 gives only the plural (S05-13's reading 5, QA observation 23), 2026-12-06 |
+| One line when "It moved later", "It wasn't there yet" or "No longer there" isn't offered because the place shown ended on Dec 31 of the year shown, with a move on Jan 1 after it (S05-10 AC12, S05-14 AC1) | "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here."; for a line or an area, "Food plot 2 changed on Jan 1, 2024, so 2023 was its last year with this shape." Then once: "To change that, use "Where it's been"." | Fills a gap: 6.11 has no line for it (S05-13's reading 3, QA observation 24), 2026-12-06 |
+| "No longer there" on a past year, its second line, by date (S05-14 AC8; "No boundary from", S05-8 AC5) | The year is the first whose map changes: "It comes off the 2024 map and every later one, today's included. Earlier maps keep it." for Jun 2, 2023 on the 2023 map. When no year's map changes: "It comes off today's map. Earlier maps keep it." | Design 6.1's line, its year read from the dates; the second form fills a gap (QA observation 29), 2026-12-06 |
 
 ## Stories
 
@@ -2370,6 +2392,12 @@ both call.
   year's map marked "Removed …".
 - One phone's histories only: two places with one date come from a merge
   (6.6), and the rules order them (S05-2 AC1); they needn't be generated.
+- *Note added on 2026-12-06 by the triage of QA observation 33:* AC1's
+  "Fix position / Fix the outline (always)" is for a place with a shape
+  this version can read, as design 6.1's "Where it's been" has it ("A
+  "Removed" row has no shape, so it has nothing to show or fix"); every
+  place a view draws has one. S05-25 AC2 makes `offerFix` say so and the
+  writes refuse the rest. AC1 and its tests are otherwise unchanged.
 
 **Handoff (developer, 2026-12-05)**
 
@@ -3661,6 +3689,13 @@ true after a move.
 5. Given entries linked to features, then the links don't change:
    `entry_features` rows are as before, and nothing resolved is stored
    (D7, D18). [unit]
+6. Given an entry that names a deleted feature ("Feeder 4 (deleted)"), or
+   a live feature with no placement rows (rows written directly), then
+   AC2's groups, AC3's advice and AC4's fallback read it as one place
+   from the beginning holding its stored shape (S05-3's
+   `defaultPlacementFor`): it is never under "Not there on that date",
+   and no "wasn't on the map" advice shows for it. *(Added on 2026-12-06
+   from QA observations 16 and 30.)* [unit, widget]
 
 **Notes for the developer**
 
@@ -3677,6 +3712,94 @@ true after a move.
 - D04-19's fix is in v0.4.0. If S05-19 is built (step 0), the entry
   form's save and leave are its session's, and this story's changes to
   `entry_form_screen.dart` (the picker's groups, the advice) build on it.
+
+### S05-25 The writes refuse what no screen offers, and the filter store's old "Show" goes
+
+Status: Todo
+Traces: MAP-9, MAP-17 (proposed, Q205), D11, D16, D40, D45, S04-31, S04-38; design 6.1 ("Where it's been"), 6.3; QA observations 31 to 33 (round 5); S05-3's handoff ("For S05-9 and the analyst")
+
+Added on 2026-12-06 by "Observations triaged during v0.5.0". Plumbing in
+`core/data/` and `core/domain/map/`, with no screen and no text: the
+writes and the filter store come to say what design 6.1 and the screens'
+criteria already say, before S05-8 and S05-6 call them.
+
+**Acceptance criteria**
+
+1. Given `MapFilterStore` (`core/data/map_filter_store.dart`), then
+   `showFeature` is gone: nothing in `lib/` has called it since S05-3,
+   whose `showHiddenFeature` applies design 6.3's "Show"
+   (`showingInView`), while `showFeature` still applies S04-38's rule.
+   The tests that call it (`map_filter_store_test.dart`'s S04-31 AC4,
+   `map_filter_store_show_year_test.dart`'s S04-38 AC3, and one in
+   `show_hidden_feature_round6_qa_test.dart`) go with it: each is removed
+   only when a test of `showHiddenFeature` or `showingInView` has the same
+   arrangement and asserts at least as much (merge on touch), and is
+   otherwise rewritten against `showHiddenFeature`, with a dated note.
+   S05-2 AC9's and S05-3 AC2's tests of the stored filter text stay.
+   [unit]
+2. Given a row with no shape this version can read (a "not there" row, or
+   a shape it can't read, D16), then `offerFix` doesn't offer "Fix
+   position" / "Fix the outline" for it, with no line (no screen shows
+   such a row with its tools, S05-6 AC5), and `fix` on it, for a feature
+   or the boundary, is refused as `WriteRefused` with the reason
+   `invalid`, writing nothing. A place with a readable shape is offered a
+   fix in every view, as S05-13 AC1. QA's "(as built, observation 33)"
+   test of "Fix position" on a "not there" row is deleted and the refusal
+   pinned (T3). [unit]
+3. Given a replaced row (another row has its date and counts, S05-2 AC1),
+   when `setDate` is called on it without a view ("Change date"), then it
+   is refused as `WriteRefused` with the reason `invalid`, writing
+   nothing: a replaced row takes "Remove this change" only (S05-6 AC6;
+   design 6.1, "Where it's been"). This holds too when the row became
+   replaced after its box opened (observation 31's "Change date" case).
+   "Change date" on a row that counts still takes the rows it replaced
+   with it (observation 27's fix), and `remove` on a replaced row is
+   unchanged. QA's "(as built, observation 33)" test of "Change date" on
+   a replaced row is deleted; the "Change date" half of QA's first "(as
+   built, observation 31)" test becomes a test of the refusal, without
+   "(as built)", and its "Remove this change" half keeps its name (T3).
+   The tests that change a replaced row's date (QA's stored-row check in
+   `place_writes_qa_test.dart`, and the developer's seeded AC6 test if it
+   does) expect the refusal instead, with a dated note. [unit]
+4. Given `addToYear` called with a `YearAdd` that no longer matches the
+   rows and an invalid shape or year, then it is refused as `changed`, as
+   every other write is (gone, then changed, then invalid: the library's
+   order); the `offerYearAdd` comparison comes before the shape and year
+   checks. QA's "(as built, observation 32)" test is deleted and the
+   order pinned (T3). [unit]
+
+**Notes for the developer**
+
+- **Files:** `core/data/map_filter_store.dart`, `core/data/place_writes.dart`,
+  `core/domain/map/placement_changes.dart` (`offerFix`, `offerFor`);
+  tests in `test/core/data/` (`map_filter_store_test.dart`,
+  `map_filter_store_show_year_test.dart`, `place_writes_test.dart`,
+  `place_writes_qa_test.dart`), `test/core/domain/map/placement_changes_test.dart`
+  and `test/features/map/show_hidden_feature_round6_qa_test.dart`.
+- **Why refuse rather than allow** (QA observation 33). D40: a change
+  starts from the place the map shows and never adds a place the user
+  didn't state. Every place a view draws has a shape, so a "not there"
+  row is never where a fix starts, and "fixing" it would put the feature
+  back on days nobody was shown. A replaced row shows no dates of its own
+  ("Replaced: another place has the same date."), so a date for it would
+  make it count on days nobody was shown. Design 6.1's table gives those
+  rows no such button, and S05-6 AC5 and AC6 follow it. S05-6's note that
+  "Change date" is free is about the date chosen, not about which rows
+  have the button (its notes, 2026-12-06).
+- **The reason** is `invalid`, as S05-9 refuses an answer not offered and
+  an answer asked about a replaced row (its handoff, "The refusals";
+  D45). No screen sends these, so no message changes; S05-6 AC7 shows
+  the tool's message for any refusal.
+- `offerFix`'s refusal carries no `WhyNotOffered`: no screen shows it, so
+  it has no line.
+- `applyDate` keeps its rule for a replaced row (it moves alone) in the
+  pure function; only the write refuses the call. S05-13 is `Done`; its
+  notes record AC1's reading (2026-12-06).
+- **Not here:** "Remove this change" on a replaced row whose replacing row
+  went underneath (observation 31's first case) is the sync design
+  pass's ("Out of scope for v0.5.0").
+- Needs S05-9 `Done` (QA's retest of D05-2 and D05-3, `6de6ee4`) and
+  S05-3 merged; before S05-8 (`addToYear`) and S05-6.
 
 ### S05-5 "No longer there", and "On the property since"
 
@@ -3733,6 +3856,15 @@ so that it stays on earlier years' maps with its entries and photos.
    is left open until Back. QA's "(as built)" test for v0.4.0 observation
    120 changes to expect this, with a dated note. *(Added on 2026-12-05
    from v0.4.0 observation 120.)* [widget]
+9. Given "On the property since" moved past a "not there" row (S05-13
+   AC7's advice), then the advice names that row as the removal: "That is
+   after the removal on Jun 2, 2025, so the order of places changes."
+   ("before" when it moves earlier); past a place it reads as built,
+   "That is after the place from Mar 3, 2024, so the order of places
+   changes." S05-6's "Change date" gets the same advice from the same
+   function. QA's round 4 test that pins "the place from Jun 2, 2025" for
+   a "not there" row changes with a dated note. *(Added on 2026-12-06
+   from QA observation 22.)* [unit]
 
 **Notes for the developer**
 
@@ -3810,6 +3942,26 @@ drawing without a word.
    navigation and leaves both as they were. [widget]
 8. Given the new dialog, then it is on S04-43's guard list with buttons at
    least 48 dp. [widget]
+9. Given a drawing with at least one point, a "Move" whose point has
+   moved, or a changed shape edit, when the view shown is about to change
+   (another year chosen in "Filters"; "Clear" on the filter bar while the
+   current year is chosen; "Show" on a snack bar when it changes the
+   year; a Map route that starts a visit to a date, such as an entry's
+   "Location on map" tapped on another tab, or that ends one), then AC1's
+   dialog asks first, with AC1's title for the tool. "Keep editing" leaves
+   the view, the saved filter and the tool as they were, writes nothing,
+   and drops the route (no visit begins and no sheet opens). "Discard"
+   ends the tool, writing nothing, and then the view changes as asked. A
+   tool with nothing unsaved (AC5) and the crosshair end with no
+   question, as S05-3 and S05-12 built them. The tests that pin a view
+   change ending a tool unasked (`year_map_test.dart`,
+   `map_on_date_test.dart`) change with dated notes. *(Added on
+   2026-12-06 from QA observation 5, S05-3's reading 3 and S05-12's
+   readings 5 and 6; D43.)* [widget]
+10. Given a tool with unsaved work, when a filter changes without changing
+    the view shown (an activity or type chip, "Only features with work
+    logged"), then nothing is asked, the tool goes on, and the filter is
+    saved as today. *(Added on 2026-12-06, with AC9.)* [widget]
 
 **Notes for the developer**
 
@@ -3834,6 +3986,17 @@ drawing without a word.
   through the same function (review section 8; "Out of scope").
 - Not built if Q213 is "no": then step 5 is S05-10 alone, and Sprint 5's
   boxes are written on today's behavior.
+- **A change of view (AC9 and AC10, added on 2026-12-06).** D43: what
+  ends unsaved work asks first, at the place that ends it. The Map tab
+  asks in one function that every change of the view shown goes through
+  before it saves the filter or sets the visit, with AC1's question; the
+  filter sheet gets it as a callback, so its year asks before the save.
+  "Filters" stays on while a tool runs (unlike the title, S04-5 AC3),
+  since its chips change no view; turning it off was weighed and not
+  chosen, because a visit started by a link from another tab has to ask
+  anyway. Until S05-10, no tool runs on a past year or a visit; S05-10
+  AC9 extends AC9 to the year card's "Show today" and the visit card's
+  button.
 
 ### S05-10 Fixing a past year's map: "Move" and "Edit shape"
 
@@ -3887,7 +4050,9 @@ later, so that 2023 is right and today's map isn't touched.
 9. Given these boxes, then S05-4 AC6 and AC7 hold for them (only while
    current; "Cancel" back to the edit; a tapped reminder's "Discard"), and
    they are on S04-43's guard list with every button at least 48 dp.
-   [widget]
+   S05-20 AC9 holds for these tools too: while one holds unsaved work,
+   the year card's "Show today" on a past year and the visit card's
+   button on a date ask first *(added on 2026-12-06)*. [widget]
 10. **Waits for D40 (Q204).** Given the place's dates changed while the box
     was open (rows written directly in the test), when an answer is
     tapped, then the write is refused, "The point couldn't be moved."
@@ -3896,6 +4061,17 @@ later, so that 2023 is right and today's map isn't touched.
     [widget]
 11. On the phone: the box at Android's largest text size on a small
     screen; every answer and "Cancel" can be reached. [manual]
+12. Given a past year and a place shown that ends on Dec 31 of it because
+    the feature moved on Jan 1 of the next year, then "Change the 2023
+    map?" offers "Fix position" with the line "Feeder 4 moved on Jan 1,
+    2024, so 2023 was its last year here." (for a line or an area, "Food
+    plot 2 changed on Jan 1, 2024, so 2023 was its last year with this
+    shape."), followed once by "To change that, use "Where it's been".".
+    S05-13's offers give it as a reason of their own for "It moved
+    later", "It wasn't there yet" and "No longer there", where they give
+    no line today (S05-13's reading 3), so S05-14's "Remove" box shows it
+    too, once. *(Added on 2026-12-06 from QA observation 24.)* [unit,
+    widget]
 
 **Notes for the developer**
 
@@ -3984,6 +4160,13 @@ map, so that the 2023 map and its entries read right.
   (S05-19 AC7), between the check and the write, not a hand-made step
   before `_saving`, and AC3's "isn't busy" holds by construction; the
   dates (AC4) are inputs given to the session.
+- *(Added on 2026-12-06, S05-9's reading 5.)* Pass the pickers' dates as
+  they are. Since D05-2's fix (`6de6ee4`, QA's retest pending),
+  `whenThereProblems` reads "On the property since" and "Taken down on"
+  by their own fields (D2), as `addPlaced` does, so the form needs no
+  `calendarDate`, and AC2's "Choose a date after the day it was put in"
+  holds in a zone ahead of UTC too. QA's D05-2 test in
+  `placement_checks_qa_test.dart` pins the function.
 
 ### S05-14 A past year's map: "Remove", and "It's back"
 
@@ -4004,7 +4187,10 @@ it wasn't there yet, so that it comes off 2023 and stays on today's map.
    its line, date and limits (6.1) and the maps that change; an answer
    that doesn't apply isn't offered, and its line in "Texts and labels"
    says why, followed once by "To change that, use "Where it's been"."
-   "Delete" opens "Delete Feeder 4?", as S05-5 AC3. [widget]
+   "Delete" opens "Delete Feeder 4?", as S05-5 AC3. A place shown that
+   ended on Dec 31 of the year, with a move on Jan 1 after it, gets
+   S05-10 AC12's line *(added on 2026-12-06 from QA observation 24)*.
+   [widget]
 2. Given "It wasn't there yet" saved, then the feature is off that year's
    map and earlier ones and unchanged from the date on; "Feeder 4 is on
    the map from Jan 1, 2024." shows (with the date chosen); entries
@@ -4026,6 +4212,17 @@ it wasn't there yet, so that it comes off 2023 and stays on today's map.
    closes only while its route is current. [widget]
 7. Given the new boxes, then they are on S04-43's guard list with buttons
    at least 48 dp. [widget]
+8. Given "No longer there" on a past year, then its second line names the
+   first year whose map changes, from S05-13 AC5's dates: for Jan 1, 2023
+   on the 2023 map, "It comes off the 2023 map and every later one,
+   today's included. Earlier maps keep it."; for Jun 2, 2023, which keeps
+   the feature on the 2023 map marked "Removed Jun 2, 2023", "It comes off
+   the 2024 map and every later one, today's included. Earlier maps keep
+   it."; and when no year's map changes (a date after Jan 1 of this
+   year), "It comes off today's map. Earlier maps keep it." One function
+   in `core/domain/map/placement_texts.dart` builds it, and S05-8 AC5's
+   "No boundary from" uses it too. *(Added on 2026-12-06 from QA
+   observation 29.)* [unit, widget]
 
 **Notes for the developer**
 
@@ -4085,6 +4282,15 @@ sale to keep "Logged on site", so that the evidence stays true.
    D04-14). [widget]
 8. Given the new boxes, then they are on S04-43's guard list with buttons
    at least 48 dp. [widget]
+9. Given the boundary's rows, then its writes keep the plain case as the
+   features' writes do (D11): the boundary's added date
+   (`PlaceParent.addedOn`) is the local date (D2) of the day it was first
+   drawn, its first row's `created_at`, so `boundaryPlaces.moved` ("The
+   property changed") on that day, or on the day the outline shown
+   began, is refused as `WriteRefused` with the reason `invalid`, writing
+   nothing, and `fix` on that day is written. AC1's screen reads the same
+   date from the same place, so it never asks what the write refuses.
+   *(Added on 2026-12-06 from QA observation 35.)* [unit]
 
 **Notes for the developer**
 
@@ -4109,6 +4315,20 @@ sale to keep "Logged on site", so that the evidence stays true.
   boundary couldn't be deleted." (`BoundaryTexts`), as today.
 - If S05-18 is built, AC7 is S05-18's token (`_isCurrent` is gone by
   then), with the year or date in it.
+- **The boundary's added date (AC9; added on 2026-12-06).** Its first row
+  is the one with the derived id (`firstBoundaryId`). On a property
+  upgraded from v0.4.0, S05-1 AC2 copied the property's stamps to it, so
+  its date is the day the property was added, never after the boundary
+  was drawn: such a boundary's edits are asked about, as a feature's
+  added long ago are. One function gives the date to the screen and the
+  write. A property whose stored `boundary` has no row (raw rows or a
+  merge; observations 15 and 35) is the sync design pass's ("Out of
+  scope for v0.5.0").
+- **"No boundary from" on a past year** (AC5; added on 2026-12-06, QA
+  observation 29): its second line is built by S05-14 AC8's function
+  (the first year whose map changes, or "It comes off today's map.
+  Earlier maps keep it."). Whichever of S05-8 and S05-14 is built first
+  adds it to `placement_texts.dart`.
 
 ### S05-6 "Where it's been"
 
@@ -4183,6 +4403,12 @@ time.
 - "Change date" in this list is free (any day up to today), unlike the
   boxes' limits: the order follows the dates and nothing is refused,
   because a merge can make the same thing (6.6).
+- *(Added on 2026-12-06, QA observation 33.)* "Free" is about the date
+  chosen, not about which rows have the button. A replaced row has
+  "Remove this change" only (AC6), and a "Removed" row, or one whose
+  shape this version can't read, has no "Fix position" (AC5), as design
+  6.1's table gives them. The writes refuse the rest as `invalid`
+  (S05-25 AC2 and AC3), so AC5 and AC6 stand. This story needs S05-25.
 - "Remove this change" on a "Removed" row says the feature was never
   taken down; "It's back" on the sheet says it went up again later.
 
@@ -4351,6 +4577,121 @@ its own story before the report's map). Nothing of it was started; the
 status stays `Todo`. S05-12's `_focusOnce` moves the camera through
 `_controller.move` as before, so the insets slot in there.
 
+## Observations triaged during v0.5.0
+
+By the analyst on 2026-12-06, at `sprint-05` commit `21831e3`, from
+`docs/qa/sprint-05-report.md` rounds 1 to 5 (observations 1 to 36,
+numbered as in the report) and the developers' readings left for the
+analyst in S05-3's, S05-12's and S05-9's handoffs. QA round 6 (S05-3,
+S05-15, S05-12) is running; its observations, from 37 on, wait for the
+next triage. The owner is away, so the rule is Sprint 4's: decide only
+what follows accepted decisions (here D40, D43, D45 and design 6.1, 6.3
+and 6.11), with no schema, stored name or package change. Only `Todo`
+stories take criteria, each marked "Added on 2026-12-06 from QA
+observation N"; a `Done` story gains a dated note at most (S05-13), and
+S05-9, waiting for the retest of D05-2 and D05-3, is left as it is.
+
+- **v0.5.0, 8:** 5 (S05-20 AC9 and AC10, with the readings on a change
+  of view), 22 (S05-5 AC9), 24 (S05-10 AC12; S05-14 AC1), 29 (S05-14 AC8;
+  S05-8's "No boundary from"), 30 (S05-7 AC6), 32 and 33 (**S05-25**,
+  new, with S05-3's reading on `showFeature`) and 35 (S05-8 AC9).
+- **Later, 5:** 14, 15, 26, 31 and 34, in one row of "Out of scope for
+  v0.5.0" for the sync design pass, with 35's second half. 31's "Change
+  date" case is closed in v0.5.0 by S05-25 AC3.
+- **Owner question, 0.** No decision changes what the owner agreed, so
+  Q217 is unused. The new texts fill gaps in the design's texts, which
+  the owner approved as written (Q206); "Texts and labels" marks them.
+- **No change, 23:** 1, 2, 3, 4, 6 to 13, 16 to 21, 23, 25, 27, 28 and 36.
+  With them, 21 and 23 (and 22's "after") add rows to "Texts and labels",
+  and 11 a line to "Release conditions".
+- **Defects:** D05-2 (S05-13's `whenThereProblems`) and D05-3 (S05-9 AC4)
+  are fixed in `6de6ee4` and wait for QA's retest; no story.
+- **T3, in QA's next round that touches each file:** the "(as built)"
+  tests of observations closed "No change" lose "(as built)": 1's four,
+  4's two, 25's one, and 31's "It's back" test (31 is later, but that
+  part is no change, by D41). S05-25 deletes 32's and 33's and splits
+  31's first test (AC3). 14's, 15's, 26's, 31's "Remove this change" half
+  and 34's stay until the sync design pass. 7's older tests get their
+  observation's name when their files next move (T1).
+
+**The decisions the next stories rest on:**
+
+1. **"Fix position" on a "not there" row (observation 33).** Not offered,
+   and the writes refuse it as `invalid` (S05-25 AC2). S05-13 AC1's
+   "(always)" is read as design 6.1 gives it: for a place with a readable
+   shape, which every place a view draws has; a "Removed" row has nothing
+   to fix (6.1, "Where it's been"), and D40 starts a change from the
+   place the map shows. S05-6 AC5 stands; S05-13's notes record the
+   reading.
+2. **"Change date" on a replaced row (observation 33).** Not offered, and
+   the writes refuse it as `invalid` (S05-25 AC3). S05-6 AC6 stands
+   ("Remove this change" only), as design 6.1's table has it: the row
+   shows no dates of its own, so a date for it would put a place on days
+   nobody was shown (D40). S05-6's "free" means any date for the rows
+   that have the button; its notes say so.
+3. **A change of view while a tool holds unsaved work** (observation 5;
+   S05-3's reading 3; S05-12's readings 5 and 6). It asks S05-20's
+   question first (S05-20 AC9), as D43 says: what ends unsaved work asks
+   first, at the place that ends it. A filter change that keeps the view
+   asks nothing (AC10). "Filters" off while a tool runs was weighed and
+   not chosen: it would also block the activity and type chips, which
+   end nothing, and it can't cover a visit started by an entry's link on
+   another tab, which has to ask anyway.
+4. **The boundary's plain case (observation 35).** The write enforces it,
+   as for features (S05-8 AC9, D11): the boundary's added date is the day
+   it was first drawn, and the screen reads the same date.
+5. **`MapFilterStore.showFeature` (S05-3's reading 1).** Removed, its
+   tests merged into or rewritten against `showHiddenFeature` (S05-25
+   AC1): one "Show" rule.
+6. **S05-11 and `calendarDate(since)` (S05-9's reading 5).** No criterion:
+   D05-2's fix reads both dates by their own fields inside
+   `whenThereProblems`; S05-11's notes say so.
+
+S05-3's and S05-12's other readings are QA round 6's to verify; any QA
+disagrees with comes back as an observation.
+
+| # | What it is | Disposition | Reason |
+| --- | --- | --- | --- |
+| 1 | S05-18 AC3's late-answer scan reads names: a wrong token, a check that ends nothing, an answer used in a `return` or in the wait's own statement, and waits that aren't `await` pass it (low) | No change | None is in the code as built (QA's reading). The scan's target is honest mistakes, as v0.4.0 observation 73's scans; a stricter rule can come with the first miss it would have caught. |
+| 2 | The feature form passes the late-answer scan already and could be scanned (trivial) | No change | It is a routed form whose life is S05-19's session, as the stories' notes leave it; QA finds that fine too, and scanning it would add nothing its session's tests don't cover. |
+| 3 | The acreage offer's "Use" after a property change now writes nothing, and the handoff didn't list it (trivial) | No change | It follows D44 and loses no saved data; QA's test pins it. |
+| 4 | While Save's own question shows, an unchanged form isn't counted: a Home reminder replaces it and Back closes it with no question, and the save begun writes nothing (low; for S05-11) | No change | D31 asks before discarding changes, and an unchanged form holds nothing typed; the user hasn't confirmed the box either. S05-11's box is the session's question phase (S05-19 AC7), and S05-11 AC3 and AC4 hold as written: Back closes the box, and a changed date or name makes the form changed and asked. |
+| 5 | A token goes stale while its tool goes on; a view change should end the tools or reset their state (note for S05-3 and S05-12) | **v0.5.0: S05-20 AC9 and AC10** | S05-3 and S05-12 end every tool on a change of view and reset `_savingShape` and the bars, so the tokens and the state agree. What they don't do is ask first; see the row for S05-3's reading 3 below. |
+| 6 | `FormSession` is never disposed (trivial) | No change | Fixed in round 2 (QA closed it). |
+| 7 | Seven older "(as built)" tests name no observation (T3; trivial) | No change | T3 applies to them; their files move only when their unit is rewritten (T1), and each is named then. |
+| 8 | The source check "no form waits after `leave()`" is narrow (low) | No change | As built, every `leave()` is followed in the same step by its pop or `go` (QA's reading), and the developer's five and QA's six widget tests are the net. |
+| 9 | Back's "Discard" on a Log work form opened on its own: a Home reminder tapped during `selectCurrentProperty`'s write is replaced by the form's `go(home)` (trivial) | No change | Home shows either way, nothing is lost, and the window is one settings write. If it ever matters, `_close` checks `mounted` and the route after the wait. |
+| 10 | A release with a bad version shows as failed only when the shards end; "Print the 20 slowest test files" has no `pipefail` (trivial) | No change | Nothing is built or published (`docs/releasing.md`); the timing in that doc is the main session's to update after v0.5.0's release (S05-22's handoff); the slow-files step only informs. |
+| 11 | S05-22 AC3, AC4 and AC6 are still to observe on GitHub | No change (a line in "Release conditions") | They need real runs; the v0.5.0 merge and release are the next chance, and "Release conditions" now lists them. |
+| 12 | A shape change stamps the placement or boundary row, not the feature or the property (trivial) | No change | As D7 and D36 require: nothing in `lib/` reads either parent's `updated_at`, and sync works on the row that changed. S05-1 is `Done`; this row records that its three changed stamp pins follow from those decisions. |
+| 13 | Drawing the first boundary and clearing it write no `changes` row (low) | No change | Design 6.2 keeps history for the date and the shape only, as for features' deletes, the stamps record the rows, and the map's past is never read from `changes` (D35). If a history view ever lists clears, `deleted_at` joins the two tables' `historyColumns` then. |
+| 14 | `deriveBoundary` on a deleted property writes NULL (low) | Later: the sync design pass (out of scope table) | S05-9's writes refuse a deleted property, and `storeFromAnotherPhone` doesn't derive one (QA round 5 closed it for the writes). What a merge that re-derives a deleted parent's copy keeps is the merge's rule. QA's test stays "(as built)". |
+| 15 | `clearBoundary` on a boundary written before its rows keeps the outline nowhere (low) | Later: the sync design pass, with 35's second half (out of scope table) | Only raw rows make that state: every v0.4.0 boundary gets its row in the upgrade (S05-1 AC2), and S05-8 replaces `clearBoundary`'s interim behavior with its answers. A merge is the only other way, so the sync design pass decides whether a stored boundary always has a row. QA's test stays "(as built)" while `clearBoundary` does. |
+| 16 | A live feature with no live placement has an empty list (for S05-2 and S05-3) | No change | Done: S05-2 reads `[]` through `whenEmpty`, and S05-3 builds the default (`defaultPlacementFor`). S05-7's part is 30's row. |
+| 17 | A date that isn't a date sorts by its text (for S05-2) | No change | Done: S05-2 orders as SQL does (QA round 4, AC1). |
+| 18 | `addPlaced`'s placeholder date checks: a local date in a zone behind UTC, a year before 0 | No change | Fixed in S05-9: a date is read by its own fields, and a year before 0 is refused as `invalid` (QA round 5). |
+| 19 | The derived-shapes scan reads literal map keys only (trivial) | No change | Honest mistakes are the target, as observation 73's scans; raw SQL is caught by S03-21's write path scan. |
+| 20 | `FeatureService.softDelete` is tested in two files (T1; trivial) | No change | Merge on touch: the older file joins `feature_service_test.dart` when a story next rewrites `FeatureService`. |
+| 21 | "Maps that change: today's." for a change that alters today's map and no year's (S05-13's reading 2) | No change (the text is added to "Texts and labels") | It follows 6.11's ", and today's." pattern and is true; the developer built it and QA agreed. It fills a gap in the texts the owner approved (Q206), so it is marked so and needs no question. |
+| 22 | "That is after the place from …" (S05-13's reading 4); a passed "not there" row is also called "the place from …" (trivial) | **v0.5.0: S05-5 AC9**, for the removal; the "after" text is added to "Texts and labels" | The mirror of 6.11's "before", naming the place the new date now sits next to, is true. A "not there" row isn't a place: "Where it's been" shows it as "Removed Jun 2, 2025", so the advice names it "the removal on Jun 2, 2025". S05-5's "On the property since" is the first screen to show the advice. |
+| 23 | The singular advice, "1 entry … names Feeder 4. The entry keeps it." (S05-13's reading 5); an entry on the date itself counts as "after" | No change (the text is added to "Texts and labels") | It matches the entry advice's "The entry keeps it.". The feature is off the map on its "No longer there" day, so counting an entry on that day is right, and "after" reads well enough. |
+| 24 | No line says why the answers are missing when the place shown ends on Dec 31 before a move on Jan 1 after the year shown (design gap, low) | **v0.5.0: S05-10 AC12** (and S05-14 AC1) | A box that drops answers without a word leaves the user guessing. QA's line is true for each answer missing there, and the closing line points to "Where it's been", where the move's date can change. S05-10 shows the first box with such lines; S05-14's "Remove" box shows the same line. |
+| 25 | The derived copy keeps a replaced row's shape when the last row that counts is "not there" (low; for S05-3 and S05-12) | No change | The app reads where a feature last stood from the rows (S05-3's `lastStood`, S05-12's reading 5), so the screens and the copy can't disagree on screen. The copy is D36's rule for plain readers, and only two rows on one date make the difference. |
+| 26 | Rows the app never writes can order differently in SQL and in Dart (low) | Later: the sync design pass (out of scope table) | Every stamp the app writes has milliseconds and every id is an ASCII UUID; only rows from another client can differ, so sync normalizes them on the way in or orders by the stored text. QA's test stays "(as built)". |
+| 27 | "It wasn't there yet" with two rows on one date let a replaced row count again (medium) | No change | Fixed in S05-9's batch (QA round 5), and its last corner, D05-3, in `6de6ee4` (QA's retest pending). |
+| 28 | "Any year" with the switch off isn't `isDefault` (trivial) | No change | Nothing calls `isDefault`, and S05-3 added no "filters on" sign (its reading 11). A story that first uses it counts the switch only with a year. |
+| 29 | S05-14's fixed "No longer there" line on a past year is true only for Jan 1 (low) | **v0.5.0: S05-14 AC8** (and S05-8's "No boundary from") | A date inside the year keeps the feature on that year's map, so "It comes off the 2023 map" would be false in the box that confirms the change (D40). The line reads its year from the dates the change alters, as the maps line does, and a date after Jan 1 of this year gets a form of its own. |
+| 30 | No function builds the default for a feature with no rows (for S05-3 and S05-7) | **v0.5.0: S05-7 AC6** | S05-3 added the helper (`defaultPlacementFor`). S05-7 must use it, or every entry naming "Feeder 4 (deleted)" says it wasn't on the map, which is untrue and common. |
+| 31 | D40's check compares dates, not whether the row counts; "It's back" puts back the stored shape (low) | Later: the sync design pass (out of scope table). Its "Change date" case: **v0.5.0, S05-25 AC3**. "It's back": no change | On one phone nothing changes a row under an open box (design 6.10). S05-25 refuses "Change date" on a replaced row, which closes the second case. "Remove this change" on a row that flipped is the sync design pass's (QA's suggestion: `ShownDates` says whether the row counted, and a change of that is `changed`). Putting back the shape as stored is what D41 asks: a write names only its own field. |
+| 32 | `addToYear` checks its shape and year before the dates shown (trivial) | **v0.5.0: S05-25 AC4** | The library's order (gone, changed, invalid) holds everywhere else, and S05-8 is the first caller; one comparison moves, and nothing shows differently. |
+| 33 | The writes accept answers no screen offers: "Fix position" on a "not there" row; "It moved" and "No longer there" on today's map about a "not there" last row; "Change date" on a replaced row (low) | **v0.5.0: S05-25 AC2 and AC3** | The second was refused in `6de6ee4`. The other two are refused too, following design 6.1's "Where it's been" (a "Removed" row has nothing to fix; a replaced row has "Remove this change" only) and D40 (decisions 1 and 2 above). S05-6 AC5 and AC6 stand. |
+| 34 | `storeFromAnotherPhone` is a first cut | Later: the sync design pass (out of scope table) | Nothing calls it, and D11 and design 6.6 leave its rules to sync. QA's test stays "(as built)". |
+| 35 | The boundary's plain case is enforced only by the screen; a boundary written before its rows has no place to ask about (low) | **v0.5.0: S05-8 AC9**; the second half later, with 15 | D11: a write runs the rules its screen does, and the features' writes already refuse the plain case, so the two parents should agree. The boundary's added date is the day it was first drawn (its first row's), read by the screen and the write alike. The second half is 15's state. |
+| 36 | AC6's count floors fit one seed (trivial) | No change | Fixed in `6de6ee4`: each floor is about half the lowest count over 13 seeds. |
+| S05-3, reading 1 | `MapFilterStore.showFeature` has no caller and still applies S04-38's rule; three test files pin it | **v0.5.0: S05-25 AC1** | Dead code that pins a rule S05-3 replaced (design 6.3's table). Removing it leaves one "Show" rule, `showingInView` through `showHiddenFeature`; updating it would keep a second copy with no caller. |
+| S05-3, reading 3; S05-12, readings 5 and 6 | A change of view (another year in "Filters", "Show today" or "Clear", a visit starting or ending) ends a running tool with no question, a drawing with points and a changed shape included | **v0.5.0: S05-20 AC9 and AC10** (S05-10 AC9 for its tools) | D43 (decision 3 above). S05-20 builds the dialog and the tools' registration, so the change of view joins it; S05-10 extends it to the year card and the visit card, once tools run there. |
+| S05-9, reading 5 | S05-11's form should pass `calendarDate(since)` | No change (a note in S05-11) | D05-2 fixed `whenThereProblems` itself in `6de6ee4`: both dates are read by their own fields (D2), so the form passes the pickers' dates as they are. |
+
 ## Out of scope for v0.5.0
 
 What a reader might expect here, and where it goes instead.
@@ -4383,6 +4724,7 @@ What a reader might expect here, and where it goes instead.
 | The fit as a pure function: a fit for a size gives the same center and zoom as flutter_map's, to a stated tolerance (review L4) | RPT-6 | The reports design decides (`docs/design/reports.md`, Q212) |
 | Upgrading flutter_map from 8.3.2 to 8.4.0 | MAP-1 | Later, only as its own story, with the real-surface tests (`test/core/map/flutter_map_surface_start_test.dart`, `test/features/map/map_start_tiles_test.dart`): two workarounds depend on its internals (review section 8) |
 | When the current property disappears (sync, a removed member), selecting the fallback through D25's function, so D43's question and D28's end of the overview apply | USR-7, SYN-4, D25 | The sync design pass (review section 8). Today `pickCurrentProperty` falls back to the first by name with no event |
+| Rows a merge or another phone brings, for the placement and boundary writes (v0.5.0 QA observations 14, 15, 26, 31, 34 and 35's second half; added on 2026-12-06): what a deleted feature's or property's derived copy holds when a merge re-derives it (14); a property whose stored `boundary` has no row, which `clearBoundary` and S05-9's boundary writes can't keep or change while the map reads it as one boundary from the beginning (15, 35); stamps stored without milliseconds and ids beyond ASCII, which order differently in SQL and in Dart (26: normalize stamps and require UUID ids on the way in, or order by the stored text); D40's check not seeing a row flip between counting and replaced, for "Remove this change" (31; QA suggests `ShownDates` carries whether the row counted, refused as `changed`); `storeFromAnotherPhone`'s gaps: a given row stored deleted (a restore by merge) fails on its id, the other phone's stamps aren't kept, a stored row that says nothing is never soft-deleted, and a clock behind another phone's lets an older row count over "It moved later"'s new one (34) | SYN-4, SYN-5, D7, D11, D36, D40 | The sync design pass, which takes D35 to D38 and D40 (the sign-in and sync row above). On one phone only raw rows make these states, and nothing calls `storeFromAnotherPhone` yet. S05-25 AC3 closes 31's "Change date" case now. QA's "(as built)" tests for 14, 15, 26, 31 ("Remove this change") and 34 stay until then (T3) |
 | Not recommended (review section 8): deleting duplicated tests in bulk; tagging tests; dropping the Central-time run or cutting it to a tagged subset; a draft store for forms (D31); moving the overview's camera logic now; restructuring `map_screen.dart`'s tools into classes before Sprint 5 (if merges start to conflict, split the file by moving code) | — | — |
 | Not recommended (design 12): reading the map's past from `changes`; a new feature row per move; one shape per year; today's shape as the truth with past rows beside it; a copy of the whole map per year; fencing a year with rows at its ends; saving a past year's drag without naming the dates; storing an entry's place or any resolved shape; a CHECK tying a placement's date to its shape; building this after sync | — | — |
 | Everything in Sprint 4's out of scope table not named above, including the "Later" map rows (the empty start fitting `texasBounds`, saved imagery's small items, the lobe split's bound) | see `sprint-04.md` | As that table says |
@@ -4506,8 +4848,9 @@ follow it.
 
 ## Release conditions
 
-v0.5.0 ships when S05-1 to S05-14 are `Done`, with D40 accepted (Q204) or
-the owner's decision on S05-9 AC2 and S05-10 AC10 recorded.
+v0.5.0 ships when S05-1 to S05-14 and S05-25 (added on 2026-12-06) are
+`Done`, with D40 accepted (Q204) or the owner's decision on S05-9 AC2 and
+S05-10 AC10 recorded.
 
 - **May slip, only by the owner's decision** (design 11): S05-8, then
   S05-6. With S05-8 out, S05-3 AC7 stays in force for the boundary.
@@ -4523,6 +4866,13 @@ the owner's decision on S05-9 AC2 and S05-10 AC10 recorded.
 - **Manual criteria** (S05-4 AC10, S05-10 AC11, S05-15 AC4) are recorded
   when the owner or QA sends them, as in Sprint 4; they don't hold a
   story's other criteria.
+- **S05-22's checks on GitHub** (QA observation 11; added on 2026-12-06):
+  at the v0.5.0 merge and release the main session records that a push
+  to `main` while another `main` run goes on lets both finish, that a
+  tag's and the button's runs are never canceled and build the release
+  after all six shards, that a docs-only push starts no run while one
+  under `docs/design/data/` does, and the test step's `-j 4` (S05-22 AC3,
+  AC4, AC6).
 - The main session bumps the app version to 0.5.0 in `app/pubspec.yaml`,
   writes `docs/releases/v0.5.0.md`, merges `sprint-05` to `main` and runs
   the release (CLAUDE.md). The release notes tell the owner that every
