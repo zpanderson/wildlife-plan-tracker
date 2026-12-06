@@ -739,4 +739,123 @@ void main() {
       }
     });
   });
+
+  group('QA S05-2 (round 4): onlyWithWork and "Show" over time', () {
+    final feeder = feature(
+      'feeder',
+      MapFeatureType.feeder,
+      activity: Activity.supplementalFood,
+    );
+
+    test('QA S05-2 AC8: for every input, "Show" shows the feature: the year '
+        'stays when it was there that year, becomes "Any year" when it is on '
+        'today\'s map, else the last year it was there; the switch goes off '
+        'only when the year shown has no work on it; the other filters '
+        'stay', () {
+      final base = MapFilter(
+        hiddenActivities: [Activity.supplementalFood, Activity.census],
+        hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
+      );
+      var cases = 0;
+      for (final year in [null, 2020, 2023]) {
+        for (final on in [true, false]) {
+          for (final there in [true, false]) {
+            for (final today in [true, false]) {
+              for (final last in [null, 2022, 2023]) {
+                for (final work in [
+                  <int>{},
+                  {2023},
+                  {2020, 2022},
+                ]) {
+                  final filter = base.withYear(year).withOnlyWithWork(on);
+                  final shown = filter.showingOverTime(
+                    feeder,
+                    thereInYear: there,
+                    onTodaysMap: today,
+                    lastYearThere: last,
+                    workYears: work,
+                  );
+                  final reason = '$year $on $there $today $last $work';
+                  expect(shown.shows(feeder), isTrue, reason: reason);
+                  expect(shown.hiddenActivities, {
+                    Activity.census,
+                  }, reason: reason);
+                  expect(shown.hiddenTypes, {
+                    MapFeatureType.gate,
+                  }, reason: reason);
+                  final int? expectedYear;
+                  if (year != null && there) {
+                    expectedYear = year;
+                  } else if (today || last == null) {
+                    expectedYear = null;
+                  } else {
+                    expectedYear = last;
+                  }
+                  expect(shown.year, expectedYear, reason: reason);
+                  final needsOff =
+                      expectedYear != null &&
+                      on &&
+                      !work.contains(expectedYear);
+                  expect(shown.onlyWithWork, on && !needsOff, reason: reason);
+                  expect(
+                    shown.hidesByYear(feeder, {'feeder': work}),
+                    isFalse,
+                    reason: reason,
+                  );
+                  cases++;
+                }
+              }
+            }
+          }
+        }
+      }
+      expect(cases, 216);
+    });
+
+    test('QA S05-2 AC9 (D6): v0.4.0\'s default text reads as the default '
+        'filter with the switch on, and today\'s default text less the '
+        'switch is v0.4.0\'s', () {
+      const v040Default =
+          '{"hiddenActivities":[],"hideNoActivity":false,"hiddenTypes":[],'
+          '"year":null}';
+      final filter = MapFilter.fromJson(v040Default);
+      expect(filter, MapFilter.none());
+      expect(filter.isDefault, isTrue);
+      final written = jsonDecode(filter.toJson()) as Map<String, Object?>;
+      expect(written.remove('onlyWithWork'), isTrue);
+      expect(jsonEncode(written), v040Default);
+    });
+
+    test('QA S05-2 AC9: the switch reads back whatever the other keys hold, '
+        'including keys a later version adds and keys in another order', () {
+      expect(
+        MapFilter.fromJson(
+          '{"onlyWithWork":false,"year":2023,"zoom":15,'
+          '"hiddenTypes":["gate"]}',
+        ),
+        MapFilter(
+          hiddenTypes: [MapFeatureType.gate],
+          year: 2023,
+          onlyWithWork: false,
+        ),
+      );
+      expect(
+        MapFilter.fromJson('{"onlyWithWork":false}').toJson(),
+        '{"hiddenActivities":[],"hideNoActivity":false,"hiddenTypes":[],'
+        '"year":null,"onlyWithWork":false}',
+      );
+    });
+
+    test('QA S05-2 AC9 (observation 28): "Any year" with the switch off '
+        'hides nothing more than the default, yet isn\'t the default', () {
+      final off = MapFilter(onlyWithWork: false);
+      expect(off.isDefault, isFalse);
+      expect(off.hidesByYear(feeder, const {}), isFalse);
+      expect(MapFilter.none().hidesByYear(feeder, const {}), isFalse);
+      expect(
+        visibleFeatures([feeder], off, const {}),
+        visibleFeatures([feeder], MapFilter.none(), const {}),
+      );
+    });
+  });
 }

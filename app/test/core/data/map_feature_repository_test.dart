@@ -1,6 +1,9 @@
 // S03-7 AC4 and AC17 (history on a feature's shape): MapFeatureRepository.
 // S05-1 AC4, AC6, AC8, AC9: its placements (D35, D36).
 // QA S05-1 (round 3): the derive and read order, reading 4, a failed delete.
+// QA S05-2 (round 4): the pure reader's today is the derived shape.
+import 'dart:math';
+
 import 'package:drift/drift.dart' show OrderingTerm, Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -14,6 +17,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placement.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 
 import 'data_test_helpers.dart';
 
@@ -1098,6 +1103,244 @@ void main() {
       expect(added.placements.last.effectiveFrom, DateTime.utc(2026, 6, 1));
       expect(added.placements.last.isNotThere, isTrue);
       expect(added.row.geometry, toGeoJson(_point));
+    });
+  });
+
+  group('QA S05-2 (round 4): the pure reader and the derived shape', () {
+    const dates = [
+      null,
+      '2023-12-31',
+      '2024-01-01',
+      '2024-02-29',
+      '2024-02-30',
+      '2025-13-01',
+      '2026-00-10',
+      '2026-02-28',
+      '2026-02-30',
+      '2026-03-01',
+      '9999-99-99',
+    ];
+    const created = [
+      '2026-03-14T11:00:00.000Z',
+      '2026-03-14T11:00:00.001Z',
+      '2026-03-15T09:30:00.000Z',
+    ];
+    final shapes = [
+      for (var i = 0; i < 8; i++)
+        PointGeometry(GeoPoint(30.70 + i / 100, -98.60)),
+    ];
+
+    Future<void> rawPlacement(
+      String id,
+      String featureId, {
+      String? from,
+      String? shape,
+      required String createdAt,
+    }) => data.db.customStatement(
+      'INSERT INTO map_feature_placements (id, created_at, created_by, '
+      'updated_at, updated_by, deleted_at, property_id, map_feature_id, '
+      'effective_from, geometry) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)',
+      [
+        id,
+        createdAt,
+        'other-user',
+        createdAt,
+        'other-user',
+        propertyId,
+        featureId,
+        from,
+        shape,
+      ],
+    );
+
+    test('QA S05-2 AC1, AC3: over 60 seeded features with rows written as '
+        'stored (dates that aren\'t real dates, 9999-99-99, ties on the date '
+        'and on created_at, "not there" rows), the repository\'s order is '
+        'comparePlacements\' order, and today\'s place is the row '
+        'map_features.geometry is derived from', () async {
+      final random = Random(4);
+      var notOnToday = 0;
+      var odd = 0;
+      for (var n = 0; n < 60; n++) {
+        final added = await features.add(propertyId, fields());
+        final count = 1 + random.nextInt(6);
+        for (var i = 0; i < count; i++) {
+          final from = dates[random.nextInt(dates.length)];
+          final notThere = from != null && random.nextInt(4) == 0;
+          if (from != null && readWorkDate(from) == null) odd++;
+          await rawPlacement(
+            // Two-letter ids, so the id decides some ties, upper case
+            // included (SQLite's BINARY and Dart's order agree on ASCII).
+            '${['A', 'a', 'B', 'b'][random.nextInt(4)]}'
+            '${random.nextInt(10)}-$n-$i',
+            added.id,
+            from: from,
+            shape: notThere
+                ? null
+                : toGeoJson(shapes[random.nextInt(shapes.length)]),
+            createdAt: created[random.nextInt(created.length)],
+          );
+        }
+        await features.deriveGeometry(added.id);
+        final stored = (await features.getFeature(added.id))!;
+        final placements = stored.placements;
+        expect(
+          [
+            for (final p in [...placements]..sort(comparePlacements)) p.id,
+          ],
+          [for (final p in placements) p.id],
+          reason: '$placements',
+        );
+        final h = PlaceHistory(
+          placements,
+          whenEmpty: stored.row.toInfo().placements.single,
+        );
+        final today = h.today;
+        final geometry = await rawGeometry(added.id);
+        if (today != null) {
+          expect(today.placement.shapeText, geometry, reason: '$h');
+        } else {
+          notOnToday++;
+          // "Not there" today: the derived copy is where it last stood.
+          expect(
+            [
+              for (final p in placements)
+                if (p.hasShape) p,
+            ].last.shapeText,
+            geometry,
+          );
+        }
+      }
+      expect(notOnToday, greaterThan(3));
+      expect(odd, greaterThan(20));
+    });
+
+    test('QA S05-2 AC1: the dates the CHECK lets in are the '
+        'only odd dates the reader meets: text that isn\'t a date\'s shape '
+        'is refused when written', () async {
+      final added = await features.add(propertyId, fields());
+      for (final text in ['not a date', '', '2026-2-3', '２０２６-０１-０１']) {
+        await expectLater(
+          rawPlacement(
+            'bad',
+            added.id,
+            from: text,
+            shape: toGeoJson(_point),
+            createdAt: created.first,
+          ),
+          throwsA(anything),
+          reason: text,
+        );
+      }
+      await rawPlacement(
+        'odd',
+        added.id,
+        from: '9999-99-99',
+        shape: toGeoJson(_line),
+        createdAt: created.first,
+      );
+      expect(
+        (await features.getFeature(added.id))!.placements.last.unreadableDate,
+        '9999-99-99',
+      );
+    });
+
+    test('QA S05-2 AC1 (as built, observation 25): a feature taken down on '
+        'a date another row with a shape also has: today\'s map has none, '
+        'and the derived copy keeps the replaced row\'s shape, while the '
+        'last place that counts holds the first shape', () async {
+      final added = await features.add(propertyId, fields());
+      await rawPlacement(
+        'moved',
+        added.id,
+        from: '2025-01-01',
+        shape: toGeoJson(shapes[1]),
+        createdAt: created[0],
+      );
+      await rawPlacement(
+        'down',
+        added.id,
+        from: '2025-01-01',
+        createdAt: created[1],
+      );
+      await features.deriveGeometry(added.id);
+      final h = PlaceHistory((await features.getFeature(added.id))!.placements);
+      expect(h.today, isNull);
+      expect([for (final r in h.replaced) r.id], ['moved']);
+      final lastWithShape = h.places.lastWhere((p) => !p.isNotThere);
+      expect(lastWithShape.id, firstPlacementId(added.id));
+      expect(lastWithShape.placement.shapeText, toGeoJson(_point));
+      expect(await rawGeometry(added.id), toGeoJson(shapes[1]));
+    });
+
+    test('QA S05-2 AC1 (as built, observation 26): rows the app never '
+        'writes can order differently in SQL and in Dart: a created_at '
+        'stored without milliseconds, and ids beyond ASCII; then today\'s '
+        'place and the derived shape differ', () async {
+      final added = await features.add(propertyId, fields());
+      // SQL compares the stored text: "…00.500Z" sorts before "…00Z", so
+      // "x1" counts there; read as times, "x1" (11:00:00.000) is earlier,
+      // so "x2" counts in Dart.
+      await rawPlacement(
+        'x1',
+        added.id,
+        from: '2025-06-01',
+        shape: toGeoJson(shapes[1]),
+        createdAt: '2026-03-14T11:00:00Z',
+      );
+      await rawPlacement(
+        'x2',
+        added.id,
+        from: '2025-06-01',
+        shape: toGeoJson(shapes[2]),
+        createdAt: '2026-03-14T11:00:00.500Z',
+      );
+      await features.deriveGeometry(added.id);
+      var h = PlaceHistory((await features.getFeature(added.id))!.placements);
+      expect(h.today!.id, 'x2');
+      expect(await rawGeometry(added.id), toGeoJson(shapes[1]));
+
+      // SQLite's BINARY order is UTF-8's; Dart's is UTF-16's: U+FF5E
+      // sorts before U+1F600 in SQL and after it in Dart.
+      final other = await features.add(propertyId, fields());
+      await rawPlacement(
+        '\u{FF5E}',
+        other.id,
+        from: '2025-01-01',
+        shape: toGeoJson(shapes[3]),
+        createdAt: created.first,
+      );
+      await rawPlacement(
+        '\u{1F600}',
+        other.id,
+        from: '2025-01-01',
+        shape: toGeoJson(shapes[4]),
+        createdAt: created.first,
+      );
+      await features.deriveGeometry(other.id);
+      h = PlaceHistory((await features.getFeature(other.id))!.placements);
+      expect(h.today!.id, '\u{FF5E}');
+      expect(await rawGeometry(other.id), toGeoJson(shapes[4]));
+    });
+
+    test('QA S05-2 AC1 (observation 30): a deleted feature named by an entry '
+        'comes with no placement; read with its default it was there on '
+        'every date, and read with none it never was', () async {
+      final added = await features.add(propertyId, fields());
+      await features.softDelete(added.id);
+      final stored = (await features.getFeature(added.id))!;
+      expect(stored.deletedAt, isNotNull);
+      expect(stored.placements, isEmpty);
+      final fallback = Placement(
+        id: firstPlacementId(added.id),
+        geometry: stored.row.toInfo().geometry,
+      );
+      final withDefault = PlaceHistory(stored.placements, whenEmpty: fallback);
+      expect(withDefault.onDate(DateTime.utc(2021, 3, 3))!.shape, _point);
+      expect(
+        PlaceHistory(stored.placements).onDate(DateTime.utc(2021)),
+        isNull,
+      );
     });
   });
 }

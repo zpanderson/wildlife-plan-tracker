@@ -1,6 +1,7 @@
 // S05-18 AC1, AC6 (D44): the token an answer after a wait is checked
 // against, for a map (its property, its view, a tool's run, and S04-30's
 // "the map is what the user sees") and for a sheet (its route).
+// QA S05-2 (round 4): the token with S05-2's year and date.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -203,6 +204,41 @@ void main() {
       expect(year.still, isFalse);
       await _pumpMap(tester);
       expect(asked.still, isTrue);
+    });
+  });
+
+  group('QA S05-2 (round 4): the token with a year and a date', () {
+    testWidgets('QA S05-2 AC5 (S05-18 AC6): a token taken on the 2023 map '
+        'stays current while an equal year shows, and goes stale on 2024 or '
+        'on Jan 1, 2023 as a date', (tester) async {
+      final map = await _pumpMap(tester, view: const MapShown.year(2023));
+      final asked = map.ask();
+      expect(asked.view, MapShown.year(2023));
+      final year = 2023;
+      await _pumpMap(tester, view: MapShown.year(year));
+      expect(asked.still, isTrue);
+      await _pumpMap(tester, view: MapShown.on(DateTime.utc(2023)));
+      expect(asked.still, isFalse);
+      await _pumpMap(tester, view: const MapShown.year(2024));
+      expect(asked.still, isFalse);
+      await _pumpMap(tester, view: const MapShown.year(2023));
+      expect(asked.still, isTrue);
+    });
+
+    testWidgets('QA S05-2 AC5 (S05-18 AC6): a token taken on a date stays '
+        'current for the same calendar date given at another time of day, '
+        'and goes stale on the next day or on today\'s map', (tester) async {
+      final map = await _pumpMap(
+        tester,
+        view: MapShown.on(DateTime.utc(2023, 2, 3, 8)),
+      );
+      final asked = map.ask();
+      await _pumpMap(tester, view: MapShown.on(DateTime(2023, 2, 3, 22)));
+      expect(asked.still, isTrue);
+      await _pumpMap(tester, view: MapShown.on(DateTime.utc(2023, 2, 4)));
+      expect(asked.still, isFalse);
+      await _pumpMap(tester);
+      expect(asked.still, isFalse);
     });
   });
 
