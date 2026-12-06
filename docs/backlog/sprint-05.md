@@ -3328,6 +3328,99 @@ Failed QA on one minor defect, D05-3 (`docs/qa/sprint-05-report.md`,
   - the writes accept "Fix" on a "not there" row and "Change date" on
     a replaced row, which S05-6 doesn't offer.
 
+**Handoff (developer, 2026-12-06: D05-3 and D05-2, observations 33 and 36)**
+
+Built on `ead81dc` (QA round 5 merged). Status left for QA's retest.
+
+- **D05-3: fixed (2026-12-06).** `setDate` without a view ("Change date",
+  "On the property since") refuses no date for a row with no shape as
+  `WriteRefused(invalid)` and writes nothing.
+  - **Where:** both. The rule is S05-13's pure check
+    `placementDateProblem(row, date, today:)` in
+    `core/domain/map/placement_checks.dart` ("Choose the date it was taken
+    down", `chooseTakenDownMessage`, as "No longer there"; else the future
+    check), so S05-5's and S05-6's date boxes can show it before writing.
+    `place_writes.dart`'s `setDate` calls it (D11), with the new
+    `PlaceChange.row(id)`.
+  - It covers a replaced "not there" row too, which would also say
+    nothing. A place with a shape still takes "from the beginning".
+  - Tests: `place_writes_test.dart` "S05-9 AC4 (D05-3): …" (QA's two
+    cases, the plain one and the merge, plus a replaced "not there" row;
+    nothing written; a date is taken, and a shaped place takes none);
+    `placement_checks_test.dart` "S05-13 AC6 (D05-3): …". QA's two
+    "(as built, D05-3)" tests are deleted (T3), noted in the file's header.
+- **D05-2: fixed (2026-12-06).** `whenThereProblems` compares
+  `calendarDate(takenDown)` with `calendarDate(since)`, so both are read
+  by their own fields (D2). `addPlaced`'s own `calendarDate(since)` is now
+  redundant and harmless. QA's test "QA S05-13 AC6 (round 5, D05-2): …"
+  needed no change (it wasn't skipped); its comment now says it is fixed.
+  `test/core/domain/map/` passes in `TZ=Australia/Sydney` (902),
+  `TZ=America/Chicago` and UTC.
+- **Observation 33 (2026-12-06):** one of three refused; two left for the
+  analyst.
+  - **Refused:** "It moved" and "No longer there" asked on today's map about
+    a "not there" last row. The cause was the write's own check that the
+    place is the one the view shows (S05-9's handoff lists it as a
+    refusal; D40), which skipped today's map. It now runs on every view
+    except for "It's back", which is asked in any view about a place not
+    on today's map (`offerBack` checks its place). Today's map shows no
+    "not there" row, so S05-13 offers nothing about it there. Test:
+    "S05-9 AC4 (QA observation 33): …". QA's first "(as built,
+    observation 33)" test keeps only its "Fix position" part.
+  - **Left:** "Fix position" on a "not there" row. `offerFix` offers it
+    always (S05-13 AC1, "Fix position … (always)"). Refusing it would add
+    a rule that S05-13 doesn't have, and S05-6 AC5 keeps it off the screen.
+    For the analyst.
+  - **Left:** "Change date" on a replaced row. `offerFor` doesn't cover
+    "Change date". S05-6's notes make "Change date" free because a merge
+    can do the same, and QA's AC6 check exercises it (230 moves). So S05-6
+    AC6 ("Remove this change" only) and those notes need the analyst's
+    decision first. QA's second "(as built, observation 33)" test stays.
+- **Observation 36 (2026-12-06):** floors robust. Measured over each
+  test's own seed and seeds 1 to 12. Each floor is now about half the
+  lowest count, and every answer must still be exercised.
+  - `place_writes_test.dart`, features: each answer ≥ 25, "It's back"
+    ≥ 10. The fewest were 48 and 18.
+  - `place_writes_test.dart`, the boundary: each answer ≥ 6, "It's back"
+    ≥ 2, year adds ≥ 4. Seed 7 gave "It's back" 3, which failed the old
+    `> 5`.
+  - `placement_changes_test.dart` (S05-13), the same-date test:
+    `withReplaced` ≥ 65 (the fewest was 132, against the old floor 120),
+    and answers on a replacing place ≥ 60, "It's back" ≥ 10 (the fewest
+    were 129 and 21, against the old floors 100 and 20). Its other floors
+    were already under half of the fewest and are unchanged. Dated comments
+    in both files.
+- **Probes** (each broken alone, run, restored; logs
+  `dev-d05-2-3-probe-*.log`):
+  - The D05-2 fix reverted: QA's D05-2 test fails in Sydney (1) and passes
+    in UTC.
+  - The write's `placementDateProblem` call removed: 1 failed (the D05-3
+    write test).
+  - `placementDateProblem` accepting no date: 2 failed.
+  - The view check back to `view is! TodaysMap`: 1 failed (observation
+    33's test).
+  - "It's back" not exempted: 6 failed.
+- **Runs:** `flutter analyze`: no issues. `dart format
+  --set-exit-if-changed lib test`: clean. The committed shards (T4, two at
+  a time, UTC; `dart run tool/test_shards.dart --shard k --of 3 --run`,
+  690 files): shard 1 (230 files), 3,098 passed, 3 skipped, 20 min 42 s;
+  shard 2 (230 files), 2,999 passed, 1 skipped, 19 min 48 s, beside shard
+  1; shard 3 (230 files), 2,808 passed, 8 skipped, 9 min 58 s. In all
+  8,905 passed, 12 skipped (the host's: `TZ=America/Chicago` and
+  `SEED_MAP_BACKUP`), none failed. In `TZ=Australia/Sydney`,
+  `place_writes_test.dart` and `map_feature_repository_test.dart` fail 4
+  tests, with or without this change. Those tests fix the clock at Dec 5,
+  15:00 UTC, which is already Dec 6 in Sydney, so they are built for CI's
+  two zones. Logs `dev-d05-2-3-*.log` in the session's scratchpad.
+- **Files:** `app/lib/core/domain/map/placement_checks.dart`,
+  `app/lib/core/data/place_writes.dart`;
+  `app/test/core/data/place_writes_test.dart`,
+  `app/test/core/data/place_writes_qa_test.dart`,
+  `app/test/core/domain/map/placement_checks_test.dart`,
+  `app/test/core/domain/map/placement_checks_qa_test.dart`,
+  `app/test/core/domain/map/placement_changes_test.dart`. No screen, no
+  package.
+
 ### S05-4 "It moved" or "Fix position"
 
 Status: Todo

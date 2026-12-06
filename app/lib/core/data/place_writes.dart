@@ -19,9 +19,10 @@
 ///   ones the user was shown ([ShownDates], D40; S05-9 AC2);
 /// - [WriteRefusalReason.invalid]: one of S05-13's validations fails (D11;
 ///   S05-9 AC4): the answer isn't offered for the place on the view, its
-///   date is outside its limits, isn't a date or is in the future, the
-///   shape fails today's rules or isn't the feature's kind, or the last
-///   place with a shape would be removed.
+///   date is outside its limits, isn't a date or is in the future, a "not
+///   there" row would hold from the beginning, the shape fails today's
+///   rules or isn't the feature's kind, or the last place with a shape
+///   would be removed.
 ///
 /// Changes from another phone skip the validations and D40's check (D11,
 /// design 6.6): they arrive through [storeFromAnotherPhone], which nothing
@@ -252,8 +253,9 @@ abstract class PlaceWrites {
   /// boundary yet" (`offerNotThereYet` on the place [view] shows, its
   /// limits; a date is needed). Without, it is "On the property since"
   /// (S05-5) or "Change date" (S05-6): any day up to today, or null for
-  /// "from the beginning". A replaced row's date may be changed too; it
-  /// then moves alone.
+  /// "from the beginning", which a "not there" row can't take
+  /// (`placementDateProblem`, D05-3). A replaced row's date may be changed
+  /// too; it then moves alone.
   Future<List<Placement>> setDate(
     String parentId,
     ShownDates shown,
@@ -262,8 +264,12 @@ abstract class PlaceWrites {
   }) => change(parentId, shown, (c) {
     if (view != null) {
       c.checkAnswer(PlaceAnswer.notThereYet, view, date);
-    } else if (date != null) {
-      checkedWorkDate(date, today: c.today);
+    } else {
+      refuseIfInvalid(
+        placementDateProblem(c.row(shown.id), date, today: c.today),
+        shown.id,
+      );
+      if (date != null) checkedWorkDate(date, today: c.today);
     }
     return applyDate(c.before, id: shown.id, date: date);
   });
@@ -449,6 +455,9 @@ final class PlaceChange {
         'A replaced row takes no answer',
       ));
 
+  /// The live row [id] as stored: the place asked about, or a replaced row.
+  Placement row(String id) => before.firstWhere((row) => row.id == id);
+
   /// Refuses [shape] when it isn't of the parent's kind or fails today's
   /// rules (`placementShapeProblem`).
   void checkShape(Geometry shape) =>
@@ -456,10 +465,14 @@ final class PlaceChange {
 
   /// Refuses [answer] with [date] on [view] unless it is offered for the
   /// place asked about, which must be the place [view] shows, and [date]
-  /// is inside its limits (`offerFor`, `answerDateProblem`).
+  /// is inside its limits (`offerFor`, `answerDateProblem`). On today's
+  /// map too, so "It moved" and "No longer there" aren't asked about a
+  /// "not there" last row, which today's map doesn't show (QA observation
+  /// 33). "It's back" is the exception: it is asked in any view about a
+  /// place that isn't on today's map, and `offerBack` checks its place.
   void checkAnswer(PlaceAnswer answer, MapShown view, DateTime? date) {
     final place = this.place;
-    if (view is! TodaysMap && history.shownIn(view)?.id != place.id) {
+    if (answer != PlaceAnswer.back && history.shownIn(view)?.id != place.id) {
       throw WriteRefused(
         WriteRefusalReason.invalid,
         '${place.id} isn\'t the place $view shows',

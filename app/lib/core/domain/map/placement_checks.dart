@@ -76,10 +76,27 @@ String? answerDateProblem(
       (limits.contains(date) ? null : dateOutsideLimitsMessage(limits));
 }
 
+/// A row's new date from "Change date" (S05-6) or "On the property since"
+/// (S05-5): any day up to today, or null for "from the beginning" (S05-13
+/// AC6). A "not there" row needs a date ([chooseTakenDownMessage], as "No
+/// longer there" does): with none it would say nothing and be ignored
+/// (S05-2 AC6), so the feature would be back on the map and any rows it
+/// replaced would count again (D05-3). Otherwise [futureDateProblem]; null
+/// when it is valid.
+String? placementDateProblem(
+  Placement row,
+  DateTime? date, {
+  required DateTime today,
+}) {
+  if (date == null) return row.isNotThere ? chooseTakenDownMessage : null;
+  return futureDateProblem(date, today: today);
+}
+
 /// "On the property since" (blank allowed) and, when "Still there today"
 /// is off ([stillThere] false), "Taken down on" (S05-13 AC6): neither in
 /// the future, "Taken down on" needed and after "since". The two fields'
-/// errors; each null where valid.
+/// errors; each null where valid. Both dates are read by their own fields
+/// (D2), so a local date from a form is that day in any time zone (D05-2).
 ({String? since, String? takenDown}) whenThereProblems({
   required DateTime? since,
   required bool stillThere,
@@ -96,7 +113,8 @@ String? answerDateProblem(
     } else {
       takenDownProblem =
           futureDateProblem(takenDown, today: today) ??
-          (since != null && !calendarDate(takenDown).isAfter(since)
+          (since != null &&
+                  !calendarDate(takenDown).isAfter(calendarDate(since))
               ? takenDownAfterSinceMessage
               : null);
     }

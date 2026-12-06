@@ -961,6 +961,109 @@ void main() {
       await places.remove(again, ShownDates.inHistory(h2, 'x-older')!);
       expect((await featureHistory(again)).replaced, isEmpty);
     });
+
+    test('S05-9 AC4 (D05-3): "Change date" or "On the property since" with '
+        'no date ("from the beginning") on a "not there" row is refused as '
+        'invalid and writes nothing: "No longer there" needs a date, and a '
+        'row with neither says nothing (S05-2 AC6)', () async {
+      // The plain case: the feature would be back on today's map.
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('down', day(2020), null, order: 2),
+      ]);
+      // A merge: "down" replaced "r0" on its date, so "r0" would move with
+      // it and count again from the beginning (observation 27).
+      final merged = await seedFeature([
+        _row('r0', day(2012, 5, 30), spot(1), order: 1),
+        _row('down', day(2012, 5, 30), null, order: 2),
+        _row('r1', day(2016), spot(2), order: 3),
+      ], prefix: 'm-');
+      // A replaced "not there" row would say nothing too.
+      final under = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('gone', day(2020), null, order: 2),
+        _row('back', day(2020), spot(2), order: 3),
+      ], prefix: 'u-');
+      final h = await featureHistory(id);
+      final hm = await featureHistory(merged);
+      final hu = await featureHistory(under);
+      expect([for (final r in hm.replaced) r.id], ['m-r0']);
+      expect([for (final r in hu.replaced) r.id], ['u-gone']);
+      final before = await snapshot();
+      for (final (parent, shown) in [
+        (id, ShownDates.of(h.placeWithId('down')!)),
+        (merged, ShownDates.of(hm.placeWithId('m-down')!)),
+        (under, ShownDates.inHistory(hu, 'u-gone')!),
+      ]) {
+        await expectLater(
+          places.setDate(parent, shown, null),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: shown.id,
+        );
+        expect(await snapshot(), before, reason: shown.id);
+      }
+      expect(h.today, isNull);
+      expect((await featureHistory(id)).today, isNull);
+      expect((await featureHistory(merged)).onDate(day(2013)), isNull);
+      // A date is taken, and a place with a shape still takes none.
+      await places.setDate(
+        id,
+        ShownDates.of(h.placeWithId('down')!),
+        day(2021),
+      );
+      expect(await stored(id), [
+        'a - ${spot(1).point}',
+        'down 2021-01-01 gone',
+      ]);
+      await places.setDate(
+        merged,
+        ShownDates.of(hm.placeWithId('m-r1')!),
+        null,
+      );
+      expect((await featureHistory(merged)).rows.first.id, 'm-r1');
+    });
+
+    test('S05-9 AC4 (QA observation 33): "No longer there" and "It moved" '
+        'on today\'s map are refused as invalid when asked about a "not '
+        'there" last row, which today\'s map doesn\'t show; "It\'s back" is '
+        'still asked about the place before it', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('down', day(2024), null, order: 2),
+      ]);
+      final h = await featureHistory(id);
+      expect(h.today, isNull);
+      final down = ShownDates.of(h.placeWithId('down')!);
+      final before = await snapshot();
+      for (final (name, change) in <(String, Future<Object?> Function())>[
+        (
+          'notThereFrom',
+          () => places.notThereFrom(
+            id,
+            down,
+            date: day(2025),
+            view: MapShown.today,
+          ),
+        ),
+        (
+          'moved',
+          () => places.moved(id, down, date: day(2025, 6), shape: spot(8)),
+        ),
+      ]) {
+        await expectLater(
+          change(),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: name,
+        );
+        expect(await snapshot(), before, reason: name);
+      }
+      final rows = await places.back(
+        id,
+        ShownDates.of(h.placeWithId('a')!),
+        date: day(2025),
+      );
+      expect(PlaceHistory(rows).today!.shape, spot(1));
+    });
   });
 
   group('S05-9 AC5 (M10): the derived column, the stamps and changes', () {
@@ -1257,10 +1360,14 @@ void main() {
         stamps: data.stamps,
         shape: spot,
       ).run(histories: 150);
+      // Every answer is exercised. The floors are about half the lowest
+      // count over this seed and seeds 1 to 12 (fewest: "It wasn't there
+      // yet" 48, "It's back" 18, histories with a replaced row 63), so a
+      // reseed runs cleanly (QA observation 36, 2026-12-06).
       for (final answer in PlaceAnswer.values) {
         expect(
           stats.applied[answer],
-          greaterThan(answer == PlaceAnswer.back ? 20 : 50),
+          greaterThanOrEqualTo(answer == PlaceAnswer.back ? 10 : 25),
           reason: answer.name,
         );
       }
@@ -1284,10 +1391,17 @@ void main() {
         stamps: data.stamps,
         shape: outline,
       ).run(histories: 50);
+      // The same floors, by the same rule (QA observation 36, 2026-12-06):
+      // over this seed and seeds 1 to 12 the fewest were "No boundary yet"
+      // 13, "It's back" 3 and "Add to the 2023 map?" 9.
       for (final answer in PlaceAnswer.values) {
-        expect(stats.applied[answer], greaterThan(5), reason: answer.name);
+        expect(
+          stats.applied[answer],
+          greaterThanOrEqualTo(answer == PlaceAnswer.back ? 2 : 6),
+          reason: answer.name,
+        );
       }
-      expect(stats.yearAdds, greaterThan(5));
+      expect(stats.yearAdds, greaterThanOrEqualTo(4));
     });
   });
 }
