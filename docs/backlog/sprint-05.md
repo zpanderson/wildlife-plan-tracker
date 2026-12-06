@@ -2064,7 +2064,7 @@ report's steps).
 
 ### S05-2 Places over time: reading the map for a date or a year
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 4)
 Traces: MAP-9, MAP-17, MAP-18 (proposed, Q205), D2, D16, D37, O38, O49 (questions 3 and 4); design 6.3 ("Reading", "Show", "The filter's new key"), 6.4; H4
 
 Pure Dart; no screen. It doesn't need S05-1: a placement here is a plain
@@ -2249,9 +2249,36 @@ the committed shards, two at a time, T4)
 - In all: 8,588 passed, 12 skipped. The formatting test and S05-23's
   test-import scan pass.
 
+**QA (round 4, 2026-12-06, on `d49734d`)**
+
+Done. AC1 to AC10 pass (`docs/qa/sprint-05-report.md`, "Round 4"); no
+defects.
+
+- **The order.** S05-2's order equals S05-1's SQL order. The derived
+  copies agree with today's place for 60 seeded features and 40 sets of
+  boundary rows, written as stored, with:
+  - dates that aren't real dates (`2026-02-30`, `2025-13-01`,
+    `9999-99-99`);
+  - ties on the date, on `created_at` and on the id.
+- **Two notes on the order.** Non-date text can't reach the reader: the
+  CHECK refuses it. Only rows the app never writes order differently
+  (observation 26).
+- **The readers.** They match a literal reading of the rows on every day
+  from 2019 to 2026 in 400 seeded histories, and a year's map is where
+  the feature stood on its last day there (O49).
+- **QA's tests.** QA added `placements_qa_test.dart` and groups in
+  `map_filter_test.dart`, `map_shown_test.dart`, `asked_test.dart`,
+  `map_feature_repository_test.dart` and `property_boundary_test.dart`.
+- **For S05-3, S05-7 and S05-12** (observations 25, 28 and 30):
+  - the default for a feature handed out with no rows, deleted ones
+    included;
+  - "Any year" with the switch off isn't `isDefault`;
+  - "where it last stood" should come from `PlaceHistory`, not
+    `geometry`.
+
 ### S05-13 What a change may do: the answers, their dates, validations and advice
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 4)
 Traces: MAP-15 to MAP-18 (proposed, Q205), NFR-15 (changed wording proposed), D11, D35, D38, D40 (proposed; the dates shown, Q204), O18, O49 (questions 1 and 2), O50; Q201, Q202, Q203; design 6.3 ("What a change may do", "Validations", "Advice"), 6.11; H8
 
 Split from the design's S05-2 (its criteria 6, 7, 8, 10's second half, 11
@@ -2431,6 +2458,31 @@ the key rules were probed (S05-2's handoff, "Probes").
      texts say what the app keeps, and no source applies.
 - **Deferred:** the screens (S05-4 to S05-14) and the writes (S05-9).
 - **Runs:** S05-2's handoff, "Runs" (one run for both stories).
+
+**QA (round 4, 2026-12-06, on `d49734d`)**
+
+Done. AC1 to AC9 pass (`docs/qa/sprint-05-report.md`, "Round 4"); no
+defects.
+
+- **AC5's property test** passes with five other seeds over 7,500
+  histories.
+- **QA's independent day-by-day and year-by-year check.** It reads the
+  rows without `PlaceHistory`, over 300 more histories, with every offer
+  compared to design 6.3's table. The days that change are exactly those
+  `changedDates` names. Today's map changes exactly when it says so, and
+  the maps line names exactly the years whose map changed.
+- **QA's tests.** QA added `placement_changes_qa_test.dart`,
+  `placement_checks_qa_test.dart` and `placement_texts_qa_test.dart`,
+  with the texts checked word for word.
+- **Readings 1, 3 and 6 to 8:** agreed.
+- **Readings 2, 4 and 5** add texts the design doesn't give. They are
+  observations 21 to 23 for the analyst, and QA agrees with each.
+- **Reading 3's missing line** is observation 24.
+- **For the analyst before S05-9 and S05-14** (observations 27 and 29):
+  - with two rows on one date, "It wasn't there yet" lets the replaced
+    row count again, which goes against D40;
+  - S05-14's fixed "It comes off the 2023 map …" line is true only for
+    Jan 1.
 
 ### S05-21 Write refusals: the type, and one rule in every screen
 

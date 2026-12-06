@@ -318,11 +318,15 @@ void main() {
       final b = await feature('Feeder 2');
       final logged = await entry('2026-03-01');
       await links.setFeatures(logged.id, [a, b]);
-      final seen = <List<int>>[];
+      // QA round 4 (2026-12-06): keyed by feature id. Both links get one
+      // stamp, and the list's order then falls to the links' random ids,
+      // so a list of counts came out [2, 0] or [0, 2] (flaky).
+      final seen = <Map<String, int>>[];
       final sub = links
           .watchFeaturesForEntry(logged.id)
           .listen(
-            (list) => seen.add([for (final f in list) f.placements.length]),
+            (list) =>
+                seen.add({for (final f in list) f.id: f.placements.length}),
           );
       await pumpEventQueue();
       final moved = await data.writer.insert(
@@ -340,8 +344,8 @@ void main() {
       await features.softDelete(b);
       await pumpEventQueue();
       await sub.cancel();
-      expect(seen.first, [1, 1]);
-      expect(seen.last, [2, 0]);
+      expect(seen.first, {a: 1, b: 1});
+      expect(seen.last, {a: 2, b: 0});
       final listed = await links.watchFeaturesForEntry(logged.id).first;
       expect({for (final f in listed) f.id}, {a, b});
       final withA = listed.firstWhere((f) => f.id == a);

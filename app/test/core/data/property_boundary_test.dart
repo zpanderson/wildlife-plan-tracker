@@ -1,6 +1,9 @@
 // S03-7 AC6 and AC17 (history on the boundary): the property boundary.
 // S05-1 AC4, AC7, AC8, AC9: its rows over time (D36).
 // QA S05-1 (round 3): redraw, a dated "no boundary" row, observation 15.
+// QA S05-2 (round 4): the pure reader's today is the derived boundary.
+import 'dart:math';
+
 import 'package:drift/drift.dart' show OrderingTerm, Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -10,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 
 import 'data_test_helpers.dart';
 
@@ -626,6 +630,91 @@ void main() {
       expect(await rows(), isEmpty);
       expect(await recorder.changesFor('properties', propertyId), isEmpty);
       expect(await data.db.select(data.db.changes).get(), isEmpty);
+    });
+  });
+  group('QA S05-2 (round 4): the pure reader and the derived boundary', () {
+    const dates = [
+      null,
+      '2023-12-31',
+      '2024-01-01',
+      '2024-02-30',
+      '2025-13-01',
+      '2026-02-28',
+      '2026-02-30',
+      '9999-99-99',
+    ];
+    const created = [
+      '2026-03-14T11:00:00.000Z',
+      '2026-03-14T11:00:00.001Z',
+      '2026-03-15T09:30:00.000Z',
+    ];
+    final outlines = [
+      AreaGeometry([_part1]),
+      AreaGeometry([_part2]),
+      AreaGeometry([_part1, _part2]),
+    ];
+
+    Future<void> rawRow(
+      String id, {
+      String? from,
+      String? text,
+      required String createdAt,
+    }) => data.db.customStatement(
+      'INSERT INTO property_boundaries (id, created_at, created_by, '
+      'updated_at, updated_by, deleted_at, property_id, effective_from, '
+      'boundary) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+      [
+        id,
+        createdAt,
+        'other-user',
+        createdAt,
+        'other-user',
+        propertyId,
+        from,
+        text,
+      ],
+    );
+
+    test('QA S05-2 AC1, AC7: over 40 seeded sets of boundary rows written '
+        'as stored (dates that aren\'t real dates, ties, "no boundary" rows, '
+        'an outline this version can\'t read), the rows come in '
+        'comparePlacements\' order and today\'s boundary is '
+        'properties.boundary, none included', () async {
+      final random = Random(40);
+      var none = 0;
+      for (var n = 0; n < 40; n++) {
+        await data.db.customStatement(
+          'DELETE FROM property_boundaries WHERE property_id = ?',
+          [propertyId],
+        );
+        final count = 1 + random.nextInt(5);
+        for (var i = 0; i < count; i++) {
+          final from = dates[random.nextInt(dates.length)];
+          final kind = random.nextInt(6);
+          await rawRow(
+            '${['A', 'a', 'B', 'b'][random.nextInt(4)]}-$n-$i',
+            from: from,
+            text: kind == 0
+                ? null
+                : kind == 1
+                ? '{"type":"Point","coordinates":[-98,30]}'
+                : toGeoJson(outlines[random.nextInt(outlines.length)]),
+            createdAt: created[random.nextInt(created.length)],
+          );
+        }
+        await data.properties.deriveBoundary(propertyId);
+        final rows = await data.properties.getBoundaryRows(propertyId);
+        expect(
+          [
+            for (final r in [...rows]..sort(comparePlacements)) r.id,
+          ],
+          [for (final r in rows) r.id],
+        );
+        final today = PlaceHistory(rows).today;
+        if (today == null) none++;
+        expect(today?.placement.shapeText, await stored(), reason: '$rows');
+      }
+      expect(none, greaterThan(3));
     });
   });
 }
