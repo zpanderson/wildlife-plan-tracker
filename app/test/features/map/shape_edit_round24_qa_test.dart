@@ -388,9 +388,12 @@ void main() {
       expect(properties.gate, isNull);
     });
 
-    testWidgets('QA S04-33 AC4 (as built, S04-47\'s note): a Home reminder '
-        'while a feature\'s write is in flight goes on at once with no '
-        'question, and the write lands', (tester) async {
+    // Renamed on 2026-12-06 by QA round 9 (T3): S05-20 AC5 asks for this
+    // (a shape edit whose write runs holds nothing unsaved), so it is no
+    // longer "as built". Was "QA S04-33 AC4 (as built, S04-47's note): …".
+    testWidgets('QA S04-33 AC4, S05-20 AC5: a Home reminder for another '
+        'property while a feature\'s write is in flight goes on at once with '
+        'no question, and the write lands', (tester) async {
       final (map, hilltop, creek, _, features) = await gatedHilltop(tester);
       final id = (await map.add(hilltop.id, 'Plot', rectangle)).id;
       await tester.pumpAndSettle();
