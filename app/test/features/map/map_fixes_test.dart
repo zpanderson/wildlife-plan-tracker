@@ -2,6 +2,11 @@
 // AC10, AC12; design 6.1 "On a past year's map" and "On a date", 6.10,
 // 6.11). With the fake surface; today is Nov 28, 2026, and every feature
 // was added on May 1, 2026, so no change is today's plain case.
+//
+// QA round 11 (2026-12-06): the past year's boxes closed by "Cancel", Back,
+// a tap outside and a reminder (D05-6), other years' boxes, "Change date"
+// on the place's last day, the visit card during a "Move", and the box at
+// 2.0x text on a small phone (AC11's support; AC11 stays a phone check).
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1466,6 +1471,309 @@ void main() {
       expect(button('Edit shape'), findsNothing);
       expect(enabled(tester, button('Delete')), isFalse);
       expect(find.text("This map can't be changed yet."), findsOneWidget);
+    });
+  });
+
+  group('QA S05-10 (round 11)', () {
+    testWidgets('QA S05-10 AC9 (round 11, D05-6): on the 2023 map, "Cancel", '
+        'Back and a tap outside "Change the 2023 map?" put the point back and '
+        'keep moving, with nothing left to ask about', (tester) async {
+      final r = await FixRanch.make();
+      await r.open(tester);
+      await sheetButton(tester, r, r.feeder4, 'Move');
+      for (final close in ['Cancel', 'back', 'outside']) {
+        await dragAndLetGo(tester, r, r.feeder4);
+        expect(inBox('Change the 2023 map?'), findsOneWidget, reason: close);
+        switch (close) {
+          case 'Cancel':
+            await tapInBox(tester, boxCancel);
+          case 'back':
+            await tester.binding.handlePopRoute();
+          default:
+            await tester.tapAt(const Offset(5, 5));
+        }
+        await tester.pumpAndSettle();
+        expect(box, findsNothing, reason: close);
+        expect(moveBar, findsOneWidget, reason: close);
+        expect(r.pointOf(r.feeder4), f4b, reason: close);
+        expect(toolGuardsOf(tester).asksFor(r.creek.id), isFalse);
+      }
+      expect(await r.rows(r.feeder4), hasLength(3));
+    });
+
+    testWidgets('QA S05-10 AC9 (round 11, D05-6, S05-20 AC4): a reminder for '
+        'Home Ranch itself over "Change the 2023 map?" asks nothing and Home '
+        'shows; back on the Map tab the 2023 map shows "Move" with the drag, '
+        'still unsaved, and letting go asks the same box again', (
+      tester,
+    ) async {
+      final r = await FixRanch.make();
+      await r.open(tester);
+      await moveTo(tester, r, r.feeder4);
+      expect(inBox('Change the 2023 map?'), findsOneWidget);
+      tapReminder(r, r.home);
+      await tester.pumpAndSettle();
+      expect(box, findsNothing);
+      expect(appBarText('Home Ranch'), findsOneWidget);
+      await openMapTab(tester);
+      expect(find.text('Showing the 2023 map'), findsOneWidget);
+      expect(moveBar, findsOneWidget);
+      expect(r.pointOf(r.feeder4), dragged);
+      expect(toolGuardsOf(tester).asksFor(r.creek.id), isTrue);
+      expect(await r.rows(r.feeder4), hasLength(3));
+      r.map.surface.endMarkerDrag(r.feeder4);
+      await tester.pumpAndSettle();
+      expect(inBox('Change the 2023 map?'), findsOneWidget);
+      await tapInBox(tester, movedLaterButton);
+      expect(await r.rows(r.feeder4), [
+        (null, point(f4a)),
+        ('2022-06-14', point(dragged)),
+        ('2024-01-01', point(f4b)),
+        ('2024-03-03', point(f4c)),
+      ]);
+    });
+
+    testWidgets('QA S05-10 AC9 (round 11, S05-4 AC7, S05-20 AC4): a reminder '
+        'for Home Ranch itself over the 2023 Save box asks nothing; back on '
+        'the Map tab the edit is there with its moves, and Save asks again', (
+      tester,
+    ) async {
+      final r = await FixRanch.make();
+      await r.open(tester);
+      await saveChangedShape(tester, r, r.plot2, plot2a);
+      expect(inBox('Change the 2023 map?'), findsOneWidget);
+      tapReminder(r, r.home);
+      await tester.pumpAndSettle();
+      expect(box, findsNothing);
+      await openMapTab(tester);
+      expect(editBar, findsOneWidget);
+      expect(
+        r.map.surface.scene.handles.map((h) => h.point),
+        contains(thirdPointMoved(plot2a)),
+      );
+      await tester.tap(barButton(DrawingTexts.save));
+      await tester.pumpAndSettle();
+      expect(inBox('Change the 2023 map?'), findsOneWidget);
+      expect(await r.rows(r.plot2), hasLength(2));
+    });
+
+    testWidgets('QA S05-10 AC1, AC2, AC3, AC7 (round 11): on the 2024 map, '
+        'whose place runs from Mar 3, 2024 until today, the box names a '
+        'first day until today and "Today\'s map changes too."; "It moved '
+        'later" from Jan 1, 2025 changes only 2024; written, today\'s map, '
+        '2025 and the derived column are unchanged', (tester) async {
+      final r = await FixRanch.make();
+      await r.open(tester, year: 2024);
+      expect(r.pointOf(r.feeder4), f4c);
+      await moveTo(tester, r, r.feeder4);
+      expect(inBox('Change the 2024 map?'), findsOneWidget);
+      expect(
+        textOf(tester, 'change-fix-sentence'),
+        'This changes where Feeder 4 was from Mar 3, 2024 until today. '
+        "Today's map changes too.",
+      );
+      expect(
+        textOf(tester, 'change-fix-maps'),
+        "Maps that change: 2024 to 2026, and today's.",
+      );
+      expect(
+        textOf(tester, 'change-moved-later-line'),
+        'It was here until it moved on Jan 1, 2025.',
+      );
+      expect(
+        textOf(tester, 'change-moved-later-sentence'),
+        'This changes where Feeder 4 was from Mar 3, 2024 to Dec 31, 2024. '
+        'From Jan 1, 2025 nothing changes.',
+      );
+      expect(
+        textOf(tester, 'change-moved-later-maps'),
+        'Maps that change: 2024.',
+      );
+      await tapInBox(tester, movedLaterButton);
+      expect(snackText(tester), 'Feeder 4 was here until Dec 31, 2024.');
+      expect(await r.rows(r.feeder4), [
+        (null, point(f4a)),
+        ('2022-06-14', point(f4b)),
+        ('2024-03-03', point(dragged)),
+        ('2025-01-01', point(f4c)),
+      ]);
+      expect((await r.map.row(r.feeder4)).geometry, point(f4c));
+      expect(r.pointOf(r.feeder4), dragged);
+      for (final (year, at) in [(2025, f4c), (null, f4c), (2023, f4b)]) {
+        await r.show(year);
+        await tester.pumpAndSettle();
+        expect(r.pointOf(r.feeder4), at, reason: '$year');
+      }
+    });
+
+    testWidgets('QA S05-10 AC1, AC2 (round 11): on the 2021 map, the first '
+        'place (from the beginning to Jun 13, 2022): "up to Jun 13, 2022", '
+        '"2021 and earlier", and "Change date" from Jan 1, 2022 to Jun 13, '
+        '2022', (tester) async {
+      final r = await FixRanch.make();
+      await r.open(tester, year: 2021);
+      expect(r.pointOf(r.feeder4), f4a);
+      await moveTo(tester, r, r.feeder4);
+      expect(inBox('Change the 2021 map?'), findsOneWidget);
+      expect(
+        textOf(tester, 'change-fix-sentence'),
+        'This changes where Feeder 4 was up to Jun 13, 2022.',
+      );
+      expect(
+        textOf(tester, 'change-fix-maps'),
+        'Maps that change: 2021 and earlier.',
+      );
+      expect(
+        textOf(tester, 'change-moved-later-sentence'),
+        'This changes where Feeder 4 was up to Dec 31, 2021. From Jan 1, 2022 '
+        'nothing changes.',
+      );
+      await tapInBox(tester, changeDateButton);
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.firstDate, DateTime(2022));
+      expect(picker.lastDate, DateTime(2022, 6, 13));
+    });
+
+    testWidgets('QA S05-10 AC2, AC7 (round 11): "Change date" to the place\'s '
+        'last day, Mar 2, 2024: "It moved later" leaves the old place for '
+        'that one day; the message says "until Mar 1, 2024", and the 2024 '
+        'map and today\'s are unchanged', (tester) async {
+      final r = await FixRanch.make();
+      await r.open(tester);
+      await moveTo(tester, r, r.feeder4);
+      await tapInBox(tester, changeDateButton);
+      await tester.tap(find.byTooltip('Switch to input'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.byType(TextField),
+        ),
+        '03/02/2024',
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(
+        textOf(tester, 'change-moved-later-line'),
+        'It was here until it moved on Mar 2, 2024.',
+      );
+      expect(
+        textOf(tester, 'change-moved-later-sentence'),
+        'This changes where Feeder 4 was from Jun 14, 2022 to Mar 1, 2024. '
+        'From Mar 2, 2024 nothing changes.',
+      );
+      await tapInBox(tester, movedLaterButton);
+      expect(snackText(tester), 'Feeder 4 was here until Mar 1, 2024.');
+      expect(await r.rows(r.feeder4), [
+        (null, point(f4a)),
+        ('2022-06-14', point(dragged)),
+        ('2024-03-02', point(f4b)),
+        ('2024-03-03', point(f4c)),
+      ]);
+      final h = await r.history(r.feeder4);
+      expect(h.onDate(DateTime.utc(2024, 3, 1))!.shape, PointGeometry(dragged));
+      expect(h.onDate(DateTime.utc(2024, 3, 2))!.shape, PointGeometry(f4b));
+      expect(h.inYear(2024)!.shape, PointGeometry(f4c));
+      expect(h.today!.shape, PointGeometry(f4c));
+    });
+
+    testWidgets('QA S05-10 AC9 (round 11, S05-20 AC9): the visit card\'s '
+        'button while a dragged "Move" holds unsaved work asks first; "Keep '
+        'editing" keeps the visit and the drag', (tester) async {
+      final r = await FixRanch.make();
+      await r.open(tester, year: null);
+      await goTo(tester, link(r, r.feeder4, DateTime.utc(2023, 2, 3)));
+      await tapSheetButton(tester, 'Move');
+      r.map.surface.dragMarker(r.feeder4, dragged);
+      await tester.pump();
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(
+        toolDiscardTitled('Discard the move of Feeder 4 on Home Ranch?'),
+        findsOneWidget,
+      );
+      await answerToolQuestion(tester, discard: false);
+      expect(visitCard, findsOneWidget);
+      expect(moveBar, findsOneWidget);
+      expect(r.pointOf(r.feeder4), dragged);
+      expect(await r.rows(r.feeder4), hasLength(3));
+    });
+
+    testWidgets('QA S05-10 AC11 support (round 11): on a 360 x 640 dp phone '
+        'at 2.0x text, with a 60-character name, "Change the 2023 map?" '
+        'scrolls, nothing overflows, and "Change date", "Fix position", '
+        '"Cancel" and "It moved later" can each be scrolled to and hit', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final r = await FixRanch.make();
+      const name =
+          'Feeder 4 by the big live oaks at the north end of the creeks';
+      expect(name.length, 60);
+      await r.db.customStatement(
+        'UPDATE map_features SET name = ? WHERE id = ?',
+        [name, r.feeder4],
+      );
+      await r.open(tester);
+
+      /// Scrolls [finder] into view and checks a tap at its center reaches
+      /// it.
+      Future<void> reach(Finder finder, String label) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        final target = finder.evaluate().single.renderObject!;
+        final path = tester.hitTestOnBinding(tester.getCenter(finder)).path;
+        expect(
+          path.any((entry) => identical(entry.target, target)),
+          isTrue,
+          reason: label,
+        );
+      }
+
+      for (final target in ['Change date', 'Fix', 'Cancel', 'It moved later']) {
+        await moveTo(tester, r, r.feeder4);
+        expect(inBox('Change the 2023 map?'), findsOneWidget, reason: target);
+        expect(textOf(tester, 'change-fix-sentence'), contains(name));
+        expect(tester.takeException(), isNull, reason: target);
+        switch (target) {
+          case 'Change date':
+            await reach(changeDateButton, target);
+            await tester.tap(changeDateButton);
+            await tester.pumpAndSettle();
+            expect(find.byType(DatePickerDialog), findsOneWidget);
+            await tester.tap(find.text('Cancel').last);
+            await tester.pumpAndSettle();
+            await reach(boxCancel, target);
+            await tester.tap(boxCancel);
+          case 'Fix':
+            // Reached only: "It moved later" below writes.
+            await reach(fixButton, target);
+            await reach(boxCancel, target);
+            await tester.tap(boxCancel);
+          case 'Cancel':
+            await reach(boxCancel, target);
+            await tester.tap(boxCancel);
+          default:
+            await reach(movedLaterButton, target);
+            await tester.tap(movedLaterButton);
+        }
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: target);
+        expect(box, findsNothing, reason: target);
+        if (target != 'It moved later') {
+          await tester.tap(
+            find.descendant(of: moveBar, matching: find.text(MoveTexts.cancel)),
+          );
+          await tester.pumpAndSettle();
+        }
+      }
+      expect(await r.rows(r.feeder4), hasLength(4));
     });
   });
 }
