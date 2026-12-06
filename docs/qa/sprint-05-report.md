@@ -3657,3 +3657,298 @@ repeat its steps and check that Home shows with its tabs.
   **Todo**. S05-10 needs S05-20.
 
 **Open defects:** D05-5 (S05-20, major), D05-6 (S05-20, minor).
+
+## Round 10: S05-25
+
+On 2026-12-06, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard de432e1`
+("Merge QA Sprint 5 round 9 (S05-20) into sprint-05"). S05-25 is
+`a6595fa` (the second parent of `82f4ab1`), built on `87e4a00`. `de432e1`
+also has S05-20 and QA round 9. QA touched no file under `app/lib/`. A
+developer was building S05-10 and fixing D05-5 and D05-6 on this machine
+at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-25 The writes refuse what no screen offers, and the filter store's old "Show" goes | 4 | 4 | 0 | 0 | Done |
+
+- Every criterion passes, with no defect. The four refusals and the
+  library's order hold for a feature and for the boundary. QA checked
+  them again around each new refusal (gone, then changed, then invalid).
+- `showFeature` is gone, and nothing calls it. Its seven tests were
+  rewritten against `showHiddenFeature`. Each keeps its arrangement and
+  assertions. The four whose feeder or gate is on the 2026 map with no
+  work there now expect S05-3 AC8's rule. Nothing the deleted file
+  pinned is lost.
+- `offerYearAdd` returns exactly what it did. QA checked it against its
+  own code from `87e4a00` over 300 generated histories. No screen calls
+  `addToYear` yet, and the map screen's `fix` is only ever about a drawn
+  place, so no screen behaves differently.
+- The developer's reading on AC4 is agreed: a matching add for a year
+  that isn't past is still `invalid` (below).
+- The three deleted "(as built)" tests (observation 32's, and both of
+  observation 33's) each have a test with the same arrangement that
+  asserts the opposite.
+- **Observations 50 to 52** are new, all for the analyst or the
+  architect. None needs the owner.
+
+### Results of analyze and test (round 10)
+
+Run from `app/` after `git reset --hard de432e1`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's two changed test files and the two docs |
+| `flutter analyze` | No issues found! (before QA's tests, and again with them) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,087 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time, with QA's tests | All passed: **9,185 passed, 12 skipped, 0 failed** (694 files: round 9's 695 less the deleted file). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 232 files, 3,138 passed, 7 skipped, 20:31:11 to 20:58:16 (27:05). Shard 2: 231 files, 3,073 passed, 1 skipped, 20:31:11 to 20:57:36 (26:25, beside shard 1). Shard 3: 231 files, 2,974 passed, 4 skipped, 20:57:50 to 21:19:02 (21:12, alone). 74:42 of shard time, with the other developer's runs on the machine (load average near 12); no shard hung. Without QA's 6 tests that is 9,179: round 9's 9,175, plus S05-25's six new tests and the split test, less the three deleted. The 12 skipped are the test host's (`TZ=America/Chicago` or `SEED_MAP_BACKUP`). The AC1 files were also run alone with the expanded reporter (35 passed), and the rewritten round 6 test by name |
+
+Logs are in the session's scratchpad:
+
+- `qa-s05-round10-shard1.log` to `-shard3.log`, with `-shardk-files.txt`
+  for each shard's file list and `.start` and `.end` for its times (Unix
+  seconds);
+- `qa-s05-round10-setup.log` and `qa-s05-round10-analyze.log`;
+- `qa-s05-round10-ac1-files.log` (the AC1 files alone, 35 passed).
+
+QA added 6 tests, all run, none skipped, all formatted, filed by unit
+(T1):
+
+- `test/core/data/place_writes_qa_test.dart`, the writes' QA file, in
+  `group('QA S05-25 (round 10): the writes refuse what no screen
+  offers')` (4):
+  - **AC2:** "Fix position" on a "not there" row *between* two places
+    (the developer's is the last row), for a feature and for the
+    boundary, also with a shape of the wrong kind: `invalid`, nothing
+    written. Stale dates are `changed`, an id with no live row is
+    `gone`, and a deleted feature or property is `gone`. The places on
+    either side are still fixed, and the gap stays.
+  - **AC3:** "Change date" on a replaced row is `changed` with stale
+    dates and `gone` for a deleted feature. It is `invalid`, writing
+    nothing, for a replaced "not there" row (with a date and without),
+    a future date, the row's own date, and "It wasn't there yet" (with
+    a view). A *boundary* row that became replaced after its box opened
+    is refused with 2023, 2021 and no date (the developer's case is a
+    feature), and "Remove this change" on it still removes it.
+  - **AC3 (observation 27):** "Change date" on the row that counts, with
+    *two* rows it replaced, moves both for a feature and for the
+    boundary. They stay replaced, and each is still refused a date.
+  - **AC4:** on a property whose boundary was removed in 2020,
+    `yearAddOn` gives "from Jan 1" for 2023 and 2026 alike. The add the
+    rows give for 2026 or 2027 is `invalid` (not a past year). Any other
+    add (no date, another year's Jan 1, Jan 2) is `changed`, on 2026 and
+    on 2023. On a property whose 2026 has a boundary, any add for 2026
+    is `changed`. A deleted property is `gone` even with a matching add,
+    a past year and a good shape. Nothing is written.
+- `test/core/domain/map/placement_changes_qa_test.dart`, the domain QA
+  file, in `group('QA S05-25 (round 10): …')` (2):
+  - **AC2:** over 300 generated histories with "not there" rows and
+    shapes this version can't read, every place is offered "Fix
+    position" on today's map, the current year, a past year and a date
+    exactly when `isDrawn`. `offerFor` agrees, an offer has no limits,
+    and a refusal has no `WhyNotOffered`. Over 500 drawn and over 200
+    undrawn cases are checked.
+  - **AC4:** over 300 generated boundary histories (one in ten empty),
+    with today on Dec 5 or Dec 31, 2026, Jan 1, 2027 or local times
+    either side of midnight, and views of today, a date and every year
+    from 2007 to 2028, `offerYearAdd` equals a copy of its code from
+    `87e4a00`. `yearAddOn` equals it on every past year.
+  - The file's oracle for design 6.3's table (`_expectedOffer`) now
+    offers a fix only for a place with a shape, with a dated note. Every
+    place its generated views show has one, so the cases it checks are
+    the same.
+
+### S05-25 The writes refuse what no screen offers, and the filter store's old "Show" goes
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Read: `MapFilterStore.showFeature` is gone with its import. `grep` finds no call in `lib/` or `test/`, only comments in the past tense. `show_hidden_feature_test.dart` "S04-31 AC4, S04-38 AC3: showHiddenFeature saves the changed filter" (6) and `show_hidden_feature_round6_qa_test.dart` "QA S04-31 AC4 (D6)" (1), each compared with its old test (below). S05-3 AC2's group stays in `map_filter_store_test.dart`, and `map_filter_test.dart` (S05-2 AC9) is untouched. All pass in the shards | PASS |
+| 2 | `placement_changes_test.dart` "S05-25 AC2" (2): a readable place is offered in four views; a "not there" row and an unreadable shape aren't, with no line. `place_writes_test.dart` "S05-25 AC2": `fix` is `invalid` for both kinds of row, for a feature and the boundary, `changed` when stale, and a readable place off today's map is fixed. QA: the gap row, the order, the generated histories (above). Read: `offerFix` is `q.shown.isDrawn ? Offered() : NotOffered()`. `fix` runs `c.offered(PlaceAnswer.fix, MapShown.today)` inside `change()`, after gone and changed. The boundary inherits `fix` (no override). `offerFix` reads no view, so the offer is the same in every view, as S05-13 AC1 says | PASS |
+| 3 | `place_writes_test.dart` "S05-25 AC3": `setDate` with no view on a replaced row is `invalid` with 2023, 2025 and no date, for a feature and the boundary. It is also `invalid` for a row that became replaced after its box opened (its `ShownDates` still match), the row that counts takes its replaced row along, and `remove` on a replaced row works. The renamed "S05-9 AC4, S05-25 AC3" test. QA's split observation 31 test, rollback test and the two stored-row checks (below). QA: the order, a replaced "not there" row, the boundary's flip, two replaced rows. Read: the check is `c.shownPlace == null` inside `change()`'s `rowsAfter`, after gone and changed; `applyDate` is unchanged; `remove` is unchanged | PASS |
+| 4 | `place_writes_test.dart` "S05-25 AC4": a stale add is `changed` with a bow tie, a year that isn't past, both or neither. A fresh add with a bow tie, or 2026 or 2027 on a property with no boundary, is `invalid`. A deleted property is `gone`, and the fresh add is written. `placement_changes_test.dart` "S05-25 AC4". QA: the removed boundary, the current year with a boundary, `gone` with a matching add, `offerYearAdd` against its old code. Read: `addToYear` compares `yearAddOn(c.history, year)` with `shown` first, then `checkShape`, then the year | PASS |
+
+**AC1: the seven rewritten tests.** Each was compared with its old test
+at `87e4a00`.
+
+| Old test | New test | Same arrangement and assertions? | Expectation |
+| --- | --- | --- | --- |
+| `map_filter_store_test.dart` S04-31 AC4: year set, activity and type shown, rest kept; another property's own | "S04-31 AC4, S05-3 AC8: with a year set and no work in it, …" | Yes: the same filters, property B's filter, `load`, `watch().first` (now in `runAsync`), the stored text. `expect(shown, …)` became `isTrue` plus `load`, since `showHiddenFeature` returns a `bool` | 2026 kept, switch off (was "Any year") |
+| S04-31 AC4: no year set | "S04-31 AC4: with no year set, …" | Yes | Unchanged |
+| S04-31 AC4: starts from the filter saved now | "S04-31 AC4, S05-3 AC8: it starts from …" | Yes. The older copy has no gate hidden, so the result still tells the two apart | 2026 kept, switch off (was "Any year") |
+| `map_filter_store_show_year_test.dart` S04-38 AC3: 2026 work given | "S04-38 AC3: with 2026 work given, …" | Yes, with `keyFor` and the stored text | Unchanged |
+| S04-38 AC3: no work that year | "S04-38 AC3, S05-3 AC8: with no work that year given, …" | Yes (the stored text) | 2026 kept, switch off (was "Any year") |
+| S04-38 AC3: the year saved at the tap, against the years at the tap | "S04-38 AC3: the year is the one saved at the tap, …" | Yes. Under S05-3's rule it still fails if either the older copy (2026, no work: the switch would go off) or no years (2025 with no work: the switch would go off) were used | Unchanged |
+| `show_hidden_feature_round6_qa_test.dart` "QA S04-31 AC4 (D6)" | The same name, now a `testWidgets` | Yes: the key, the prefix, the stored text with "No activity" | 2026 kept, switch off (was "Any year") |
+
+- What S04-31 AC4 protected (the filter saved now is read, the activity
+  and type are shown again, the rest is kept, the property's own key)
+  and what S04-38 AC3 protected (the years given at the tap, the key
+  and JSON names, another property's filter) are all still asserted.
+  Only the year rule changed, and only as S05-3 AC8 and design 6.3's
+  table say.
+- None of the seven had a twin: no `showHiddenFeature` or `showingInView`
+  test saves another property's filter or checks the stored text. So
+  rewriting rather than removing them was right.
+- Nothing pinned by the deleted file is lost. All three of its tests are
+  in the group, with `keyFor`, the stored text and property B.
+- `MapFilter.showing` now has no caller in `lib/` (observation 50).
+
+**AC4: the developer's reading.** Agreed.
+
+- Comparing `offerYearAdd` itself first, as the AC words it, makes the
+  year check dead. On a year that isn't past `offerYearAdd` gives null,
+  which never equals a `YearAdd`, so every such call would be `changed`.
+- Comparing its rows (`yearAddOn`) keeps the AC's intent: a stale box
+  is `changed` whatever else is wrong. An add that matches but asks for
+  a year that isn't past is a request no screen makes, which D45 calls
+  `invalid`, as S05-9 does for an answer not offered.
+- On every past year the two functions agree (QA's generated test), and
+  every box is on a past year. So the reading changes nothing a screen
+  sends. The AC's words could name `yearAddOn` (observation 51).
+
+**The new helper, `test/support/widget_ref_scope.dart`.** Sound.
+
+- `pumpRefScope` pumps a `ProviderScope` with a `Consumer`, keeps its
+  `WidgetRef`, and runs `watch` in its build, so the `autoDispose`
+  years provider stays alive and loaded, as on the map. A second
+  `pump` lets `Stream.value` deliver. The group's `scope` checks the
+  years have loaded before each test goes on.
+- It does no `runAsync` itself. Only `store.watch(...).first` runs in
+  `tester.runAsync`, because drift's query stream doesn't emit in fake
+  time (the hang the developer hit). `load`, `save` and
+  `showHiddenFeature` complete in fake time. The databases are
+  `newTestDatabase()`'s, closed with a timeout in `addTearDown`.
+- All 7 tests pass, with no hang: the group's 6 in shard 1 and the
+  round 6 test in shard 3, and again alone. It imports only
+  packages, no test file (T2).
+
+### T1 to T3 for the new and changed test files (round 10)
+
+- **T1.**
+  - The rewritten "Show" tests are in `show_hidden_feature_test.dart`,
+    the file of `showHiddenFeature` (`features/map/map_data.dart`). The
+    round 6 QA file is named for a round, but S05-25 didn't rewrite
+    `showHiddenFeature`, so it doesn't move (merge on touch).
+  - The writes' tests are in `place_writes_test.dart` and
+    `place_writes_qa_test.dart`, `addToYear`'s with them, as before.
+    The domain tests are in `placement_changes_test.dart`.
+  - QA's tests are groups in `place_writes_qa_test.dart` and
+    `placement_changes_qa_test.dart`, with the round in their names. No
+    new file.
+  - `map_filter_store_show_year_test.dart` held only tests of the gone
+    function, so deleting it follows T1.
+- **T2.** The new helper is in `test/support/`. No new or changed file
+  imports a test file. The round 6 file's imports of
+  `feature_sheet_test.dart`, `map_filters_test.dart` and
+  `show_hidden_feature_test.dart`, and `show_hidden_feature_test.dart`'s
+  of `add_point_test.dart`, `feature_sheet_test.dart` and
+  `map_filters_test.dart`, are on S05-23's allow-list from before.
+  `test_imports_test.dart` passes in shard 2, and `layers_test.dart` in
+  shard 3.
+- **T3.**
+  - Deleted, each replaced by a test of the opposite with the same
+    arrangement:
+    - observation 32's (a stale add with a bow tie, `invalid`) by
+      `place_writes_test.dart` "S05-25 AC4"'s `stale('Stale')` with a
+      bow tie (`changed`);
+    - observation 33's "Fix position" on a "not there" row (`a`, then
+      `down` from 2024) by "S05-25 AC2"'s `down` row (`invalid`,
+      nothing written);
+    - observation 33's "Change date" on a replaced row (`r` and `q` on
+      2024, to 2023) by "S05-25 AC3"'s `older` and `newer` on 2024, to
+      2023 (`invalid`).
+  - Split: observation 31's first test. Its "Remove this change" half
+    keeps "(as built, observation 31)" until the sync design pass. Its
+    "Change date" half is "QA S05-9 AC2, S05-25 AC3 (observation 31)",
+    without "(as built)", and expects the refusal, with nothing written
+    and the rows as they were.
+  - The stored-row checks: "setDate replaced" now expects a refusal for
+    every case (`expected = null`). The floors count `setDate replaced
+    refused` (over 5 for features, over 3 for the boundary) and pin
+    `setDate replaced` at none. The rollback test pins the call refused,
+    by the failing writes too.
+  - The developer added no "(as built)" test, and neither did QA. That
+    makes 49: round 9's 52 less these three.
+  - **Those that remain, and why:** as in round 9. Observation 31's
+    "Remove this change" half and observation 34's stay until the sync
+    design pass. D05-6's goes with its fix, and observation 47's with
+    the analyst's answer.
+
+### Defects (round 10)
+
+None.
+
+### Observations (round 10; not defects)
+
+50. **`MapFilter.showing` has no caller in `lib/`** (S05-25 AC1, the
+    developer's note; low; for the analyst).
+    - With `showFeature` gone, S04-38's `showing` is used only by tests.
+      This is observation 39's staleness, one level down. `hidesByYear`
+      is still used, by `visibleFeatures`.
+    - Its tests are in four files, not the two the handoff names:
+      `map_filter_show_test.dart` (S03-13 AC5, S04-31), `map_legend_test.dart`,
+      `map_filter_show_year_test.dart` and
+      `map_filter_show_year_round10_qa_test.dart`.
+    - Removing it means moving any test with no twin onto
+      `showingOverTime` or `showingInView`, as AC1 did one level up.
+51. **AC4's words name `offerYearAdd`, but the comparison is its rows**
+    (S05-25 AC4; trivial; for the analyst). The developer's reading is
+    the only one that keeps the year check alive (above). The AC could
+    read "the rows' add (`yearAddOn`) is compared first". No code change.
+52. **"Fix position: always" in two places** (S05-25 AC2; trivial; for
+    the architect and the next story that touches the file).
+    - Design 6.3's table ("What a change may do") says "Fix position"
+      is offered "Always". With S05-25 it is "for a place with a shape
+      this version can read", which every place a view draws has (6.1's
+      "Where it's been" table already gives no "Fix position" to a
+      "not there" row or an unreadable one).
+    - `placement_changes_test.dart`'s "S05-13 AC1: "Fix position" is
+      always offered, with no date" is true of its place, which has a
+      shape. The developer kept the name (the triage's reading 1).
+      Adding "for a place with a shape" would match `offerFix`'s doc.
+
+The developer also noted that `map_data.dart`'s comment and
+`late_answer_scan_test.dart`'s reason still say "as
+`MapFilterStore.showFeature` did". That is in the past tense and stays
+true, so it is not an observation.
+
+### The owner's phone steps (round 10)
+
+None. S05-25 has no screen, no text and no `[manual]` criterion.
+
+### Review of the code against CLAUDE.md and the decisions (round 10)
+
+| Rule | Finding |
+| --- | --- |
+| D45 and the library's order | Each new refusal runs inside `change()`'s `rowsAfter`, after `gone` (parent, then row) and `changed` (D40). `addToYear` compares before it validates. Every refusal is `WriteRefused`, and nothing is written (the snapshots) |
+| D40 | A fix never starts from a place the map doesn't draw. A replaced row, which shows no dates of its own, takes no date. "Change date" on the row that counts still names its replaced rows' days (observation 27) |
+| D16 | A shape this version can't read is never fixed, and its stored text is left as it is |
+| D11 | `storeFromAnotherPhone` is unchanged and skips the new checks, as before |
+| Design 6.1 and 6.3 | The writes now refuse what 6.1's "Where it's been" gives no button. 6.3's "Always" is observation 52 |
+| `core/domain/` purity | `yearAddOn` is pure, with no clock read. `offerYearAdd` still takes today |
+| D10, layers | No new import across layers. `property_repository.dart` dropped its `map_shown.dart` import, and `map_filter_store.dart` its `map_feature.dart` import. `layers_test.dart` passes |
+| O34 | Comments and test names are in American English, and the spelling tests pass |
+| NFR-15 | These are validations of a write no screen sends, not rules shown to the user, and no save a screen offers is blocked |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | `MapFilter.showing` (observation 50). `PlaceChange.offered` is used by `fix` and `checkAnswer`. No other |
+| Obvious bugs | None found. `fix` checks the shape before the offer, so a bad shape on a "not there" row is `invalid` either way. The map screen's `fix` is asked about `_questionFor`'s place, which a view draws (a "Move" needs a point and "Edit shape" a readable shape on today's map), so it can't reach the new refusal |
+
+### Sprint 5 (v0.5.0) status after round 10
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-9 and S05-7: **Done** (round 7).
+- S05-3, S05-21, S05-16: **Done** (round 8).
+- S05-4: **Done** (round 8), with AC10 a phone check.
+- S05-25: **Done** (round 10).
+- S05-20: **Failed QA** (round 9), D05-5 (major) and D05-6 (minor),
+  being fixed.
+- S05-17: **Todo**, moved to the next release with L3.
+- S05-5, S05-10 (being built), S05-11, S05-14, S05-8 and S05-6:
+  **Todo**. S05-8 and S05-6 can now call S05-25's writes.
+
+**Open defects:** D05-5 (S05-20, major), D05-6 (S05-20, minor).

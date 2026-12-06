@@ -4237,7 +4237,7 @@ Done. AC1 to AC6 pass, with no defect (`docs/qa/sprint-05-report.md`,
 
 ### S05-25 The writes refuse what no screen offers, and the filter store's old "Show" goes
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 10)
 Traces: MAP-9, MAP-17 (proposed, Q205), D11, D16, D40, D45, S04-31, S04-38; design 6.1 ("Where it's been"), 6.3; QA observations 31 to 33 (round 5); S05-3's handoff ("For S05-9 and the analyst")
 
 Added on 2026-12-06 by "Observations triaged during v0.5.0". Plumbing in
@@ -4491,6 +4491,35 @@ failed, restored (below).
   "as `MapFilterStore.showFeature` did", in the past tense, which stays
   true. S05-13's "Fix position is always offered" test keeps its name:
   its place has a shape (the triage's reading 1).
+
+**QA (round 10, 2026-12-06, on `de432e1`)**
+
+Done. AC1 to AC4 pass, with no defect (`docs/qa/sprint-05-report.md`,
+"Round 10: S05-25").
+
+- `showFeature` is gone and nothing calls it. Its seven tests, rewritten
+  against `showHiddenFeature`, keep their arrangements and assertions.
+  The four on the 2026 map with no work now expect S05-3 AC8's rule.
+  Nothing the deleted file pinned is lost.
+- `fix` checks `offerFix` (`isDrawn`) through `PlaceChange.offered`,
+  for a feature and the boundary. `setDate` with no view refuses a
+  replaced row inside `change()`, a row that became replaced after its
+  box opened included. `addToYear` compares `yearAddOn` first. Each
+  refusal keeps the order gone, then changed, then invalid. QA checked
+  this around every new refusal.
+- `offerYearAdd` returns exactly what it did (checked against its old
+  code over generated histories). No screen behaves differently.
+- **The developer's reading on AC4: agreed** (observation 51 suggests
+  the AC's wording).
+- The three deleted "(as built)" tests each have a test of the
+  opposite with the same arrangement. `pumpRefScope` is sound and
+  nothing hung.
+- QA added 6 tests: 4 in `place_writes_qa_test.dart` and 2 in
+  `placement_changes_qa_test.dart`.
+- **For the analyst:** observation 50 (`MapFilter.showing` has no
+  caller in `lib/`; its tests are in four files) and 51. **For the
+  architect:** observation 52 (design 6.3's "Always" for "Fix
+  position").
 
 ### S05-5 "No longer there", and "On the property since"
 

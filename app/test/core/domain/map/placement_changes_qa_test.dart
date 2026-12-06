@@ -5,6 +5,11 @@
 // table; the plain case; a past year's "Add" (Q203); the developer's
 // readings 1 to 3; and rows with one date (observation 27; its "(as
 // built)" test went on 2026-12-06: S05-9's batch fixed it, T3).
+//
+// QA round 10 (2026-12-06, S05-25): "Fix position" only for a place with a
+// shape this version can read (AC2), over generated histories, and the
+// design table's reading above follows it; `offerYearAdd` checked against
+// its own code from before S05-25, and `yearAddOn` on past years (AC4).
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -105,7 +110,10 @@ AnswerOffer? _expectedOffer(PlaceAnswer answer, PlaceQuestion q) {
       past != null && (shown.lastDay == null || shown.lastDay!.year > past);
   switch (answer) {
     case PlaceAnswer.fix:
-      return const Offered();
+      // Changed on 2026-12-06 by S05-25 AC2 (QA round 10): only a place
+      // with a shape this version can read has a fix. Every place a view
+      // shows here has one, so the cases checked are the same.
+      return shown.isDrawn ? const Offered() : const NotOffered();
     case PlaceAnswer.moved:
       final plain = todays && (shown.firstDay == today || q.addedOn == today);
       if (!todays || shown.hasNext || plain) return const NotOffered();
@@ -554,6 +562,123 @@ void main() {
       expect(after.inYear(2023)!.shape, spot(9));
       expect(after.inYear(2024)!.id, 'first');
       expect([for (final r in after.replaced) r.id], ['older']);
+    });
+  });
+
+  group('QA S05-25 (round 10): "Fix position" and "Add to the year\'s '
+      'map?"', () {
+    /// Generated rows from 2009: places with a shape, "not there" rows and
+    /// shapes this version can't read, some on one date.
+    List<Placement> generated(Random random, DateTime today) {
+      final count = 1 + random.nextInt(6);
+      final rows = <Placement>[];
+      for (var i = 0; i < count; i++) {
+        final kind = random.nextInt(6);
+        final unreadable = kind == 0;
+        final notThere = i > 0 && kind == 1;
+        var from = i == 0 && random.nextBool()
+            ? null
+            : DateTime.utc(
+                2009 + random.nextInt(today.year - 2009 + 1),
+                1 + random.nextInt(12),
+                1 + random.nextInt(28),
+              );
+        if (from != null && from.isAfter(today)) from = today;
+        rows.add(
+          place(
+            'r$i',
+            from,
+            unreadable || notThere ? null : outline(i + 1),
+            order: random.nextInt(20),
+            unreadable: unreadable ? 'not a shape' : null,
+          ),
+        );
+      }
+      return rows..shuffle(random);
+    }
+
+    test('QA S05-25 AC2 (round 10): over 300 generated histories with "not '
+        'there" rows and shapes this version can\'t read, every place is '
+        'offered "Fix position" in every view exactly when it has a shape '
+        'it can read, with no date; a place it isn\'t offered for has no '
+        'line', () {
+      final random = Random(20261206);
+      var drawn = 0;
+      var notDrawn = 0;
+      for (var n = 0; n < 300; n++) {
+        final today = [_today, day(2027), day(2026, 12, 31)][random.nextInt(3)];
+        final h = PlaceHistory(generated(random, today));
+        final views = <MapShown>[
+          MapShown.today,
+          MapShown.year(today.year),
+          MapShown.year(2009 + random.nextInt(today.year - 2009)),
+          MapShown.on(day(2009 + random.nextInt(today.year - 2009), 6, 1)),
+        ];
+        for (final shown in h.places) {
+          for (final view in views) {
+            final q = PlaceQuestion(shown: shown, view: view, today: today);
+            final offer = offerFix(q);
+            expect(offerFor(PlaceAnswer.fix, q), offer);
+            if (shown.isDrawn) {
+              expect(offer, const Offered(), reason: '$view $h');
+              expect((offer as Offered).limits, isNull);
+              drawn++;
+            } else {
+              expect(offer, const NotOffered(), reason: '$view $h');
+              expect((offer as NotOffered).why, isNull);
+              notDrawn++;
+            }
+          }
+        }
+      }
+      expect(drawn, greaterThan(500));
+      expect(notDrawn, greaterThan(200));
+    });
+
+    test('QA S05-25 AC4 (round 10): over 300 generated boundary histories, '
+        'on every view and on days either side of New Year, offerYearAdd '
+        'gives what S05-13\'s gave before S05-25, and yearAddOn gives the '
+        'same on every past year', () {
+      /// `offerYearAdd` as it was at 87e4a00, before S05-25.
+      YearAdd? before(PlaceHistory history, MapShown view, DateTime today) {
+        if (view is! YearMap || view.year >= calendarDate(today).year) {
+          return null;
+        }
+        if (history.inYear(view.year) != null) return null;
+        final january = DateTime.utc(view.year);
+        final heldOnJanuary1 = history.places.any(
+          (place) => !place.startsAfter(january),
+        );
+        return YearAdd(heldOnJanuary1 ? january : null);
+      }
+
+      final random = Random(5252026);
+      var offered = 0;
+      for (var n = 0; n < 300; n++) {
+        final today = [
+          _today,
+          day(2026, 12, 31),
+          day(2027),
+          DateTime(2027, 1, 1, 0, 30),
+          DateTime(2026, 12, 31, 23, 30),
+        ][random.nextInt(5)];
+        final h = PlaceHistory(
+          n % 10 == 0 ? const [] : generated(random, calendarDate(today)),
+        );
+        for (final view in <MapShown>[
+          MapShown.today,
+          MapShown.on(day(2020, 3, 3)),
+          for (var year = 2007; year <= 2028; year++) MapShown.year(year),
+        ]) {
+          final expected = before(h, view, today);
+          expect(offerYearAdd(h, view, today), expected, reason: '$view $h');
+          if (view is YearMap && view.year < calendarDate(today).year) {
+            expect(yearAddOn(h, view.year), expected, reason: '$view $h');
+          }
+          if (expected != null) offered++;
+        }
+      }
+      expect(offered, greaterThan(300));
     });
   });
 }
