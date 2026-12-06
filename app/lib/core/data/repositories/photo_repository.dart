@@ -50,6 +50,7 @@ PhotoItem photoItemOf(Photo photo, FileState? state) => PhotoItem(
   caption: photo.caption,
   includeInReport: photo.includeInReport,
   takenAt: photo.takenAt,
+  addedAt: photo.createdAt,
   position: photoPositionOf(
     photo.latitude,
     photo.longitude,

@@ -91,6 +91,11 @@ final entryLinkedFeaturesProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
+/// [feature] with whether it is deleted, for the advice on an entry that
+/// names it (S05-7 AC3, AC6).
+NamedFeature namedFeatureOf(StoredMapFeature feature) =>
+    (info: feature.info, deleted: feature.deletedAt != null);
+
 /// [feature] as an entry names it: "Feeder 4", or "Feeder 4 (deleted)".
 LinkedFeature linkedFeatureOf(StoredMapFeature feature) => LinkedFeature(
   id: feature.id,

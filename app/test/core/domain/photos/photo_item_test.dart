@@ -157,13 +157,14 @@ void main() {
   });
 
   group('S03-16 AC11: an entry photo\'s place', () {
-    final feeder = (
-      name: 'Feeder 4',
-      geometry: PointGeometry(GeoPoint(30.75102, -98.67541)),
+    // One place from the beginning each (S05-7 AC4 reads it on a date).
+    final feeder = PhotoFeature.always(
+      'Feeder 4',
+      PointGeometry(GeoPoint(30.75102, -98.67541)),
     );
-    final plot = (
-      name: 'Food plot 2',
-      geometry: AreaGeometry([
+    final plot = PhotoFeature.always(
+      'Food plot 2',
+      AreaGeometry([
         AreaPart([
           GeoPoint(30.00, -98.00),
           GeoPoint(30.00, -97.99),
@@ -196,7 +197,7 @@ void main() {
       final logged = GeoPoint(30.5, -98.5);
       for (final linked in [
         [feeder, plot],
-        <PhotoLocationFeature>[],
+        <PhotoFeature>[],
       ]) {
         final onSite = entryPhotoPlace(
           linked: linked,

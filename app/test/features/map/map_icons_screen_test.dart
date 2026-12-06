@@ -429,6 +429,7 @@ void main() {
             builder: (_) => MapLocationPickerScreen(
               propertyId: here.property.id,
               activity: Activity.supplementalFood,
+              date: DateTime.utc(2026, 3, 14),
               chosen: const {},
             ),
           ),

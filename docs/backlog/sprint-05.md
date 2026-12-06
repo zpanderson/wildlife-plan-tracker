@@ -3729,7 +3729,7 @@ everywhere.
 
 ### S05-7 Entries and photos use the place on their date
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-5, MAP-17 (proposed, Q205), PHO-2, D19, D37, O18; design 6.1 ("What an entry's link opens"), 6.3, 6.4; H5, H9
 
 As a landowner reading an old entry, I want its "Location on map" and its
@@ -3782,6 +3782,182 @@ true after a move.
 - D04-19's fix is in v0.4.0. If S05-19 is built (step 0), the entry
   form's save and leave are its session's, and this story's changes to
   `entry_form_screen.dart` (the picker's groups, the advice) build on it.
+
+**Handoff (developer, 2026-12-06)**
+
+Built on `4db0049`, beside S05-4 and D05-4 (another developer): nothing
+in `map_screen.dart`, the feature or boundary sheets, `map_links.dart`,
+`map_views.dart` or `place_writes.dart` changed. S05-7 needed no change
+there. Every criterion has a test; S05-7 has no `[manual]` criterion. No
+package, no generated code, no stored value.
+
+- **What changed** (`app/lib/`):
+  - `core/domain/map/feature_details.dart` (pure Dart):
+    `linkedFeatureHistory(feature, deleted:)` (AC6: a deleted feature is
+    S05-3's `defaultPlacementFor` alone, whatever rows it has; a live one
+    is `featureHistory`, which already reads no rows as the default);
+    `linkedFeatureThereOn`; `NamedFeature` and `entryFeaturesAdvice(named,
+    date:)` (AC3: S05-13's `entryNotThereAdvice` per feature, by name
+    ignoring case); `pickerGroups` takes `date` and gains `notThere`
+    (AC2).
+  - `core/domain/photos/photo_location.dart` (pure Dart): `PhotoFeature`
+    (a name and a `PlaceHistory`; `on(date)` gives its shape that day;
+    `PhotoFeature.always` for a feature with one place); `photoDate`
+    (AC4: taken, else the entry's start date, else the day added);
+    `PhotoPlace` gains `entryDate`; `photoLocationIn` takes `takenOn` and
+    `addedOn`; `entryPhotoPlace` takes `PhotoFeature`s and `entryDate`;
+    `entryPhotoFeature` is generic. `photoLocation` (the resolved rule)
+    is unchanged.
+  - `core/domain/photos/photo_item.dart`: `addedAt` (a saved photo's
+    `created_at`; null on a form); `core/data/repositories/photo_repository.dart`
+    (`photoItemOf`) fills it. Neither file is in the story's list; the
+    day a photo was added had no reader before.
+  - `core/data/photo_providers.dart`: `photoFeatureOf` gives a
+    `PhotoFeature` from `linkedFeatureHistory`; `entryPhotoPlaceProvider`
+    passes the entry's start date; `featurePhotoPlaceProvider` reads the
+    feature on each photo's date.
+  - `features/photos/photo_viewer_screen.dart`: the location line passes
+    `item.takenAt?.toLocal()` and `item.addedAt?.toLocal()` (local dates,
+    as its "Taken" line shows them; D2).
+  - `features/log/entry_screen.dart`: `_LocationOnMap` takes the entry's
+    start date; both calls to `AppRoutes.mapFeature` carry it (`on:`,
+    AC1), the one line and "Places on the map"; under the line, the
+    advice for each feature not there that day (`entry-location-advice`,
+    AC3).
+  - `features/log/entry_form_screen.dart` (on S05-19's session; Save and
+    leaving untouched): the picker gets `_start`; under "Location on
+    map", the advice for the chosen features on `_start`
+    (`location-on-map-advice`), outside the field's tap target; the
+    form's photos get `entryDate: _start`.
+  - `features/log/map_location_picker.dart`: `date`; the group "Not
+    there on that date" (`picker-group-not-there`,
+    `LocationOnMapTexts.notThere`).
+  - `features/log/entry_providers.dart`: `namedFeatureOf`.
+- **Tests** (T1: each in its unit's file; T2: only `test/support/`
+  imported, `year_map_helpers.dart` newly in `map_location_test.dart`):
+  - `app/test/core/domain/map/feature_details_test.dart`, group `S05-7`
+    (7 unit: AC2's groups and regrouping on the day of a move, a removal
+    and a putting-in; AC3's advice; AC6 for a deleted feature with rows
+    that say "not there", a live one with no rows, one with nothing
+    stored, and one with a shape this version can't read). S03-10 AC8's
+    test passes a date and checks `notThere` is empty.
+  - `app/test/core/domain/photos/photo_location_test.dart`, group
+    `S05-7 AC4` (7 unit).
+  - `app/test/core/data/entry_service_test.dart`, group `S05-7 AC5` (4
+    unit: `entry_features`' columns; the same link row whether the
+    feature was there or not; an entry's date moved across a move and a
+    removal leaves its link rows equal; reading the advice, the groups,
+    the photo fallback and `featureLinkOpens` leaves every row of every
+    table as it was).
+  - `app/test/features/log/map_location_test.dart`, groups `S05-7 AC1`
+    (4, one for observation 40: with 2023 saved, an entry naming a
+    feature the 2023 map hasn't opens a visit, with no "Show"), `AC2`
+    (2), `AC3` (5), `AC6` (2) (widget, on S05-3's `YearRanch`).
+  - `app/test/features/log/entry_photos_test.dart`, group `S05-7 AC4`
+    (6 widget: the entry's viewer, the form's viewer as its date
+    changes, a date the feature wasn't there, and AC6 for a deleted
+    feature and one with no rows).
+  - `app/test/features/map/feature_photos_test.dart`, group `S05-7 AC4`
+    (1 widget: taken, else the day added).
+  - Changed to the new signatures, assertions kept: `photo_item_test.dart`
+    (S03-16 AC11's features are `PhotoFeature.always`) and
+    `map_icons_screen_test.dart` (the picker's `date`).
+  - `app/test/features/map/year_map_test.dart`, S05-3 AC8's two tests of
+    "Show" rows 5 and 6 (not there that year, on today's map or not):
+    they reached a sheet over the saved year by the entry's undated
+    link. Dated, that link now opens a visit to the entry's day (design
+    6.1, case (b)) with no "Show", as AC1 wants, so both failed. Each now
+    reaches the same sheet by the route without a date, with a dated
+    note; the arrangement and every assertion are unchanged. Design 6.3
+    leaves these rows to a past year's "Add" (S05-11), which may take
+    them over (reading 9).
+- **Probes** (each made at least one test fail, then restored): the
+  link without its date (line and "Places on the map" separately); the
+  picker with every feature "there"; a deleted feature read by its rows;
+  no default for a live feature with no rows; no advice on the Entry
+  screen; none on the form; the picker given the saved date instead of
+  the form's; photos read with no date; the entry's date before the
+  time taken; the form's photos and the saved entry's photos without
+  the entry's date; the viewer without `addedOn`; an update that
+  rewrites unchanged links; the link without its date for observation
+  40's test.
+- **How to verify:** `flutter test test/features/log/map_location_test.dart
+  test/features/log/entry_photos_test.dart
+  test/features/map/feature_photos_test.dart
+  test/core/data/entry_service_test.dart
+  test/core/domain/map/feature_details_test.dart
+  test/core/domain/photos/photo_location_test.dart`. On a phone: move a
+  feeder (or set "On the property since"), open an older entry naming it
+  and tap "Location on map".
+- **Readings and assumptions (for QA and the analyst):**
+  1. **The picker's order:** the entry's activity, "Other features"
+     (both there on the date), "Not there on that date", then "Deleted"
+     last as in S03-10 AC8. A deleted feature counts as there (AC6) but
+     stays under "Deleted". "Not there on that date" is one group by
+     name, not split by activity.
+  2. **"A feature the entry already names always shows":** every live
+     feature is listed in some group, and a named deleted one under
+     "Deleted", as before; a named feature that moves group as the date
+     changes stays checked (tested).
+  3. **A photo whose feature wasn't there on the photo's date** gets no
+     place from it: the position logged on site, else "No location".
+     That is AC4 read literally ("its feature's shape on the photo's
+     date"). Where it last stood would also be possible, but would state
+     a place the feature didn't have that day; the entry shows the
+     advice. For the analyst if a fallback is wanted.
+  4. **A photo with no date at all** reads the feature's place on
+     today's map. No screen reaches it: an entry's photos always have
+     the entry's start date, and a feature's photos are saved at once,
+     so they have a `created_at`.
+  5. **A feature with nothing stored** (no rows and no readable or
+     unreadable shape; only a test or a broken row makes one) says
+     nothing about the date, so it is listed as there with no advice
+     (`linkedFeatureThereOn`). Its photos have no place from it, as
+     before.
+  6. **The advice** is the info note (`Advice.note`, `AdviceView`), one
+     line per feature, never a block (O18). On the form it is under the
+     field and follows the start date as it changes, for new and edited
+     entries; "Logged on site" is untouched (S05-8).
+  7. **Observation 40.** Every `AppRoutes.mapFeature` call in `lib/`
+     (the two in `entry_screen.dart`) now carries the entry's start
+     date, so an undated route is no longer made by the app. A dateless
+     opening is still reachable when the entry's start date is after
+     this phone's today (`readMapLinkDate` drops a future date): an
+     entry restored or synced from a phone in a later time zone, or a
+     phone whose clock moved back; and by a hand-made route. Those open
+     the saved view as S05-12's reading 5 says. Not changed here: the
+     rule is S05-12's (`featureLinkOpens`, `map_screen.dart`), and
+     observation 40's proposal (case (c) without the line) is for the
+     analyst.
+  8. **"Entry updated" in one test:** after "Edit" and Save from an
+     Entry screen pushed over the Map tab (`YearRanch`), `find.text`
+     doesn't find the snackbar, though the tree has it; S03-10's test of
+     the same path from Home finds it. The test checks the saved row
+     instead. Not investigated further (no criterion of this story).
+  9. **S05-3 AC8's rows 5 and 6 on a screen.** With entry links dated,
+     no entry reaches a sheet over a view without its feature (design
+     6.1). Until S05-11's "Add", those two rows of "Show" are reached
+     only by an undated route (observation 40's path), which is how
+     their widget tests now reach them. If the analyst closes
+     observation 40 by opening an undated route as case (c), those two
+     tests need S05-11's "Add" instead.
+
+*Runs* (2026-12-06; the committed shards, two at a time, T4; logs
+`dev-s05-7-*` in the session's scratchpad)
+
+- `flutter analyze`: no issues. `dart format`: no change (1,080 files).
+  `build_runner`: no generated code touched.
+- Shard 1 of 3 (231 files): 3,033 passed, 7 skipped, 20m03s.
+- Shard 2 of 3 (231 files): 2,860 passed, none skipped, 13m29s. Its
+  first run failed S05-3 AC8's two tests above; after the change, run
+  again with shard 3.
+- Shard 3 of 3 (230 files): 3,123 passed, 5 skipped, 13m23s.
+- In all: 9,016 passed, 12 skipped (the test host's, as before), none
+  failed; 38 of them are this story's new tests. Shard 1 ran on the
+  final code before a comment-only edit to `feature_details.dart`'s doc
+  comment. The format test, S05-18's late-answer scan, S05-21's refusal
+  scan, S05-23's import scan, the layers test and S04-43's guard and
+  scan are among them.
 
 ### S05-25 The writes refuse what no screen offers, and the filter store's old "Show" goes
 

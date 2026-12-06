@@ -18,6 +18,7 @@ import '../../core/domain/attachments.dart';
 import '../../core/domain/photos/photo_messages.dart';
 import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
+import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/entry_texts.dart';
 import '../../core/widgets/failed_write.dart';
@@ -180,6 +181,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
         loggedSite: watchLoggedSite(ref, entry),
         location: _LocationOnMap(
           propertyId: entry.propertyId,
+          date: entry.startDate,
           features:
               ref.watch(entryLinkedFeaturesProvider(entry.id)).value ??
               const [],
@@ -442,12 +444,22 @@ class _Field extends StatelessWidget {
 
 /// The Entry screen's "Location on map" (S03-10 AC9): "Location on map:
 /// Feeder 4", which opens the Map tab centered on the feature with its sheet
-/// open; "… Feeder 4 (deleted)", which opens nothing; or, with several,
-/// "… Feeder 1, Feeder 2 and 4 more", which opens "Places on the map".
+/// open, on the entry's start date (S05-7 AC1); "… Feeder 4 (deleted)",
+/// which opens nothing; or, with several, "… Feeder 1, Feeder 2 and 4
+/// more", which opens "Places on the map". Under it, advice for each
+/// feature that wasn't on the map on that date (S05-7 AC3).
 class _LocationOnMap extends StatelessWidget {
-  const _LocationOnMap({required this.propertyId, required this.features});
+  const _LocationOnMap({
+    required this.propertyId,
+    required this.date,
+    required this.features,
+  });
 
   final String propertyId;
+
+  /// The entry's start date: the links carry it (design 6.3, "An entry's
+  /// place").
+  final DateTime date;
   final List<StoredMapFeature> features;
 
   @override
@@ -457,9 +469,31 @@ class _LocationOnMap extends StatelessWidget {
     if (text == null) return const SizedBox.shrink();
     final VoidCallback? onTap = switch (linked) {
       [LinkedFeature(deleted: true)] => null,
-      [final one] => () => _openOnMap(context, propertyId, one.id),
-      _ => () => _showPlaces(context, propertyId, linked),
+      [final one] => () => _openOnMap(context, propertyId, one.id, date),
+      _ => () => _showPlaces(context, propertyId, linked, date),
     };
+    final advice = entryFeaturesAdvice([
+      for (final f in features) namedFeatureOf(f),
+    ], date: date);
+    final line = _line(context, text, onTap);
+    if (advice.isEmpty) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        Padding(
+          key: const ValueKey('entry-location-advice'),
+          padding: const EdgeInsets.only(left: 36, bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final a in advice) AdviceView(a)],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _line(BuildContext context, String text, VoidCallback? onTap) {
     final theme = Theme.of(context);
     return InkWell(
       key: const ValueKey('entry-location-on-map'),
@@ -491,16 +525,25 @@ class _LocationOnMap extends StatelessWidget {
 }
 
 /// Opens the Map tab centered on feature [featureId], with its sheet open
-/// (S03-10 AC9).
-void _openOnMap(BuildContext context, String propertyId, String featureId) =>
-    GoRouter.of(context).go(AppRoutes.mapFeature(propertyId, featureId));
+/// (S03-10 AC9), where it stood on the entry's start [date] (S05-7 AC1;
+/// what opens is S05-12's `featureLinkOpens`).
+void _openOnMap(
+  BuildContext context,
+  String propertyId,
+  String featureId,
+  DateTime date,
+) =>
+    GoRouter.of(context)
+        .go(AppRoutes.mapFeature(propertyId, featureId, on: date));
 
 /// "Places on the map" (S03-10 AC9): each feature by name; a deleted one
-/// with "(deleted)", not tappable.
+/// with "(deleted)", not tappable. The one chosen opens on [date] (S05-7
+/// AC1).
 Future<void> _showPlaces(
   BuildContext context,
   String propertyId,
   List<LinkedFeature> features,
+  DateTime date,
 ) async {
   final router = GoRouter.of(context);
   final featureId = await showModalBottomSheet<String>(
@@ -510,7 +553,7 @@ Future<void> _showPlaces(
     builder: (context) => _PlacesSheet(features: sortLinkedFeatures(features)),
   );
   if (featureId != null) {
-    router.go(AppRoutes.mapFeature(propertyId, featureId));
+    router.go(AppRoutes.mapFeature(propertyId, featureId, on: date));
   }
 }
 
