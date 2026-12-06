@@ -2,8 +2,9 @@
 // word against `sprint-05.md`'s "Texts and labels" (design 6.3 and 6.11):
 // written dates that aren't real, the limits' message with today's date,
 // "Taken down on" on the day it was put in, singular advice (reading 5),
-// "after" (reading 4), and an entry on the removal date. (Its "(as built,
-// observation 27)" test went on 2026-12-06: S05-9's batch fixed it, T3.)
+// "after" (reading 4), an entry on the removal date, and (round 5) local
+// dates in any time zone (D05-2). (Its "(as built, observation 27)" test
+// went on 2026-12-06: S05-9's batch fixed it, T3.)
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -127,6 +128,41 @@ void main() {
       expect(
         placementShapeProblem(spot(1), GeometryKind.line),
         "The shape doesn't match the feature",
+      );
+    });
+  });
+
+  group('QA S05-13 (round 5): dates read by their own fields (D2)', () {
+    // D05-2: whenThereProblems reads "Taken down on" by its own fields
+    // (calendarDate) and compares it with "since" as an instant, so a
+    // local "since" in a zone ahead of UTC (its midnight before UTC's)
+    // lets "Taken down on" equal it. In UTC and in US Central time (CI's
+    // two zones) this passes; with TZ=Australia/Sydney it fails until
+    // D05-2 is fixed.
+    test('QA S05-13 AC6 (round 5, D05-2): local dates, as a form gives '
+        'them: "Taken down on" the day "since" says is refused and the day '
+        'after passes, in any time zone', () {
+      final since = DateTime(2024, 3, 1);
+      final zone = 'offset ${since.timeZoneOffset}';
+      expect(
+        whenThereProblems(
+          since: since,
+          stillThere: false,
+          takenDown: DateTime(2024, 3, 1),
+          today: _today,
+        ).takenDown,
+        'Choose a date after the day it was put in',
+        reason: zone,
+      );
+      expect(
+        whenThereProblems(
+          since: since,
+          stillThere: false,
+          takenDown: DateTime(2024, 3, 2),
+          today: _today,
+        ).takenDown,
+        isNull,
+        reason: zone,
       );
     });
   });

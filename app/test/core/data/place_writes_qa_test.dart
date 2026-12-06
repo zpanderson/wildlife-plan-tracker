@@ -1,0 +1,1598 @@
+// QA S05-9 (round 5): changing a place, the writes
+// (`core/data/place_writes.dart`; `MapFeatureRepository.places`,
+// `PropertyRepository.boundaryPlaces`).
+//
+// - AC1: every change rolls back whole when it fails after its writes (a
+//   failing derive) or between them;
+// - AC2 to AC4: the order of the refusals (gone, then changed, then
+//   invalid) and that a refusal writes nothing, the row a feature with no
+//   placement gets first included;
+// - AC2 (D40): random boxes opened on stored rows, the rows then changed
+//   underneath in each way, then each write: refused as `changed` exactly
+//   when the dates shown no longer hold, and otherwise the days it changes
+//   are among the ones the box named;
+// - AC5 and AC6: an independent check on stored rows that reads neither
+//   `changedDates` nor `PlaceHistory` (the days a change alters by design
+//   6.3's table, the derived column, the stamps and `changes`), over other
+//   seeds, with "Change date" and "Remove this change" (observation 27's
+//   retest) as well as the answers;
+// - D11: what `storeFromAnotherPhone` skips and what it doesn't;
+// - observations 31 to 34 and D05-3 (as built).
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:drift/drift.dart' show OrderingTerm, Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/place_writes.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
+
+import '../../support/placement_helpers.dart';
+import '../../support/write_refusal_matchers.dart';
+import 'data_test_helpers.dart';
+
+/// The clock's time: Dec 5, 2026, 3 pm UTC (9 am in US Central time).
+final _now = DateTime.utc(2026, 12, 5, 15);
+final _today = day(2026, 12, 5);
+const _y2023 = MapShown.year(2023);
+
+/// The first day the independent check reads.
+final _base = day(2010);
+
+/// A row to seed: [id] from [from] (null: the beginning) with [shape]
+/// (null: "not there"), created [order] minutes into 2020.
+typedef _Row = ({String id, DateTime? from, Geometry? shape, int order});
+
+_Row _row(String id, DateTime? from, Geometry? shape, {int order = 0}) =>
+    (id: id, from: from, shape: shape, order: order);
+
+/// A stored row as the table holds it, deleted ones included: read with
+/// drift's table classes, not through `PlaceHistory`.
+typedef _Raw = ({
+  String id,
+  String? from,
+  String? shape,
+  DateTime createdAt,
+  DateTime updatedAt,
+  String updatedBy,
+  DateTime? deletedAt,
+});
+
+/// The stored order (`livePlacementsOrder`): the date as text, null first,
+/// then the created time, then the id.
+int _order(_Raw a, _Raw b) {
+  if (a.from != b.from) {
+    if (a.from == null) return -1;
+    if (b.from == null) return 1;
+    return a.from!.compareTo(b.from!);
+  }
+  final created = a.createdAt.compareTo(b.createdAt);
+  return created != 0 ? created : a.id.compareTo(b.id);
+}
+
+/// The live rows that say something, in the stored order.
+List<_Raw> _live(List<_Raw> rows) => [
+  for (final r in rows)
+    if (r.deletedAt == null && (r.from != null || r.shape != null)) r,
+]..sort(_order);
+
+/// The days from [_base] to [today], as work dates.
+List<String> _days(DateTime today) => [
+  for (var i = 0; i <= today.difference(_base).inDays; i++)
+    workDateText(addDays(_base, i)),
+];
+
+/// The shape (stored text) on each of [days] by the rows alone: the last
+/// live row in the stored order whose date is on or before the day; null
+/// before any, or when that row is "not there". Not `PlaceHistory`.
+List<String?> _states(List<_Raw> rows, List<String> days) {
+  final live = _live(rows);
+  final out = <String?>[];
+  var k = -1;
+  for (final d in days) {
+    while (k + 1 < live.length &&
+        (live[k + 1].from == null || live[k + 1].from!.compareTo(d) <= 0)) {
+      k++;
+    }
+    out.add(k < 0 ? null : live[k].shape);
+  }
+  return out;
+}
+
+/// The rows that count by the rows alone: of each date's live rows, the
+/// last in the stored order.
+List<_Raw> _counting(List<_Raw> rows) {
+  final live = _live(rows);
+  return [
+    for (var i = 0; i < live.length; i++)
+      if (i + 1 == live.length || live[i + 1].from != live[i].from) live[i],
+  ];
+}
+
+/// Thrown to undo a change made inside a test's own transaction.
+class _Undo implements Exception {
+  const _Undo();
+}
+
+/// [inner]'s writes, failing after the [failOnWrite]th row written, or
+/// after the derive (every row and the derived copy written) with
+/// [failDerive]: AC1's one transaction, forced to fail mid-way.
+final class _Failing extends PlaceWrites {
+  _Failing(this.inner, {this.failOnWrite, this.failDerive = false})
+    : super(inner.repository);
+
+  final PlaceWrites inner;
+  final int? failOnWrite;
+  final bool failDerive;
+  var written = 0;
+
+  void _wrote() {
+    if (++written == failOnWrite) throw StateError('write $written fails');
+  }
+
+  @override
+  Future<PlaceParent?> parent(String parentId) => inner.parent(parentId);
+
+  @override
+  Future<List<Placement>> liveRows(String parentId) => inner.liveRows(parentId);
+
+  @override
+  Future<void> beforeChange(String parentId, ShownDates shown, Stamp s) =>
+      inner.beforeChange(parentId, shown, s);
+
+  @override
+  Future<void> insertRow(
+    String parentId,
+    String id,
+    String? from,
+    String? shape,
+    Stamp s,
+  ) async {
+    await inner.insertRow(parentId, id, from, shape, s);
+    _wrote();
+  }
+
+  @override
+  Future<void> updateRow(
+    String id,
+    Stamp s, {
+    Value<String?> from = const Value.absent(),
+    Value<String?> shape = const Value.absent(),
+  }) async {
+    await inner.updateRow(id, s, from: from, shape: shape);
+    _wrote();
+  }
+
+  @override
+  Future<void> deleteRow(String id, Stamp s) async {
+    await inner.deleteRow(id, s);
+    _wrote();
+  }
+
+  @override
+  Future<void> derive(String parentId) async {
+    await inner.derive(parentId);
+    if (failDerive) throw StateError('derive fails after every write');
+  }
+}
+
+void main() {
+  late TestData data;
+  late MapFeatureRepository features;
+  late PlaceWrites places;
+  late BoundaryPlaceWrites boundary;
+  late String propertyId;
+
+  setUp(() async {
+    data = TestData();
+    data.stamps.now = DateTime.utc(2009, 1, 1, 12);
+    features = MapFeatureRepository(
+      data.db,
+      clock: data.stamps.clock,
+      currentUserId: data.stamps.currentUserId,
+    );
+    places = features.places;
+    boundary = data.properties.boundaryPlaces;
+    propertyId = (await data.property()).id;
+  });
+  tearDown(() => data.close());
+
+  MapFeatureType typeOf(GeometryKind kind) => switch (kind) {
+    GeometryKind.point => MapFeatureType.feeder,
+    GeometryKind.line => MapFeatureType.otherLine,
+    GeometryKind.area => MapFeatureType.otherArea,
+  };
+
+  /// A feature added on Jan 1, 2009 whose live placements are [rows] (the
+  /// add's own first placement deleted), [prefix] before each id; the
+  /// clock is then [now].
+  Future<String> seedFeature(
+    List<_Row> rows, {
+    String prefix = '',
+    DateTime? now,
+  }) async {
+    data.stamps.now = DateTime.utc(2009, 1, 1, 12);
+    final shape = rows.map((r) => r.shape).nonNulls.first;
+    final added = await features.add(
+      propertyId,
+      MapFeatureFields(
+        type: typeOf(shape.kind),
+        name: 'Feeder 4',
+        geometry: toGeoJson(shape),
+      ),
+    );
+    await data.writer.softDelete(
+      data.db.mapFeaturePlacements,
+      firstPlacementId(added.id),
+      data.stamps.stamp,
+    );
+    for (final row in rows) {
+      data.stamps.now = written(row.order);
+      await data.writer.insert(
+        data.db.mapFeaturePlacements,
+        MapFeaturePlacementsCompanion(
+          id: Value('$prefix${row.id}'),
+          propertyId: Value(propertyId),
+          mapFeatureId: Value(added.id),
+          effectiveFrom: Value(
+            row.from == null ? null : workDateText(row.from!),
+          ),
+          geometry: Value(row.shape == null ? null : toGeoJson(row.shape!)),
+        ),
+        data.stamps.stamp,
+      );
+    }
+    await features.deriveGeometry(added.id);
+    data.stamps.now = now ?? _now;
+    return added.id;
+  }
+
+  /// Property [id]'s boundary rows are [rows], [prefix] before each id.
+  Future<void> seedBoundary(
+    String id,
+    List<_Row> rows, {
+    String prefix = '',
+    DateTime? now,
+  }) async {
+    for (final row in rows) {
+      data.stamps.now = written(row.order);
+      await data.writer.insert(
+        data.db.propertyBoundaries,
+        PropertyBoundariesCompanion(
+          id: Value('$prefix${row.id}'),
+          propertyId: Value(id),
+          effectiveFrom: Value(
+            row.from == null ? null : workDateText(row.from!),
+          ),
+          boundary: Value(row.shape == null ? null : toGeoJson(row.shape!)),
+        ),
+        data.stamps.stamp,
+      );
+    }
+    await data.properties.deriveBoundary(id);
+    data.stamps.now = now ?? _now;
+  }
+
+  Future<PlaceHistory> featureHistory(String id) async =>
+      PlaceHistory((await features.getFeature(id))!.placements);
+
+  Future<PlaceHistory> boundaryHistory(String id) async =>
+      PlaceHistory(await data.properties.getBoundaryRows(id));
+
+  /// Feature [id]'s rows as stored, deleted ones included.
+  Future<List<_Raw>> rawFeature(String id) async => [
+    for (final r in await (data.db.select(
+      data.db.mapFeaturePlacements,
+    )..where((p) => p.mapFeatureId.equals(id))).get())
+      (
+        id: r.id,
+        from: r.effectiveFrom,
+        shape: r.geometry,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+        updatedBy: r.updatedBy,
+        deletedAt: r.deletedAt,
+      ),
+  ];
+
+  /// Property [id]'s boundary rows as stored, deleted ones included.
+  Future<List<_Raw>> rawBoundary(String id) async => [
+    for (final r in await (data.db.select(
+      data.db.propertyBoundaries,
+    )..where((p) => p.propertyId.equals(id))).get())
+      (
+        id: r.id,
+        from: r.effectiveFrom,
+        shape: r.boundary,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+        updatedBy: r.updatedBy,
+        deletedAt: r.deletedAt,
+      ),
+  ];
+
+  Future<String?> featureCopy(String id) async => (await (data.db.select(
+    data.db.mapFeatures,
+  )..where((f) => f.id.equals(id))).getSingle()).geometry;
+
+  Future<String?> boundaryCopy(String id) async => (await (data.db.select(
+    data.db.properties,
+  )..where((p) => p.id.equals(id))).getSingle()).boundary;
+
+  /// The `changes` rows of [table], as (row, field, old, new).
+  Future<List<(String, String, String?, String?)>> changesOf(
+    String table,
+  ) async => [
+    for (final c in await (data.db.select(
+      data.db.changes,
+    )..where((c) => c.changedTable.equals(table))).get())
+      (c.changedRowId, c.field, c.oldValue, c.newValue),
+  ];
+
+  /// Every row of the tables a change could write, deleted ones included.
+  Future<List<Object>> snapshot() async => [
+    ...await (data.db.select(
+      data.db.mapFeaturePlacements,
+    )..orderBy([(p) => OrderingTerm.asc(p.id)])).get(),
+    ...await (data.db.select(
+      data.db.propertyBoundaries,
+    )..orderBy([(p) => OrderingTerm.asc(p.id)])).get(),
+    ...await (data.db.select(
+      data.db.mapFeatures,
+    )..orderBy([(p) => OrderingTerm.asc(p.id)])).get(),
+    // A property's own fields aren't written here (and its lists don't
+    // compare by value); its derived boundary, stamps and deletion are.
+    for (final p in await (data.db.select(
+      data.db.properties,
+    )..orderBy([(p) => OrderingTerm.asc(p.id)])).get())
+      (p.id, p.boundary, p.updatedAt, p.updatedBy, p.deletedAt),
+    ...await (data.db.select(
+      data.db.changes,
+    )..orderBy([(c) => OrderingTerm.asc(c.id)])).get(),
+  ];
+
+  /// Three places, the middle one with two rows it replaced on its date:
+  /// "first" (the beginning), "r1" and "r2" replaced by "mid" on Jun 14,
+  /// 2022, and "last" from Mar 3, 2024; with [down], "down" ("not there")
+  /// from 2025. [prefix] goes before each id.
+  Future<String> withReplaced({bool down = true, String prefix = ''}) =>
+      seedFeature(prefix: prefix, [
+        _row('first', null, spot(1), order: 1),
+        _row('r1', day(2022, 6, 14), spot(2), order: 2),
+        _row('r2', day(2022, 6, 14), spot(3), order: 3),
+        _row('mid', day(2022, 6, 14), spot(4), order: 4),
+        _row('last', day(2024, 3, 3), spot(5), order: 5),
+        if (down) _row('down', day(2025), null, order: 6),
+      ]);
+
+  group('QA S05-9 AC1 (round 5): a change that fails mid-way leaves '
+      'nothing', () {
+    test('QA S05-9 AC1: each function, failing after every row and the '
+        'derived copy are written, or after its first row, rolls back '
+        'whole: rows, stamps, the derived column and changes', () async {
+      final id = await withReplaced(down: false);
+      final h = await featureHistory(id);
+      final first = ShownDates.of(h.placeWithId('first')!);
+      final mid = ShownDates.of(h.placeWithId('mid')!);
+      final last = ShownDates.of(h.placeWithId('last')!);
+      final r1 = ShownDates.inHistory(h, 'r1')!;
+      final down = await withReplaced(prefix: 'x-');
+      final lastDown = ShownDates.of(
+        (await featureHistory(down)).placeWithId('x-last')!,
+      );
+      final calls = <(String, Future<Object?> Function(PlaceWrites w))>[
+        ('fix', (w) => w.fix(id, mid, spot(9))),
+        ('moved', (w) => w.moved(id, last, date: day(2026), shape: spot(9))),
+        (
+          'movedLater (a past year)',
+          (w) => w.movedLater(
+            id,
+            mid,
+            date: day(2024),
+            shape: spot(9),
+            view: _y2023,
+          ),
+        ),
+        (
+          'movedLater (Add an earlier place)',
+          (w) => w.movedLater(id, last, date: day(2024, 6), shape: spot(9)),
+        ),
+        (
+          'setDate (It wasn\'t there yet)',
+          (w) => w.setDate(
+            id,
+            first,
+            day(2022, 3),
+            view: const MapShown.year(2021),
+          ),
+        ),
+        (
+          'setDate (Change date, with two replaced rows)',
+          (w) => w.setDate(id, mid, day(2023)),
+        ),
+        ('setDate (a replaced row)', (w) => w.setDate(id, r1, day(2020))),
+        (
+          'notThereFrom',
+          (w) =>
+              w.notThereFrom(id, last, date: day(2025), view: MapShown.today),
+        ),
+        ('back', (w) => w.back(down, lastDown, date: day(2026))),
+        ('remove', (w) => w.remove(id, mid)),
+      ];
+      final before = await snapshot();
+      for (final (name, call) in calls) {
+        for (final failing in [
+          _Failing(places, failDerive: true),
+          _Failing(places, failOnWrite: 1),
+        ]) {
+          await expectLater(
+            call(failing),
+            throwsStateError,
+            reason: '$name, ${failing.failDerive ? 'derive' : 'first write'}',
+          );
+          expect(
+            await snapshot(),
+            before,
+            reason: '$name: nothing stored after the failure',
+          );
+        }
+        // The same call is a valid one: undone, it writes.
+        try {
+          await data.db.transaction(() async {
+            await call(places);
+            expect(await snapshot(), isNot(before), reason: name);
+            throw const _Undo();
+          });
+        } on _Undo {
+          // Undone.
+        }
+      }
+      expect(await snapshot(), before);
+    });
+
+    test('QA S05-9 AC1: the boundary\'s change and "Add to the 2023 map?" '
+        'roll back whole too', () async {
+      await seedBoundary(propertyId, [
+        _row('b1', day(2024, 3, 3), outline(1), order: 1),
+      ]);
+      final h = await boundaryHistory(propertyId);
+      final add = offerYearAdd(h, _y2023, _today)!;
+      final before = await snapshot();
+      final failing = _Failing(boundary, failDerive: true);
+      await expectLater(
+        failing.fix(propertyId, ShownDates.of(h.today!), outline(9)),
+        throwsStateError,
+      );
+      // addToYear is BoundaryPlaceWrites' own: a failing write is forced
+      // through a sink-free path: a trigger that aborts the insert.
+      await data.db.customStatement(
+        'CREATE TEMP TRIGGER qa_fail AFTER INSERT ON property_boundaries '
+        "BEGIN SELECT RAISE(ABORT, 'qa'); END",
+      );
+      await expectLater(
+        boundary.addToYear(propertyId, add, year: 2023, shape: outline(9)),
+        throwsA(isA<Exception>()),
+      );
+      await data.db.customStatement('DROP TRIGGER qa_fail');
+      expect(await snapshot(), before);
+    });
+  });
+
+  group('QA S05-9 AC2 to AC4 (round 5): the refusals\' order, and nothing '
+      'written', () {
+    test('QA S05-9 AC2 to AC4: gone comes before changed, and changed '
+        'before invalid, for every function', () async {
+      final id = await withReplaced();
+      final h = await featureHistory(id);
+      final mid = ShownDates.of(h.placeWithId('mid')!);
+      final last = ShownDates.of(h.placeWithId('last')!);
+      final down = ShownDates.of(h.placeWithId('down')!);
+      ShownDates stale(ShownDates s) =>
+          ShownDates(id: s.id, from: day(2001), next: s.next);
+      final line = LineGeometry([GeoPoint(30, -98), GeoPoint(30.01, -98.01)]);
+      // Each call is stale (dates no one stored) and invalid (another
+      // kind, a future date, a year before 0, or the last shape).
+      final calls =
+          <(String, Future<Object?> Function(ShownDates Function(ShownDates)))>[
+            ('fix', (s) => places.fix(id, s(mid), line)),
+            (
+              'moved',
+              (s) => places.moved(id, s(down), date: day(2027), shape: spot(9)),
+            ),
+            (
+              'movedLater',
+              (s) => places.movedLater(
+                id,
+                s(mid),
+                date: day(2023, 6),
+                shape: spot(9),
+                view: _y2023,
+              ),
+            ),
+            ('setDate', (s) => places.setDate(id, s(mid), DateTime.utc(-1))),
+            (
+              'notThereFrom',
+              (s) => places.notThereFrom(
+                id,
+                s(mid),
+                date: day(2027),
+                view: MapShown.today,
+              ),
+            ),
+            ('back', (s) => places.back(id, s(last), date: day(2027))),
+          ];
+      final before = await snapshot();
+      for (final (name, call) in calls) {
+        await expectLater(
+          call(stale),
+          throwsRefused(WriteRefusalReason.changed),
+          reason: '$name: stale and invalid',
+        );
+        await expectLater(
+          call((s) => s),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: '$name: invalid only',
+        );
+      }
+      expect(await snapshot(), before);
+      // A row that isn't live: gone, before its stale dates.
+      await expectLater(
+        places.fix(id, ShownDates(id: 'no-such-row', from: day(2001)), line),
+        throwsRefused(WriteRefusalReason.gone),
+      );
+      // The feature deleted: gone, before anything else.
+      await features.softDelete(id);
+      final deleted = await snapshot();
+      for (final (name, call) in calls) {
+        await expectLater(
+          call(stale),
+          throwsRefused(WriteRefusalReason.gone),
+          reason: '$name: deleted, stale and invalid',
+        );
+      }
+      expect(await snapshot(), deleted);
+    });
+
+    test('QA S05-9 AC2, AC3: a feature with no placement (raw rows): the '
+        'row made first is rolled back when the change is refused as '
+        'changed, and a deleted one is gone with nothing made', () async {
+      Future<String> raw(String id) async {
+        await data.db.customStatement(
+          'INSERT INTO map_features (id, created_at, created_by, '
+          'updated_at, updated_by, property_id, type, geometry, name) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            id,
+            '2020-03-14T10:00:00.000Z',
+            'other-user',
+            '2020-03-14T10:00:00.000Z',
+            'other-user',
+            propertyId,
+            'feeder',
+            toGeoJson(spot(1)),
+            'From elsewhere $id',
+          ],
+        );
+        return id;
+      }
+
+      final id = await raw('raw-1');
+      final before = await snapshot();
+      await expectLater(
+        places.fix(
+          id,
+          ShownDates(id: firstPlacementId(id), from: day(2020)),
+          spot(9),
+        ),
+        throwsRefused(WriteRefusalReason.changed),
+      );
+      expect(await snapshot(), before);
+      final gone = await raw('raw-2');
+      await data.db.customStatement(
+        'UPDATE map_features SET deleted_at = ? WHERE id = ?',
+        ['2020-03-15T10:00:00.000Z', gone],
+      );
+      final deleted = await snapshot();
+      await expectLater(
+        places.fix(gone, ShownDates(id: firstPlacementId(gone)), spot(9)),
+        throwsRefused(WriteRefusalReason.gone),
+      );
+      expect(await snapshot(), deleted);
+    });
+
+    test('QA S05-9 AC2 (as built, observation 32): "Add to the 2023 map?" '
+        'checks its shape and year before the dates shown, so a stale '
+        'offer with a bad shape is refused as invalid, not changed', () async {
+      await seedBoundary(propertyId, [
+        _row('b1', day(2024, 3, 3), outline(1), order: 1),
+      ]);
+      final h = await boundaryHistory(propertyId);
+      final add = offerYearAdd(h, _y2023, _today)!;
+      await data.writer.update(
+        data.db.propertyBoundaries,
+        'b1',
+        const PropertyBoundariesCompanion(effectiveFrom: Value('2023-05-01')),
+        data.stamps.stamp,
+      );
+      final before = await snapshot();
+      await expectLater(
+        boundary.addToYear(propertyId, add, year: 2023, shape: outline(9)),
+        throwsRefused(WriteRefusalReason.changed),
+      );
+      final bowTie = AreaGeometry([
+        AreaPart([
+          GeoPoint(30.00, -98.00),
+          GeoPoint(30.01, -97.99),
+          GeoPoint(30.01, -98.00),
+          GeoPoint(30.00, -97.99),
+        ]),
+      ]);
+      await expectLater(
+        boundary.addToYear(propertyId, add, year: 2023, shape: bowTie),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before);
+    });
+  });
+
+  group('QA S05-9 AC2 (round 5, D40): a box opened, the rows changed '
+      'underneath, then the write', () {
+    test('QA S05-9 AC2: over seeded boxes and every way the rows can '
+        'change, a write is refused as changed exactly when the dates shown '
+        'no longer hold, writes nothing when refused, and otherwise '
+        'changes only days the box named', () async {
+      final random = Random(5091);
+      final outcomes = <String, int>{};
+      void count(String key) => outcomes[key] = (outcomes[key] ?? 0) + 1;
+      var shapes = 5000;
+      for (var n = 0; n < 300; n++) {
+        final rows = _randomHistory(random, _today, () => spot(++shapes));
+        final id = await seedFeature(rows, prefix: 'd$n-');
+        final h0 = await featureHistory(id);
+        // The box: a view, its place, an offered answer and its date.
+        final views = [
+          MapShown.today,
+          MapShown.year(2012 + random.nextInt(_today.year - 2012)),
+          MapShown.on(_randomDay(random, 2012, _today)),
+        ];
+        final view = views[random.nextInt(views.length)];
+        final shown = h0.shownIn(view);
+        if (shown == null) continue;
+        final q = PlaceQuestion(
+          shown: shown,
+          view: view,
+          today: _today,
+          addedOn: day(2009),
+        );
+        final offered = [
+          for (final a in PlaceAnswer.values)
+            if (offerFor(a, q) case final Offered o) (a, o),
+        ];
+        final (answer, offer) = offered[random.nextInt(offered.length)];
+        final date = _dateIn(random, offer);
+        final named = changedDates(q, answer, date: date);
+        final box = ShownDates.of(shown);
+        // Underneath.
+        final mutation = await _mutate(
+          random,
+          data,
+          id,
+          shown.id,
+          h0,
+          () => spot(++shapes),
+        );
+        await features.deriveGeometry(id);
+        final h1 = await featureHistory(id);
+        final stored = ShownDates.inHistory(h1, box.id);
+        final rows1 = await rawFeature(id);
+        final changes1 = (await changesOf('map_feature_placements')).length;
+        final newShape = spot(++shapes);
+        Object? error;
+        try {
+          await switch (answer) {
+            PlaceAnswer.fix => places.fix(id, box, newShape),
+            PlaceAnswer.moved => places.moved(
+              id,
+              box,
+              date: date!,
+              shape: newShape,
+            ),
+            PlaceAnswer.movedLater => places.movedLater(
+              id,
+              box,
+              date: date!,
+              shape: newShape,
+              view: view,
+            ),
+            PlaceAnswer.notThereYet => places.setDate(
+              id,
+              box,
+              date,
+              view: view,
+            ),
+            PlaceAnswer.noLongerThere => places.notThereFrom(
+              id,
+              box,
+              date: date!,
+              view: view,
+            ),
+            PlaceAnswer.back => places.back(id, box, date: date!),
+          };
+        } catch (e) {
+          error = e;
+        }
+        final reason = '$mutation; ${answer.name} on $view with $date: $h0';
+        final expectedReason = stored == null
+            ? WriteRefusalReason.gone
+            : stored != box
+            ? WriteRefusalReason.changed
+            : null;
+        if (error != null) {
+          expect(error, isA<WriteRefused>(), reason: '$error: $reason');
+          final why = (error as WriteRefused).reason;
+          if (expectedReason != null) {
+            expect(why, expectedReason, reason: reason);
+          } else {
+            expect(why, WriteRefusalReason.invalid, reason: reason);
+          }
+          expect(await rawFeature(id), rows1, reason: 'nothing: $reason');
+          expect(
+            (await changesOf('map_feature_placements')).length,
+            changes1,
+            reason: reason,
+          );
+          count('${mutation.name}: ${why.name}');
+          continue;
+        }
+        expect(expectedReason, isNull, reason: 'succeeded: $reason');
+        // The days it changed, from the rows as they were under the box.
+        final days = _days(_today);
+        final was = _states(rows1, days);
+        final now = _states(await rawFeature(id), days);
+        for (var i = 0; i < days.length; i++) {
+          if (was[i] != now[i] && !named.contains(addDays(_base, i))) {
+            fail('${days[i]} changed outside $named: $reason');
+          }
+        }
+        count('${mutation.name}: written');
+      }
+      // Every way the rows change was tried, and each outcome seen.
+      for (final kind in _Mutation.values) {
+        expect(
+          outcomes.keys.where((k) => k.startsWith('${kind.name}:')),
+          isNotEmpty,
+          reason: '$outcomes',
+        );
+      }
+      expect(outcomes.keys.where((k) => k.endsWith('changed')), isNotEmpty);
+      expect(outcomes.keys.where((k) => k.endsWith('written')), isNotEmpty);
+      expect(outcomes.keys.where((k) => k.endsWith('gone')), isNotEmpty);
+      // ignore: avoid_print
+      print('QA S05-9 AC2 outcomes: $outcomes');
+    });
+
+    test(
+      'QA S05-9 AC2 (as built, observation 31): the dates shown don\'t '
+      'say whether the row counts. A replaced row whose replacing row is '
+      'removed underneath counts again with the same dates, so "Remove '
+      'this change", which changed no day when shown, removes a place; '
+      'and a place that becomes replaced moves alone on "Change date"',
+      () async {
+        // The box: "r" is replaced by "q" on 2022 (S05-6 AC6).
+        final id = await seedFeature([
+          _row('a', null, spot(1), order: 1),
+          _row('r', day(2022), spot(2), order: 2),
+          _row('q', day(2022), spot(3), order: 3),
+          _row('b', day(2024), spot(4), order: 4),
+        ]);
+        final h0 = await featureHistory(id);
+        final box = ShownDates.inHistory(h0, 'r')!;
+        expect(h0.replaced.single.id, 'r');
+        // Underneath, "q" is removed: "r" counts, with the same dates.
+        await data.writer.softDelete(
+          data.db.mapFeaturePlacements,
+          'q',
+          data.stamps.stamp,
+        );
+        final h1 = await featureHistory(id);
+        expect(ShownDates.inHistory(h1, 'r'), box);
+        await places.remove(id, box);
+        final after = await featureHistory(id);
+        // 2022 and 2023 were "r"'s; now they are "a"'s.
+        expect(h1.onDate(day(2023))!.id, 'r');
+        expect(after.onDate(day(2023))!.id, 'a');
+
+        // The box: "p" counts on 2022 to 2023 ("Change date" to 2023).
+        final other = await seedFeature([
+          _row('a', null, spot(1), order: 1),
+          _row('p', day(2022), spot(2), order: 2),
+          _row('b', day(2024), spot(4), order: 4),
+        ], prefix: 'x-');
+        final p0 = await featureHistory(other);
+        final pBox = ShownDates.of(p0.placeWithId('x-p')!);
+        // Underneath, another row on 2022, created later, replaces it.
+        data.stamps.now = _now;
+        await data.writer.insert(
+          data.db.mapFeaturePlacements,
+          MapFeaturePlacementsCompanion(
+            id: const Value('x-q'),
+            propertyId: Value(propertyId),
+            mapFeatureId: Value(other),
+            effectiveFrom: const Value('2022-01-01'),
+            geometry: Value(toGeoJson(spot(3))),
+          ),
+          data.stamps.stamp,
+        );
+        final p1 = await featureHistory(other);
+        expect(ShownDates.inHistory(p1, 'x-p'), pBox);
+        await places.setDate(other, pBox, day(2023));
+        final p2 = await featureHistory(other);
+        // Asked as the place that counts, "Change date" to 2023 would leave
+        // 2022 to "a"; "p" moved alone, so 2022 stays "q"'s and 2023 became
+        // "p"'s.
+        expect(p2.onDate(day(2022, 6))!.id, 'x-q');
+        expect(p1.onDate(day(2023, 6))!.id, 'x-q');
+        expect(p2.onDate(day(2023, 6))!.id, 'x-p');
+      },
+    );
+
+    test('QA S05-9 AC2 (as built, observation 31): "It\'s back" puts back '
+        'the shape as stored, not the one the box showed, when only the '
+        'shape changed underneath (D40 names dates only)', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('down', day(2024), null, order: 2),
+      ]);
+      final h0 = await featureHistory(id);
+      final box = ShownDates.of(h0.placeWithId('a')!);
+      await data.writer.update(
+        data.db.mapFeaturePlacements,
+        'a',
+        MapFeaturePlacementsCompanion(geometry: Value(toGeoJson(spot(7)))),
+        data.stamps.stamp,
+      );
+      await places.back(id, box, date: day(2025));
+      expect((await featureHistory(id)).today!.shape, spot(7));
+    });
+  });
+
+  group('QA S05-9 AC5, AC6 (round 5): the stored rows, read without '
+      'changedDates or PlaceHistory', () {
+    Future<Map<String, int>> run({
+      required int seed,
+      required int histories,
+      required bool forBoundary,
+    }) async {
+      final random = Random(seed);
+      final stats = <String, int>{};
+      void count(String key) => stats[key] = (stats[key] ?? 0) + 1;
+      var shapes = 10000;
+      Geometry nextShape() =>
+          forBoundary ? outline(++shapes % 4000) : spot(++shapes);
+      final write = forBoundary ? boundary : places;
+      final todays = [day(2026, 12, 5), day(2026), day(2024, 2, 29)];
+      for (var n = 0; n < histories; n++) {
+        final today = todays[random.nextInt(todays.length)];
+        final now = today.add(const Duration(hours: 15));
+        final rows = _randomHistory(random, today, nextShape);
+        late final String id;
+        if (forBoundary) {
+          id = (await data.property('P$seed-$n')).id;
+          await seedBoundary(id, rows, prefix: 's$seed-$n-', now: now);
+        } else {
+          id = await seedFeature(rows, prefix: 's$seed-$n-', now: now);
+        }
+        Future<List<_Raw>> raw() =>
+            forBoundary ? rawBoundary(id) : rawFeature(id);
+        Future<String?> copy() =>
+            forBoundary ? boundaryCopy(id) : featureCopy(id);
+        final h = forBoundary
+            ? await boundaryHistory(id)
+            : await featureHistory(id);
+        final before = await raw();
+        final days = _days(today);
+        final was = _states(before, days);
+        final table = forBoundary
+            ? 'property_boundaries'
+            : 'map_feature_placements';
+        final changesBefore = await changesOf(table);
+        final stamp = data.stamps.stamp;
+
+        /// Runs [change] undone and checks the rows it left: the days
+        /// against [expected], the derived copy, the stamps and changes.
+        Future<void> check(
+          String what,
+          Future<Object?> Function() change,
+          List<String?> Function()? expected,
+        ) async {
+          List<_Raw>? after;
+          String? derived;
+          List<(String, String, String?, String?)>? changes;
+          Object? error;
+          try {
+            await data.db.transaction(() async {
+              try {
+                await change();
+              } on WriteRefused catch (e) {
+                error = e;
+              }
+              after = await raw();
+              derived = await copy();
+              changes = await changesOf(table);
+              throw const _Undo();
+            });
+          } on _Undo {
+            // Undone.
+          }
+          final reason = '$what: $h';
+          if (expected == null) {
+            expect(
+              error,
+              refusedWith(WriteRefusalReason.invalid),
+              reason: reason,
+            );
+            expect(after, before, reason: reason);
+            count('$what refused');
+            return;
+          }
+          expect(error, isNull, reason: reason);
+          final now = _states(after!, days);
+          final want = expected();
+          for (var i = 0; i < days.length; i++) {
+            if (now[i] != want[i]) {
+              fail(
+                '$reason\n${days[i]}: was ${was[i]}, now ${now[i]}, '
+                'expected ${want[i]}',
+              );
+            }
+          }
+          // The derived copy (S05-1 AC4): the latest live row with a
+          // shape; for the boundary, the latest live row.
+          final live = _live(after!);
+          expect(
+            derived,
+            forBoundary
+                ? live.last.shape
+                : live.lastWhere((r) => r.shape != null).shape,
+            reason: 'derived: $reason',
+          );
+          // Stamps and changes (AC5, M10).
+          final old = {for (final r in before) r.id: r};
+          final expectedChanges = <(String, String, String?, String?)>{};
+          for (final r in after!) {
+            final o = old[r.id];
+            if (o == null) {
+              expect(r.createdAt, stamp.at, reason: 'new ${r.id}: $reason');
+              expect(r.deletedAt, isNull, reason: reason);
+              continue;
+            }
+            final touched =
+                o.from != r.from ||
+                o.shape != r.shape ||
+                o.deletedAt != r.deletedAt;
+            if (!touched) {
+              expect(r, o, reason: 'untouched ${r.id}: $reason');
+              continue;
+            }
+            expect(r.updatedAt, stamp.at, reason: 'stamped ${r.id}: $reason');
+            expect(r.updatedBy, stamp.by, reason: reason);
+            if (o.deletedAt == null && r.deletedAt != null) {
+              expect(r.deletedAt, stamp.at, reason: reason);
+            }
+            if (o.from != r.from) {
+              expectedChanges.add((
+                r.id,
+                'effective_from',
+                o.from == null ? null : _json(o.from!),
+                r.from == null ? null : _json(r.from!),
+              ));
+            }
+            if (o.shape != r.shape) {
+              expectedChanges.add((
+                r.id,
+                forBoundary ? 'boundary' : 'geometry',
+                o.shape == null ? null : _json(o.shape!),
+                r.shape == null ? null : _json(r.shape!),
+              ));
+            }
+          }
+          final newChanges = changes!.skip(changesBefore.length).toList();
+          expect(newChanges.toSet(), expectedChanges, reason: reason);
+          expect(newChanges, hasLength(expectedChanges.length), reason: reason);
+          count(what);
+        }
+
+        List<String?> fill(DateTime? from, DateTime? last, String? value) {
+          final out = [...was];
+          final a = from == null ? 0 : from.difference(_base).inDays;
+          final b = last == null
+              ? days.length - 1
+              : last.difference(_base).inDays;
+          for (var i = max(a, 0); i <= b && i < days.length; i++) {
+            out[i] = value;
+          }
+          return out;
+        }
+
+        // The answers, on each view's place (design 6.3's table).
+        for (final view in [
+          MapShown.today,
+          MapShown.year(today.year),
+          MapShown.year(2012 + random.nextInt(today.year - 2012)),
+          MapShown.on(_randomDay(random, 2011, today)),
+        ]) {
+          final shown = h.shownIn(view);
+          if (shown == null) continue;
+          final box = ShownDates.of(shown);
+          final q = PlaceQuestion(
+            shown: shown,
+            view: view,
+            today: today,
+            addedOn: forBoundary ? null : day(2009),
+          );
+          for (final answer in PlaceAnswer.values) {
+            final offer = offerFor(answer, q);
+            if (offer is! Offered) continue;
+            final date = _dateIn(random, offer);
+            final shape = nextShape();
+            final text = toGeoJson(shape);
+            final first = shown.firstDay;
+            final (call, expected) = switch (answer) {
+              PlaceAnswer.fix => (
+                () => write.fix(id, box, shape),
+                () => fill(first, shown.lastDay, text),
+              ),
+              PlaceAnswer.moved => (
+                () => write.moved(id, box, date: date!, shape: shape),
+                () => fill(date, null, text),
+              ),
+              PlaceAnswer.movedLater => (
+                () => write.movedLater(
+                  id,
+                  box,
+                  date: date!,
+                  shape: shape,
+                  view: view,
+                ),
+                () => fill(first, addDays(date!, -1), text),
+              ),
+              PlaceAnswer.notThereYet => (
+                () => write.setDate(id, box, date, view: view),
+                () => fill(null, addDays(date!, -1), null),
+              ),
+              PlaceAnswer.noLongerThere => (
+                () => write.notThereFrom(id, box, date: date!, view: view),
+                () => fill(date, null, null),
+              ),
+              PlaceAnswer.back => (
+                () => write.back(id, box, date: date!),
+                () => fill(date, null, shown.placement.shapeText),
+              ),
+            };
+            await check(answer.name, call, expected);
+          }
+        }
+
+        // "Change date" and "Remove this change" on every row, the
+        // replaced ones included (observation 27).
+        final live = _live(before);
+        final counting = {for (final r in _counting(before)) r.id};
+        final groups = <String?>[
+          for (final r in live)
+            if (counting.contains(r.id)) r.from,
+        ];
+        for (final r in live) {
+          final box = ShownDates.inHistory(h, r.id)!;
+          final g = groups.indexOf(r.from);
+          final prev = g == 0 ? null : groups[g - 1];
+          final next = g + 1 < groups.length ? groups[g + 1] : null;
+          final f = r.from == null ? null : _dayOf(r.from!);
+          final isCounting = counting.contains(r.id);
+          // The place [r] holds (or its date's place holds) until.
+          final nextDay = next == null ? null : _dayOf(next);
+          final lastDay = nextDay == null ? null : addDays(nextDay, -1);
+
+          // Remove: refused exactly when no counted row with a shape is
+          // left; a replaced row changes no day; a counted one changes
+          // only its own days.
+          final rest = [
+            for (final o in before)
+              if (o.id != r.id) o,
+          ];
+          final shapeLeft = _counting(rest).any((o) => o.shape != null);
+          await check(
+            'remove${isCounting ? '' : ' replaced'}',
+            () => write.remove(id, box),
+            !shapeLeft
+                ? null
+                : () {
+                    final out = _states(rest, days);
+                    if (!isCounting) {
+                      expect(out, was, reason: 'remove replaced ${r.id}');
+                    } else {
+                      final inside = fill(f, lastDay, '*');
+                      for (var i = 0; i < days.length; i++) {
+                        if (inside[i] != '*') {
+                          expect(
+                            out[i],
+                            was[i],
+                            reason: 'remove ${r.id}: ${days[i]} outside',
+                          );
+                        }
+                      }
+                    }
+                    return out;
+                  },
+          );
+
+          // Change date: a day strictly between the dates before and
+          // after, not its own, up to today; or the beginning.
+          final lo = prev == null ? _base : addDays(_dayOf(prev), 1);
+          // From the beginning only for the first date's rows, and not for
+          // a "not there" row (D05-3, below).
+          final first = g == 0 && f != null && r.shape != null;
+          final hi = nextDay == null ? today : addDays(nextDay, -1);
+          DateTime? d;
+          if (first && random.nextInt(4) == 0) {
+            d = null;
+          } else {
+            if (hi.isBefore(lo)) continue;
+            d = addDays(lo, random.nextInt(hi.difference(lo).inDays + 1));
+            if (d == f) continue;
+          }
+          final shape = r.shape;
+          final List<String?> Function() expected;
+          if (isCounting) {
+            if (d == null) {
+              expected = () => fill(null, addDays(f!, -1), shape);
+            } else if (f != null && d.isBefore(f)) {
+              expected = () => fill(d, addDays(f, -1), shape);
+            } else {
+              // Later: its days before d are the place before's, or
+              // nothing; the rows it replaced go with it.
+              final index = f == null ? 0 : f.difference(_base).inDays;
+              final prior = index > 0 ? was[index - 1] : null;
+              expected = () => fill(f, addDays(d!, -1), prior);
+            }
+          } else {
+            if (d == null) {
+              expected = () => fill(null, addDays(f!, -1), shape);
+            } else if (f != null && d.isBefore(f)) {
+              expected = () => fill(d, addDays(f, -1), shape);
+            } else {
+              expected = () => fill(d, lastDay, shape);
+            }
+          }
+          await check(
+            'setDate${isCounting ? '' : ' replaced'}',
+            () => write.setDate(id, box, d),
+            expected,
+          );
+        }
+      }
+      return stats;
+    }
+
+    test('QA S05-9 AC6, AC5: features, seeds 1, 2 and 3: each change '
+        'alters exactly the days design 6.3\'s table gives it, and the '
+        'derived column, stamps and changes follow', () async {
+      final all = <String, int>{};
+      for (final seed in [1, 2, 3]) {
+        final stats = await run(seed: seed, histories: 60, forBoundary: false);
+        stats.forEach((k, v) => all[k] = (all[k] ?? 0) + v);
+      }
+      for (final answer in PlaceAnswer.values) {
+        expect(all[answer.name] ?? 0, greaterThan(15), reason: '$all');
+      }
+      for (final key in [
+        'remove',
+        'remove replaced',
+        'remove refused',
+        'setDate',
+        'setDate replaced',
+      ]) {
+        expect(all[key] ?? 0, greaterThan(5), reason: '$key: $all');
+      }
+      // ignore: avoid_print
+      print('QA S05-9 AC6 features: $all');
+    });
+
+    test('QA S05-9 AC6, AC5: the boundary, seed 4', () async {
+      final stats = await run(seed: 4, histories: 50, forBoundary: true);
+      for (final answer in PlaceAnswer.values) {
+        expect(stats[answer.name] ?? 0, greaterThan(3), reason: '$stats');
+      }
+      expect(stats['setDate replaced'] ?? 0, greaterThan(3), reason: '$stats');
+      // ignore: avoid_print
+      print('QA S05-9 AC6 boundary: $stats');
+    });
+
+    test('QA S05-9 AC5: a change that changes nothing writes nothing: the '
+        'same date, the same shape', () async {
+      final id = await withReplaced();
+      final h = await featureHistory(id);
+      final mid = ShownDates.of(h.placeWithId('mid')!);
+      final before = await snapshot();
+      await places.setDate(id, mid, day(2022, 6, 14));
+      await places.fix(id, mid, spot(4));
+      expect(await snapshot(), before);
+    });
+  });
+
+  group('QA S05-9 (round 5, D11): changes from another phone', () {
+    test('QA S05-9 (D11): storeFromAnotherPhone skips the validations '
+        '(a future date, another kind, the last shape), the dates shown '
+        'and the deleted feature, and still stamps, keeps changes (M10) '
+        'and derives the copy (D7)', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('b', day(2024), spot(2), order: 2),
+      ]);
+      final h = await featureHistory(id);
+      final line = LineGeometry([GeoPoint(30, -98), GeoPoint(30.01, -98.01)]);
+      // The dates the user saw here are no longer the stored ones; the
+      // rows given have a date in the future, a shape of another kind,
+      // and no place with a shape counts after them ("a" is removed).
+      final after = await places.storeFromAnotherPhone(id, [
+        place('b', day(2027), line, order: 2),
+        place('c', day(2030), null, order: 3),
+      ]);
+      expect({for (final r in after) r.id}, {'b', 'c'});
+      expect(
+        ShownDates.inHistory(PlaceHistory(after), 'b'),
+        isNot(ShownDates.inHistory(h, 'b')),
+      );
+      final raw = {for (final r in await rawFeature(id)) r.id: r};
+      expect(raw['a']!.deletedAt, data.stamps.stamp.at);
+      expect(raw['b']!.from, '2027-01-01');
+      expect(raw['b']!.updatedAt, data.stamps.stamp.at);
+      expect(raw['c']!.createdAt, data.stamps.stamp.at);
+      // M10: one changes row per field changed, with the earlier value.
+      expect(
+        {
+          for (final c in await changesOf('map_feature_placements'))
+            if (c.$1 == 'b') (c.$2, c.$3),
+        },
+        {
+          ('effective_from', _json('2024-01-01')),
+          ('geometry', _json(toGeoJson(spot(2)))),
+        },
+      );
+      // D7: the copy is the latest live shape.
+      expect(await featureCopy(id), toGeoJson(line));
+      // The parent's deletion is skipped too (design 6.6): a row moved on
+      // another phone stays live under a deleted feature.
+      await features.softDelete(id);
+      await places.storeFromAnotherPhone(id, [
+        place('remote', day(2026), spot(5), order: 4),
+      ]);
+      expect(
+        [
+          for (final r in await rawFeature(id))
+            if (r.deletedAt == null) r.id,
+        ],
+        ['remote'],
+      );
+    });
+
+    test('QA S05-9 (D11, as built, observation 34): a row given that is '
+        'stored deleted (a restore by merge) isn\'t handled: the insert '
+        'fails on its id and nothing is stored', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('b', day(2024), spot(2), order: 2),
+      ]);
+      await data.writer.softDelete(
+        data.db.mapFeaturePlacements,
+        'b',
+        data.stamps.stamp,
+      );
+      final before = await snapshot();
+      await expectLater(
+        places.storeFromAnotherPhone(id, [
+          place('a', null, spot(1), order: 1),
+          place('b', day(2024), spot(2), order: 2),
+        ]),
+        throwsA(anything),
+      );
+      expect(await snapshot(), before);
+    });
+  });
+
+  group('QA S05-9 AC4 (round 5, D05-3): a "not there" row\'s date', () {
+    test('QA S05-9 AC4 (as built, D05-3): setDate with no date ("from the '
+        'beginning") on a "not there" row is written, though "No longer '
+        'there" needs a date (S05-13 AC6): the row then says nothing and '
+        'is ignored, so the feature is back on today\'s map', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('down', day(2020), null, order: 2),
+      ]);
+      final h = await featureHistory(id);
+      expect(h.today, isNull);
+      await places.setDate(id, ShownDates.of(h.placeWithId('down')!), null);
+      final raw = {for (final r in await rawFeature(id)) r.id: r};
+      expect((raw['down']!.from, raw['down']!.shape), (null, null));
+      expect(raw['down']!.deletedAt, isNull);
+      expect((await featureHistory(id)).today!.shape, spot(1));
+    });
+
+    test('QA S05-9 AC4 (as built, D05-3): the same on a "not there" row '
+        'that replaced a row with a shape on its date (a merge): the row it '
+        'took with it counts again, from the beginning (observation 27\'s '
+        'promise broken in this corner)', () async {
+      final id = await seedFeature([
+        _row('r0', day(2012, 5, 30), spot(1), order: 1),
+        _row('down', day(2012, 5, 30), null, order: 2),
+        _row('r1', day(2016), spot(2), order: 3),
+      ]);
+      final h = await featureHistory(id);
+      expect([for (final r in h.replaced) r.id], ['r0']);
+      expect(h.onDate(day(2013)), isNull);
+      await places.setDate(id, ShownDates.of(h.placeWithId('down')!), null);
+      final after = await featureHistory(id);
+      expect(after.replaced, isEmpty);
+      expect(after.onDate(day(2010))!.id, 'r0');
+      expect(after.onDate(day(2013))!.id, 'r0');
+    });
+  });
+
+  group('QA S05-9 (round 5): answers no screen asks', () {
+    test('QA S05-9 AC4 (as built, observation 33): "Fix position" on a '
+        '"not there" row, which S05-6 AC5 doesn\'t offer, is written: the '
+        'feature is back on the map on those days', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('down', day(2024), null, order: 2),
+      ]);
+      final h = await featureHistory(id);
+      expect(h.today, isNull);
+      final down = ShownDates.of(h.placeWithId('down')!);
+      // Today's map skips the check that the place is the one the view
+      // shows, so "No longer there" and "It moved" can be asked about the
+      // "not there" row too: a second "not there" row, or a new place.
+      final again = await places.notThereFrom(
+        id,
+        down,
+        date: day(2025),
+        view: MapShown.today,
+      );
+      expect([for (final r in again) r.isNotThere], [false, true, true]);
+      final h2 = await featureHistory(id);
+      final rows = await places.moved(
+        id,
+        ShownDates.of(h2.places.last),
+        date: day(2025, 6),
+        shape: spot(8),
+      );
+      expect(PlaceHistory(rows).today!.shape, spot(8));
+      final h3 = await featureHistory(id);
+      await places.fix(id, ShownDates.of(h3.placeWithId('down')!), spot(9));
+      expect((await featureHistory(id)).onDate(day(2024, 2))!.shape, spot(9));
+    });
+
+    test('QA S05-9 AC4 (as built, observation 33): "Change date" on a '
+        'replaced row, which S05-6 AC6 doesn\'t offer ("Remove this change" '
+        'only), is written', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('r', day(2024), spot(2), order: 2),
+        _row('q', day(2024), spot(3), order: 3),
+      ]);
+      final h = await featureHistory(id);
+      await places.setDate(id, ShownDates.inHistory(h, 'r')!, day(2023));
+      expect((await featureHistory(id)).replaced, isEmpty);
+    });
+  });
+}
+
+/// [text] as a `changes` value: the stored text as JSON (M10).
+String _json(String text) => jsonEncode(text);
+
+/// The stored work date [text] (`YYYY-MM-DD`) as a calendar date.
+DateTime _dayOf(String text) {
+  final parts = text.split('-').map(int.parse).toList();
+  return DateTime.utc(parts[0], parts[1], parts[2]);
+}
+
+/// The ways the rows change under an open box (D40).
+enum _Mutation {
+  ownDate,
+  otherDate,
+  insertAfter,
+  insertBefore,
+  sameDateLater,
+  sameDateEarlier,
+  deleteOther,
+  ownShape,
+  deleteOwn,
+}
+
+/// Changes feature [id]'s rows under a box asked about [shownId], one of
+/// [_Mutation]'s ways, written as another writer would (no check).
+Future<_Mutation> _mutate(
+  Random random,
+  TestData data,
+  String id,
+  String shownId,
+  PlaceHistory h,
+  Geometry Function() nextShape,
+) async {
+  final kind = _Mutation.values[random.nextInt(_Mutation.values.length)];
+  final table = data.db.mapFeaturePlacements;
+  final others = [
+    for (final r in [...h.rows, ...h.replaced])
+      if (r.id != shownId) r,
+  ];
+  final own = [...h.rows, ...h.replaced].firstWhere((r) => r.id == shownId);
+  String? ownDate() => dateKey(own);
+  Future<void> insert(String? from, Geometry? shape, DateTime at) async {
+    data.stamps.now = at;
+    await data.writer.insert(
+      table,
+      MapFeaturePlacementsCompanion(
+        propertyId: Value(
+          (await (data.db.select(
+            data.db.mapFeatures,
+          )..where((f) => f.id.equals(id))).getSingle()).propertyId,
+        ),
+        mapFeatureId: Value(id),
+        effectiveFrom: Value(from),
+        geometry: Value(shape == null ? null : toGeoJson(shape)),
+      ),
+      data.stamps.stamp,
+    );
+    data.stamps.now = _now;
+  }
+
+  final someDay = workDateText(_randomDay(random, 2011, _today));
+  switch (kind) {
+    case _Mutation.ownDate:
+      await data.writer.update(
+        table,
+        shownId,
+        MapFeaturePlacementsCompanion(effectiveFrom: Value(someDay)),
+        data.stamps.stamp,
+      );
+    case _Mutation.otherDate:
+      if (others.isEmpty) {
+        return _mutate(random, data, id, shownId, h, nextShape);
+      }
+      await data.writer.update(
+        table,
+        others[random.nextInt(others.length)].id,
+        MapFeaturePlacementsCompanion(effectiveFrom: Value(someDay)),
+        data.stamps.stamp,
+      );
+    case _Mutation.insertAfter:
+      await insert(
+        someDay,
+        random.nextBool() ? null : nextShape(),
+        _now.subtract(const Duration(hours: 1)),
+      );
+    case _Mutation.insertBefore:
+      // Before its date; from the beginning, created before it, for a
+      // place from the beginning (it still counts).
+      final own = ownDate();
+      if (own == null) {
+        await insert(null, nextShape(), DateTime.utc(2015));
+      } else {
+        await insert(
+          workDateText(addDays(_dayOf(own), -1 - random.nextInt(400))),
+          nextShape(),
+          _now.subtract(const Duration(hours: 1)),
+        );
+      }
+    case _Mutation.sameDateLater:
+      await insert(
+        ownDate(),
+        random.nextInt(4) == 0 ? null : nextShape(),
+        _now.subtract(const Duration(hours: 1)),
+      );
+    case _Mutation.sameDateEarlier:
+      await insert(ownDate(), nextShape(), DateTime.utc(2015));
+    case _Mutation.deleteOther:
+      if (others.isEmpty) {
+        return _mutate(random, data, id, shownId, h, nextShape);
+      }
+      await data.writer.softDelete(
+        table,
+        others[random.nextInt(others.length)].id,
+        data.stamps.stamp,
+      );
+    case _Mutation.ownShape:
+      await data.writer.update(
+        table,
+        shownId,
+        MapFeaturePlacementsCompanion(geometry: Value(toGeoJson(nextShape()))),
+        data.stamps.stamp,
+      );
+    case _Mutation.deleteOwn:
+      await data.writer.softDelete(table, shownId, data.stamps.stamp);
+  }
+  return kind;
+}
+
+/// A random history as S05-13 AC5's (1 to 5 dates, the first from the
+/// beginning half the time, "not there" rows), a quarter of the dates
+/// holding one or two more rows, created before or after.
+List<_Row> _randomHistory(
+  Random random,
+  DateTime today,
+  Geometry Function() nextShape,
+) {
+  final count = 1 + random.nextInt(5);
+  final dates = <DateTime>{};
+  while (dates.length < count) {
+    dates.add(_randomDay(random, 2012, today));
+  }
+  final sorted = dates.toList()..sort();
+  final rows = <_Row>[];
+  for (var i = 0; i < sorted.length; i++) {
+    final from = i == 0 && random.nextBool() ? null : sorted[i];
+    final notThere =
+        i > 0 && random.nextInt(10) < (i == sorted.length - 1 ? 5 : 3);
+    rows.add(
+      _row(
+        'r$i',
+        from,
+        notThere ? null : nextShape(),
+        order: random.nextInt(50),
+      ),
+    );
+    if (random.nextInt(4) == 0) {
+      for (var k = 1 + random.nextInt(2); k > 0; k--) {
+        rows.add(
+          _row(
+            'r$i-$k',
+            from,
+            random.nextInt(10) < 3 && (i > 0 || from != null)
+                ? null
+                : nextShape(),
+            order: random.nextInt(50),
+          ),
+        );
+      }
+    }
+  }
+  return rows;
+}
+
+/// A day from [firstYear] to [today], often Jan 1 or Dec 31.
+DateTime _randomDay(Random random, int firstYear, DateTime today) {
+  final year = firstYear + random.nextInt(today.year - firstYear + 1);
+  final pick = random.nextInt(10);
+  final date = pick == 0
+      ? DateTime.utc(year)
+      : pick == 1
+      ? DateTime.utc(year, 12, 31)
+      : DateTime.utc(year, 1, 1 + random.nextInt(365));
+  return date.isAfter(today) ? today : date;
+}
+
+/// A limit, the default or a random day between, in turn.
+DateTime? _dateIn(Random random, Offered offer) {
+  final limits = offer.limits;
+  if (limits == null) return null;
+  final first = limits.first ?? day(2011, 3, 15);
+  return switch (random.nextInt(4)) {
+    0 => first,
+    1 => limits.last,
+    2 => offer.defaultDate,
+    _ => addDays(
+      first,
+      random.nextInt(limits.last.difference(first).inDays + 1),
+    ),
+  };
+}
