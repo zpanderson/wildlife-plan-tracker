@@ -402,4 +402,77 @@ void main() {
       expect(PhotoFeature.always('Imported', null).on(null).geometry, isNull);
     });
   });
+
+  group('QA S05-7 AC4 (round 7): the photo\'s own date first', () {
+    final here = PointGeometry(p(30.751, -98.675));
+    final ranch = AreaGeometry([AreaPart(box(30, 31, -99, -98))]);
+
+    /// Feeder 6: put in on May 1, 2025, taken down on Mar 1, 2026.
+    final feeder = PhotoFeature(
+      'Feeder 6',
+      PlaceHistory([
+        Placement(
+          id: 'a',
+          effectiveFrom: DateTime.utc(2025, 5, 1),
+          geometry: here,
+        ),
+        Placement(id: 'b', effectiveFrom: DateTime.utc(2026, 3, 1)),
+      ]),
+    );
+
+    test('QA S05-7 AC4 (round 7): a photo taken on a day its feature wasn\'t '
+        'there gets no place from it, though the entry\'s date had it: the '
+        'position logged on site, else "No location"', () {
+      final logged = entryPhotoPlace(
+        linked: [feeder],
+        entryDate: DateTime.utc(2025, 7, 1),
+        loggedAt: p(30.5, -98.5),
+        loggedAccuracyMeters: 8,
+        boundary: ranch,
+      );
+      expect(photoLocationIn(null, logged).kind, PhotoLocationKind.feature);
+      for (final taken in [DateTime(2025, 4, 30, 23, 59), DateTime(2026, 3)]) {
+        expect(
+          photoLocationIn(null, logged, takenOn: taken).kind,
+          PhotoLocationKind.loggedOnSite,
+          reason: '$taken',
+        );
+      }
+      // Logged outside the boundary: not on site, so no location.
+      final outside = entryPhotoPlace(
+        linked: [feeder],
+        entryDate: DateTime.utc(2025, 7, 1),
+        loggedAt: p(32.5, -96.5),
+        loggedAccuracyMeters: 8,
+        boundary: ranch,
+      );
+      expect(
+        photoLocationIn(null, outside, takenOn: DateTime(2026, 3)).label,
+        'No location',
+      );
+      // The day it was added doesn't stand in for a date taken.
+      expect(
+        photoLocationIn(
+          null,
+          outside,
+          takenOn: DateTime(2026, 3),
+          addedOn: DateTime(2025, 7, 1),
+        ).label,
+        'No location',
+      );
+    });
+
+    test('QA S05-7 AC4 (round 7): with two features named, none is used on '
+        'any date (O9)', () {
+      final two = entryPhotoPlace(
+        linked: [feeder, PhotoFeature.always('Gate', here)],
+        entryDate: DateTime.utc(2025, 7, 1),
+      );
+      expect(two.feature, isNull);
+      expect(
+        photoLocationIn(null, two, takenOn: DateTime(2025, 7, 1)).label,
+        'No location',
+      );
+    });
+  });
 }
