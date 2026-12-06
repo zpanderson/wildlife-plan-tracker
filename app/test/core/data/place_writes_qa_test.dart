@@ -17,7 +17,7 @@
 //   seeds, with "Change date" and "Remove this change" (observation 27's
 //   retest) as well as the answers;
 // - D11: what `storeFromAnotherPhone` skips and what it doesn't;
-// - observations 31 to 34 (as built).
+// - observations 31 and 34 (as built; see S05-25's note below).
 //
 // Changed on 2026-12-06 by the D05-3 and observation 33 fixes (S05-9): the
 // two "(as built, D05-3)" tests went (T3; `place_writes_test.dart`'s
@@ -30,6 +30,16 @@
 // (the boundary's "not there" row, the refusals' order with D05-3's check,
 // and the view check on today's map and on a date), and observation 31's
 // "It's back" test lost "(as built)" (closed "No change", D41; T3).
+//
+// Changed on 2026-12-06 by S05-25 (T3): the writes now refuse what no
+// screen offers, in the library's order. Observation 32's "(as built)"
+// test and observation 33's two ("Fix position" on a "not there" row,
+// "Change date" on a replaced row) went; `place_writes_test.dart`'s
+// "S05-25 AC2", "AC3" and "AC4" tests pin the refusals and the order.
+// Observation 31's first test was split: its "Change date" half is now a
+// test of the refusal, without "(as built)", and its "Remove this change"
+// half keeps its name. The AC1 rollback test and the AC5/AC6 stored-row
+// check expect "Change date" on a replaced row to be refused.
 import 'dart:convert';
 import 'dart:math';
 
@@ -433,7 +443,6 @@ void main() {
           'setDate (Change date, with two replaced rows)',
           (w) => w.setDate(id, mid, day(2023)),
         ),
-        ('setDate (a replaced row)', (w) => w.setDate(id, r1, day(2020))),
         (
           'notThereFrom',
           (w) =>
@@ -471,6 +480,17 @@ void main() {
         }
       }
       expect(await snapshot(), before);
+      // Changed on 2026-12-06 by S05-25 AC3: "Change date" on a replaced
+      // row ("setDate (a replaced row)" above) is refused as invalid
+      // (S05-6 AC6), so it writes nothing to roll back: it left the calls
+      // and is pinned refused here, by the failing writes too.
+      for (final w in [places, _Failing(places, failDerive: true)]) {
+        await expectLater(
+          w.setDate(id, r1, day(2020)),
+          throwsRefused(WriteRefusalReason.invalid),
+        );
+        expect(await snapshot(), before);
+      }
     });
 
     test('QA S05-9 AC1: the boundary\'s change and "Add to the 2023 map?" '
@@ -622,40 +642,6 @@ void main() {
       );
       expect(await snapshot(), deleted);
     });
-
-    test('QA S05-9 AC2 (as built, observation 32): "Add to the 2023 map?" '
-        'checks its shape and year before the dates shown, so a stale '
-        'offer with a bad shape is refused as invalid, not changed', () async {
-      await seedBoundary(propertyId, [
-        _row('b1', day(2024, 3, 3), outline(1), order: 1),
-      ]);
-      final h = await boundaryHistory(propertyId);
-      final add = offerYearAdd(h, _y2023, _today)!;
-      await data.writer.update(
-        data.db.propertyBoundaries,
-        'b1',
-        const PropertyBoundariesCompanion(effectiveFrom: Value('2023-05-01')),
-        data.stamps.stamp,
-      );
-      final before = await snapshot();
-      await expectLater(
-        boundary.addToYear(propertyId, add, year: 2023, shape: outline(9)),
-        throwsRefused(WriteRefusalReason.changed),
-      );
-      final bowTie = AreaGeometry([
-        AreaPart([
-          GeoPoint(30.00, -98.00),
-          GeoPoint(30.01, -97.99),
-          GeoPoint(30.01, -98.00),
-          GeoPoint(30.00, -97.99),
-        ]),
-      ]);
-      await expectLater(
-        boundary.addToYear(propertyId, add, year: 2023, shape: bowTie),
-        throwsRefused(WriteRefusalReason.invalid),
-      );
-      expect(await snapshot(), before);
-    });
   });
 
   group('QA S05-9 AC2 (round 5, D40): a box opened, the rows changed '
@@ -794,12 +780,15 @@ void main() {
       print('QA S05-9 AC2 outcomes: $outcomes');
     });
 
+    // Split on 2026-12-06 by S05-25 AC3 (T3): this "Remove this change"
+    // half stays "(as built)" until the sync design pass; its "Change
+    // date" half ("a place that becomes replaced moves alone on "Change
+    // date"") is now refused, and is the next test, without "(as built)".
     test(
       'QA S05-9 AC2 (as built, observation 31): the dates shown don\'t '
       'say whether the row counts. A replaced row whose replacing row is '
       'removed underneath counts again with the same dates, so "Remove '
-      'this change", which changed no day when shown, removes a place; '
-      'and a place that becomes replaced moves alone on "Change date"',
+      'this change", which changed no day when shown, removes a place',
       () async {
         // The box: "r" is replaced by "q" on 2022 (S05-6 AC6).
         final id = await seedFeature([
@@ -824,40 +813,52 @@ void main() {
         // 2022 and 2023 were "r"'s; now they are "a"'s.
         expect(h1.onDate(day(2023))!.id, 'r');
         expect(after.onDate(day(2023))!.id, 'a');
-
-        // The box: "p" counts on 2022 to 2023 ("Change date" to 2023).
-        final other = await seedFeature([
-          _row('a', null, spot(1), order: 1),
-          _row('p', day(2022), spot(2), order: 2),
-          _row('b', day(2024), spot(4), order: 4),
-        ], prefix: 'x-');
-        final p0 = await featureHistory(other);
-        final pBox = ShownDates.of(p0.placeWithId('x-p')!);
-        // Underneath, another row on 2022, created later, replaces it.
-        data.stamps.now = _now;
-        await data.writer.insert(
-          data.db.mapFeaturePlacements,
-          MapFeaturePlacementsCompanion(
-            id: const Value('x-q'),
-            propertyId: Value(propertyId),
-            mapFeatureId: Value(other),
-            effectiveFrom: const Value('2022-01-01'),
-            geometry: Value(toGeoJson(spot(3))),
-          ),
-          data.stamps.stamp,
-        );
-        final p1 = await featureHistory(other);
-        expect(ShownDates.inHistory(p1, 'x-p'), pBox);
-        await places.setDate(other, pBox, day(2023));
-        final p2 = await featureHistory(other);
-        // Asked as the place that counts, "Change date" to 2023 would leave
-        // 2022 to "a"; "p" moved alone, so 2022 stays "q"'s and 2023 became
-        // "p"'s.
-        expect(p2.onDate(day(2022, 6))!.id, 'x-q');
-        expect(p1.onDate(day(2023, 6))!.id, 'x-q');
-        expect(p2.onDate(day(2023, 6))!.id, 'x-p');
       },
     );
+
+    // Observation 31's "Change date" half, until 2026-12-06 "(as built)":
+    // "p" moved alone, so 2022 stayed "q"'s and 2023 became "p"'s. S05-25
+    // AC3 refuses it (T3).
+    test('QA S05-9 AC2, S05-25 AC3 (observation 31): a place that becomes '
+        'replaced after its "Change date" box opened keeps the dates shown, '
+        'and "Change date" on it is refused as invalid, writing nothing: a '
+        'replaced row takes "Remove this change" only', () async {
+      // The box: "p" counts on 2022 to 2023 ("Change date" to 2023).
+      final other = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('p', day(2022), spot(2), order: 2),
+        _row('b', day(2024), spot(4), order: 4),
+      ], prefix: 'x-');
+      final p0 = await featureHistory(other);
+      final pBox = ShownDates.of(p0.placeWithId('x-p')!);
+      // Underneath, another row on 2022, created later, replaces it.
+      data.stamps.now = _now;
+      await data.writer.insert(
+        data.db.mapFeaturePlacements,
+        MapFeaturePlacementsCompanion(
+          id: const Value('x-q'),
+          propertyId: Value(propertyId),
+          mapFeatureId: Value(other),
+          effectiveFrom: const Value('2022-01-01'),
+          geometry: Value(toGeoJson(spot(3))),
+        ),
+        data.stamps.stamp,
+      );
+      final p1 = await featureHistory(other);
+      expect(ShownDates.inHistory(p1, 'x-p'), pBox);
+      expect([for (final r in p1.replaced) r.id], ['x-p']);
+      final before = await snapshot();
+      await expectLater(
+        places.setDate(other, pBox, day(2023)),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before);
+      // 2022 to 2023 stay "q"'s, as the rows were.
+      final p2 = await featureHistory(other);
+      expect(p2.onDate(day(2022, 6))!.id, 'x-q');
+      expect(p2.onDate(day(2023, 6))!.id, 'x-q');
+      expect([for (final r in p2.replaced) r.id], ['x-p']);
+    });
 
     // Observation 31's "It's back" half was closed "No change" by the
     // analyst on 2026-12-06 (D41: a write names only its own field), so
@@ -1167,7 +1168,7 @@ void main() {
             if (d == f) continue;
           }
           final shape = r.shape;
-          final List<String?> Function() expected;
+          final List<String?> Function()? expected;
           if (isCounting) {
             if (d == null) {
               expected = () => fill(null, addDays(f!, -1), shape);
@@ -1181,13 +1182,11 @@ void main() {
               expected = () => fill(f, addDays(d!, -1), prior);
             }
           } else {
-            if (d == null) {
-              expected = () => fill(null, addDays(f!, -1), shape);
-            } else if (f != null && d.isBefore(f)) {
-              expected = () => fill(d, addDays(f, -1), shape);
-            } else {
-              expected = () => fill(d, lastDay, shape);
-            }
+            // Changed on 2026-12-06 by S05-25 AC3: a replaced row takes
+            // "Remove this change" only (S05-6 AC6), so "Change date" on it
+            // is refused as invalid and writes nothing, where it moved the
+            // row alone to its new date.
+            expected = null;
           }
           await check(
             'setDate${isCounting ? '' : ' replaced'}',
@@ -1210,15 +1209,17 @@ void main() {
       for (final answer in PlaceAnswer.values) {
         expect(all[answer.name] ?? 0, greaterThan(15), reason: '$all');
       }
+      // S05-25 AC3 (2026-12-06): "setDate replaced" is now always refused.
       for (final key in [
         'remove',
         'remove replaced',
         'remove refused',
         'setDate',
-        'setDate replaced',
+        'setDate replaced refused',
       ]) {
         expect(all[key] ?? 0, greaterThan(5), reason: '$key: $all');
       }
+      expect(all['setDate replaced'], isNull, reason: '$all');
       // ignore: avoid_print
       print('QA S05-9 AC6 features: $all');
     });
@@ -1228,7 +1229,13 @@ void main() {
       for (final answer in PlaceAnswer.values) {
         expect(stats[answer.name] ?? 0, greaterThan(3), reason: '$stats');
       }
-      expect(stats['setDate replaced'] ?? 0, greaterThan(3), reason: '$stats');
+      // S05-25 AC3 (2026-12-06): refused now, as for features.
+      expect(
+        stats['setDate replaced refused'] ?? 0,
+        greaterThan(3),
+        reason: '$stats',
+      );
+      expect(stats['setDate replaced'], isNull, reason: '$stats');
       // ignore: avoid_print
       print('QA S05-9 AC6 boundary: $stats');
     });
@@ -1322,34 +1329,6 @@ void main() {
         throwsA(anything),
       );
       expect(await snapshot(), before);
-    });
-  });
-
-  group('QA S05-9 (round 5): answers no screen asks', () {
-    test('QA S05-9 AC4 (as built, observation 33): "Fix position" on a '
-        '"not there" row, which S05-6 AC5 doesn\'t offer, is written: the '
-        'feature is back on the map on those days', () async {
-      final id = await seedFeature([
-        _row('a', null, spot(1), order: 1),
-        _row('down', day(2024), null, order: 2),
-      ]);
-      final h = await featureHistory(id);
-      expect(h.today, isNull);
-      await places.fix(id, ShownDates.of(h.placeWithId('down')!), spot(9));
-      expect((await featureHistory(id)).onDate(day(2024, 2))!.shape, spot(9));
-    });
-
-    test('QA S05-9 AC4 (as built, observation 33): "Change date" on a '
-        'replaced row, which S05-6 AC6 doesn\'t offer ("Remove this change" '
-        'only), is written', () async {
-      final id = await seedFeature([
-        _row('a', null, spot(1), order: 1),
-        _row('r', day(2024), spot(2), order: 2),
-        _row('q', day(2024), spot(3), order: 3),
-      ]);
-      final h = await featureHistory(id);
-      await places.setDate(id, ShownDates.inHistory(h, 'r')!, day(2023));
-      expect((await featureHistory(id)).replaced, isEmpty);
     });
   });
 

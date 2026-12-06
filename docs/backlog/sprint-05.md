@@ -4237,7 +4237,7 @@ Done. AC1 to AC6 pass, with no defect (`docs/qa/sprint-05-report.md`,
 
 ### S05-25 The writes refuse what no screen offers, and the filter store's old "Show" goes
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-9, MAP-17 (proposed, Q205), D11, D16, D40, D45, S04-31, S04-38; design 6.1 ("Where it's been"), 6.3; QA observations 31 to 33 (round 5); S05-3's handoff ("For S05-9 and the analyst")
 
 Added on 2026-12-06 by "Observations triaged during v0.5.0". Plumbing in
@@ -4322,6 +4322,175 @@ criteria already say, before S05-8 and S05-6 call them.
   pass's ("Out of scope for v0.5.0").
 - Needs S05-9 `Done` (QA's retest of D05-2 and D05-3, `6de6ee4`) and
   S05-3 merged; before S05-8 (`addToYear`) and S05-6.
+
+**Handoff (developer, 2026-12-06)**
+
+Built on `87e4a00`. No screen, no text, no package, no schema. Every
+criterion has a test, and each key rule was probed: broken, a test
+failed, restored (below).
+
+- **What changed (`app/lib/`):**
+  - `core/data/map_filter_store.dart` (AC1): `showFeature` is gone, with
+    its now unused import; a comment points to `showHiddenFeature`.
+    `MapFilter.showing` (S04-38's rule, `map_filter.dart`) is left as it
+    is: AC1 names only `showFeature` (see the reading below).
+  - `core/domain/map/placement_changes.dart`:
+    - `offerFix` (AC2): `Offered()` when the place shown has a shape
+      this version can read (`Place.isDrawn`), else `NotOffered()` with
+      no `WhyNotOffered`. That covers a "not there" row and a shape it
+      can't read (D16) alike. `offerFor` follows.
+    - `yearAddOn(history, year)` (AC4, new): `offerYearAdd`'s rows part,
+      whatever year today is; `offerYearAdd` is now "a past year, then
+      `yearAddOn`", unchanged in what it returns.
+  - `core/data/place_writes.dart`:
+    - `fix` (AC2) checks `offerFix` through a new
+      `PlaceChange.offered(answer, view)` (the offer half of
+      `checkAnswer`, which now calls it), with today's view: the offer
+      is the same in every view, and `fix` has no view.
+    - `setDate` with no view (AC3) refuses a replaced row
+      (`c.shownPlace == null`) as `invalid` before its other checks. It
+      runs inside `change()`, after gone and changed. A row that became
+      replaced after its box opened still passes D40's check (the same
+      dates, observation 31) and is refused here. `applyDate` is
+      unchanged. With a view, a replaced row was already refused
+      (`checkAnswer` reads `c.place`).
+    - Doc comments: the library's list of `invalid` reasons,
+      `setDate`, and `PlaceChange.place` (a replaced row takes "Remove
+      this change" only).
+  - `core/data/repositories/property_repository.dart` (AC4; not in the
+    story's file list, but `addToYear` is `BoundaryPlaceWrites`' own):
+    `addToYear` compares `yearAddOn(c.history, year)` with the add shown
+    first (`changed`), then checks the shape and the year (`invalid`).
+- **A reading on AC4 (for QA and the analyst).** The AC says "the
+  `offerYearAdd` comparison comes before the shape and year checks".
+  Comparing `offerYearAdd` itself first would make the year check dead
+  code: `offerYearAdd` gives null for a year that isn't past, so every
+  such call would be `changed`, and `invalid` for the year could never
+  be reached. So the comparison uses `offerYearAdd`'s rows
+  (`yearAddOn`), whatever year today is. A stale add is `changed`
+  whatever its shape and year (the AC). With the add the rows give, a
+  year that isn't past is still `invalid`, for example a property with
+  no boundary asked for 2026. Nothing a screen sends changes: every box
+  is on a past year, where the two functions agree (unit-tested).
+- **Tests** (filed by unit, T1; no test file imports another, T2;
+  shared helper in `test/support/`):
+  - `test/core/domain/map/placement_changes_test.dart`: "S05-25 AC2"
+    (two tests: a readable place is offered "Fix position" on today's
+    map, 2023, 2026 and a date; a "not there" row and an unreadable
+    shape aren't, in any view, with no line) and "S05-25 AC4"
+    (`yearAddOn` and `offerYearAdd` agree on past years; `yearAddOn`
+    answers for the current year too).
+  - `test/core/data/place_writes_test.dart`, group "S05-25: the writes
+    refuse what no screen offers":
+    - AC2: `fix` on a "not there" row or an unreadable shape is
+      `invalid` and writes nothing, for a feature and for the boundary;
+      with stale dates it is `changed` (the library's order); a readable
+      place off today's map, and today's, is fixed.
+    - AC3: `setDate` with no view on a replaced row is `invalid` and
+      writes nothing (2023, 2025 and no date; a feature and the
+      boundary), also for a row that became replaced after its box
+      opened. On the row that counts it takes the replaced row with it
+      (observation 27). `remove` on a replaced row is unchanged.
+    - AC4: a stale add is `changed` with a bow tie, a year that isn't
+      past, both, or neither. A fresh add with a bow tie, or a year that
+      isn't past (2026, 2027) on a property with no boundary, is
+      `invalid`. A deleted property is `gone`. The fresh add is written.
+      Nothing is written by any refusal.
+  - `test/support/widget_ref_scope.dart` (new): `pumpRefScope`, a
+    `ProviderScope` with a `WidgetRef` to call `showHiddenFeature` with.
+- **Tests deleted, rewritten or changed** (each with a dated note):
+  - AC1. No test of `showHiddenFeature` or `showingInView` had the
+    arrangement of `showFeature`'s tests: the filter saved at the tap,
+    another property's filter, the stored text, "No activity". So all
+    seven were rewritten against `showHiddenFeature`, none removed
+    unreplaced:
+    - `map_filter_store_test.dart`'s S04-31 AC4 group (3) and
+      `map_filter_store_show_year_test.dart`'s S04-38 AC3 group (3; the
+      file is deleted, as it held only these) are now the group
+      "S04-31 AC4, S04-38 AC3: showHiddenFeature saves the changed
+      filter" in `test/features/map/show_hidden_feature_test.dart`.
+      `showHiddenFeature` is a `features/map/` function (T1). Each test
+      keeps its arrangement and assertions. Where the feeder is on the
+      2026 map with no 2026 work, three tests now expect 2026 kept and
+      "Only features with work logged" off (S05-3 AC8), where S04-38 set
+      "Any year". The `watch` read runs in `tester.runAsync`: drift's
+      stream doesn't emit in the test's fake time.
+    - `show_hidden_feature_round6_qa_test.dart`'s "QA S04-31 AC4 (D6)"
+      is rewritten in place (now a `testWidgets`), with the same
+      expectation change.
+    - S05-3 AC2's stored-text tests stay in `map_filter_store_test.dart`.
+      S05-2 AC9's are in `map_filter_test.dart`, untouched.
+  - AC2, AC3, AC4 in `place_writes_qa_test.dart` (T3; header updated):
+    - Deleted: "(as built, observation 32)" and both "(as built,
+      observation 33)" tests ("Fix position" on a "not there" row;
+      "Change date" on a replaced row). Their group is gone. The
+      refusals and the order are pinned by the S05-25 tests above.
+    - Split: observation 31's first test. Its "Remove this change" half
+      keeps its name ("(as built, observation 31)"), less the clause
+      about "Change date". Its "Change date" half is now "QA S05-9 AC2,
+      S05-25 AC3 (observation 31): …", without "(as built)", and expects
+      the refusal with nothing written.
+    - The AC5/AC6 stored-row check expects "Change date" on a replaced
+      row to be refused (`setDate replaced refused`; features 230 and
+      the boundary 69 over the seeds). Its floors now count that key and
+      pin that `setDate replaced` never writes.
+    - The AC1 rollback test: "setDate (a replaced row)" left its list of
+      calls that write. It is pinned refused, through the failing writes
+      too.
+  - `place_writes_test.dart` (the developer's S05-9 tests):
+    - "S05-9 AC4: a replaced row takes "Change date" and "Remove this
+      change" only" is now "S05-9 AC4, S05-25 AC3: a replaced row takes
+      "Remove this change" only (S05-6 AC6)", and expects the refusal.
+    - "a line or an area that breaks today's rules …" asked
+      `addToYear(YearAdd(null), year: 2026)` on a property whose 2026
+      has a boundary. That is now `changed` (AC4), so its year case uses
+      a property with no boundary and stays `invalid`.
+    - The seeded AC6 test changes no replaced row's date, so it is
+      unchanged.
+  - "(as built)" count: three fewer (observation 32's one, observation
+    33's two). Observation 31's "Remove this change" half and 34's stay
+    until the sync design pass.
+- **Probes** (each broke one rule, ran the tests, then restored it):
+  - `offerFix` always offered: the domain AC2 test and the write AC2
+    test fail.
+  - `fix` without its offer check: the write AC2 test fails.
+  - `setDate`'s replaced-row refusal off: six fail. They are the
+    developer's AC3 and S05-9 AC4 tests, and QA's split observation 31
+    test, rollback test and both stored-row checks.
+  - `addToYear` checking the shape, or the year, before the comparison:
+    the AC4 test fails (`invalid` where `changed` was expected).
+  - `showHiddenFeature` applying S04-38's `MapFilter.showing` instead of
+    `showingInView`: four of the seven rewritten AC1 tests fail. The
+    other three expect the same under both rules.
+- **How to verify:** from `app/`, `flutter analyze` (no issues), then
+  `dart run tool/test_shards.dart --shard k --of 3 --run` for k = 1 to
+  3. On this batch: shard 1 had 3,254 pass and 7 skipped (24:06),
+  shard 2 had 2,861 pass and 1 skipped (21:26; 1 and 2 ran together),
+  and shard 3 had 2,985 pass and 4 skipped (21:03). That is 9,100
+  passing, every scan included, with no hang.
+- **Readings for S05-8 and S05-6:**
+  - S05-8: `addToYear` takes the `YearAdd` that `offerYearAdd` gave the
+    box, on a past year. A stale one is `changed` before anything else,
+    so a redrawn bad outline in a stale box says the dates changed.
+    "Fix the outline" on a boundary row with no readable outline (D16,
+    or a "No boundary from" row) is refused as `invalid`, so the screen
+    shouldn't offer it there (`offerFix`).
+  - S05-6: show "Fix position" where `offerFix(q).isOffered` (not on a
+    "Removed" row or an unreadable one, AC5). Show "Change date" only on
+    a row that counts: `history.placeWithId(id) != null`, so not on
+    `history.replaced` (AC6). The write refuses both as `invalid`, and
+    AC7's message covers it. "Change date" on a row that counts still
+    takes the rows it replaced. "Remove this change" on a replaced row
+    is unchanged.
+- **For the analyst:** with `showFeature` gone, `MapFilter.showing`
+  (S04-38's rule) has no caller in `lib/`. Its tests are
+  `map_filter_show_year_test.dart` and
+  `map_filter_show_year_round10_qa_test.dart`. That is the staleness
+  observation 39 named, one level down. AC1 names only `showFeature`, so
+  it stays. `map_data.dart` and `late_answer_scan_test.dart` still say
+  "as `MapFilterStore.showFeature` did", in the past tense, which stays
+  true. S05-13's "Fix position is always offered" test keeps its name:
+  its place has a shape (the triage's reading 1).
 
 ### S05-5 "No longer there", and "On the property since"
 

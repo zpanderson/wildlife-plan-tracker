@@ -18,11 +18,13 @@
 /// - [WriteRefusalReason.changed]: the place's dates as stored aren't the
 ///   ones the user was shown ([ShownDates], D40; S05-9 AC2);
 /// - [WriteRefusalReason.invalid]: one of S05-13's validations fails (D11;
-///   S05-9 AC4): the answer isn't offered for the place on the view, its
-///   date is outside its limits, isn't a date or is in the future, a "not
-///   there" row would hold from the beginning, the shape fails today's
-///   rules or isn't the feature's kind, or the last place with a shape
-///   would be removed.
+///   S05-9 AC4): the answer isn't offered for the place on the view (a
+///   place with no shape this version can read has nothing to fix, and a
+///   replaced row takes "Remove this change" only, S05-25), its date is
+///   outside its limits, isn't a date or is in the future, a "not there"
+///   row would hold from the beginning, the shape fails today's rules or
+///   isn't the feature's kind, or the last place with a shape would be
+///   removed.
 ///
 /// Changes from another phone skip the validations and D40's check (D11,
 /// design 6.6): they arrive through [storeFromAnotherPhone], which nothing
@@ -185,13 +187,17 @@ abstract class PlaceWrites {
 
   /// "Fix position" / "Fix the outline" (S05-9 AC1): the place [shown] gets
   /// [shape], every day of it. Returns the live rows after the change, as
-  /// every write here does.
+  /// every write here does. Asked in any view, about a place with a shape
+  /// this version can read (`offerFix`): a "not there" row or a shape it
+  /// can't read (D16) is refused as invalid (S05-25 AC2).
   Future<List<Placement>> fix(
     String parentId,
     ShownDates shown,
     Geometry shape,
   ) => change(parentId, shown, (c) {
     c.checkShape(shape);
+    // "Fix position" is offered alike in every view (S05-13 AC1).
+    c.offered(PlaceAnswer.fix, MapShown.today);
     return c.apply(PlaceAnswer.fix, shape: shape);
   });
 
@@ -254,8 +260,15 @@ abstract class PlaceWrites {
   /// limits; a date is needed). Without, it is "On the property since"
   /// (S05-5) or "Change date" (S05-6): any day up to today, or null for
   /// "from the beginning", which a "not there" row can't take
-  /// (`placementDateProblem`, D05-3). A replaced row's date may be changed
-  /// too; it then moves alone.
+  /// (`placementDateProblem`, D05-3).
+  ///
+  /// A replaced row takes no date: it is refused as invalid, also when it
+  /// became replaced after its box opened (its dates shown still match,
+  /// QA observation 31). It shows no dates of its own, so a date would put
+  /// a place on days nobody was shown (D40); it takes "Remove this change"
+  /// only (S05-6 AC6; design 6.1, "Where it's been"; S05-25 AC3).
+  /// `applyDate` keeps its rule for one (it moves alone); only this write
+  /// refuses the call.
   Future<List<Placement>> setDate(
     String parentId,
     ShownDates shown,
@@ -265,6 +278,12 @@ abstract class PlaceWrites {
     if (view != null) {
       c.checkAnswer(PlaceAnswer.notThereYet, view, date);
     } else {
+      if (c.shownPlace == null) {
+        throw WriteRefused(
+          WriteRefusalReason.invalid,
+          'A replaced row takes no date: ${shown.id}',
+        );
+      }
       refuseIfInvalid(
         placementDateProblem(c.row(shown.id), date, today: c.today),
         shown.id,
@@ -445,9 +464,9 @@ final class PlaceChange {
   /// or no place is asked about.
   final Place? shownPlace;
 
-  /// The place asked about. A replaced row isn't a place: only "Change
-  /// date" and "Remove this change" take one (S05-6 AC6), so any answer
-  /// asked about it is refused as invalid.
+  /// The place asked about. A replaced row isn't a place: only "Remove
+  /// this change" takes one (S05-6 AC6, S05-25 AC3), so any answer asked
+  /// about it is refused as invalid.
   Place get place =>
       shownPlace ??
       (throw const WriteRefused(
@@ -478,6 +497,12 @@ final class PlaceChange {
         '${place.id} isn\'t the place $view shows',
       );
     }
+    checkDate(answer, offered(answer, view), date);
+  }
+
+  /// [answer]'s offer on [view] for the place asked about (`offerFor`), or
+  /// a refusal as invalid when it isn't offered.
+  Offered offered(PlaceAnswer answer, MapShown view) {
     final offer = offerFor(
       answer,
       PlaceQuestion(
@@ -493,7 +518,7 @@ final class PlaceChange {
         '${answer.name} isn\'t offered on $view: $offer',
       );
     }
-    checkDate(answer, offer, date);
+    return offer;
   }
 
   /// Refuses [date] when it isn't a work date, is in the future or is

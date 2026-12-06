@@ -208,8 +208,13 @@ AnswerOffer offerMoved(PlaceQuestion q) {
   return _fromDate(_dayAfter(q.shown.firstDay), q.today, q.today);
 }
 
-/// "Fix position" / "Fix the outline": always, with no date.
-AnswerOffer offerFix(PlaceQuestion q) => const Offered();
+/// "Fix position" / "Fix the outline": in every view, with no date, for a
+/// place with a shape this version can read (S05-13 AC1, S05-25 AC2), which
+/// every place a view draws has. A "not there" row or a shape it can't read
+/// (D16) has nothing to fix (design 6.1, "Where it's been"; D40), and no
+/// screen shows such a row with its tools (S05-6 AC5), so it has no line.
+AnswerOffer offerFix(PlaceQuestion q) =>
+    q.shown.isDrawn ? const Offered() : const NotOffered();
 
 /// "It moved later" / "It changed later" (Q201): on a past year, when the
 /// place shown runs past Dec 31 of it. Its date is from Jan 1 of the next
@@ -360,8 +365,17 @@ final class YearAdd {
 /// isn't a past year or the year already has a boundary.
 YearAdd? offerYearAdd(PlaceHistory history, MapShown view, DateTime today) {
   if (view is! YearMap || view.year >= calendarDate(today).year) return null;
-  if (history.inYear(view.year) != null) return null;
-  final january = DateTime.utc(view.year);
+  return yearAddOn(history, view.year);
+}
+
+/// What "Add to the [year] map?" adds on [history]'s rows, whatever year
+/// today is: null when [year] already has a boundary. [offerYearAdd]
+/// offers it on a past year only. The write compares it with the add the
+/// box showed before it checks the shape and the year, so a stale box is
+/// refused as changed whatever else is wrong with it (S05-25 AC4).
+YearAdd? yearAddOn(PlaceHistory history, int year) {
+  if (history.inYear(year) != null) return null;
+  final january = DateTime.utc(year);
   final heldOnJanuary1 = history.places.any(
     (place) => !place.startsAfter(january),
   );
