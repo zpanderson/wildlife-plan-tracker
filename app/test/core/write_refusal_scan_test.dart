@@ -262,4 +262,75 @@ void main() {
       expect(classTestsIn(path, source), [endsWith(': StateError')]);
     });
   });
+
+  group('QA S05-21 AC4 (round 8): what the name rule reaches', () {
+    test('QA S05-21 AC4 (round 8): it also finds a class through an import '
+        'prefix, a nullable type, a closure, a switch statement\'s case with '
+        'a guard and a catch on Error', () {
+      const source = '''
+import 'dart:core' as core;
+
+void save(Future<void> write) {
+  if (error is core.ArgumentError) say('a');
+  if (error is StateError?) say('b');
+  write.catchError((e) => e is ArgumentError ? say('c') : say('d'));
+  switch (error) {
+    case StateError(:final message) when message.isNotEmpty:
+      say(message);
+    case final UnsupportedError e:
+      say('\$e');
+  }
+  try {
+    say('e');
+  } on Error catch (e) {
+    say('\$e');
+  } on core.StateError {
+    say('f');
+  }
+}
+''';
+      expect(
+        classTestsIn(
+          'qa.dart',
+          source,
+        ).map((line) => line.substring(line.indexOf(': ') + 2)),
+        [
+          'error is core.ArgumentError',
+          'error is StateError?',
+          'e is ArgumentError',
+          'StateError(: final message)',
+          'final UnsupportedError e',
+          'Error',
+          'core.StateError',
+        ],
+      );
+    });
+
+    test('QA S05-21 AC4 (round 8, as built, observation 43): it doesn\'t see '
+        'a choice made by an Exception class\'s catch, a type argument, the '
+        'error\'s text, an alias, or a class not named for an error', () {
+      const source = '''
+typedef Refusal = ArgumentError;
+
+void save(Future<void> write) async {
+  try {
+    await write;
+  } on PlanFileRefused catch (e) {
+    say(e.message);
+  } on TimeoutException {
+    say('slow');
+  } on Exception {
+    say('failed');
+  }
+  await write.onError<ArgumentError>((e, s) => say('limit'));
+  if (errors.whereType<StateError>().isNotEmpty) say('gone');
+  if ('\$error'.contains('limit')) say('limit');
+  if (error.toString().startsWith('StateError')) say('gone');
+  if (error is Refusal) say('limit');
+  if (error is LocationFailure) say('no fix');
+}
+''';
+      expect(classTestsIn('qa.dart', source), isEmpty);
+    });
+  });
 }

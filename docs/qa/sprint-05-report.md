@@ -2864,3 +2864,370 @@ on …".
 - S05-17: **Todo**, moved to the next release with L3.
 
 **Open defects:** D05-4 (S05-3, minor).
+
+## Round 8: S05-21, S05-4, S05-16 and D05-4
+
+On 2026-12-06, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard 78791c1`
+("Merge QA Sprint 5 round 7 (S05-9, S05-7) into sprint-05"). S05-21 is
+`56364b9` (merged as `b5f681d`), built on `d49734d`, and was merged
+without a QA round, so it is verified in full here. S05-4, S05-16 and
+D05-4's fix are `2037fbe` (merged as `59d94e0`, with a conflict
+resolved in `year_map_test.dart` and the sprint file). QA touched no
+file under `app/lib/`. A developer was building S05-20 on this machine
+at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-21 Write refusals: the type, and one rule in every screen | 4 | 4 | 0 | 0 | Done |
+| S05-4 "It moved" or "Fix position" | 10 | 9 | 0 | 1 (AC10) | Done, AC10 a phone check |
+| S05-16 "Go to my location"'s messages after the Map tab is left (optional) | 2 | 2 | 0 | 0 | Done |
+| S05-3 The year's map (D05-4 retest) | 9 | 9 | 0 | 0 | Done |
+
+- **D05-4 is fixed.** "Clear" keeps the year on any year's map, so a
+  running drawing or "Edit shape" goes on. QA's "(as built, D05-4)" test
+  is gone, and the merged `year_map_test.dart` keeps both S05-7's change
+  and D05-4's group. S05-3 is `Done`.
+- **No defect was found**, so D05-5 is unused.
+- **Observations 43 to 46** are new: what the refusal scan can't see
+  (43), a bug leaves the four screens busy (44), the import wizard's
+  catch-all (45), and S05-4's own tests assume CI's zones (46, with
+  observation 41). None needs the owner.
+
+### Results of analyze and test (round 8)
+
+Run from `app/` after `git reset --hard 78791c1`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's five changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,086 files, 0 changed |
+| Other time zones (targeted runs) | QA's 14 new tests pass in UTC, `TZ=America/Chicago`, `TZ=Australia/Sydney`, `Pacific/Kiritimati` (UTC+14) and `Pacific/Pago_Pago` (UTC−11). `place_change_box_test.dart` passes in Chicago (40). In Sydney, six of the developer's S05-4 tests fail, each a fixture that expects Nov 28 where the test clock (Nov 28, 15:00 UTC) is already Nov 29 (observation 46) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time | All passed: **9,096 passed, 12 skipped, 0 failed** (694 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 232 files, 3,053 passed, 4 skipped, 17:49:33 to 18:12:12 (22:39). Shard 2: 231 files, 3,331 passed, 5 skipped, 17:49:33 to 18:12:38 (23:05, beside shard 1). Shard 3: 231 files, 2,712 passed, 3 skipped, 18:12:22 to 18:27:31 (15:09, beside the end of shard 2). 60:53 of shard time. QA's 14 new tests are in shard 1 (`map_position_test.dart`, `year_map_test.dart`: 4), shard 2 (`write_refusal_scan_test.dart`, `place_change_box_test.dart`: 8) and shard 3 (`map_point_test.dart`: 2); without them, 9,082 passed. The 12 skipped are the test host's: they need `TZ=America/Chicago` or `SEED_MAP_BACKUP` |
+
+Logs are in the session's scratchpad:
+
+- `qa-s05-round8-shard-1.log` to `-3.log`, with `-shard-k-files.txt`
+  for each shard's file list and `.start` and `.end` for its times;
+- `qa-s05-round8-analyze.log` and `qa-s05-round8-setup.log`;
+- `qa-s05-round8-place-change-box-<zone>.log` (S05-4's file in Chicago
+  and Sydney), `qa-s05-round8-qa-<zone>.log` and
+  `qa-s05-round8-qa-only-<zone>.log` (QA's tests in five zones).
+
+QA added 14 tests, all run, none skipped, all formatted. Each is in a
+`group('QA … (round 8)')` in its unit's test file (T1), with the round
+in its name. No file was added. The tests import only what their files
+already import (T2).
+
+- `app/test/core/write_refusal_scan_test.dart`, group `QA S05-21 AC4
+  (round 8): what the name rule reaches` (2):
+  - the scan also finds a class through an import prefix
+    (`core.ArgumentError`), a nullable type, a closure's `is`, a switch
+    statement's case with a guard, a `catch` on `Error` and on a prefixed
+    `StateError`;
+  - "(as built, observation 43)": it doesn't see a choice made by a
+    `catch` on an `Exception` class, a type argument (`onError<…>`,
+    `whereType<…>`), the error's text, a `typedef` alias, or a class not
+    named for an error.
+- `app/test/features/properties/map_point_test.dart`, group `QA S05-21
+  (round 8): a bug in a write leaves the screen busy` (2, "(as built,
+  observation 44)"): after an `UnsupportedError` in "Use my current
+  location", the row stays on "Finding your position…" with its three
+  buttons off, until Property details opens again; after one in "Place
+  on map"'s Save, Save stays off, and "Cancel" still goes back with the
+  point as stored.
+- `app/test/features/map/place_change_box_test.dart`, group `QA S05-4
+  (round 8)` (6):
+  - a feature added at 23:30 local time, moved at 23:45: the plain
+    dialog, a fix;
+  - one added at 23:50 local time the day before, moved at 00:10: the
+    box asks, and "It moved" is from the new day. The times are local,
+    so in a zone behind or ahead of UTC a date read in UTC would fail
+    one of the two;
+  - AC8 for a shape: with 2026 chosen, a food plot taken down on Apr 1,
+    2026 gets "Save the new shape of Food plot 9?" with "Fix the
+    outline" alone, the maps line and no "Change date"; the fix keeps
+    the removal row;
+  - a tap outside the Move box is "Cancel": nothing is written, the point
+    goes back and moving goes on;
+  - reading 3: on a 360 x 640 dp phone at 2.0x text with a 100-character
+    name, the box scrolls, nothing overflows, and "It moved" and "Fix
+    position" are each reached and written (two tests). The expected
+    date comes from the test clock in the local zone (observation 41).
+- `app/test/features/map/map_position_test.dart`, group `QA S05-16
+  (round 8)` (3): a position found after the tab is left still moves
+  the camera and shows the dot, with no message; and reading 4: a
+  failure (denied, timed out) while a feature's sheet covers the map
+  shows no message, nor once the sheet closes, and the button asks
+  again.
+- `app/test/features/map/year_map_test.dart`, group `QA S05-3 (round 8):
+  D05-4 retest` (1): with 2026 chosen and a filter hiding a census route,
+  "Clear" during a changed "Edit shape" saves `MapFilter(year: 2026,
+  onlyWithWork: false)`; the edit goes on with its moves, still
+  registered as changed, no "Discard changes to this shape?" shows, and
+  Save writes the moved vertex. Before the fix "Clear" saved "Any
+  year", a view change, which ended the edit (round 6).
+
+### S05-21 Write refusals: the type, and one rule in every screen
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `write_refusal_test.dart` S05-21 AC1 (8 unit): an `Exception` with its reason for each of `invalid`, `gone`, `changed` and `limit`; its text; `refusalReason` for a `WriteRefused` and null for an `Exception`, an `ArgumentError`, a `StateError` and other errors; `isWriteRefusal` and `writeSucceeded` as before. Read: `write_refusal.dart` is in `core/domain/`, pure Dart. `WriteRefusalReason` is an enum, so a reason is added by a value (D45's "list that can grow"). `refusalReason(error)` is `error is WriteRefused ? error.reason : null`. `isWriteRefusal`'s expression is byte for byte as before; only its doc comment changed, so everything that showed a message still does (QA's round 25 "(as built, observation 100)" test still passes) | PASS |
+| 2 | `photo_repository_test.dart` and `entry_documents_test.dart` (unit): over the limit is `throwsRefused(limit)`, nothing written; a caption too long or another property's document is not `limit`. `failed_writes_map_test.dart` S05-21 AC2 (widget): the repository's own limit (the feature filled meanwhile) and a `WriteRefused(limit)` show the limit's message; `invalid` and an `ArgumentError` (a caption too long) show "The photos couldn't be added. Try again.". `property_documents_test.dart` S05-21 AC2: the property's own limit and `WriteRefused(limit)` show "A property can have up to 100 documents."; `invalid`, `ArgumentError`, `StateError`, `Exception` show "The document couldn't be saved.". Read: `PhotoRepository.addAll` and `DocumentRepository.addAttached` throw `WriteRefused(limit, detail)` before any write; `feature_sheet.dart`'s `onPrepared` and `property_documents_section.dart` choose by `refusalReason(error) == WriteRefusalReason.limit`. No other code caught the old `ArgumentError` to mean the limit: the `on ArgumentError` catches in `core/` are around building a `GeoPoint` or a `FileKey` and parsing, and the entry form's Save shows "The entry couldn't be saved." for any refusal, as before | PASS |
+| 3 | `map_icons_screen_test.dart`, `map_point_test.dart` and `property_documents_test.dart` S05-21 AC3 (widget): each of the five places, refused with a `WriteRefused`, an `Exception`, an `ArgumentError` (and a `StateError` for the point and the documents), says its message as before and keeps what is stored; an `UnsupportedError` surfaces (caught with `runZonedGuarded`) with no message. Read: `map_icons_screen.dart` `_save`, `place_on_map_screen.dart` `_save`, and `map_point_row.dart` `_useMyLocation` and `_remove` each open `on Object catch (error)` with `if (!isWriteRefusal(error)) rethrow;`. `property_documents_section.dart` uses `isWriteRefusal`, so a `StateError` now shows "The document couldn't be saved." and the files are discarded (observation 130 closed). Concern 3 (a bug leaves `_saving`/`_locating` set) is observation 44: no screen is stuck | PASS |
+| 4 | `write_refusal_scan_test.dart` S05-21 AC4 (6 unit): the analyzer's parser over every non-generated file in `lib/features/` and `lib/core/widgets/` finds nothing; it finds `is`, `is!`, `as`, object, variable and wildcard patterns, a `catch` on an `Error` class and `runtimeType`; `feature_sheet.dart` and `property_documents_section.dart` put back as built, and a `catch` on `StateError` in `map_icons_screen.dart`, each fail it. QA: the prefix, nullable, closure, guard and `on Error` forms are found. What it can't see is observation 43; none of it is in the scanned folders today but the `catch` clauses on `Exception` classes, which the story leaves to L2 | PASS |
+
+**The developer's readings 1 to 3.**
+
+1. **`property_step.dart`'s catch-all.** Agreed that it isn't one of
+   AC3's places and tests no class, so the scan is right to pass it. It
+   does matter a little: its `try` also wraps `widget.onNext()`, so a bug
+   in the write or in the step change shows "couldn't be saved" instead
+   of surfacing ("This step couldn't be saved. Try again.";
+  observation 45).
+2. **A bug leaves the screen busy.** Confirmed, and not stuck
+   (observation 44).
+3. **`error is WriteRefused` is flagged too.** Confirmed (the scan's
+   sample has `error as WriteRefused`). `refusalReason` is the way.
+
+### S05-4 "It moved" or "Fix position"
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `place_change_box_test.dart` S05-4 AC1 (4): the drag ends and the box offers "It moved" and "Fix position", each at least 48 dp, with "From today. Earlier dates keep the old place.", "Change date", "It was always here." and "Cancel", and no "Move"; "It moved" adds a place from today and keeps the earlier one; "Fix position" changes the place shown; "Cancel" writes nothing and keeps moving. `change_box_test.dart` (unit) the texts. QA: a tap outside the box is "Cancel". Read: `MovePointDialog` shows `ChangeAnswers` unless `todaysChangeBox` is `plain`; the answers are 48 dp (`changeBoxButtonHeight`) with 24 dp between them; `_writePlace` calls `places.moved` or `places.fix` | PASS |
+| 2 | `place_change_box_test.dart` S05-4 AC2 (2): the picker's first and last days, initial day and helper "Not sure of the day? Use Jan 1 of that year."; the line names the date chosen ("From Nov 20, 2026. …"); the advice counts the entries from it; "It moved" adds the place from it; the picker canceled keeps today. Read: the limits are `offerMoved`'s, from the day after the place shown began to today; `pickChangeDate` returns a date-only UTC value (D2) | PASS |
+| 3 | `place_change_box_test.dart` S05-4 AC3 (4): "Save the new shape of Food plot 2?" with "It changed" and "Fix the outline" and their lines; each writes as named; an unchanged shape ends with no box and nothing written; a shape whose edges cross shows its message and no box. Read: in `_saveEdit` the box comes after `edit.save()` (the full check) and `edit.changed`, and before `_savingShape` and the write | PASS |
+| 4 | `place_change_box_test.dart` S05-4 AC4 (3): a feature added today gets "Cancel" and "Move", a fix; on the day of its latest move, another move is the plain "Move"; a shape added today saves as a fix with no box. `change_box_test.dart` (unit). QA: the time zone (below). Read: `MapFeatureInfo.addedOn` is `dateOnly(createdAt.toLocal())`, the same as the write's `PlaceParent.addedOn` (`map_feature_repository.dart`), and `PlaceQuestion` reads both it and today with `calendarDate`; `changeIsPlainFix` compares them | PASS |
+| 5 | `place_change_box_test.dart` S05-4 AC5 (1): after "It moved", today's map draws the new place, 2025's map the old one, and the map on Jun 1, 2026 (S05-12's route with that date) the old one | PASS |
+| 6 | `place_change_box_test.dart` S05-4 AC6 (12): another property current under the open box, under the date picker and under Save's box: nothing written; a reminder closing the box (and the picker); "It moved" and "It changed" refused with an `Exception`, a `StateError` and a `WriteRefused`: "The point couldn't be moved." or "The shape couldn't be saved.", with the drag or the moves kept and Save on; D40: the dates changed under the open box, the write names the dates shown and is refused. `late_answer_scan_test.dart`'s two new probes. Read: `_questionFor` is read before the box; the token (`ask(run: …)`) is taken before the first wait and checked after the box, after the picker (`_ChangeAnswersState._changeDate`, a sheet token) and after the write | PASS |
+| 7 | `place_change_box_test.dart` S05-4 AC7 (4): "Cancel" returns to the edit with its moves, still changed and guarded; a tapped reminder asks "Discard changes to this shape?", and "Discard" ends the edit, closes Save's box and writes nothing; "Keep editing" keeps both; Save is disabled only while a held write runs. Read: `_savingShape` is set after the box, so `_shapeChanged` and the guard hold while it shows; `_askingSave` allows one box | PASS |
+| 8 | `place_change_box_test.dart` S05-4 AC8 (2): with 2026 chosen, Feeder 4 gets both answers; Feeder 9, taken down on Apr 1, 2026, gets "Fix position" alone with "This changes where Feeder 9 was from Mar 1, 2025 to Mar 31, 2026." and "Maps that change: 2025 to 2026.", and the fix keeps the removal. QA: the same for a food plot's Save box. Read: `todaysChangeBox` gives `fixOnly` when `offerMoved` isn't offered (`hasNext`) | PASS |
+| 9 | `place_change_box_test.dart` S05-4 AC9 (2): the row `dialog features/map/map_screen.dart _PropertyMapState._saveEdit` is on S04-43's list, and the box's four buttons are at least 48 dp. S04-43's guard and scan pass in the shards with the row. `pickChangeDate`'s `showDatePicker` needs none (QA round 14; v0.4.0 observation 131) | PASS |
+| 10 | Not done by the developer. The widget test covers the layout half of reading 3 (below); gloves, mis-taps and the real picker need the phone | Needs device |
+
+**The time zone of "added today".** `addedOn` is the feature's
+`created_at` on this phone's calendar. A feature added at 23:30 local
+time counts as added that day until local midnight, and not after it,
+in every zone QA tried. Both directions of a UTC slip are pinned by QA's
+two tests: in Chicago a UTC date would make the first ask and the
+second plain.
+
+**The changed tests.**
+
+- `test/support/place_write_fakes.dart` (new) holds `GatedPlaceWrites`
+  and `GatedPlacesFeatures`. `late_answers_test.dart`,
+  `shape_edit_round24_qa_test.dart` and `failed_writes_map_test.dart`
+  now hold or refuse the place writes instead of `setGeometry`, each
+  with a dated note, and still pin what they did (a held Move or Save,
+  a refusal's message).
+- The four tests on raw March rows (`draw_shapes_test.dart`'s O12,
+  `draw_shapes_round12a_qa_test.dart`'s two D16 tests and
+  `feature_sheet_round11a_qa_test.dart`'s D16 test) answer "Fix the
+  outline" or "Fix position". A fix changes the place shown, which is
+  what `setGeometry` did, so they still pin the same write.
+- `late_answer_scan_test.dart`: `_saveEdit`'s write is now its second
+  wait (index 1), with a dated note.
+
+**The developer's readings 1 to 6.**
+
+1. **"From today." when "Change date" picks today.** Agreed.
+2. **The picker's first day, Jan 1, 1900, for a place from the
+   beginning.** Agreed.
+3. **Today in the box and in the write.** Agreed: one clock. A box left
+   open across midnight writes "It moved" from the day it opened, which
+   the write accepts (a date up to today).
+4. **A box on the root navigator stays open after the property
+   changes.** Confirmed. `showDialog` uses the root navigator, and
+   `didUpdateWidget` pops only the tab's. On one phone only a reminder
+   reaches it, and `closeRootPopups` closes it. Otherwise the token is
+   the safeguard: the answer writes nothing (AC6's tests, under the box,
+   the picker and Save's box). A stale box shows the last property's
+   feature name until it is answered, which is harmless.
+5. **The fix-only box shows the sentence and the maps line, not "It was
+   always here."** Agreed: it is "Texts and labels"' one-answer form.
+6. **No advice while the entries load.** Agreed.
+
+**Reading 3 of the AC10 note (long names).** The layout is not only a
+phone check. QA's two widget tests at 360 x 640 dp and 2.0x text with a
+100-character name show the box scrolls, nothing overflows, and each
+answer can be reached and tapped. What stays for the phone is whether a
+gloved finger hits the right one.
+
+### S05-16 "Go to my location"'s messages after the Map tab is left
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `map_position_test.dart` S05-16 AC1 (5): for each failure (denied, denied for good, off, timed out), the tab left before the answer: no message there or back on the Map tab, and the button asks again; left and come back before the answer: the message shows. QA: a failure while a feature's sheet covers the map (reading 4). Read: `_goToMyLocation` takes `ask()` and `ask(onScreen: true)` before its wait; a failure returns when the second isn't `still` (`isOnScreen`: the route is current and the shell's branch is the map's) | PASS |
+| 2 | `map_position_test.dart` S05-16 AC2 (5): each failure with the tab showing says its message (S03-9 AC3); a position found moves the camera to it at `pointZoom` and shows the dot. QA: a position found after the tab is left still does both, with no message, as before S05-16 | PASS |
+
+**Reading 4 (silent while a sheet covers the map).** Agreed and pinned.
+It matches the three requests that show "Finding your position…"
+(S04-30 AC1). The tap was the user's, and a failure is no loss: the dot
+doesn't appear and the button works again.
+
+### S05-3 The year's map (D05-4 retest)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 to 4, 6 to 9 | Unchanged since round 6 (PASS); their tests pass in the shards | PASS |
+| 5 | Round 6's evidence, and **D05-4 fixed**: `year_map_test.dart` "D05-4: with the current year chosen …" (the drawing goes on with its points, the year kept; with "Any year" as before) and `map_views_test.dart`'s `clearedFilter` unit test pass. QA: "Edit shape" goes on through "Clear" with its moves, still guarded, and Save writes them. Read: `clearedFilter(view)` gives `MapFilter(year: year, onlyWithWork: false)` for any `YearMap` and `MapFilter.none()` elsewhere; `onClearFilters` calls it with `mapView.shown`, so "Clear" never changes the view | PASS |
+
+**The merged `year_map_test.dart`.** Against both parents of `59d94e0`:
+
+- S05-7's change is intact: AC8's rows 5 and 6 reach the sheet through
+  `goTo(AppRoutes.mapFeature(…))` with no date, each with its dated note
+  (as in round 7).
+- D05-4's group is intact: QA's "(as built, D05-4)" test is gone (T3) and
+  "D05-4: with the current year chosen …" is in a group of its own after
+  `QA S05-3 (round 6)`, which closes before it.
+- Nothing else differs from either side.
+
+### T1 to T3 for the new and changed test files
+
+- **T1.**
+  - S05-21's tests are in their units' files, and `write_refusal_test.dart`
+    and `write_refusal_scan_test.dart` are new files named for their units.
+    QA's round 25 S04-34 tests stay in `write_refusal_round25_qa_test.dart`
+    (the unit wasn't rewritten, so no merge on touch).
+  - S05-4's are in `place_change_box_test.dart` and `change_box_test.dart`
+    (new, named for their units), S05-16's in `map_position_test.dart`
+    and D05-4's in `year_map_test.dart` and `map_views_test.dart`.
+  - QA's are `group('QA …')` blocks in those units' files. No file is
+    named for a round.
+- **T2.**
+  - The new shared helpers are in `test/support/`
+    (`write_refusal_matchers.dart`, `place_write_fakes.dart`). No new or
+    changed file imports a test file; `map_position_test.dart`'s imports
+    of `add_point_test.dart` and `draw_shapes_test.dart` are on S05-23's
+    allow-list from before and unchanged (`test_imports_test.dart`
+    passes).
+- **T3.**
+  - D05-4's "(as built)" test is deleted by the fixing batch.
+  - QA added three: observation 43's (the scan) and observation 44's two
+    (the busy screens).
+  - That makes 51 "(as built)" tests in 28 files: round 7's 49, less
+    D05-4's, plus the three.
+  - Observations 1's, 4's and 25's files weren't touched this round, so
+    their renames still wait.
+  - **Those that remain, and why:** as in round 7 (14, 15, 26, 31's half
+    and 34 for the sync design pass; 32 and 33 for S05-25; 37 for the
+    architect; 40 for the analyst; 1, 4 and 25 closed "No change"; the
+    v0.4.0 rounds' as listed in round 6), plus 43 and 45's reach for the
+    analyst with L2, and 44 for the analyst.
+
+### Defects (round 8)
+
+None. D05-5 is not used.
+
+### Observations (round 8; not defects)
+
+43. **What the refusal scan can't see** (S05-21 AC4; low, for the
+    analyst with review L2).
+    - It reads names. A screen can still choose a message by an error's
+      class with:
+      - a `catch` on an `Exception` class, which AC4's scan leaves out
+        on purpose. Three screens do it today: `attach_step.dart` (`on
+        PlanFileRefused` then `on Exception`), `review_step.dart` (`on
+        PlanValidationException`, `on PlanEditException`) and
+        `backup_screen.dart` (`on BackupException`);
+      - a type argument (`onError<ArgumentError>`,
+        `whereType<StateError>()`);
+      - the error's text (`'$error'.contains(…)`, `toString()`);
+      - a `typedef` alias, or a class not named `…Error`, `…Exception`
+        or `…Refused`.
+    - None but the first is in the scanned folders. QA's "(as built,
+      observation 43)" test pins the list.
+    - When L2 converts those throws, the scan could flag a `catch` on
+      any class but `Object` and `Exception`, and a type argument that
+      names an error's class.
+44. **A bug in the four writes leaves the screen busy, not stuck**
+    (S05-21 AC3, the developer's reading 2; trivial, for the analyst).
+    - An `UnsupportedError` surfaces before `_saving` or `_locating` is
+      reset.
+    - Property details' map point row then stays on "Finding your
+      position…" with "Place on map", "Use my current location" and
+      "Remove" off, until Property details opens again.
+    - "Place on map" keeps Save off, and its "Cancel" and Back still
+      leave. The icon picker keeps its tiles off, and Back leaves.
+    - Only a bug reaches it, and D45 wants a bug to show. QA suggests no
+      change. A `finally` that resets the flag would be the fix if it
+      ever matters. QA's two "(as built, observation 44)" tests pin it.
+45. **The import wizard's property step catches everything** (the S05-21
+    developer's reading 1; low, for the analyst with L2).
+    - `property_step.dart`'s `_next` has `catch (_)` around the write
+      and `widget.onNext()`. A bug in either shows "This step couldn't
+      be saved. Try again." instead of surfacing, which D45's
+      "for nothing else" doesn't allow.
+    - S03-31 AC13 ("Next never stops with no message") holds with
+      `isWriteRefusal` and the rethrow, and with `onNext()` moved after
+      the `try`.
+    - The scan passes it, since it tests no class.
+46. **S05-4's own tests assume CI's zones** (trivial; with observation
+    41).
+    - Six of the developer's tests in `place_change_box_test.dart` fail
+      in `TZ=Australia/Sydney`: AC1's "It moved", AC2's two, AC3's "It
+      changed", AC4's "day of its latest move" and AC8's two answers.
+    - Each expects `'2026-11-28'` (or `DateTime(2026, 11, 28)`) where
+      the clock, Nov 28, 15:00 UTC, is Nov 29 in Sydney. The app is
+      right.
+    - The whole file passes in Chicago and UTC. QA's first draft had the
+      same slip in its long-name test, and now derives the date from the
+      clock.
+
+### The owner's phone steps (round 8)
+
+S05-4 AC10, for the release. On an Android phone, with gloves on:
+
+1. A property with a feeder added on an earlier day (or a restore of
+   one). Open its sheet, tap "Move", then "Use my location" outdoors,
+   and let it place the point.
+2. In "Move Feeder … here?", tap "It moved". Check the map shows it at
+   the new place, and "Filters" with last year shows the old one.
+3. Repeat with "Fix position" on another feeder, and once with "Change
+   date" (pick a day, then "It moved").
+4. Open the box for a feature with a long name with Android's font size
+   at its largest. Check that the box scrolls and both answers can be
+   reached without a mis-tap.
+5. Record the phone, the Android version, the glove type, and whether
+   either answer, "Change date" or "Cancel" was hit by mistake.
+
+S05-21, S05-16 and S05-3's retest have no `[manual]` criteria.
+
+### Review of the code against CLAUDE.md and the decisions (round 8)
+
+| Rule | Finding |
+| --- | --- |
+| D45 (O56) | One type, `WriteRefused`, an `Exception` with a reason; screens read the reason through `refusalReason`; the limits throw it; the four writes rethrow anything that isn't a refusal. `isWriteRefusal` is unchanged until L2, as the story says (observation 100 stays) |
+| D40, design 6.10 | The place shown is read once as the box opens (`_questionFor`), and the write names those dates (`ShownDates.of(question.shown)`); the developer's D40 test is refused when they change underneath |
+| D44, S05-18 | Each new wait (Move's box, Save's box, "Change date"'s picker) is followed by the token's check; the late-answer scan has probes for the two new ones |
+| D43, S05-20 | Save's box keeps the edit changed and registered, so a reminder asks; S05-20 will change AC7's reminder tests, as S05-4's notes say |
+| D2 | `addedOn` and today are local calendar dates read by their fields; QA's midnight tests pass in five zones |
+| O49, design 6.1 and 6.11 | The plain case on the day added or last moved; "Fix position" alone for a feature taken down this year on the current year's map; the texts are "Texts and labels"' |
+| NFR-15, O18 | The advice under each answer is advice (`AdviceView`); nothing in the boxes blocks but the writes' own refusals |
+| S04-43 | The new Save box has its row; the guard and scan pass |
+| D10, layers | `change_box.dart` is pure Dart in `core/domain/map/`; `change_date.dart` is in `core/widgets/`; `place_change_box.dart` imports only core and its own feature (`feature_sheet.dart`). `layers_test.dart` passes |
+| O34 | New text and names are in American English, and the spelling tests pass |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | None found. `MoveTexts.cancel` and `MoveTexts.move` stay for the plain case |
+| Obvious bugs | None found. `_writePlace`'s `(PlaceAnswer.moved, null)` falls to a fix, but `ChangeAnswer.moved` always has a date, so it can't happen. An `UnsupportedError` in `property_documents_section.dart` rethrows before `discard`, leaving the picked file to the sweep, as before |
+| Skipped tests | The test host's 12 (`TZ=America/Chicago` and `SEED_MAP_BACKUP`), as in round 7 |
+
+### Sprint 5 (v0.5.0) status after round 8
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-9 and S05-7: **Done** (round 7).
+- S05-3: **Done** (round 8). D05-4 is fixed.
+- S05-21: **Done** (round 8).
+- S05-4: **Done** (round 8), with AC10 a phone check.
+- S05-16: **Done** (round 8).
+- S05-17: **Todo**, moved to the next release with L3.
+- S05-25, S05-5, S05-20 (being built), S05-10, S05-11, S05-14, S05-8
+  and S05-6: **Todo**.
+
+**Open defects:** none.
