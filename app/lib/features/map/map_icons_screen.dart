@@ -8,6 +8,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/map/map_icons.dart';
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/symbol_library.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/feature_badge.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/widgets/system_bar.dart';
@@ -125,7 +126,10 @@ class _MapIconPickerScreenState extends ConsumerState<MapIconPickerScreen> {
       await ref
           .read(mapSymbolChoiceRepositoryProvider)
           .setPicture(widget.propertyId, widget.symbol, pictureId);
-    } on Object {
+    } on Object catch (error) {
+      // A refusal or a failed save; anything else is a bug and surfaces
+      // (S05-21 AC3).
+      if (!isWriteRefusal(error)) rethrow;
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context)

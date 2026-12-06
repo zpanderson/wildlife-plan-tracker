@@ -37,6 +37,7 @@ import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_screening.dart'
     show PhotoTarget, overLimitMessage;
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
@@ -501,15 +502,18 @@ void main() {
   });
 
   group('QA S04-34 AC8: a refusal by the limit', () {
-    testWidgets('QA S04-34 AC8: a pick of two refused by the limit (an '
-        'ArgumentError) keeps the limit\'s message, not "The photos '
-        'couldn\'t be added."', (tester) async {
+    testWidgets('QA S04-34 AC8: a pick of two refused by the limit (a '
+        'WriteRefused with the reason limit since S05-21) keeps the limit\'s '
+        'message, not "The photos couldn\'t be added."', (tester) async {
       final photos = PhotoTestApp();
       final property = await photos.map.property('Home Ranch');
       final feeder = await photos.map.feeder(property.id, 'Feeder 4');
+      // S05-21 AC2 (2026-12-06, D45): the limit's refusal is a WriteRefused
+      // with the reason limit, and the sheet reads the reason; an
+      // ArgumentError (as here before) now says "couldn't be added".
       final service = _RefusingPhotos(
         photos.map,
-        error: ArgumentError('over the limit'),
+        error: const WriteRefused(WriteRefusalReason.limit, 'over the limit'),
       );
       await _pump(tester, photos.map, [
         photoSourceProvider.overrideWithValue(photos.source),

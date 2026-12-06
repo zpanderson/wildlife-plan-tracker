@@ -10,6 +10,7 @@ import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/inner_point.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_credit.dart';
 import '../../core/map/map_crosshair.dart';
@@ -106,7 +107,10 @@ class _PlaceOnMapScreenState extends ConsumerState<PlaceOnMapScreen> {
       await ref
           .read(propertyRepositoryProvider)
           .setMapPoint(widget.propertyId, center);
-    } on Object {
+    } on Object catch (error) {
+      // A refusal or a failed save; anything else is a bug and surfaces
+      // (S05-21 AC3).
+      if (!isWriteRefusal(error)) rethrow;
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context)

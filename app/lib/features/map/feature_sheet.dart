@@ -335,9 +335,11 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             }
             // None was stored, so nothing says it was added (S04-39).
             // The count given to the save, not the number picked: "The
-            // photos couldn't be added." for two or more (S04-34 AC8).
+            // photos couldn't be added." for two or more (S04-34 AC8). The
+            // limit's message is chosen by the refusal's reason, never by
+            // the error's class (S05-21 AC2, D45).
             return PreparedOutcome.notStored([
-              error is ArgumentError
+              refusalReason(error) == WriteRefusalReason.limit
                   ? overLimitMessage(PhotoTarget.feature, photos.length)
                   : photosNotAddedMessage(photos.length),
             ]);

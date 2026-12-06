@@ -9,7 +9,9 @@ import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_metadata.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_type.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
+import '../../support/write_refusal_matchers.dart';
 import 'photo_test_helpers.dart';
 
 void main() {
@@ -169,15 +171,17 @@ void main() {
       expect(await data.db.select(data.db.fileStates).get(), isEmpty);
     });
 
-    test('S03-15 AC8: throws an ArgumentError before writing when the target would pass 20 photos', () async {
+    test('S03-15 AC8: refuses before writing when the target would pass 20 photos (S05-21 AC2: a WriteRefused, limit)', () async {
       await data.photos.addAll([
         for (var i = 0; i < 18; i++) prepared(propertyId),
       ], entryId: entryId);
+      // S05-21 AC2 (2026-12-06, D45): the limit refuses with a
+      // WriteRefused whose reason is limit, no longer an ArgumentError.
       await expectLater(
         data.photos.addAll([
           for (var i = 0; i < 3; i++) prepared(propertyId),
         ], entryId: entryId),
-        throwsArgumentError,
+        throwsRefused(WriteRefusalReason.limit),
       );
       expect(await data.allOn(entryId: entryId), hasLength(18));
       await data.photos.addAll([
@@ -185,6 +189,46 @@ void main() {
         prepared(propertyId),
       ], entryId: entryId);
       expect(await data.allOn(entryId: entryId), hasLength(20));
+    });
+
+    test('S05-21 AC2: over the limit on a feature is a WriteRefused (an '
+        'Exception) with the reason limit; a caption too long is a refusal '
+        'with no limit reason', () async {
+      await data.photos.addAll([
+        for (var i = 0; i < 19; i++) prepared(propertyId),
+      ], featureId: featureId);
+      Object? limit;
+      try {
+        await data.photos.addAll([
+          prepared(propertyId),
+          prepared(propertyId),
+        ], featureId: featureId);
+      } catch (error) {
+        limit = error;
+      }
+      expect(limit, isA<Exception>());
+      expect(refusalReason(limit!), WriteRefusalReason.limit);
+      expect(isWriteRefusal(limit), isTrue);
+      expect(await data.allOn(featureId: featureId), hasLength(19));
+
+      // A caption too long: still an ArgumentError until the existing
+      // throws convert (review L2), so a screen says "couldn't be added",
+      // not the limit's message.
+      final photo = prepared(propertyId);
+      Object? caption;
+      try {
+        await data.photos.addAll(
+          [photo],
+          featureId: featureId,
+          captions: {photo.id: 'a' * 201},
+        );
+      } catch (error) {
+        caption = error;
+      }
+      expect(caption, isArgumentError);
+      expect(isWriteRefusal(caption!), isTrue);
+      expect(refusalReason(caption), isNull);
+      expect(await data.allOn(featureId: featureId), hasLength(19));
     });
 
     test("S03-15 AC8: deleted photos don't count toward the 20", () async {
