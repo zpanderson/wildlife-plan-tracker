@@ -15,7 +15,6 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
@@ -26,6 +25,7 @@ import '../../core/app/notification_discard_test.dart' show homeOf, payloadFor;
 import '../../support/discard_helpers.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
+import '../../support/place_write_fakes.dart';
 import '../../support/schedule_helpers.dart' show locationOf;
 import '../../support/test_app.dart' show appBarText;
 import 'boundary_test.dart'
@@ -50,18 +50,15 @@ class GatedProperties extends PropertyRepository {
 }
 
 /// A feature repository whose shape writes wait for [gate].
-class GatedFeatures extends MapFeatureRepository {
-  GatedFeatures(super.db, {required super.clock})
-    : super(currentUserId: () async => 'local:test-user');
+///
+/// Changed on 2026-12-06 by S05-4: "Edit shape" saves through the place
+/// writes (`places.fix`, `places.moved`), not `setGeometry`, so those are
+/// what wait.
+class GatedFeatures extends GatedPlacesFeatures {
+  GatedFeatures(super.db, {required super.clock});
 
-  Completer<void>? gate;
-
-  @override
-  Future<StoredMapFeature> setGeometry(String id, String geometry) async {
-    final wait = gate;
-    if (wait != null) await wait.future;
-    return super.setGeometry(id, geometry);
-  }
+  Completer<void>? get gate => places.gate;
+  set gate(Completer<void>? value) => places.gate = value;
 }
 
 /// "Hilltop Ranch" (264.3 total acres, S03-6 AC5's rectangle as its

@@ -146,6 +146,7 @@ final class MapFeatureInfo {
     this.notes,
     this.unreadableReason,
     this._placements,
+    this.addedOn,
   });
 
   final String id;
@@ -183,6 +184,12 @@ final class MapFeatureInfo {
 
   /// Why [geometry] couldn't be read, or null.
   final String? unreadableReason;
+
+  /// The local calendar date the feature was added (its `created_at` on
+  /// this phone's calendar, D2), for the plain case: on that day a change
+  /// of place is a fix with nothing asked (S05-13 AC4, S05-4 AC4). Null
+  /// when not known (a feature built without its row).
+  final DateTime? addedOn;
 
   /// The kind: the geometry's, or the type's when the shape can't be read.
   GeometryKind get kind => geometry?.kind ?? type.kind;

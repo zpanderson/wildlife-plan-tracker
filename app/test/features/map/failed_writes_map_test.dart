@@ -47,6 +47,7 @@ import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
+import '../../support/place_write_fakes.dart';
 import 'boundary_test.dart'
     show boundaryArea, dialogButton, openBoundary, setStoredBoundary, tapSheet;
 import 'feature_sheet_test.dart'
@@ -72,18 +73,16 @@ final _refusals = <(String, Object Function())>[
 ];
 
 /// A feature repository whose shape writes throw [error].
-class _RefusingFeatures extends MapFeatureRepository {
-  _RefusingFeatures(super.db, {required super.clock, required this.error})
-    : super(currentUserId: () async => 'local:test-user');
-
-  final Object error;
-  var writes = 0;
-
-  @override
-  Future<StoredMapFeature> setGeometry(String id, String geometry) async {
-    writes++;
-    throw error;
+///
+/// Changed on 2026-12-06 by S05-4: "Move" saves through the place writes
+/// (`places.fix`, `places.moved`), not `setGeometry`, so those are what
+/// throw and are counted.
+class _RefusingFeatures extends GatedPlacesFeatures {
+  _RefusingFeatures(super.db, {required super.clock, required Object error}) {
+    places.error = error;
   }
+
+  int get writes => places.writes;
 }
 
 /// A property repository whose boundary delete throws [error].
@@ -212,7 +211,9 @@ Finder get _mapTabChangeFailed => mapTabSnack(photoChangeFailedMessage);
 void main() {
   group('S04-34 AC2: the Move save refused', () {
     for (final (name, error) in _refusals) {
-      testWidgets('S04-34 AC2: when setGeometry refuses with $name, "The '
+      // Renamed on 2026-12-06 by S05-4: the write is the place write
+      // ("Move" on the day a feature was added is a fix), not setGeometry.
+      testWidgets('S04-34 AC2: when the Move write refuses with $name, "The '
           'point couldn\'t be moved." shows, nothing is thrown, and the point '
           'stays where it was stored', (tester) async {
         final (map, property, _) = await ranch();

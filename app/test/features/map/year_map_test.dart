@@ -4,9 +4,11 @@
 // sheet as the view draws it (AC6), the tools off on a past year (AC7),
 // "Show" by design 6.3's table (AC8) and a place this version can't read
 // listed and not drawn (AC9). With the fake surface; today is Nov 28, 2026.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
@@ -17,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
 import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
@@ -679,6 +682,241 @@ void main() {
         findsOneWidget,
       );
       expect(featureSheetButton(FeatureSheetTexts.move), findsNothing);
+    });
+  });
+
+  // QA Sprint 5 round 6 (2026-12-06): a feature with no placement rows, the
+  // count against what is drawn, the camera on a year change, and what a
+  // view change ends with nothing asked (the developer's reading 3).
+  group('QA S05-3 (round 6)', () {
+    testWidgets('QA S05-3 AC1 (round 6, observation 30): a feature written '
+        'with no placement row reads as one place from the beginning, so it '
+        'is drawn on a past year, the current year and today\'s map', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      final bare = await ranch.map.feeder(
+        ranch.property.id,
+        'Feeder 9',
+        at: gp(30.711, -98.635),
+      );
+      await ranch.map.db.customStatement(
+        'DELETE FROM map_feature_placements WHERE map_feature_id = ?',
+        [bare.info.id],
+      );
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(ranch.drawn, contains(bare.info.id));
+      expect(ranch.pointOf(bare.info.id), gp(30.711, -98.635));
+      ranch.map.surface.tapFeature(bare.info.id);
+      await tester.pumpAndSettle();
+      expect(inFeatureSheet(find.text('Here in every year')), findsOneWidget);
+      await closeFeatureSheet(tester);
+
+      for (final filter in [
+        MapFilter(year: 2026, onlyWithWork: false),
+        MapFilter(),
+      ]) {
+        await ranch.saveFilter(filter);
+        await tester.pumpAndSettle();
+        expect(ranch.drawn, contains(bare.info.id), reason: '$filter');
+      }
+      // Today's map: one place and no date, so no line (as before).
+      ranch.map.surface.tapFeature(bare.info.id);
+      await tester.pumpAndSettle();
+      expect(inFeatureSheet(find.text('Feeder 9')), findsOneWidget);
+      expect(placeLineFinder, findsNothing);
+    });
+
+    testWidgets('QA S05-3 AC3 (round 6): the count counts what is drawn, for '
+        'every year in "Filters", the switch on and off, and an activity '
+        'hidden', (tester) async {
+      final ranch = await YearRanch.make();
+      final line = await ranch.map.add(
+        ranch.property.id,
+        'Census line',
+        LineGeometry([gp(30.70, -98.60), gp(30.72, -98.62)]),
+        activity: Activity.census,
+      );
+      await ranch.open(tester);
+      for (final year in [2023, 2024, 2025, 2026, null]) {
+        for (final onlyWithWork in [true, false]) {
+          for (final hidden in [
+            <Activity>[],
+            const [Activity.census],
+          ]) {
+            final filter = MapFilter(
+              year: year,
+              onlyWithWork: onlyWithWork,
+              hiddenActivities: hidden,
+            );
+            await ranch.saveFilter(filter);
+            await tester.pumpAndSettle();
+            // There that year, with the census line in every year: Feeders
+            // 1, 2 and 4 in 2023 and 2024; 1, 3 and 4 in 2025 and 2026
+            // (Feeder 4 taken down this year); 1 and 3 on today's map.
+            final there = year == null ? 3 : 4;
+            final drawn = ranch.drawn.length;
+            final count = find.text(MapFilterTexts.showing(drawn, there));
+            expect(
+              count,
+              drawn == there ? findsNothing : findsOneWidget,
+              reason: '$filter',
+            );
+            expect(
+              ranch.drawn.contains(line.info.id),
+              hidden.isEmpty && (year == null || !onlyWithWork),
+              reason: '$filter',
+            );
+          }
+        }
+      }
+    });
+
+    testWidgets('QA S05-3 AC3 (round 6): changing the year with features in '
+        'both views doesn\'t move the camera', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      final camera = ranch.map.surface.camera!;
+      final moves = [...camera.moves];
+      for (final year in [2023, 2025, 2026, null]) {
+        await openFiltersSheet(tester);
+        await tapInSheet(tester, yearChip(year));
+        await closeFiltersSheet(tester);
+        expect(camera.moves, moves, reason: '$year');
+      }
+    });
+
+    testWidgets('QA S05-3 (round 6, reading 3): a year chosen during "Edit '
+        'shape" with the shape changed ends the edit with no question; the '
+        'change is lost, nothing is saved and nothing is left to ask about', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      final plot = await ranch.map.add(
+        ranch.property.id,
+        'Food plot 1',
+        rectangle,
+        activity: Activity.supplementalFood,
+      );
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(plot.info.id);
+      await tester.pumpAndSettle();
+      await tester.tap(featureSheetButton(FeatureSheetTexts.editShape));
+      await tester.pumpAndSettle();
+      final editBar = find.byKey(const ValueKey('shape-edit-bar'));
+      expect(editBar, findsOneWidget);
+      ranch.map.surface.dragVertex(plot.info.id, 0, [gp(29.99, -98.0)]);
+      await tester.pumpAndSettle();
+      final guards = ProviderScope.containerOf(
+        tester.element(find.byType(MapScreen)),
+      ).read(formGuardsProvider);
+      expect(guards.hasChanges, isTrue);
+
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2023));
+      await closeFiltersSheet(tester);
+      expect(editBar, findsNothing);
+      expect(find.text(DrawingTexts.discardShapeTitle), findsNothing);
+      expect(guards.hasChanges, isFalse);
+      final stored = await ranch.map.features.getFeature(plot.info.id);
+      expect(stored!.info.geometry, rectangle);
+      expect(yearCard, findsOneWidget);
+    });
+
+    testWidgets('QA S05-3 (round 6, reading 3): a year chosen during "Move", '
+        'or while "Point at the center of the map" shows its crosshair, ends '
+        'the tool; the point stays where it was', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(ranch.f3);
+      await tester.pumpAndSettle();
+      await tester.tap(featureSheetButton(FeatureSheetTexts.move));
+      await tester.pumpAndSettle();
+      expect(find.text(MoveTexts.prompt('Feeder 3')), findsOneWidget);
+      // (Once the point is let go, "Move Feeder 3 here?" covers "Filters",
+      // so the view can change only before that.)
+
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2025));
+      await closeFiltersSheet(tester);
+      expect(find.text(MoveTexts.prompt('Feeder 3')), findsNothing);
+      expect(ranch.map.surface.scene.points.where((p) => p.draggable), isEmpty);
+      final stored = await ranch.map.features.getFeature(ranch.f3);
+      expect(stored!.info.geometry, PointGeometry(gp(30.731, -98.655)));
+
+      // Today's map, the crosshair, then the current year: a view change
+      // too (design 6.1), so the crosshair goes.
+      await tester.tap(yearCardShowToday);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
+      await tester.pumpAndSettle();
+      expect(find.byType(MapCrosshair), findsOneWidget);
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2026));
+      await closeFiltersSheet(tester);
+      expect(find.byType(MapCrosshair), findsNothing);
+      expect(find.text(addLabel), findsOneWidget);
+    });
+  });
+
+  group('D05-4: "Clear" on the current year\'s map', () {
+    // D05-4 (fixed 2026-12-06 in S05-4's batch): QA's "(as built, D05-4)"
+    // test in the group above is deleted (T3); this one pins the fix.
+    testWidgets('D05-4: with the current year chosen and a filter hiding '
+        'something, the filter bar\'s "Clear" during a drawing keeps the '
+        'year and the drawing goes on with its points, as with "Any year"', (
+      tester,
+    ) async {
+      for (final year in [2026, null]) {
+        final ranch = await YearRanch.make();
+        await ranch.map.add(
+          ranch.property.id,
+          'Census route',
+          route,
+          activity: Activity.census,
+        );
+        await ranch.saveFilter(
+          MapFilter(year: year, hiddenActivities: [Activity.census]),
+        );
+        await ranch.open(tester);
+        expect(filterBar, findsOneWidget, reason: '$year');
+        await tester.tap(find.text(addLabel));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(AddSheetTexts.line));
+        await tester.pumpAndSettle();
+        ranch.map.surface.tap(gp(30.75, -98.66));
+        ranch.map.surface.tap(gp(30.76, -98.66));
+        await tester.pumpAndSettle();
+        expect(find.byType(DrawingBar), findsOneWidget, reason: '$year');
+
+        await tester.tap(
+          find.descendant(of: filterBar, matching: find.text('Clear')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          await ranch.storedFilter(),
+          year == null
+              ? MapFilter.none()
+              : MapFilter(year: year, onlyWithWork: false),
+          reason: '$year',
+        );
+        expect(filterBar, findsNothing, reason: '$year');
+        expect(find.text(DrawingTexts.discardTitle), findsNothing);
+        expect(find.byType(DrawingBar), findsOneWidget, reason: '$year');
+        // The drawing still has its two points: "Finish" is offered.
+        expect(
+          find.descendant(
+            of: find.byType(DrawingBar),
+            matching: find.text(DrawingTexts.finish),
+          ),
+          findsOneWidget,
+          reason: '$year',
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
     });
   });
 }

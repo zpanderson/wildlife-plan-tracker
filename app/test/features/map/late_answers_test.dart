@@ -11,7 +11,6 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
@@ -23,6 +22,7 @@ import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
+import '../../support/place_write_fakes.dart';
 import '../../support/test_app.dart' show appBarText;
 
 /// A location service whose answers wait for [answer].
@@ -44,24 +44,19 @@ class _HeldLocation implements LocationService {
   }
 }
 
-/// A feature repository whose `setGeometry` waits for [gate] once [hold]
+/// A feature repository whose shape writes wait for [gate] once [hold]
 /// is called.
-class _HeldGeometry extends MapFeatureRepository {
-  _HeldGeometry(super.db, {required super.clock})
-    : super(currentUserId: () async => 'local:test-user');
+///
+/// Changed on 2026-12-06 by S05-4: "Move" saves through the place writes
+/// (`places.fix`, `places.moved`), not `setGeometry`, so those are what
+/// wait and are counted.
+class _HeldGeometry extends GatedPlacesFeatures {
+  _HeldGeometry(super.db, {required super.clock});
 
-  Completer<void>? gate;
-  var writes = 0;
+  Completer<void>? get gate => places.gate;
+  int get writes => places.writes;
 
-  void hold() => gate = Completer<void>();
-
-  @override
-  Future<StoredMapFeature> setGeometry(String id, String geometry) async {
-    writes++;
-    final waiting = gate;
-    if (waiting != null) await waiting.future;
-    return super.setGeometry(id, geometry);
-  }
+  void hold() => places.hold();
 }
 
 typedef _Ranches = ({

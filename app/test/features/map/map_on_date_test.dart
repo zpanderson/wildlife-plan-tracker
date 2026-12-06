@@ -13,7 +13,9 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
+import 'package:wildlife_plan_tracker/core/widgets/asked.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
@@ -628,6 +630,210 @@ void main() {
       expect(enabled(tester, button(BoundaryTexts.editShape)), isFalse);
       expect(enabled(tester, button(BoundaryTexts.delete)), isFalse);
       expect(button(BoundaryTexts.useAsTotalAcres), findsNothing);
+    });
+  });
+
+  // QA Sprint 5 round 6 (2026-12-06): visits one after another (the keys
+  // carry the visit, so no view is kept from the last), S05-18's token, the
+  // filters during a visit, the year's end, the current year, and the place
+  // the camera goes to read from the rows.
+  group('QA S05-12 (round 6)', () {
+    testWidgets('QA S05-12 AC2, AC3 (round 6): one visit after another, and '
+        'back to the first, each draws its own day; the sheet shows each '
+        'day\'s place', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      Future<void> expectMay2023() async {
+        expect(inVisitCard('Showing the map on May 1, 2023'), findsOneWidget);
+        expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+        expect(ranch.pointOf(ranch.f1), feeder1Before);
+        expect(
+          inFeatureSheet(find.text('Removed Mar 1, 2024')),
+          findsOneWidget,
+        );
+        await closeFeatureSheet(tester);
+        ranch.map.surface.tapFeature(ranch.f1);
+        await tester.pumpAndSettle();
+        expect(
+          inFeatureSheet(find.text('Here until Jun 13, 2024')),
+          findsOneWidget,
+        );
+        await closeFeatureSheet(tester);
+      }
+
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+      await expectMay2023();
+
+      // Straight to another day, with no "Show today" between.
+      await goTo(tester, link(ranch, ranch.f4, DateTime.utc(2025, 6, 1)));
+      expect(inVisitCard('Showing the map on Jun 1, 2025'), findsOneWidget);
+      expect(ranch.drawn, {ranch.f1, ranch.f3, ranch.f4});
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+      expect(sheetName(tester), 'Feeder 4');
+      expect(inFeatureSheet(find.text('Removed Apr 1, 2026')), findsOneWidget);
+      await closeFeatureSheet(tester);
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      expect(
+        inFeatureSheet(find.text('Here since Jun 14, 2024')),
+        findsOneWidget,
+      );
+      await closeFeatureSheet(tester);
+
+      // The first day again, then ended and visited once more.
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+      await expectMay2023();
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(ranch.drawn, {ranch.f1, ranch.f3});
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+      await expectMay2023();
+    });
+
+    testWidgets('QA S05-12 (round 6, D44, S05-18): a token taken before a '
+        'visit is stale once it begins, one taken during it once it ends, '
+        'and one taken on another day once that day changes', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      MapAsking<StatefulWidget> map() => tester.state(
+        find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_PropertyMap',
+        ),
+      ) as MapAsking<StatefulWidget>;
+
+      final onToday = map().ask();
+      expect(onToday.still, isTrue);
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+      await closeFeatureSheet(tester);
+      expect(map().shownView, MapShown.on(DateTime.utc(2023, 5, 1)));
+      expect(onToday.still, isFalse);
+
+      final onMay = map().ask();
+      expect(onMay.still, isTrue);
+      await goTo(tester, link(ranch, ranch.f4, DateTime.utc(2025, 6, 1)));
+      await closeFeatureSheet(tester);
+      expect(onMay.still, isFalse);
+
+      final onJune = map().ask();
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(onJune.still, isFalse);
+      expect(map().shownView, MapShown.today);
+      final after = map().ask();
+      expect(after.still, isTrue);
+      expect(after.view, onToday.view);
+    });
+
+    testWidgets('QA S05-12 AC3 (round 6, reading 3): "Filters" during a visit '
+        'saves the filter: a year changes the card\'s button and keeps the '
+        'visit, an activity hidden applies at once, and the button then goes '
+        'to that year', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+      await closeFeatureSheet(tester);
+      expect(inVisitCard('Show today'), findsOneWidget);
+
+      await openFiltersSheet(tester);
+      await tapInSheet(tester, yearChip(2025));
+      await closeFiltersSheet(tester);
+      expect(inVisitCard('Showing the map on May 1, 2023'), findsOneWidget);
+      expect(inVisitCard('Show 2025'), findsOneWidget);
+      expect(yearCard, findsNothing);
+      // The year and its switch don't apply during the visit.
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(await ranch.storedFilter(), MapFilter(year: 2025));
+
+      await ranch.saveFilter(
+        MapFilter(year: 2025, hiddenActivities: [Activity.supplementalFood]),
+      );
+      await tester.pumpAndSettle();
+      expect(ranch.drawn, isEmpty);
+      expect(inVisitCard('Showing 0 of 3 features'), findsOneWidget);
+
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(visitCard, findsNothing);
+      expect(yearCard, findsOneWidget);
+      expect(
+        find.descendant(
+          of: yearCard,
+          matching: find.text('Showing the 2025 map'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('QA S05-12 AC2 (round 6): the year\'s end: Dec 31, 2023 draws '
+        'the boundary before its change, Jan 1, 2024 the one after', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make(boundary: true);
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2023, 12, 31)));
+      expect(inVisitCard('Showing the map on Dec 31, 2023'), findsOneWidget);
+      expect(ranch.boundaryDrawn, boundaryBefore.parts.first.outer);
+      await closeFeatureSheet(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 1, 1)));
+      expect(inVisitCard('Showing the map on Jan 1, 2024'), findsOneWidget);
+      expect(ranch.boundaryDrawn, boundaryNow.parts.first.outer);
+      expect(ranch.pointOf(ranch.f1), feeder1Before);
+    });
+
+    testWidgets('QA S05-12 AC2 (c) (round 6): taken down earlier this year: '
+        'with the current year chosen, the saved view has it there, so no '
+        'visit; with "Any year", a visit to the day before it was taken '
+        'down', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2026, onlyWithWork: false));
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f4, DateTime.utc(2026, 5, 1)));
+      expect(visitCard, findsNothing);
+      expect(sheetName(tester), 'Feeder 4');
+      expect(
+        inFeatureSheet(find.text("It wasn't on the map on May 1, 2026.")),
+        findsOneWidget,
+      );
+      expect(inFeatureSheet(find.text('Removed Apr 1, 2026')), findsOneWidget);
+      await closeFeatureSheet(tester);
+
+      await ranch.saveFilter(MapFilter());
+      await tester.pumpAndSettle();
+      await goTo(tester, link(ranch, ranch.f4, DateTime.utc(2026, 5, 1)));
+      expect(inVisitCard('Showing the map on Mar 31, 2026'), findsOneWidget);
+      expect(ranch.drawn, contains(ranch.f4));
+      expect(notThereLine, findsOneWidget);
+    });
+
+    testWidgets('QA S05-12 AC2 (round 6, observation 25): the camera goes to '
+        'the place read from the rows, not the stored geometry', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      // The stored copy no longer agrees with the rows (only raw SQL can
+      // do this).
+      await ranch.map.db.customStatement(
+        'UPDATE map_features SET geometry = ? WHERE id = ?',
+        ['{"type":"Point","coordinates":[-97.5,31.5]}', ranch.f2],
+      );
+      await ranch.open(tester);
+      final feeder2 = gp(30.741, -98.665);
+      // A date it was there: a visit, at that day's place.
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+      expect(lastMove(ranch), CenterOn(feeder2, pointZoom));
+      await closeFeatureSheet(tester);
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      // A date it wasn't there: where it last stood.
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2025, 5, 1)));
+      expect(lastMove(ranch), CenterOn(feeder2, pointZoom));
+      await closeFeatureSheet(tester);
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      // No date: where it last stood too.
+      await goTo(tester, link(ranch, ranch.f2));
+      expect(lastMove(ranch), CenterOn(feeder2, pointZoom));
+      expect(sheetName(tester), 'Feeder 2');
     });
   });
 }

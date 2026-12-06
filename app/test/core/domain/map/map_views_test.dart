@@ -62,6 +62,27 @@ void main() {
       expect(isPastYear(MapShown.today, today), isFalse);
       expect(isPastYear(MapShown.on(DateTime.utc(2023, 3, 3)), today), isFalse);
     });
+
+    test('D05-4: "Clear" keeps the year on any year\'s map, the current '
+        'year included, so the view it saves is the view shown; elsewhere '
+        'it clears everything', () {
+      for (final view in [
+        MapShown.year(2023),
+        MapShown.year(2026),
+        MapShown.today,
+      ]) {
+        expect(mapShownBy(clearedFilter(view)), view, reason: '$view');
+      }
+      expect(
+        clearedFilter(MapShown.year(2026)),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
+      expect(clearedFilter(MapShown.today), MapFilter.none());
+      expect(
+        clearedFilter(MapShown.on(DateTime.utc(2023, 3, 3))),
+        MapFilter.none(),
+      );
+    });
   });
 
   group('S05-3 AC1: each feature where it last stood in the view', () {
@@ -566,6 +587,68 @@ void main() {
       expect(toolsOnIn(MapShown.year(2025), today), isFalse);
       expect(toolsOnIn(MapShown.today, today), isTrue);
       expect(toolsOnIn(MapShown.year(2026), today), isTrue);
+    });
+  });
+
+  // QA Sprint 5 round 6 (2026-12-06): the year's end, a feature with no
+  // row in every view, and the lines on a date.
+  group('QA S05-3, S05-12 (round 6)', () {
+    test('QA S05-3 AC5, AC7 (round 6): on Jan 1 last year is past and this '
+        'year isn\'t; on Dec 31 the same, and next year reads as today', () {
+      for (final day in [DateTime.utc(2027), DateTime.utc(2027, 12, 31)]) {
+        expect(isPastYear(MapShown.year(2026), day), isTrue, reason: '$day');
+        expect(isPastYear(MapShown.year(2027), day), isFalse, reason: '$day');
+        expect(isPastYear(MapShown.year(2028), day), isFalse, reason: '$day');
+        expect(toolsOnIn(MapShown.year(2026), day), isFalse, reason: '$day');
+        expect(toolsOnIn(MapShown.year(2027), day), isTrue, reason: '$day');
+      }
+      // A local time late on Dec 31 is still that year.
+      final lateLocal = DateTime(2026, 12, 31, 23, 59);
+      expect(isPastYear(MapShown.year(2026), lateLocal), isFalse);
+    });
+
+    test('QA S05-3 AC1, S05-12 (round 6, observation 30): a feature with no '
+        'row is drawn at its stored shape in every view, a date long ago '
+        'included, and its line on a year or a date is "Here in every '
+        'year"', () {
+      final bare = feeder('z', const [], stored: spot(9));
+      for (final view in [
+        MapShown.today,
+        MapShown.year(2001),
+        MapShown.year(2026),
+        MapShown.on(DateTime.utc(1990, 6, 1)),
+        MapShown.on(today),
+      ]) {
+        final shown = featuresIn(view, [bare]);
+        expect(drawnIn(shown), {'z': spot(9)}, reason: '$view');
+        expect(shown.single.place.id, firstPlacementId('z'), reason: '$view');
+        expect(
+          placeLine(shown.single.place, view),
+          view is TodaysMap ? isNull : 'Here in every year',
+          reason: '$view',
+        );
+      }
+      // With no stored shape either, nothing is drawn and nothing is there.
+      expect(featuresIn(MapShown.today, [feeder('y', const [])]), isEmpty);
+    });
+
+    test('QA S05-12 (round 6): on a date the line follows the place\'s '
+        'dates, as on a year\'s map', () {
+      final moved = feeder('m', [
+        place('m0', null, spot(1)),
+        place('m1', day(2024, 6, 14), spot(2)),
+        place('m2', day(2025, 3, 2), spot(3)),
+        gone('m3', day(2026, 4, 1)),
+      ]);
+      String? lineOn(DateTime date) {
+        final view = MapShown.on(date);
+        return placeLine(featuresIn(view, [moved]).single.place, view);
+      }
+
+      expect(lineOn(day(2023, 12, 31)), 'Here until Jun 13, 2024');
+      expect(lineOn(day(2024, 6, 14)), 'Here from Jun 14, 2024 to Mar 1, 2025');
+      expect(lineOn(day(2025, 3, 2)), 'Removed Apr 1, 2026');
+      expect(featuresIn(MapShown.on(day(2026, 4, 1)), [moved]), isEmpty);
     });
   });
 }

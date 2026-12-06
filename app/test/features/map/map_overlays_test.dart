@@ -6,6 +6,7 @@
 // edge as they were (AC3). MapOverlays pumped on its own, and the property
 // map and the overview with the fake surface.
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -337,6 +338,150 @@ void main() {
         expect(source, contains('statusCards:'), reason: file);
         expect(source, isNot(contains(MapOverlayTexts.moreMessages)));
       }
+    });
+  });
+
+  // QA Sprint 5 round 6 (2026-12-06): the 8 dp end exactly, the property
+  // map on two small phones at three text sizes, the colors measured in the
+  // app's own themes, and where the chip meets "Clear" (observation 37).
+  group('QA S05-15 (round 6)', () {
+    testWidgets('QA S05-15 AC1 (round 6): the chip goes when 8 dp or less is '
+        'left below, and shows when more is', (tester) async {
+      await pumpOverlays(tester, cards: [300, 300, 300]);
+      final end = position(tester).maxScrollExtent;
+      for (final (left, shows) in [
+        (0.0, false),
+        (4.0, false),
+        (8.0, false),
+        (8.5, true),
+        (9.0, true),
+        (48.0, true),
+      ]) {
+        position(tester).jumpTo(end - left);
+        await tester.pumpAndSettle();
+        expect(more, shows ? findsOneWidget : findsNothing, reason: '$left');
+      }
+    });
+
+    for (final phone in const [Size(320, 568), Size(360, 640)]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        final name =
+            '${phone.width.toInt()} x ${phone.height.toInt()} dp at ${scale}x';
+        testWidgets('QA S05-15 AC1 (round 6): $name, offline, with the 2023 '
+            'map\'s card holding the count and "Clear": the chip shows '
+            'exactly while more than 8 dp is cut, on the column\'s bottom '
+            'edge, its target at least 48 dp', (tester) async {
+          tester.view.physicalSize = phone * 3;
+          tester.view.devicePixelRatio = 3;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+          final ranch = await YearRanch.make();
+          ranch.map.app.network.online = false;
+          await ranch.saveFilter(MapFilter(year: 2023));
+          await ranch.open(tester);
+          expect(tester.takeException(), isNull);
+          expect(yearCardClear, findsOneWidget);
+          final scroll = find
+              .ancestor(of: yearCard, matching: find.byType(Scrollable))
+              .first;
+          final at = tester.state<ScrollableState>(scroll).position;
+          for (final to in [0.0, at.maxScrollExtent / 2, at.maxScrollExtent]) {
+            at.jumpTo(to);
+            await tester.pumpAndSettle();
+            final cut = at.extentAfter;
+            expect(
+              more,
+              cut > 8 ? findsOneWidget : findsNothing,
+              reason: '$to',
+            );
+            if (cut > 8) {
+              final target = tester.getRect(more);
+              final column = tester.getRect(scroll);
+              expect(target.bottom, closeTo(column.bottom, 0.01));
+              expect(target.height, greaterThanOrEqualTo(48));
+              expect(target.width, greaterThanOrEqualTo(48));
+            }
+          }
+        });
+      }
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'QA S05-15 AC1, AC2 (round 6): in the app\'s ${brightness.name} '
+        'theme, "More" on its pill passes 4.5 to 1, the pill against a '
+        'card and the offline banner 3 to 1, and the property map offline '
+        'passes the tap-target and contrast guidelines',
+        (tester) async {
+          tester.view.physicalSize = const Size(360, 640) * 3;
+          tester.view.devicePixelRatio = 3;
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          tester.platformDispatcher.platformBrightnessTestValue = brightness;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+          final handle = tester.ensureSemantics();
+          final ranch = await YearRanch.make();
+          ranch.map.app.network.online = false;
+          await ranch.saveFilter(MapFilter(year: 2023));
+          await ranch.open(tester);
+          expect(more, findsOneWidget);
+          final colors = Theme.of(tester.element(more)).colorScheme;
+          expect(colors.brightness, brightness);
+          double ratio(Color a, Color b) {
+            final la = a.computeLuminance();
+            final lb = b.computeLuminance();
+            return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+          }
+
+          final pill = colors.inverseSurface;
+          final card =
+              Theme.of(tester.element(yearCard)).cardTheme.color ??
+              colors.surfaceContainerLow;
+          expect(ratio(colors.onInverseSurface, pill), greaterThan(4.5));
+          expect(ratio(pill, card), greaterThan(3));
+          expect(ratio(pill, colors.secondaryContainer), greaterThan(3));
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          handle.dispose();
+        },
+      );
+    }
+
+    testWidgets('QA S05-15 AC3 (round 6, as built, observation 37): on a '
+        '320 x 568 dp phone at 1.3x, offline, on the 2023 map, the chip '
+        'covers the middle of the year card\'s "Clear": a tap there scrolls '
+        'the cards, and "Clear" works once scrolled up', (tester) async {
+      tester.view.physicalSize = const Size(320, 568) * 3;
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final ranch = await YearRanch.make();
+      ranch.map.app.network.online = false;
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await ranch.open(tester);
+      final scroll = find
+          .ancestor(of: yearCard, matching: find.byType(Scrollable))
+          .first;
+      final at = tester.state<ScrollableState>(scroll).position;
+      final clear = tester.getRect(yearCardClear);
+      // "Clear" is whole in the column, and the chip lies over its middle.
+      expect(tester.getRect(scroll).contains(clear.topLeft), isTrue);
+      expect(tester.getRect(scroll).contains(clear.bottomRight), isTrue);
+      expect(tester.getRect(more).contains(clear.center), isTrue);
+
+      await tester.tap(yearCardClear, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(at.pixels, greaterThan(0));
+      expect(await ranch.storedFilter(), MapFilter(year: 2023));
+
+      await tester.tap(yearCardClear);
+      await tester.pumpAndSettle();
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
     });
   });
 }

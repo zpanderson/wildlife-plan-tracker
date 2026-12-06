@@ -173,6 +173,13 @@ void main() {
     ]);
     await tester.pump();
     await tapBar(tester, 'Save');
+    // S05-4 AC3 (2026-12-06): the raw row was added in March, so Save asks
+    // "It changed" or "Fix the outline"; the fix is the write this test
+    // pins.
+    await tester.ensureVisible(find.text('Fix the outline'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fix the outline'));
+    await tester.pumpAndSettle();
     expect(editBar, findsNothing);
     expect(find.textContaining("couldn't be saved"), findsNothing);
     final after = await map.row('windmill');
@@ -271,6 +278,13 @@ void main() {
     await tester.pump();
     expect(barText(tester, 'drawing-measure'), '1.38 miles');
     await tapBar(tester, 'Save');
+    // S05-4 AC3 (2026-12-06): the raw row was added in March, so Save asks
+    // "It changed" or "Fix the outline"; the fix is the write this test
+    // pins.
+    await tester.ensureVisible(find.text('Fix the outline'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fix the outline'));
+    await tester.pumpAndSettle();
     final row = await map.row('pipeline');
     expect(row.type, 'pipeline');
     expect(

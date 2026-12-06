@@ -8,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import 'package:wildlife_plan_tracker/core/widgets/form_validation.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
@@ -433,6 +435,89 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Tap the map or use'), findsNothing);
+    });
+  });
+
+  group('S05-16: "Go to my location"\'s messages after the Map tab is left', () {
+    final goToMyLocation = find.byTooltip('Go to my location');
+    final failures = <(LocationResult, String)>[
+      (const LocationPermissionDenied(), locationDeniedMessage),
+      (const LocationPermissionDeniedForever(), locationDeniedMessage),
+      (const LocationOff(), locationOffMessage),
+      (const LocationTimedOut(), locationTimeoutMessage),
+    ];
+
+    for (final (result, message) in failures) {
+      testWidgets('S05-16 AC1: the Map tab left before the answer, a failure '
+          '(${result.runtimeType}) shows no message, there or back on the Map '
+          'tab', (tester) async {
+        final map = PointTestApp();
+        await map.property('Rocking R');
+        await map.pump(tester);
+        await openMap(tester);
+
+        await tester.tap(goToMyLocation);
+        await tester.pump();
+        expect(map.location.calls, 1);
+        await switchTab(tester, 'Home');
+        await answerWith(tester, map, result);
+        expect(find.text(message), findsNothing);
+        expectNothingShown();
+
+        await openMap(tester);
+        expect(find.text(message), findsNothing);
+        expectNothingShown();
+        // Nothing is left waiting: the button asks again.
+        await tester.tap(goToMyLocation);
+        await tester.pump();
+        expect(map.location.calls, 2);
+      });
+
+      testWidgets('S05-16 AC2: with the tab still showing, the failure '
+          '(${result.runtimeType}) shows its message as today', (tester) async {
+        final map = PointTestApp();
+        await map.property('Rocking R');
+        await map.pump(tester);
+        await openMap(tester);
+
+        await tester.tap(goToMyLocation);
+        await tester.pump();
+        await answerWith(tester, map, result);
+        expect(find.text(message), findsOneWidget);
+      });
+    }
+
+    testWidgets('S05-16 AC1: the tab left and come back before the answer: '
+        'the message shows, the map showing as it comes', (tester) async {
+      final map = PointTestApp();
+      await map.property('Rocking R');
+      await map.pump(tester);
+      await openMap(tester);
+
+      await tester.tap(goToMyLocation);
+      await tester.pump();
+      await switchTab(tester, 'Home');
+      await switchTab(tester, 'Map');
+      await answerWith(tester, map, const LocationTimedOut());
+      expect(find.text(locationTimeoutMessage), findsOneWidget);
+    });
+
+    testWidgets('S05-16 AC2: with the tab showing, a position found moves '
+        'the camera there and shows the dot, as today', (tester) async {
+      final map = PointTestApp();
+      await map.property('Rocking R');
+      await map.pump(tester);
+      await openMap(tester);
+
+      await tester.tap(goToMyLocation);
+      await tester.pump();
+      await answerWith(tester, map, goodFix);
+      expect(
+        map.surface.camera!.moves.last,
+        CenterOn(GeoPoint(30.751024, -98.675413), pointZoom),
+      );
+      expect(map.surface.scene.myLocation, GeoPoint(30.751024, -98.675413));
+      expect(find.byType(SnackBar), findsNothing);
     });
   });
 }

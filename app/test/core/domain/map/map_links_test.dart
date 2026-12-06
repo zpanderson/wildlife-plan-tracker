@@ -245,4 +245,130 @@ void main() {
       expect(gone.notThereOn, isNull);
     });
   });
+
+  // QA Sprint 5 round 6 (2026-12-06): the route's date at the year's end
+  // and with a local today; design 6.1's table and Q209's rule (design 13)
+  // with the current year saved, a move on Jan 1, a move inside the saved
+  // year, the day it was taken down, and a feature with no place.
+  group('QA S05-12 (round 6)', () {
+    test('QA S05-12 AC1 (round 6): a local today late in the day, Jan 1, a '
+        'leap day, and years the pattern holds but no entry has', () {
+      final lateLocal = DateTime(2026, 11, 28, 23, 59);
+      expect(
+        readMapLinkDate('2026-11-28', today: lateLocal),
+        DateTime.utc(2026, 11, 28),
+      );
+      expect(readMapLinkDate('2026-11-29', today: lateLocal), isNull);
+      final newYear = DateTime.utc(2027);
+      expect(
+        readMapLinkDate('2026-12-31', today: newYear),
+        DateTime.utc(2026, 12, 31),
+      );
+      expect(readMapLinkDate('2027-01-01', today: newYear), newYear);
+      expect(readMapLinkDate('2027-01-02', today: newYear), isNull);
+      expect(
+        readMapLinkDate('2024-02-29', today: today),
+        DateTime.utc(2024, 2, 29),
+      );
+      expect(readMapLinkDate('2023-02-29', today: today), isNull);
+      expect(readMapLinkDate('9999-12-31', today: today), isNull);
+      expect(readMapLinkDate('-001-01-01', today: today), isNull);
+      expect(readMapLinkDate('+2023-02-03', today: today), isNull);
+      // Year 0 fits the pattern and is in the past: read (a visit to it
+      // draws only places "from the beginning").
+      expect(readMapLinkDate('0000-01-01', today: today), DateTime.utc(0));
+    });
+
+    test('QA S05-12 AC2 (c) (round 6): taken down earlier this year: with '
+        'the current year saved it opens there with the line; on today\'s '
+        'map, a visit to the day before it was taken down', () {
+      final down = feeder('d', [
+        place('d0', null, spot(1)),
+        gone('d1', day(2026, 4, 1)),
+      ]);
+      final thisYear = opens(down, day(2026, 5, 1), saved: MapShown.year(2026));
+      expect(thisYear.place?.id, 'd0');
+      expect(thisYear.visit, isNull);
+      expect(thisYear.notThereOn, day(2026, 5, 1));
+      final onToday = opens(down, day(2026, 5, 1));
+      expect(onToday.place?.id, 'd0');
+      expect(onToday.visit, MapShown.on(day(2026, 3, 31)));
+      expect(onToday.notThereOn, day(2026, 5, 1));
+      // The day it was taken down is "not there"; the day before isn't.
+      expect(opens(down, day(2026, 4, 1)).notThereOn, day(2026, 4, 1));
+      final before = opens(down, day(2026, 3, 31));
+      expect(before.notThereOn, isNull);
+      expect(before.visit, MapShown.on(day(2026, 3, 31)));
+      // With the current year saved, the day before opens as that year.
+      expect(
+        opens(down, day(2026, 3, 31), saved: MapShown.year(2026)).visit,
+        isNull,
+      );
+    });
+
+    test('QA S05-12 AC2 (round 6): a move on Jan 1, 2024: with 2023 saved, '
+        'Dec 31, 2023 opens the 2023 map and Jan 1, 2024 a visit; with 2024 '
+        'saved, the reverse', () {
+      final moved = feeder('n', [
+        place('n0', null, spot(1)),
+        place('n1', day(2024), spot(2)),
+      ]);
+      final y2023 = MapShown.year(2023);
+      final y2024 = MapShown.year(2024);
+      expect(opens(moved, day(2023, 12, 31), saved: y2023).visit, isNull);
+      expect(
+        opens(moved, day(2024), saved: y2023).visit,
+        MapShown.on(day(2024)),
+      );
+      expect(
+        opens(moved, day(2023, 12, 31), saved: y2024).visit,
+        MapShown.on(day(2023, 12, 31)),
+      );
+      expect(opens(moved, day(2024), saved: y2024).visit, isNull);
+    });
+
+    test('QA S05-12 AC2 (b) (round 6; O49 question 3): a move inside the '
+        'saved year: the year\'s map has the later place, so a date before '
+        'the move opens a visit at the earlier one', () {
+      final moved = feeder('j', [
+        place('j0', null, spot(1)),
+        place('j1', day(2024, 6, 14), spot(2)),
+      ]);
+      final february = opens(
+        moved,
+        day(2024, 2, 3),
+        saved: MapShown.year(2024),
+      );
+      expect(february.place?.id, 'j0');
+      expect(february.visit, MapShown.on(day(2024, 2, 3)));
+      final july = opens(moved, day(2024, 7, 3), saved: MapShown.year(2024));
+      expect(july.place?.id, 'j1');
+      expect(july.visit, isNull);
+    });
+
+    test('QA S05-12 AC2 (c) (round 6, reading 8): a feature with no place '
+        'with a shape opens in the saved view with the line, at no place', () {
+      final never = feeder('v', [gone('v0', day(2020))]);
+      final opening = opens(never, day(2023, 3, 3));
+      expect(opening.place, isNull);
+      expect(opening.visit, isNull);
+      expect(opening.notThereOn, day(2023, 3, 3));
+      expect(opens(never, null).place, isNull);
+    });
+
+    test('QA S05-12 AC2 (c) (round 6, D16): taken down after a place this '
+        'version can\'t read: it opens at that place, which has no shape to '
+        'move the camera to, on a visit to its last day', () {
+      final odd = feeder('u', [
+        place('u0', null, spot(1)),
+        place('u1', day(2023), null, unreadable: 'A circle'),
+        gone('u2', day(2025)),
+      ]);
+      final opening = opens(odd, day(2026, 1, 1));
+      expect(opening.place?.id, 'u1');
+      expect(opening.place?.shape, isNull);
+      expect(opening.visit, MapShown.on(day(2024, 12, 31)));
+      expect(opening.notThereOn, day(2026, 1, 1));
+    });
+  });
 }

@@ -158,11 +158,50 @@ class _S {
           (source) => withoutCheckAfter(
             source,
             member: '_PropertyMapState._saveEdit',
-            index: 0,
+            // 1 since S05-4 (2026-12-06): Save's question comes first.
+            index: 1,
             waitsFor: '_written(write)',
           ),
         ),
         [contains('_PropertyMapState._saveEdit')],
+      );
+    });
+
+    test(
+      'S05-4 AC6: the check removed after Save\'s question in _saveEdit',
+      () {
+        expect(
+          _problemsAfter(
+            'map_screen.dart',
+            // The question's wait ends its `try`; its check follows the
+            // `try`, so the check is taken out of that statement.
+            (source) {
+              const check = '      if (!asked.still || picked == null) return;';
+              expect(source, contains(check));
+              return source.replaceFirst(
+                check,
+                '      if (picked == null) return;',
+              );
+            },
+          ),
+          [contains('_PropertyMapState._saveEdit')],
+        );
+      },
+    );
+
+    test('S05-4 AC6: the check removed after "Change date"\'s picker in the '
+        "box's answers", () {
+      expect(
+        _problemsAfter(
+          'place_change_box.dart',
+          (source) => withoutCheckAfter(
+            source,
+            member: '_ChangeAnswersState._changeDate',
+            index: 0,
+            waitsFor: 'pickChangeDate',
+          ),
+        ),
+        [contains('_ChangeAnswersState._changeDate')],
       );
     });
 
