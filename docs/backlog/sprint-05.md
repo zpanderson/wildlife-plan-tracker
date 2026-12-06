@@ -100,8 +100,9 @@ the entry's date. Choosing a year shows that year's map, and a past year's
 map can be corrected, each change confirmed in a box that names the year
 and the dates it changes. Moving something on today's map stays one drag
 and one tap. Alongside it, three small map fixes from Sprint 4 that share
-these files (optional). Everything works with no signal; there is one
-schema change (v5) and no new package.
+these files (optional), and the owner's "Show property" button (O59,
+optional), which brings a property's map back to the property. Everything
+works with no signal; there is one schema change (v5) and no new package.
 
 Beside the build, and not a story here: the architect's design pass for
 the annual report (RPT-1 to RPT-5, RPT-9 to RPT-11) and CSV export (RPT-4),
@@ -149,6 +150,8 @@ which can start once S05-2 is merged, for Sprint 6 (design 11; Q212).
 | v0.4.0 observations 115 to 139 (`sprint-04.md`, "Observations triaged during v0.4.0") | 120: S05-5 AC8. 130: S05-21 AC3. 133: S05-22 AC7. 134, 135, 136 and 138: S05-19 (AC3, AC10). 137 and 139: S05-24 (optional). 123, 126, 128 and 132: later, with review L3. The rest: no change |
 | D04-19 (QA round 31) | Fixed in v0.4.0 (QA round 32); nothing carries over. S05-19 replaces what its fix added (review R2) |
 | v0.5.0 QA observations 1 to 36 (rounds 1 to 5) and the developers' readings left for the analyst (added on 2026-12-06) | "Observations triaged during v0.5.0": 5 and the change of view: S05-20 AC9 and AC10. 22: S05-5 AC9. 24: S05-10 AC12. 29: S05-14 AC8. 30: S05-7 AC6. 35: S05-8 AC9. 32, 33 and S05-3's `showFeature`: S05-25 (new). 14, 15, 26, 31 and 34: later, the sync design pass. The rest: no change |
+| O59 (owner, 2026-12-07): on a property's map, a button that brings the map back to the property (added on 2026-12-06) | S05-26 (optional) |
+| v0.5.0 QA observations 37 to 52 (rounds 6 to 10; the second triage, added on 2026-12-06) | "Observations triaged during v0.5.0": 40 and 47: S05-27 (new). 42: S05-11 AC10. 41 and 46: S05-28 (new, optional), with "Dates in tests" under "Build order". 50: S05-29 (new, optional). 51: a note in S05-25. 37 and 52: the architect ("Open questions"). 43 and 45: later, with review L2. The rest: no change |
 
 ## Build order
 
@@ -177,8 +180,8 @@ without them, the table is the order written before the review.
 | 3 | (S05-9, if still open) | S05-12 The map on a date, with S05-17 (optional, one batch) | S05-12 changes `map_screen.dart` (`void _focusOnce`), `app.dart` and `app_routes.dart`, and gives the feature's sheet (`feature_sheet.dart`) its "It wasn't on the map on …" line, so it follows S05-3 in the same column; S05-9 touches none of them |
 | 4 | S05-4 "It moved" or "Fix position", then S05-16 (optional, one batch) | S05-7 Entries and photos; then S05-25 The writes refuse what no screen offers (added on 2026-12-06) | From here Developer 1 has `map_screen.dart` and `move_point.dart`. S05-7 is in `features/log/`, `core/data/photo_providers.dart`, `core/domain/photos/photo_location.dart` and the photo viewer; it doesn't decide what a link opens (S05-12 does). S05-25 is in `core/data/place_writes.dart`, `core/data/map_filter_store.dart` and `core/domain/map/placement_changes.dart` and their tests, which neither S05-4 nor S05-7 changes; it lands before S05-8 and S05-6, which call the writes it changes |
 | 5 | S05-20 Map tools and a change of property (Q213, Q215); then S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-20 is in `core/app/form_guards.dart`, `core/app/current_property.dart`, `notifications.dart` and the map's three tools in `map_screen.dart`, after S05-18 and S05-19, and (AC9, added on 2026-12-06) `features/map/filters_sheet.dart`, whose year asks first; S05-5 changes none of them. S05-10 builds on S05-4's dialog in `map_screen.dart` and `move_point.dart`, and (with S05-20) on its question. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
-| 6 | S05-8 The boundary by date | S05-11 A past year's "Add"; then S05-14 A past year's "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge; its change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's, and the second to merge takes the first. S05-14 is in `feature_sheet.dart` after S05-5 and S05-11 |
-| 7 | S05-6 "Where it's been" (whoever is free) | — | It needs S05-9, S05-10 and S05-12, and changes `feature_sheet.dart` after S05-5, S05-11 and S05-14, and `map_screen.dart` after S05-8 |
+| 6 | S05-8 The boundary by date; then S05-27 What a Map link opens (added on 2026-12-06); then S05-26 "Show property" (optional, added on 2026-12-06) | S05-11 A past year's "Add"; then S05-14 A past year's "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge; its change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's, and the second to merge takes the first. S05-14 is in `feature_sheet.dart` after S05-5 and S05-11. *(Added on 2026-12-06, the second triage and O59.)* S05-27 follows S05-8 in Developer 1's column: it changes `core/domain/map/map_links.dart` and `map_screen.dart`'s `void _focusOnce` and `_openLink`, and needs S05-11 merged (its AC10 moves two S05-3 tests off the route with no date). S05-26 (optional) changes `map_screen.dart`'s buttons (`buttons: MapButtons(` in `_MapBody`) and a new `_showProperty`, `map_data.dart`'s `MapView`, and a new `core/domain/map/show_property.dart`; if S05-11 isn't merged when S05-8 ends, S05-26 goes before S05-27. Neither changes S05-11's or S05-14's functions |
+| 7 | S05-6 "Where it's been" (whoever is free) | S05-28 Date tests that pass in any time zone (optional); then S05-29 `MapFilter.showing` goes (optional); both added on 2026-12-06, for the other developer | It needs S05-9, S05-10 and S05-12, and changes `feature_sheet.dart` after S05-5, S05-11 and S05-14, and `map_screen.dart` after S05-8 and S05-27 (and S05-26 when it is built first). S05-28 changes only test files: a helper in `test/support/` and six files of S05-1's, S05-4's, S05-7's, S05-9's and S03-16's units, after S05-10 and S05-8 have merged their changes to them. S05-29 changes `core/domain/map/map_filter.dart` and four test files of `MapFilter`. S05-6 changes none of them |
 
 **What depends on what** (design 11, complete):
 
@@ -202,6 +205,13 @@ without them, the table is the order written before the review.
   D05-2 and D05-3) and S05-3 (`showHiddenFeature`). S05-8 needs S05-25
   (`addToYear`'s order, its AC4), and S05-6 needs it (AC2 and AC3).
   S05-20 AC9 needs S05-12 (a visit), which the order already has.
+- *(Added on 2026-12-06, the second triage and O59.)* S05-27 needs
+  S05-20 `Done` (D05-5 and D05-6 fixed) and S05-11 (its AC10), and
+  S05-6 follows it in `map_screen.dart`. S05-26 needs nothing new
+  (S04-4's `propertyMapPoint` and S05-3's `mapShownBoundaryProvider` are
+  merged); it follows S05-8 in Developer 1's column only for
+  `map_screen.dart`. S05-28 follows S05-10 and S05-8 (their test files).
+  S05-29 needs nothing.
 
 The review's stories, while Q215 is yes (added on 2026-12-05):
 
@@ -263,6 +273,20 @@ arrangement and asserts at least as much; QA confirms with a mutation
 probe that breaking the rule still fails a test. S05-19 (the guard's
 files) and S05-18 (the map's current checks) are the first two chances;
 their notes say so. Nothing is deleted in bulk (review section 8).
+
+**Dates in tests** (added on 2026-12-06 from QA observations 41 and 46).
+Thirteen tests fail when run with `TZ=Australia/Sydney`, though the app
+is right in each: each expects a calendar date written for CI's two
+zones (UTC and US Central), where its clock, set in UTC, is already the
+next day east of UTC. From now on, a Sprint 5 test that expects a
+calendar date derives it from its clock in the local zone, as the app
+reads today (`calendarDate(now.toLocal())`, or S05-28's helper once it
+lands), or builds its clock as a local time; and the developer runs the
+story's changed date tests once in Sydney and names that run in the
+handoff. Existing fixtures move under merge on touch (above), and S05-28
+(optional) fixes the thirteen known ones. This is a note for this
+sprint's stories, not a test rule: T1 to T4 and CI's two zones are the
+owner's (O58).
 
 **Every commit is safe.** S05-3 and S05-12 land with the map's tools off
 on a past year and on a date (S05-3 AC7, S05-12 AC5); S05-10, S05-11,
@@ -437,6 +461,12 @@ The first four are built (S05-13), and QA agreed with each.
 | The advice on a date with one entry on the other side of it (S05-5, S05-14; S05-13 AC7) | "1 entry after Jan 1, 2025 names Feeder 4. The entry keeps it." ("before" for "It wasn't there yet") | Fills a gap: 6.3 gives only the plural (S05-13's reading 5, QA observation 23), 2026-12-06 |
 | One line when "It moved later", "It wasn't there yet" or "No longer there" isn't offered because the place shown ended on Dec 31 of the year shown, with a move on Jan 1 after it (S05-10 AC12, S05-14 AC1) | "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here."; for a line or an area, "Food plot 2 changed on Jan 1, 2024, so 2023 was its last year with this shape." Then once: "To change that, use "Where it's been"." | Fills a gap: 6.11 has no line for it (S05-13's reading 3, QA observation 24), 2026-12-06 |
 | "No longer there" on a past year, its second line, by date (S05-14 AC8; "No boundary from", S05-8 AC5) | The year is the first whose map changes: "It comes off the 2024 map and every later one, today's included. Earlier maps keep it." for Jun 2, 2023 on the 2023 map. When no year's map changes: "It comes off today's map. Earlier maps keep it." | Design 6.1's line, its year read from the dates; the second form fills a gap (QA observation 29), 2026-12-06 |
+
+**"Show property" (S05-26; added on 2026-12-06)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The property map's button under "Go to my location": its tooltip and its screen-reader label (S05-26 AC2) | "Show property" | O59, the owner's words. It reads like the overview's "Show all properties", so it needs no question |
 
 ## Stories
 
@@ -4521,6 +4551,14 @@ Done. AC1 to AC4 pass, with no defect (`docs/qa/sprint-05-report.md`,
   architect:** observation 52 (design 6.3's "Always" for "Fix
   position").
 
+*Analyst's note (2026-12-06, QA observation 51).* AC4 is read as built
+and as QA agreed: the comparison that comes first is the rows' add,
+`yearAddOn(history, year)`, which is `offerYearAdd` without its check
+that the year is past. Comparing `offerYearAdd` itself would make the
+year's check dead, since it gives nothing for a year that isn't past. On
+every past year the two agree, and every box is on a past year, so no
+screen sends anything different. No code change.
+
 ### S05-5 "No longer there", and "On the property since"
 
 Status: Todo
@@ -5243,6 +5281,17 @@ map, so that the 2023 map and its entries read right.
 8. Given the map on a date (S05-12), then "Add" isn't offered. [widget]
 9. Given "Add to the 2023 map?", then it is on S04-43's guard list with
    buttons at least 48 dp. [widget]
+10. Given a past year's "Add" whose dates keep the feature off the year
+    shown (AC1's "With these dates it won't be on the 2023 map."), when
+    the map says "Feeder 9 added. Your filters hide it." with "Show",
+    then "Show" follows design 6.3's rows 5 and 6: a feature on today's
+    map sets "Any year", and one not on today's map sets the last year
+    it was there. S05-3 AC8's two tests of those rows in
+    `year_map_test.dart` ("… not there that year and on today's map …"
+    and "… nor on today's map …") move onto this path, each with a dated
+    note and keeping its assertions on the saved filter; they no longer
+    reach the sheet by a route with no date, which S05-27 changes.
+    *(Added on 2026-12-06 from QA observation 42.)* [widget]
 
 **Notes for the developer**
 
@@ -5432,6 +5481,226 @@ sale to keep "Logged on site", so that the evidence stays true.
   Earlier maps keep it."). Whichever of S05-8 and S05-14 is built first
   adds it to `placement_texts.dart`.
 
+### S05-27 What a Map link opens: with no date, and while a tool runs
+
+Status: Todo
+Traces: MAP-5, MAP-17 (proposed, Q205), S03-10 AC9, S05-12 AC1 and AC2, S05-20 AC1 and AC9, D43, D44; design 6.1 ("What an entry's link opens"); QA observations 40 (round 6), 42 (round 7, with S05-11 AC10) and 47 (round 9)
+
+Added on 2026-12-06 by the second triage ("Observations triaged during
+v0.5.0", decisions 7 to 9). Two gaps in what an entry's "Location on
+map" opens, left by S05-12 and S05-20: a link with no date can open a
+sheet over a view without its feature, and a link opened while a tool
+runs moves the camera and opens no sheet.
+
+As a landowner tapping an entry's "Location on map", I want the feature's
+sheet to open over a map that shows the feature, and to be asked before
+my drawing goes, so that the link always does what it says.
+
+**Acceptance criteria**
+
+1. Given `featureLinkOpens` (`core/domain/map/map_links.dart`) with no
+   date (none, not a real date, or after this phone's today: S05-12 AC1,
+   unchanged), then a live feature that the saved view has opens in the
+   saved view, as today (S05-12 AC2's (a), no card); one the saved view
+   hasn't (taken down, or not there in the saved year) opens as S05-12
+   AC2's case (c), at its latest place with a shape, in the saved view
+   when that view has it there and otherwise as a visit to that place's
+   last day, with no "It wasn't on the map on …" line, since there is no
+   date to name. A deleted feature opens nothing (d), and a feature with
+   no place with a shape opens in the saved view with no camera move
+   (S05-12's reading 8). [unit]
+2. Given an entry dated after this phone's today that names a feature
+   taken down earlier, when "Location on map" is tapped, then the map
+   opens a visit to the last day of the feature's last place, with the
+   visit card and the feature's sheet and no "It wasn't on the map" line;
+   the same entry naming a feature on today's map opens today's map, as
+   today; and a hand-made route with no date, or a bad one, opens as AC1
+   says. QA's "(as built, observation 40)" test in
+   `test/features/log/map_location_test.dart` is replaced by a test of
+   this with the same arrangement (T3). [widget]
+3. Given a tool holding unsaved work (S05-20 AC1: a drawing with a point,
+   a "Move" whose point has moved, a changed shape edit), when a Map link
+   opens a feature in the view shown (no date, or a date for which the
+   view shown already has the feature at that place: case (a)), then
+   S05-20's question asks first, with the tool's title, before the camera
+   moves. "Keep editing" drops the link: the camera stays, no sheet opens,
+   the tool goes on, and nothing is written. "Discard" ends the tool,
+   writing nothing, and then the camera moves and the sheet opens as with
+   no tool (S03-10 AC9). A tool with nothing unsaved and the crosshair end
+   with no question, and the sheet opens. QA's "(as built, observation
+   47)" test in `test/features/map/tool_discard_test.dart` is replaced by
+   a test of this with the same arrangement (T3). [widget]
+4. Given AC3's question, then the link's token (D44) is taken before it
+   and checked after it: another property made current, or the view
+   changed, while it shows opens nothing; the late-answer scan passes,
+   with a probe for the wait if it is a new one. [widget, unit]
+
+**Notes for the developer**
+
+- **Files:** `core/domain/map/map_links.dart` (`featureLinkOpens`);
+  `features/map/map_screen.dart` (`void _focusOnce`, `_openLink`, and
+  `_openFeature(String` only if needed); tests in
+  `test/core/domain/map/map_links_test.dart`,
+  `test/features/map/map_on_date_test.dart`,
+  `test/features/log/map_location_test.dart` and
+  `test/features/map/tool_discard_test.dart`. `feature_sheet.dart`
+  shouldn't change: with no date its `notThereOn` is null, so the line
+  doesn't show. No new dialog (the question is S05-20's), so S04-43's
+  list gains no row.
+- **Why case (c) for a link with no date** (observation 40). Design 6.1
+  says a sheet only ever opens over a view that has its feature, and
+  S05-12's notes build on it ("the sheet needs no state for 'not in this
+  view'"). Since S05-7 every entry link carries a date, so a link with no
+  date comes only from an entry dated after this phone's today (a
+  restore, a sync from a phone ahead in time, a clock set back) or a
+  hand-made route; one rule for every link costs one branch in a pure
+  function. A date after today still reads as none (S05-12 AC1): the
+  map of a day that hasn't come isn't known.
+- **Why the question** (observation 47). `_openFeature` opens no sheet
+  while a tool runs (taps belong to the tool), so a link can only open
+  its sheet by ending the tool, and D43 says what ends unsaved work asks
+  first. "Keep editing" leaves the camera where it was, as S05-20 AC9
+  does for a link that starts a visit: one rule for every link. Before
+  S05-20 the map's remount dropped the tool unasked and opened the sheet.
+- **Order.** Needs S05-20 `Done` (D05-5 and D05-6) and S05-11, whose
+  AC10 moves S05-3 AC8's rows 5 and 6 onto "Add", so no test needs a
+  route with no date to reach them. S05-6 follows it in `map_screen.dart`.
+- **T3, while `tool_discard_test.dart` is open** (QA round 9, trivial):
+  "S05-20 AC9 (S05-3, S05-12 as built)" quotes AC9's words, not an
+  observation; it can read "S05-20 AC9 (S05-3, S05-12)".
+
+### S05-26 "Show property" (optional)
+
+Status: Todo
+Traces: O59 (owner, 2026-12-07), MAP-1, MAP-6, NFR-2, NFR-5, S03-9 AC3 ("Go to my location"), S04-4 (`mapStart`; `propertyMapPoint`'s order), S04-46 AC6 (640 x 360 dp at 2.0x), D03-111, D16, D21, D37, D46, S05-3, S05-12
+
+Added on 2026-12-06 for the owner's decision O59. Optional: if it isn't
+`Done` when the rest is, it moves to the next release; nothing depends on
+it. No schema, stored name, route or package change, and nothing needs
+the network. It moves the map only: it is not directions in a maps app.
+
+As a landowner who has panned and zoomed away on a property's map, I
+want one tap to bring the map back to the property, so that I don't have
+to find it again by hand.
+
+**Acceptance criteria**
+
+1. Given `showPropertyTarget` (pure Dart in `core/domain/map/`), with the
+   boundary the view draws, today's boundary and the property's map point
+   (`propertyMapPoint`), then the target is the first that applies: the
+   view's boundary, readable, fit to its bounds (`MapStartFit`, as
+   `mapStart` fits a boundary); otherwise today's boundary, readable, fit
+   the same way; otherwise a placed point, centered at `propertyZoom`
+   (`MapStartPropertyPoint`); otherwise the address's point, the same
+   way; otherwise none. A boundary this version can't read falls through
+   (D16); an unreadable placed point gives none, never the address's
+   point (`propertyMapPoint`'s rule). Features never count. Cases
+   include: on today's map, a property whose start is its boundary or its
+   point gets the same target as `mapStart`'s start; a property with
+   features and a placed point but no boundary gets the point, not the
+   features' fit; a past year whose boundary differs from today's gets
+   that year's; a past year with no boundary gets today's. [unit]
+2. Given a property's map whose property has a boundary, a placed point
+   or an address's point, then a button sits right under "Go to my
+   location" among the map's buttons, styled like it (`mapButtonStyle`,
+   48 dp each way), with the tooltip and screen-reader label "Show
+   property". When it is tapped after the camera was panned and zoomed
+   elsewhere, the camera makes one move to AC1's target through
+   `startMove`: the boundary's fit, or the point at zoom 15 with the
+   marker there. Each of the three is tested on the fake surface, and the
+   tap-target and labeled-tap-target guidelines pass. [widget]
+3. Given a property with none of the three, with or without features,
+   then the button isn't shown, and "Go to my location" and the other
+   buttons are as today. When a boundary is drawn or a point placed, the
+   button shows; when the last of them is removed, it goes. [widget]
+4. Given a past year (S05-3) or the map on a date (S05-12), when the
+   button is tapped, then the camera goes to the boundary that view
+   draws, else to the property's place as AC1 says; the view, its card,
+   the saved filter and the visit don't change, and nothing is saved.
+   [widget]
+5. Given a tool running (a drawing with points, the boundary's drawing,
+   a "Move" whose point has moved, a changed shape edit, "Point at the
+   center of the map"), when the button is tapped, then only the camera
+   moves: the tool goes on with its work and its bar, nothing is asked
+   (S05-20's question doesn't show) and nothing is written. While a
+   position is being found (the map's `busy`), the button is off, as "Go
+   to my location" is, so the two camera moves never race. [widget]
+6. Given a 640 x 360 dp phone at 2.0x text, offline (the banner showing),
+   on a property with a boundary, with no tool and again with the
+   crosshair's bar, then every map button is whole on screen and at least
+   48 dp each way; none overlaps another button, the status cards, the
+   credit, "Add" or (with the crosshair) the 48 dp square kept clear at
+   the map's center; nothing overflows; and the buttons wrap into another
+   column as D03-111 lays them out. The layout tests in
+   `test/features/map/map_overlays_layout_test.dart` that list the map's
+   buttons (320 x 568 and 360 x 740 dp, 1.0x to 2.0x, both themes) list
+   "Show property" too, each with a dated note, and pass. [widget]
+7. Given the rest of the map, then S04-46's, S04-50's and S05-15's tests
+   pass unchanged, QA's "(as built, observation 37)" test included; the
+   overview's buttons don't change; no dialog, sheet or screen is new, so
+   S04-43's guard list gains no row and its guard and scan pass; and
+   S05-18's late-answer scan passes with no new exemption (the tap waits
+   for nothing). [widget]
+
+**Notes for the developer**
+
+- **Files:** a new `core/domain/map/show_property.dart`
+  (`showPropertyTarget`; the names are suggestions), built from
+  `map_filter.dart`'s `MapStart` and `cameraTarget` and
+  `inner_point.dart`'s `PropertyMapPoint`; `features/map/map_data.dart`
+  (`MapView` gains the target, worked out in `final mapViewProvider` from
+  `area`, `todaysArea` and `mapPoint`; `withScene` must copy it, or the
+  button goes while a tool runs); `features/map/map_screen.dart` (in
+  `_MapBody`, `buttons: MapButtons(` gains the button in `more:`, as the
+  overview passes "Map layers", and `_MapBody` an `onShowProperty`;
+  `_showProperty` beside `Future<void> _goToMyLocation`); the text as a
+  constant beside the map's other texts. `map_buttons.dart` changes only
+  its doc comment, which names the new button. Tests:
+  `test/core/domain/map/show_property_test.dart` (AC1),
+  `test/features/map/show_property_test.dart` (AC2 to AC5, on the fake
+  surface, with S05-3's `YearRanch` from `test/support/year_map_helpers.dart`
+  for AC4) and `map_overlays_layout_test.dart` (AC6). The map screen is
+  busy: S05-8 and S05-27 change other functions of it first ("Build
+  order", step 6), and the second to merge takes the first.
+- **The move.** `_controller.move(startMove(target))` on the tap, as
+  `_goToMyLocation` moves on its answer: a boundary fits as the map's
+  start fits it (the start's padding), and a point centers at
+  `propertyZoom` (15). `_fitOnce` doesn't change: the map still moves on
+  its own only when S04-4 AC6 says.
+- **D46.** Accepted as the rule for the next camera story; its seam work
+  (review L3) moved to the next release with S05-17. This button already
+  does what D46 asks of a screen: it says what to show (bounds or a
+  point) through `startMove`, moves on a tap and never from a post-frame
+  callback, and infers nothing about who moved the camera. When L3 lands,
+  its insets (what covers the map) reach this move with the start's;
+  until then the fit is the start's, which on the property map doesn't
+  count the status cards either.
+- **Which view** (the second triage's decision 10). On a past year or a
+  date, the view's boundary when it draws one: the camera goes to what
+  the screen shows (D37). With no boundary in the view, the property's
+  place as today's map has it, in O59's order: a placed point and an
+  address have no history to read by year, and today's boundary is where
+  the property is now. The camera may then fit an outline the view
+  doesn't draw (a year before the boundary was drawn); that is still the
+  property.
+- **Hidden, not disabled.** With none of the three there is nothing to
+  show and nothing on the map's buttons makes it work; a disabled button
+  wouldn't say why. When the property has nothing at all, the empty card
+  ("Put your property on the map") offers "Draw boundary" and "Place on
+  map".
+- **The button.** `IconButton.filled`, as "Go to my location". Its icon
+  is the developer's choice (for example a house, like the property
+  marker), different from `Icons.my_location`, and named in the handoff.
+- **If AC6 can't hold** at some size (a fourth button wrapping into a
+  column that reaches the crosshair's square), the handoff names the size
+  and the button stays; the analyst decides then (for example, the button
+  stepping aside while a tool's bar shows). A column holds one button per
+  56 dp of height, so a fourth button adds a column only where the map is
+  short.
+- **Not this story:** directions in a maps app (O59); the features'
+  extent as a fallback (O59 names the boundary and the two points); the
+  overview, whose "Show all properties" is its own; "Place on map".
+
 ### S05-6 "Where it's been"
 
 Status: Todo
@@ -5513,6 +5782,118 @@ time.
   (S05-25 AC2 and AC3), so AC5 and AC6 stand. This story needs S05-25.
 - "Remove this change" on a "Removed" row says the feature was never
   taken down; "It's back" on the sheet says it went up again later.
+
+### S05-28 Date tests that pass in any time zone (optional)
+
+Status: Todo
+Traces: D2 (dates read by their fields), O58 (CI's two zones, unchanged), T1, T2, T4; QA observations 41 (round 7) and 46 (round 8)
+
+Added on 2026-12-06 by the second triage. Test files only: no code under
+`app/lib/` and no change to CI. Optional: if it isn't `Done` when the
+rest is, it moves to the next release; nothing depends on it.
+
+**Acceptance criteria**
+
+1. Given a helper in `test/support/` (for example `test_dates.dart`: the
+   clock's calendar date in the zone the test runs in, read by its fields
+   as the app reads today, `calendarDate(clock.toLocal())`, and a day
+   before or after it), then its own tests pass in UTC,
+   `TZ=America/Chicago` and `TZ=Australia/Sydney` (targeted runs, named
+   in the handoff), and it imports only `lib/` and packages (T2). [unit]
+2. Given the thirteen tests QA found failing in Sydney, then each derives
+   its expected dates from its clock through the helper, or builds its
+   clock as a local time, keeps every assertion and what it tests, and
+   carries a dated note. They are, for observation 41:
+   `test/core/data/map_feature_repository_test.dart`'s "S05-1 AC4, S05-9
+   AC4: a date after today, a date with a time of day, …";
+   `test/core/data/place_writes_test.dart`'s "S05-9 AC4: each change
+   refuses what S05-13 refuses …" and its two seeded AC6 tests;
+   `test/features/map/feature_photos_test.dart`'s "S05-7 AC4: when it was
+   taken, else the day it was added";
+   `test/features/log/map_location_test.dart`'s "S05-7 AC3: the entry
+   form shows the advice under 'Location on map' …"; and
+   `test/features/log/entry_photos_test.dart`'s "S03-16 AC14: each
+   thumbnail's semantics label". For observation 46, six in
+   `test/features/map/place_change_box_test.dart`: AC1's "It moved",
+   AC2's two, AC3's "It changed", AC4's "day of its latest move" and
+   AC8's two answers. The six files pass in UTC, Chicago, Sydney,
+   `Pacific/Kiritimati` (UTC+14) and `Pacific/Pago_Pago` (UTC−11)
+   (targeted runs, named in the handoff with their counts). [unit, widget]
+3. Given one full run of the committed shards (T4) with
+   `TZ=Australia/Sydney`, then the handoff lists every failure by file
+   and test. Fixtures that assume CI's zones, in files a Sprint 5 story
+   changed, are fixed as in AC2; the others are listed for merge on touch
+   ("Dates in tests", under "Build order"); and a failure that shows the
+   app wrong is reported to the analyst as such, not changed in the test.
+   [manual: the run's logs, named in the handoff]
+4. Given `.github/workflows/ci.yml` and `app/tool/test_shards.dart`, then
+   neither changes: CI still runs UTC and US Central in full (O58).
+   [manual: read in review]
+
+**Notes for the developer**
+
+- **Files:** a new `test/support/test_dates.dart` (the name is a
+  suggestion) and its test, and the six test files above. Start after
+  S05-10 and S05-8 have merged (`place_change_box_test.dart`,
+  `place_writes_test.dart`).
+- A clock built as a local time (`DateTime(2026, 11, 28, 15)`) is the
+  same date in every zone; one built in UTC isn't, and no UTC time is,
+  since the zones span 26 hours. A test about what is stored in UTC keeps
+  its UTC clock and derives the local date it expects.
+- **Why not a third zone in CI, or a test rule:** the owner set CI's two
+  zones ("Both time zones still run in full") and T1 to T4 (O58). A third
+  zone would add a shard run's time to every push. Nothing here asks for
+  either; if the owner wants the note under "Build order" for every
+  sprint, the main session can propose it as T5.
+- The app was right in all thirteen (QA): the fixtures were written for
+  Texas and UTC. Sydney is the zone QA used, east of UTC, where D05-2
+  showed.
+
+### S05-29 `MapFilter.showing` goes (optional)
+
+Status: Todo
+Traces: MAP-9, S03-13 AC5, S04-31, S04-38, D21; design 6.3; QA observations 39 (round 6) and 50 (round 10); S05-25 AC1
+
+Added on 2026-12-06 by the second triage. Plumbing in
+`core/domain/map/` and its tests, with no screen and no text: S05-25 AC1
+one level down. Optional: if it isn't `Done` when the rest is, it moves
+to the next release; nothing depends on it.
+
+**Acceptance criteria**
+
+1. Given `core/domain/map/map_filter.dart`, then `MapFilter.showing`
+   (S04-38's "Show") is gone: nothing in `lib/` has called it since
+   S05-25 removed `MapFilterStore.showFeature`, and design 6.3's "Show"
+   is `showingInView` (through `MapFilter.showingOverTime`;
+   `showingOnDate` on a date). `hidesByYear` stays (`visibleFeatures`
+   uses it), and so does `MapFilterTexts.showing`, the count's text,
+   which is another function. [unit]
+2. Given `MapFilter.showing`'s tests, in
+   `test/core/domain/map/map_filter_show_test.dart` (S03-13 AC5, S04-31),
+   `map_legend_test.dart`, `map_filter_show_year_test.dart` and
+   `map_filter_show_year_round10_qa_test.dart`, then each is removed only
+   when a test of `showingInView`, `showingOverTime` or `showingOnDate`
+   has the same arrangement and asserts at least as much (merge on
+   touch), and is otherwise rewritten against `showingInView`, with a
+   dated note. A test whose feature is there in the chosen year with no
+   work logged expects design 6.3's rule (the switch goes off and the
+   year stays), as S05-25 AC1's did. A file left with no test is deleted
+   (T1). The handoff lists each old test with its twin or its rewrite, as
+   QA round 10 did for S05-25 AC1. [unit]
+3. Given the rewritten tests, when `showingInView` is broken to leave the
+   feature's activity hidden (a probe), then a test fails; the handoff
+   names the probe. [unit]
+
+**Notes for the developer**
+
+- **Files:** `core/domain/map/map_filter.dart`, and the four test files
+  in `test/core/domain/map/`. What `map_legend_test.dart` uses `showing`
+  for is the first thing to read: a fixture that only needs a filter
+  with the feature shown can build that filter directly.
+- **Why now** (observation 50): dead code that still applies S04-38's
+  rule invites the next caller to use the wrong "Show"; S05-25 removed
+  its one caller for the same reason. It shares no file with S05-6,
+  S05-26 or S05-28.
 
 ### S05-15 The map's status cards show they scroll (optional)
 
@@ -5819,6 +6200,82 @@ S05-9, waiting for the retest of D05-2 and D05-3, is left as it is.
 S05-3's and S05-12's other readings are QA round 6's to verify; any QA
 disagrees with comes back as an observation.
 
+**The second triage: observations 37 to 52.** By the analyst on
+2026-12-06, at `sprint-05` commit `316949c`, from
+`docs/qa/sprint-05-report.md` rounds 6 to 10 (observations 37 to 52,
+numbered as in the report), with the developers' readings they name. The
+rule is the first triage's: decide only what follows accepted decisions
+(here D16, D43, D44, D45, D46 and design 6.1 and 6.3), with no schema,
+stored name or package change; only `Todo` stories take criteria (S05-11
+AC10); a `Done` story gains a dated note at most (S05-25). D05-5 and
+D05-6 (round 9) are being fixed in S05-10's batch, so they get no story.
+With it, the owner's O59 ("Show property") becomes S05-26. The rows are
+at the end of the table below.
+
+- **v0.5.0, 3:** 40 and 47 (**S05-27**, new: what a Map link opens with
+  no date, and while a tool runs) and 42 (S05-11 AC10).
+- **v0.5.0, optional, 3:** 41 and 46 (**S05-28**, new: date tests that
+  pass in any time zone, with "Dates in tests" under "Build order") and
+  50 (**S05-29**, new: `MapFilter.showing` goes).
+- **For the architect, 2:** 37 (design 11's "More" chip over a "Clear")
+  and 52 (design 6.3's "Always"), in "Open questions", "For the
+  architect". 37 also has a row in "Out of scope for v0.5.0".
+- **Later, 2:** 43 and 45, with review L2 (its row in "Out of scope for
+  v0.5.0").
+- **No change, 6:** 38, 39, 44, 48, 49 and 51 (51 with a dated note in
+  S05-25).
+- **Owner question, 0.** Q217 stays unused: nothing here changes what the
+  owner decided. CI's two zones and T1 to T4 (O58) stay as they are.
+- **T3, in QA's next round that touches each file:** observation 44's
+  two "(as built)" tests lose "(as built)". S05-27 replaces 40's and 47's
+  with tests of the opposite. 37's stays until the architect answers,
+  43's until L2, and D05-6's goes with its fix.
+
+**The decisions the next stories rest on (second triage):**
+
+7. **A Map link with no date** (observation 40; S05-12's reading 5). A
+   feature the saved view hasn't opens as S05-12 AC2's case (c), with no
+   "It wasn't on the map" line, since there is no date to name (S05-27
+   AC1). Design 6.1 says a sheet only ever opens over a view that has its
+   feature, and S05-12's notes build on it. Since S05-7 every entry link
+   has a date, so only an entry dated after this phone's today (a
+   restore, a sync, a clock set back) or a hand-made route meets this.
+   Leaving the two paths as they are was weighed: it keeps a sheet state
+   ("Your filters hide this feature." over a view without the feature)
+   that design 6.3 means to be reached only from a past year's "Add".
+8. **Design 6.3's rows 5 and 6** (observation 42). They are reached on
+   screen by a past year's "Add" whose dates keep the feature off the
+   year (S05-11 AC10), as design 6.3 says, so S05-3 AC8's two tests move
+   there before S05-27 closes the route they use today.
+9. **A link while a tool runs** (observation 47). It asks S05-20's
+   question first, whatever view it opens (S05-27 AC3): its sheet can
+   open only if the tool ends, since `_openFeature` opens nothing while a
+   tool runs, and D43 says what ends unsaved work asks first. "Keep
+   editing" drops the link and the camera stays, as S05-20 AC9 does for a
+   link that starts a visit. Leaving the camera where it was with no
+   question was the other choice; the user's tap would then do nothing
+   they can see.
+10. **"Show property" on a past year or a date** (O59; S05-26 AC4). The
+    view's boundary when the view draws one; otherwise the property's
+    place as today's map has it, in O59's order. The camera goes to what
+    the screen shows (D37, D46), and a placed point or an address has no
+    history to read by year. The button is hidden, not disabled, when
+    the property has none of the three.
+11. **The "More" chip** (observation 37). Not with S05-26: the chip is in
+    the status cards' column (`map_overlays.dart`, `_StatusScrolling`),
+    not the buttons' column, and each of QA's two fixes changes where
+    design 11 puts the chip or its 48 dp target, which is the
+    architect's. Until then it stays as built, and S05-26 AC7 keeps
+    S05-15's tests passing unchanged.
+12. **Tests that assume CI's zones** (observations 41 and 46). A note for
+    this sprint's stories ("Dates in tests", under "Build order") and an
+    optional story (S05-28), not a test rule or a third CI zone, which
+    are the owner's (O58). The app was right in all thirteen.
+13. **`MapFilter.showing`** (observation 50). Removed, with its tests
+    moved onto `showingInView` (S05-29), as S05-25 AC1 did one level up:
+    dead code that still applies S04-38's rule invites a caller to use
+    the wrong "Show".
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | S05-18 AC3's late-answer scan reads names: a wrong token, a check that ends nothing, an answer used in a `return` or in the wait's own statement, and waits that aren't `await` pass it (low) | No change | None is in the code as built (QA's reading). The scan's target is honest mistakes, as v0.4.0 observation 73's scans; a stricter rule can come with the first miss it would have caught. |
@@ -5860,6 +6317,23 @@ disagrees with comes back as an observation.
 | S05-3, reading 1 | `MapFilterStore.showFeature` has no caller and still applies S04-38's rule; three test files pin it | **v0.5.0: S05-25 AC1** | Dead code that pins a rule S05-3 replaced (design 6.3's table). Removing it leaves one "Show" rule, `showingInView` through `showHiddenFeature`; updating it would keep a second copy with no caller. |
 | S05-3, reading 3; S05-12, readings 5 and 6 | A change of view (another year in "Filters", "Show today" or "Clear", a visit starting or ending) ends a running tool with no question, a drawing with points and a changed shape included | **v0.5.0: S05-20 AC9 and AC10** (S05-10 AC9 for its tools) | D43 (decision 3 above). S05-20 builds the dialog and the tools' registration, so the change of view joins it; S05-10 extends it to the year card and the visit card, once tools run there. |
 | S05-9, reading 5 | S05-11's form should pass `calendarDate(since)` | No change (a note in S05-11) | D05-2 fixed `whenThereProblems` itself in `6de6ee4`: both dates are read by their own fields (D2), so the form passes the pickers' dates as they are. |
+| 37 | The "More" chip can lie over the middle of a whole "Clear" at 320 x 568 dp (1.3x on a past year's card; 2.0x on today's filter bar offline), so the first tap there scrolls (S05-15 AC3, as built; low) | For the architect (design 11); later. "Open questions", "For the architect"; "Out of scope for v0.5.0" | Nothing is lost, and the second tap clears. QA's two fixes (the scroll's end padded by 48 dp while the chip shows; the chip's target on its pill only, with the 48 dp target kept by the column's margin) each change design 11's placement or its target, which is the architect's. Not with S05-26, which adds a button to the other column (decision 11). QA's "(as built, observation 37)" test stays (T3). |
+| 38 | What a view change loses: a drawing, "Edit shape", "Move" before it is let go, the crosshair (S05-3's reading 3, S05-12's reading 6) | No change | Done by S05-20 AC9 and AC10 (QA round 9, PASS): every way QA listed asks first, "Clear" can't change the view since D05-4, and the crosshair holds nothing and ends unasked. |
+| 39 | `MapFilterStore.showFeature` is stale (S05-3's handoff) | No change | Done by S05-25 AC1 (QA round 10). The level below it is 50. |
+| 40 | A link with no date, or one that reads as none, opens a sheet over a view without its feature (S05-12's reading 5; confirmed in round 7: an entry dated after this phone's today, a hand-made route; low) | **v0.5.0: S05-27 AC1 and AC2** | Decision 7. QA's "(as built, observation 40)" test is replaced (T3). |
+| 41 | Tests that assume CI's two zones fail in `TZ=Australia/Sydney`: seven, in five files (low) | **v0.5.0, optional: S05-28**, and "Dates in tests" under "Build order" | Decision 12. The app is right in each, and a zone east of UTC is what showed D05-2. |
+| 42 | S05-3 AC8's rows 5 and 6 have no screen path of their own until S05-11 (low) | **v0.5.0: S05-11 AC10** | Decision 8. |
+| 43 | What the refusal scan can't see: a `catch` on an `Exception` class, a type argument, the error's text, an alias or a class not named for an error (S05-21 AC4; low) | Later, with review L2 ("Out of scope for v0.5.0") | Only the first is in the scanned folders, in three screens that catch their own exception classes until L2 converts the throws; then the scan can flag a `catch` on any class but `Object` and `Exception`, and a type argument that names an error's class. QA's "(as built, observation 43)" test stays until then (T3). |
+| 44 | A bug in the four writes leaves the screen busy, not stuck (S05-21 AC3, the developer's reading 2; trivial) | No change | Only a bug reaches it, and D45 wants a bug to surface; Back and "Cancel" still leave, and nothing stored changes. A `finally` that resets the flag is the fix if it ever matters. QA's two "(as built, observation 44)" tests lose "(as built)" (T3). |
+| 45 | The import wizard's property step catches everything (`property_step.dart`'s `_next`; S05-21's reading 1; low) | Later, with review L2 ("Out of scope for v0.5.0") | D45 lets a screen show a message only for a refusal or a failed write; the fix is `isWriteRefusal` with a rethrow, and `widget.onNext()` after the `try`, with S03-31 AC13 still holding. It belongs with L2, which converts the import's throws; the wizard is in none of Sprint 5's files. |
+| 46 | S05-4's own tests assume CI's zones: six in `place_change_box_test.dart` (trivial) | **v0.5.0, optional: S05-28** | With 41 (decision 12). |
+| 47 | A link that changes no view, opened while a tool runs, moves the camera and opens no sheet (S05-20's change 4; low) | **v0.5.0: S05-27 AC3** | Decision 9. QA's "(as built, observation 47)" test is replaced (T3). |
+| 48 | `go` to a route outside the shell isn't reachable with a tool running (S05-20's reading 6) | No change | QA's reading: every such `go` runs only when the screen was itself opened with `go`, and then there is no shell and no tool. |
+| 49 | "Keep editing" on a link for another property lands on Home, not on the tab tapped (S05-20 AC2; trivial) | No change | AC2 holds: the property, the tool and the Map tab are as they were. Going back to the tab tapped would need the shell to remember it for `leaveDroppedRoute`, more than the case is worth; later if the owner meets it. |
+| 50 | `MapFilter.showing` has no caller in `lib/`; its tests are in four files (S05-25's note; low) | **v0.5.0, optional: S05-29** | Decision 13. |
+| 51 | S05-25 AC4's words name `offerYearAdd`, but the comparison is its rows (trivial) | No change (a dated note in S05-25) | The developer's reading, which QA agreed, is the only one that keeps the year's check alive, and no screen sends anything different. S05-25 is `Done`, so it gains a note, not a criterion. |
+| 52 | "Fix position: always" in design 6.3's table and in one test's name (S05-25 AC2; trivial) | No change in the code; the design's text is the architect's ("Open questions", "For the architect") | Since S05-25, "Fix position" is offered for a place with a shape this version can read, which every place a view draws has (the first triage's decision 1). Design 6.3's "Always" should say so. `placement_changes_test.dart`'s "S05-13 AC1: "Fix position" is always offered, with no date" gains "for a place with a shape" when a story next touches that file (T1). |
+| D05-5, D05-6 | Home's "Switch property" sheet pops the app's last page; a same-property reminder loses a "Move"'s drag (S05-20, round 9) | No story | Being fixed in S05-10's batch; QA retests them with S05-20. |
 
 ## Out of scope for v0.5.0
 
@@ -5888,12 +6362,15 @@ What a reader might expect here, and where it goes instead.
 | A message saying a place's dates changed under an open box, and a refusal type of its own | MAP-17, D40 (proposed) | The sync design pass: on one phone it can't happen outside a test, so every refusal shows its tool's existing message meanwhile (design 6.10, 6.11). *(2026-12-05: if Q214 accepts D45, the type comes now, in S05-21, with a `changed` reason (S05-9 AC2); the message still waits for the sync design pass.)* |
 | Advice on "It moved" for a photo point with photos | PHO-8 (Next) | When PHO-8 is built (design 6.8) |
 | A Save names what it started from: an edit form gives the write path the values it opened with beside the values now, a field is written only when they differ, and a list (owners, accounts, an entry's features) is saved as what was added, changed and removed (D41, proposed; review R1, L1) | SYN-4, SYN-5, D5 | Before sync's first story; the sync design pass confirms D41 first (Q214). Its criteria (review L1): for each of the 5 record updates and 3 list writes, a field changed underneath an open form survives a Save of another field, with one `changes` row for the form's field only; an item added underneath survives a Save that didn't remove it. Sprint 5 adds no edit form of that kind (the feature form's dates are placements, under D40) |
-| The write path throws `WriteRefused` everywhere, table by table, and `isWriteRefusal` narrows to `Exception` (D45, proposed; review L2) | SYN-4, NFR-4 | Before sync, if Q214 accepts D45. Then a `StateError` thrown inside a write surfaces in a widget test, and v0.4.0 observation 100's "(as built)" test is deleted. S05-21 does the type and the screens now |
+| The write path throws `WriteRefused` everywhere, table by table, and `isWriteRefusal` narrows to `Exception` (D45, proposed; review L2) | SYN-4, NFR-4 | Before sync, if Q214 accepts D45. Then a `StateError` thrown inside a write surfaces in a widget test, and v0.4.0 observation 100's "(as built)" test is deleted. S05-21 does the type and the screens now. *(Added on 2026-12-06, v0.5.0 observations 43 and 45.)* With it, the refusal scan (S05-21 AC4) also flags a `catch` on any class but `Object` and `Exception`, and a type argument that names an error's class (`onError<…>`, `whereType<…>`), once `attach_step.dart`, `review_step.dart` and `backup_screen.dart` choose by reason rather than by their own exception classes; QA's "(as built, observation 43)" test then pins the wider scan (43). And the import wizard's `property_step.dart` `_next` shows its message only for a refusal or a failed write (`isWriteRefusal`, a rethrow otherwise), with `widget.onNext()` after the `try` and S03-31 AC13 still holding (45) |
 | Camera insets, and who moved the camera: `FitToBounds.topPadding` becomes insets on both kinds of move; the controller makes the last asked move again when the insets change and the user hasn't moved; the overview loses `_LastFit`, `_noteCamera`, `_fitsWaiting` and its post-frame moves; the fake surface starts where the real one does (D46, proposed; review R7, L3). With it, v0.4.0 observations 123 (the fake doesn't model the start), 126 (`_fitsWaiting`), 128 (the 0 dp fallback's tiles and start) and 132 (the round 30 "(fake vs real, as built)" test's name) | MAP-14, MAP-5, D21 | With S05-17 if it is built (its notes), otherwise before the report's map. S04-46's and S04-50's tests pass unchanged. The surface's text scale for the counties' names, read twice today (review section 8), is given with the scene then |
 | The fit as a pure function: a fit for a size gives the same center and zoom as flutter_map's, to a stated tolerance (review L4) | RPT-6 | The reports design decides (`docs/design/reports.md`, Q212) |
 | Upgrading flutter_map from 8.3.2 to 8.4.0 | MAP-1 | Later, only as its own story, with the real-surface tests (`test/core/map/flutter_map_surface_start_test.dart`, `test/features/map/map_start_tiles_test.dart`): two workarounds depend on its internals (review section 8) |
 | When the current property disappears (sync, a removed member), selecting the fallback through D25's function, so D43's question and D28's end of the overview apply | USR-7, SYN-4, D25 | The sync design pass (review section 8). Today `pickCurrentProperty` falls back to the first by name with no event |
 | Rows a merge or another phone brings, for the placement and boundary writes (v0.5.0 QA observations 14, 15, 26, 31, 34 and 35's second half; added on 2026-12-06): what a deleted feature's or property's derived copy holds when a merge re-derives it (14); a property whose stored `boundary` has no row, which `clearBoundary` and S05-9's boundary writes can't keep or change while the map reads it as one boundary from the beginning (15, 35); stamps stored without milliseconds and ids beyond ASCII, which order differently in SQL and in Dart (26: normalize stamps and require UUID ids on the way in, or order by the stored text); D40's check not seeing a row flip between counting and replaced, for "Remove this change" (31; QA suggests `ShownDates` carries whether the row counted, refused as `changed`); `storeFromAnotherPhone`'s gaps: a given row stored deleted (a restore by merge) fails on its id, the other phone's stamps aren't kept, a stored row that says nothing is never soft-deleted, and a clock behind another phone's lets an older row count over "It moved later"'s new one (34) | SYN-4, SYN-5, D7, D11, D36, D40 | The sync design pass, which takes D35 to D38 and D40 (the sign-in and sync row above). On one phone only raw rows make these states, and nothing calls `storeFromAnotherPhone` yet. S05-25 AC3 closes 31's "Change date" case now. QA's "(as built)" tests for 14, 15, 26, 31 ("Remove this change") and 34 stay until then (T3) |
+| The "More" chip over a whole "Clear" at 320 x 568 dp (v0.5.0 observation 37; added on 2026-12-06) | MAP-1, NFR-5 | The architect first: design 11 places the chip ("Open questions", "For the architect"). A small story follows the answer, in v0.5.0 if it comes in time, otherwise in the next release. Until then as built: the first tap there scrolls and the second clears; QA's "(as built, observation 37)" test stays (T3) |
+| Directions to the property in a maps app (O59; added on 2026-12-06) | — | Not planned: the owner chose a button that moves the map only (S05-26) |
+| A third time zone in CI, or a test rule for dates in CLAUDE.md (v0.5.0 observations 41 and 46; added on 2026-12-06) | — | Not proposed: the owner set CI's two zones and T1 to T4 (O58). "Dates in tests" (under "Build order") and S05-28 meanwhile; if the owner wants more, the main session can propose a T5 |
 | Not recommended (review section 8): deleting duplicated tests in bulk; tagging tests; dropping the Central-time run or cutting it to a tagged subset; a draft store for forms (D31); moving the overview's camera logic now; restructuring `map_screen.dart`'s tools into classes before Sprint 5 (if merges start to conflict, split the file by moving code) | — | — |
 | Not recommended (design 12): reading the map's past from `changes`; a new feature row per move; one shape per year; today's shape as the truth with past rows beside it; a copy of the whole map per year; fencing a year with rows at its ends; saving a past year's drag without naming the dates; storing an entry's place or any resolved shape; a CHECK tying a placement's date to its shape; building this after sync | — | — |
 | Everything in Sprint 4's out of scope table not named above, including the "Later" map rows (the empty start fitting `texasBounds`, saved imagery's small items, the lobe split's bound) | see `sprint-04.md` | As that table says |
@@ -5931,6 +6408,17 @@ Q181), so S05-18 to S05-23 aren't started.
 | Q214 | Accept D42, D44 and D45 (a form's one state, the one check after a wait, the refusal type) for v0.5.0, D43 with Q213, D41 as the rule the sync design must confirm, and D46 as the rule for the next camera story? | **Accept.** D42, D44 and D45 change nothing a user sees. D42 also reverses S04-35 AC13: a form's discard that throws would no longer stop the navigation; no form's discard can throw today, so no user can reach that case | **Not accepted:** S05-18 (D44), S05-19 (D42), S05-20 (D43) and S05-21 (D45) aren't built; S05-9 AC2 to AC4 use their "otherwise" branch; S05-17 is built as written. If the owner accepts D42 but keeps S04-35 AC13, S05-19 AC3's alternative applies. D41 and D46 build nothing in this sprint (review L1, L3) **Answered by the owner on 2026-12-05 (O56): yes, as recommended.** |
 | Q215 | Build S05-18 to S05-21 before the map-by-year stories that touch the same files? Four small stories, two of them as a "step 0" before S05-1 starts. | **Yes.** Each is cheaper before Sprint 5 adds its boxes than after. If time is short, keep S05-18 and S05-19 and move S05-20 behind S05-10 | **No step 0:** the order before the review. "Build order" gives both fallbacks ("time is short", and "no") **Answered by the owner on 2026-12-05 (O57): yes, as recommended.** |
 | Q216 | Change how the tests run (S05-22: parallel jobs, superseded runs canceled, no run for planning-only pushes) and add T1 to T4 to CLAUDE.md? Both time zones still run in full. | **Yes.** A push is checked in about 12 minutes instead of 61, and nothing is deleted | **CI as today**, and T1 to T4 are suggestions only ("Build order"); S05-22 and S05-23 aren't built. If yes, the main session adds T1 to T4 to CLAUDE.md and the agents' definitions; this backlog doesn't edit CLAUDE.md **Answered by the owner on 2026-12-05 (O58): yes, as recommended.** |
+
+### For the architect (added on 2026-12-06)
+
+From the second triage ("Observations triaged during v0.5.0"). Neither
+needs the owner: each is a screen detail or a design text, with nothing
+stored behind it.
+
+| Item | Question | Assumption meanwhile |
+| --- | --- | --- |
+| Observation 37 | Design 11 puts S05-15's "More" chip over the cards, so it can lie over the middle of a whole "Clear" (QA measured two cases at 320 x 568 dp). Which fix: the scroll view's end padded by 48 dp while the chip shows; the chip's target on its 32 dp pill only, with the 48 dp target kept by the column's margin; or another, such as the cards' viewport ending above the chip? | As built: the first tap there scrolls and the second clears. QA's "(as built, observation 37)" test stays. A small story follows the answer |
+| Observation 52 | Design 6.3's table ("What a change may do") offers "Fix position" "Always". Since S05-25 it is offered for a place with a shape this version can read, which every place a view draws has (6.1's "Where it's been" already gives no "Fix position" to a "Removed" row or an unreadable one). Should 6.3 say so? | The code and the stories follow S05-25 AC2; only the design's word differs |
 
 ### Settled in the design
 
@@ -6017,15 +6505,18 @@ follow it.
 
 ## Release conditions
 
-v0.5.0 ships when S05-1 to S05-14 and S05-25 (added on 2026-12-06) are
-`Done`, with D40 accepted (Q204) or the owner's decision on S05-9 AC2 and
-S05-10 AC10 recorded.
+v0.5.0 ships when S05-1 to S05-14, S05-25 (added on 2026-12-06) and
+S05-27 (added on 2026-12-06 by the second triage) are `Done`, with D40
+accepted (Q204) or the owner's decision on S05-9 AC2 and S05-10 AC10
+recorded.
 
 - **May slip, only by the owner's decision** (design 11): S05-8, then
   S05-6. With S05-8 out, S05-3 AC7 stays in force for the boundary.
   S05-10, S05-11 and S05-14 don't slip.
-- **Optional:** S05-15, S05-16, S05-17 and S05-24. Any not `Done` when
-  the rest is moves to the next release; nothing depends on them.
+- **Optional:** S05-15, S05-16, S05-17 and S05-24, and (added on
+  2026-12-06) S05-26 ("Show property", O59), S05-28 and S05-29. Any not
+  `Done` when the rest is moves to the next release; nothing depends on
+  them.
 - **The review's stories** (added on 2026-12-05): S05-18, S05-19, S05-20
   and S05-21 join the release conditions only once the owner accepts
   their decisions (Q214) and the order (Q215), and S05-20 also Q213;
