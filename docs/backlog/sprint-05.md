@@ -2434,7 +2434,7 @@ the key rules were probed (S05-2's handoff, "Probes").
 
 ### S05-21 Write refusals: the type, and one rule in every screen
 
-Status: Todo
+Status: Ready for QA
 Traces: NFR-15, NFR-4, D45 (proposed, Q214), D11, S04-34; v0.4.0 observations 100, 130; review R5, section 6
 
 Plumbing; no message changes. A refused write is one type,
@@ -2488,6 +2488,146 @@ convert before sync (review L2, "Out of scope").
 - If S05-21 isn't built, observation 130 stays "No change": no
   `StateError` reaches `property_documents_section.dart` today (QA round
   31).
+
+**Handoff (developer, 2026-12-06)**
+
+Built on `d49734d`. D45 as accepted (O56). No message changes; every
+criterion has a test, and each key rule was probed (below).
+
+- **What changed (`app/lib/`):**
+  - `core/domain/write_refusal.dart` (AC1): `WriteRefusalReason`
+    (`invalid`, `gone`, `changed`, `limit`; an enum, so a reason is added
+    by adding a value), `WriteRefused` (`implements Exception`; its
+    `reason` and an optional `detail` for a developer, never shown), and
+    `refusalReason(error)`, the reason of a `WriteRefused` or null for
+    any other error. Screens read the reason through it, never through
+    the class. `isWriteRefusal` and `writeSucceeded` are unchanged (doc
+    comments only): a `WriteRefused` is an `Exception`, so it is a
+    refusal everywhere one is shown today.
+  - The limits (AC2): `PhotoRepository.addAll` (the AC's "add"; there is
+    no `add`) and `DocumentRepository.addAttached` (the entry's 10 and
+    the property's 100) throw `WriteRefused(WriteRefusalReason.limit)`,
+    still before writing anything. Their other throws stay
+    `ArgumentError`s (a caption too long, a wrong target, another
+    property's file) until review L2.
+  - `features/map/feature_sheet.dart`, only `onPrepared` (AC2): the
+    over-limit message when `refusalReason(error) == limit`, else
+    `photosNotAddedMessage` (S04-34 AC8's count rule unchanged).
+  - `features/properties/property_documents_section.dart` (AC2, AC3):
+    `isWriteRefusal` instead of its own `Exception`/`ArgumentError` rule
+    (observation 130: a `StateError` now shows "The document couldn't be
+    saved." and the files are discarded), and "A property can have up to
+    100 documents." by the reason.
+  - `features/map/map_icons_screen.dart` `_save`,
+    `features/properties/place_on_map_screen.dart` `_save` and
+    `features/properties/map_point_row.dart` (`_useMyLocation`'s write
+    and `_remove`) (AC3): `on Object catch (error)` with `if
+    (!isWriteRefusal(error)) rethrow;` first; the message, the state and
+    the flow after a refusal are as before.
+- **Tests** (filed by unit, T1; no new import of a test file, T2):
+  - `test/core/domain/write_refusal_test.dart` (new, AC1): the type, the
+    reasons, `refusalReason` for each error class, `isWriteRefusal` and
+    `writeSucceeded` unchanged. QA's S04-34 tests stay in
+    `write_refusal_round25_qa_test.dart` (the unit wasn't rewritten, so
+    no merge on touch).
+  - `test/core/data/photo_repository_test.dart`,
+    `test/core/data/entry_documents_test.dart` (AC2, unit): over the
+    limit is a `WriteRefused` with `limit` and writes nothing; a caption
+    too long, or another property's document, is a refusal with no
+    reason.
+  - `test/features/map/failed_writes_map_test.dart` (AC2, widget): the
+    repository's own limit (a service that fills the feature to 20
+    meanwhile, then saves as the app does) shows the limit's message and
+    stores nothing; a `WriteRefused` with `limit` does too; `invalid`
+    and an `ArgumentError` (a caption too long) show "The photos
+    couldn't be added. Try again.".
+  - `test/features/properties/property_documents_test.dart` (AC2, AC3):
+    the repository's own limit (the property filled to 100 meanwhile)
+    and a `WriteRefused` with `limit` show the limit's message;
+    `invalid`, an `ArgumentError`, a `StateError` and an `Exception`
+    show "The document couldn't be saved."; each discards the file; an
+    `UnsupportedError` surfaces with no message.
+  - `test/features/map/map_icons_screen_test.dart` and
+    `test/features/properties/map_point_test.dart` (AC3): each of the
+    four other writes, refused with a `WriteRefused`, an `Exception` or
+    an `ArgumentError` (and a `StateError` for the point), says its
+    message as before and keeps what is stored; an `UnsupportedError`
+    surfaces (caught with `runZonedGuarded`, as S04-34 AC6's QA test
+    does) with no message. "Remove" of an address's point too.
+  - `test/core/write_refusal_scan_test.dart` (new, AC4): the analyzer's
+    parser over `lib/features/` and `lib/core/widgets/` (every `.dart`
+    file but `.g.dart`) finds `is`, `is!` and `as` with an error's class,
+    patterns (`StateError()`, `final FormatException e`,
+    `UnsupportedError _`), a `catch` on an `Error` class and any
+    `runtimeType` read. It reads names, not types: `Error`, `Exception`,
+    or a name ending in `Error`, `Exception` or `Refused`, except
+    Riverpod's `AsyncError`. A `catch` on an `Exception` class isn't
+    flagged (a failed write, D45, or a type such as `PlanFileRefused` or
+    `BackupException` whose throws convert with L2). Its tests put
+    `feature_sheet.dart`'s `onPrepared` and
+    `property_documents_section.dart` back as built, and a `catch` on
+    `StateError` into `map_icons_screen.dart`, and see the scan fail.
+  - `test/support/write_refusal_matchers.dart` (new): `refusedWith`
+    and `throwsRefused(reason)`, for S05-9's tests too.
+- **Existing tests changed** (each with a dated note naming S05-21 AC2):
+  the limit's expectation goes from `ArgumentError` to
+  `throwsRefused(WriteRefusalReason.limit)` in
+  `photo_repository_test.dart` (S03-15 AC8, renamed from "throws an
+  ArgumentError …" to "refuses … (S05-21 AC2: a WriteRefused, limit)"),
+  `entry_documents_test.dart` (S03-18 AC4, AC10; it now also checks
+  nothing was written), `feature_photos_preparing_test.dart` (S04-26
+  AC5, the limit half only), `feature_photos_deleted_with_test.dart`
+  (S04-36 AC5) and QA's `feature_photos_deleted_with_round9_qa_test.dart`
+  (three S04-36 AC1 tests). QA's `s04_34_map_round25_qa_test.dart` "a
+  pick of two refused by the limit" throws a `WriteRefused` with `limit`
+  instead of an `ArgumentError`, and its name says so. The "no such
+  target" and "another property" cases still expect `ArgumentError`.
+- **Probes** (each broken, the tests run, then restored; logs
+  `dev-s05-21-probe-*.log`): `onPrepared` back to `error is
+  ArgumentError`: 6 failed (AC2's widget tests, QA's round 25 test, the
+  scan). The documents' own rule back: 3 failed (the `StateError` test,
+  the scan twice). The documents' reason check widened to any reason: 1.
+  `isWriteRefusal`'s rethrow removed in each of the four other writes: 1
+  each (its `UnsupportedError` test). The photo limit's reason changed to
+  `invalid`: 4; the document limit back to an `ArgumentError`: 3.
+  `isWriteRefusal` narrowed to `Exception`: 4 (AC1's and QA's round 25).
+  `WriteRefused` not an `Exception`: 4.
+- **Readings, for the analyst and QA:**
+  1. *A sixth place with its own rule.* The import wizard's property
+     step (`features/import/property_step.dart`, Next) catches
+     everything (`catch (_)`) and shows "couldn't be saved", by S03-31
+     AC13 ("Next never stops with no message"). It isn't one of AC3's
+     places and tests no class, so it is unchanged; a bug in its write
+     shows the message instead of surfacing. For the analyst, with L2.
+  2. *A bug in the four writes leaves the screen busy.* When the write
+     throws an error that isn't a refusal, it surfaces before
+     `_saving`/`_locating` is reset, so the picker's tiles and "Place on
+     map"'s Save stay off. That is the point of surfacing (a bug), and
+     no test pins the busy state either way.
+  3. The scan's name rule would also flag `error is WriteRefused` in a
+     screen: use `refusalReason(error)`.
+- **For S05-9:** throw `WriteRefused(WriteRefusalReason.invalid |
+  gone | changed, 'detail')` (never stored), test with
+  `throwsRefused(reason)` from `test/support/write_refusal_matchers.dart`,
+  and let screens keep `isWriteRefusal`/`writeSucceeded` and one message
+  per tool (design 6.10); the scan fails a screen that tests a class.
+  `MapFeatureRepository.addPlaced`'s placeholder `ArgumentError`s (S05-1)
+  are untouched, for S05-9 to convert.
+- **Runs:** `flutter analyze`: no issues. The committed shards
+  (`dart run tool/test_shards.dart --shard k --of 3 --run`, 227 files
+  each, two at a time): shard 1, 3,019 passed, 3 skipped, 29 min 45 s;
+  shard 2, 2,819 passed, 6 skipped, 27 min 14 s; shard 3, 2,878 passed,
+  3 skipped, 14 min 50 s. In all, 8,716 passed, 12 skipped, none failed
+  (681 files). `write_refusal_scan_test.dart` (shard 2) gained its
+  `runtimeType` check while shard 2 ran; that version was run alone
+  after it: 6 passed. The format check passes (`dart format
+  --set-exit-if-changed lib test`).
+- **Not this story's:** QA's `QA S05-1 AC8: an entry's features come
+  with their live placements …` (`entry_feature_repository_test.dart`,
+  round 3) is flaky: the two links are written with one stamp, and
+  `watchFeaturesForEntry` orders by `createdAt` then the link's random
+  id, so `seen.last` is `[2, 0]` or `[0, 2]`. Alone it failed 3 of 4
+  runs here; nothing in this story touches it.
 
 ### S05-3 The year's map
 

@@ -9,6 +9,7 @@ import '../../core/data/providers.dart';
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/inner_point.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/form_validation.dart';
 import 'property_texts.dart';
@@ -70,7 +71,10 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
       await ref
           .read(propertyRepositoryProvider)
           .setMapPoint(_propertyId, point);
-    } on Object {
+    } on Object catch (error) {
+      // A refusal or a failed save; anything else is a bug and surfaces
+      // (S05-21 AC3).
+      if (!isWriteRefusal(error)) rethrow;
       if (!mounted) return;
       setState(() => _locating = false);
       _showMessage(mapPointSaveFailedMessage);
@@ -94,7 +98,9 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
       } else {
         await repository.clearAddressPoint(_propertyId);
       }
-    } on Object {
+    } on Object catch (error) {
+      // As above (S05-21 AC3).
+      if (!isWriteRefusal(error)) rethrow;
       if (mounted) _showMessage(mapPointSaveFailedMessage);
     }
   }

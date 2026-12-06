@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../domain/attachments.dart';
 import '../../domain/document_kind.dart';
 import '../../domain/stored_files.dart';
+import '../../domain/write_refusal.dart';
 import '../attachment_service.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
@@ -104,10 +105,11 @@ class DocumentRepository extends StampedRepository {
   /// `file_states` row (kind `document`), in one transaction that joins the
   /// caller's (S03-18 AC2, AC11). Returns the rows in order.
   ///
-  /// Throws an [ArgumentError], writing nothing, when a document was copied
-  /// for another property, the entry doesn't exist or belongs to another
-  /// property, or the entry would pass [maxEntryDocuments] or the property
-  /// [maxPropertyDocuments] (Q61). A deleted entry doesn't stop it (O18,
+  /// Throws, writing nothing, a [WriteRefused] with the reason `limit`
+  /// when the entry would pass [maxEntryDocuments] or the property
+  /// [maxPropertyDocuments] (Q61, S05-21 AC2), and an [ArgumentError] when
+  /// a document was copied for another property or the entry doesn't exist
+  /// or belongs to another property. A deleted entry doesn't stop it (O18,
   /// Q110).
   Future<List<Document>> addAttached(
     List<PreparedDocument> prepared, {
@@ -142,11 +144,11 @@ class DocumentRepository extends StampedRepository {
           : (await _onProperty(propertyId).get()).length;
       final limit = entryId != null ? maxEntryDocuments : maxPropertyDocuments;
       if (existing + prepared.length > limit) {
-        throw ArgumentError.value(
-          prepared.length,
-          'prepared',
-          'The ${entryId != null ? 'entry' : 'property'} has $existing and '
-              'takes at most $limit',
+        throw WriteRefused(
+          WriteRefusalReason.limit,
+          '${prepared.length} documents: the '
+          '${entryId != null ? 'entry' : 'property'} has $existing and '
+          'takes at most $limit',
         );
       }
       final at = stampTime(s.at);

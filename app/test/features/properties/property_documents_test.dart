@@ -1,16 +1,36 @@
 // S03-18 AC9, AC10 and AC13: Property details' "Documents", with fake
 // pickers, a fake attachment service and a fake opener.
+// S05-21 AC2, AC3 (D45): "Add document" refused: the limit's message is
+// chosen by the refusal's reason, and the one rule (`isWriteRefusal`)
+// decides what shows a message.
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/attachment_service.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/document_providers.dart'
+    show attachmentServiceProvider;
 import 'package:wildlife_plan_tracker/core/data/mappers.dart';
+import 'package:wildlife_plan_tracker/core/data/photo_providers.dart'
+    show photoIntakeProvider;
+import 'package:wildlife_plan_tracker/core/data/providers.dart'
+    show documentRepositoryProvider;
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/attachments.dart'
+    show tooManyPropertyDocumentsMessage;
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
+import 'package:wildlife_plan_tracker/core/platform/photo_source.dart'
+    show photoSourceProvider;
 import 'package:wildlife_plan_tracker/core/widgets/documents_section.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 
+import '../../support/fake_map_surface.dart';
 import '../../support/photo_widget_helpers.dart';
 import '../../support/property_helpers.dart';
 import '../../support/test_app.dart';
@@ -58,6 +78,92 @@ Future<void> addDocument(WidgetTester tester, String row) async {
 
 Future<List<Document>> rowsOf(PhotoTestApp photos) =>
     photos.db.select(photos.db.documents).get();
+
+/// Documents whose "Add document" write throws [error] (S05-21).
+class _RefusingAdds extends DocumentRepository {
+  _RefusingAdds(super.db, {required super.clock, required this.error})
+    : super(currentUserId: () async => 'local:test-user');
+
+  final Object error;
+  var adds = 0;
+
+  @override
+  Future<List<Document>> addAttached(
+    List<PreparedDocument> prepared, {
+    required String propertyId,
+    String? entryId,
+  }) async {
+    adds++;
+    throw error;
+  }
+}
+
+/// Documents whose "Add document" write first fills the property to 100
+/// with documents stored meanwhile (another writer), then writes as the
+/// app does, so the repository's own limit refuses it (S05-21 AC2).
+class _FilledMeanwhile extends DocumentRepository {
+  _FilledMeanwhile(super.db, {required super.clock})
+    : super(currentUserId: () async => 'local:test-user');
+
+  Object? refusal;
+
+  @override
+  Future<List<Document>> addAttached(
+    List<PreparedDocument> prepared, {
+    required String propertyId,
+    String? entryId,
+  }) async {
+    if (prepared.any((d) => d.fileName == 'One more.pdf')) {
+      await super.addAttached([
+        for (var i = 0; i < 100; i++) letter(propertyId, 'L$i.pdf'),
+      ], propertyId: propertyId);
+    }
+    try {
+      return await super.addAttached(
+        prepared,
+        propertyId: propertyId,
+        entryId: entryId,
+      );
+    } catch (error) {
+      refusal = error;
+      rethrow;
+    }
+  }
+}
+
+/// [photos] pumped as [PhotoTestApp.pump] does, with [documents] as the
+/// document repository, on Property details' "Documents".
+Future<void> _openWith(
+  WidgetTester tester,
+  PhotoTestApp photos,
+  DocumentRepository documents,
+) async {
+  useScreenSize(tester);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: <Override>[
+        ...photos.app.overrides,
+        ...mapOverrides(
+          tiles: photos.map.tiles,
+          surface: photos.map.surface,
+          location: photos.map.location,
+        ),
+        photoSourceProvider.overrideWithValue(photos.source),
+        photoIntakeProvider.overrideWithValue(photos.intake),
+        attachmentServiceProvider.overrideWithValue(photos.attachments),
+        documentRepositoryProvider.overrideWithValue(documents),
+      ],
+      child: const WildlifePlanTrackerApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tapHomeMenu(tester, 'Property details');
+  expect(find.byType(PropertyDetailsScreen), findsOneWidget);
+  await tester.scrollUntilVisible(documentsSection, 200);
+  await tester.pumpAndSettle();
+}
+
+const _notSaved = "The document couldn't be saved.";
 
 void main() {
   group('S03-18 AC9: "Documents" on Property details', () {
@@ -236,6 +342,121 @@ void main() {
         expect(await rowsOf(photos), hasLength(100));
       },
     );
+  });
+
+  group('S05-21 AC2: "Add document" chooses the limit\'s message by the '
+      'reason', () {
+    testWidgets('S05-21 AC2: an add the repository refuses by its limit '
+        '(the property filled meanwhile) says "A property can have up to '
+        '100 documents."; the file is discarded', (tester) async {
+      final photos = PhotoTestApp();
+      await photos.map.property('Hilltop Ranch');
+      final documents = _FilledMeanwhile(photos.db, clock: photos.app.clock);
+      await _openWith(tester, photos, documents);
+      photos.app.picker.nextFiles = [pickedFile('One more.pdf')];
+      await addDocument(tester, 'Choose files');
+
+      expect(
+        documents.refusal,
+        isA<WriteRefused>().having(
+          (e) => e.reason,
+          'reason',
+          WriteRefusalReason.limit,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.widgetWithText(SnackBar, tooManyPropertyDocumentsMessage),
+        findsOneWidget,
+      );
+      expect(find.text(_notSaved), findsNothing);
+      expect(photos.attachments.discarded.map((d) => d.fileName), [
+        'One more.pdf',
+      ]);
+      expect(await rowsOf(photos), hasLength(100));
+    });
+
+    testWidgets('S05-21 AC2: a WriteRefused with the reason limit says the '
+        'limit\'s message', (tester) async {
+      final photos = PhotoTestApp();
+      await photos.map.property('Hilltop Ranch');
+      final documents = _RefusingAdds(
+        photos.db,
+        clock: photos.app.clock,
+        error: const WriteRefused(WriteRefusalReason.limit),
+      );
+      await _openWith(tester, photos, documents);
+      photos.app.picker.nextFiles = [pickedFile('Contract.pdf')];
+      await addDocument(tester, 'Choose files');
+
+      expect(documents.adds, 1);
+      expect(
+        find.widgetWithText(SnackBar, tooManyPropertyDocumentsMessage),
+        findsOneWidget,
+      );
+      expect(find.text(_notSaved), findsNothing);
+      expect(photos.attachments.discarded, hasLength(1));
+    });
+  });
+
+  group('S05-21 AC2, AC3: "Add document" uses the one rule', () {
+    for (final (name, error) in <(String, Object Function())>[
+      (
+        'a WriteRefused with another reason (invalid)',
+        () => const WriteRefused(WriteRefusalReason.invalid),
+      ),
+      ('an ArgumentError', () => ArgumentError('refused')),
+      ('a StateError (v0.4.0 observation 130)', () => StateError('gone')),
+      ('an Exception', () => Exception('disk full')),
+    ]) {
+      testWidgets('S05-21 AC2, AC3: an add refused with $name says "The '
+          'document couldn\'t be saved.", not the limit\'s message; the '
+          'file is discarded', (tester) async {
+        final photos = PhotoTestApp();
+        await photos.map.property('Hilltop Ranch');
+        final documents = _RefusingAdds(
+          photos.db,
+          clock: photos.app.clock,
+          error: error(),
+        );
+        await _openWith(tester, photos, documents);
+        photos.app.picker.nextFiles = [pickedFile('Contract.pdf')];
+        await addDocument(tester, 'Choose files');
+
+        expect(documents.adds, 1);
+        expect(tester.takeException(), isNull);
+        expect(find.widgetWithText(SnackBar, _notSaved), findsOneWidget);
+        expect(find.text(tooManyPropertyDocumentsMessage), findsNothing);
+        expect(photos.attachments.discarded.map((d) => d.fileName), [
+          'Contract.pdf',
+        ]);
+      });
+    }
+
+    testWidgets('S05-21 AC3: an add that fails with an error that isn\'t a '
+        'refusal (an UnsupportedError) surfaces, and says nothing', (
+      tester,
+    ) async {
+      final photos = PhotoTestApp();
+      await photos.map.property('Hilltop Ranch');
+      final documents = _RefusingAdds(
+        photos.db,
+        clock: photos.app.clock,
+        error: UnsupportedError('a bug'),
+      );
+      await _openWith(tester, photos, documents);
+      photos.app.picker.nextFiles = [pickedFile('Contract.pdf')];
+      final errors = <Object>[];
+      await runZonedGuarded(
+        () => addDocument(tester, 'Choose files'),
+        (error, _) => errors.add(error),
+      );
+      await tester.pumpAndSettle();
+
+      expect(documents.adds, 1);
+      expect(errors, [isUnsupportedError]);
+      expect(find.byType(SnackBar), findsNothing);
+    });
   });
 
   group('S03-18 AC13: checks', () {
