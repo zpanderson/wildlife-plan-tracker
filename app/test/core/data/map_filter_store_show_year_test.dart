@@ -69,10 +69,12 @@ void main() {
       expect(await store.load('property-a'), expected);
       expect(await store.watch('property-a').first, expected);
       expect(MapFilterStore.keyFor('property-a'), 'map.filters.property-a');
+      // S05-2 AC9 (2026-12-05): the text gains `onlyWithWork` after the
+      // four keys, which keep their names and values (D6).
       expect(
         await settings.getValue('map.filters.property-a'),
         '{"hiddenActivities":["census"],"hideNoActivity":false,'
-        '"hiddenTypes":["gate"],"year":2026}',
+        '"hiddenTypes":["gate"],"year":2026,"onlyWithWork":true}',
       );
       expect(await store.load('property-b'), other);
     });
@@ -90,10 +92,12 @@ void main() {
           'feeder-1': {2025},
         },
       );
+      // S05-2 AC9 (2026-12-05): the text gains `onlyWithWork` after the
+      // four keys, which keep their names and values (D6).
       expect(
         await settings.getValue('map.filters.property-a'),
         '{"hiddenActivities":[],"hideNoActivity":false,'
-        '"hiddenTypes":[],"year":null}',
+        '"hiddenTypes":[],"year":null,"onlyWithWork":true}',
       );
     });
 

@@ -1,0 +1,138 @@
+/// The texts of a change to a place (S05-13 AC3 and AC8; map history
+/// design 6.11; `sprint-05.md`, "Texts and labels"): the sentence that
+/// names the dates, the message after a fix, the maps that change, and the
+/// lines when an answer isn't offered.
+library;
+
+import '../formatting.dart';
+import 'geometry.dart';
+import 'placement_changes.dart';
+
+/// What a change is to: a feature, by its name and kind, or the property
+/// boundary.
+sealed class PlaceSubject {
+  const PlaceSubject();
+}
+
+/// A feature named [name], a point, line or area.
+final class FeatureSubject extends PlaceSubject {
+  const FeatureSubject(this.name, this.kind);
+
+  final String name;
+  final GeometryKind kind;
+}
+
+/// The property boundary.
+final class BoundarySubject extends PlaceSubject {
+  const BoundarySubject();
+}
+
+/// The sentences' ⟨what⟩: "where Feeder 4 was" (a point), "the shape of
+/// Food plot 2" (a line or an area), "the property boundary".
+String changeWhat(PlaceSubject subject) => switch (subject) {
+  FeatureSubject(:final name, kind: GeometryKind.point) => 'where $name was',
+  FeatureSubject(:final name) => 'the shape of $name',
+  BoundarySubject() => 'the property boundary',
+};
+
+/// The sentences' ⟨when⟩ for [dates]: "from Jun 14, 2022 to Mar 2, 2024",
+/// "from Jun 14, 2022 until today", "up to Mar 2, 2024" (from the
+/// beginning), or "in every year, today's map included" (the only place).
+String changeWhen(ChangedDates dates) {
+  final first = dates.first;
+  final last = dates.last;
+  if (first == null) {
+    return last == null
+        ? "in every year, today's map included"
+        : 'up to ${formatDate(last)}';
+  }
+  return last == null
+      ? 'from ${formatDate(first)} until today'
+      : 'from ${formatDate(first)} to ${formatDate(last)}';
+}
+
+/// "This changes ⟨what⟩ ⟨when⟩." (S05-13 AC8), followed by "Today's map
+/// changes too." for a first day until today: "This changes where Feeder 4
+/// was from Jun 14, 2022 to Mar 2, 2024."
+String changesSentence(PlaceSubject subject, ChangedDates dates) {
+  final sentence = 'This changes ${changeWhat(subject)} ${changeWhen(dates)}.';
+  return dates.first != null && dates.last == null
+      ? "$sentence Today's map changes too."
+      : sentence;
+}
+
+/// The message after a fix: "Fixed ⟨what⟩ ⟨when⟩.", as "Fixed where Feeder
+/// 4 was from Jun 14, 2022 to Mar 2, 2024."
+String fixedMessage(PlaceSubject subject, ChangedDates dates) =>
+    'Fixed ${changeWhat(subject)} ${changeWhen(dates)}.';
+
+/// The maps that change (S05-13 AC8): "Maps that change: 2023.", "Maps
+/// that change: 2022 to 2023.", "Maps that change: 2023 and earlier.",
+/// any of them ending ", and today's." when today's map changes too,
+/// "Maps that change: every year, and today's." and "No year's map
+/// changes.".
+///
+/// A change that alters today's map and no year's (a "No longer there"
+/// dated after Jan 1 of this year, which keeps the feature on this year's
+/// map) has no form in design 6.11; it reads "Maps that change: today's."
+String mapsThatChangeLine(MapYears maps) {
+  final first = maps.first;
+  final last = maps.last;
+  final today = maps.today ? ", and today's." : '.';
+  if (last == null) {
+    return maps.today ? "Maps that change: today's." : "No year's map changes.";
+  }
+  if (first == null) {
+    return maps.today
+        ? "Maps that change: every year, and today's."
+        : 'Maps that change: $last and earlier.';
+  }
+  return first == last
+      ? 'Maps that change: $last$today'
+      : 'Maps that change: $first to $last$today';
+}
+
+/// The one line that says why an answer isn't offered (S05-13 AC3), for
+/// the feature [name] of [kind]; for a line or an area "moved" reads
+/// "changed".
+String whyNotOfferedLine(
+  WhyNotOffered why, {
+  required String name,
+  required GeometryKind kind,
+}) {
+  final date = formatDate(why.date);
+  final moved = kind == GeometryKind.point ? 'moved' : 'changed';
+  final move = kind == GeometryKind.point ? 'move' : 'change';
+  return switch (why.kind) {
+    WhyNotOfferedKind.removedSoDidNotMoveAfter =>
+      "$name was removed on $date, so it didn't $move after that.",
+    WhyNotOfferedKind.somewhereElseBefore =>
+      '$name was somewhere else before $date, so it was already on the map.',
+    WhyNotOfferedKind.removedSoPutInBefore =>
+      '$name was removed on $date, so it was put in before that.',
+    WhyNotOfferedKind.movedSoStillThereAfter =>
+      '$name $moved on $date, so it was still there after ${why.year}.',
+    WhyNotOfferedKind.alreadyRemoved =>
+      '$name is already marked removed from $date.',
+  };
+}
+
+/// The closing line, once after the lines of [whyNotOfferedLines].
+const useWhereItsBeenLine = 'To change that, use "Where it\'s been".';
+
+/// The lines for the answers [offers] doesn't offer with a reason, in
+/// order, each once, then [useWhereItsBeenLine] once; none when every
+/// answer is offered or has no line.
+List<String> whyNotOfferedLines(
+  Iterable<AnswerOffer> offers, {
+  required String name,
+  required GeometryKind kind,
+}) {
+  final lines = <String>[
+    for (final offer in offers)
+      if (offer case NotOffered(:final why?))
+        whyNotOfferedLine(why, name: name, kind: kind),
+  ];
+  final unique = lines.toSet().toList();
+  return unique.isEmpty ? const [] : [...unique, useWhereItsBeenLine];
+}

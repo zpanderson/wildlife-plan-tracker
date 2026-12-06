@@ -1826,7 +1826,7 @@ built whole in one story so no build has half of it.
 
 ### S05-2 Places over time: reading the map for a date or a year
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-9, MAP-17, MAP-18 (proposed, Q205), D2, D16, D37, O38, O49 (questions 3 and 4); design 6.3 ("Reading", "Show", "The filter's new key"), 6.4; H4
 
 Pure Dart; no screen. It doesn't need S05-1: a placement here is a plain
@@ -1915,9 +1915,105 @@ value (an id, a date or none, a shape or none, created time).
   callers. O38's words still hold: "Show" keeps the year unless the year
   is what hides the feature.
 
+**Handoff (developer, 2026-12-05)**
+
+Built with S05-13, on `0b1678f`, then moved onto S05-1's pure value: its
+`app/lib/core/domain/map/placement.dart` and `placement_test.dart` are
+copied in from `fcbc308` unchanged (they are S05-1's; the test loads only
+with S05-1's `map_feature.dart` and `ids.dart`, at merge). Pure Dart, no
+screen; every criterion has a unit test.
+
+- **What changed:**
+  - `app/lib/core/domain/map/placements.dart` (new): `PlaceHistory` reads
+    a feature's or the boundary's live `Placement`s (AC1, AC6, AC7):
+    `rows` that count, `replaced`, `places`, `placeWithId`, and the three
+    readers `today`, `onDate(date)`, `inYear(year)`, with
+    `shownIn(MapShown)`. Each gives a `Place`, the place shown (AC5):
+    `id`, `firstDay`, `lastDay` (null: until today), `isFirst`,
+    `hasNext`, `next`, `followedByNotThere`, `removedOn`,
+    `followedOnlyByNotThere`, `isDrawn` (false for a shape this version
+    can't read), `dateUnreadable`. `placesShown(items, historyOf:, view:)`
+    resolves a list (AC5). Also `comparePlacements`, `dateKey`,
+    `placementDay`, `calendarDate`, `addDays`, `workDateText`.
+  - **The order is S05-1's `livePlacementsOrder`:** the stored date as
+    text, null first, then `createdAt` (none first), then the id; rows
+    with one stored date: the last counts, the others are replaced. So
+    today's place is always the row `map_features.geometry` is derived
+    from.
+  - **A stored date that isn't a real date** (`unreadableDate`) sorts by
+    its text, as SQL does, and holds from the last real day whose text
+    isn't after it (`2026-02-30` from Feb 28, 2026; `2026-13-01` from Dec
+    31, 2026). A real date sorts before it exactly when it is before
+    that day, so order and days agree; a real row on that same day sorts
+    first and then holds no day (`holdsNoDay`; the year's map skips it).
+    Text that isn't a date's shape (no CHECK lets it in) holds from the
+    previous row's day. Never throws.
+  - **No live placement:** `PlaceHistory(rows, whenEmpty: …)` reads an
+    empty list (or only rows that say nothing) as the placement given.
+    S05-3 passes the feature's default, one from the beginning holding
+    its `geometry` (as `MapFeatureInfo.placements` builds it, with
+    `firstPlacementId`), so a feature inserted without placements, as
+    many widget tests do, stays on the map. The boundary passes none: no
+    row is no boundary.
+  - `app/lib/core/domain/map/map_shown.dart`: S05-18's `MapShown` gains
+    `MapShown.year(int)` (`YearMap`) and `MapShown.on(DateTime)`
+    (`MapOnDate`, keeping the calendar date), each with its own `==`, so
+    every reader names its view (D37). `MapShown.today` is unchanged and
+    the property map's `shownView` still returns it; S05-3 and S05-12
+    show the year and the date.
+  - `app/lib/core/domain/map/map_filter.dart`: `onlyWithWork` (AC9, on by
+    default; `withOnlyWithWork`; written after the four keys; only
+    `false` reads as off; in `==`, `hashCode` and `isDefault`;
+    `hidesByYear` is false when it is off; every `with…` keeps it), and
+    `showingOverTime(feature, thereInYear:, onTodaysMap:,
+    lastYearThere:, workYears:)` beside `showing` (AC8; no screen calls
+    it until S05-3).
+- **Tests** (one file per unit, T1; only `test/support/` imported, T2):
+  `test/core/domain/map/placements_test.dart` (new: AC1 to AC7, AC10,
+  S05-1's order, the unreadable date, the empty list),
+  `map_shown_test.dart` (new), `map_filter_test.dart` (AC8 and AC9
+  groups added); shared rows in `test/support/placement_helpers.dart`.
+- **Tests that pin the filter's text change** (AC9), each with a dated
+  note: `test/core/domain/map/map_filter_test.dart` (S03-6 AC12's enum
+  order), `map_filter_show_year_round10_qa_test.dart` (QA S04-38's JSON
+  names), `test/core/data/map_filter_store_test.dart` (S04-31 AC4),
+  `map_filter_store_show_year_test.dart` (two S04-38 AC3 tests) and
+  `test/features/map/show_hidden_feature_round6_qa_test.dart` (QA
+  S04-31 AC4): each expected text gains `,"onlyWithWork":true`.
+- **Probes** (21 in all, S05-2's and S05-13's, each run against the six
+  test files, then restored): the earlier-created row of one date
+  counting, `createdAt` compared backward, the year's map taking the
+  first place that held, a move holding from the day after, rows that
+  say nothing kept, no default for an empty list, an unreadable day past
+  a month's end read as the next month, `isFirst` counting "not there",
+  the maps' last-year rule, "No longer there"'s first year and past-year
+  limit, "It moved later"'s writes and limits, the plain case without
+  the day added, `onlyWithWork` read as off when missing, `hidesByYear`,
+  `==` without the switch, both "Show" switch rules, the equal-date
+  advice and "Taken down on" equal to "since". Each made a test fail.
+- **For QA:** `MapFilter.isDefault` now also needs the switch on, and
+  the S04-38 tests that pin "Any year" for a year with no work still
+  pass: `showing` is unchanged, as AC8 asks ("no screen calls it until
+  S05-3").
+
+*Runs* (S05-2 and S05-13 together, on the final tree, 2026-12-05 and 06;
+the committed shards, two at a time, T4)
+
+- `flutter analyze`: no issues in this batch's files. It reports 5
+  errors, all in S05-1's `test/core/domain/map/placement_test.dart`,
+  which uses S05-1's `MapFeatureInfo.placements` and `firstPlacementId`
+  (`map_feature.dart`, `ids.dart`, not in this tree); they go at merge.
+- `dart format`: no change. `build_runner`: no generated code touched.
+- Shard 1 of 3 (225 files): 2,965 passed, 3 skipped, 26m19s.
+- Shard 2 of 3 (225 files): 2,659 passed, 7 skipped, 21m26s.
+- Shard 3 of 3 (225 files): 2,964 passed, 2 skipped, 1 failed, 14m03s.
+  The failure is `placement_test.dart` not loading, as above.
+- In all: 8,588 passed, 12 skipped. The formatting test and S05-23's
+  test-import scan pass.
+
 ### S05-13 What a change may do: the answers, their dates, validations and advice
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-15 to MAP-18 (proposed, Q205), NFR-15 (changed wording proposed), D11, D35, D38, D40 (proposed; the dates shown, Q204), O18, O49 (questions 1 and 2), O50; Q201, Q202, Q203; design 6.3 ("What a change may do", "Validations", "Advice"), 6.11; H8
 
 Split from the design's S05-2 (its criteria 6, 7, 8, 10's second half, 11
@@ -2009,6 +2105,94 @@ both call.
   year's map marked "Removed …".
 - One phone's histories only: two places with one date come from a merge
   (6.6), and the rules order them (S05-2 AC1); they needn't be generated.
+
+**Handoff (developer, 2026-12-05)**
+
+Built with S05-2, on `0b1678f` plus S05-1's `placement.dart` (from
+`fcbc308`). Pure Dart, no screen; every criterion has a unit test, and
+the key rules were probed (S05-2's handoff, "Probes").
+
+- **What changed:** three new files in `app/lib/core/domain/map/`:
+  - `placement_changes.dart`: `PlaceAnswer` (`moved`, `fix`,
+    `movedLater`, `notThereYet`, `noLongerThere`, `back`; the boundary's
+    answers are the same values), `PlaceQuestion` (the place shown, the
+    view as a `MapShown`, today, and the day the feature was added),
+    one function per question (`offerMoved`, `offerFix`,
+    `offerMovedLater`, `offerNotThereYet`, `offerNoLongerThere`,
+    `offerBack`, and `offerFor`), giving `Offered` (default date and
+    `DateLimits`) or `NotOffered` (with a `WhyNotOffered` when 6.11 has a
+    line); `changeIsPlainFix` (AC4); a past year's "Add"
+    (`offerPastYearAdd`, `PastYearAdd`) and the boundary's "Add to the
+    2023 map?" (`offerYearAdd`, `YearAdd`); the dates a change alters
+    (`changedDates`, `yearAddDates`, `addedDates`, giving `ChangedDates`
+    with `MapYears`); and the rows it leaves (`applyAnswer`,
+    `applyYearAdd`, `addedPlacements`), for S05-9's writes.
+  - `placement_checks.dart`: the validations and their messages (AC6:
+    `workDateProblem`, `futureDateProblem` with the entry form's
+    `futureDateMessage`, `answerDateProblem`, `whenThereProblems`,
+    `placementShapeProblem`, `removePlacementProblem`,
+    `dateOutsideLimitsMessage`) and the advice (AC7:
+    `entryNotThereAdvice`, `entriesOtherSideAdvice`,
+    `entriesFollowAdvice`, `dateOrderAdvice`, `addOffYearAdvice`, with
+    the counts from `entriesOtherSide` and `entriesInDates`). Each advice
+    is an `Advice.note`.
+  - `placement_texts.dart`: `changesSentence`, `fixedMessage`,
+    `changeWhat`, `changeWhen` (AC8, with `FeatureSubject` and
+    `BoundarySubject`), `mapsThatChangeLine` (AC8) and
+    `whyNotOfferedLine`, `whyNotOfferedLines` (AC3, the closing line
+    once).
+- **Tests** (`app/test/core/domain/map/`, one file per unit, T1; they
+  import only `test/support/`, T2): `placement_changes_test.dart` (AC1,
+  AC2, AC4, AC5), `placement_checks_test.dart` (AC6, AC7, AC9),
+  `placement_texts_test.dart` (AC3, AC8). AC5's property test is seeded
+  (`20261205`): 500 histories of 1 to 5 places on distinct dates (Jan 1
+  and Dec 31 often), four "todays" (Feb 29, 2024 among them), and on
+  each of today's map, the current year, two past years and a date,
+  every offered answer applied at both limits, its default and a random
+  day: about 11,000 changes, every answer over 100 times, plus the
+  boundary's "Add" on years with none and 500 past-year "Add"s. Each is
+  checked day by day from 2010 to today (the place differs on exactly
+  the days named, and is the answer's result on them), for today's map,
+  and year by year (a year's map differs exactly in the years named);
+  the year shown then shows the result. It runs in about 8 s. The
+  design's other check is kept: the place a past year shows runs past
+  the year or is followed by "not there" (or ends on Dec 31, below).
+- **Readings, for the analyst and QA:**
+  1. *"No longer there"'s limits on a past year* start at Jan 1 of the
+     year (or the day after the place began, if later), as 6.1 says,
+     not at "after the place's own date" (6.3's table): a 2021 date on
+     the 2023 map would make "Earlier maps keep it" false.
+  2. *Maps that change: today's map alone.* "No longer there" (or "No
+     boundary from") dated after Jan 1 of this year keeps the feature on
+     this year's map, so only today's map changes. 6.11's six forms have
+     none for that; it reads "Maps that change: today's." (a seventh
+     form, flagged). A year's map "changes" when it draws another
+     placement or shape, or none; a mid-year "No longer there" leaves
+     that year's map drawing the same place (its sheet then says
+     "Removed").
+  3. *A move on Jan 1 after the year shown.* The place shown then ends
+     on Dec 31: it neither runs past the year nor is followed by "not
+     there" (the design's check didn't generate it). Only "Fix position"
+     is offered, and no line is given: "removed on …" and "still there
+     after 2023" would both be false, and 6.11 has no line for it.
+  4. *Passing another place's date later.* 6.11 gives only "That is
+     before the place from …". A date moved later past another (S05-5's
+     "On the property since" past a later move) reads "That is after the
+     place from Mar 3, 2024, so the order of places changes."; the place
+     named is the nearest one passed.
+  5. *Singular advice.* 6.11 gives only plurals for "… name Feeder 4.
+     They keep it."; one entry reads "1 entry after Jan 1, 2025 names
+     Feeder 4. The entry keeps it."
+  6. *"Delete" and "Remove it from every year"* are always offered and
+     have no dates (D38), so no function gives them; S05-5 and S05-8 show
+     them as they are.
+  7. *Not-offered lines on a date or on today's map.* Only "already marked
+     removed" is given there; "moved on …, so it was still there after
+     2023" names a year, so it is given on a past year only.
+  8. Each advice is `Advice.note` (the info icon and the text): the
+     texts say what the app keeps, and no source applies.
+- **Deferred:** the screens (S05-4 to S05-14) and the writes (S05-9).
+- **Runs:** S05-2's handoff, "Runs" (one run for both stories).
 
 ### S05-21 Write refusals: the type, and one rule in every screen
 

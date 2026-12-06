@@ -1,0 +1,325 @@
+// S05-13 AC3 and AC8: the texts of a change to a place, as "Texts and
+// labels" in sprint-05.md and map history design 6.11 give them: the lines
+// when an answer isn't offered, the sentence that names the dates, the
+// message after a fix, and the maps that change.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placement_texts.dart';
+
+import '../../../support/placement_helpers.dart';
+
+const feeder = FeatureSubject('Feeder 4', GeometryKind.point);
+const plot = FeatureSubject('Food plot 2', GeometryKind.area);
+const fence = FeatureSubject('North fence', GeometryKind.line);
+const boundary = BoundarySubject();
+
+void main() {
+  final today = day(2026, 12, 5);
+
+  group('S05-13 AC3: one line when an answer isn\'t offered', () {
+    String line(WhyNotOffered why, [GeometryKind kind = GeometryKind.point]) =>
+        whyNotOfferedLine(why, name: 'Feeder 4', kind: kind);
+
+    test('S05-13 AC3: the five lines of "Texts and labels"', () {
+      expect(
+        line(
+          WhyNotOffered(
+            WhyNotOfferedKind.removedSoDidNotMoveAfter,
+            day(2023, 6, 2),
+          ),
+        ),
+        "Feeder 4 was removed on Jun 2, 2023, so it didn't move after that.",
+      );
+      expect(
+        line(
+          WhyNotOffered(
+            WhyNotOfferedKind.somewhereElseBefore,
+            day(2022, 6, 14),
+          ),
+        ),
+        'Feeder 4 was somewhere else before Jun 14, 2022, so it was already '
+        'on the map.',
+      );
+      expect(
+        line(
+          WhyNotOffered(
+            WhyNotOfferedKind.removedSoPutInBefore,
+            day(2023, 6, 2),
+          ),
+        ),
+        'Feeder 4 was removed on Jun 2, 2023, so it was put in before that.',
+      );
+      expect(
+        line(
+          WhyNotOffered(
+            WhyNotOfferedKind.movedSoStillThereAfter,
+            day(2024, 3, 3),
+            year: 2023,
+          ),
+        ),
+        'Feeder 4 moved on Mar 3, 2024, so it was still there after 2023.',
+      );
+      expect(
+        line(WhyNotOffered(WhyNotOfferedKind.alreadyRemoved, day(2025, 6, 2))),
+        'Feeder 4 is already marked removed from Jun 2, 2025.',
+      );
+    });
+
+    test('S05-13 AC3: for a line or an area "moved" reads "changed"', () {
+      for (final kind in [GeometryKind.line, GeometryKind.area]) {
+        expect(
+          whyNotOfferedLine(
+            WhyNotOffered(
+              WhyNotOfferedKind.movedSoStillThereAfter,
+              day(2024, 3, 3),
+              year: 2023,
+            ),
+            name: 'Food plot 2',
+            kind: kind,
+          ),
+          'Food plot 2 changed on Mar 3, 2024, so it was still there after '
+          '2023.',
+        );
+        expect(
+          whyNotOfferedLine(
+            WhyNotOffered(
+              WhyNotOfferedKind.removedSoDidNotMoveAfter,
+              day(2023, 6, 2),
+            ),
+            name: 'Food plot 2',
+            kind: kind,
+          ),
+          "Food plot 2 was removed on Jun 2, 2023, so it didn't change after "
+          'that.',
+        );
+      }
+    });
+
+    test('S05-13 AC3: the closing line comes once after the lines, from the '
+        'offers themselves', () {
+      // Feeder 4 moved on Mar 3, 2024 and Mar 3, 2025; shown on 2024.
+      final h = history([
+        place('first', day(2022, 6, 14), spot(1)),
+        place('moved', day(2024, 3, 3), spot(2)),
+        place('again', day(2025, 3, 3), spot(3)),
+      ]);
+      final q = PlaceQuestion(
+        shown: h.shownIn(const MapShown.year(2024))!,
+        view: const MapShown.year(2024),
+        today: today,
+      );
+      final lines = whyNotOfferedLines(
+        [for (final answer in PlaceAnswer.values) offerFor(answer, q)],
+        name: 'Feeder 4',
+        kind: GeometryKind.point,
+      );
+      expect(lines, [
+        'Feeder 4 was somewhere else before Mar 3, 2024, so it was already '
+            'on the map.',
+        'Feeder 4 moved on Mar 3, 2025, so it was still there after 2024.',
+        'To change that, use "Where it\'s been".',
+      ]);
+    });
+
+    test('S05-13 AC3: a move on Jan 1 after the year ends the place on Dec '
+        '31: nothing is offered past the year, and no line says it was '
+        'removed or still there', () {
+      final h = history([
+        place('first', null, spot(1)),
+        place('moved', day(2024), spot(2)),
+      ]);
+      final q = PlaceQuestion(
+        shown: h.inYear(2023)!,
+        view: const MapShown.year(2023),
+        today: today,
+      );
+      expect(q.shown.lastDay, day(2023, 12, 31));
+      final offers = [
+        for (final answer in PlaceAnswer.values) offerFor(answer, q),
+      ];
+      expect(offers.where((o) => o.isOffered), [const Offered()]);
+      expect(
+        whyNotOfferedLines(offers, name: 'Feeder 4', kind: GeometryKind.point),
+        isEmpty,
+      );
+    });
+
+    test('S05-13 AC3: with every answer offered, or not offered with no '
+        'line, there is no line at all', () {
+      expect(
+        whyNotOfferedLines(
+          const [Offered(), NotOffered()],
+          name: 'Feeder 4',
+          kind: GeometryKind.point,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  group('S05-13 AC8: "This changes ⟨what⟩ ⟨when⟩."', () {
+    final both = ChangedDates(
+      first: day(2022, 6, 14),
+      last: day(2024, 3, 2),
+      maps: const MapYears(first: 2022, last: 2023, today: false),
+    );
+    final untilToday = ChangedDates(
+      first: day(2022, 6, 14),
+      maps: const MapYears(first: 2022, last: 2026, today: true),
+    );
+    final upTo = ChangedDates(
+      last: day(2024, 3, 2),
+      maps: const MapYears(last: 2023, today: false),
+    );
+    const every = ChangedDates(maps: MapYears(last: 2026, today: true));
+
+    test('S05-13 AC8: a point, in each of the four cases', () {
+      expect(
+        changesSentence(feeder, both),
+        'This changes where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024.',
+      );
+      expect(
+        changesSentence(feeder, untilToday),
+        'This changes where Feeder 4 was from Jun 14, 2022 until today. '
+        "Today's map changes too.",
+      );
+      expect(
+        changesSentence(feeder, upTo),
+        'This changes where Feeder 4 was up to Mar 2, 2024.',
+      );
+      expect(
+        changesSentence(feeder, every),
+        "This changes where Feeder 4 was in every year, today's map "
+        'included.',
+      );
+    });
+
+    test('S05-13 AC8: a line or an area, and the boundary', () {
+      expect(
+        changesSentence(plot, untilToday),
+        'This changes the shape of Food plot 2 from Jun 14, 2022 until '
+        "today. Today's map changes too.",
+      );
+      expect(
+        changesSentence(fence, both),
+        'This changes the shape of North fence from Jun 14, 2022 to Mar 2, '
+        '2024.',
+      );
+      expect(
+        changesSentence(boundary, upTo),
+        'This changes the property boundary up to Mar 2, 2024.',
+      );
+      expect(
+        changesSentence(boundary, every),
+        "This changes the property boundary in every year, today's map "
+        'included.',
+      );
+    });
+
+    test('S05-13 AC8: "Fixed ⟨what⟩ ⟨when⟩."', () {
+      expect(
+        fixedMessage(feeder, both),
+        'Fixed where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024.',
+      );
+      expect(
+        fixedMessage(plot, upTo),
+        'Fixed the shape of Food plot 2 up to Mar 2, 2024.',
+      );
+      expect(
+        fixedMessage(boundary, untilToday),
+        'Fixed the property boundary from Jun 14, 2022 until today.',
+      );
+      expect(
+        fixedMessage(feeder, every),
+        "Fixed where Feeder 4 was in every year, today's map included.",
+      );
+    });
+
+    test('S05-13 AC8: built from an answer\'s dates: "Fix position" on a '
+        'place from Jun 14, 2022 to Mar 2, 2024', () {
+      final h = history([
+        place('first', day(2022, 6, 14), spot(1)),
+        place('moved', day(2024, 3, 3), spot(2)),
+      ]);
+      final dates = changedDates(
+        PlaceQuestion(
+          shown: h.inYear(2023)!,
+          view: const MapShown.year(2023),
+          today: today,
+        ),
+        PlaceAnswer.fix,
+      );
+      expect(
+        changesSentence(feeder, dates),
+        'This changes where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024.',
+      );
+      expect(mapsThatChangeLine(dates.maps), 'Maps that change: 2022 to 2023.');
+    });
+  });
+
+  group('S05-13 AC8: the maps that change, in its six forms', () {
+    test('S05-13 AC8: one year', () {
+      expect(
+        mapsThatChangeLine(
+          const MapYears(first: 2023, last: 2023, today: false),
+        ),
+        'Maps that change: 2023.',
+      );
+    });
+
+    test('S05-13 AC8: several years', () {
+      expect(
+        mapsThatChangeLine(
+          const MapYears(first: 2022, last: 2023, today: false),
+        ),
+        'Maps that change: 2022 to 2023.',
+      );
+    });
+
+    test('S05-13 AC8: every year up to one', () {
+      expect(
+        mapsThatChangeLine(const MapYears(last: 2023, today: false)),
+        'Maps that change: 2023 and earlier.',
+      );
+    });
+
+    test('S05-13 AC8: with today\'s map too', () {
+      expect(
+        mapsThatChangeLine(
+          const MapYears(first: 2024, last: 2026, today: true),
+        ),
+        "Maps that change: 2024 to 2026, and today's.",
+      );
+      expect(
+        mapsThatChangeLine(
+          const MapYears(first: 2026, last: 2026, today: true),
+        ),
+        "Maps that change: 2026, and today's.",
+      );
+    });
+
+    test('S05-13 AC8: every year', () {
+      expect(
+        mapsThatChangeLine(const MapYears(last: 2026, today: true)),
+        "Maps that change: every year, and today's.",
+      );
+    });
+
+    test('S05-13 AC8: none', () {
+      expect(
+        mapsThatChangeLine(const MapYears.none(today: false)),
+        "No year's map changes.",
+      );
+    });
+
+    test('S05-13 AC8: today\'s map alone (a case design 6.11 has no form '
+        'for) reads "Maps that change: today\'s."', () {
+      expect(
+        mapsThatChangeLine(const MapYears.none(today: true)),
+        "Maps that change: today's.",
+      );
+    });
+  });
+}

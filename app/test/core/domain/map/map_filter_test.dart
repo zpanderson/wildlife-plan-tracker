@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
@@ -266,6 +268,8 @@ void main() {
     );
 
     test('S03-6 AC12: the JSON lists names in their enum order', () {
+      // S05-2 AC9 (2026-12-05): the text gains `onlyWithWork` after the
+      // four keys, which keep their names and values (D6).
       expect(
         MapFilter(
           hiddenActivities: [Activity.census, Activity.habitatControl],
@@ -275,7 +279,7 @@ void main() {
         ).toJson(),
         '{"hiddenActivities":["habitatControl","census"],'
         '"hideNoActivity":true,"hiddenTypes":["gate","otherLine"],'
-        '"year":2026}',
+        '"year":2026,"onlyWithWork":true}',
       );
     });
 
@@ -393,6 +397,346 @@ void main() {
       expect(target.southWest, p(30.751024, -98.675413));
       expect(target.northEast, target.southWest);
       expect(target.isPoint, isTrue);
+    });
+  });
+
+  group('S05-2 AC9: "Only features with work logged" (onlyWithWork)', () {
+    test('S05-2 AC9: on by default, in the default filter and in a new '
+        'one', () {
+      expect(MapFilter.none().onlyWithWork, isTrue);
+      expect(MapFilter(year: 2026).onlyWithWork, isTrue);
+      expect(MapFilter.none().isDefault, isTrue);
+      expect(MapFilter(onlyWithWork: false).isDefault, isFalse);
+      expect(MapFilter(onlyWithWork: false), isNot(MapFilter.none()));
+    });
+
+    test('S05-2 AC9: written as onlyWithWork, a JSON boolean, every time, '
+        'after the four existing keys', () {
+      expect(
+        MapFilter.none().toJson(),
+        '{"hiddenActivities":[],"hideNoActivity":false,"hiddenTypes":[],'
+        '"year":null,"onlyWithWork":true}',
+      );
+      expect(
+        MapFilter(year: 2023, onlyWithWork: false).toJson(),
+        '{"hiddenActivities":[],"hideNoActivity":false,"hiddenTypes":[],'
+        '"year":2023,"onlyWithWork":false}',
+      );
+      final keys = (jsonDecode(MapFilter.none().toJson()) as Map).keys;
+      expect(keys, [
+        'hiddenActivities',
+        'hideNoActivity',
+        'hiddenTypes',
+        'year',
+        'onlyWithWork',
+      ]);
+    });
+
+    test('S05-2 AC9: only false reads as off; a missing key or any other '
+        'value reads as on, and reading never throws', () {
+      expect(
+        MapFilter.fromJson('{"year":2023,"onlyWithWork":false}').onlyWithWork,
+        isFalse,
+      );
+      for (final value in [
+        'true',
+        'null',
+        '0',
+        '"false"',
+        '"no"',
+        '[]',
+        '{}',
+        '[false]',
+      ]) {
+        expect(
+          MapFilter.fromJson('{"onlyWithWork":$value}').onlyWithWork,
+          isTrue,
+          reason: value,
+        );
+      }
+      expect(MapFilter.fromJson('{"year":2023}').onlyWithWork, isTrue);
+      expect(MapFilter.fromJson('{').onlyWithWork, isTrue);
+      expect(MapFilter.fromJson(null).onlyWithWork, isTrue);
+    });
+
+    test('S05-2 AC9 (D6): v0.4.0\'s text reads as the same filter with the '
+        'switch on, and the new text without onlyWithWork has the same '
+        'four keys and values', () {
+      const v040 =
+          '{"hiddenActivities":["census"],"hideNoActivity":true,'
+          '"hiddenTypes":["gate"],"year":2026}';
+      final filter = MapFilter.fromJson(v040);
+      expect(
+        filter,
+        MapFilter(
+          hiddenActivities: [Activity.census],
+          hideNoActivity: true,
+          hiddenTypes: [MapFeatureType.gate],
+          year: 2026,
+          onlyWithWork: true,
+        ),
+      );
+      final written = jsonDecode(filter.toJson()) as Map<String, Object?>;
+      expect(written.remove('onlyWithWork'), true);
+      expect(written, jsonDecode(v040));
+      expect(jsonEncode(written), v040);
+    });
+
+    test('S05-2 AC9: equality and the hash take it into account; the text '
+        'reads back as the same filter', () {
+      final on = MapFilter(year: 2023);
+      final off = MapFilter(year: 2023, onlyWithWork: false);
+      expect(on, isNot(off));
+      expect(off, MapFilter(year: 2023, onlyWithWork: false));
+      expect(off.hashCode, MapFilter(year: 2023, onlyWithWork: false).hashCode);
+      expect(MapFilter.fromJson(off.toJson()), off);
+      expect(MapFilter.fromJson(on.toJson()), on);
+    });
+
+    test('S05-2 AC9: hidesByYear is false when the switch is off, and the '
+        'map then shows a feature with no work that year', () {
+      final feeder = feature('feeder', MapFeatureType.feeder);
+      const years = {
+        'feeder': {2025},
+      };
+      final on = MapFilter(year: 2026);
+      final off = MapFilter(year: 2026, onlyWithWork: false);
+      expect(on.hidesByYear(feeder, years), isTrue);
+      expect(off.hidesByYear(feeder, years), isFalse);
+      expect(visibleFeatures([feeder], on, years), isEmpty);
+      expect(visibleFeatures([feeder], off, years), [feeder]);
+    });
+
+    test('S05-2 AC9: every "with" keeps the switch, and withOnlyWithWork '
+        'changes only it', () {
+      final off = MapFilter(year: 2026, onlyWithWork: false);
+      expect(
+        off.withActivity(Activity.census, shown: false).onlyWithWork,
+        isFalse,
+      );
+      expect(off.withActivity(null, shown: false).onlyWithWork, isFalse);
+      expect(
+        off.withType(MapFeatureType.gate, shown: false).onlyWithWork,
+        isFalse,
+      );
+      expect(off.withYear(2020).onlyWithWork, isFalse);
+      expect(off.withOnlyWithWork(true), MapFilter(year: 2026));
+      expect(MapFilter(year: 2026).withOnlyWithWork(false), off);
+    });
+  });
+
+  group('S05-2 AC8: "Show" by design 6.3\'s table', () {
+    final feeder = feature(
+      'feeder',
+      MapFeatureType.feeder,
+      activity: Activity.supplementalFood,
+    );
+    final hiding = MapFilter(
+      hiddenActivities: [Activity.supplementalFood, Activity.census],
+      hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
+    );
+    final rest = MapFilter(
+      hiddenActivities: [Activity.census],
+      hiddenTypes: [MapFeatureType.gate],
+    );
+
+    test('S05-2 AC8: any year, on today\'s map: the activity and type are '
+        'shown again and nothing more', () {
+      expect(
+        hiding.showingOverTime(
+          feeder,
+          thereInYear: false,
+          onTodaysMap: true,
+          lastYearThere: 2026,
+          workYears: const {},
+        ),
+        rest,
+      );
+    });
+
+    test('S05-2 AC8: any year, not on today\'s map (taken down): the year '
+        'becomes the last year it was there, the switch staying on with '
+        'work logged in it', () {
+      expect(
+        hiding.showingOverTime(
+          feeder,
+          thereInYear: false,
+          onTodaysMap: false,
+          lastYearThere: 2024,
+          workYears: const {2023, 2024},
+        ),
+        rest.withYear(2024),
+      );
+    });
+
+    test('S05-2 AC8: any year, not on today\'s map, no work logged in its '
+        'last year: the year becomes that year and the switch goes off', () {
+      expect(
+        hiding.showingOverTime(
+          feeder,
+          thereInYear: false,
+          onTodaysMap: false,
+          lastYearThere: 2024,
+          workYears: const {2023},
+        ),
+        rest.withYear(2024).withOnlyWithWork(false),
+      );
+    });
+
+    test('S05-2 AC8: a year it was there, with work logged in it: the year '
+        'stays (S04-38, O38)', () {
+      expect(
+        hiding
+            .withYear(2023)
+            .showingOverTime(
+              feeder,
+              thereInYear: true,
+              onTodaysMap: true,
+              lastYearThere: 2026,
+              workYears: const {2023},
+            ),
+        rest.withYear(2023),
+      );
+    });
+
+    test('S05-2 AC8: a year it was there, no work logged in it: the switch '
+        'goes off and the year stays', () {
+      expect(
+        hiding
+            .withYear(2023)
+            .showingOverTime(
+              feeder,
+              thereInYear: true,
+              onTodaysMap: true,
+              lastYearThere: 2026,
+              workYears: const {2022},
+            ),
+        rest.withYear(2023).withOnlyWithWork(false),
+      );
+    });
+
+    test('S05-2 AC8: a year it was there, no work logged, the switch already '
+        'off: the year stays and the switch stays off', () {
+      expect(
+        hiding
+            .withYear(2023)
+            .withOnlyWithWork(false)
+            .showingOverTime(
+              feeder,
+              thereInYear: true,
+              onTodaysMap: false,
+              lastYearThere: 2024,
+              workYears: const {},
+            ),
+        rest.withYear(2023).withOnlyWithWork(false),
+      );
+    });
+
+    test('S05-2 AC8: a year it wasn\'t there, on today\'s map: the year '
+        'becomes "Any year"', () {
+      expect(
+        hiding
+            .withYear(2020)
+            .showingOverTime(
+              feeder,
+              thereInYear: false,
+              onTodaysMap: true,
+              lastYearThere: 2026,
+              workYears: const {2026},
+            ),
+        rest,
+      );
+    });
+
+    test('S05-2 AC8: a year it wasn\'t there, not on today\'s map: the year '
+        'becomes the last year it was there, and the switch goes off only '
+        'with no work logged in that year', () {
+      final under2020 = hiding.withYear(2020);
+      expect(
+        under2020.showingOverTime(
+          feeder,
+          thereInYear: false,
+          onTodaysMap: false,
+          lastYearThere: 2024,
+          workYears: const {2024},
+        ),
+        rest.withYear(2024),
+      );
+      expect(
+        under2020.showingOverTime(
+          feeder,
+          thereInYear: false,
+          onTodaysMap: false,
+          lastYearThere: 2024,
+          workYears: const {2020},
+        ),
+        rest.withYear(2024).withOnlyWithWork(false),
+      );
+    });
+
+    test('S05-2 AC8: the other hidden activities and types stay hidden, and '
+        '"No activity" is shown again for a feature with none', () {
+      final gate = feature('gate', MapFeatureType.gate);
+      final filter = MapFilter(
+        hiddenActivities: [Activity.census],
+        hideNoActivity: true,
+        hiddenTypes: [MapFeatureType.gate, MapFeatureType.feeder],
+        year: 2023,
+      );
+      expect(
+        filter.showingOverTime(
+          gate,
+          thereInYear: true,
+          onTodaysMap: true,
+          lastYearThere: 2026,
+          workYears: const {2023},
+        ),
+        MapFilter(
+          hiddenActivities: [Activity.census],
+          hiddenTypes: [MapFeatureType.feeder],
+          year: 2023,
+        ),
+      );
+    });
+
+    test('S05-2 AC8: a feature on no map at all (no last year) gets "Any '
+        'year"', () {
+      expect(
+        hiding
+            .withYear(2020)
+            .showingOverTime(
+              feeder,
+              thereInYear: false,
+              onTodaysMap: false,
+              lastYearThere: null,
+              workYears: const {},
+            ),
+        rest,
+      );
+    });
+
+    test('S05-2 AC8: each result shows the feature: the year\'s part of the '
+        'filter no longer hides it', () {
+      const work = {
+        'feeder': {2023},
+      };
+      for (final (filter, there, today, last) in [
+        (hiding.withYear(2023), true, true, 2026),
+        (hiding.withYear(2024), true, false, 2024),
+        (hiding.withYear(2020), false, true, 2026),
+        (hiding.withYear(2020), false, false, 2025),
+        (hiding, false, false, 2022),
+      ]) {
+        final shown = filter.showingOverTime(
+          feeder,
+          thereInYear: there,
+          onTodaysMap: today,
+          lastYearThere: last,
+          workYears: work['feeder']!,
+        );
+        expect(shown.shows(feeder), isTrue);
+        expect(shown.hidesByYear(feeder, work), isFalse, reason: '$filter');
+      }
     });
   });
 }
