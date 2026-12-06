@@ -925,4 +925,72 @@ void main() {
       }
     });
   });
+
+  group('QA S05-3 (round 8): D05-4 retest', () {
+    testWidgets('QA S05-3 AC5 (round 8, D05-4): with the current year chosen '
+        'and a filter hiding something, "Clear" during "Edit shape" keeps '
+        'the year; the edit goes on with its moves, still guarded, and Save '
+        'writes them', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.map.add(
+        ranch.property.id,
+        'Census route',
+        route,
+        activity: Activity.census,
+      );
+      final plot = await ranch.map.add(
+        ranch.property.id,
+        'Food plot 1',
+        rectangle,
+        activity: Activity.supplementalFood,
+      );
+      // With the switch off, so the plot (no work logged) is drawn.
+      await ranch.saveFilter(
+        MapFilter(
+          year: 2026,
+          onlyWithWork: false,
+          hiddenActivities: [Activity.census],
+        ),
+      );
+      await ranch.open(tester);
+      ranch.map.surface.tapFeature(plot.info.id);
+      await tester.pumpAndSettle();
+      await tester.tap(featureSheetButton(FeatureSheetTexts.editShape));
+      await tester.pumpAndSettle();
+      final editBar = find.byKey(const ValueKey('shape-edit-bar'));
+      expect(editBar, findsOneWidget);
+      final moved = gp(29.99, -98.0);
+      ranch.map.surface.dragVertex(plot.info.id, 0, [moved]);
+      await tester.pumpAndSettle();
+      final guards = ProviderScope.containerOf(
+        tester.element(find.byType(MapScreen)),
+      ).read(formGuardsProvider);
+      expect(guards.hasChanges, isTrue);
+
+      expect(filterBar, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: filterBar, matching: find.text('Clear')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
+      expect(find.text(DrawingTexts.discardShapeTitle), findsNothing);
+      expect(editBar, findsOneWidget);
+      expect(guards.hasChanges, isTrue);
+
+      await tester.tap(
+        find.descendant(of: editBar, matching: find.text(DrawingTexts.save)),
+      );
+      await tester.pumpAndSettle();
+      // Added today: the plain case, a fix with no box (S05-4 AC4).
+      expect(editBar, findsNothing);
+      final stored = await ranch.map.features.getFeature(plot.info.id);
+      expect(
+        stored!.info.geometry,
+        AreaGeometry.ring([...rectangle.parts.first.outer]..[0] = moved),
+      );
+    });
+  });
 }

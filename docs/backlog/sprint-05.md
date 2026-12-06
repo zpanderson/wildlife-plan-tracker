@@ -2514,7 +2514,7 @@ defects.
 
 ### S05-21 Write refusals: the type, and one rule in every screen
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 8)
 Traces: NFR-15, NFR-4, D45 (proposed, Q214), D11, S04-34; v0.4.0 observations 100, 130; review R5, section 6
 
 Plumbing; no message changes. A refused write is one type,
@@ -2709,9 +2709,36 @@ criterion has a test, and each key rule was probed (below).
   id, so `seen.last` is `[2, 0]` or `[0, 2]`. Alone it failed 3 of 4
   runs here; nothing in this story touches it.
 
+**QA (round 8, 2026-12-06, on `78791c1`)**
+
+Done. AC1 to AC4 pass (`docs/qa/sprint-05-report.md`, "Round 8: S05-21,
+S05-4, S05-16 and D05-4"). This story was merged without a QA round, so
+it was verified in full.
+
+- `isWriteRefusal`'s rule is unchanged (only its comment). The limits
+  throw `WriteRefused(limit)` before writing, and the two screens read
+  the reason. The four writes rethrow anything that isn't a refusal.
+  `property_documents_section.dart` takes a `StateError` (observation
+  130 closed).
+- **Readings 1 to 3:** agreed. Reading 1 (`property_step.dart`'s
+  `catch (_)`, which also wraps `onNext()`) is observation 45. Reading 2
+  is observation 44: a bug leaves the screen busy, not stuck (Back or
+  "Cancel" leaves, and the row resets when Property details opens
+  again).
+- **The scan** reads names. What it can't see (a `catch` on an
+  `Exception` class, type arguments, the error's text, an alias) is
+  observation 43, for the analyst with L2. None of it is in the scanned
+  folders today but the three `Exception` catches the story leaves to
+  L2.
+- **QA's tests:** `group('QA S05-21 AC4 (round 8)')` in
+  `write_refusal_scan_test.dart` (2) and `group('QA S05-21 (round 8)')`
+  in `map_point_test.dart` (2).
+- **"Not this story's":** that test was made order-proof in QA round 4
+  (keyed by feature id), and it passes in the shards.
+
 ### S05-3 The year's map
 
-Status: Failed QA (QA Sprint 5 round 6: D05-4)
+Status: Done (QA Sprint 5 round 8; D05-4 fixed)
 Traces: MAP-9, MAP-17 (proposed, Q205), MAP-18 (proposed), S04-31, S04-38, D37, O38, O49 (questions 3 and 4); design 6.1 ("The map has three views"), 6.4, 6.10, 6.11; H4, H11
 
 As a landowner, I want to choose a year and see the map as it was then, so
@@ -3016,6 +3043,17 @@ year's case taken out, both fail (`dev-s05-4-16-probe-d05-4-clear.log`).
 Observation 38 (a view change through "Filters" still ends a tool
 unasked) is S05-20's and isn't changed. The status line waits for QA's
 retest.
+
+**QA (round 8, 2026-12-06, on `78791c1`): D05-4 fixed.** Done. AC1 to AC9
+pass (`docs/qa/sprint-05-report.md`, "Round 8: S05-21, S05-4, S05-16 and
+D05-4"). `clearedFilter(view)` keeps the year for any `YearMap`, so
+"Clear" never changes the view. The developer's D05-4 test and
+`clearedFilter`'s unit test pass. QA's "(as built, D05-4)" test is gone.
+QA added `group('QA S05-3 (round 8): D05-4 retest')` in
+`year_map_test.dart` (1): "Edit shape" goes on through "Clear" with its
+moves, still guarded, and Save writes them. The merged
+`year_map_test.dart` keeps S05-7's change (rows 5 and 6 through an
+undated route) and D05-4's group intact.
 
 ### S05-12 The map on a date
 
@@ -3687,7 +3725,7 @@ S05-9 retest and S05-7").
 
 ### S05-4 "It moved" or "Fix position"
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 8; AC10 is a phone check for the release)
 Traces: MAP-3, MAP-15 (proposed, Q205), NFR-5, D35, D40 (proposed; the dates shown, Q204), O49 (questions 1 and 2); design 6.1 ("On today's map"), 6.10, 6.11
 
 Today's map only (and the current year chosen in "Filters", which counts as
@@ -3912,6 +3950,31 @@ the times are long)
   test, S05-18's late-answer scan, S05-21's refusal scan, S05-23's import
   scan and S04-43's guard (with the new row) are among them. Logs:
   `dev-s05-4-16-shard{1,2,3}.log` in the session's scratchpad.
+
+**QA (round 8, 2026-12-06, on `78791c1`)**
+
+Done, with AC10 a phone check for the release (its steps are in
+`docs/qa/sprint-05-report.md`, "Round 8: S05-21, S05-4, S05-16 and
+D05-4"). AC1 to AC9 pass.
+
+- **The time zone of "added today".** `MapFeatureInfo.addedOn` is
+  `created_at` on this phone's calendar, as the write's
+  `PlaceParent.addedOn` is. A feature added at 23:30 local time is
+  "added today" until local midnight, and not after.
+- **Readings 1 to 6:** agreed. Reading 4 is confirmed: the token is the
+  safeguard for a box left open on the root navigator. Reading 3's layout
+  half is now a widget test (360 x 640 dp, 2.0x text, a 100-character
+  name); gloves and mis-taps stay AC10's.
+- **The changed tests** still pin what they did. The four raw-row tests
+  answer with a fix, which is what `setGeometry` wrote.
+- **QA's tests.** `group('QA S05-4 (round 8)')` in
+  `place_change_box_test.dart` (6): added at 23:30 local time (plain) and
+  at 23:50 the day before, moved at 00:10 (asks); AC8 for a food plot's
+  Save box; a tap outside the box as "Cancel"; and the long name at 2.0x
+  text for "It moved" and "Fix position".
+- **Observation 46:** six of this story's tests expect Nov 28 where the
+  test clock is Nov 29 in Sydney (with observation 41). The app is
+  right.
 
 ### S05-7 Entries and photos use the place on their date
 
@@ -4992,7 +5055,7 @@ pass. No defect.
 
 ### S05-16 "Go to my location"'s messages after the Map tab is left (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 8)
 Traces: MAP-3, Sprint 4's out of scope row (v0.4.0 observation 2)
 
 Optional; in Developer 1's column after S05-4, in the same file. If it
@@ -5041,6 +5104,19 @@ Built with S05-4 in one batch, on the same tree.
   feature sheet is open says nothing either, as for the three other
   requests (S04-30 AC1).
 - **Runs:** with S05-4's (above).
+
+**QA (round 8, 2026-12-06, on `78791c1`)**
+
+Done. AC1 and AC2 pass (`docs/qa/sprint-05-report.md`, "Round 8:
+S05-21, S05-4, S05-16 and D05-4").
+
+- `_goToMyLocation` takes a second token, `ask(onScreen: true)`, before
+  its wait, and a failure shows only while it is still current.
+- QA added `group('QA S05-16 (round 8)')` in `map_position_test.dart`
+  (3): a position found after the tab is left still moves the camera and
+  shows the dot, with no message; and the reading (agreed): a failure
+  while a feature's sheet covers the map says nothing, nor once the
+  sheet closes, and the button asks again.
 
 ### S05-17 A feature opened from an entry is centered above its sheet (optional)
 

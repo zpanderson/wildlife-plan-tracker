@@ -285,6 +285,89 @@ void main() {
     });
   });
 
+  group('QA S05-21 (round 8): a bug in a write leaves the screen busy', () {
+    // The developer's reading 2: an error that isn't a refusal surfaces
+    // before `_locating` or `_saving` is reset. QA round 8 checked whether
+    // the screen is then stuck: the row's buttons stay off until Property
+    // details is opened again, and "Place on map" keeps Save off but its
+    // "Cancel" still leaves (observation 44).
+    testWidgets('QA S05-21 AC3 (round 8, as built, observation 44): after an '
+        'UnsupportedError in "Use my current location", the row stays on '
+        '"Finding your position…" with its buttons off until Property '
+        'details opens again', (tester) async {
+      final (f, property) = await setUpApp(tester);
+      await f.app.properties.setMapPoint(property.id, placed);
+      f.location.result = _fix;
+      final properties = _ThrowingPoints(
+        f.app.db,
+        clock: f.app.clock,
+        error: UnsupportedError('a bug'),
+      );
+      await _openWith(tester, f, properties);
+      final errors = <Object>[];
+      await runZonedGuarded(
+        () => tapVisible(tester, locationButton()),
+        (error, _) => errors.add(error),
+      );
+      await tester.pumpAndSettle();
+      expect(errors, [isUnsupportedError]);
+
+      ButtonStyleButton button(Finder finder) =>
+          tester.widget<ButtonStyleButton>(finder);
+      expect(inRow(find.text('Finding your position…')), findsOneWidget);
+      expect(button(locationButton()).onPressed, isNull);
+      expect(button(placeButton()).onPressed, isNull);
+      expect(button(removeButton()).onPressed, isNull);
+
+      // Back to Home and into Property details again: a new row, not busy.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tapHomeMenu(tester, 'Property details');
+      await tester.ensureVisible(row());
+      await tester.pumpAndSettle();
+      expect(inRow(find.text('Use my current location')), findsOneWidget);
+      expect(button(locationButton()).onPressed, isNotNull);
+      expect(button(removeButton()).onPressed, isNotNull);
+    });
+
+    testWidgets('QA S05-21 AC3 (round 8, as built, observation 44): after an '
+        'UnsupportedError in "Place on map"\'s Save, Save stays off, and '
+        '"Cancel" still goes back to Property details', (tester) async {
+      final (f, property) = await setUpApp(tester);
+      await f.app.properties.setMapPoint(property.id, placed);
+      final properties = _ThrowingPoints(
+        f.app.db,
+        clock: f.app.clock,
+        error: UnsupportedError('a bug'),
+      );
+      await _openWith(tester, f, properties);
+      await tapVisible(tester, placeButton());
+      final errors = <Object>[];
+      await runZonedGuarded(() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pumpAndSettle();
+      }, (error, _) => errors.add(error));
+      await tester.pumpAndSettle();
+      expect(errors, [isUnsupportedError]);
+      expect(find.byType(PlaceOnMapScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlaceOnMapScreen), findsNothing);
+      expect(find.byType(PropertyDetailsScreen), findsOneWidget);
+      expect(
+        await storedPoint(f, property.id),
+        '{"type":"Point","coordinates":[-98.67541,30.75102]}',
+      );
+    });
+  });
+
   group('S03-29 AC19: the "Place on map" row', () {
     testWidgets('S03-29 AC19: with neither a boundary nor a placed point: '
         '"Not placed", with "Place on map" and "Use my current location"', (

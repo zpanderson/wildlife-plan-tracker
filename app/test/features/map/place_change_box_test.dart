@@ -882,4 +882,168 @@ void main() {
       }
     });
   });
+
+  group('QA S05-4 (round 8)', () {
+    /// Home Ranch with one feeder, Feeder L, from Mar 1, 2025, stored at
+    /// [addedAt]; the clock is then [now]. Both are moments, so a test
+    /// builds them from local times: what counts is this phone's calendar
+    /// (D2), whatever the zone the test runs in.
+    Future<Ranch> lateRanch({
+      required DateTime addedAt,
+      required DateTime now,
+    }) async {
+      final map = FeatureTestApp(now: addedAt.toUtc());
+      final home = await map.property('Home Ranch');
+      final creek = await map.app.addProperty('Creek Place');
+      final stored = await map.features.addPlaced(
+        home.id,
+        MapFeatureFields(
+          type: MapFeatureType.feeder,
+          name: 'Feeder L',
+          geometry: toGeoJson(PointGeometry(feederAt)),
+          activity: Activity.supplementalFood,
+        ),
+        since: DateTime.utc(2025, 3, 1),
+      );
+      map.app.now = now.toUtc();
+      return Ranch._(map, home, creek, {'Feeder L': stored.id});
+    }
+
+    testWidgets('QA S05-4 AC4 (round 8): a feature added at 23:30 local time '
+        'counts as added today: "Move" is the plain dialog and a fix', (
+      tester,
+    ) async {
+      final r = await lateRanch(
+        addedAt: DateTime(2026, 11, 28, 23, 30),
+        now: DateTime(2026, 11, 28, 23, 45),
+      );
+      final id = r.ids['Feeder L']!;
+      await r.open(tester);
+      await moveTo(tester, r, id);
+      expect(inBox('Move Feeder L here?'), findsOneWidget);
+      expect(inBox('It moved'), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, MoveTexts.move));
+      await tester.pumpAndSettle();
+      expect(await r.rows(id), [('2025-03-01', point(movedTo))]);
+    });
+
+    testWidgets('QA S05-4 AC4 (round 8): a feature added at 23:50 local time '
+        'yesterday isn\'t added today at 00:10: the box asks', (tester) async {
+      final r = await lateRanch(
+        addedAt: DateTime(2026, 11, 28, 23, 50),
+        now: DateTime(2026, 11, 29, 0, 10),
+      );
+      final id = r.ids['Feeder L']!;
+      await r.open(tester);
+      await moveTo(tester, r, id);
+      expect(inBox('It moved'), findsOneWidget);
+      expect(inBox('Fix position'), findsOneWidget);
+      expect(
+        textOf(tester, 'change-moved-line'),
+        'From today. Earlier dates keep the old place.',
+      );
+      await tapInBox(tester, movedButton);
+      expect(await r.rows(id), [
+        ('2025-03-01', point(feederAt)),
+        ('2026-11-29', point(movedTo)),
+      ]);
+    });
+
+    testWidgets('QA S05-4 AC8 (round 8): with the current year chosen, a food '
+        'plot taken down earlier this year gets "Fix the outline" alone, and '
+        'the fix keeps its removal', (tester) async {
+      final r = await Ranch.make();
+      r.map.app.now = DateTime.utc(2026, 5, 1, 15);
+      final plot = await r.map.features.addPlaced(
+        r.home.id,
+        MapFeatureFields(
+          type: MapFeatureType.foodPlot,
+          name: 'Food plot 9',
+          geometry: toGeoJson(rectangle),
+          activity: Activity.supplementalFood,
+        ),
+        since: DateTime.utc(2025, 3, 1),
+        takenDown: DateTime.utc(2026, 4, 1),
+      );
+      r.map.app.now = DateTime.utc(2026, 11, 28, 15);
+      await r.saveFilter(MapFilter(year: 2026));
+      await r.open(tester);
+      await saveChangedShape(tester, r, plot.id);
+      expect(inBox('Save the new shape of Food plot 9?'), findsOneWidget);
+      expect(inBox('It changed'), findsNothing);
+      expect(inBox('Change date'), findsNothing);
+      expect(inBox('Fix the outline'), findsOneWidget);
+      expect(
+        textOf(tester, 'change-fix-maps'),
+        'Maps that change: 2025 to 2026.',
+      );
+      await tapInBox(tester, fixButton);
+      expect(await r.rows(plot.id), [
+        ('2025-03-01', toGeoJson(plotChanged)),
+        ('2026-04-01', null),
+      ]);
+      expect(editBar, findsNothing);
+    });
+
+    testWidgets('QA S05-4 AC1 (round 8): a tap outside the box is "Cancel": '
+        'nothing is written, the point goes back and moving goes on', (
+      tester,
+    ) async {
+      final r = await Ranch.make();
+      await r.open(tester);
+      await moveTo(tester, r, r.feeder4);
+      expect(box, findsOneWidget);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(box, findsNothing);
+      expect(await r.rows(r.feeder4), [('2025-03-01', point(feederAt))]);
+      expect(moveBar, findsOneWidget);
+      expect(r.pointOf(r.feeder4), feederAt);
+    });
+
+    for (final answer in ['It moved', 'Fix position']) {
+      testWidgets('QA S05-4 AC1 (round 8, reading 3): on a 360 x 640 dp phone '
+          'at 2.0x text, a 100-character name: the box scrolls, nothing '
+          'overflows, and "$answer" is reached and written', (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final r = await Ranch.make();
+        final name = 'Feeder ${'by the big live oak ' * 5}'.substring(0, 100);
+        // Renamed; the shape and the day it was added are kept.
+        await r.map.features.update(
+          r.feeder4,
+          MapFeatureFields(
+            type: MapFeatureType.feeder,
+            name: name,
+            activity: Activity.supplementalFood,
+          ),
+        );
+        await r.open(tester);
+        await moveTo(tester, r, r.feeder4);
+        expect(tester.takeException(), isNull);
+        expect(inBox('Move $name here?'), findsOneWidget);
+        expect(
+          find.descendant(of: box, matching: find.byType(Scrollable)),
+          findsWidgets,
+        );
+        await tapInBox(tester, answer == 'It moved' ? movedButton : fixButton);
+        expect(tester.takeException(), isNull);
+        // This phone's today from the test clock, in any zone
+        // (observation 41).
+        final today = r.map.app.now.toLocal();
+        final from =
+            '${today.year}-${'${today.month}'.padLeft(2, '0')}-'
+            '${'${today.day}'.padLeft(2, '0')}';
+        expect(
+          await r.rows(r.feeder4),
+          answer == 'It moved'
+              ? [('2025-03-01', point(feederAt)), (from, point(movedTo))]
+              : [('2025-03-01', point(movedTo))],
+        );
+      });
+    }
+  });
 }

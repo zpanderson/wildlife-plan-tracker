@@ -520,4 +520,70 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
   });
+
+  group('QA S05-16 (round 8)', () {
+    final goToMyLocation = find.byTooltip('Go to my location');
+
+    testWidgets('QA S05-16 AC2 (round 8): a position found after the Map tab '
+        'is left still moves the camera and shows the dot, with no message, '
+        'as before S05-16', (tester) async {
+      final map = PointTestApp();
+      await map.property('Rocking R');
+      await map.pump(tester);
+      await openMap(tester);
+
+      await tester.tap(goToMyLocation);
+      await tester.pump();
+      await switchTab(tester, 'Home');
+      await answerWith(tester, map, goodFix);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await openMap(tester);
+      expect(
+        map.surface.camera!.moves.last,
+        CenterOn(GeoPoint(30.751024, -98.675413), pointZoom),
+      );
+      expect(map.surface.scene.myLocation, GeoPoint(30.751024, -98.675413));
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    for (final (result, message) in <(LocationResult, String)>[
+      (const LocationPermissionDenied(), locationDeniedMessage),
+      (const LocationTimedOut(), locationTimeoutMessage),
+    ]) {
+      testWidgets('QA S05-16 AC1 (round 8, reading 4): a failure '
+          '(${result.runtimeType}) while a feature\'s sheet covers the map '
+          'shows no message, nor once the sheet closes, and the button asks '
+          'again', (tester) async {
+        final map = PointTestApp();
+        final property = await map.property('Rocking R');
+        final feeder = await map.addPoint(
+          property.id,
+          'Feeder 1',
+          p(30.75, -98.68),
+        );
+        await map.pump(tester);
+        await openMap(tester);
+
+        await tester.tap(goToMyLocation);
+        await tester.pump();
+        map.surface.tapFeature(feeder.id);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(FeatureSheet), findsOneWidget);
+
+        await answerWith(tester, map, result);
+        expect(find.text(message), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+
+        Navigator.of(tester.element(find.byType(FeatureSheet))).pop();
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+        await tester.tap(goToMyLocation);
+        await tester.pump();
+        expect(map.location.calls, 2);
+      });
+    }
+  });
 }
