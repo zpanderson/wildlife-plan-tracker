@@ -1708,7 +1708,7 @@ lowered).
 
 ### S05-1 Schema v5: where features and the boundary were
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 3; upgrading v0.4.0's real database is a phone check for the release)
 Traces: MAP-15 to MAP-18 (proposed, Q205), SYN-10, D1, D3, D5 to D9, D14 to D16, D35, D36, O15; design 6.2, 6.6, 6.7
 
 Plumbing; nothing a user sees changes. Sprint 5's one schema change (D9),
@@ -2042,6 +2042,25 @@ skipped, 13 min 11 s), `--shard 3` (223 files: 2,598 passed, 4 skipped,
 10 min 3 s): 8,468 passed, 14 skipped, none failed. No criterion is
 `[manual]`. On a phone, a v0.4.0 install upgrades and its map, its
 features' sheets and the boundary read as before.
+
+**QA (round 3, 2026-12-05, on `fcbc308`)**
+
+Done. AC1 to AC9 pass (`docs/qa/sprint-05-report.md`, "Round 3"); no
+defects. QA added 17 tests: `app/test/drift/app_database/migration_v4_to_v5_qa_test.dart`
+(odd version 4 data copied unread, ids checked against UUID v5s worked
+out apart from `ids.dart`, an empty shape can't exist at schema 4, the
+app's writes on an upgraded file, 2,000 features upgraded in under half a
+second), and `group('QA S05-1 (round 3): …')` in
+`map_feature_repository_test.dart`, `property_boundary_test.dart` and
+`entry_feature_repository_test.dart`. Readings 1 and 2: nothing in `lib/`
+reads a feature's or a property's `updated_at`, and nothing but tests
+reads `changes`, so neither loses anything a user saw; neither needs the
+owner (observations 12 and 13). Observations 14 to 20 are notes for
+S05-2, S05-3, S05-9, S05-13 and the sync design pass, chiefly: S05-2 must
+read a live feature's empty placement list itself (observation 16), and
+order dates that aren't dates as the derive functions do (17).
+Phone check for the release: upgrade v0.4.0's real database (the
+report's steps).
 
 ### S05-2 Places over time: reading the map for a date or a year
 

@@ -1,5 +1,6 @@
 // S03-7 AC6 and AC17 (history on the boundary): the property boundary.
 // S05-1 AC4, AC7, AC8, AC9: its rows over time (D36).
+// QA S05-1 (round 3): redraw, a dated "no boundary" row, observation 15.
 import 'package:drift/drift.dart' show OrderingTerm, Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -509,6 +510,122 @@ void main() {
           throwsStateError,
         );
       });
+    });
+  });
+
+  group('QA S05-1 (round 3): boundary rows', () {
+    final first = AreaGeometry([_part1]);
+    final second = AreaGeometry([_part1, _part2]);
+
+    Future<List<PropertyBoundary>> rows() =>
+        (data.db.select(data.db.propertyBoundaries)
+              ..where((b) => b.propertyId.equals(propertyId))
+              ..orderBy([(b) => OrderingTerm.asc(b.createdAt)]))
+            .get();
+
+    Future<void> rawBorder(
+      String id, {
+      String? from,
+      String? text,
+      String? deletedAt,
+    }) => data.db.customStatement(
+      'INSERT INTO property_boundaries (id, created_at, created_by, '
+      'updated_at, updated_by, deleted_at, property_id, effective_from, '
+      'boundary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        '2026-03-14T11:00:00.000Z',
+        'other-user',
+        '2026-03-14T11:00:00.000Z',
+        'other-user',
+        deletedAt,
+        propertyId,
+        from,
+        text,
+      ],
+    );
+
+    test(
+      'QA S05-1 AC9 (reading 2, observation 13): draw, clear, draw '
+      'again: one row, restored; one change, holding the cleared outline; '
+      'the moment of the clear is kept nowhere once the row is restored',
+      () async {
+        final recorder = ChangeRecorder(data.db);
+        await data.properties.setBoundary(propertyId, first);
+        data.stamps.advance(const Duration(minutes: 1));
+        await data.properties.clearBoundary(propertyId);
+        final clearedAt = data.stamps.stamp.at;
+        expect((await rows()).single.deletedAt, clearedAt);
+        data.stamps.advance(const Duration(minutes: 1));
+        await data.properties.setBoundary(propertyId, second);
+        final row = (await rows()).single;
+        expect(row.id, firstBoundaryId(propertyId));
+        expect(row.deletedAt, isNull);
+        expect(row.boundary, toGeoJson(second));
+        final changes = await recorder.changesFor(
+          'property_boundaries',
+          row.id,
+        );
+        expect(changes.map((c) => c.field), ['boundary']);
+        expect(changes.single.oldValue, changeValue(toGeoJson(first)));
+        expect(changes.single.newValue, changeValue(toGeoJson(second)));
+        final all = await data.db.select(data.db.changes).get();
+        expect(all.where((c) => c.createdAt == clearedAt), isEmpty);
+      },
+    );
+
+    test('QA S05-1 AC9: with a dated "no boundary" row as the latest, '
+        'setBoundary writes the outline to that row (it keeps its date) '
+        'and leaves the earlier row as it was', () async {
+      await data.properties.setBoundary(propertyId, first);
+      await rawBorder('b-none', from: '2025-06-01');
+      await data.properties.deriveBoundary(propertyId);
+      expect(await stored(), isNull);
+      await data.properties.setBoundary(propertyId, second);
+      final kept = {for (final r in await rows()) r.id: r};
+      expect(kept['b-none']!.boundary, toGeoJson(second));
+      expect(kept['b-none']!.effectiveFrom, '2025-06-01');
+      expect(kept[firstBoundaryId(propertyId)]!.boundary, toGeoJson(first));
+      expect(await stored(), toGeoJson(second));
+    });
+
+    test(
+      'QA S05-1 AC7: a deleted first row with a date is restored with '
+      'its date kept; a live row that says nothing is left as it is',
+      () async {
+        await rawBorder(
+          firstBoundaryId(propertyId),
+          from: '2024-01-01',
+          text: toGeoJson(first),
+          deletedAt: '2026-03-14T12:00:00.000Z',
+        );
+        await rawBorder('b-empty');
+        await data.properties.setBoundary(propertyId, second);
+        final kept = {for (final r in await rows()) r.id: r};
+        expect(kept, hasLength(2));
+        final restored = kept[firstBoundaryId(propertyId)]!;
+        expect(restored.deletedAt, isNull);
+        expect(restored.effectiveFrom, '2024-01-01');
+        expect(restored.boundary, toGeoJson(second));
+        expect(kept['b-empty']!.boundary, isNull);
+        expect(kept['b-empty']!.deletedAt, isNull);
+        expect(await stored(), toGeoJson(second));
+      },
+    );
+
+    test('QA S05-1 AC9 (as built, observation 15): clearBoundary on a '
+        'property whose boundary was written before its rows sets it to '
+        'null and keeps the outline nowhere: no row, no change', () async {
+      final recorder = ChangeRecorder(data.db);
+      await data.db.customStatement(
+        'UPDATE properties SET boundary = ? WHERE id = ?',
+        [toGeoJson(first), propertyId],
+      );
+      await data.properties.clearBoundary(propertyId);
+      expect(await stored(), isNull);
+      expect(await rows(), isEmpty);
+      expect(await recorder.changesFor('properties', propertyId), isEmpty);
+      expect(await data.db.select(data.db.changes).get(), isEmpty);
     });
   });
 }

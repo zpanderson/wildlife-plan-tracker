@@ -1,6 +1,8 @@
 // S03-7 AC5 and AC8: EntryFeatureRepository's links and the years of the
 // entries linked to each feature.
+// QA S05-1 (round 3): its features' placements (D35).
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
@@ -305,6 +307,52 @@ void main() {
       });
       await data.entries.softDelete(added.id);
       await emits({});
+    });
+  });
+
+  group('QA S05-1 (round 3): watchFeaturesForEntry', () {
+    test('QA S05-1 AC8: an entry\'s features come with their live '
+        'placements in date order, a deleted feature with none, and the '
+        'list is emitted again when a placement changes', () async {
+      final a = await feature('Feeder 1');
+      final b = await feature('Feeder 2');
+      final logged = await entry('2026-03-01');
+      await links.setFeatures(logged.id, [a, b]);
+      final seen = <List<int>>[];
+      final sub = links
+          .watchFeaturesForEntry(logged.id)
+          .listen(
+            (list) => seen.add([for (final f in list) f.placements.length]),
+          );
+      await pumpEventQueue();
+      final moved = await data.writer.insert(
+        data.db.mapFeaturePlacements,
+        MapFeaturePlacementsCompanion(
+          propertyId: Value(propertyId),
+          mapFeatureId: Value(a),
+          effectiveFrom: const Value('2025-06-01'),
+          geometry: Value(toGeoJson(PointGeometry(GeoPoint(30.8, -98.6)))),
+        ),
+        data.stamps.stamp,
+      );
+      await features.deriveGeometry(a);
+      await pumpEventQueue();
+      await features.softDelete(b);
+      await pumpEventQueue();
+      await sub.cancel();
+      expect(seen.first, [1, 1]);
+      expect(seen.last, [2, 0]);
+      final listed = await links.watchFeaturesForEntry(logged.id).first;
+      expect({for (final f in listed) f.id}, {a, b});
+      final withA = listed.firstWhere((f) => f.id == a);
+      expect(withA.placements.map((p) => p.id), [
+        firstPlacementId(a),
+        moved.id,
+      ]);
+      expect(withA.info.geometry, PointGeometry(GeoPoint(30.8, -98.6)));
+      final withB = listed.firstWhere((f) => f.id == b);
+      expect(withB.deletedAt, isNotNull);
+      expect(withB.placements, isEmpty);
     });
   });
 }

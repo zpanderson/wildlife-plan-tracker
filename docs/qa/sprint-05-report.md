@@ -802,3 +802,326 @@ and test plumbing.
 - S05-24: **Done**.
 
 **Open defects:** none.
+
+## Round 3: S05-1
+
+On 2026-12-05 (the last shard ended at 00:11 UTC on 12-06), in its own
+git worktree, with Flutter 3.50.1 at `/opt/flutter` and no Android SDK,
+after `git reset --hard fcbc308`
+("Merge S05-1 into sprint-05"). S05-1 is `8925ad4` (built on `17dabb8`).
+QA touched no file under `app/lib/`. QA's mutation probes ran on a `git
+archive` of `fcbc308`'s `app/` in the scratchpad. A developer was building
+S05-2 and S05-13 on this machine at the same time (load average up to
+14).
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-1 Schema v5: where features and the boundary were | 9 | 9 | 0 | 0 | Done |
+
+No defects. Observations 12 to 20 (low or trivial); none needs the owner.
+One phone check for the release: upgrading v0.4.0's real database (below).
+
+### Results of analyze and test (round 3)
+
+Run from `app/` after `git reset --hard fcbc308`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's one new and three changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's files in place) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time | All passed: **8,510 passed, 12 skipped, 0 failed**. Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 225 of 674 files, 2,618 passed, 3 skipped, 23:31:40 to 23:54:34 (22:54). Shard 2: 225 of 674 files, 2,945 passed, 5 skipped, 23:31:40 to 23:57:44 (26:04, beside shard 1). Shard 3: 224 of 674 files, 2,947 passed, 4 skipped, 23:54:48 to 00:11:14 (16:26, beside shard 2 and then QA's files). 65:24 of shard time. QA's 17 tests are in them (`map_feature_repository_test.dart` and `entry_feature_repository_test.dart` in shard 1, `property_boundary_test.dart` in shard 2, `migration_v4_to_v5_qa_test.dart` in shard 3); without them, 8,493 passed. The 12 skipped are the test host's (11 need `TZ=America/Chicago`, one `SEED_MAP_BACKUP`) |
+| QA's four new and changed files, alone | 77 passed (QA's 17 and the files' 60 earlier tests), 23:57:48 to 23:58:05, after QA put observation numbers into three test names (the files had already run in their shards with the same bodies) |
+
+Logs: `qa-s05-round3-shard-1.log` to `-3.log`, `qa-s05-round3-analyze.log`,
+`qa-s05-round3-setup.log` and `qa-s05-round3-probes.log` (with the probe
+script `qa-s05-round3-probes.sh`), in the session's scratchpad.
+
+QA added 17 tests (all run, none skipped) in one new file and three
+changed ones, each formatted with `dart format`. No new or changed file
+imports a test file (T2).
+
+- `app/test/drift/app_database/migration_v4_to_v5_qa_test.dart` (6 unit
+  tests, new; the 4 to 5 step's QA file, beside
+  `migration_v3_to_v4_qa_test.dart`):
+  - odd version 4 data: shapes this version can't read (JSON `null`,
+    `[]`, a string, `{}`, a GeoJSON `Feature` wrapper with unicode and
+    5,000 more characters) copied unread, as TEXT, byte for byte; a
+    boundary that is the JSON text `null` (a row, since it isn't SQL
+    NULL) and one that is a `Point`; a deleted property with a boundary
+    and a live feature on it; ids with unicode. The ids are checked
+    against UUID v5s worked out in the test from D1's namespace and the
+    netstring name, not through `firstPlacementId`; every old table
+    compared with `quote()`, so a value's type counts;
+  - the repositories on that file hand out every odd row as stored, and
+    running `deriveGeometry` on every feature and `deriveBoundary` on
+    every live property changes nothing;
+  - `deriveBoundary` on the deleted property (as built, observation 14);
+  - an empty or blank boundary or shape can't exist at schema 4: both
+    `json_valid` CHECKs refuse `""`, `" "` and `"\n"`, so the upgrade
+    never meets one;
+  - on an upgraded file, a move, an outline change, a clear, a redraw, a
+    first outline on a property that had none, and a delete each use the
+    rows the upgrade made (one placement, one boundary row), with the
+    history on them;
+  - 2,000 features (100 deleted) on 200 properties with boundaries, in a
+    file: upgraded at the first query in 115 to 402 ms on this machine (402 under a load average of 14),
+    each with one row (bound: 30 s). A scratch run of 20,000 features and
+    2,000 boundaries took 737 ms (linear; not committed).
+- `app/test/core/data/map_feature_repository_test.dart` (6 unit tests,
+  group "QA S05-1 (round 3): placements"): the derive order and the read
+  order are one ("from the beginning" first even when made last, then the
+  date, then `created_at`, then id; the last placement handed out with a
+  shape is `map_features.geometry`); features come out in their own order
+  with only their own placements; reading 4 (observation 16); a move on a
+  feature whose only live placement says nothing; the delete is one
+  transaction (a placement's delete that fails leaves the feature live);
+  `addPlaced` with only a "not there" date, today's date allowed.
+- `app/test/core/data/property_boundary_test.dart` (4 unit tests, group
+  "QA S05-1 (round 3): boundary rows"): draw, clear, draw again (reading
+  2, observation 13); a dated "no boundary" row as the latest takes the
+  outline and keeps its date; a deleted dated first row is restored with
+  its date kept and a live row that says nothing is left alone;
+  `clearBoundary` on a boundary written before its rows (as built,
+  observation 15).
+- `app/test/core/data/entry_feature_repository_test.dart` (1 unit test,
+  group "QA S05-1 (round 3): watchFeaturesForEntry"): an entry's features
+  come with their live placements in date order, a deleted feature with
+  none, and the list is emitted again when a placement changes.
+
+**Mutation probes** (on the scratch copy, each alone, then restored):
+
+| Probe | Caught by |
+| --- | --- |
+| `deriveGeometry`'s order with NULLs last | 3 developer tests and QA's order test |
+| The read order (`livePlacementsOrder`) without `created_at` | QA's order test and QA's `watchFeaturesForEntry` test only |
+| `softDelete` without its transaction | QA's "one transaction" test only |
+| `firstPlacementId`'s table name changed (`map_feature_placement`), so the step and the app agree with each other but not with D1 | The developer's AC4 add test and QA's odd-data migration test; none of the developer's migration tests |
+| The step skips deleted features | The developer's AC2 and AC3 tests and QA's odd-data and large-file tests |
+| The scan (AC5), 9 more ways to write the columns in its probe file | `customUpdate`, a batch's companion, `db.update(…).write`, `MapFeaturesCompanion.custom` and SQL in a trigger: caught. Interpolated table names, a `const` table name, `INSERT INTO map_features SELECT *`: not caught by this scan, but S03-21's write path scan refuses every `customStatement` and batch outside `database.dart`. A `RawValuesInsertable` keyed by `db.mapFeatures.geometry.name` through `RowWriter.update`: caught by neither (observation 19) |
+
+The developer's seven probes (reading 7) were not repeated; QA's cover
+the same ground from other sides.
+
+### S05-1 Schema v5: where features and the boundary were
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `migration_v4_to_v5_test.dart`'s three AC1 tests on a fresh and an upgraded file: the columns and NOT NULLs (`PRAGMA table_info`), the foreign keys (`property_id` to `properties.id`, `map_feature_id` to `map_features.id`), the two CHECKs and only those (counted in the `CREATE TABLE` text: the date pattern is `log_entries`' GLOB, read in `log_entries.dart:76`; `json_valid`), no UNIQUE (in the SQL and in `index_list`), the three indexes on the right columns; what the CHECKs refuse (`2024/06/01`, `2024-6-1`, `not json`) and allow (a date alone, a shape alone, neither, `2024-02-30`); the upgraded schema equals a fresh one. Read: `map_feature_placements.dart` and `property_boundaries.dart` match. **The registry**: read against design 6.2's table: `property_id` and `map_feature_id` set once; `effective_from` and the shape shared, no group (each its own merge field), both in `historyColumns`; `map_features.geometry` and `properties.boundary` derived, their `historyColumns` gone; `rules` hold 6.2's three rules, the ids' rule, the placements' `deleted_at` rule and how each copy is worked out. `table_registry_test.dart`'s "S05-1 AC1" group (5), `registry_v3_test`, `wire_names_test` and `row_writer_test` pass in the full run. | PASS |
+| 2 | `migration_v4_to_v5_test.dart`'s AC2 tests (the generated versions `[1, 2, 3, 4, 5]` and `drift_schema_v5.json`; every feature, deleted ones included, one placement, value by value, with drift's `migrateAndValidate` for 4 to 5; one boundary row for each property with a boundary, the deleted one included, none for the other; no old row changes; two copies give the same rows); `migration_test.dart`'s every-pair upgrades to 5 pass. QA's odd data, independent ids, the empty case and the large file (above). Read: `_from4To5` uses only `Schema5`'s objects and SQL, derives every id, copies the five stamps and `deleted_at` as stored and the shape unread, rebuilds nothing, and runs inside `_upgrade`'s one transaction before the foreign key check. | PASS |
+| 3 | `migration_v4_to_v5_test.dart`'s AC3 test: a version 4 file, zipped with a schema 4 manifest, restored through `BackupService.restore` on a fresh phone: version 5, the same schema as a fresh file, every old row as it was, 4 placements and 2 boundary rows, and the repositories hand out the same live features with the same shapes (an unreadable one listed undrawn), each from the beginning, and the same boundary. Read: `backup_service.dart` is unchanged; a schema 4 backup opens through the same `stepByStep`. | PASS |
+| 4 | `map_feature_repository_test.dart`'s AC4 groups (the add writes the feature and its first placement with the derived id; `addPlaced` with a first date and a "not there" date writes both, the second a UUID v4; one transaction, with a sink that fails on the placement; refusals write nothing; after each write the column is the latest live placement with a shape; two with one date: the later; written through `setDerived`, unstamped, no change, idempotent; no live shape keeps the last; an unreadable shape copied) and `property_boundary_test.dart`'s (the same for `deriveBoundary`, null included; a row that says nothing doesn't clear it). QA's order, transaction and "not there" tests. Read: `deriveGeometry` and `deriveBoundary` are the only writers (AC5), called last inside the transaction of every write that changes rows (`addPlaced`, `update`/`setGeometry`, `setBoundary`, `clearBoundary`); `softDelete` doesn't derive, which is right: a deleted feature keeps its last shape (NOT NULL) and its placements all go with it. Placement and boundary rows are written through `RowWriter` only (S03-21's scan, registry-driven, covers the new tables). | PASS |
+| 5 | `derived_shapes_scan_test.dart` (2): on the analyzer's resolved code of `lib/`, the writes found are exactly `deriveGeometry` (through `setDerived`), `deriveBoundary` (through `setDerived`) and `addPlaced` (through `insert`), as a multiset, so a second insert in `addPlaced`, any other `RowWriter` method there, or `setDerived` from another function fails it; its probe file of 11 writes and 9 non-writes. QA's 9 more probes (above): the scan's limits are observation 19. | PASS |
+| 6 | `feature_service_test.dart` (2): `FeatureService.softDelete` gives every live placement and every photo the feature's `deleted_at` (and stamp); another feature's placements untouched; a second delete changes nothing. `map_feature_repository_test.dart`'s AC6 group: a placement deleted earlier keeps its own `deleted_at`; the feature is then handed out with no placements. QA's "one transaction" test. | PASS |
+| 7 | `property_boundary_test.dart`'s AC7 group: the first outline is the row with `firstBoundaryId`, from the beginning; after a clear, drawing restores that row with the new outline (one row); two phones make the same id; a boundary written before its rows gets the first row holding it first, so `changes` keeps it. QA's: a deleted dated first row restored with its date kept, a live row that says nothing left alone; QA's upgraded-file test (clear, redraw, one row). | PASS |
+| 8 | `placement_test.dart` (11): `Placement.read` never throws (a date that isn't one kept as `unreadableDate`; an unreadable shape kept with its reason; "says nothing"); `readWorkDate`; `MapFeatureInfo`'s default placement. `map_feature_repository_test.dart`'s AC8 group (every reader: `getFeature`, `watchFeature`, `watchForProperty` with and without deleted; date order; deleted and empty rows left out; never rewritten by deriving or a rename; a feature written before its rows listed with none; streams emit again on a placement change) and `property_boundary_test.dart`'s (`getBoundaryRows`, `watchBoundaryRows`). QA's `watchFeaturesForEntry` test, and the odd-data file read through the repositories. | PASS |
+| 9 | `map_feature_repository_test.dart`'s and `property_boundary_test.dart`'s AC9 groups, and QA's (a dated "no boundary" row as the latest; a placement that says nothing; draw, clear, draw again; the upgraded file). Every map, entry and photo test passes in the full run. **The changed existing tests**, each read in `git show 8925ad4` and each with a note dated 2026-12-05: the `changes` rows now on `map_feature_placements` and `property_boundaries` (`map_history_round7_qa_test` ×2, `map_feature_repository_test` S03-7 AC17, `property_boundary_test` S03-7 AC17, `entry_service_test` S03-10 AC5, `draw_shapes_test` S03-11 AC6, `draw_shapes_round12a_qa_test`, `feature_sheet_round11a_qa_test`): AC9's exception. The version pins (4 to 5, a "newer" backup 5 to 6, 19 tables, 16 registry tables, the statements drift ignores 9 to 10), registry roles and wire names: mechanical, as S04-2 did. The three stamp pins (`property_boundary_test` S03-7 AC6, and the two QA tests' feature `updatedAt` after "Move" and "Edit shape"): beyond AC9's literal exception, but a direct consequence of D7 and D36; each now checks that the placement or boundary row is stamped instead (observation 12). No test lost an assertion about what a user sees. | PASS |
+
+**Readings 1 and 2 (the judgment asked for).**
+
+- **Reading 1, stamps: no user-visible effect.** Every reader of
+  `updated_at` in `lib/` was listed (`grep` for `updatedAt` and
+  `updated_at`): the entry detail's "Last changed" (`entry_detail.dart`,
+  `entry_providers.dart`) and `EntryService.update`'s "changed" flag read
+  `log_entries` only; `map_symbol_choice_repository.dart` sorts its own
+  rows; `plan_repository.dart` and `database.dart` copy or check stamps in
+  steps. Nothing reads `map_features.updated_at` or
+  `properties.updated_at`: features are listed by `created_at` then id,
+  properties by name, and no screen shows a feature's or a property's
+  "Last changed". **Sync:** SYN-4 merges field by field and D7 says a
+  derived column is not merged but worked out again after a merge (design
+  6.6's last row says so for these two); the move now travels on the row
+  that holds it, stamped, and its `changes` row is on that row. **Backup:**
+  the whole file. So the parent's stamp not moving loses nothing.
+  Observation 12; no owner needed.
+- **Reading 2, boundary history: nothing a user saw is missing.** The only
+  reader of `changes` in `lib/` is `ChangeRecorder` itself (`_lastSeq`,
+  and `changesFor`, which only tests call). No screen, report or backup
+  reads it (a backup copies the file whole). Drawing the first outline is
+  recorded by the row's `created_at`/`created_by` and outline; a clear by
+  its `deleted_at` and the outline it keeps; a redraw after a clear writes
+  one `changes` row holding the cleared outline (QA's test). One fact is
+  no longer kept: when a cleared boundary is drawn again, restoring sets
+  `deleted_at` back to null, so the clear's time and author are gone
+  (before, a `changes` row held them). Features' deletes have never been
+  kept in `changes` either. Observation 13; no owner needed now.
+
+**Readings 3 to 7.**
+
+- **3 (AC5's one other write).** Confirmed: `addPlaced`'s insert gives the
+  NOT NULL column the first placement's shape, in the transaction that
+  then runs `deriveGeometry`; the scan allows exactly that one insert.
+- **4 (no live placement).** Confirmed, and pinned by QA's test: a live
+  feature whose placements are all gone is handed out with
+  `placements == []`, and `MapFeatureInfo`'s default applies only when no
+  list is given. Observation 16 says what it means for S05-2 and S05-3.
+- **5 (the order).** S05-2 AC1's text ("two with the same date are
+  ordered by the one created later (then the higher id)") is the derive
+  functions' order. Rows with a date that isn't one: observation 17.
+- **6 (S05-9's writes and `addPlaced`'s checks).** The tables, registry,
+  ids and both derive functions are public and in place. The placeholder
+  checks: observation 18.
+- **7 (the developer's probes).** Read, not repeated; QA's five code
+  probes and nine scan probes (above) agree.
+
+### T1 to T3 for the new and changed test files
+
+- **T1.** New: `migration_v4_to_v5_test.dart` (the step),
+  `derived_shapes_scan_test.dart` (the scan), `placement_test.dart`
+  (`placement.dart`), `feature_service_test.dart` (`FeatureService`), and
+  QA's `migration_v4_to_v5_qa_test.dart`: each named for its unit, none
+  for a round. QA's other tests are `group('QA S05-1 (round 3): …')` in
+  their unit's test file. `FeatureService.softDelete` is now tested in two
+  files (observation 20). The developer's changed tests stay where they
+  were (merge on touch: S05-1 rewrote none of their units' files).
+- **T2.** No new or changed file imports a test file:
+  `migration_v4_to_v5_test.dart` imports `backup_support.dart` and
+  `feature_service_test.dart` `photo_test_helpers.dart`, both helpers
+  already used that way; S05-23's scan passes in the full run.
+- **T3.** S05-1 added and removed no "(as built)" test. QA's two (in
+  `migration_v4_to_v5_qa_test.dart` and `property_boundary_test.dart`)
+  name observations 14 and 15.
+
+**The "(as built)" tests that remain** (39 in 22 files): round 2's 37 and
+QA's two above, each for the reason its observation gives.
+
+### Defects (round 3)
+
+None.
+
+### Observations (round 3; not defects)
+
+12. **A shape change stamps the placement or boundary row, not the
+    feature or the property** (S05-1, reading 1; trivial). As D7 and D36
+    require. Nothing in `lib/` reads either parent's `updated_at`, and
+    sync works on the row that changed (above). AC9's exception named only
+    `changes` rows; the three changed stamp pins follow from the same
+    decisions. If the analyst wants the record exact, AC9's text could
+    name them too. No owner needed.
+13. **Drawing the first boundary and clearing it write no `changes` row**
+    (S05-1, reading 2; low). Nothing reads `changes` but tests, and nothing
+    a user saw is lost (above). Only the time and author of a clear that
+    is later drawn over are no longer kept anywhere. That is how features'
+    deletes have always been, and design 6.2's table keeps history for the
+    date and the shape only. If a later history view or the year-end
+    report should list clears and deletes, adding `deleted_at` to the two
+    tables' `historyColumns` records them; that belongs in the sync design
+    pass, not to the owner now.
+14. **`deriveBoundary` on a deleted property writes `boundary` NULL**
+    (S05-1 AC2, AC4; low; for S05-9 and the sync design pass). The upgrade
+    gives a deleted property's boundary row its `deleted_at` (AC2), so the
+    property has no live row, and `deriveBoundary` writes null where the
+    file had the outline; `deriveGeometry` on a deleted feature keeps the
+    shape, since its column is NOT NULL. Nothing calls `deriveBoundary` on
+    a deleted property today (`setBoundary` and `clearBoundary` refuse
+    one, and the app can't delete a property), and the outline stays on
+    the row. If a merge or S05-9's writes may re-derive a deleted
+    property, the rule should say what its copy holds (skip a deleted
+    parent, or read the rows deleted with it). Pinned by QA's "(as built,
+    observation 14)" test.
+15. **`clearBoundary` on a boundary written before its rows keeps the
+    outline nowhere** (S05-1 AC9; low). `setBoundary` and `setGeometry`
+    first make the first row hold such a parent's stored shape, so
+    `changes` keeps it; `clearBoundary` finds no row, derives null, and
+    the outline is gone (before S05-1, a `changes` row held it). Only raw
+    SQL makes that state today: every boundary a v0.4.0 file or backup had
+    gets its row in the upgrade. Making the row first, as `setBoundary`
+    does, would close it. Pinned by QA's "(as built, observation 15)"
+    test.
+16. **A live feature with no live placement has an empty list** (S05-1,
+    reading 4; for the analyst before S05-2 and S05-3). After the
+    upgrade every live feature has exactly one live placement, so real
+    data reaches this only through raw rows (many widget tests' helpers),
+    a merge, or a removed last placement (S05-13 refuses that). If S05-2
+    reads `[]` as "not there", such a feature drops off today's map while
+    `map_features.geometry` still holds its shape; reading it as one
+    placement from the beginning holding `geometry` (the
+    `MapFeatureInfo` default) keeps D16's "a row can't blank the map" and
+    keeps those tests' maps. S05-2 must handle `[]` itself: the default
+    applies only when no list is given. A deleted feature (an entry's
+    "Feeder 4 (deleted)") also comes with `[]`, which matters for S05-7
+    (entries use the place on their date).
+17. **A date that isn't a date sorts by its text** (S05-1, reading 5;
+    note for S05-2). The derive functions order in SQL, so `2025-02-30`
+    sits between Feb 28 and Mar 1 and `9999-99-99` (which passes the
+    CHECK) sorts last and becomes the derived copy if it has a shape.
+    S05-2 must order such rows the same way, or the derived copy and
+    today's map can disagree.
+18. **`addPlaced`'s placeholder date checks** (S05-1, reading 6; note for
+    S05-13 and S05-21). They take any `DateTime` with no time of day: a
+    local `DateTime(2026, 6, 1)` is today's date by its fields but an
+    instant after today's UTC day, so it is refused as in the future when
+    the zone is behind UTC (D2 wants UTC date-only values); a year before
+    0 passes the checks and the CHECK then refuses it with a
+    `SqliteException`, not an `ArgumentError`. The words ("A date can't be
+    in the future", "Taken down on must be after On the property since",
+    "must be a date with no time") are placeholders; nothing calls
+    `addPlaced` with dates yet.
+19. **What the derived-shapes scan lets through** (S05-1 AC5; trivial).
+    It reads literal map keys only, so a `RawValuesInsertable` keyed by
+    `db.mapFeatures.geometry.name`, passed to `RowWriter.update`, gets past
+    it, and `RowWriter.update` writes a derived column without complaint
+    (unstamped, D7). Raw SQL it misses is refused by S03-21's write path
+    scan. As with observation 73's scans, honest mistakes are the target.
+20. **`FeatureService.softDelete` is tested in two files** (T1; trivial).
+    `feature_photos_deleted_with_test.dart` (S03-17 AC5) and the new
+    `feature_service_test.dart` (S05-1 AC6). The new file has the right
+    name; the older one can merge into it when a story next rewrites
+    `FeatureService`.
+
+### The owner's phone steps (round 3)
+
+One, for the v0.5.0 release: **upgrading v0.4.0's real database.**
+
+1. On the phone with v0.4.0 and its real data, before updating: open each
+   property's map and note (or screenshot) the boundary and where a few
+   features are, including a line and an area; open two feature sheets
+   (name, type, activity, photos, linked entries). In Settings, "Backup
+   and restore", tap "Export a backup" and keep the zip.
+2. Install v0.5.0 over v0.4.0 (an update, not an uninstall).
+3. Open the app: it starts with no error (the upgrade runs at this
+   start), and Home shows the same property.
+4. Open each property's map: the same boundary and the same features in
+   the same places; the overview's points where they were.
+5. Open the same two feature sheets: the same fields, photos and entries.
+   Open a Log work entry linked to a feature: it still names it.
+6. Move one feature a little and save; close and reopen the app: it is at
+   the new place. Move it back.
+7. In "Backup and restore", tap "Restore from a backup" and pick the zip
+   from step 1: "Backup restored", and the map reads as in step 4.
+
+If any step fails, keep the backup and report what the screen showed.
+
+### Review of the code against CLAUDE.md and the decisions (round 3)
+
+| Rule | Finding |
+| --- | --- |
+| D1, D9 | The first placement's and first boundary row's ids are `derivedId` of the table name and the parent id, in the step and in the app alike (checked independently); every later row is a UUID v4. The step uses only `Schema5`'s objects and SQL and derives every id. |
+| D3 | A deleted feature's live placements get its stamp and `deleted_at` in one transaction; a restore of the first boundary row clears its `deleted_at`. |
+| D5 | Placement and boundary rows go through `RowWriter` (S03-21's registry-driven scan covers both tables). |
+| D6 | The two columns keep their names; the new tables' names and columns are in the wire names test. |
+| D7, D36 | One function per derived column, through `setDerived`, called last in each write's transaction; the scan pins it (AC5). Observation 14 for a deleted parent. |
+| D8 | Two CHECKs per table, none joining the date and the shape; no UNIQUE. |
+| D16 | Shapes and dates are read tolerantly and never rewritten; unreadable rows are listed. |
+| O15 | One make-migrations step in the one upgrade transaction with the foreign key check; no copy first and no stop-at-every-statement tests, as O15 allows before v1.0. |
+| D10, `core/domain/` purity | `placement.dart` is pure Dart; `map_feature.dart` imports only `core/domain/` (`ids.dart`, which uses the approved `uuid` package as before). `layers_test.dart` passes. |
+| NFR-15 | `addPlaced`'s refusals are data validations (dates); no rule blocks. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package added. |
+| American spelling (O34) | New names, comments and tests are in American English; the spelling guards pass. |
+| Dead code | None found. `add` stays as a one-line wrapper on purpose (five test fakes override it). |
+| Generated code | `build_runner` leaves the tree clean; the v5 dump and generated helpers are committed. |
+| Performance | 2,000 features upgrade in under 0.5 s and 20,000 in under 0.8 s on this machine; the step reads each table once and inserts row by row in the one transaction. |
+| Obvious bugs | None found. |
+| Skipped tests | The test host's 12 (11 need `TZ=America/Chicago`, one `SEED_MAP_BACKUP`); none hides a defect. |
+
+### Sprint 5 (v0.5.0) status after round 3
+
+- S05-18: **Done** (round 1).
+- S05-19: **Done** (round 2).
+- S05-22: **Done** (round 2), with observation 11's checks left to
+  observe on GitHub.
+- S05-23: **Done** (round 2).
+- S05-24: **Done** (round 2).
+- S05-1: **Done**, with one phone check for the release (above).
+
+**Open defects:** none.
