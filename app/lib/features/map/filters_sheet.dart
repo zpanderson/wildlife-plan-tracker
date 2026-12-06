@@ -90,6 +90,7 @@ Future<void> showMapFiltersSheet(
   required MapFilter filter,
   required SymbolChoices choices,
   ValueChanged<String>? onMessage,
+  Future<bool>? Function(MapFilter filter)? askBefore,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -100,6 +101,7 @@ Future<void> showMapFiltersSheet(
     initial: filter,
     choices: choices,
     onMessage: onMessage,
+    askBefore: askBefore,
   ),
 );
 
@@ -112,6 +114,7 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
     required this.initial,
     required this.choices,
     this.onMessage,
+    this.askBefore,
   });
 
   final String propertyId;
@@ -123,6 +126,13 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
   /// Where a failure shows once the sheet has closed: the Map tab's
   /// messenger (S04-35 AC15), else the nearest messenger.
   final ValueChanged<String>? onMessage;
+
+  /// The Map tab's question before a filter changes the view shown (D43,
+  /// S05-20 AC9): given the filter a chip would save, null when it asks
+  /// nothing (the view stays, AC10, or no tool holds unsaved work), else
+  /// true for "Discard" and false for "Keep editing", which leaves the
+  /// chips and the saved filter as they were.
+  final Future<bool>? Function(MapFilter filter)? askBefore;
 
   @override
   ConsumerState<MapFiltersSheet> createState() => _MapFiltersSheetState();
@@ -166,7 +176,24 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet>
   /// has come since (its own save decides then), the chips go back to the
   /// filter last known to be stored, never to one that was never stored,
   /// whichever of two refused saves ends first (S04-35 AC15).
+  ///
+  /// A filter that changes the view shown asks the Map tab first
+  /// ([MapFiltersSheet.askBefore]; S05-20 AC9): it is shown and saved only
+  /// after "Discard".
   void _set(MapFilter filter) {
+    if (filter == _filter) return;
+    final asking = widget.askBefore?.call(filter);
+    if (asking == null) return _apply(filter);
+    final asked = ask();
+    unawaited(() async {
+      final discard = await asking;
+      if (!asked.still || !discard) return;
+      _apply(filter);
+    }());
+  }
+
+  /// Shows [filter] and saves it ([_set]).
+  void _apply(MapFilter filter) {
     if (filter == _filter) return;
     final tap = ++_taps;
     _lastRefused = false;

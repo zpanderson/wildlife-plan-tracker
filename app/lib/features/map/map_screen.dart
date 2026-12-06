@@ -17,9 +17,11 @@ import '../../core/data/database.dart';
 import '../../core/data/location_service_provider.dart';
 import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
+import '../../core/domain/form_changes.dart' show DiscardTexts;
 import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/change_box.dart';
 import '../../core/domain/map/drawing.dart';
+import '../../core/domain/map/feature_details.dart' show ToolDiscardTexts;
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
@@ -288,8 +290,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   ToolRun? _editRun;
 
   /// "Discard changes to this shape?" while it shows, shared by Cancel,
-  /// Back and a tapped reminder that come while it shows, so the user sees
-  /// one dialog (S04-33 AC3, AC4; as S04-19's guard, D04-12).
+  /// Back, and a change of property or of view that come while it shows,
+  /// so the user sees one dialog (S04-33 AC3; S05-20, which replaced S04-33
+  /// AC4's reminder; as S04-19's guard, D04-12).
   Future<bool>? _askingShape;
 
   /// Save's question about a feature's changed shape ("It changed" or "Fix
@@ -297,15 +300,32 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// box.
   var _askingSave = false;
 
-  /// The registry of forms with a change (S04-19 AC4), which the shape
-  /// edit joins while its points differ from those when it began (S04-33
-  /// AC4). Read once: `ref` can't be read in [dispose].
-  late final FormGuards _guards;
+  /// "Discard this drawing?" while it shows (Cancel, Back or a tool
+  /// change), shared by a change of property or of view that comes while
+  /// it shows, so the user sees one dialog (S05-20; as [_askingShape]).
+  Future<bool>? _askingDrawing;
 
-  /// The edit as the registry knows it.
-  late final FormGuard _shapeGuard = FormGuard(
-    ask: _askShapeToBeReplaced,
-    discard: _discardShapeToBeReplaced,
+  /// S05-20's question while it shows ("Discard your drawing on Home
+  /// Ranch?"), shared by a second change that comes while it shows.
+  Future<bool>? _askingTool;
+
+  /// The write of the boundary just drawn, or of the moved point, runs: the
+  /// tool holds nothing unsaved then (S05-20 AC5), as a shape edit whose
+  /// Save writes ([_savingShape]).
+  var _savingBoundary = false;
+  var _savingMove = false;
+
+  /// The registry of the map's tools (D43, S05-20), asked before another
+  /// property becomes current. This map registers while it is mounted, and
+  /// the registry reads its tools' state each time it asks. Read once:
+  /// `ref` can't be read in [dispose].
+  late final ToolGuards _tools;
+
+  /// This map's tools as the registry knows them.
+  late final ToolGuard _toolGuard = ToolGuard(
+    propertyId: () => widget.property.id,
+    holds: () => mounted && _unsavedToolTitle != null,
+    ask: _askToDiscardTool,
   );
 
   /// The boundary was deleted: the camera fits the features once the map
@@ -327,7 +347,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   @override
   void initState() {
     super.initState();
-    _guards = ref.read(formGuardsProvider);
+    _tools = ref.read(toolGuardsProvider)..register(this, _toolGuard);
     _focus = widget.focusFeatureId;
     _focusDate = widget.focusDate;
     unawaited(checkNetwork());
@@ -360,7 +380,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     if (widget.property.id != oldWidget.property.id) {
       // Another property is current, by any route: every tool belonged to
       // the last one, so each ends and nothing is saved to it (D25, A6,
-      // S04-5 AC4). A visit to a date was the last one's too (S05-12 AC4).
+      // S04-5 AC4). One with unsaved work was asked first, in D25's one
+      // function (D43, S05-20 AC1), and its "Discard" ended it already. A
+      // visit to a date was the last one's too (S05-12 AC4).
       _visit = null;
       _endDrawing();
       _endEdit();
@@ -388,10 +410,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// included, so an answer for one view's place is never used on
   /// another's (D44, S05-3 AC6).
   @override
-  MapShown get shownView =>
-      _visit ??
-      ref.read(mapShownProvider(widget.property.id)).value ??
-      MapShown.today;
+  MapShown get shownView => _visit ?? _savedView;
 
   /// Whether the map's tools are off: on a year before today's (S05-3 AC7)
   /// until S05-10, S05-11 and S05-14 turn them on, and on a date (S05-12
@@ -404,7 +423,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// it, as when another property becomes current. Its tokens are stale
   /// already; this puts the bars and `_savingShape` back too. During a
   /// visit the view shown is the visit's, which a saved change doesn't
-  /// change (S05-12 AC3).
+  /// change (S05-12 AC3). The changes this map makes ask first
+  /// ([_askBeforeView]), so a tool with unsaved work has ended by then;
+  /// what is left ends with no question (S05-20 AC9).
   void _viewChanged(MapShown? before, MapShown? after) {
     if (before == null || after == null || before == after || !mounted) {
       return;
@@ -423,10 +444,138 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     _placingAtCenter = false;
   }
 
+  // -------------------------------------------------------------------------
+  // A tool's unsaved work (D43, S05-20)
+
+  /// The title of S05-20's question for the tool that holds unsaved work
+  /// now, or null when none does (AC1, AC5): a drawing with at least one
+  /// point, a "Move" whose point has moved, a changed shape edit. A tool
+  /// whose write runs holds none: what it writes is saved.
+  String? get _unsavedToolTitle {
+    final property = widget.property.name;
+    if (_drawing case final drawing?
+        when drawing.points.isNotEmpty && !_savingBoundary) {
+      return ToolDiscardTexts.drawing(property);
+    }
+    if (_moving case final moving? when _movedTo != null && !_savingMove) {
+      return ToolDiscardTexts.move(moving.name, property);
+    }
+    if (_edit != null && _shapeChanged) {
+      return _editId == boundaryId
+          ? ToolDiscardTexts.boundary(property)
+          : ToolDiscardTexts.shape(_editFeature?.name ?? '', property);
+    }
+    return null;
+  }
+
+  /// Asks whether the running tool's unsaved work may be dropped, before
+  /// another property becomes current (the registry's question, S05-20
+  /// AC1) or the view shown changes (AC9). "Discard" ends every tool,
+  /// writing nothing, and is true; "Keep editing" leaves the tool as it
+  /// was and is false. With nothing unsaved, true at once.
+  ///
+  /// A question about dropping the same work that already shows (Cancel's
+  /// or Back's "Discard this drawing?" or "Discard changes to this
+  /// shape?", or this one) answers for it too, so the user sees one
+  /// dialog. A box over the tool (S05-4's "Move Feeder 4 here?" or Save's)
+  /// stays under this question: "Keep editing" goes back to it.
+  Future<bool> _askToDiscardTool() async {
+    final title = _unsavedToolTitle;
+    if (!mounted || title == null) return true;
+    final asked = ask();
+    final discard =
+        await (_askingShape ?? _askingDrawing ?? _askDiscardTool(title));
+    // The map has gone, or shows another property or view, meanwhile: its
+    // tools have ended with it.
+    if (!asked.still) return discard;
+    if (discard) setState(_endTools);
+    return discard;
+  }
+
+  /// S05-20's question (AC1, AC8): [title], the forms' sentence, "Keep
+  /// editing" and "Discard". True for "Discard"; "Keep editing", system
+  /// back and a tap outside are false.
+  Future<bool> _askDiscardTool(String title) => _askingTool ??= () async {
+    try {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const ValueKey('tool-discard-dialog'),
+          scrollable: true,
+          title: Text(title),
+          content: const Text(DiscardTexts.text),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(DiscardTexts.keepEditing),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(DiscardTexts.discard),
+            ),
+          ],
+        ),
+      );
+      return discard ?? false;
+    } finally {
+      _askingTool = null;
+    }
+  }();
+
+  /// The view this map shows once the saved filter is [saved]: a visit's
+  /// date stays (S05-12 AC3), else the view the filter chooses.
+  MapShown _shownWith(MapFilter saved) => _visit ?? mapShownBy(saved);
+
+  /// The one function every change of the view shown goes through before
+  /// it saves the filter or sets the visit (D43, S05-20 AC9): when [next]
+  /// isn't the view shown and a tool holds unsaved work, S05-20's question
+  /// ([_askToDiscardTool]): true for "Discard" (every tool has ended), false
+  /// for "Keep editing" (the caller changes nothing). Null when nothing is
+  /// asked, so the caller goes on at once: a filter that keeps the view
+  /// (AC10), or no tool with unsaved work (a tool with nothing unsaved and
+  /// the crosshair then end with the view, as S05-3 and S05-12 built
+  /// them).
+  Future<bool>? _askBeforeView(MapShown next) {
+    if (next == shownView || _unsavedToolTitle == null) return null;
+    return _askToDiscardTool();
+  }
+
+  /// Saves [filter] for this property (the filter bar's "Clear", the year
+  /// card's "Show today"), once [_askBeforeView] has allowed the view it
+  /// shows (S05-20 AC9). "Keep editing" saves nothing.
+  Future<void> _saveFilterAsking(MapFilter filter) async {
+    final asking = _askBeforeView(_shownWith(filter));
+    if (asking != null) {
+      final asked = ask();
+      final discard = await asking;
+      if (!asked.still || !discard) return;
+    }
+    _saveFilter(widget.property.id, filter);
+  }
+
+  /// [_setVisit] once [_askBeforeView] has allowed it (S05-20 AC9): the
+  /// visit card's button. "Keep editing" changes nothing.
+  Future<void> _setVisitAsking(MapOnDate? visit) async {
+    final asking = _askBeforeView(visit ?? _savedView);
+    if (asking != null) {
+      final asked = ask();
+      final discard = await asking;
+      if (!asked.still || !discard) return;
+    }
+    _setVisit(visit);
+  }
+
+  /// The view the saved filter chooses, as [shownView] reads it with no
+  /// visit.
+  MapShown get _savedView =>
+      ref.read(mapShownProvider(widget.property.id)).value ?? MapShown.today;
+
   /// Begins a visit to [visit]'s date, or ends the visit for null (S05-12).
   /// When that changes the view shown, every running tool ends with
   /// nothing saved, as a change of the saved view does (S05-3), and the
   /// tokens taken for the last view are stale (D44). Nothing is saved.
+  /// Its callers ask first ([_askBeforeView]), so a tool with unsaved
+  /// work has ended by then.
   void _setVisit(MapOnDate? visit) {
     if (visit == _visit || !mounted) return;
     final before = shownView;
@@ -494,18 +643,32 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         saved: saved,
         today: today,
       );
-      // A sheet already open (another feature's) closes first.
-      Navigator.of(context).popUntil((route) => route.settings is Page);
-      _setVisit(opening.visit);
-      if (opening.place?.shape case final shape?) {
-        _fittedPropertyId = widget.property.id;
-        _controller.move(switch (shape) {
-          PointGeometry(:final point) => CenterOn(point, pointZoom),
-          _ => FitToBounds(boundsOf(shape)),
-        });
-      }
-      _openFeature(feature.id, notThereOn: opening.notThereOn);
+      unawaited(_openLink(feature.id, opening));
     });
+  }
+
+  /// Opens what a Map route that names a feature opens ([_focusOnce]). When
+  /// it begins or ends a visit, and so changes the view shown, a tool with
+  /// unsaved work asks first (D43, S05-20 AC9): "Keep editing" drops the
+  /// route, so no visit begins, the camera stays and no sheet opens.
+  Future<void> _openLink(String featureId, FeatureLinkOpening opening) async {
+    final asking = _askBeforeView(opening.visit ?? _savedView);
+    if (asking != null) {
+      final asked = ask();
+      final discard = await asking;
+      if (!asked.still || !discard || !mounted) return;
+    }
+    // A sheet already open (another feature's) closes first.
+    Navigator.of(context).popUntil((route) => route.settings is Page);
+    _setVisit(opening.visit);
+    if (opening.place?.shape case final shape?) {
+      _fittedPropertyId = widget.property.id;
+      _controller.move(switch (shape) {
+        PointGeometry(:final point) => CenterOn(point, pointZoom),
+        _ => FitToBounds(boundsOf(shape)),
+      });
+    }
+    await _openFeature(featureId, notThereOn: opening.notThereOn);
   }
 
   /// A feature tapped on the map: its sheet (S03-10 AC1). Opened from a
@@ -585,6 +748,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   void _endDrawing() {
     _drawing = null;
     _drawingAccuracy = null;
+    _savingBoundary = false;
     _drawingRun?.end();
     _drawingRun = null;
   }
@@ -648,26 +812,31 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   }
 
   /// "Discard this drawing?" with "Keep drawing" and "Discard" (S03-11 AC4);
-  /// true for "Discard".
-  Future<bool> _confirmDiscard() async {
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(DrawingTexts.discardTitle),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(DrawingTexts.keepDrawing),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(DrawingTexts.discard),
-          ),
-        ],
-      ),
-    );
-    return discard ?? false;
-  }
+  /// true for "Discard". S05-20's question that comes while it shows
+  /// shares it ([_askingDrawing]).
+  Future<bool> _confirmDiscard() => _askingDrawing ??= () async {
+    try {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text(DrawingTexts.discardTitle),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(DrawingTexts.keepDrawing),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(DrawingTexts.discard),
+            ),
+          ],
+        ),
+      );
+      return discard ?? false;
+    } finally {
+      _askingDrawing = null;
+    }
+  }();
 
   /// "Cancel", or system back: with points, asks first (S03-11 AC4).
   Future<void> _cancelDrawing() async {
@@ -729,9 +898,15 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
     if (!asked.still || save != true) return;
     final repository = ref.read(propertyRepositoryProvider);
-    final written = await _written(
-      repository.setBoundary(asked.propertyId!, area),
-    );
+    // While it writes, the drawing holds nothing unsaved (S05-20 AC5).
+    _savingBoundary = true;
+    final bool written;
+    try {
+      written = await _written(repository.setBoundary(asked.propertyId!, area));
+    } finally {
+      // The same drawing only: a drawing begun since has its own write.
+      if (_drawingRun == asked.run) _savingBoundary = false;
+    }
     if (!asked.still) {
       // Another property became current meanwhile: its map isn't fitted to
       // this boundary, and nothing is offered to it (D04-13). A failed
@@ -878,8 +1053,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   bool get _shapeChanged => (_edit?.changed ?? false) && !_savingShape;
 
   /// "Discard changes to this shape?" with "Keep editing" and "Discard";
-  /// true for "Discard" (S04-33 AC3). Cancel, Back and a tapped reminder
-  /// that come while it shows share it.
+  /// true for "Discard" (S04-33 AC3). Cancel, Back, and S05-20's question
+  /// that comes while it shows, share it.
   Future<bool> _askDiscardShape() => _askingShape ??= () async {
     try {
       return await askDiscardChanges(
@@ -903,32 +1078,6 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // "Discard", another property or Save.
     if (!asked.still) return;
     setState(_endEdit);
-  }
-
-  /// Registers the edit with the form registry while it is changed, and
-  /// removes it once it isn't, or has ended (S04-33 AC4). Run on each
-  /// build, as `DiscardGuard` checks its form.
-  void _checkShapeGuard() {
-    if (_shapeChanged) {
-      _guards.register(this, _shapeGuard);
-    } else {
-      _guards.unregister(this);
-    }
-  }
-
-  /// The registry's question (S04-33 AC4, as S04-19 AC5): may a tapped
-  /// reminder's Home route replace the screen? Asks only while the shape is
-  /// changed.
-  Future<bool> _askShapeToBeReplaced() async {
-    if (!mounted || !_shapeChanged) return true;
-    return _askDiscardShape();
-  }
-
-  /// Every form said "Discard": the edit ends and the shape is back as it
-  /// was saved, before the route opens. Nothing is written.
-  Future<void> _discardShapeToBeReplaced() async {
-    _guards.unregister(this);
-    if (mounted && _edit != null) setState(_endEdit);
   }
 
   /// "Save": the full check, then one write, so the shape's history gets
@@ -1140,6 +1289,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // A refusal (an `ArgumentError`, a `StateError` or a `WriteRefused`,
     // S04-34 AC2, S05-4 AC6) says so as a failed write does, and moving
     // goes on with the drag kept.
+    // While it writes, the move holds nothing unsaved (S05-20 AC5).
+    _savingMove = true;
     final write = _writePlace(feature.id, question, answer, PointGeometry(to));
     final written = await _written(write);
     if (!asked.still) {
@@ -1149,6 +1300,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       if (!written) _showMessage(MoveTexts.saveFailed);
       return;
     }
+    _savingMove = false;
     if (!written) {
       _showMessage(MoveTexts.saveFailed);
       return;
@@ -1211,6 +1363,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   void _endMove() {
     _moving = null;
     _movedTo = null;
+    _savingMove = false;
     _moveRun?.end();
     _moveRun = null;
   }
@@ -1237,7 +1390,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
 
   @override
   void dispose() {
-    _guards.unregister(this);
+    _tools.unregister(this);
     _controller.dispose();
     _snackBarHeight.dispose();
     super.dispose();
@@ -1488,9 +1641,21 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// The snack bar's "Show" (S03-13 AC5): a filter that can't be saved
   /// says so, and the map stays as it was (S04-34 AC6).
   Future<void> _showHidden(String propertyId, MapFeatureInfo feature) async {
+    // A filter that changes the view shown asks first while a tool holds
+    // unsaved work (S05-20 AC9).
+    //
     // No check: only a failure is said, in the Map tab, whatever shows by
     // then; the filter is the property's own (S04-34 AC6).
-    final shown = await showHiddenFeature(ref, propertyId, feature);
+    final shown = await showHiddenFeature(
+      ref,
+      propertyId,
+      feature,
+      // Only for the property this map shows: another's filter changes no
+      // view here.
+      askBefore: (filter) => mounted && propertyId == widget.property.id
+          ? _askBeforeView(_shownWith(filter))
+          : null,
+    );
     if (!shown) _showMessage(photoChangeFailedMessage);
   }
 
@@ -1518,6 +1683,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       // A save refused once the sheet has closed says so here, as the
       // feature and boundary sheets' failures do (S04-35 AC15).
       onMessage: _showMessage,
+      // A year that changes the view shown asks first while a tool holds
+      // unsaved work; the chips that keep it ask nothing (S05-20 AC9,
+      // AC10).
+      askBefore: (filter) => _askBeforeView(_shownWith(filter)),
     );
   }
 
@@ -1536,7 +1705,6 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
 
   @override
   Widget build(BuildContext context) {
-    _checkShapeGuard();
     final property = widget.property;
     ref.listen(
       mapShownProvider(property.id),
@@ -1598,15 +1766,19 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         onCloseLegend: () => setState(() => _legendOpen = false),
         // The property the map shows (D25, S04-9 AC6).
         onChangeIcons: () => context.push(AppRoutes.mapIcons(property.id)),
-        // "Clear" never changes the view (D05-4): see [clearedFilter].
+        // "Clear" never changes the view (D05-4): see [clearedFilter]. It
+        // goes through the one function all the same (S05-20 AC9).
         onClearFilters: () =>
-            _saveFilter(property.id, clearedFilter(mapView.shown)),
+            unawaited(_saveFilterAsking(clearedFilter(mapView.shown))),
         // "Show today": "Any year", the other filters kept (S05-3 AC5).
+        // Asks first when a tool holds unsaved work (S05-20 AC9; tools run
+        // on a past year from S05-10).
         onShowToday: () =>
-            _saveFilter(property.id, mapView.filter.withYear(null)),
+            unawaited(_saveFilterAsking(mapView.filter.withYear(null))),
         // The date card's "Show today" or "Show 2024" ends the visit and
-        // saves nothing (S05-12 AC3, AC4).
-        onEndVisit: () => _setVisit(null),
+        // saves nothing (S05-12 AC3, AC4); asks first as "Show today"
+        // does.
+        onEndVisit: () => unawaited(_setVisitAsking(null)),
         controller: _controller,
         myLocation: _myLocation,
         offline: mapOffline,

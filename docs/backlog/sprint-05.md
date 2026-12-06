@@ -4421,7 +4421,7 @@ so that it stays on earlier years' maps with its entries and photos.
 
 ### S05-20 Map tools and a change of property
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, USR-2, D25, D31, D43 (proposed, Q213, Q214), S04-5 AC3, S04-33 AC4, S05-4 AC7; review R3, section 6
 
 What ends unsaved work asks first, at the place that ends it (D43).
@@ -4519,6 +4519,153 @@ drawing without a word.
   anyway. Until S05-10, no tool runs on a past year or a visit; S05-10
   AC9 extends AC9 to the year card's "Show today" and the visit card's
   button.
+
+**Handoff (developer, 2026-12-06)**
+
+Built on `78791c1`. Every criterion is `[widget]` and has tests (AC8's
+guard-list row too); each key rule was probed (below). No package, schema,
+stored name or stored format change. New texts: the four titles of "Texts
+and labels" (the analyst's proposal, Q213); the text and buttons are the
+forms' own (`DiscardTexts`).
+
+- **What changed:**
+  - `core/app/form_guards.dart`: `ToolGuard` (the tools' property, a pure
+    `holds` query, and `ask`, whose "Discard" ends the tool writing
+    nothing) and `ToolGuards` with `toolGuardsProvider`: `asksFor(id)`
+    (pure) and `askBefore(id)`, which asks every tool on another property
+    than `id` that holds unsaved work, or is null when there is nothing to
+    ask. `FormGuards.mayReplaceStack({then})`: `then` is asked once every
+    form has answered "Discard" and before any form's discard runs; its
+    "Keep editing" tells each form asked it was kept and drops the
+    navigation (AC7). The map's shape edit is no longer a `FormGuard`.
+  - `core/app/current_property.dart`: `CurrentPropertySelector` takes the
+    tools (`tools:`, optional, so tests' overrides ask nothing);
+    `select(id)` asks `askBefore(id)` first and returns `Future<bool>`
+    (false for "Keep editing": nothing written, the overview as it was);
+    `askBefore(id)` is public for a navigation that asks other things
+    first. `selectCurrentProperty` returns the same `bool`.
+  - `core/app/notifications.dart`: `openNotificationRoute` takes
+    `askBeforeProperty` (the selector's `askBefore`). Home's route for
+    another property asks the tools as `mayReplaceStack`'s `then` (forms
+    first, D31's stack order, AC7); a pushed route that names another
+    property (a log form's, the Agenda's) asks before it is pushed.
+    "Keep editing" drops the tap. `NotificationTaps` passes it.
+  - `core/app/property_route.dart`: `OpensForProperty` takes a nullable
+    `propertyId` (null does nothing) and follows a new one in
+    `didUpdateWidget`; when `select` is kept it leaves the route
+    (`leaveDroppedRoute`: pop, else Home). `lib/app.dart` now always wraps
+    the Map route in it. **Why:** `/map` (bare) and `/map?propertyId=…`
+    built different widget types at the page's root, so an entry's
+    "Location on map" opened over a bare `/map` remounted the map state and
+    dropped any tool unasked; AC9's link case couldn't be met without it.
+  - `features/schedule/agenda_screen.dart`: the same leave when kept.
+    `features/properties/properties_screen.dart`: the list stays when
+    kept (no `go(home)`).
+  - `core/domain/map/feature_details.dart` (pure): `ToolDiscardTexts`, the
+    four titles.
+  - `features/map/map_screen.dart`: the map registers one `ToolGuard` in
+    `initState` and removes it in `dispose` (S05-19's rule: by State, not
+    `build`; `_checkShapeGuard`, `_shapeGuard` and its two callbacks are
+    gone). `_unsavedToolTitle` (null when nothing is unsaved: a drawing
+    with no point, a "Move" not dragged, an unchanged edit, or a tool
+    whose write runs: `_savingBoundary`, `_savingMove`, and the existing
+    `_savingShape`). `_askToDiscardTool` asks and on "Discard" ends every
+    tool itself (so it holds even when the Map tab, offstage, never sees
+    the change: Riverpod pauses an invisible tab's listeners);
+    `_askDiscardTool` is the new dialog. A question about the same work
+    already showing ("Discard this drawing?", now shared through
+    `_askingDrawing`, or "Discard changes to this shape?") answers for it,
+    as D04-12 shares a form's; S05-4's boxes stay under the new question
+    ("Keep editing" goes back to the box). **AC9:** `_askBeforeView(next)`
+    is the one function: null when `next` is the view shown or nothing is
+    unsaved. "Clear" and the year card's "Show today" go through
+    `_saveFilterAsking`, the visit card's button through `_setVisitAsking`,
+    a Map route's visit through `_openLink` (asked before the sheets close,
+    the visit is set or the camera moves), the filter sheet through its new
+    `askBefore` callback, and the snack bar's "Show" through
+    `showHiddenFeature`'s new `askBefore`. `_viewChanged` stays as the net
+    for what is left (a tool with nothing unsaved, the crosshair).
+  - `features/map/filters_sheet.dart`: `askBefore`; `_set` asks, then
+    `_apply` shows and saves (the old `_set`).
+    `features/map/map_data.dart`: `showHiddenFeature(askBefore:)`; "Keep
+    editing" saves nothing and is no failure (true).
+- **Tests (new):** `test/features/map/tool_discard_test.dart` (AC1 by
+  tool and by caller, the analyst's assumption with Add property's save,
+  AC2 and AC3 by tool, AC4, AC5 incl. a write that runs, AC6, AC7, AC8,
+  AC9 incl. a link from another tab and "Show", AC10);
+  `test/core/app/form_guards_test.dart` (groups "S05-20: the map's tools"
+  and "S05-20 AC7"); `test/core/app/current_property_selector_test.dart`
+  (group "S05-20"); `test/support/discard_helpers.dart` gains
+  `toolDiscardDialog`, `toolDiscardTitled`, `answerToolQuestion`,
+  `toolGuardsOf`. AC8's row is in `test/support/system_bar_surfaces.dart`;
+  the late-answer scan's table gains `map_data.dart showHiddenFeature #2`
+  with its reason.
+- **Tests changed, each with a dated note:** S04-33 AC4's group in
+  `shape_edit_discard_test.dart` (and its header) and QA's two in
+  `shape_edit_round24_qa_test.dart`; S05-4 AC6's reminder test and AC7's
+  group in `place_change_box_test.dart` (AC7 split: another property asks
+  S05-20's question, the same property asks nothing and keeps the edit);
+  the view-change tests in `year_map_test.dart` (S05-3 AC5's drawing,
+  QA's reading-3 "Edit shape") and `map_on_date_test.dart` (S05-12 AC4);
+  S04-5 AC4's loop and its "Move Feeder 4 here?" test in
+  `property_picker_test.dart`, QA's "Discard this drawing?" pair in
+  `property_picker_qa_test.dart`; S04-19 AC6's "Move" and drawing tests in
+  `notification_discard_test.dart`; QA's filter-sheet probe in
+  `late_answer_scan_qa_test.dart` (the save moved to `_apply`; a probe for
+  `_set`'s new wait added). None was weakened: each now pins D43.
+- **Probes** (each broken, a test failed, restored): `select` not asking;
+  the same-property rule; a drawing with no point counted; `then` ignored
+  (AC7's "Keep editing"); the view function never asking (AC9) and asking
+  for a view kept (AC10, "Clear"); "Discard" not ending the tool itself;
+  the reminder's "Keep editing" not dropping the tap; the filter sheet not
+  asking; the Map route's wrapper swap put back; the move's write counted.
+- **How to verify:** `flutter analyze` (no issues); the shards below. On
+  a phone: draw a line with a point, then pick another property on Home:
+  the question names the drawing and the property.
+- **Full run** (committed shards, `dart run tool/test_shards.dart --shard
+  k --of 3 --run`, 1 and 2 together, then 3): shard 1 of 3, 3,013 passed
+  and 4 skipped in 17:26; shard 2 of 3, 3,209 passed and 5 skipped in
+  18:07; shard 3 of 3, 2,928 passed and 3 skipped in 19:13. 9,150 passed
+  in all, every scan included; no shard hung. `flutter analyze`: no
+  issues; `dart format`: no change.
+- **Readings and assumptions:**
+  1. The analyst's assumption is followed and tested with Add property's
+     save: "Keep editing" keeps the new property saved and the form
+     closed, and Home shows the property that was current. "An entry saved
+     for another property" can't reach the question today: the log form
+     for another property opens through `OpensForProperty`, which makes
+     the property current (and so asks) when it opens; its save then
+     selects the property already current. The save's `select` is the
+     same function, so it would ask.
+  2. AC9's "Clear" case can't change the view since D05-4 (`clearedFilter`
+     keeps the year), so it asks nothing; it still goes through the one
+     function, and a test pins that. "Show" can't change the year while a
+     tool holds work today either (a new feature is on today's map and in
+     the current year); its plumbing is tested directly.
+  3. A box closed by a same-property reminder (D31's `closeRootPopups`)
+     answers null, as "Cancel": Save's box goes back to the edit with its
+     moves, but "Move Feeder 4 here?" puts the point back (S03-10 AC5's
+     "Cancel"), so the "Move" is there on return without its drag. As
+     built before S05-20; AC4 holds for the tool, not for that drag.
+  4. A question already showing for the same work is shared (D04-12), so a
+     reminder that comes while "Discard this drawing?" shows doesn't stack
+     the titled question on it; that one dialog answers for both.
+  5. A tool with nothing unsaved survives a change of property that the
+     offstage Map tab never sees (A, then B, then A from Home): Riverpod
+     pauses an invisible tab. As built before; a tool with unsaved work is
+     always asked and ends itself on "Discard".
+  6. `go` to a route outside the shell (`/schedule`, `/log/new`) replaces
+     the shell and with it the Map tab's state, tools included, unasked.
+     Pre-existing; only a cold start and tests use `go` there (reminders
+     push), so it is left for the analyst.
+  7. **For S05-10:** its tools register through the same `ToolGuard`
+     (`_unsavedToolTitle` gains nothing new if they reuse `_moving` and
+     `_edit`), and S05-20 AC9's function already covers the year card's
+     "Show today" and the visit card's button (both go through it now; a
+     test can't reach them until S05-10 turns tools on there). S05-10's
+     boxes stack under S05-20's question as S05-4's do; its "Change date"
+     picker too. `_savingMove` and `_savingShape` should also cover its
+     writes ("It moved later", "Fix position").
 
 ### S05-10 Fixing a past year's map: "Move" and "Edit shape"
 

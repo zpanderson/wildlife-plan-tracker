@@ -66,11 +66,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Changed on 2026-12-06 by S05-20 (D43; D04-12's sharing): the link's
+  // change of property now asks the drawing first, and "Discard this
+  // drawing?", already showing, answers for it. "Discard" goes on as
+  // before; "Keep drawing" now keeps Home Ranch and the drawing, and Home
+  // shows Home Ranch. Was "QA S04-5 AC4: "Discard this drawing?" still open
+  // when B becomes current by a link: "$button" closes it over Home, saves
+  // nothing, and the Map tab shows B with no drawing", for both buttons.
   for (final button in [DrawingTexts.discard, DrawingTexts.keepDrawing]) {
-    testWidgets('QA S04-5 AC4: "Discard this drawing?" still open when B '
-        'becomes current by a link: "$button" closes it over Home, saves '
-        'nothing, and the Map tab shows B with no drawing', (tester) async {
-      final (f, _, b, feeder, fence) = await twoRanches();
+    final discard = button == DrawingTexts.discard;
+    testWidgets('QA S04-5 AC4, S05-20: "Discard this drawing?" still open '
+        'when B is chosen by a link answers for it: "$button" closes it over '
+        'Home and saves nothing; ${discard ? 'B shows with no drawing' : 'A '
+                  'stays, with the drawing'}', (tester) async {
+      final (f, a, b, feeder, fence) = await twoRanches();
       final before = await f.db.select(f.db.mapFeatures).get();
       await f.pump(tester);
       await openMapTab(tester);
@@ -87,14 +96,21 @@ void main() {
 
       await goTo(tester, '/home?propertyId=${b.id}');
       expect(dialog, findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget, reason: 'shared');
       await tester.tap(
         find.descendant(of: dialog, matching: find.text(button)),
       );
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
-      expect(appBarText('Bar B'), findsOneWidget);
+      expect(appBarText(discard ? 'Bar B' : 'Home Ranch'), findsOneWidget);
+      expect(await lastPropertyId(f.app), discard ? b.id : a.id);
       await openMapTab(tester);
-      expectNoTool(tester, f);
+      if (discard) {
+        expectNoTool(tester, f);
+      } else {
+        expect(drawingBar, findsOneWidget);
+        expect(f.surface.scene.sketch!.points, hasLength(1));
+      }
       expect(await f.db.select(f.db.mapFeatures).get(), before);
       expect(tester.takeException(), isNull);
     });

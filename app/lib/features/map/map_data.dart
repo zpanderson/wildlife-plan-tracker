@@ -180,11 +180,17 @@ final mapShownBoundaryProvider = Provider.autoDispose
 /// the stored filter as they were, and the caller says "The change
 /// couldn't be saved." (S04-34 AC6). Other errors are bugs and still
 /// surface.
+///
+/// With [askBefore], the filter to be saved is first given to it: the Map
+/// tab's question before a change of the view shown (D43, S05-20 AC9),
+/// null when it asks nothing. Its "Keep editing" (false) saves nothing,
+/// and this is true: nothing failed.
 Future<bool> showHiddenFeature(
   WidgetRef ref,
   String propertyId,
   MapFeatureInfo feature, {
   bool onDate = false,
+  Future<bool>? Function(MapFilter filter)? askBefore,
 }) => writeSucceeded(() async {
   final years =
       ref.read(entryYearsByFeatureProvider(propertyId)).value ?? const {};
@@ -194,17 +200,18 @@ Future<bool> showHiddenFeature(
   // No check: the filter is the property's own, read and saved whatever
   // shows, as MapFilterStore.showFeature did; only a failure is said.
   final filter = await store.load(propertyId);
-  await store.save(
-    propertyId,
-    onDate
-        ? showingOnDate(filter, feature)
-        : showingInView(
-            filter,
-            feature,
-            entryYearsByFeature: years,
-            currentYear: currentYear,
-          ),
-  );
+  final next = onDate
+      ? showingOnDate(filter, feature)
+      : showingInView(
+          filter,
+          feature,
+          entryYearsByFeature: years,
+          currentYear: currentYear,
+        );
+  // No check: the Map tab's own question says whether to go on, and the
+  // filter is the property's own, saved whatever shows (S05-20 AC9).
+  if (askBefore?.call(next) case final asking? when !await asking) return;
+  await store.save(propertyId, next);
 });
 
 /// Saves [filter] for property [propertyId] on this phone (S03-7 AC7), and

@@ -26,7 +26,27 @@ List<String> _problems(String body) => scanLateAnswerSource(
 
 void main() {
   group('QA S05-18 AC3 (round 1): more checks taken away fail the scan', () {
+    // Changed on 2026-12-06 by S05-20 (AC9): the save moved from `_set` to
+    // `_apply`, which `_set` calls at once or after the Map tab's question.
+    // Was member `_MapFiltersSheetState._set`.
     test("QA S05-18 AC3: the check removed after the filter sheet's save, "
+        'in a closure', () {
+      expect(
+        _problemsAfter(
+          'filters_sheet.dart',
+          (source) => withoutCheckAfter(
+            source,
+            member: '_MapFiltersSheetState._apply',
+            index: 0,
+            waitsFor: 'saveMapFilter',
+          ),
+        ),
+        [contains('_MapFiltersSheetState._apply')],
+      );
+    });
+
+    // Added on 2026-12-06 by S05-20 (AC9), with the test above.
+    test("S05-20 AC9: the check removed after the filter sheet's question, "
         'in a closure', () {
       expect(
         _problemsAfter(
@@ -35,7 +55,7 @@ void main() {
             source,
             member: '_MapFiltersSheetState._set',
             index: 0,
-            waitsFor: 'saveMapFilter',
+            waitsFor: 'asking',
           ),
         ),
         [contains('_MapFiltersSheetState._set')],

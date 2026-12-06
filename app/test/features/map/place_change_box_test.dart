@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
-import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
@@ -24,6 +23,8 @@ import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
+import '../../support/discard_helpers.dart'
+    show answerToolQuestion, toolDiscardTitled, toolGuardsOf;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/place_write_fakes.dart';
@@ -297,10 +298,6 @@ void tapReminder(Ranch r, Property property) => r.map.app.notifications.tap(
     fireAt: DateTime.utc(2026, 12, 10, 8),
   ),
 );
-
-FormGuards guardsOf(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
-        .read(formGuardsProvider);
 
 void main() {
   group('S05-4 AC1: "Move Feeder 4 here?" on today\'s map', () {
@@ -635,8 +632,13 @@ void main() {
     });
 
     for (final picker in [false, true]) {
-      testWidgets('S05-4 AC6: a reminder for Creek Place tapped while the box '
-          '${picker ? 'and its date picker are' : 'is'} open: '
+      // Changed on 2026-12-06 by S05-20 (D43, AC1, AC3): the reminder for
+      // another property now asks "Discard the move of Feeder 4 on Home
+      // Ranch?" first, over the box (and the picker); "Discard" then goes
+      // on as before. Was: no question, the box closed at once.
+      testWidgets('S05-4 AC6, S05-20 AC3: a reminder for Creek Place tapped '
+          'while the box ${picker ? 'and its date picker are' : 'is'} open '
+          'asks S05-20\'s question; on "Discard" '
           '${picker ? 'both close' : 'it closes'}, Creek Place becomes '
           'current, and nothing is written', (tester) async {
         final r = await Ranch.make();
@@ -647,6 +649,12 @@ void main() {
           expect(find.byType(DatePickerDialog), findsOneWidget);
         }
         tapReminder(r, r.creek);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Discard the move of Feeder 4 on Home Ranch?'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Discard'));
         await tester.pumpAndSettle();
         expect(find.byType(DatePickerDialog), findsNothing);
         expect(box, findsNothing);
@@ -739,12 +747,20 @@ void main() {
   });
 
   group('S05-4 AC7: Save\'s question over a shape edit', () {
+    // Changed on 2026-12-06 by S05-20 (D43): the edit is S05-20's tool, no
+    // longer in the forms' registry; "still changed" is read from the
+    // tools' registry (another property would ask). Was
+    // `guardsOf(tester).hasChanges`.
     testWidgets('S05-4 AC7: "Cancel" returns to the edit with its moves, '
         'still changed', (tester) async {
       final r = await Ranch.make();
       await r.open(tester);
       await saveChangedShape(tester, r, r.plot2);
-      expect(guardsOf(tester).hasChanges, isTrue, reason: 'while it shows');
+      expect(
+        toolGuardsOf(tester).asksFor(r.creek.id),
+        isTrue,
+        reason: 'while it shows',
+      );
       await tapInBox(tester, boxCancel);
       expect(box, findsNothing);
       expect(editBar, findsOneWidget);
@@ -752,38 +768,84 @@ void main() {
         r.map.surface.scene.handles.map((h) => h.point),
         contains(plotMovedPoint),
       );
-      expect(guardsOf(tester).hasChanges, isTrue);
+      expect(toolGuardsOf(tester).asksFor(r.creek.id), isTrue);
       expect(await r.rows(r.plot2), [('2025-03-01', toGeoJson(rectangle))]);
     });
 
-    testWidgets('S05-4 AC7: a tapped reminder asks "Discard changes to this '
-        'shape?"; "Discard" ends the edit, closes the question and writes '
+    // Changed on 2026-12-06 by S05-20 (D43, AC1, AC3, AC4), as S05-4's
+    // notes said: a reminder for another property asks S05-20's question,
+    // and one for the same property asks nothing (below). Was "S05-4 AC7:
+    // a tapped reminder asks "Discard changes to this shape?"; "Discard"
+    // ends the edit, closes the question and writes nothing", with a
+    // reminder for Home Ranch itself.
+    testWidgets('S05-4 AC7, S05-20 AC3: a reminder for another property asks '
+        '"Discard changes to the shape of Food plot 2 on Home Ranch?" over '
+        'Save\'s question; "Discard" ends the edit, closes both and writes '
         'nothing', (tester) async {
       final r = await Ranch.make();
       await r.open(tester);
       await saveChangedShape(tester, r, r.plot2);
-      tapReminder(r, r.home);
+      tapReminder(r, r.creek);
       await tester.pumpAndSettle();
-      expect(find.text(DrawingTexts.discardShapeTitle), findsOneWidget);
-      await tester.tap(find.text('Discard'));
-      await tester.pumpAndSettle();
-      expect(box, findsNothing);
+      expect(
+        toolDiscardTitled(
+          'Discard changes to the shape of Food plot 2 on Home Ranch?',
+        ),
+        findsOneWidget,
+      );
+      expect(inBox('Save the new shape of Food plot 2?'), findsOneWidget);
       expect(find.text(DrawingTexts.discardShapeTitle), findsNothing);
+      await answerToolQuestion(tester, discard: true);
+      expect(box, findsNothing);
+      expect(appBarText('Creek Place'), findsOneWidget);
       expect(await r.rows(r.plot2), [('2025-03-01', toGeoJson(rectangle))]);
       await openMapTab(tester);
       expect(editBar, findsNothing);
       expect(box, findsNothing);
     });
 
-    testWidgets('S05-4 AC7: "Keep editing" on the reminder\'s question keeps '
-        'Save\'s question and the edit', (tester) async {
+    // Added on 2026-12-06 by S05-20 (AC4), with the test above.
+    testWidgets('S05-4 AC7, S05-20 AC4: a reminder for the same property '
+        'asks nothing: Home shows, Save\'s question closes as a tap outside '
+        'would, and the edit is there on return with its moves, unsaved', (
+      tester,
+    ) async {
       final r = await Ranch.make();
       await r.open(tester);
       await saveChangedShape(tester, r, r.plot2);
       tapReminder(r, r.home);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Keep editing'));
+      expect(box, findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(appBarText('Home Ranch'), findsOneWidget);
+      await openMapTab(tester);
+      expect(editBar, findsOneWidget);
+      expect(
+        r.map.surface.scene.handles.map((h) => h.point),
+        contains(plotMovedPoint),
+      );
+      expect(await r.rows(r.plot2), [('2025-03-01', toGeoJson(rectangle))]);
+      // Save asks again, and the answer writes.
+      await tester.tap(barButton(DrawingTexts.save));
       await tester.pumpAndSettle();
+      await tapInBox(tester, fixButton);
+      expect(await r.rows(r.plot2), [('2025-03-01', toGeoJson(plotChanged))]);
+    });
+
+    // Changed on 2026-12-06 by S05-20 (AC2): the reminder is for another
+    // property, whose question is S05-20's. Was a reminder for Home Ranch
+    // and "Discard changes to this shape?".
+    testWidgets('S05-4 AC7, S05-20 AC2: "Keep editing" on the reminder\'s '
+        'question keeps Save\'s question, the edit and the property', (
+      tester,
+    ) async {
+      final r = await Ranch.make();
+      await r.open(tester);
+      await saveChangedShape(tester, r, r.plot2);
+      tapReminder(r, r.creek);
+      await tester.pumpAndSettle();
+      await answerToolQuestion(tester, discard: false);
+      expect(appBarText('Home Ranch'), findsOneWidget);
       expect(inBox('Save the new shape of Food plot 2?'), findsOneWidget);
       await tapInBox(tester, fixButton);
       expect(await r.rows(r.plot2), [('2025-03-01', toGeoJson(plotChanged))]);

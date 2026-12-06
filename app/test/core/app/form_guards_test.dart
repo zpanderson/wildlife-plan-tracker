@@ -540,4 +540,206 @@ void main() {
       expect(guards.mayPush, isTrue);
     });
   });
+
+  group('S05-20: the map\'s tools (D43)', () {
+    /// A tool on [property] that holds unsaved work while [holds] says so,
+    /// answering [answer] and ending (holding nothing) on "Discard".
+    ({ToolGuard guard, void Function(bool) hold}) tool(
+      String name,
+      List<String> log, {
+      String property = 'home',
+      bool holds = true,
+      bool answer = true,
+    }) {
+      var holding = holds;
+      return (
+        guard: ToolGuard(
+          propertyId: () => property,
+          holds: () => holding,
+          ask: () async {
+            log.add('ask $name');
+            if (answer) holding = false;
+            return answer;
+          },
+        ),
+        hold: (value) => holding = value,
+      );
+    }
+
+    test('S05-20 AC1, AC4, AC5: another property asks a tool that holds '
+        'unsaved work; its own property, or a tool with nothing unsaved, '
+        'asks nothing (null)', () async {
+      final tools = ToolGuards();
+      final log = <String>[];
+      final drawing = tool('drawing', log);
+      tools.register(Object(), drawing.guard);
+
+      expect(tools.asksFor('creek'), isTrue);
+      expect(tools.asksFor('home'), isFalse, reason: 'its own property');
+      expect(tools.askBefore('home'), isNull);
+      drawing.hold(false);
+      expect(tools.asksFor('creek'), isFalse, reason: 'nothing unsaved');
+      expect(tools.askBefore('creek'), isNull);
+      expect(log, isEmpty);
+
+      drawing.hold(true);
+      expect(await tools.askBefore('creek'), isTrue);
+      expect(log, ['ask drawing']);
+      expect(tools.asksFor('creek'), isFalse, reason: 'ended on "Discard"');
+    });
+
+    test('S05-20 AC2: "Keep editing" is false, and the tool still holds its '
+        'work', () async {
+      final tools = ToolGuards();
+      final log = <String>[];
+      tools.register(Object(), tool('move', log, answer: false).guard);
+      expect(await tools.askBefore('creek'), isFalse);
+      expect(log, ['ask move']);
+      expect(tools.asksFor('creek'), isTrue);
+    });
+
+    test('S05-20: two registered, the last first; the first "Keep editing" '
+        'stops, and one an earlier answer emptied isn\'t asked', () async {
+      final log = <String>[];
+      final tools = ToolGuards();
+      final a = tool('a', log);
+      tools
+        ..register(Object(), a.guard)
+        ..register(Object(), tool('b', log, answer: false).guard);
+      expect(await tools.askBefore('creek'), isFalse);
+      expect(log, ['ask b']);
+
+      log.clear();
+      final both = ToolGuards();
+      final c = tool('c', log);
+      final d = tool('d', log);
+      final owner = Object();
+      both
+        ..register(Object(), c.guard)
+        ..register(owner, d.guard);
+      final asking = both.askBefore('creek')!;
+      // "c" has nothing to lose by the time it would be asked.
+      c.hold(false);
+      expect(await asking, isTrue);
+      expect(log, ['ask d']);
+      both.unregister(owner);
+      expect(both.asksFor('creek'), isFalse);
+    });
+
+    test('S05-20: the tools\' registry is a provider in core/app/, one per '
+        'container', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(
+        identical(
+          container.read(toolGuardsProvider),
+          container.read(toolGuardsProvider),
+        ),
+        isTrue,
+      );
+      expect(container.read(toolGuardsProvider).asksFor('any'), isFalse);
+    });
+  });
+
+  group('S05-20 AC7: what a replaced stack ends besides the forms', () {
+    test('S05-20 AC7: `then` is asked once every form has answered '
+        '"Discard" and before any is discarded; its "Discard" lets the '
+        'forms be discarded', () async {
+      final guards = FormGuards();
+      final log = <String>[];
+      guards
+        ..register(Object(), guard('a', log))
+        ..register(Object(), guard('b', log));
+      final answer = await guards.mayReplaceStack(
+        then: () async {
+          log.add('ask tools');
+          return true;
+        },
+      );
+      expect(answer, isTrue);
+      expect(log, ['ask b', 'ask a', 'ask tools', 'discard b', 'discard a']);
+    });
+
+    test('S05-20 AC7: `then`\'s "Keep editing" drops the navigation: every '
+        'form asked is told it was kept, and none is discarded', () async {
+      final guards = FormGuards();
+      final log = <String>[];
+      guards
+        ..register(Object(), guard('a', log))
+        ..register(Object(), guard('b', log));
+      final answer = await guards.mayReplaceStack(
+        then: () async {
+          log.add('ask tools');
+          return false;
+        },
+      );
+      expect(answer, isFalse);
+      expect(log, ['ask b', 'ask a', 'ask tools', 'kept b', 'kept a']);
+    });
+
+    test('S05-20 AC7: a form\'s "Keep editing" asks no tool', () async {
+      final guards = FormGuards();
+      final log = <String>[];
+      guards.register(Object(), guard('a', log, answer: false));
+      final answer = await guards.mayReplaceStack(
+        then: () async {
+          log.add('ask tools');
+          return true;
+        },
+      );
+      expect(answer, isFalse);
+      expect(log, ['ask a', 'kept a']);
+    });
+
+    test('S05-20 AC7: with no form, `then` alone is asked; null asks '
+        'nothing; a `then` that throws tells the forms they were kept and '
+        'rethrows', () async {
+      final guards = FormGuards();
+      final log = <String>[];
+      expect(
+        await guards.mayReplaceStack(
+          then: () async {
+            log.add('ask tools');
+            return false;
+          },
+        ),
+        isFalse,
+      );
+      expect(log, ['ask tools']);
+      log.clear();
+      guards.register(Object(), guard('a', log));
+      expect(await guards.mayReplaceStack(then: () => null), isTrue);
+      expect(log, ['ask a', 'discard a']);
+      log.clear();
+      await expectLater(
+        guards.mayReplaceStack(
+          then: () async => throw StateError('a question that throws'),
+        ),
+        throwsStateError,
+      );
+      expect(log, ['ask a', 'kept a']);
+    });
+
+    test('S05-20 AC7: while a Save runs, neither the forms nor the tools '
+        'are asked', () async {
+      final guards = FormGuards();
+      final log = <String>[];
+      guards.register(
+        Object(),
+        FormGuard(
+          ask: () async => true,
+          busy: () => true,
+          tellBusy: () => log.add('saving'),
+        ),
+      );
+      final answer = await guards.mayReplaceStack(
+        then: () async {
+          log.add('ask tools');
+          return true;
+        },
+      );
+      expect(answer, isFalse);
+      expect(log, ['saving']);
+    });
+  });
 }

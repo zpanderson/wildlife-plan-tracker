@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/app/current_property.dart';
+import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/app/map_overview.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
@@ -290,6 +291,102 @@ class E { Future<void> f(s) => s.setValue('lastPropertyId', 'x'); }
       addTearDown(next.dispose);
       expect(next.read(mapOverviewProvider), isFalse);
       expect(await snapshot(app.db), before);
+    });
+  });
+
+  group('S05-20: D25\'s one function asks the map\'s tools (D43)', () {
+    /// The app's selector, with a tool on [toolOn] holding unsaved work
+    /// while `holding` is true, answering [answer]; [log] records its
+    /// questions.
+    Future<
+      ({
+        TestApp app,
+        ProviderContainer container,
+        String a,
+        String b,
+        List<String> log,
+      })
+    >
+    world({required bool answer}) async {
+      final app = TestApp();
+      final a = await app.addProperty('Home Ranch');
+      final b = await app.addProperty('Bar B');
+      await app.setLastProperty(a.id);
+      final container = ProviderContainer(overrides: app.overrides);
+      addTearDown(container.dispose);
+      final log = <String>[];
+      var holding = true;
+      container
+          .read(toolGuardsProvider)
+          .register(
+            Object(),
+            ToolGuard(
+              propertyId: () => a.id,
+              holds: () => holding,
+              ask: () async {
+                log.add('ask');
+                if (answer) holding = false;
+                return answer;
+              },
+            ),
+          );
+      return (app: app, container: container, a: a.id, b: b.id, log: log);
+    }
+
+    test('S05-20 AC1, AC3: select asks first; "Discard" writes the choice '
+        'and ends the overview, and is true', () async {
+      final w = await world(answer: true);
+      w.container.read(mapOverviewProvider.notifier).show();
+      final selector = w.container.read(currentPropertySelectorProvider);
+      expect(await selector.select(w.b), isTrue);
+      expect(w.log, ['ask']);
+      expect(await w.app.settings.getValue(SettingKeys.lastPropertyId), w.b);
+      expect(w.container.read(mapOverviewProvider), isFalse);
+    });
+
+    test('S05-20 AC2: "Keep editing" writes nothing, leaves the overview as '
+        'it was, and is false', () async {
+      final w = await world(answer: false);
+      w.container.read(mapOverviewProvider.notifier).show();
+      final selector = w.container.read(currentPropertySelectorProvider);
+      expect(await selector.select(w.b), isFalse);
+      expect(w.log, ['ask']);
+      expect(await w.app.settings.getValue(SettingKeys.lastPropertyId), w.a);
+      expect(w.container.read(mapOverviewProvider), isTrue);
+    });
+
+    test('S05-20 AC4: the property the tool runs on asks nothing', () async {
+      final w = await world(answer: false);
+      final selector = w.container.read(currentPropertySelectorProvider);
+      expect(selector.askBefore(w.a), isNull);
+      expect(await selector.select(w.a), isTrue);
+      expect(w.log, isEmpty);
+    });
+
+    test('S05-20 AC7: once asked by `askBefore` ("Discard"), select asks '
+        'nothing more', () async {
+      final w = await world(answer: true);
+      final selector = w.container.read(currentPropertySelectorProvider);
+      expect(await selector.askBefore(w.b), isTrue);
+      expect(selector.askBefore(w.b), isNull);
+      expect(await selector.select(w.b), isTrue);
+      expect(w.log, ['ask']);
+    });
+
+    test('S05-20: a selector made without the tools (tests\' overrides) '
+        'asks nothing', () async {
+      final db = newTestDatabase();
+      final settings = LocalSettingsRepository(
+        db,
+        clock: () => DateTime.utc(2026, 12, 6),
+      );
+      final selector = CurrentPropertySelector(
+        settings: settings,
+        endOverview: () => () {},
+      );
+      expect(selector.askBefore('property-b'), isNull);
+      expect(await selector.select('property-b'), isTrue);
+      expect(await settings.getValue('lastPropertyId'), 'property-b');
     });
   });
 }

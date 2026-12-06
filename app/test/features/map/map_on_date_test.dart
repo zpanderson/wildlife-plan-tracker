@@ -25,6 +25,8 @@ import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
 
+import '../../support/discard_helpers.dart'
+    show answerToolQuestion, toolDiscardTitled;
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/year_map_helpers.dart';
@@ -477,8 +479,14 @@ void main() {
       expect(lastMove(ranch), CenterOn(feeder1After, pointZoom));
     });
 
-    testWidgets('S05-12 AC4 (D44): a visit begun while a tool runs ends the '
-        'tool with nothing saved: a drawing, and "Move"', (tester) async {
+    // Changed on 2026-12-06 by S05-20 (AC9, D43): the drawing has a point,
+    // so the route asks "Discard your drawing on Hilltop Ranch?" first;
+    // "Discard" ends it and the visit begins. Was: it ended with no
+    // question. "Move" whose point hasn't moved still ends unasked (S05-20
+    // AC5).
+    testWidgets('S05-12 AC4 (D44), S05-20 AC9: a visit begun while a tool '
+        'runs ends the tool with nothing saved: a drawing with a point after '
+        'S05-20\'s question, and "Move" with none', (tester) async {
       final ranch = await YearRanch.make();
       await ranch.open(tester);
       await tester.tap(find.text(addLabel));
@@ -490,6 +498,11 @@ void main() {
       expect(find.byType(DrawingBar), findsOneWidget);
 
       await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      expect(
+        toolDiscardTitled('Discard your drawing on Hilltop Ranch?'),
+        findsOneWidget,
+      );
+      await answerToolQuestion(tester, discard: true);
       expect(find.byType(DrawingBar), findsNothing);
       expect(visitCard, findsOneWidget);
       // The tool ended, so the sheet opens.

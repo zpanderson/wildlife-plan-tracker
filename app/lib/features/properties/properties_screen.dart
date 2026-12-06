@@ -82,7 +82,9 @@ class _PropertyRow extends ConsumerWidget {
       trailing: const Icon(Icons.chevron_right),
       onTap: () async {
         final router = GoRouter.of(context);
-        await selectCurrentProperty(ref, property.id);
+        // A map tool's "Keep editing" keeps the list where it is (D43,
+        // S05-20 AC2).
+        if (!await selectCurrentProperty(ref, property.id)) return;
         router.go(AppRoutes.home);
       },
     );

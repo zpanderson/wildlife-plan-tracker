@@ -297,6 +297,31 @@ String moveFeatureTitle(String name) => 'Move $name here?';
 /// new shape of Food plot 2?"
 String saveShapeTitle(String name) => 'Save the new shape of $name?';
 
+/// The question asked before a map tool's unsaved work is dropped because
+/// another property is about to become current, or the view shown is
+/// about to change (S05-20 AC1, AC9; D43): its title, by tool, naming the
+/// property the tool runs on. Its text and buttons are the forms' own
+/// (`DiscardTexts`).
+abstract final class ToolDiscardTexts {
+  /// A drawing: "Discard your drawing on Home Ranch?"
+  static String drawing(String property) =>
+      'Discard your drawing on $property?';
+
+  /// "Move": "Discard the move of Feeder 4 on Home Ranch?"
+  static String move(String feature, String property) =>
+      'Discard the move of $feature on $property?';
+
+  /// A feature's "Edit shape": "Discard changes to the shape of Food plot 2
+  /// on Home Ranch?"
+  static String shape(String feature, String property) =>
+      'Discard changes to the shape of $feature on $property?';
+
+  /// The boundary's "Edit shape": "Discard changes to the property
+  /// boundary on Home Ranch?"
+  static String boundary(String property) =>
+      'Discard changes to the property boundary on $property?';
+}
+
 /// The warning in "Move Feeder 4 here?" for a fix less accurate than 100 ft
 /// (S03-10 AC5, D03-151), or null: "Your position is only accurate to about
 /// 160 ft. Drag the point to place it exactly, or move it here anyway."
