@@ -40,6 +40,13 @@
 // test of the refusal, without "(as built)", and its "Remove this change"
 // half keeps its name. The AC1 rollback test and the AC5/AC6 stored-row
 // check expect "Change date" on a replaced row to be refused.
+//
+// QA round 10 (2026-12-06) added S05-25's retest: "Fix position" on a
+// "not there" row between two places, the refusals' order around each new
+// refusal (gone, changed, invalid), "Change date" on a replaced "not
+// there" row and on a boundary row that became replaced after its box
+// opened, a row that counts with two replaced rows, and "Add to the 2023
+// map?" on a property whose boundary was removed.
 import 'dart:convert';
 import 'dart:math';
 
@@ -1497,6 +1504,360 @@ void main() {
         throwsRefused(WriteRefusalReason.invalid),
       );
       expect(await snapshot(), before);
+    });
+  });
+
+  group('QA S05-25 (round 10): the writes refuse what no screen offers', () {
+    test('QA S05-25 AC2 (round 10): "Fix position" / "Fix the outline" on a '
+        '"not there" row between two places is refused as invalid and '
+        'writes nothing, with a shape of the wrong kind too; the order '
+        'stays gone, changed, invalid (an id with no live row, a deleted '
+        'feature or property is gone; stale dates are changed); the places '
+        'either side of it still take a fix', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('gap', day(2022), null, order: 2),
+        _row('b', day(2024), spot(2), order: 3),
+      ]);
+      await seedBoundary(propertyId, [
+        _row('b1', null, outline(1), order: 1),
+        _row('b-gap', day(2022), null, order: 2),
+        _row('b2', day(2024), outline(2), order: 3),
+      ]);
+      final h = await featureHistory(id);
+      final hb = await boundaryHistory(propertyId);
+      expect(h.today!.id, 'b');
+      expect(hb.today!.id, 'b2');
+      final gap = ShownDates.of(h.placeWithId('gap')!);
+      final bGap = ShownDates.of(hb.placeWithId('b-gap')!);
+      final line = LineGeometry([GeoPoint(30.1, -98.1), GeoPoint(30.2, -98.2)]);
+      final before = await snapshot();
+      for (final (name, change, reason)
+          in <(String, Future<Object?> Function(), WriteRefusalReason)>[
+            (
+              'feature',
+              () => places.fix(id, gap, spot(9)),
+              WriteRefusalReason.invalid,
+            ),
+            (
+              'feature, a line',
+              () => places.fix(id, gap, line),
+              WriteRefusalReason.invalid,
+            ),
+            (
+              'boundary',
+              () => boundary.fix(propertyId, bGap, outline(9)),
+              WriteRefusalReason.invalid,
+            ),
+            (
+              'boundary, a point',
+              () => boundary.fix(propertyId, bGap, spot(9)),
+              WriteRefusalReason.invalid,
+            ),
+            (
+              'feature, stale',
+              () => places.fix(
+                id,
+                ShownDates(id: 'gap', from: day(2021), next: gap.next),
+                spot(9),
+              ),
+              WriteRefusalReason.changed,
+            ),
+            (
+              'boundary, stale',
+              () => boundary.fix(
+                propertyId,
+                ShownDates(id: 'b-gap', from: bGap.from, next: day(2025)),
+                outline(9),
+              ),
+              WriteRefusalReason.changed,
+            ),
+            (
+              'feature, no such row',
+              () => places.fix(
+                id,
+                ShownDates(id: 'nope', from: gap.from, next: gap.next),
+                spot(9),
+              ),
+              WriteRefusalReason.gone,
+            ),
+          ]) {
+        await expectLater(change(), throwsRefused(reason), reason: name);
+        expect(await snapshot(), before, reason: name);
+      }
+
+      // The places either side of the gap, with a shape, are fixed.
+      await places.fix(id, ShownDates.of(h.placeWithId('a')!), spot(7));
+      await places.fix(id, ShownDates.of(h.placeWithId('b')!), spot(8));
+      await boundary.fix(
+        propertyId,
+        ShownDates.of(hb.placeWithId('b1')!),
+        outline(7),
+      );
+      final fixed = await featureHistory(id);
+      expect(fixed.onDate(day(2021))!.shape, spot(7));
+      expect(fixed.onDate(day(2023)), isNull);
+      expect(fixed.today!.shape, spot(8));
+      final fixedB = await boundaryHistory(propertyId);
+      expect(fixedB.onDate(day(2021))!.shape, outline(7));
+      expect(fixedB.onDate(day(2023)), isNull);
+
+      // A deleted feature or property is gone first, whatever is asked.
+      await features.softDelete(id);
+      await data.writer.softDelete(
+        data.db.properties,
+        propertyId,
+        data.stamps.stamp,
+      );
+      final deleted = await snapshot();
+      await expectLater(
+        places.fix(id, gap, spot(9)),
+        throwsRefused(WriteRefusalReason.gone),
+      );
+      await expectLater(
+        boundary.fix(propertyId, bGap, outline(9)),
+        throwsRefused(WriteRefusalReason.gone),
+      );
+      expect(await snapshot(), deleted);
+    });
+
+    test('QA S05-25 AC3 (round 10): "Change date" on a replaced row keeps '
+        'the order gone, changed, invalid (stale dates are changed, a '
+        'deleted feature is gone); a replaced "not there" row, a future '
+        'date, the row\'s own date, "It wasn\'t there yet" on a replaced '
+        'row and a boundary row that became replaced after its box opened '
+        'are all refused as invalid, writing nothing; "Remove this change" '
+        'on the row that became replaced still removes it', () async {
+      // "older" (a shape) and "down" ("not there") are replaced by "newer"
+      // on 2024.
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('older', day(2024), spot(2), order: 2),
+        _row('down', day(2024), null, order: 3),
+        _row('newer', day(2024), spot(3), order: 4),
+      ]);
+      final h = await featureHistory(id);
+      expect([for (final r in h.replaced) r.id], ['older', 'down']);
+      final older = ShownDates.inHistory(h, 'older')!;
+      final down = ShownDates.inHistory(h, 'down')!;
+      final before = await snapshot();
+      for (final (name, change, reason)
+          in <(String, Future<Object?> Function(), WriteRefusalReason)>[
+            (
+              'stale',
+              () => places.setDate(
+                id,
+                ShownDates(id: 'older', from: day(2023), next: older.next),
+                day(2023),
+              ),
+              WriteRefusalReason.changed,
+            ),
+            (
+              'not there, a date',
+              () => places.setDate(id, down, day(2023)),
+              WriteRefusalReason.invalid,
+            ),
+            (
+              'not there, no date',
+              () => places.setDate(id, down, null),
+              WriteRefusalReason.invalid,
+            ),
+            (
+              'a future date',
+              () => places.setDate(id, older, addDays(_today, 1)),
+              WriteRefusalReason.invalid,
+            ),
+            (
+              'its own date',
+              () => places.setDate(id, older, day(2024)),
+              WriteRefusalReason.invalid,
+            ),
+            (
+              "It wasn't there yet, 2023",
+              () => places.setDate(id, older, day(2024), view: _y2023),
+              WriteRefusalReason.invalid,
+            ),
+          ]) {
+        await expectLater(change(), throwsRefused(reason), reason: name);
+        expect(await snapshot(), before, reason: name);
+      }
+
+      // The boundary: "p" counts when its box opens; underneath, a row
+      // created later on its date replaces it, with the same dates shown.
+      await seedBoundary(propertyId, [
+        _row('b1', null, outline(1), order: 1),
+        _row('p', day(2022), outline(2), order: 2),
+        _row('b3', day(2024), outline(4), order: 3),
+      ]);
+      final opened = ShownDates.of(
+        (await boundaryHistory(propertyId)).placeWithId('p')!,
+      );
+      data.stamps.now = _now;
+      await data.writer.insert(
+        data.db.propertyBoundaries,
+        PropertyBoundariesCompanion(
+          id: const Value('q'),
+          propertyId: Value(propertyId),
+          effectiveFrom: const Value('2022-01-01'),
+          boundary: Value(toGeoJson(outline(3))),
+        ),
+        data.stamps.stamp,
+      );
+      final underneath = await boundaryHistory(propertyId);
+      expect([for (final r in underneath.replaced) r.id], ['p']);
+      expect(ShownDates.inHistory(underneath, 'p'), opened);
+      final beforeBoundary = await snapshot();
+      for (final date in [day(2023), day(2021), null]) {
+        await expectLater(
+          boundary.setDate(propertyId, opened, date),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: '$date',
+        );
+        expect(await snapshot(), beforeBoundary, reason: '$date');
+      }
+      // "Remove this change" on it, as before: 2022 stays "q"'s.
+      await boundary.remove(propertyId, opened);
+      final removed = await boundaryHistory(propertyId);
+      expect(removed.replaced, isEmpty);
+      expect(removed.onDate(day(2022, 6))!.id, 'q');
+
+      // A deleted feature is gone first.
+      await features.softDelete(id);
+      final deleted = await snapshot();
+      await expectLater(
+        places.setDate(id, older, day(2023)),
+        throwsRefused(WriteRefusalReason.gone),
+      );
+      expect(await snapshot(), deleted);
+    });
+
+    test('QA S05-25 AC3 (round 10, observation 27): "Change date" on the '
+        'row that counts takes both rows it replaced with it, for a '
+        'feature and for the boundary; they stay replaced and still take '
+        'no date', () async {
+      final id = await withReplaced(down: false);
+      await seedBoundary(propertyId, [
+        _row('first', null, outline(1), order: 1),
+        _row('r1', day(2022, 6, 14), outline(2), order: 2),
+        _row('r2', day(2022, 6, 14), outline(3), order: 3),
+        _row('mid', day(2022, 6, 14), outline(4), order: 4),
+        _row('last', day(2024, 3, 3), outline(5), order: 5),
+      ], prefix: 'b-');
+      for (final (write, parent, prefix, read)
+          in <
+            (PlaceWrites, String, String, Future<PlaceHistory> Function(String))
+          >[
+            (places, id, '', featureHistory),
+            (boundary, propertyId, 'b-', boundaryHistory),
+          ]) {
+        final h = await read(parent);
+        expect(
+          [for (final r in h.replaced) r.id],
+          ['${prefix}r1', '${prefix}r2'],
+          reason: prefix,
+        );
+        await write.setDate(
+          parent,
+          ShownDates.of(h.placeWithId('${prefix}mid')!),
+          day(2023, 2, 2),
+        );
+        final after = await read(parent);
+        expect(after.placeWithId('${prefix}mid')!.firstDay, day(2023, 2, 2));
+        expect(
+          [for (final r in after.replaced) r.id],
+          ['${prefix}r1', '${prefix}r2'],
+          reason: prefix,
+        );
+        for (final r in after.replaced) {
+          expect(r.effectiveFrom, day(2023, 2, 2), reason: r.id);
+        }
+        // 2022's second half is the first place's again.
+        expect(after.onDate(day(2022, 7))!.id, '${prefix}first');
+        final before = await snapshot();
+        for (final r in ['${prefix}r1', '${prefix}r2']) {
+          await expectLater(
+            write.setDate(
+              parent,
+              ShownDates.inHistory(after, r)!,
+              day(2022, 6, 14),
+            ),
+            throwsRefused(WriteRefusalReason.invalid),
+            reason: r,
+          );
+        }
+        expect(await snapshot(), before, reason: prefix);
+      }
+    });
+
+    test('QA S05-25 AC4 (round 10): "Add to the 2023 map?" compares the add '
+        'shown first: on a property whose boundary was removed, the add the '
+        'rows give for the current year or a later one is invalid (not a '
+        'past year) and any other add is changed; on a property whose '
+        'current year has a boundary, any add for it is changed; a deleted '
+        'property is gone with an add that still matches; nothing is '
+        'written', () async {
+      final removed = (await data.property('Removed')).id;
+      await seedBoundary(removed, [
+        _row('r-b1', null, outline(1), order: 1),
+        _row('r-none', day(2020, 5, 5), null, order: 2),
+      ]);
+      final rh = await boundaryHistory(removed);
+      expect(rh.today, isNull);
+      // Past and current years alike, the rows give "from Jan 1".
+      expect(yearAddOn(rh, 2023), YearAdd(day(2023)));
+      expect(yearAddOn(rh, 2026), YearAdd(day(2026)));
+      expect(offerYearAdd(rh, _y2023, _today), YearAdd(day(2023)));
+      expect(offerYearAdd(rh, const MapShown.year(2026), _today), isNull);
+      final before = await snapshot();
+      for (final (year, add, reason) in [
+        (2026, YearAdd(day(2026)), WriteRefusalReason.invalid),
+        (2027, YearAdd(day(2027)), WriteRefusalReason.invalid),
+        (2026, const YearAdd(null), WriteRefusalReason.changed),
+        (2026, YearAdd(day(2023)), WriteRefusalReason.changed),
+        (2023, const YearAdd(null), WriteRefusalReason.changed),
+        (2023, YearAdd(day(2023, 1, 2)), WriteRefusalReason.changed),
+      ]) {
+        await expectLater(
+          boundary.addToYear(removed, add, year: year, shape: outline(9)),
+          throwsRefused(reason),
+          reason: '$year, $add',
+        );
+        expect(await snapshot(), before, reason: '$year, $add');
+      }
+
+      // The current year has a boundary on this property: whatever add is
+      // asked for it is stale (the rows give none).
+      await seedBoundary(propertyId, [_row('b1', null, outline(1), order: 1)]);
+      final h = await boundaryHistory(propertyId);
+      expect(yearAddOn(h, 2026), isNull);
+      final withOne = await snapshot();
+      for (final add in [const YearAdd(null), YearAdd(day(2026))]) {
+        await expectLater(
+          boundary.addToYear(propertyId, add, year: 2026, shape: outline(9)),
+          throwsRefused(WriteRefusalReason.changed),
+          reason: '$add',
+        );
+      }
+      expect(await snapshot(), withOne);
+
+      // Gone first: the add still matches the rows, the year is past and
+      // the shape good, but the property is deleted.
+      await data.writer.softDelete(
+        data.db.properties,
+        removed,
+        data.stamps.stamp,
+      );
+      final deleted = await snapshot();
+      await expectLater(
+        boundary.addToYear(
+          removed,
+          YearAdd(day(2023)),
+          year: 2023,
+          shape: outline(9),
+        ),
+        throwsRefused(WriteRefusalReason.gone),
+      );
+      expect(await snapshot(), deleted);
     });
   });
 }
