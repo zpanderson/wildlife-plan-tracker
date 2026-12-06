@@ -3,7 +3,8 @@
 // days changedDates names and the maps it names (D40), by a brute-force
 // reading that doesn't use PlaceHistory; the offers against design 6.3's
 // table; the plain case; a past year's "Add" (Q203); the developer's
-// readings 1 to 3; and rows with one date (observation 27).
+// readings 1 to 3; and rows with one date (observation 27; its "(as
+// built)" test went on 2026-12-06: S05-9's batch fixed it, T3).
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -526,45 +527,6 @@ void main() {
   });
 
   group('QA S05-13 (round 4): two rows with one date (observation 27)', () {
-    test('QA S05-13 AC5 (as built, observation 27): "It wasn\'t there yet" '
-        'on a first place that replaced another row with its date: the '
-        'replaced row counts again, so the feature is still on the year '
-        'shown, against the dates the box names (D40)', () {
-      final rows = [
-        place('older', day(2020, 5, 1), spot(1), order: 1),
-        place('first', day(2020, 5, 1), spot(2), order: 2),
-        place('moved', day(2025, 3, 1), spot(3), order: 3),
-      ];
-      final h = PlaceHistory(rows);
-      expect([for (final r in h.replaced) r.id], ['older']);
-      final q = PlaceQuestion(
-        shown: h.inYear(2023)!,
-        view: const MapShown.year(2023),
-        today: _today,
-      );
-      expect(q.shown.id, 'first');
-      final offer = offerNotThereYet(q) as Offered;
-      final changed = changedDates(
-        q,
-        PlaceAnswer.notThereYet,
-        date: offer.defaultDate,
-      );
-      expect(changed.maps.contains(2023), isTrue);
-      final after = PlaceHistory(
-        applyAnswer(
-          rows,
-          answer: PlaceAnswer.notThereYet,
-          shown: q.shown,
-          date: offer.defaultDate,
-          newId: 'new',
-          now: written(999),
-        ),
-      );
-      // The box says 2023 loses the feature; the rows keep it there.
-      expect(after.inYear(2023)!.id, 'older');
-      expect(after.onDate(day(2021))!.shape, spot(1));
-    });
-
     test('QA S05-13 AC5: "It moved later" on a place that replaced another '
         'row: the new row takes the date and counts, so the dates named '
         'hold', () {

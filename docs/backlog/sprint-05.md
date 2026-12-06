@@ -2824,7 +2824,7 @@ stood for February's entry.
 
 ### S05-9 Changing a place: the writes
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-15 to MAP-18 (proposed, Q205), D5, D11, D35, D36, D38, D40 (proposed; AC2 waits for it, Q204), D45 (proposed, Q214; the refusal's type in AC2 to AC4, S05-21), S04-34, M10; design 6.3, 6.6, 6.10; review R5
 
 Plumbing: every screen story calls these, so they are built once.
@@ -2886,6 +2886,216 @@ S05-21 converts its throws when it is built.
 - If D40 isn't accepted when this story starts, build AC1 and AC3 to AC6,
   leave AC2's parameters in the signatures, and the main session asks the
   owner.
+
+**Handoff (developer, 2026-12-06)**
+
+Built on `8273de7` (QA round 4 merged; the brief's `b5f681d` plus QA's
+tests and docs only). D40 accepted (O54) and D45 accepted with S05-21
+merged (O56), so AC2 to AC4 are the `WriteRefused` branch. `core/data/`
+only, no screen; the one change to `core/domain/map/` is QA observation 27
+(below), as asked.
+
+- **What changed (`app/lib/`):**
+  - `core/data/place_writes.dart` (new): `PlaceWrites`, one class for a
+    feature's placements and the boundary's rows, so both take the same
+    changes in the same way (AC1). One function per change, each one
+    transaction, each returning the live rows after it:
+    - `fix(parentId, ShownDates shown, Geometry shape)`: "Fix position" /
+      "Fix the outline";
+    - `moved(parentId, shown, {date, shape})`: "It moved" / "It changed" /
+      "The property changed" (today's view);
+    - `movedLater(parentId, shown, {date, shape, MapShown? view})`: with a
+      past year's `view`, "It moved later" / "It changed later"; without,
+      S05-6's "Add an earlier place" (after the place's first day, up to
+      its last day or today);
+    - `setDate(parentId, shown, DateTime? date, {MapShown? view})`: with a
+      past year's `view`, "It wasn't there yet" / "No boundary yet";
+      without, "On the property since" and "Change date" (any day up to
+      today, or null for "from the beginning");
+    - `notThereFrom(parentId, shown, {date, required MapShown view})`: "No
+      longer there" / "No boundary from";
+    - `back(parentId, shown, {date})`: "It's back";
+    - `remove(parentId, shown)`: "Remove this change" (soft delete of that
+      row alone);
+    - `storeFromAnotherPhone(parentId, rows)`: changes from another phone
+      (D11, design 6.6), the explicit path that skips the validations,
+      D40's check and the parent's deletion; nothing calls it yet.
+    - `ShownDates` (`id`, `from`, `next`; `ShownDates.of(Place)`,
+      `ShownDates.inHistory(history, id)` for a replaced row too): the
+      dates the user was shown (AC2, D40). Take it from the view when the
+      box opens.
+    - `checkedWorkDate(date, today:)` and `refuseIfInvalid(problem)`: the
+      date check every write uses (S05-13's `workDateProblem`, by the
+      date's own fields, D2) and the `WriteRefused(invalid)` throw.
+    - Each change reads the live rows, refuses (gone, then changed, then
+      invalid), works out the rows after it with S05-13's pure functions
+      (`applyAnswer`, `applyDate`, `applyYearAdd`), writes only what differs
+      through `RowWriter` (insert, update of the date or shape, soft
+      delete) with one stamp, and runs the derive function last, all in the
+      one transaction.
+  - `MapFeatureRepository.places` (a `PlaceWrites` on
+    `map_feature_placements`; the parent id is the feature's id). A
+    feature with no live row reads as its default placement (S05-2's
+    `whenEmpty`); asked about that place, the write first makes the row
+    holding the stored shape (`_holdStoredShape`, now shared with
+    `setGeometry`), so `changes` keeps it, and a refusal rolls it back.
+  - `PropertyRepository.boundaryPlaces` (a `BoundaryPlaceWrites` on
+    `property_boundaries`; the parent id is the property's id), with
+    `addToYear(propertyId, YearAdd shown, {year, AreaGeometry shape})` for
+    S05-8's "Add to the 2023 map?" (`offerYearAdd`; refused as `changed`
+    when the rows no longer give the `YearAdd` shown).
+  - `addPlaced`'s placeholder `ArgumentError`s for dates are now
+    `WriteRefused(invalid)` by S05-13's validations (`whenThereProblems`,
+    `workDateProblem` through `checkedWorkDate`). QA round 3's observation
+    18, both gaps: a date is read by its own fields, so a local
+    `DateTime` for today is today in Central time too; a year before 0 (or
+    after 9999) is refused as invalid before the CHECK. A date with a time
+    of day stays refused. Its shape and field checks stay `ArgumentError`
+    (existing throws, review L2); "no property" stays a `StateError`.
+- **The refusals** (D45; tests use `throwsRefused(reason)`):
+  - `gone` (AC3): the feature or property is deleted or missing, or the
+    row asked about isn't one of its live rows. A deleted feature is
+    refused even when another phone left a live row under it.
+  - `changed` (AC2): `ShownDates.inHistory` of the stored rows isn't the
+    `ShownDates` given (the place's own date or the next place's differs).
+  - `invalid` (AC4): the answer isn't offered for the place on the view
+    (`offerFor`, the plain case included, with the feature's local
+    added date), the place isn't the one the view shows, the date fails
+    `answerDateProblem` (needed, not in the future, inside the limits) or
+    `checkedWorkDate`, the shape fails `placementShapeProblem` (kind,
+    S03-6 AC3 and AC4, the point limit), a removal fails
+    `removePlacementProblem`, or an answer is asked about a replaced row
+    (which takes only "Change date" and "Remove this change", S05-6 AC6).
+- **QA observation 27: fixed in S05-9's batch (2026-12-06).** Two rows on
+  one date: a write never lets a replaced row count again, so the place
+  changes on exactly the dates the box names (D40).
+  - `core/domain/map/placement_changes.dart`: new `applyDate(live, {id,
+    date})`. When the row counts, the rows it replaced (same stored date,
+    before it in the order) take the date with it and stay replaced; a
+    replaced row moves alone; a row that says nothing is left. New
+    `rowsReplacedBy(live, id)`. `applyAnswer`'s "It wasn't there yet" now
+    uses `applyDate`; `_withDate` takes null ("from the beginning"). "It
+    moved later" was already right (its new row takes the date and is
+    created last) and is unchanged.
+  - `core/domain/map/placement_checks.dart`: `removePlacementProblem`
+    counts only rows that count after the removal (`PlaceHistory` of the
+    rest): a replaced row is not "another place", and one that would count
+    once the row is gone is.
+  - S05-13's tests changed: `placement_changes_test.dart`, a second seeded
+    property test (seed `20261206`, 500 histories, half with dates holding
+    two or three rows): every answer still changes exactly the days
+    `changedDates` names, no replaced row counts again after any answer,
+    removing a replaced row changes no day, and each row's removal is
+    refused exactly when no place with a shape counts without it (1,885
+    removals, 112 refused); the first seeded test is unchanged
+    (500 histories, no shared dates). Two new examples: "It wasn't there
+    yet" on a place that replaced another (QA's case, now off 2023) and
+    `applyDate`. `placement_checks_test.dart`: the removal case (QA's case,
+    now refused). QA's two "(as built, observation 27)" tests are deleted
+    (T3: the fixing story deletes them): `placement_changes_qa_test.dart`
+    ("It wasn't there yet" … the replaced row counts again) and
+    `placement_checks_qa_test.dart` (the last place … can be removed);
+    their headers say so, and the latter's unused `placements.dart` import
+    went with its test. No other S05-13 test changed.
+- **Tests** (filed by unit, T1; no test imports a test, T2):
+  - `test/core/data/place_writes_test.dart` (new, 25): AC1 (each change on
+    a feature, "Add an earlier place", the boundary's changes and
+    `addToYear`, one transaction with a sink that fails on the second
+    write); AC2 (rows changed underneath: every function refused, nothing
+    written; each date counts; the boundary and `addToYear`); AC3 (deleted
+    feature, a row another phone left under it, removed rows, another
+    feature's row, a deleted property); AC4 (20 refusals across the seven
+    functions, each `invalid`, `isWriteRefusal` and `refusalReason` true,
+    nothing written; the plain case; a bow tie and a point for the
+    boundary; a replaced row); AC5 (after each change the derived column,
+    the stamps of changed and unchanged rows, and one `changes` row per
+    field changed with the earlier value; the boundary, null included; a
+    feature with no rows); D11 (`storeFromAnotherPhone`); AC6 (below).
+  - **AC6**, seeded, on stored rows: 150 feature histories (seed
+    `20261206`) and 50 boundary histories (seed `20261207`) of 1 to 5
+    places, a quarter of the dates holding a second row, four "todays"
+    (Feb 29, 2024 among them). Each is stored in the database; on today's
+    map, the current year, a past year and a date, each offered answer is
+    written through its function on the stored rows (inside a
+    transaction then undone, so each starts from the same rows), read
+    back, and compared day by day from 2010 to today with
+    `changedDates`: the place differs on exactly the days named and is the
+    answer's result on them; today's map and each year's map differ
+    exactly as named; no replaced row counts again; the derived column is
+    the latest live shape (the latest row for the boundary). The boundary
+    also runs `addToYear` on past years with none (`yearAddDates`).
+  - `test/core/data/map_feature_repository_test.dart`: S05-1 AC4's date
+    refusal test now expects `throwsRefused(invalid)` (dated note) and
+    adds a year before 0 and 10000; a new test for observation 18 (a
+    local today, a local "taken down" today, year 0).
+- **Probes** (each broken alone, the tests run, restored; logs
+  `dev-s05-9-probe-*.log`): `applyDate` moving the row alone: 5 failed
+  (the two new S05-13 examples, the new S05-13 property test and both AC6
+  tests); `removePlacementProblem` counting replaced rows: 2; D40's check
+  off: 3 (AC2); a deleted feature not refused: 1 (the row another phone
+  left); a missing row refused as `changed`: 2 (AC3); `checkAnswer`'s
+  date check off: 2; `checkShape` off: 2; the view check off: 1; no derive
+  after a change: 7; no transaction: 2; the boundary deriving a deleted
+  property: 1; observation 18's instant comparison back: 1 with
+  `TZ=America/Chicago`, none in UTC (CI runs both zones); `workDateProblem`
+  replaced by the future check alone (a year before 0): 2.
+- **Readings, for QA and the screen stories (S05-4, S05-5, S05-6, S05-8,
+  S05-10, S05-11, S05-14):**
+  1. *What to call.* Build `ShownDates.of(place)` from the place the view
+     shows when the box opens (design 6.10); pass the view for the answers
+     whose offer depends on it (`movedLater`, `setDate`'s "It wasn't there
+     yet", `notThereFrom`); show the tool's one message on any refusal
+     (`isWriteRefusal`/`writeSucceeded`; `refusalReason(error)` if a
+     reason is ever needed, never `error is WriteRefused`). S05-10's
+     radio of answers maps one to one onto the functions. S05-4 replaces
+     `setGeometry` with `places.fix` / `places.moved`; a raw feature with
+     no rows works (the default placement is made first).
+  2. *The plain case for the boundary.* The write passes no added date for
+     the boundary (S05-13 gives it none), so "The property changed" is
+     offered on the day the boundary was first drawn if the screen asks
+     it. S05-8 AC1 says the screen asks only "Fix the outline" that day;
+     the write accepts either.
+  3. *"Change date" and replaced rows.* Moving a place that counts takes
+     the rows it replaced with it (observation 27); moving a replaced row
+     moves it alone. "Remove this change" on the row that counts lets the
+     row it replaced count again, as a merge reads it; S05-6's list shows
+     that.
+  4. *`removePlacementProblem` is about places that count.* A feature
+     whose only shape is on a replaced row under a "not there" row can't
+     lose its last counted shape; removing the "not there" row is allowed
+     (the replaced row counts again).
+  5. *`whenThereProblems` and local dates* (for S05-11, not changed here):
+     it compares `calendarDate(takenDown)` with `since` as given, so a
+     local `since` in a zone ahead of UTC would let "Taken down on" equal
+     "since". `addPlaced` passes `calendarDate(since)`; the form should
+     too (or the analyst may want the function to take the calendar date
+     itself).
+  6. *A clock behind another phone's.* A new row is created at this
+     phone's stamp; a row with a later `created_at` from another phone's
+     clock on the same date would still count over it. Only "It moved
+     later" adds a row on an existing date. For the sync design pass.
+  7. *`storeFromAnotherPhone`* inserts rows it hasn't, updates live rows
+     that differ and soft-deletes live rows not given. A given row that is
+     stored deleted (a restore by merge) isn't handled: that, and keeping
+     the other phone's stamps, is the sync design pass's. On a deleted
+     property it doesn't derive the boundary (observation 14: the copy
+     keeps its outline); every other write refuses a deleted property.
+  8. *`changes` for a removal or an insert.* As S05-1's reading 2 and
+     observation 13: only the date and the shape keep history, so a new
+     row and a soft delete write no `changes` row; their stamps record
+     them.
+- **Runs:** `flutter analyze`: no issues; `dart format
+  --set-exit-if-changed lib test`: clean. The committed shards (T4;
+  `dart run tool/test_shards.dart --shard k --of 3 --run`, 686 files, two
+  at a time), in UTC: shard 1 (229 files), 2,706 passed, 8 skipped, 15 min
+  16 s (`place_writes_test.dart` is in it); shard 2 (229 files), 3,050
+  passed, 16 min 3 s, beside shard 1; shard 3 (228 files), 3,059 passed,
+  4 skipped, 10 min 39 s. In all 8,815 passed, 12 skipped (the host's:
+  `TZ=America/Chicago` and `SEED_MAP_BACKUP`), none failed. Also run with
+  `TZ=America/Chicago`: `place_writes_test.dart`,
+  `map_feature_repository_test.dart` and `test/core/domain/map/` (all
+  pass). Logs `dev-s05-9-shard-1.log` to `-3.log` and the probes' in the
+  session's scratchpad.
 
 ### S05-4 "It moved" or "Fix position"
 

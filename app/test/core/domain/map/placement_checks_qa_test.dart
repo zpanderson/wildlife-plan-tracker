@@ -2,15 +2,14 @@
 // word against `sprint-05.md`'s "Texts and labels" (design 6.3 and 6.11):
 // written dates that aren't real, the limits' message with today's date,
 // "Taken down on" on the day it was put in, singular advice (reading 5),
-// "after" (reading 4), an entry on the removal date, and rows with one
-// date (observation 27).
+// "after" (reading 4), and an entry on the removal date. (Its "(as built,
+// observation 27)" test went on 2026-12-06: S05-9's batch fixed it, T3.)
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_checks.dart';
-import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 
 import '../../../support/placement_helpers.dart';
 
@@ -128,23 +127,6 @@ void main() {
       expect(
         placementShapeProblem(spot(1), GeometryKind.line),
         "The shape doesn't match the feature",
-      );
-    });
-
-    test('QA S05-13 AC6 (as built, observation 27): the last place with a '
-        'shape that counts can be removed when a replaced row with a shape '
-        'remains; then no place with a shape counts', () {
-      final rows = [
-        place('a', null, spot(1), order: 1),
-        place('moved', day(2025), spot(2), order: 2),
-        gone('down', day(2025), order: 3),
-      ];
-      expect(removePlacementProblem(rows, 'a'), isNull);
-      final after = PlaceHistory(rows.where((r) => r.id != 'a'));
-      expect(after.places.where((p) => !p.isNotThere), isEmpty);
-      expect(
-        removePlacementProblem([place('a', null, spot(1))], 'a'),
-        "The only place can't be removed. Delete the feature instead.",
       );
     });
   });

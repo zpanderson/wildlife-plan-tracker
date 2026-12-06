@@ -118,9 +118,17 @@ String? placementShapeProblem(Geometry shape, GeometryKind kind) {
 }
 
 /// Removing the placement [id] of a feature's [live] placements (S05-13
-/// AC6): [onlyPlaceMessage] when no other live row has a shape, else null.
+/// AC6): [onlyPlaceMessage] when, without it, no row that counts has a
+/// shape, else null. A replaced row (`PlaceHistory.replaced`) isn't a
+/// place, so it doesn't count; one that would count once [id] is gone does
+/// (QA observation 27, fixed in S05-9's batch).
 String? removePlacementProblem(Iterable<Placement> live, String id) =>
-    live.any((row) => row.id != id && row.hasShape) ? null : onlyPlaceMessage;
+    PlaceHistory([
+      for (final row in live)
+        if (row.id != id) row,
+    ]).rows.any((row) => row.hasShape)
+    ? null
+    : onlyPlaceMessage;
 
 /// Advice on an entry dated [entryDate] that names [featureName], when the
 /// feature wasn't on the map that day by [history] (S05-13 AC7): "Feeder 4

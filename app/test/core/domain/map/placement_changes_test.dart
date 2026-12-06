@@ -672,6 +672,93 @@ void main() {
       );
     });
 
+    test('S05-13 AC5 (QA observation 27, fixed in S05-9\'s batch): "It '
+        'wasn\'t there yet" on a first place that replaced another row with '
+        'its date: the replaced row takes the date with it, so the feature '
+        'is off the year shown and the earlier years, as the box names', () {
+      final rows = [
+        place('older', day(2020, 5, 1), spot(1), order: 1),
+        place('first', day(2020, 5, 1), spot(2), order: 2),
+        place('moved', day(2025, 3, 1), spot(3), order: 3),
+      ];
+      final h = history(rows);
+      final q = ask(h, y2023);
+      expect(q.shown.id, 'first');
+      final offer = offerNotThereYet(q) as Offered;
+      final changed = changedDates(
+        q,
+        PlaceAnswer.notThereYet,
+        date: offer.defaultDate,
+      );
+      final applied = applyAnswer(
+        rows,
+        answer: PlaceAnswer.notThereYet,
+        shown: q.shown,
+        date: offer.defaultDate,
+        newId: 'new',
+        now: now,
+      );
+      final after = PlaceHistory(applied);
+      expect(after.inYear(2023), isNull);
+      expect(after.onDate(day(2021)), isNull);
+      expect(after.onDate(day(2024))!.id, 'first');
+      expect([for (final r in after.replaced) r.id], ['older']);
+      expect(
+        {for (final r in applied) r.id: r.effectiveFrom},
+        {'older': day(2024), 'first': day(2024), 'moved': day(2025, 3, 1)},
+      );
+      expect(changed.maps.contains(2023), isTrue);
+      expect(changed.first, day(2020, 5, 1));
+      expect(changed.last, day(2023, 12, 31));
+    });
+
+    test('S05-9 AC1 (QA observation 27): applyDate ("On the property since", '
+        '"Change date") takes the rows the place replaced with it; a '
+        'replaced row moves alone; null is "from the beginning"; a row that '
+        'says nothing stays', () {
+      final rows = [
+        place('nothing', null, null, order: 0),
+        place('a1', day(2022), spot(1), order: 1),
+        place('a2', day(2022), spot(2), order: 2),
+        place('a3', day(2022), spot(3), order: 3),
+        place('b', day(2024), spot(4), order: 4),
+      ];
+      expect(rowsReplacedBy(rows, 'a3').map((r) => r.id), ['a1', 'a2']);
+      expect(rowsReplacedBy(rows, 'a2'), isEmpty);
+      expect(rowsReplacedBy(rows, 'nothing'), isEmpty);
+      expect(rowsReplacedBy(rows, 'missing'), isEmpty);
+      Map<String, DateTime?> dates(List<Placement> applied) => {
+        for (final r in applied) r.id: r.effectiveFrom,
+      };
+      expect(dates(applyDate(rows, id: 'a3', date: day(2023))), {
+        'nothing': null,
+        'a1': day(2023),
+        'a2': day(2023),
+        'a3': day(2023),
+        'b': day(2024),
+      });
+      expect(dates(applyDate(rows, id: 'a2', date: day(2023))), {
+        'nothing': null,
+        'a1': day(2022),
+        'a2': day(2023),
+        'a3': day(2022),
+        'b': day(2024),
+      });
+      final fromStart = applyDate(rows, id: 'a3', date: null);
+      expect(dates(fromStart).values.where((d) => d != null), [day(2024)]);
+      expect(PlaceHistory(fromStart).rows.first.id, 'a3');
+      expect(PlaceHistory(fromStart).replaced.map((r) => r.id), ['a1', 'a2']);
+      expect(
+        () => applyDate(rows, id: 'missing', date: day(2023)),
+        throwsArgumentError,
+      );
+      // A date that couldn't be read is replaced.
+      final odd = [place('x', null, spot(1), badDate: '2023-02-30')];
+      final fixed = applyDate(odd, id: 'x', date: day(2023, 3));
+      expect(fixed.single.unreadableDate, isNull);
+      expect(fixed.single.effectiveFrom, day(2023, 3));
+    });
+
     test('S05-13 AC5: "It\'s back" with a shape this version can\'t read '
         'keeps it as stored, unread (D16)', () {
       final odd = history([
@@ -732,6 +819,35 @@ void main() {
       expect(stats.featureAdds, greaterThan(400));
       expect(stats.views, containsAll(['today', 'current', 'past', 'date']));
     });
+
+    test('S05-13 AC5, AC6 (QA observation 27, fixed in S05-9\'s batch): over '
+        'generated histories where some dates hold two or three rows (a '
+        'merge, or "Change date" onto another place\'s date), each offered '
+        'answer still changes the place on exactly the days changedDates '
+        'names, and no replaced row counts again; removing a replaced row '
+        'changes no day; removing a row is refused exactly when no place '
+        'with a shape would count without it', () {
+      final stats = _Property(
+        seed: 20261206,
+        sameDates: true,
+      ).run(histories: 500);
+      for (final answer in PlaceAnswer.values) {
+        expect(stats.applied[answer], greaterThan(100), reason: answer.name);
+      }
+      // Histories with replaced rows, and answers on a place that replaced
+      // one, are exercised.
+      expect(stats.withReplaced, greaterThan(120));
+      for (final answer in PlaceAnswer.values) {
+        expect(
+          stats.onReplacing[answer],
+          greaterThan(answer == PlaceAnswer.back ? 20 : 100),
+          reason: answer.name,
+        );
+      }
+      expect(stats.removals, greaterThan(1000));
+      expect(stats.removalsRefused, greaterThan(50));
+      expect(stats.replacedRemoved, greaterThan(200));
+    });
   });
 }
 
@@ -742,14 +858,26 @@ PointGeometry _nextShape() => spot(++_shapes);
 /// The property test of S05-13 AC5, as the design's throwaway check ran it
 /// (section 2): random histories of 1 to 5 places (no two with one date), a
 /// random today, and each answer applied in each view it is offered in.
+///
+/// With [sameDates] (QA observation 27), half the histories also have
+/// dates holding two or three rows, so some rows are replaced; each
+/// change is then also checked to leave every replaced row replaced, and
+/// each row's removal is checked (S05-13 AC6).
 final class _Property {
-  _Property({required int seed}) : random = Random(seed);
+  _Property({required int seed, this.sameDates = false})
+    : random = Random(seed);
 
   final Random random;
+  final bool sameDates;
   final applied = {for (final a in PlaceAnswer.values) a: 0};
+  final onReplacing = {for (final a in PlaceAnswer.values) a: 0};
   final views = <String>{};
   var yearAdds = 0;
   var featureAdds = 0;
+  var withReplaced = 0;
+  var removals = 0;
+  var removalsRefused = 0;
+  var replacedRemoved = 0;
 
   static final _base = day(2010);
   static final _todays = [
@@ -762,9 +890,12 @@ final class _Property {
   _Property run({required int histories}) {
     for (var n = 0; n < histories; n++) {
       final today = _todays[random.nextInt(_todays.length)];
-      final rows = _history(today);
+      final shared = sameDates && random.nextBool();
+      final rows = _history(today, shared: shared);
       final h = PlaceHistory(rows);
-      expect(h.replaced, isEmpty);
+      if (!shared) expect(h.replaced, isEmpty);
+      if (h.replaced.isNotEmpty) withReplaced++;
+      if (sameDates) _checkRemovals(rows, h, today);
       final pastYear = 2012 + random.nextInt(today.year - 2012);
       for (final (name, view) in [
         ('today', MapShown.today),
@@ -795,9 +926,11 @@ final class _Property {
         for (final answer in PlaceAnswer.values) {
           final offer = offerFor(answer, q);
           if (offer is! Offered) continue;
+          final replacing = rowsReplacedBy(rows, shown.id).isNotEmpty;
           for (final date in _datesIn(offer, today)) {
             _check(rows, q, answer, offer, date);
             applied[answer] = applied[answer]! + 1;
+            if (replacing) onReplacing[answer] = onReplacing[answer]! + 1;
           }
         }
       }
@@ -807,8 +940,11 @@ final class _Property {
   }
 
   /// One history: the first row has a shape (null date half the time),
-  /// each later row a shape or "not there", on distinct dates.
-  List<Placement> _history(DateTime today) {
+  /// each later row a shape or "not there", on distinct dates. With
+  /// [shared], some dates hold one or two more rows (a shape or "not
+  /// there", created before or after), so one of them counts and the
+  /// others are replaced.
+  List<Placement> _history(DateTime today, {bool shared = false}) {
     final count = 1 + random.nextInt(5);
     final dates = <DateTime>{};
     while (dates.length < count) {
@@ -827,9 +963,44 @@ final class _Property {
           order: random.nextInt(50),
         ),
       );
+      if (shared && random.nextInt(3) == 0) {
+        for (var k = 1 + random.nextInt(2); k > 0; k--) {
+          rows.add(
+            place(
+              'r$i-$k',
+              from,
+              random.nextInt(10) < 3 ? null : _nextShape(),
+              order: random.nextInt(50),
+            ),
+          );
+        }
+      }
     }
     rows.shuffle(random);
     return rows;
+  }
+
+  /// Each row's removal (S05-13 AC6): refused exactly when no place with
+  /// a shape counts without it; a replaced row's removal changes no day.
+  void _checkRemovals(List<Placement> rows, PlaceHistory h, DateTime today) {
+    final days = today.difference(_base).inDays + 1;
+    final was = _byDay(h, days);
+    final replaced = {for (final row in h.replaced) row.id};
+    for (final row in rows) {
+      final left = PlaceHistory([
+        for (final other in rows)
+          if (other.id != row.id) other,
+      ]);
+      final problem = removePlacementProblem(rows, row.id);
+      final shapeCounts = left.places.any((place) => !place.isNotThere);
+      expect(problem == null, shapeCounts, reason: 'remove ${row.id}: $h');
+      removals++;
+      if (problem != null) removalsRefused++;
+      if (replaced.contains(row.id)) {
+        expect(_byDay(left, days), was, reason: 'remove ${row.id}: $h');
+        replacedRemoved++;
+      }
+    }
   }
 
   /// A day from [firstYear] to [today], often Jan 1 or Dec 31.
@@ -880,6 +1051,12 @@ final class _Property {
       shape: shape,
       newId: 'new',
       now: written(999),
+    );
+    // No replaced row counts again (QA observation 27).
+    expect(
+      {for (final row in PlaceHistory(after).replaced) row.id},
+      containsAll({for (final row in q.history.replaced) row.id}),
+      reason: '${answer.name} on ${q.view} with $date: ${q.history}',
     );
     final changed = changedDates(q, answer, date: date);
     final expected = switch (answer) {
