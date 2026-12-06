@@ -7,7 +7,6 @@ import '../../domain/map/geo_point.dart';
 import '../../domain/map/geojson.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/map/inner_point.dart';
-import '../../domain/map/map_shown.dart';
 import '../../domain/map/placement.dart';
 import '../../domain/map/placement_changes.dart';
 import '../../domain/month_day.dart';
@@ -888,26 +887,28 @@ final class BoundaryPlaceWrites extends PlaceWrites {
   /// drawn on [year]'s map, which has none, as a new row from [shown]'s
   /// date (`applyYearAdd`). [shown] is the `offerYearAdd` the box showed.
   ///
-  /// Refused, writing nothing, as `gone` when the property is gone; as
-  /// `invalid` when [year] isn't a past year or [shape] fails today's
-  /// rules; as `changed` when the rows no longer give [shown] (D40): the
-  /// year has a boundary now, or the new row's date would differ.
+  /// Refused, writing nothing, in the library's order: as `gone` when the
+  /// property is gone; then as `changed` when the rows no longer give
+  /// [shown] (D40): the year has a boundary now, or the new row's date
+  /// would differ; then as `invalid` when [shape] fails today's rules or
+  /// [year] isn't a past year (S05-25 AC4).
   Future<List<Placement>> addToYear(
     String propertyId,
     YearAdd shown, {
     required int year,
     required AreaGeometry shape,
   }) => change(propertyId, null, (c) {
-    c.checkShape(shape);
-    if (year >= c.today.year) {
-      throw WriteRefused(WriteRefusalReason.invalid, '$year is not past');
-    }
-    final add = offerYearAdd(c.history, MapShown.year(year), c.today);
+    // `offerYearAdd`'s rows, compared before the shape and the year.
+    final add = yearAddOn(c.history, year);
     if (add != shown) {
       throw WriteRefused(
         WriteRefusalReason.changed,
         'Shown $shown, stored $add',
       );
+    }
+    c.checkShape(shape);
+    if (year >= c.today.year) {
+      throw WriteRefused(WriteRefusalReason.invalid, '$year is not past');
     }
     return applyYearAdd(
       c.before,

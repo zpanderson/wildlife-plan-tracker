@@ -6,7 +6,9 @@
 // (AC3). With the fake surface. S05-3 AC8 (2026-12-06): for a feature
 // that was there in the year with no work logged in it, "Show" now turns
 // "Only features with work logged" off and keeps the year; those tests
-// changed with a dated note.
+// changed with a dated note. S05-25 AC1 (2026-12-06): the store's tests of
+// "Show" (S04-31 AC4, S04-38 AC3) moved here, against `showHiddenFeature`.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -17,8 +19,12 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/map_data.dart'
+    show entryYearsByFeatureProvider, showHiddenFeature;
 
 import '../../support/feature_helpers.dart';
+import '../../support/test_app.dart';
+import '../../support/widget_ref_scope.dart';
 import 'add_point_test.dart' show choose, save, typeField;
 import 'feature_sheet_test.dart' show inSheet, openFeature, ranch, sheet;
 import 'map_filters_test.dart' show drawn, filterBar, storedFilter;
@@ -458,6 +464,201 @@ void main() {
       expect(hiddenLine, findsNothing);
       expect(drawn(map), {feeder.id});
       expect(selectedPoint(map), feeder.id);
+    });
+  });
+
+  // S05-25 AC1 (2026-12-06): `MapFilterStore.showFeature` had no caller
+  // since S05-3 and still applied S04-38's rule, so it went. Its tests,
+  // `map_filter_store_test.dart`'s S04-31 AC4 (three) and
+  // `map_filter_store_show_year_test.dart`'s S04-38 AC3 (three, the whole
+  // file), are rewritten here against `showHiddenFeature`, which applies
+  // design 6.3's rule (`showingInView`): no test of `showHiddenFeature` or
+  // `showingInView` had their arrangement (the filter saved at the tap,
+  // another property's filter, the stored text). Each keeps its
+  // arrangement and assertions; where the feeder, on the 2026 map, has no
+  // work in 2026, it now expects 2026 kept and "Only features with work
+  // logged" off (S05-3 AC8), where S04-38 set "Any year".
+  group('S04-31 AC4, S04-38 AC3: showHiddenFeature saves the changed '
+      'filter', () {
+    const propertyId = 'property-a';
+    final feeder = MapFeatureInfo(
+      id: 'feeder-1',
+      type: MapFeatureType.feeder,
+      name: 'Feeder 1',
+      activity: Activity.supplementalFood,
+      geometry: PointGeometry(gp(30.75, -98.68)),
+    );
+
+    /// A scope on today, Nov 28, 2026, whose years of work are [years],
+    /// loaded as the map loads them; the app, its store and the ref.
+    Future<(TestApp, MapFilterStore, WidgetRef)> scope(
+      WidgetTester tester, {
+      Map<String, Set<int>> years = const {},
+    }) async {
+      final app = TestApp();
+      final ref = await pumpRefScope(tester, [
+        ...app.overrides,
+        entryYearsByFeatureProvider.overrideWith(
+          (ref, _) => Stream.value(years),
+        ),
+      ], watch: (ref) => ref.watch(entryYearsByFeatureProvider(propertyId)));
+      expect(ref.read(entryYearsByFeatureProvider(propertyId)).value, years);
+      return (app, MapFilterStore(app.settings), ref);
+    }
+
+    /// [store]'s filter for the property as its `watch` first gives it,
+    /// read in real time: the stream's timers don't run in the test's.
+    Future<MapFilter?> watched(WidgetTester tester, MapFilterStore store) =>
+        tester.runAsync(() => store.watch(propertyId).first);
+
+    testWidgets('S04-31 AC4, S05-3 AC8: with a year set and no work in it, '
+        "the property's saved filter is the changed one: activity and type "
+        'shown, the year kept, "Only features with work logged" off, the '
+        'rest kept, under the same key and JSON names; another property '
+        'keeps its own', (tester) async {
+      final (app, store, ref) = await scope(tester);
+      final hiding = MapFilter(
+        hiddenActivities: [Activity.supplementalFood, Activity.census],
+        hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
+        year: 2026,
+      );
+      await store.save(propertyId, hiding);
+      final other = MapFilter(
+        hiddenActivities: [Activity.supplementalFood],
+        year: 2025,
+      );
+      await store.save('property-b', other);
+
+      expect(await showHiddenFeature(ref, propertyId, feeder), isTrue);
+      final expected = MapFilter(
+        hiddenActivities: [Activity.census],
+        hiddenTypes: [MapFeatureType.gate],
+        year: 2026,
+        onlyWithWork: false,
+      );
+      expect(await store.load(propertyId), expected);
+      expect(await watched(tester, store), expected);
+      // Stored under the same key, in the same names (D6), with S05-2
+      // AC9's `onlyWithWork` after the four keys.
+      expect(
+        await app.settings.getValue('map.filters.property-a'),
+        '{"hiddenActivities":["census"],"hideNoActivity":false,'
+        '"hiddenTypes":["gate"],"year":2026,"onlyWithWork":false}',
+      );
+      expect(await store.load('property-b'), other);
+    });
+
+    testWidgets('S04-31 AC4: with no year set, the saved filter shows the '
+        'activity and type and keeps the rest', (tester) async {
+      final (_, store, ref) = await scope(tester);
+      await store.save(
+        propertyId,
+        MapFilter(hiddenTypes: [MapFeatureType.feeder], hideNoActivity: true),
+      );
+      expect(await showHiddenFeature(ref, propertyId, feeder), isTrue);
+      expect(await store.load(propertyId), MapFilter(hideNoActivity: true));
+    });
+
+    testWidgets('S04-31 AC4, S05-3 AC8: it starts from the filter saved now, '
+        'not an older copy', (tester) async {
+      final (_, store, ref) = await scope(tester);
+      await store.save(propertyId, MapFilter(year: 2026));
+      await store.save(
+        propertyId,
+        MapFilter(hiddenTypes: [MapFeatureType.gate], year: 2026),
+      );
+      expect(await showHiddenFeature(ref, propertyId, feeder), isTrue);
+      expect(
+        await store.load(propertyId),
+        MapFilter(
+          hiddenTypes: [MapFeatureType.gate],
+          year: 2026,
+          onlyWithWork: false,
+        ),
+      );
+    });
+
+    testWidgets('S04-38 AC3: with 2026 work given, the saved filter keeps '
+        '2026, under map.filters.<propertyId> with the same JSON names; '
+        'another property keeps its own', (tester) async {
+      final (app, store, ref) = await scope(
+        tester,
+        years: const {
+          'feeder-1': {2026},
+        },
+      );
+      await store.save(
+        propertyId,
+        MapFilter(
+          hiddenActivities: [Activity.supplementalFood, Activity.census],
+          hiddenTypes: [MapFeatureType.gate],
+          year: 2026,
+        ),
+      );
+      final other = MapFilter(
+        hiddenActivities: [Activity.supplementalFood],
+        year: 2026,
+      );
+      await store.save('property-b', other);
+
+      expect(await showHiddenFeature(ref, propertyId, feeder), isTrue);
+      final expected = MapFilter(
+        hiddenActivities: [Activity.census],
+        hiddenTypes: [MapFeatureType.gate],
+        year: 2026,
+      );
+      expect(await store.load(propertyId), expected);
+      expect(await watched(tester, store), expected);
+      expect(MapFilterStore.keyFor(propertyId), 'map.filters.property-a');
+      expect(
+        await app.settings.getValue('map.filters.property-a'),
+        '{"hiddenActivities":["census"],"hideNoActivity":false,'
+        '"hiddenTypes":["gate"],"year":2026,"onlyWithWork":true}',
+      );
+      expect(await store.load('property-b'), other);
+    });
+
+    testWidgets('S04-38 AC3, S05-3 AC8: with no work that year given, the '
+        'saved filter keeps the year and turns "Only features with work '
+        'logged" off', (tester) async {
+      final (app, store, ref) = await scope(
+        tester,
+        years: const {
+          'feeder-1': {2025},
+        },
+      );
+      await store.save(
+        propertyId,
+        MapFilter(hiddenActivities: [Activity.supplementalFood], year: 2026),
+      );
+      expect(await showHiddenFeature(ref, propertyId, feeder), isTrue);
+      expect(
+        await app.settings.getValue('map.filters.property-a'),
+        '{"hiddenActivities":[],"hideNoActivity":false,'
+        '"hiddenTypes":[],"year":2026,"onlyWithWork":false}',
+      );
+    });
+
+    testWidgets('S04-38 AC3: the year is the one saved at the tap, checked '
+        'against the years given at the tap', (tester) async {
+      final (_, store, ref) = await scope(
+        tester,
+        years: const {
+          'feeder-1': {2025},
+        },
+      );
+      // The map's older copy had 2026; the filter saved now has 2025, which
+      // the feeder has work in, so it is kept.
+      await store.save(
+        propertyId,
+        MapFilter(hiddenTypes: [MapFeatureType.feeder], year: 2026),
+      );
+      await store.save(
+        propertyId,
+        MapFilter(hiddenTypes: [MapFeatureType.feeder], year: 2025),
+      );
+      expect(await showHiddenFeature(ref, propertyId, feeder), isTrue);
+      expect(await store.load(propertyId), MapFilter(year: 2025));
     });
   });
 }

@@ -5,7 +5,10 @@
 // property or place is gone (AC3), or a validation fails (AC4, D11); the
 // derived column, the stamps and `changes` afterward (AC5, M10); and, over
 // seeded histories stored in the database, each change alters exactly the
-// days S05-13's `changedDates` names (AC6).
+// days S05-13's `changedDates` names (AC6). S05-25 (2026-12-06): the
+// writes refuse what no screen offers ("Fix position" on a row with no
+// readable shape, AC2; "Change date" on a replaced row, AC3), and "Add to
+// the 2023 map?" follows the library's order (AC4).
 import 'dart:convert';
 import 'dart:math';
 
@@ -924,9 +927,16 @@ void main() {
         boundary.fix(propertyId, shown, spot(1)),
         throwsRefused(WriteRefusalReason.invalid),
       );
+      // Changed on 2026-12-06 by S05-25 AC4: "Add to the 2023 map?" checks
+      // the add shown before the year, so a year that isn't past is
+      // refused as invalid when the rows give the add asked: here a
+      // property with no boundary, where every year would take it from the
+      // beginning. This property's 2026 has a boundary, so the same call
+      // on it is now `changed` (S05-25 AC4's test).
+      final none = (await data.property('No outline')).id;
       await expectLater(
         boundary.addToYear(
-          propertyId,
+          none,
           const YearAdd(null),
           year: 2026,
           shape: outline(9),
@@ -935,8 +945,12 @@ void main() {
       );
     });
 
-    test('S05-9 AC4: a replaced row takes "Change date" and "Remove this '
-        'change" only (S05-6 AC6)', () async {
+    // Changed on 2026-12-06 by S05-25 AC3: "Change date" on a replaced row
+    // is refused as invalid, writing nothing, where it moved the row alone
+    // (design 6.1, "Where it's been"; S05-6 AC6). Its name said "takes
+    // "Change date" and "Remove this change" only".
+    test('S05-9 AC4, S05-25 AC3: a replaced row takes "Remove this change" '
+        'only (S05-6 AC6)', () async {
       final id = await seedFeature([
         _row('a', null, spot(1), order: 1),
         _row('older', day(2024), spot(2), order: 2),
@@ -949,9 +963,15 @@ void main() {
         places.fix(id, replaced, spot(9)),
         throwsRefused(WriteRefusalReason.invalid),
       );
-      await places.setDate(id, replaced, day(2023));
+      final before = await snapshot();
+      await expectLater(
+        places.setDate(id, replaced, day(2023)),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before);
       final after = await featureHistory(id);
-      expect([for (final r in after.rows) r.id], ['a', 'older', 'newer']);
+      expect([for (final r in after.rows) r.id], ['a', 'newer']);
+      expect([for (final r in after.replaced) r.id], ['older']);
       final again = await seedFeature([
         _row('a', null, spot(1), order: 1),
         _row('older', day(2024), spot(2), order: 2),
@@ -1063,6 +1083,255 @@ void main() {
         date: day(2025),
       );
       expect(PlaceHistory(rows).today!.shape, spot(1));
+    });
+  });
+
+  group('S05-25: the writes refuse what no screen offers', () {
+    /// A shape no version reads, stored as text (D16).
+    const circle = '{"type":"Circle"}';
+    final bowTie = AreaGeometry([
+      AreaPart([
+        GeoPoint(30.00, -98.00),
+        GeoPoint(30.01, -97.99),
+        GeoPoint(30.01, -98.00),
+        GeoPoint(30.00, -97.99),
+      ]),
+    ]);
+
+    test('S05-25 AC2 (D16, D40): "Fix position" / "Fix the outline" on a '
+        '"not there" row or a shape this version can\'t read is refused as '
+        'invalid and writes nothing, for a feature and for the boundary; a '
+        'place with a readable shape is fixed, today\'s or not', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('odd', day(2022), spot(2), order: 2),
+        _row('down', day(2024), null, order: 3),
+      ]);
+      await data.writer.update(
+        data.db.mapFeaturePlacements,
+        'odd',
+        const MapFeaturePlacementsCompanion(geometry: Value(circle)),
+        data.stamps.stamp,
+      );
+      await seedBoundary(propertyId, [
+        _row('b1', null, outline(1), order: 1),
+        _row('b-odd', day(2022), outline(2), order: 2),
+        _row('b-down', day(2024), null, order: 3),
+      ]);
+      await data.writer.update(
+        data.db.propertyBoundaries,
+        'b-odd',
+        const PropertyBoundariesCompanion(boundary: Value(circle)),
+        data.stamps.stamp,
+      );
+      final h = await featureHistory(id);
+      final hb = await boundaryHistory(propertyId);
+      final before = await snapshot();
+      for (final (write, parent, history, row, shape) in [
+        (places, id, h, 'odd', spot(9)),
+        (places, id, h, 'down', spot(9)),
+        (boundary, propertyId, hb, 'b-odd', outline(9)),
+        (boundary, propertyId, hb, 'b-down', outline(9)),
+      ]) {
+        final place = history.placeWithId(row)!;
+        expect(place.isDrawn, isFalse, reason: row);
+        await expectLater(
+          write.fix(parent, ShownDates.of(place), shape),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: row,
+        );
+        // The library's order: dates no longer shown are `changed` first.
+        await expectLater(
+          write.fix(parent, ShownDates(id: place.id, from: day(2001)), shape),
+          throwsRefused(WriteRefusalReason.changed),
+          reason: '$row, stale',
+        );
+        expect(await snapshot(), before, reason: row);
+      }
+      expect(h.today, isNull);
+      expect(hb.today, isNull);
+      // A place with a shape, off today's map, takes a fix.
+      await places.fix(id, ShownDates.of(h.placeWithId('a')!), spot(9));
+      await boundary.fix(
+        propertyId,
+        ShownDates.of(hb.placeWithId('b1')!),
+        outline(9),
+      );
+      expect((await featureHistory(id)).onDate(day(2021))!.shape, spot(9));
+      expect(
+        (await boundaryHistory(propertyId)).onDate(day(2021))!.shape,
+        outline(9),
+      );
+      expect((await featureHistory(id)).today, isNull);
+      // Today's place, as before.
+      final other = await twoPlaces();
+      final today = ShownDates.of((await featureHistory(other)).today!);
+      await places.fix(other, today, spot(8));
+      expect((await featureHistory(other)).today!.shape, spot(8));
+    });
+
+    test('S05-25 AC3: "Change date" (no view) on a replaced row is refused as '
+        'invalid and writes nothing, with a date or none, for a feature and '
+        'for the boundary, also when it became replaced after its box '
+        'opened; on the row that counts it takes the rows it replaced with '
+        'it; "Remove this change" on a replaced row is unchanged', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('older', day(2024), spot(2), order: 2),
+        _row('newer', day(2024), spot(3), order: 3),
+      ]);
+      await seedBoundary(propertyId, [
+        _row('b1', null, outline(1), order: 1),
+        _row('b-older', day(2024), outline(2), order: 2),
+        _row('b-newer', day(2024), outline(3), order: 3),
+      ]);
+      final h = await featureHistory(id);
+      final hb = await boundaryHistory(propertyId);
+      expect([for (final r in h.replaced) r.id], ['older']);
+      expect([for (final r in hb.replaced) r.id], ['b-older']);
+      final before = await snapshot();
+      for (final (write, parent, shown) in [
+        (places, id, ShownDates.inHistory(h, 'older')!),
+        (boundary, propertyId, ShownDates.inHistory(hb, 'b-older')!),
+      ]) {
+        for (final date in [day(2023), day(2025), null]) {
+          await expectLater(
+            write.setDate(parent, shown, date),
+            throwsRefused(WriteRefusalReason.invalid),
+            reason: '${shown.id} to $date',
+          );
+          expect(await snapshot(), before, reason: '${shown.id} to $date');
+        }
+      }
+
+      // A box opened on a place that counts; underneath, a row created
+      // later on its date replaces it, with the same dates shown.
+      final flipped = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('p', day(2022), spot(2), order: 2),
+        _row('b', day(2024), spot(4), order: 3),
+      ], prefix: 'l-');
+      final opened = ShownDates.of(
+        (await featureHistory(flipped)).placeWithId('l-p')!,
+      );
+      await data.writer.insert(
+        data.db.mapFeaturePlacements,
+        MapFeaturePlacementsCompanion(
+          id: const Value('l-q'),
+          propertyId: Value(propertyId),
+          mapFeatureId: Value(flipped),
+          effectiveFrom: const Value('2022-01-01'),
+          geometry: Value(toGeoJson(spot(3))),
+        ),
+        data.stamps.stamp,
+      );
+      final underneath = await featureHistory(flipped);
+      expect([for (final r in underneath.replaced) r.id], ['l-p']);
+      expect(ShownDates.inHistory(underneath, 'l-p'), opened);
+      final beforeFlipped = await snapshot();
+      await expectLater(
+        places.setDate(flipped, opened, day(2023)),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), beforeFlipped);
+
+      // The row that counts takes the rows it replaced (observation 27).
+      await places.setDate(
+        id,
+        ShownDates.of(h.placeWithId('newer')!),
+        day(2025),
+      );
+      final moved = await featureHistory(id);
+      expect(moved.placeWithId('newer')!.firstDay, day(2025));
+      expect([for (final r in moved.replaced) r.id], ['older']);
+      expect(moved.replaced.single.effectiveFrom, day(2025));
+      expect(moved.onDate(day(2024, 6))!.id, 'a');
+      // "Remove this change" on a replaced row, as before.
+      await boundary.remove(propertyId, ShownDates.inHistory(hb, 'b-older')!);
+      final removed = await boundaryHistory(propertyId);
+      expect(removed.replaced, isEmpty);
+      expect(removed.today!.id, 'b-newer');
+    });
+
+    test('S05-25 AC4: "Add to the 2023 map?" with an add the rows no longer '
+        'give is refused as changed whatever its shape and year, as every '
+        'write is (gone, then changed, then invalid); with the add the rows '
+        'give, a bad shape or a year that isn\'t past is invalid', () async {
+      Future<(String, YearAdd)> stale(String name) async {
+        final id = (await data.property(name)).id;
+        await seedBoundary(id, [
+          _row('$name-b1', day(2024, 3, 3), outline(1), order: 1),
+        ]);
+        final add = offerYearAdd(await boundaryHistory(id), _y2023, _today)!;
+        expect(add, const YearAdd(null));
+        // Underneath, the outline moves to May 1, 2023: 2023 has one now.
+        await data.writer.update(
+          data.db.propertyBoundaries,
+          '$name-b1',
+          const PropertyBoundariesCompanion(effectiveFrom: Value('2023-05-01')),
+          data.stamps.stamp,
+        );
+        return (id, add);
+      }
+
+      final (id, add) = await stale('Stale');
+      final before = await snapshot();
+      for (final (year, shape) in [
+        (2023, bowTie),
+        (2026, outline(9)),
+        (2026, bowTie),
+        (2023, outline(9)),
+      ]) {
+        await expectLater(
+          boundary.addToYear(id, add, year: year, shape: shape),
+          throwsRefused(WriteRefusalReason.changed),
+          reason: '$year, $shape',
+        );
+      }
+      expect(await snapshot(), before);
+
+      // Fresh: the rows give the add asked.
+      final none = (await data.property('No outline')).id;
+      final fresh = (await data.property('Fresh')).id;
+      await seedBoundary(fresh, [
+        _row('f1', day(2024, 3, 3), outline(1), order: 1),
+      ]);
+      final freshAdd = offerYearAdd(
+        await boundaryHistory(fresh),
+        _y2023,
+        _today,
+      )!;
+      final beforeFresh = await snapshot();
+      for (final (parent, year, shape) in [
+        (fresh, 2023, bowTie),
+        (none, 2026, outline(9)),
+        (none, 2026, bowTie),
+        (none, 2027, outline(9)),
+      ]) {
+        await expectLater(
+          boundary.addToYear(
+            parent,
+            parent == fresh ? freshAdd : const YearAdd(null),
+            year: year,
+            shape: shape,
+          ),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: '$parent, $year, $shape',
+        );
+      }
+      expect(await snapshot(), beforeFresh);
+
+      // Gone comes first: a deleted property, stale and invalid.
+      final (sold, soldAdd) = await stale('Sold');
+      await data.writer.softDelete(data.db.properties, sold, data.stamps.stamp);
+      await expectLater(
+        boundary.addToYear(sold, soldAdd, year: 2026, shape: bowTie),
+        throwsRefused(WriteRefusalReason.gone),
+      );
+
+      // The same fresh add with a good shape on a past year is written.
+      await boundary.addToYear(fresh, freshAdd, year: 2023, shape: outline(9));
+      expect((await boundaryHistory(fresh)).inYear(2023)!.shape, outline(9));
     });
   });
 

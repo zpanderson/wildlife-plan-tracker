@@ -1,4 +1,3 @@
-import '../domain/map/map_feature.dart';
 import '../domain/map/map_filter.dart';
 import 'repositories/local_settings_repository.dart';
 
@@ -28,18 +27,8 @@ class MapFilterStore {
   Future<void> save(String propertyId, MapFilter filter) =>
       _settings.setValue(keyFor(propertyId), filter.toJson());
 
-  /// "Show" (S03-13 AC5, S04-31, S04-38): property [propertyId]'s saved
-  /// filter with [feature] on show again ([MapFilter.showing], given
-  /// [entryYearsByFeature], the years of work read at the tap), saved and
-  /// returned.
-  Future<MapFilter> showFeature(
-    String propertyId,
-    MapFeatureInfo feature, {
-    Map<String, Set<int>> entryYearsByFeature = const {},
-  }) async {
-    final filter = (await load(propertyId))
-        .showing(feature, entryYearsByFeature: entryYearsByFeature);
-    await save(propertyId, filter);
-    return filter;
-  }
+  // "Show" is `showHiddenFeature` (`features/map/map_data.dart`): it loads,
+  // applies design 6.3's rule (`showingInView`, or `showingOnDate`) and
+  // saves. S04-38's `showFeature` went with S05-25 AC1 (2026-12-06), so
+  // one "Show" rule is left.
 }

@@ -37,6 +37,86 @@ NotOffered because(WhyNotOfferedKind kind, DateTime date, {int? year}) =>
 const y2023 = MapShown.year(2023);
 
 void main() {
+  group('S05-25 AC2: "Fix position" is for a place with a shape this '
+      'version can read', () {
+    final views = [
+      MapShown.today,
+      y2023,
+      const MapShown.year(2026),
+      MapShown.on(day(2023, 5, 1)),
+    ];
+
+    test('S05-25 AC2 (S05-13 AC1): a place with a readable shape is offered '
+        '"Fix position" in every view, with no date', () {
+      final h = history([
+        place('first', day(2022, 6, 14), spot(1)),
+        place('moved', day(2024, 3, 3), spot(2)),
+      ]);
+      for (final view in views) {
+        final q = ask(h, view);
+        expect(q.shown.isDrawn, isTrue, reason: '$view');
+        expect(offerFix(q), const Offered(), reason: '$view');
+        expect(offerFor(PlaceAnswer.fix, q), const Offered(), reason: '$view');
+      }
+    });
+
+    test('S05-25 AC2 (D16, D40): a "not there" row, or a shape this version '
+        'can\'t read, isn\'t offered "Fix position", in any view, with no '
+        'line', () {
+      final h = history([
+        place('a', null, spot(1)),
+        place('odd', day(2022), null, unreadable: 'not a shape'),
+        gone('down', day(2024)),
+      ]);
+      for (final id in ['odd', 'down']) {
+        final row = h.placeWithId(id)!;
+        expect(row.isDrawn, isFalse, reason: id);
+        for (final view in views) {
+          final q = PlaceQuestion(shown: row, view: view, today: today);
+          expect(offerFix(q), const NotOffered(), reason: '$id, $view');
+          expect(
+            offerFor(PlaceAnswer.fix, q),
+            const NotOffered(),
+            reason: '$id, $view',
+          );
+        }
+      }
+      // The place with a shape before them still is.
+      final a = PlaceQuestion(
+        shown: h.placeWithId('a')!,
+        view: y2023,
+        today: today,
+      );
+      expect(offerFix(a), const Offered());
+    });
+  });
+
+  test('S05-25 AC4: yearAddOn is the rows\' "Add to the year\'s map?", '
+      'whatever year today is; offerYearAdd offers it on a past year '
+      'only', () {
+    final none = history([]);
+    final later = history([boundaryRow('b1', day(2024, 3, 3), outline(1))]);
+    final removed = history([
+      boundaryRow('b1', null, outline(1)),
+      boundaryRow('b2', day(2022), null),
+    ]);
+    for (final (h, year, add) in [
+      (none, 2023, const YearAdd(null)),
+      (none, 2026, const YearAdd(null)),
+      (later, 2023, const YearAdd(null)),
+      (later, 2026, null),
+      (removed, 2023, YearAdd(day(2023))),
+      (removed, 2026, YearAdd(day(2026))),
+    ]) {
+      expect(yearAddOn(h, year), add, reason: '$year, ${h.rows}');
+      expect(
+        offerYearAdd(h, MapShown.year(year), today),
+        year < today.year ? add : null,
+        reason: '$year, ${h.rows}',
+      );
+    }
+  });
+
   group('S05-13 AC1: a place that runs past the year shown and moved '
       'later', () {
     // Feeder 4: from Jun 14, 2022; moved Mar 3, 2024; until today.
