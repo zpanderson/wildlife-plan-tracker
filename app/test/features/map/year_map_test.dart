@@ -986,10 +986,13 @@ void main() {
       final moved = gp(29.99, -98.0);
       ranch.map.surface.dragVertex(plot.info.id, 0, [moved]);
       await tester.pumpAndSettle();
-      final guards = ProviderScope.containerOf(
+      // Changed on 2026-12-06 for S05-20 (D43): the shape edit is no
+      // longer a form guard but one of the map's tool guards, so "still
+      // guarded" reads that a change of property would ask about it.
+      final tools = ProviderScope.containerOf(
         tester.element(find.byType(MapScreen)),
-      ).read(formGuardsProvider);
-      expect(guards.hasChanges, isTrue);
+      ).read(toolGuardsProvider);
+      expect(tools.asksFor('another property'), isTrue);
 
       expect(filterBar, findsOneWidget);
       await tester.tap(
@@ -1002,7 +1005,7 @@ void main() {
       );
       expect(find.text(DrawingTexts.discardShapeTitle), findsNothing);
       expect(editBar, findsOneWidget);
-      expect(guards.hasChanges, isTrue);
+      expect(tools.asksFor('another property'), isTrue);
 
       await tester.tap(
         find.descendant(of: editBar, matching: find.text(DrawingTexts.save)),
