@@ -2683,7 +2683,7 @@ criterion has a test, and each key rule was probed (below).
 
 ### S05-3 The year's map
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-9, MAP-17 (proposed, Q205), MAP-18 (proposed), S04-31, S04-38, D37, O38, O49 (questions 3 and 4); design 6.1 ("The map has three views"), 6.4, 6.10, 6.11; H4, H11
 
 As a landowner, I want to choose a year and see the map as it was then, so
@@ -2760,6 +2760,183 @@ that I can see where things stood that year.
   whether the view has a boundary once S05-8 is built.
 - With S05-15 (optional) in the same batch, the cards' column shows its
   sign when cut.
+
+**Handoff (developer, 2026-12-06)**
+
+Built with S05-15 in one batch, on `8273de7`. Every criterion has a test;
+S05-3 has no `[manual]` criterion. Nothing in `core/data/` changed (S05-9
+works there): see "For S05-9 and the analyst" below for the one change
+left there.
+
+- **What changed:**
+  - `app/lib/core/domain/map/map_views.dart` (new, pure Dart): the view a
+    filter shows (`mapShownBy`: "Any year" is today's map, any year a
+    `YearMap`, the current year included), `isPastYear` (a year before
+    today's; the current and later years aren't), QA round 4's
+    `defaultPlacementFor(feature)` (observation 30: one place from the
+    beginning, `firstPlacementId`, the stored shape) and `featureHistory`,
+    `featureAt` and `featuresIn(view, features)` (each feature as the view
+    draws it, with its `Place`; a place this version can't read is kept,
+    with no shape and its reason, D16), `lastStood` and `lastYearThere`
+    (observation 25: from the rows, not the stored shape),
+    `showingInView` (design 6.3's "Show" through S05-2's
+    `showingOverTime`, with the plain values read here), `placeLine` with
+    `PlaceLineTexts` (AC6's lines), `boundaryIn` with
+    `defaultBoundaryPlacement` (AC4), and `nothingInAnyYear` (AC3).
+  - `app/lib/features/map/map_data.dart`: `mapShownProvider` (the view,
+    from the saved filter), `mapBoundaryRowsProvider`,
+    `mapShownFeaturesProvider` (**the one place that resolves**, design
+    6.4: every live feature as stored, and those the view has, as it draws
+    them) and `mapShownBoundaryProvider`. `mapViewProvider` hands the
+    resolved features to `buildMapScene`, `visibleFeatures`, `MapLegend.of`
+    and `FeatureCounts.of`, which don't change (D21); its camera start for
+    a view that shows nothing is today's map's (AC3); `isEmpty` is
+    `nothingInAnyYear`; `MapView` gains `shown`, `pastYear` and
+    `pastYearShown`. `showHiddenFeature` now saves `showingInView` of the
+    filter saved at the tap (AC8).
+  - `app/lib/features/map/map_screen.dart`: `shownView` is the view, so a
+    token taken before a wait is stale once the view changes (S05-18's
+    `Asked`; AC6). **A view change ends every running tool** (the
+    drawing, the shape edit, "Move", the crosshair), resetting
+    `_savingShape` and the bars (QA round 1, observation 5). On a past year
+    "Add" is hidden, a long-press opens nothing, the empty card's "Add a
+    point" and "Draw boundary" are off, and `_openFeature` starts nothing
+    (AC7). "Move" and "Edit shape" start from the shape the view draws.
+    The status cards: on a past year one card, `_YearCard`, "Showing the
+    2023 map" with "Show today", and the count with "Clear" under it when
+    the filters hide something; otherwise the filter bar as before
+    (`_CardLine` is the one line both use). "Show today" saves "Any year"
+    and keeps the rest (AC5). The snack bar after "Add" checks the view.
+    A route's feature is centered where the view draws it.
+  - `app/lib/features/map/filters_sheet.dart`: the helper "Shows where
+    things were that year.", and under it the row "Only features with work
+    logged" with its switch (`_OnlyWithWork`): disabled with "Any year",
+    showing the saved value, which is kept (AC2). The texts
+    `showingYearMap` and `showToday`.
+  - `app/lib/features/map/feature_sheet.dart`: the sheet reads
+    `mapShownFeaturesProvider`: the feature as the view draws it (its
+    measurement), the line for the place shown under the measurement
+    (`feature-sheet-place-line`), "This map can't be changed yet." above
+    the buttons on a past year with "Move", "Edit shape" and "Delete" off
+    (AC6, AC7). A feature the view hasn't (opened from an entry) shows
+    where it last stood, with no line, and "Your filters hide this
+    feature." when a year is chosen; its "Show" follows the table.
+  - `app/lib/features/map/boundary_sheet.dart`: `changeable` (false on a
+    past year): "The boundary can be changed on today's map.", "Edit
+    shape" and "Delete boundary" off, "Use as total acres" not offered.
+    The sheet reads `mapShownBoundaryProvider`, so on a past year it
+    measures that year's boundary and doesn't close for a boundary that is
+    gone today.
+- **Tests** (T1, T2: new files import only `test/support/`):
+  - `app/test/core/domain/map/map_views_test.dart` (new, 22 unit tests:
+    AC1, AC3, AC4, AC5, AC6, AC7, AC8's table row by row, AC9,
+    observations 25 and 30);
+  - `app/test/features/map/year_map_test.dart` (new, 26 widget tests: AC1
+    and AC3 to AC9, a view change ending a drawing, the current year's
+    tools on);
+  - `app/test/features/map/map_filters_test.dart` (a group `S05-3 AC2`,
+    5 widget tests: the helper, the switch on by default and disabled with
+    "Any year", its saved value kept, a refused save, the guidelines);
+  - `app/test/core/data/map_filter_store_test.dart` (a group `S05-3 AC2`,
+    3 unit tests: saved with the filter, v0.4.0's text reads as on, kept
+    under "Any year");
+  - shared: `app/test/support/year_map_helpers.dart` (new: `YearRanch`, a
+    ranch whose feeders moved, came and went, with an optional boundary
+    that changed in 2024; `RefusingFilterStore`; finders) and
+    `rawPlacement`/`rawBoundaryRow` in `app/test/support/feature_helpers.dart`.
+- **Tests changed by AC8, each with a dated note** (a feature there in the
+  year with no work logged now turns the switch off and keeps the year,
+  where S04-31 and S04-38 set "Any year"):
+  `show_hidden_feature_test.dart` (3), `show_hidden_feature_round6_qa_test.dart`
+  (3), `show_keeps_year_test.dart` (3), `show_keeps_year_round10_qa_test.dart`
+  (3) and `map_filters_round13a_qa_test.dart` (Q121's test). Two of them
+  added a feeder under 2025, a past year, where "Add" is now off (AC7):
+  they add it under 2026 instead, with the note. QA's Q122 test in
+  `map_filters_round13a_qa_test.dart` reads its count from the year's card
+  on 2024 (AC5's one card). `late_answer_scan_test.dart` lists one new
+  exemption: `showHiddenFeature` reads the saved filter before saving it,
+  as `MapFilterStore.showFeature` did inside one call.
+- **Probes** (each made a test fail, then restored): views resolved as
+  today's; no default for a feature with no rows; the current year as a
+  past year; a line on today's map for the only place; the boundary always
+  today's; "nothing in any year" ignoring boundary rows; "Show" never
+  finding the feature in the year; a view change keeping the tools; the
+  token ignoring the view (only AC6's test fails); the sheet's tools on in
+  a past year; "Add" and the long-press on in a past year; "Show today"
+  dropping the other filters; the year card's "Clear" going to today; two
+  cards for a past year; the year's camera start; the empty card per view;
+  the switch on with "Any year"; the sheet showing the stored shape; the
+  boundary sheet reading today's boundary.
+- **How to verify:** save a filter with a year (or choose one in
+  "Filters"), and write placements and boundary rows directly, as
+  `YearRanch` does; then `flutter test test/features/map/year_map_test.dart
+  test/core/domain/map/map_views_test.dart`.
+- **Readings and assumptions (for QA and the analyst):**
+  1. **The current year is a year's map** (AC1), so its sheet's line
+     follows the year's rules ("Here in every year" for the only place);
+     only "Any year" gives today's lines. Its tools stay on (design 6.1).
+  2. **"Clear" on a past year's card keeps the year** and shows everything
+     there that year (`MapFilter(year: 2023, onlyWithWork: false)`): the
+     year is the view, "Show today" is the way to today, and AC5 puts the
+     count and "Clear" in the year's card. Elsewhere "Clear" is
+     `MapFilter.none()`, as before.
+  3. **A view change ends a running tool with no question**, a drawing
+     with points and a changed shape included. It is reachable only by
+     opening "Filters" while a tool runs and choosing another year (or
+     "Any year" from the current year). The analyst may prefer "Filters"
+     off while a tool runs, or the tool's "Discard?" first.
+  4. **"Put your property on the map" uses "nothing in any year" in every
+     view**, today's included (one rule): a property whose only features
+     were taken down (S05-5) won't show it on today's map.
+  5. **`mapViewProvider`'s key didn't gain the view:** the view comes from
+     the saved filter inside it (`mapShownProvider`), so the camera never
+     fits a today's map before a saved year loads. S05-12's visit is the
+     first view that isn't saved and may add it to the key.
+  6. **AC5's "it stays while a tool runs"** holds by construction: the
+     status cards don't depend on a tool. No tool can run on a past year
+     until S05-10, S05-11 and S05-14, so the test is a drawing begun on
+     today's map, ended by choosing 2023, with the card then showing.
+  7. **AC7 leaves "Edit" (name, notes) and photos on** on a past year: AC7
+     doesn't list them, and S05-11 gives "Edit" from a past year its line.
+     "Delete" is off, as "Remove" will be (S05-5).
+  8. **"Show" on a sheet opened from an entry** for a feature the saved
+     year hasn't now reaches design 6.3's fifth and sixth rows (the year
+     becomes "Any year", or the last year it was there), until S05-12
+     opens such links as a visit.
+  9. **The boundary's sheet on a past year measures that year's boundary**
+     (part of S05-8 AC4) and offers no "Use as total acres". A property
+     with no boundary row reads its stored boundary as one from the
+     beginning, as a feature with no placement does (observation 30); with
+     rows, no row is no boundary.
+  10. **The switch's row** is a 48 dp row of its own (not a
+      `SwitchListTile`), 4 dp under the helper: S03-13 AC8's guideline test
+      checks the sheet scrolled to its end, and Flutter's tap-target
+      guideline flags a chip row cut at the sheet's top edge at some
+      heights. At this height none is cut, as before.
+  11. Observation 28: nothing uses `MapFilter.isDefault`; no "filters on"
+      sign was added.
+- **For S05-9 and the analyst (`core/data/`, not changed here):**
+  `MapFilterStore.showFeature` (`core/data/map_filter_store.dart`) is no
+  longer called by the app: `showHiddenFeature` loads, applies
+  `showingInView` and saves through the store. It still applies S04-38's
+  `showing`, and `map_filter_store_test.dart` (S04-31 AC4) and
+  `map_filter_store_show_year_test.dart` (S04-38 AC3) still pin that rule
+  through it. Once S05-9 is merged, it should either take the plain
+  values (or `today`) and apply `showingInView`, or be removed with those
+  tests moved to `showHiddenFeature`.
+
+*Runs* (S05-3 and S05-15 together, on the final tree, 2026-12-06; the
+committed shards, two at a time, T4)
+
+- `flutter analyze`: no issues. `dart format`: no change.
+  `build_runner`: no generated code touched.
+- Shard 1 of 3 (230 files): 2,839 passed, 7 skipped, 13m06s.
+- Shard 2 of 3 (229 files): 3,147 passed, 1 skipped, 14m13s.
+- Shard 3 of 3 (229 files): 2,872 passed, 4 skipped, 12m17s.
+- In all: 8,858 passed, 12 skipped, none failed. The format test, S05-18's
+  late-answer scan, S05-21's refusal scan, S05-23's import scan and
+  S04-43's guard are among them. No dialog, sheet or screen is new, so
+  S04-43's surface list has no new row.
 
 ### S05-12 The map on a date
 
@@ -3738,7 +3915,7 @@ time.
 
 ### S05-15 The map's status cards show they scroll (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-1, MAP-14 (pending re-export), NFR-5, Sprint 4's out of scope row (QA round 21, v0.4.0 observation 79), D03-140, S04-16, S04-46, S04-50; design 11 ("The form of S05-15's sign"), 6.11
 
 Optional; built with S05-3, which adds the year's card to the same column.
@@ -3776,6 +3953,59 @@ If it isn't `Done` when the rest is, it moves to the next release.
 - Not the scrollbar's thumb (the draft's assumption): design 11 measured
   it at 1.7 to 1 against a card in the light theme, under the 3 to 1 a
   sign needs; the chip passes in both themes.
+
+**Handoff (developer, 2026-12-06)**
+
+Built with S05-3 in one batch, on `8273de7`. AC1 to AC3 have widget
+tests; AC4 is `[manual]` and **not done** (phone steps below).
+
+- **What changed:** `app/lib/features/map/map_overlays.dart` only. The
+  status cards' column (`_CardsColumn`) scrolls in `_StatusScrolling` (it
+  replaces `_Scrolling` there; the bottom card keeps `_Scrolling`): a
+  `Stack` with the column's own constraints (`StackFit.passthrough`), so
+  its size, which `MapStatusCardsMeasure` reports, is the scroll view's,
+  and the chip, `_MoreChip`, centered on its bottom edge over the cards.
+  The chip shows while more than 8 dp (the overlays' margin, so no more
+  than the last card's own margin) lies below; it follows the scroll
+  view's metrics (`ScrollMetricsNotification`, scroll updates, and a check
+  after each layout). The pill is 32 dp high, `inverseSurface` with a
+  down arrow and "More" in `onInverseSurface`, inside a target at least
+  48 dp each way; a tap scrolls on by the viewport less 48 dp (at least
+  half the viewport), or to the end; with animations off it jumps. A
+  screen reader reads one button, "More messages". Texts in
+  `MapOverlayTexts`. Both maps get it from `MapOverlays`; neither screen
+  changed for it.
+- **Tests:** `app/test/features/map/map_overlays_test.dart` (new, the
+  unit's test file, T1; 14 tests): AC1 (the chip when cut, its place,
+  colors in both themes and target; none when everything fits or at the
+  end; with the center kept clear; the property map offline at 360 x 640
+  dp with the count and "Point at the center of the map" running), AC2
+  (the step and the end, dragging, "More messages", the tap-target and
+  contrast guidelines), AC3 (the cards' taps and order, the measured
+  bottom edge, the overview offline at 2.0x showing the chip from
+  `MapOverlays`, and a source check that the chip is built in
+  `map_overlays.dart` alone). S04-46's and S04-50's tests pass unchanged
+  (in the shards below).
+- **Probes** (each made a test fail, then restored): the chip always
+  shown; a step of the whole viewport; "More" as the screen reader's
+  label; the end at 0.5 dp (S03-13 AC2's test at 2.0x on 320 x 568 dp
+  then fails: a 2 dp cut put the chip over the filter bar's "Clear").
+- **Reading:** the 8 dp end (the last card's margin) is why "Clear" stays
+  tappable in that case. When more is cut, the chip covers the bottom of
+  the last card that shows, as design 11 places it; a tap on it scrolls
+  that part into view.
+- **AC4, on the phone (not done):** set Android's largest text size
+  (Settings, Display, Font size, the largest step) and turn on airplane
+  mode. Open a property with features, then "Filters", choose a past year
+  (for example 2025) and close the sheet. Check that one card reads
+  "Showing the 2025 map" with "Show today", the offline banner is under
+  it, and a "More" chip with a down arrow sits on the cards' bottom edge.
+  Tap "More" until it goes, and check that the end of the offline banner
+  ("…Your map features and GPS still work.") is reached; drag the cards
+  back up and check the chip returns. In both light and dark themes, the
+  chip is readable against the card under it.
+- *Runs:* with S05-3's, above (8,858 passed, 12 skipped, none failed).
+  No surface is new for S04-43's list: the chip is part of `MapOverlays`.
 
 ### S05-16 "Go to my location"'s messages after the Map tab is left (optional)
 

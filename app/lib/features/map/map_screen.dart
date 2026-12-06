@@ -12,6 +12,7 @@ import '../../core/app/current_property.dart';
 import '../../core/app/form_guards.dart';
 import '../../core/app/map_overview.dart';
 import '../../core/app/property_labels.dart' show placeOnMapLabel;
+import '../../core/app/today.dart';
 import '../../core/data/database.dart';
 import '../../core/data/location_service_provider.dart';
 import '../../core/data/providers.dart';
@@ -22,6 +23,8 @@ import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
+import '../../core/domain/map/map_shown.dart';
+import '../../core/domain/map/map_views.dart';
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
@@ -334,6 +337,35 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   @override
   String get shownPropertyId => widget.property.id;
 
+  /// The view this map shows now (S05-3): today's map, or the year chosen
+  /// in "Filters". A token taken before a wait is stale once the view has
+  /// changed, so an answer for one year's place is never used on another's
+  /// (D44, S05-3 AC6).
+  @override
+  MapShown get shownView =>
+      ref.read(mapShownProvider(widget.property.id)).value ?? MapShown.today;
+
+  /// Whether a year before today's shows: the map's tools are off (S05-3
+  /// AC7) until S05-10, S05-11 and S05-14 turn them on.
+  bool get _pastYear => isPastYear(shownView, ref.read(todayProvider));
+
+  /// The view changed (S05-3; QA round 1, observation 5): every tool ran on
+  /// the last view's places, so each ends and nothing is saved from it, as
+  /// when another property becomes current. Its tokens are stale already;
+  /// this puts the bars and `_savingShape` back too.
+  void _viewChanged(MapShown? before, MapShown? after) {
+    if (before == null || after == null || before == after || !mounted) {
+      return;
+    }
+    if (!_toolRunning && _moving == null && !_placingAtCenter) return;
+    setState(() {
+      _endDrawing();
+      _endEdit();
+      _endMove();
+      _placingAtCenter = false;
+    });
+  }
+
   /// Whether this property's map is what the user sees (S04-30): the Map
   /// tab is the shell's current branch, this map is built (not the
   /// overview, nor another property's), and no route is pushed over it,
@@ -366,8 +398,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
 
   /// Centers on the route's feature and opens its sheet, once the
   /// features are loaded (S03-10 AC9). A feature that isn't one of this
-  /// property's, or is deleted, opens nothing.
-  void _focusOnce(List<MapFeatureInfo> features) {
+  /// property's, or is deleted, opens nothing. The camera goes where the
+  /// view draws it, or where it is stored when the view hasn't it (S05-12
+  /// gives that case its visit).
+  void _focusOnce(MapShownFeatures features) {
     final id = _focus;
     if (id == null) return;
     _focus = null;
@@ -375,10 +409,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       GoRouter.maybeOf(context)?.go(AppRoutes.mapOf(widget.property.id));
-      MapFeatureInfo? feature;
-      for (final f in features) {
-        if (f.id == id) feature = f;
-      }
+      final feature = features.inView(id)?.item ?? features.stored(id);
       if (feature == null) return;
       // A sheet already open (another feature's) closes first.
       Navigator.of(context).popUntil((route) => route.settings is Page);
@@ -409,15 +440,23 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       onMessage: _showMessage,
     );
     // Another property became current meanwhile: the sheet closed with no
-    // result, and nothing is selected on this map (`didUpdateWidget`).
-    if (!asked.still) return;
-    setState(() => _selected = null);
-    if (result == null) return;
-    final features = ref.read(mapFeaturesProvider(widget.property.id)).value;
-    MapFeatureInfo? feature;
-    for (final f in features ?? const <MapFeatureInfo>[]) {
-      if (f.id == featureId) feature = f;
+    // result, and nothing is selected on this map (`didUpdateWidget`). Or
+    // the view changed while the sheet was open: its answer was for the
+    // last view's place, so neither "Move" nor "Edit shape" starts (S05-3
+    // AC6), and the feature isn't selected any more.
+    if (!asked.still) {
+      if (mounted && _selected == featureId) setState(() => _selected = null);
+      return;
     }
+    setState(() => _selected = null);
+    if (result == null || _pastYear) return;
+    // The feature as the view draws it: "Move" and "Edit shape" start from
+    // that shape (S05-3 AC6). One the view hasn't starts nothing.
+    final feature = ref
+        .read(mapShownFeaturesProvider(widget.property.id))
+        .value
+        ?.inView(featureId)
+        ?.item;
     if (feature == null) return;
     switch (result) {
       case FeatureSheetResult.move:
@@ -660,6 +699,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     final result = await showBoundarySheet(
       context,
       propertyId: propertyId,
+      // Off on a past year until S05-8 (S05-3 AC7).
+      changeable: !_pastYear,
       onMessage: _showMessage,
     );
     if (!asked.still || result == null) return;
@@ -1096,7 +1137,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// areas (S03-11), and the boundary (S03-12), or its sheet when there is
   /// one ("Edit property boundary").
   Future<void> _openAddSheet() async {
-    if (_busy || _formOpen || _toolRunning) return;
+    // Off on a past year until S05-11 (S05-3 AC7).
+    if (_busy || _formOpen || _toolRunning || _pastYear) return;
     final hasBoundary = widget.property.boundary != null;
     final asked = ask();
     final choice = await showAddToMapSheet(context, hasBoundary: hasBoundary);
@@ -1158,7 +1200,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// that first (S03-32 AC8).
   void _onLongPress(GeoPoint point) {
     if (_drawing != null) return _addPoint(point);
-    if (_busy || _moving != null || _edit != null) return;
+    // "Add" is off on a past year until S05-11 (S05-3 AC7).
+    if (_busy || _moving != null || _edit != null || _pastYear) return;
     if (_placingAtCenter) setState(() => _placingAtCenter = false);
     _openForm(point);
   }
@@ -1221,15 +1264,18 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
   }
 
-  /// "Feeder 4 added" (S03-9 AC6); when the filters hide the new feature,
-  /// "Feeder 4 added. Your filters hide it." with "Show", which shows its
-  /// activity and type again and sets any year (S03-13 AC5, S04-31 AC1).
+  /// "Feeder 4 added" (S03-9 AC6); when the view or the filters hide the
+  /// new feature, "Feeder 4 added. Your filters hide it." with "Show",
+  /// which makes the smallest change that shows it (S03-13 AC5, S04-31
+  /// AC1, S05-3 AC8).
   void _announceAdded(NewFeatureSaved saved) {
     final id = widget.property.id;
     final filter = ref.read(mapFilterProvider(id)).value ?? MapFilter.none();
     final years = ref.read(entryYearsByFeatureProvider(id)).value ?? const {};
     final feature = saved.feature;
-    if (visibleFeatures([feature], filter, years).isNotEmpty) {
+    final inView = featuresIn(mapShownBy(filter), [feature]);
+    if (inView.isNotEmpty &&
+        visibleFeatures([inView.single.item], filter, years).isNotEmpty) {
       _showMessage(FeatureFormTexts.added(saved.name));
       return;
     }
@@ -1295,6 +1341,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   Widget build(BuildContext context) {
     _checkShapeGuard();
     final property = widget.property;
+    ref.listen(
+      mapShownProvider(property.id),
+      (before, after) => _viewChanged(before?.value, after.value),
+    );
     final layers = ref.watch(baseLayersProvider);
     final view = ref.watch(
       mapViewProvider((propertyId: property.id, selection: _selected)),
@@ -1310,7 +1360,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       final mapView = view.requireValue;
       _fitOnce(property.id, mapView);
       if (_focus != null) {
-        _focusOnce(ref.read(mapFeaturesProvider(property.id)).value ?? []);
+        if (ref.read(mapShownFeaturesProvider(property.id)).value
+            case final features?) {
+          _focusOnce(features);
+        }
       }
       if (_refitWithoutBoundary && mapView.scene.boundary.isEmpty) {
         // The boundary is gone: the camera fits the features (S03-12 AC7).
@@ -1337,7 +1390,19 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         onCloseLegend: () => setState(() => _legendOpen = false),
         // The property the map shows (D25, S04-9 AC6).
         onChangeIcons: () => context.push(AppRoutes.mapIcons(property.id)),
-        onClearFilters: () => _saveFilter(property.id, MapFilter.none()),
+        onClearFilters: () => _saveFilter(
+          property.id,
+          // On a past year's card, "Clear" keeps the year and shows
+          // everything there that year (S05-3 AC5); elsewhere it shows
+          // everything, as before (S03-13 AC2).
+          switch (mapView.pastYearShown) {
+            final year? => MapFilter(year: year, onlyWithWork: false),
+            null => MapFilter.none(),
+          },
+        ),
+        // "Show today": "Any year", the other filters kept (S05-3 AC5).
+        onShowToday: () =>
+            _saveFilter(property.id, mapView.filter.withYear(null)),
         controller: _controller,
         myLocation: _myLocation,
         offline: mapOffline,
@@ -1359,7 +1424,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         onPlaceOnMap: () =>
             context.push(AppRoutes.placeOnMap(widget.property.id)),
         onPlaceAtCenter: _placeAtCenter,
-        showAdd: idle,
+        // "Add" is off on a past year until S05-11 (S05-3 AC7).
+        showAdd: idle && !mapView.pastYear,
         onCancelPlacing: _cancelPlacing,
         // A feature the filters hide isn't in the scene, so the surface
         // can't report a tap on it (S03-13 AC5).
@@ -1479,6 +1545,7 @@ class _MapBody extends StatelessWidget {
     this.onCloseLegend,
     this.onChangeIcons,
     this.onClearFilters,
+    this.onShowToday,
     this.showCrosshair = false,
     this.doubleTapZoom = true,
     this.onTap,
@@ -1528,6 +1595,9 @@ class _MapBody extends StatelessWidget {
 
   /// The filter bar's "Clear" (S03-13 AC2).
   final VoidCallback? onClearFilters;
+
+  /// The past year's card's "Show today" (S05-3 AC5).
+  final VoidCallback? onShowToday;
   final VoidCallback onGoToMyLocation;
   final VoidCallback onTilesFailed;
   final VoidCallback onTilesRecovered;
@@ -1652,7 +1722,16 @@ class _MapBody extends StatelessWidget {
                     keepCenterClear: bar != null,
                     bottomCardYields: bar == null && legendOpen,
                     statusCards: [
-                      if (view.counts.hidesAny)
+                      // A past year: one card, with the count and "Clear"
+                      // when the filters hide something (S05-3 AC5).
+                      if (view.pastYearShown case final year?)
+                        _YearCard(
+                          year: year,
+                          onShowToday: onShowToday,
+                          counts: view.counts.hidesAny ? view.counts : null,
+                          onClear: onClearFilters,
+                        )
+                      else if (view.counts.hidesAny)
                         _FilterBar(
                           shown: view.counts.shown,
                           total: view.counts.total,
@@ -1677,8 +1756,14 @@ class _MapBody extends StatelessWidget {
                         ? _EmptyMapCard(
                             // Suggestions need the lookup and signal.
                             addressSentence: lookupAvailable && !offline,
-                            onAddPoint: busy ? null : onAddPoint,
-                            onDrawBoundary: busy ? null : onDrawBoundary,
+                            // "Add" and the boundary's tools are off on a
+                            // past year until S05-11 and S05-8 (S05-3 AC7).
+                            onAddPoint: busy || view.pastYear
+                                ? null
+                                : onAddPoint,
+                            onDrawBoundary: busy || view.pastYear
+                                ? null
+                                : onDrawBoundary,
                             onPlaceOnMap: busy ? null : onPlaceOnMap,
                           )
                         : null,
@@ -1765,39 +1850,110 @@ class _FilterBar extends StatelessWidget {
   final VoidCallback? onClear;
 
   @override
+  Widget build(BuildContext context) => Card(
+    key: const ValueKey('map-filter-bar'),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+      child: _CardLine(
+        icon: Icons.filter_list,
+        text: MapFilterTexts.showing(shown, total),
+        action: MapFilterTexts.clear,
+        onAction: onClear,
+      ),
+    ),
+  );
+}
+
+/// One line of a status card: an icon, [text], and a text button,
+/// [action], beside it while it fits; with larger text, on a line of its
+/// own under it, so it is never squeezed out of view.
+class _CardLine extends StatelessWidget {
+  const _CardLine({
+    required this.icon,
+    required this.text,
+    required this.action,
+    required this.onAction,
+    this.actionKey,
+  });
+
+  final IconData icon;
+  final String text;
+  final String action;
+  final VoidCallback? onAction;
+  final Key? actionKey;
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: colors.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(text, style: TextStyle(color: colors.onSurface)),
+              ),
+            ],
+          ),
+        ),
+        TextButton(key: actionKey, onPressed: onAction, child: Text(action)),
+      ],
+    );
+  }
+}
+
+/// "Showing the 2023 map" with "Show today", while a past year shows
+/// (S05-3 AC5), and under it "Showing 8 of 12 features" with "Clear" while
+/// the filters hide something: one card, not two. It stays while a tool
+/// runs, with the other status cards.
+class _YearCard extends StatelessWidget {
+  const _YearCard({
+    required this.year,
+    required this.onShowToday,
+    required this.counts,
+    required this.onClear,
+  });
+
+  final int year;
+  final VoidCallback? onShowToday;
+
+  /// The count, when the filters hide something.
+  final FeatureCounts? counts;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = this.counts;
     return Card(
-      key: const ValueKey('map-filter-bar'),
+      key: const ValueKey('map-year-card'),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-        // "Clear" beside the count while it fits; with larger text, on a
-        // line of its own under it, so it is never squeezed out of view.
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 4,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.filter_list, color: colors.onSurfaceVariant),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Text(
-                      MapFilterTexts.showing(shown, total),
-                      style: TextStyle(color: colors.onSurface),
-                    ),
-                  ),
-                ],
+            _CardLine(
+              icon: Icons.history,
+              text: MapFilterTexts.showingYearMap(year),
+              action: MapFilterTexts.showToday,
+              actionKey: const ValueKey('map-year-card-show-today'),
+              onAction: onShowToday,
+            ),
+            if (counts != null)
+              _CardLine(
+                icon: Icons.filter_list,
+                text: MapFilterTexts.showing(counts.shown, counts.total),
+                action: MapFilterTexts.clear,
+                actionKey: const ValueKey('map-year-card-clear'),
+                onAction: onClear,
               ),
-            ),
-            TextButton(
-              onPressed: onClear,
-              child: const Text(MapFilterTexts.clear),
-            ),
           ],
         ),
       ),

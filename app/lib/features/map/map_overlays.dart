@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -328,7 +329,7 @@ class _CardsColumn extends StatelessWidget {
     final measure = this.measure;
     // The status cards' scrolling column, measured for the overview's fit.
     Widget status() {
-      final column = _Scrolling(
+      final column = _StatusScrolling(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -401,6 +402,193 @@ class _CardsColumn extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The texts of [MapOverlays] (S05-15; design 6.11, 11).
+abstract final class MapOverlayTexts {
+  /// The sign that the status cards scroll, with a down arrow.
+  static const more = 'More';
+
+  /// What a screen reader reads for it.
+  static const moreMessages = 'More messages';
+}
+
+/// The status cards' column (S05-15): [child] at its own height, scrolling
+/// when there isn't room for it, and while more of it lies below, a "More"
+/// chip centered on its bottom edge, over the cards and inside the column
+/// (design 11, "The form of S05-15's sign"). So no more of the map is
+/// covered than before, and the column's size, which
+/// [MapStatusCardsMeasure] reports, is the scroll view's. A tap on the chip
+/// scrolls on by what shows, less [_MoreChip.target], or to the end; the
+/// cards still scroll by dragging. It is gone when everything fits and at
+/// the end, where it would cover the last lines.
+class _StatusScrolling extends StatefulWidget {
+  const _StatusScrolling({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_StatusScrolling> createState() => _StatusScrollingState();
+}
+
+class _StatusScrollingState extends State<_StatusScrolling> {
+  final _controller = ScrollController();
+
+  /// Whether more of the column lies below what shows.
+  var _more = false;
+
+  /// Less than this left below counts as the end: no more than the last
+  /// card's own margin is cut, so there is nothing more to show, and the
+  /// chip would only cover that card's last line (its "Clear" at large
+  /// text, S03-13 AC2).
+  static const _end = _overlayMargin;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _follow(ScrollMetrics metrics) {
+    final more = metrics.extentAfter > _end;
+    if (more != _more && mounted) setState(() => _more = more);
+  }
+
+  /// After each layout, as the cards come and go or the text grows: the
+  /// scroll view's metrics, whether or not they changed.
+  void _check() {
+    if (!mounted || !_controller.hasClients) return;
+    final position = _controller.position;
+    if (position.hasContentDimensions && position.hasViewportDimension) {
+      _follow(position);
+    }
+  }
+
+  /// "More": on by what shows, less the chip's 48 dp, or to the end if
+  /// that is nearer.
+  void _scrollOn() {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    final shows = position.viewportDimension;
+    final step = math.max(shows - _MoreChip.target, shows / 2);
+    final to = math.min(position.pixels + step, position.maxScrollExtent);
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.jumpTo(to);
+    } else {
+      unawaited(
+        _controller.animateTo(
+          to,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    return Stack(
+      // The column's own constraints, so it is as wide as before and as
+      // tall as its cards, or the room it has.
+      fit: StackFit.passthrough,
+      children: [
+        NotificationListener<ScrollMetricsNotification>(
+          onNotification: (notification) {
+            _follow(notification.metrics);
+            return false;
+          },
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0) _follow(notification.metrics);
+              return false;
+            },
+            child: SingleChildScrollView(
+              controller: _controller,
+              primary: false,
+              child: widget.child,
+            ),
+          ),
+        ),
+        if (_more)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Center(heightFactor: 1, child: _MoreChip(onTap: _scrollOn)),
+          ),
+      ],
+    );
+  }
+}
+
+/// S05-15's sign: a pill with a down arrow and "More", in the theme's
+/// `inverseSurface` and `onInverseSurface` (a snack bar's colors), 32 dp
+/// high inside a touch target at least [target] high and wide (NFR-5). A
+/// screen reader reads "More messages".
+class _MoreChip extends StatelessWidget {
+  const _MoreChip({required this.onTap});
+
+  final VoidCallback onTap;
+
+  /// The touch target's least height and width.
+  static const target = 48.0;
+
+  /// The pill's height.
+  static const pill = 32.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Semantics(
+      button: true,
+      label: MapOverlayTexts.moreMessages,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('map-status-more'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: target,
+            minHeight: target,
+          ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
+              key: const ValueKey('map-status-more-pill'),
+              constraints: const BoxConstraints(minHeight: pill),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: ShapeDecoration(
+                color: colors.inverseSurface,
+                shape: const StadiumBorder(),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.arrow_downward,
+                    size: 18,
+                    color: colors.onInverseSurface,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    MapOverlayTexts.more,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.onInverseSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -14,6 +14,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
@@ -24,6 +25,13 @@ import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/symbol_finders.dart';
 import '../../support/test_app.dart';
+import '../../support/year_map_helpers.dart'
+    show
+        RefusingFilterStore,
+        YearRanch,
+        onlyWithWorkSwitch,
+        switchShown,
+        tapInSheet;
 import 'add_point_test.dart' show choose, save, typeField;
 import 'feature_sheet_test.dart' show tapSheetButton;
 
@@ -935,5 +943,143 @@ void main() {
         handle.dispose();
       });
     }
+  });
+
+  group('S05-3 AC2: "Only features with work logged" under "Year"', () {
+    testWidgets('S05-3 AC2: the helper reads "Shows where things were that '
+        'year."; the switch is on by default, and disabled with "Any year"', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await openFilters(tester);
+      await tester.ensureVisible(onlyWithWorkSwitch);
+      expect(find.text('Shows where things were that year.'), findsOneWidget);
+      expect(
+        find.text('Shows only features with work logged that year.'),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: onlyWithWorkSwitch,
+          matching: find.text('Only features with work logged'),
+        ),
+        findsOneWidget,
+      );
+      expect(switchShown(tester).value, isTrue);
+      expect(switchShown(tester).onChanged, isNull);
+      // A tap on the disabled row changes nothing.
+      await tester.tap(onlyWithWorkSwitch);
+      await tester.pumpAndSettle();
+      expect(await ranch.storedFilter(), MapFilter.none());
+
+      await tapInSheet(tester, yearChip(2025));
+      expect(switchShown(tester).onChanged, isNotNull);
+    });
+
+    testWidgets('S05-3 AC2: with "Any year" the switch shows its saved '
+        'value, which is kept when a year is chosen and when "Any year" is '
+        'chosen again', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(onlyWithWork: false));
+      await ranch.open(tester);
+      await openFilters(tester);
+      await tester.ensureVisible(onlyWithWorkSwitch);
+      expect(switchShown(tester).value, isFalse);
+      expect(switchShown(tester).onChanged, isNull);
+
+      await tapInSheet(tester, yearChip(2023));
+      expect(switchShown(tester).value, isFalse);
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+
+      await tapInSheet(tester, yearChip(null));
+      expect(switchShown(tester).value, isFalse);
+      expect(await ranch.storedFilter(), MapFilter(onlyWithWork: false));
+    });
+
+    testWidgets('S05-3 AC2: a tap on the row\'s text turns the switch, and '
+        '"Show everything" turns it back on', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await ranch.open(tester);
+      await openFilters(tester);
+      await tapInSheet(tester, find.text('Only features with work logged'));
+      expect(switchShown(tester).value, isFalse);
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
+      await tapInSheet(
+        tester,
+        find.widgetWithText(OutlinedButton, MapFilterTexts.showEverything),
+      );
+      expect(await ranch.storedFilter(), MapFilter.none());
+      await tester.ensureVisible(onlyWithWorkSwitch);
+      expect(switchShown(tester).value, isTrue);
+    });
+
+    testWidgets('S05-3 AC2 (S04-34 AC6): a switch that can\'t be saved says '
+        'so, and the switch and the map stay as they were', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023));
+      final store = RefusingFilterStore(ranch.map.app.settings);
+      await ranch.open(tester, store: store);
+      expect(ranch.drawn, {ranch.f1});
+      await openFilters(tester);
+      store.refuse = true;
+      await tapInSheet(tester, onlyWithWorkSwitch);
+      expect(
+        find.descendant(
+          of: filtersSheet,
+          matching: find.text(photoChangeFailedMessage),
+        ),
+        findsOneWidget,
+      );
+      expect(switchShown(tester).value, isTrue);
+      expect(await ranch.storedFilter(), MapFilter(year: 2023));
+      expect(ranch.drawn, {ranch.f1});
+    });
+
+    testWidgets('S05-3 AC2: the switch row passes the tap-target and '
+        'contrast guidelines, on and off', (tester) async {
+      final handle = tester.ensureSemantics();
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await ranch.open(tester);
+      await openFilters(tester);
+      // The sheet's end, where the switch is, as S03-13 AC8 checks it.
+      await tester.drag(filtersSheet, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(onlyWithWorkSwitch).height,
+        greaterThanOrEqualTo(48),
+      );
+      for (final on in [true, false]) {
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        expect(
+          tester.getSemantics(onlyWithWorkSwitch),
+          matchesSemantics(
+            label: 'Only features with work logged',
+            hasToggledState: true,
+            isToggled: on,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            isFocusable: true,
+            hasFocusAction: true,
+          ),
+        );
+        if (on) {
+          await tester.tap(onlyWithWorkSwitch);
+          await tester.pumpAndSettle();
+        }
+      }
+      handle.dispose();
+    });
   });
 }

@@ -32,8 +32,18 @@ abstract final class MapFilterTexts {
   static const areas = 'Areas';
   static const year = 'Year';
   static const anyYear = 'Any year';
-  static const yearHelper = 'Shows only features with work logged that year.';
+
+  /// Under "Year" (S05-3 AC2; it replaced "Shows only features with work
+  /// logged that year.").
+  static const yearHelper = 'Shows where things were that year.';
+
+  /// The switch under "Year" (S05-2 AC9, S05-3 AC2).
+  static const onlyWithWork = 'Only features with work logged';
   static const showEverything = 'Show everything';
+
+  /// The past year's card over the map, with [showToday] (S05-3 AC5).
+  static String showingYearMap(int year) => 'Showing the $year map';
+  static const showToday = 'Show today';
 
   /// The bar over the map: "Showing 8 of 12 features".
   static String showing(int shown, int total) =>
@@ -306,6 +316,19 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet>
               ),
             ),
           ),
+          // "Only features with work logged" (S05-3 AC2): on, a year shows
+          // only features with work logged in it (MAP-9); off, everything
+          // that was there that year. With "Any year" it narrows nothing,
+          // so it is disabled and shows its saved value, which is kept.
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _OnlyWithWork(
+              value: filter.onlyWithWork,
+              onChanged: filter.year == null
+                  ? null
+                  : (on) => _set(filter.withOnlyWithWork(on)),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Align(
@@ -317,6 +340,51 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Only features with work logged" and its switch (S05-3 AC2): one row,
+/// as tall as the switch's 48 dp target, turned by a tap anywhere on it;
+/// disabled (no [onChanged]) while "Any year" is chosen, showing [value].
+class _OnlyWithWork extends StatelessWidget {
+  const _OnlyWithWork({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final onChanged = this.onChanged;
+    final colors = theme.colorScheme;
+    return MergeSemantics(
+      child: InkWell(
+        key: const ValueKey('filter-only-with-work'),
+        onTap: onChanged == null ? null : () => onChanged(!value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    MapFilterTexts.onlyWithWork,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: onChanged == null
+                          ? colors.onSurface.withValues(alpha: 0.38)
+                          : colors.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Switch(value: value, onChanged: onChanged),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

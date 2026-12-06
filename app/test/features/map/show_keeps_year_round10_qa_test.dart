@@ -1,7 +1,9 @@
 // QA round 10 (v0.4.0), S04-38: "Show" keeps a year that doesn't hide the
 // feature. The developer's readings (the owner was away): the years are
 // `entryYearsByFeatureProvider`'s at the tap, none while it is loading or
-// failed (so "Any year"); and the filter bar stays while the kept year
+// failed (so "Any year"; since S05-3 AC8 on 2026-12-06, the switch "Only
+// features with work logged" goes off and the year stays, for a feeder on
+// the year's map); and the filter bar stays while the kept year
 // hides other features. Also "Show" tapped twice quickly, an entry on the
 // first day of the year beside one on the last day of the year before, and
 // the bar once the kept year hides nothing. With the fake surface.
@@ -38,6 +40,14 @@ final _feeder = MapFeatureInfo(
 final _hiddenUnder2026 = MapFilter(
   hiddenActivities: [Activity.supplementalFood, Activity.census],
   year: 2026,
+);
+
+/// [_hiddenUnder2026] after "Show" for a feeder on the 2026 map with no
+/// work counted in it (S05-3 AC8).
+final _shownWithSwitchOff = MapFilter(
+  hiddenActivities: [Activity.census],
+  year: 2026,
+  onlyWithWork: false,
 );
 
 /// A scope whose entry years come from [years], watched as the map and the
@@ -92,10 +102,12 @@ void main() {
       );
     });
 
-    testWidgets('QA S04-38 reading 1: while the years are still loading, '
-        '"Show" counts the feature as having no work and sets "Any year"', (
-      tester,
-    ) async {
+    // S05-3 AC8 (2026-12-06): with no work counted, the feeder (on the
+    // 2026 map) keeps 2026 and "Only features with work logged" goes off,
+    // where S04-38 set "Any year".
+    testWidgets('QA S04-38 reading 1, S05-3 AC8: while the years are still '
+        'loading, "Show" counts the feature as having no work, turns "Only '
+        'features with work logged" off and keeps the year', (tester) async {
       final app = TestApp();
       final store = MapFilterStore(app.settings);
       await store.save(_propertyId, _hiddenUnder2026);
@@ -107,23 +119,20 @@ void main() {
         isTrue,
       );
       await showHiddenFeature(ref, _propertyId, _feeder);
-      expect(
-        await store.load(_propertyId),
-        MapFilter(hiddenActivities: [Activity.census]),
-      );
+      expect(await store.load(_propertyId), _shownWithSwitchOff);
       // Years arriving afterwards change nothing already saved.
       pending.add({
         'feeder-1': {2026},
       });
       await tester.pump();
-      expect(
-        await store.load(_propertyId),
-        MapFilter(hiddenActivities: [Activity.census]),
-      );
+      expect(await store.load(_propertyId), _shownWithSwitchOff);
     });
 
-    testWidgets('QA S04-38 reading 1: when the years failed to load, "Show" '
-        'sets "Any year" and doesn\'t throw', (tester) async {
+    // S05-3 AC8 (2026-12-06): as above, the switch goes off and the year
+    // stays, where S04-38 set "Any year".
+    testWidgets('QA S04-38 reading 1, S05-3 AC8: when the years failed to '
+        'load, "Show" turns "Only features with work logged" off, keeps the '
+        'year and doesn\'t throw', (tester) async {
       final app = TestApp();
       final store = MapFilterStore(app.settings);
       await store.save(_propertyId, _hiddenUnder2026);
@@ -137,10 +146,7 @@ void main() {
         isTrue,
       );
       await showHiddenFeature(ref, _propertyId, _feeder);
-      expect(
-        await store.load(_propertyId),
-        MapFilter(hiddenActivities: [Activity.census]),
-      );
+      expect(await store.load(_propertyId), _shownWithSwitchOff);
       expect(tester.takeException(), isNull);
     });
   });
@@ -185,9 +191,12 @@ void main() {
       expect(hiddenLine, findsNothing);
     });
 
-    testWidgets('QA S04-38: "Show" tapped twice in one frame on a feeder '
-        'with only 2025 work under 2026: "Any year" once, both features '
-        'come back', (tester) async {
+    // S05-3 AC8 (2026-12-06): the feeder is on the 2026 map with no work
+    // logged in it, so "Show" turns "Only features with work logged" off
+    // and keeps 2026, where S04-38 set "Any year".
+    testWidgets('QA S04-38, S05-3 AC8: "Show" tapped twice in one frame on '
+        'a feeder with only 2025 work under 2026: the switch goes off once, '
+        'the year stays, both features come back', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final gate = await map.add(
@@ -212,10 +221,7 @@ void main() {
       await tester.tap(hiddenShow, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(
-        await storedFilter(map, property.id),
-        MapFilter(hiddenActivities: [Activity.census]),
-      );
+      expect(await storedFilter(map, property.id), _shownWithSwitchOff);
       expect(drawn(map), {feeder.id, gate.id});
       expect(selectedPoint(map), feeder.id);
     });

@@ -20,6 +20,8 @@ import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/map_views.dart';
+import '../../core/domain/map/placements.dart' show Place;
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_messages.dart';
@@ -53,6 +55,10 @@ abstract final class FeatureSheetTexts {
 
   /// After "Log work here" saved an entry, as "Log work" says it (S01-11).
   static const entrySaved = 'Entry saved';
+
+  /// Above the buttons while a past year shows, until S05-10, S05-11 and
+  /// S05-14 turn its tools on (S05-3 AC7).
+  static const cantBeChanged = "This map can't be changed yet.";
 }
 
 /// What the sheet asks the map to do once it has closed.
@@ -449,7 +455,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
       SheetMessenger(key: _sheetMessenger, child: _content(context));
 
   Widget _content(BuildContext context) {
-    final features = ref.watch(mapFeaturesProvider(widget.propertyId));
+    final features = ref.watch(mapShownFeaturesProvider(widget.propertyId));
     final plans = ref.watch(propertyPlansProvider(widget.propertyId));
     if (features.hasError || plans.hasError) {
       return const _Padded(Text("This feature couldn't be loaded."));
@@ -457,9 +463,17 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     if (!features.hasValue || !plans.hasValue) {
       return const _Padded(Center(child: CircularProgressIndicator()));
     }
-    MapFeatureInfo? feature;
-    for (final f in features.requireValue) {
-      if (f.id == widget.featureId) feature = f;
+    final resolved = features.requireValue;
+    // The feature as the view draws it, with the place shown (S05-3 AC6);
+    // when the view hasn't it (opened from an entry), where it last stood,
+    // with no line (QA round 4, observation 25).
+    final inView = resolved.inView(widget.featureId);
+    final stored = resolved.stored(widget.featureId);
+    final Place? place = inView?.place;
+    MapFeatureInfo? feature = inView?.item;
+    if (feature == null && stored != null) {
+      final last = lastStood(featureHistory(stored));
+      feature = last == null ? stored : featureAt(stored, last);
     }
     if (feature == null) {
       // Deleted, here or elsewhere: the sheet closes, after the frame and
@@ -480,8 +494,17 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     final years = ref
         .watch(entryYearsByFeatureProvider(widget.propertyId))
         .value;
+    // Hidden by the year chosen (not there that year) or by the other
+    // filters (S05-3 AC8). A feature that isn't on today's map with "Any
+    // year" isn't hidden by a filter: S05-12 gives that sheet its line.
     final hidden =
-        filter != null && years != null && filter.hides(feature, years);
+        filter != null &&
+        years != null &&
+        (place == null ? filter.year != null : filter.hides(feature, years));
+    // Tools are off on a past year until S05-10, S05-11 and S05-14 (S05-3
+    // AC7).
+    final pastYear = isPastYear(resolved.view, ref.watch(todayProvider));
+    final line = place == null ? null : placeLine(place, resolved.view);
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
@@ -503,9 +526,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
               plans: plans.requireValue,
               today: ref.watch(todayProvider),
             ),
+            placeLine: line,
           ),
+          if (pastYear) const _CantBeChanged(),
           _Buttons(
             feature: feature,
+            // "Move", "Edit shape" and "Delete" are off on a past year
+            // (S05-3 AC7); "Log work here" works as today.
+            changeable: !pastYear,
             onLogWork: () => _logWorkHere(feature!, plans.requireValue),
             onEdit: () => _edit(feature!),
             onMove: () => _close(FeatureSheetResult.move),
@@ -594,6 +622,7 @@ class _Details extends StatelessWidget {
     required this.feature,
     required this.choices,
     required this.practice,
+    this.placeLine,
   });
 
   final MapFeatureInfo feature;
@@ -601,6 +630,10 @@ class _Details extends StatelessWidget {
   /// The property's own icons (S04-9).
   final SymbolChoices choices;
   final FeaturePracticeLine? practice;
+
+  /// The line for the place shown: "Here since Jun 14, 2022", "Removed Jun
+  /// 2, 2025" and so on (S05-3 AC6); null for none.
+  final String? placeLine;
 
   @override
   Widget build(BuildContext context) {
@@ -676,6 +709,12 @@ class _Details extends StatelessWidget {
                     key: const ValueKey('feature-sheet-area-advice'),
                   ),
           ),
+          if (placeLine case final line?)
+            _Line(
+              key: const ValueKey('feature-sheet-place-line'),
+              icon: Icons.history,
+              text: line,
+            ),
         ],
       ),
     );
@@ -727,9 +766,14 @@ class _Buttons extends StatelessWidget {
     required this.onMove,
     required this.onEditShape,
     required this.onDelete,
+    this.changeable = true,
   });
 
   final MapFeatureInfo feature;
+
+  /// Whether the map shown can be changed: false on a past year, where
+  /// "Move", "Edit shape" and "Delete" are off (S05-3 AC7).
+  final bool changeable;
   final VoidCallback onLogWork;
   final VoidCallback onEdit;
   final VoidCallback onMove;
@@ -761,22 +805,49 @@ class _Buttons extends StatelessWidget {
           if (feature.geometry is PointGeometry)
             OutlinedButton.icon(
               style: outlined,
-              onPressed: onMove,
+              onPressed: changeable ? onMove : null,
               icon: const Icon(Icons.open_with),
               label: const Text(FeatureSheetTexts.move),
             ),
           if (canEditShape(feature.geometry))
             OutlinedButton.icon(
               style: outlined,
-              onPressed: onEditShape,
+              onPressed: changeable ? onEditShape : null,
               icon: const Icon(Icons.edit_location_alt_outlined),
               label: const Text(FeatureSheetTexts.editShape),
             ),
           OutlinedButton.icon(
             style: outlined,
-            onPressed: onDelete,
+            onPressed: changeable ? onDelete : null,
             icon: const Icon(Icons.delete_outline),
             label: const Text(FeatureSheetTexts.delete),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "This map can't be changed yet." above the buttons, while a past year
+/// shows (S05-3 AC7): the card's "Show today" is the way out.
+class _CantBeChanged extends StatelessWidget {
+  const _CantBeChanged();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('feature-sheet-cant-be-changed'),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              FeatureSheetTexts.cantBeChanged,
+              style: theme.textTheme.bodyLarge,
+            ),
           ),
         ],
       ),

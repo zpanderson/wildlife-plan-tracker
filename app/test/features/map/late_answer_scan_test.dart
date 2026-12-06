@@ -45,6 +45,11 @@ const _exemptions = {
   'feature_sheet.dart _FeatureSheetState._openPhoto':
       '"Photo deleted" is said in the Map tab, in a messenger read before '
       'the wait, whatever shows by then (S04-32 AC1).',
+  // S05-3 (2026-12-06): "Show" reads the saved filter before it saves it,
+  // as `MapFilterStore.showFeature` did inside one call before.
+  'map_data.dart showHiddenFeature':
+      "the filter is the property's own, read and saved whatever shows, as "
+      'MapFilterStore.showFeature did; only a failure is said.',
   'boundary_sheet.dart useBoundaryAcres':
       'only a failure is said, in a messenger read before the write (S04-32 '
       'AC1), whatever shows by then.',

@@ -262,6 +262,9 @@ void main() {
       expect(await storedFilter(map, property.id), hiding);
     });
 
+    // S05-3 (2026-12-06): a past year's map can't be added to until S05-11
+    // (S05-3 AC7), so the feeder is added under the current year, 2026, in
+    // place of 2025.
     testWidgets('QA S04-31 AC1 (reading 5), S04-34 AC6: the snack bar\'s '
         '"Show" with a save that fails: "The change couldn\'t be saved." in '
         'the Map tab, nothing thrown, the new feeder stays hidden', (
@@ -270,7 +273,7 @@ void main() {
       final map = FeatureTestApp();
       final property = await map.property('Hilltop Ranch');
       await MapFilterStore(map.app.settings)
-          .save(property.id, MapFilter(year: 2025));
+          .save(property.id, MapFilter(year: 2026));
       final store = _FailingStore(map.app.settings);
       await _pumpWithStore(tester, map, store);
       await openMapTab(tester);
@@ -292,7 +295,7 @@ void main() {
         findsOneWidget,
       );
       expect(drawn(map), isEmpty);
-      expect(await storedFilter(map, property.id), MapFilter(year: 2025));
+      expect(await storedFilter(map, property.id), MapFilter(year: 2026));
     });
   });
 
@@ -398,8 +401,12 @@ void main() {
       expect(selectedPoint(map), gate.id);
     });
 
-    testWidgets('QA S04-31 AC3: a feature hidden only by the year: the line '
-        'and "Show", which sets "Any year" and keeps the rest', (tester) async {
+    // S05-3 AC8 (2026-12-06): Feeder 1 is on the 2026 map with work logged
+    // only in 2025, so "Show" turns "Only features with work logged" off
+    // and keeps 2026 (design 6.3's table), where S04-31 set "Any year".
+    testWidgets('QA S04-31 AC3, S05-3 AC8: a feature hidden only by the '
+        'year: the line and "Show", which turns "Only features with work '
+        'logged" off, keeps the year and keeps the rest', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final gate = await map.add(
@@ -426,7 +433,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         await storedFilter(map, property.id),
-        MapFilter(hideNoActivity: true),
+        MapFilter(hideNoActivity: true, year: 2026, onlyWithWork: false),
       );
       expect(drawn(map), {feeder.id});
       expect(drawn(map).contains(gate.id), isFalse);
@@ -464,9 +471,13 @@ void main() {
       expect(sheet, findsOneWidget);
     });
 
-    testWidgets('QA S04-31 AC3: the only 2026 entry deleted while the sheet '
-        'is open under 2026: the line comes, and its "Show" brings the '
-        'feeder back', (tester) async {
+    // S05-3 AC8 (2026-12-06): with its only 2026 entry deleted, the feeder
+    // is on the 2026 map with no work logged, so "Show" turns "Only
+    // features with work logged" off and keeps 2026, where S04-31 set "Any
+    // year".
+    testWidgets('QA S04-31 AC3, S05-3 AC8: the only 2026 entry deleted '
+        'while the sheet is open under 2026: the line comes, and its "Show" '
+        'brings the feeder back', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final entry = await map.app.logWork(
@@ -495,7 +506,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(hiddenLine, findsNothing);
       expect(drawn(map), {feeder.id});
-      expect(await storedFilter(map, property.id), MapFilter.none());
+      expect(
+        await storedFilter(map, property.id),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
     });
   });
 
