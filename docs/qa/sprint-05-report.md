@@ -2082,3 +2082,441 @@ None. S05-9 is `core/data/` only, with no screen.
 - S05-9: **Failed QA** (round 5), D05-3.
 
 **Open defects:** D05-3 (S05-9, minor) and D05-2 (S05-13, minor).
+
+## Round 6: S05-3, S05-15 and S05-12
+
+On 2026-12-06, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard 31cab8d`
+("Merge S05-12 into sprint-05"). S05-3 and S05-15 are `f4ced20` (merged
+as `3ae5c55`), built on `8273de7`; S05-12 is `03c866a` (merged as
+`31cab8d`), built on `3ae5c55`. QA touched no file under `app/lib/`. A
+developer was fixing D05-2 and D05-3 on this machine at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-3 The year's map | 9 | 9 | 0 | 0 | Failed QA (D05-4 minor) |
+| S05-15 The map's status cards show they scroll (optional) | 4 | 3 | 0 | 1 (AC4) | Done, AC4 a phone check |
+| S05-12 The map on a date | 5 | 5 | 0 | 0 | Done |
+
+One defect, D05-4 (minor), against S05-3's batch.
+
+- With the current year chosen in "Filters" and a filter hiding
+  something, the filter bar's "Clear" saves "Any year". That is a view
+  change, so a running drawing ends with its points, or a changed shape
+  ends with its changes, and nothing is asked.
+- Before S05-3, "Clear" never ended a tool. S03-11 AC4 and AC5 ask
+  "Discard this drawing?", and S04-33 AC3 asks "Discard changes to this
+  shape?", before either is dropped by a tap.
+- It is one tap on a card that stays while the tool runs. The
+  developer's reading 3 says a view change can be reached only through
+  "Filters".
+- Every S05-3 criterion passes. The story fails on this regression,
+  which its own change brought in.
+
+Observations 37 to 40 are for the analyst and the architect. None needs
+the owner.
+
+S05-17 wasn't built. Its dated developer note (2026-12-06) is sound:
+
+- D46 is accepted (O56), so L3 joins the story, which then means
+  rewriting the camera seam and the overview's fit;
+- nothing of it was started, and its status stays `Todo`;
+- it moves to the next release with L3, as its notes allow.
+
+### Results of analyze and test (round 6)
+
+Run from `app/` after `git reset --hard 31cab8d`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's five changed test files and the two docs |
+| `flutter analyze` | No issues found! Ran before QA's tests and again with them |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,080 files, 0 changed |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time | All passed: **8,977 passed, 12 skipped, 0 failed** (692 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 231 files, 3,026 passed, 7 skipped, 03:56:36 to 04:10:17 (13:41). Shard 2: 231 files, 2,847 passed, none skipped, 03:58:56 to 04:13:22 (14:26, beside shards 1 and 3). Shard 3: 230 files, 3,104 passed, 5 skipped, 04:10:33 to 04:21:23 (10:50). 38:57 of shard time. QA's 31 tests are in shard 1 (`map_links_test.dart`, `map_views_test.dart`) and shard 2 (`year_map_test.dart`, `map_on_date_test.dart`, `map_overlays_test.dart`). Without them, 8,946 passed: the S05-12 handoff's 8,928 (on `03c866a`, 691 files) plus round 5's 18 QA tests merged in `ead81dc` (`place_writes_qa_test.dart`, the 692nd file). The 12 skipped are the test host's: they need `TZ=America/Chicago` or `SEED_MAP_BACKUP` |
+
+Logs are in the session's scratchpad:
+
+- `qa-s05-round6-shard-1.log` to `-3.log`, with `-shard-k-files.txt`
+  for each shard's file list and `.start` and `.end` for its times;
+- `qa-s05-round6-analyze.log` (before QA's tests) and
+  `qa-s05-round6-analyze-qa.log` (with them);
+- `qa-s05-round6-setup.log`.
+
+QA added 31 tests. All were run, none skipped, and all are formatted.
+Each is a `group('QA …')` in its unit's test file (T1), with the round in
+its name. No new file was added. The tests import only `lib/` and
+`test/support/` (T2).
+
+- `app/test/features/map/year_map_test.dart`, group `QA S05-3 (round 6)`
+  (6):
+  - a feature whose placement rows were deleted by raw SQL is drawn on
+    2023, 2026 and today's map, with "Here in every year" on a year's
+    map (observation 30);
+  - the count matches what is drawn for every year with the switch on
+    and off and an activity hidden (40 combinations);
+  - the camera doesn't move as 2023, 2025, 2026 and "Any year" are
+    chosen in turn;
+  - what a view change loses with nothing asked: "Edit shape" with a
+    moved vertex, "Move" before the point is let go, and the crosshair
+    (reading 3);
+  - the "(as built, D05-4)" test.
+- `app/test/features/map/map_on_date_test.dart`, group `QA S05-12 (round
+  6)` (6):
+  - three visits in a row with no "Show today" between them, then the
+    first one again, ended, and visited once more, each with its own
+    features, points, card and sheet lines;
+  - S05-18's token taken with `MapAsking.ask()`: stale once a visit
+    begins, once another day replaces it, and once "Show today" ends
+    it, and current again after;
+  - "Filters" during a visit (reading 3);
+  - Dec 31, 2023 against Jan 1, 2024 for the boundary;
+  - case (c) with the current year saved;
+  - the camera on the rows' place when the stored `geometry` disagrees
+    (observation 25).
+- `app/test/features/map/map_overlays_test.dart`, group `QA S05-15
+  (round 6)` (10):
+  - the 8 dp end exactly (0, 4 and 8 dp left: no chip; 8.5, 9 and 48
+    dp: the chip);
+  - the property map offline on the 2023 map at 320 x 568 and 360 x
+    640 dp, at 1.0x, 1.3x and 2.0x (six tests). At the top, the middle
+    and the end, the chip shows exactly while more than 8 dp is cut, on
+    the column's bottom edge, at least 48 dp each way;
+  - the app's light and dark themes (two tests): "More" on its pill
+    above 4.5 to 1, the pill against a card and against the offline
+    banner above 3 to 1, and the tap-target and contrast guidelines
+    with the chip showing;
+  - the "(as built, observation 37)" test.
+- `app/test/core/domain/map/map_links_test.dart`, group `QA S05-12
+  (round 6)` (6). `readMapLinkDate` with:
+  - a local today at 23:59, Jan 1, and a leap day;
+  - `9999-12-31`, `-001-01-01`, `+2023-02-03` and `0000-01-01`.
+
+  `featureLinkOpens` with:
+  - a feature taken down this year, with the current year or today's
+    map saved, on the day it was taken down and the day before;
+  - a move on Jan 1 with 2023 or 2024 saved;
+  - a move inside the saved year (O49 question 3);
+  - only "not there" rows (reading 8);
+  - a last place this version can't read (D16).
+- `app/test/core/domain/map/map_views_test.dart`, group `QA S05-3,
+  S05-12 (round 6)` (3):
+  - `isPastYear` and `toolsOnIn` on Jan 1 and Dec 31, and a local time
+    late on Dec 31;
+  - a feature with no row in five views, a date in 1990 included;
+  - the place line on a date.
+
+### S05-3 The year's map
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `year_map_test.dart` S05-3 AC1 (2): 2023, 2025 and 2024 draw each feeder where it last stood (Feeder 1 at its new place in 2024, moved in June), and leave out what wasn't there; "Any year" is today's map; 2026 adds Feeder 4, taken down this year. `map_views_test.dart` AC1 (unit). QA: a feature with no rows in every view (widget and unit). Read: `mapShownFeaturesProvider` is the one place that resolves (design 6.4). `buildMapScene`, `visibleFeatures`, `MapLegend.of` and `FeatureCounts.of` take the resolved features unchanged (D21) | PASS |
+| 2 | `map_filters_test.dart` S05-3 AC2 (5): the helper, on by default, disabled with "Any year" showing and keeping its saved value, a tap on the disabled row saving nothing, a refused save (S04-34 AC6), and the guidelines. `map_filter_store_test.dart` S05-3 AC2 (3): saved with the filter, v0.4.0's text read as on, kept under "Any year". `year_map_test.dart` AC2: on hides, off shows every feature there that year. Read: `MapFilter.fromJson` reads `onlyWithWork` as `!= false` | PASS |
+| 3 | `year_map_test.dart` AC3 (3): "Showing 1 of 3 features" in the year's card and the legend; a year that shows nothing starts where today's map would, with no "Put your property on the map" for a property with something in another year, and no camera move on a year change; the empty card on a year's map for a property with nothing. QA: the count against what is drawn (40 filters), and no camera move with features in both views | PASS |
+| 4 | `year_map_test.dart` AC4 (2): 2023 draws the boundary before its change and 2024 today's (rows written directly); the boundary sheet on 2023 measures 2023's. `map_views_test.dart` AC4 (unit). QA: Dec 31 against Jan 1 on a visit | PASS |
+| 5 | `year_map_test.dart` AC5 (5): one card, with the count and "Clear" folded in; "Show today" saves "Any year" and keeps the rest; a refused save says so and the map stays; no card for "Any year" or 2026; the card stays after a drawing ended by choosing 2023. Read: `_YearCard` and `_FilterBar` are exclusive in `statusCards`; the cards don't depend on a tool | PASS |
+| 6 | `year_map_test.dart` AC6 (4): the line for every case on a year's map and "Here since …" on today's map, with none for one place and no date; the measurement from the view's shape; "Move" from the view's shape on 2026; neither tool starts after the view changed while the sheet was open. `map_views_test.dart` AC6 lines (unit) | PASS |
+| 7 | `year_map_test.dart` AC7 (5): the sheet's "This map can't be changed yet." above the buttons, with "Move", "Edit shape" and "Delete" off and "Log work here" working; "Add" gone and a long-press opening nothing; the boundary sheet's line with its tools off and no "Use as total acres"; the tools on for 2026. Read: `_openAddSheet`, `_onLongPress`, `_openFeature` and the empty card's two buttons check `_toolsOff` or `changeable` | PASS |
+| 8 | `year_map_test.dart` AC8 (3) for design 6.3's table: the switch off with the year kept; "Any year"; the last year it was there. `map_views_test.dart` AC8 row by row. The changed S04-31 and S04-38 tests (13 in five files) each carry a dated note. The two moved from adding under 2025 to 2026 still test what they did: the snack bar's "Show" with only a year set, and a refused "Show" that leaves the feeder hidden and the filter as stored | PASS |
+| 9 | `year_map_test.dart` AC9: 2023's unreadable placement is listed and not drawn, and its sheet says "Shape can't be shown in this version" with no "Move". `map_views_test.dart` AC9 (unit) | PASS |
+
+**D05-4** is outside the criteria (see "Defects").
+
+### S05-15 The map's status cards show they scroll
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `map_overlays_test.dart` AC1 (5): the chip when cut, centered on the bottom edge, in `inverseSurface` and `onInverseSurface` in both themes, its target at least 48 dp each way; none when everything fits or at the end; with the center kept clear; the property map offline at 360 x 640 dp with the count and the crosshair. QA's tests: the 8 dp end exactly, the six phone sizes and text scales, and both app themes (above). Design 11's ratios hold in the app's themes | PASS |
+| 2 | `map_overlays_test.dart` AC2 (4): a tap steps by the viewport less 48 dp, or to the end; dragging; one button read as "More messages", not "More"; the tap-target and contrast guidelines. QA ran the guidelines on the property map in both themes | PASS |
+| 3 | `map_overlays_test.dart` AC3 (4): taps and order; the measured bottom edge; the overview offline at 2.0x shows the chip from `MapOverlays`; a scan that `_MoreChip(` is built only in `map_overlays.dart`. S04-46's and S04-50's tests pass unchanged in the shards. Observation 37: the chip sits over the cards, as design 11 places it, so it can lie over the middle of a "Clear" | PASS |
+| 4 | Manual, on a phone at the largest text size, offline, on a past year | Needs device (steps below) |
+
+### S05-12 The map on a date
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `map_links_test.dart` AC1 (4): the route carries `date=YYYY-MM-DD`; with none, the route as before; nine texts that aren't real dates; the future against today, and today at 23:00. `map_on_date_test.dart`: a future date, Feb 30 and "Feb 3" open as with no date. QA: a local today at 23:59, Jan 1, a leap day, and years out of range | PASS |
+| 2 | `map_links_test.dart` AC2 (10) and `map_on_date_test.dart` AC2 (11): (a) to (d) with the June move, the 2023 filter's 2026 date, the boundary that day, S04-31's hidden line, case (c) as today and as a visit to the place's last day (Feb 29, 2024), and deleted or another property's features. Compared case by case with design 6.1's table and Q209's rule (design 13, finding 2): the comparison is with the saved view, and (c) goes to the latest place with a shape, in the saved view when it has that place, else on that place's last day (today for one that holds until today). QA: the current year saved, a move on Jan 1, a move inside the saved year, the day it was taken down, only "not there" rows, an unreadable last place, and the camera from the rows | PASS |
+| 3 | `map_on_date_test.dart` AC3 (4): "Show today" ends the visit with nothing saved; "Show 2024" back to the saved year, which doesn't apply during the visit; the other filters apply, and the card counts what they hide with one button; "Show" shows the activity and keeps the year and switch. QA: "Filters" during a visit | PASS |
+| 4 | `map_on_date_test.dart` AC4 (5): another property, the overview, a dated route ending the overview, an undated route ending the visit, a visit ending a drawing and "Move" with nothing saved. QA: visits one after another | PASS |
+| 5 | `map_on_date_test.dart` AC5 (4): the sheet's line with "Move" and "Delete" off and "Log work here" and "Edit" on; "Edit shape" off; no "Add" and no long-press; the boundary sheet with that day's boundary and its tools off | PASS |
+
+### The developers' readings
+
+S05-3 (the handoff's numbering; the brief's "reading 2", "reading 3"
+and "reading 4" are the handoff's 3, 2 and 1):
+
+1. **The current year is a year's map.** Agreed. Its tools stay on, and
+   its sheet's line follows the year's rules. QA's `toolsOnIn` checks on
+   Jan 1 and Dec 31 pass.
+2. **"Clear" on a past year's card keeps the year.** Agreed. The current
+   year's filter bar still clears to `MapFilter.none()`, which is D05-4.
+3. **A view change ends a running tool with no question.** Its reach is
+   wider than the handoff says (D05-4). What is lost is observation 38.
+4. **"Put your property on the map" by "nothing in any year" in every
+   view.** Agreed. The old rule read only readable shapes, and so does
+   the new one.
+5. **`mapViewProvider`'s key.** Superseded by S05-12, which adds the
+   visit to every resolving provider's key.
+6. **The card stays while a tool runs.** Agreed. It holds by
+   construction.
+7. **"Edit" and photos stay on.** Agreed (AC7 doesn't list them).
+8. **"Show" on a sheet opened from an entry.** Agreed until S05-7. Once
+   links carry a date, see observation 40.
+9. **The boundary on a past year.** Agreed. The boundary sheet reads
+   `mapShownBoundaryProvider`.
+10. **The switch's row.** Agreed. It passes the guidelines at the
+    sheet's end.
+11. **Observation 28** closes with no change. Nothing calls
+    `MapFilter.isDefault`.
+
+The handoff's "For S05-9 and the analyst" (`MapFilterStore.showFeature`)
+is observation 39.
+
+S05-12:
+
+1. **The card is in `map_screen.dart`.** Agreed.
+2. **The visit card counts with no "Clear".** Agreed. "Filters" stays
+   reachable, and QA's test uses it.
+3. **"Filters" during a visit.** Confirmed by QA's test. A year changes
+   the button and keeps the visit, and the other filters apply at once.
+4. **"Show" during a visit** keeps the year and the switch. Agreed.
+5. **A route with no date opens the saved view and ends any visit.** The
+   camera goes to the place from the rows, and QA's observation 25 test
+   pins it. Observation 40 covers a feature that the saved view hasn't.
+6. **A visit begun while a tool runs ends it.** It is reached only from
+   another tab. Observation 38.
+7. **Case (c) over the saved view.** Agreed, and pinned with the current
+   year saved.
+8. **A feature with no place with a shape.** Agreed, and pinned by QA's
+   unit test.
+9. **"Edit" and photos during a visit.** Agreed.
+10. **S04-43.** Agreed. No dialog, sheet or screen is new, and the guard
+    and the scan pass.
+
+The notes from earlier rounds:
+
+- **Observation 5** (a stale token while its tool goes on) is closed.
+  `_viewChanged` and `_setVisit` end the tools, which resets
+  `_savingShape` and the bars.
+- **Observations 16 and 30** (a feature with no rows) are closed for the
+  map. `defaultPlacementFor` and QA's tests cover it. S05-7 still has to
+  handle an entry that names a deleted feature.
+- **Observation 25** is closed for S05-12. `lastStood` reads the rows,
+  as QA's test with a disagreeing `geometry` shows.
+- **Observation 28** is closed with no change.
+
+**The providers' keys (S05-12).** `MapShownKey` (`propertyId`, `visit`)
+keys `mapShownInProvider`, `mapShownFeaturesProvider` and
+`mapShownBoundaryProvider`. `MapViewKey` adds the visit. All are
+`autoDispose` families.
+
+- The screen reads with `_visit` and so do the sheets. The feature and
+  boundary sheets are handed the visit as it was when they opened, and
+  `_focusOnce` closes every sheet before it changes the visit.
+- No view is cached across visits. QA's test goes A, B, A, ends the
+  visit, then A again, and each shows its own features, points, card and
+  lines.
+- `shownView` is the visit, else the saved view, so S05-18's tokens go
+  stale when a visit begins, changes or ends (QA's token test).
+
+### T1 to T3 for the new and changed test files
+
+- **T1.**
+  - The developers' new files: `map_views_test.dart`,
+    `map_links_test.dart`, `map_overlays_test.dart` (each for its
+    unit), and `year_map_test.dart` and `map_on_date_test.dart` (the
+    two views of `map_screen.dart`). Shared helpers are in
+    `test/support/year_map_helpers.dart` and `feature_helpers.dart`.
+  - QA's tests are `group('QA …')` blocks in those files. No file is
+    named for a round.
+- **T2.** No new or changed file imports a test file.
+  `map_filters_test.dart` still imports `add_point_test.dart` and
+  `feature_sheet_test.dart`, as before (on the allow-list).
+  `test_imports_test.dart` passes in the shards.
+- **Changed tests.** The 13 tests that S05-3 AC8 changed carry
+  "S05-3 AC8 (2026-12-06)" notes. The two moved to 2026 say why.
+  `map_filters_round13a_qa_test.dart`'s Q122 test reads its count from
+  the year's card, with a dated note. The late-answer scan's one new
+  exemption (`showHiddenFeature`) is dated and gives its reason.
+- **T3.**
+  - The three stories added or removed no "(as built)" test.
+  - QA added two: "(as built, D05-4)" in `year_map_test.dart`, and
+    "(as built, observation 37)" in `map_overlays_test.dart`.
+  - That makes 51 in 26 files: round 5's 49 in 24, plus these two.
+  - D05-4's test goes with its fix. Observation 37's stays until the
+    architect decides.
+
+### Defects (round 6)
+
+**D05-4** (S05-3; minor; a regression of S03-11 AC4 and AC5's "Discard
+this drawing?" and S04-33 AC3's "Discard changes to this shape?").
+"Clear" on the current year's filter bar ends a running tool with
+nothing asked.
+
+- **Steps:** QA's test "QA S05-3 (round 6, as built, D05-4): …" in
+  `year_map_test.dart`.
+  1. Save `MapFilter(year: 2026, hiddenActivities: [census])` with a
+     census route on the map, so the filter bar shows.
+  2. Tap "Add", then "Line", and tap two points.
+  3. Tap the bar's "Clear".
+- **Expected:** the filters clear and the drawing goes on, as it does
+  with "Any year" in the same test, and as it did in v0.4.0. A tap
+  doesn't drop a drawing with points or a changed shape without "Discard
+  this drawing?" or "Discard changes to this shape?".
+- **Actual:**
+  - "Clear" saves `MapFilter.none()`, so the view changes from 2026 to
+    today's map.
+  - `_viewChanged` ends the drawing with its two points and no question.
+  - The same tap during "Edit shape" drops the moved vertices without
+    "Discard changes to this shape?", since the guard is removed with
+    the edit (QA's "Edit shape" test shows that through "Filters").
+- **Reach:** any phone with the current year chosen in "Filters" (MAP-9's
+  "this year" use) and a filter that hides something. The bar stays over
+  the map while the tool runs, and "Clear" is one tap.
+- **Fix:** the simplest fix makes "Clear" never change the view: on any
+  year's map, the current year included, it keeps the year, as reading 2
+  does on a past year. Another fix asks first when a view change would
+  end a changed tool (the analyst's choice with D43 and S05-20;
+  observation 38). Then delete the "(as built, D05-4)" test and pin the
+  drawing going on.
+
+### Observations (round 6; not defects)
+
+37. **The "More" chip can lie over the middle of "Clear"** (S05-15 AC3,
+    as built; low; for the architect and the analyst).
+    - Design 11 puts the chip over the cards. So while more than 8 dp is
+      cut, it covers the bottom 48 dp of the column's middle, whatever
+      lies there.
+    - QA measured the property map offline at 320 x 568 and 360 x 640
+      dp, at 1.0x, 1.3x and 2.0x, on 2023's card and on today's filter
+      bar. The chip covers the center of a whole "Clear" in two cases:
+      - 320 x 568 at 1.3x, the 2023 card's "Clear" (28 to 141 dp wide,
+        308 to 356 high; the chip 72 to 192 wide, 318 to 366 high);
+      - 320 x 568 at 2.0x, today's filter bar offline (S03-13 AC2's
+        size, but offline). "Clear" is 28 to 184.5 dp wide and 248 to
+        296 high; the chip is 52.8 to 211.2 wide and 254 to 302 high.
+    - A tap on that middle scrolls the cards instead. The scroll puts
+      "Clear" near the top, where the next tap works (QA's "(as built,
+      observation 37)" test). S03-13's own test (online, legend open)
+      passes, because the 8 dp end keeps the chip off "Clear" there.
+    - Nothing is lost, but the first tap on "Clear" doesn't clear.
+    - **Suggestions:** pad the scroll view's end by the chip's 48 dp
+      while it shows, so the last line can always be scrolled clear of
+      it; or put the chip's target on the pill only (32 dp), with the
+      48 dp target kept by the column's margin. Either keeps design 11's
+      sign.
+38. **What a view change loses** (S05-3 reading 3, S05-12 reading 6; for
+    the analyst with D43 and S05-20).
+    - **What ends, with no question and no message:**
+      - a drawing with its points;
+      - "Edit shape" with its moved vertices (the form guard is removed,
+        so a later Home route doesn't ask either);
+      - "Move" before the point is let go;
+      - "Point at the center of the map".
+    - Nothing is saved, and the stored shape and point stay as they
+      were (QA's two tests).
+    - **How it is reached:**
+      - "Filters" and another year, or "Any year" from the current year,
+        while a tool runs;
+      - "Clear" on the current year's bar (D05-4);
+      - a dated link opened from another tab while a tool runs on the
+        Map tab (S05-12).
+    - Once "Move" is let go, "Move Feeder 3 here?" covers "Filters", so
+      the first way can't reach a let-go point.
+    - With D05-4 fixed, the rest is a deliberate choice in "Filters" or
+      a link from elsewhere. The analyst may want "Discard this
+      drawing?" or "Discard changes to this shape?" first, as Cancel
+      and a change of tool already ask. Alternatively, "Filters" could
+      be off while a tool has changes.
+39. **`MapFilterStore.showFeature` is stale** (S05-3, "For S05-9 and the
+    analyst"; low; for the developer after D05-2 and D05-3).
+    - Nothing in `lib/` calls it now: `showHiddenFeature` loads, applies
+      `showingInView` (or `showingOnDate`) and saves.
+    - It still applies S04-38's `MapFilter.showing`. So a caller would
+      get "Any year" for a feature on the year's map with no work, where
+      design 6.3's table now turns the switch off and keeps the year.
+    - Three test files still pin that old rule through it:
+      - `map_filter_store_test.dart` (S04-31 AC4);
+      - `map_filter_store_show_year_test.dart` (S04-38 AC3);
+      - `show_hidden_feature_round6_qa_test.dart` (one call).
+    - It should be removed, with those tests moved to
+      `showHiddenFeature`. Or it should take the plain values and apply
+      `showingInView`.
+    - `core/data/` was left alone this round because S05-9's fixes are
+      in progress there.
+40. **An undated link can open a sheet over a view without its feature**
+    (S05-12 reading 5; low; for the analyst with S05-7).
+    - With no date, or one that reads as none, the link opens the saved
+      view. For a feature that view hasn't (taken down, or not there in
+      the saved year), the camera goes to where it last stood, which
+      the map doesn't draw. The sheet opens with no place line.
+    - On today's map there is no "Show" either, since no filter hides
+      it.
+    - Design 6.1 says a sheet only ever opens over a view that has the
+      feature. That holds for dated links.
+    - Once S05-7 puts the date on every entry link, an undated route is
+      reached only through a bad or future date. Opening it as case (c)
+      (a visit to the place's last day, without the line) would keep the
+      rule everywhere.
+
+### The owner's phone steps (round 6)
+
+S05-15 AC4 (the developer's steps, checked against the build):
+
+1. Set Android's largest text size (Settings, Display, Font size, the
+   largest step) and turn on airplane mode.
+2. Open a property with features, tap "Filters", choose a past year (for
+   example 2025) and close the sheet.
+3. Check that one card reads "Showing the 2025 map" with "Show today",
+   that the offline banner is under it, and that a "More" chip with a
+   down arrow sits on the cards' bottom edge.
+4. Tap "More" until it goes. Check that the end of the offline banner
+   ("…Your map features and GPS still work.") is reached.
+5. Drag the cards back up and check that the chip returns.
+6. In the light and dark themes, check that the chip is readable against
+   the card under it.
+7. With TalkBack on, check that the chip reads "More messages".
+
+S05-3 and S05-12 have no `[manual]` criteria. Entry links don't carry a
+date until S05-7, so the map on a date has no phone path yet.
+
+### Review of the code against CLAUDE.md and the decisions (round 6)
+
+| Rule | Finding |
+| --- | --- |
+| D21, design 6.4 | One place resolves: `mapShownFeaturesProvider` and `mapShownBoundaryProvider`. The scene, the filter, the legend and the counts take resolved features and learn nothing about dates |
+| D25, D28 | A visit ends in `didUpdateWidget` on another property, and with the state when the overview replaces it. A dated route ends the overview |
+| D37, O49 (questions 3 and 4) | A year's map draws each feature where it last stood that year (`inYear`). The current year is today's map plus what was taken down this year, with its tools on |
+| D44, S05-18 | `shownView` is the visit, else the saved view, so tokens go stale on every view change (QA's token test). The late-answer scan passes with one new, dated exemption |
+| D46 | Not used yet: S05-17 moved to the next release with L3, and `_focusOnce` still moves through `_controller.move` |
+| D2 | `readMapLinkDate` and `isPastYear` read dates by their fields. A local today late in the day reads as its own date |
+| D16 | An unreadable place is listed and not drawn on every view. A link to one opens with no camera move |
+| NFR-5, O34 | The chip and the switch row are 48 dp targets and pass both guidelines in both themes. New text and names are in American English, and the spelling tests pass |
+| D10, layers | `map_links.dart` and `map_views.dart` are pure Dart in `core/domain/`. `layers_test.dart` passes |
+| S04-43, S05-21, S05-23, format | S04-43's guard and scan, the refusal scan, the import scan and the format test pass in the shards. No surface is new |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | `MapFilterStore.showFeature` (observation 39). No other dead code found |
+| Obvious bugs | D05-4 |
+| Skipped tests | The test host's 12 (`TZ=America/Chicago` and `SEED_MAP_BACKUP`), as in round 5. None hides a defect |
+
+### Sprint 5 (v0.5.0) status after round 6
+
+- S05-18: **Done** (round 1).
+- S05-19: **Done** (round 2).
+- S05-22: **Done** (round 2), with observation 11's checks left to
+  observe on GitHub.
+- S05-23: **Done** (round 2).
+- S05-24: **Done** (round 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2: **Done** (round 4).
+- S05-13: **Done** (round 4), with D05-2 open against its
+  `whenThereProblems`.
+- S05-9: **Failed QA** (round 5), D05-3.
+- S05-3: **Failed QA** (round 6), D05-4.
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-17: **Todo**, moved to the next release with L3 (its note).
+
+**Open defects:** D05-2 (S05-13, minor), D05-3 (S05-9, minor) and D05-4
+(S05-3, minor).
