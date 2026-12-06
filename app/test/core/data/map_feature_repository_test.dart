@@ -1,8 +1,10 @@
 // S03-7 AC4 and AC17 (history on a feature's shape): MapFeatureRepository.
 // S05-1 AC4, AC6, AC8, AC9: its placements (D35, D36).
+// QA S05-1 (round 3): the derive and read order, reading 4, a failed delete.
 import 'package:drift/drift.dart' show OrderingTerm, Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/mappers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/change_sink.dart';
@@ -913,6 +915,189 @@ void main() {
         );
         expect(await rawGeometry(added.id), toGeoJson(_point));
       });
+    });
+  });
+
+  group('QA S05-1 (round 3): placements', () {
+    final east = PointGeometry(GeoPoint(30.76, -98.66));
+    final north = PointGeometry(GeoPoint(30.80, -98.67));
+
+    Future<void> rawPlacement(
+      String id,
+      String featureId, {
+      String? from,
+      String? shape,
+      String createdAt = '2026-03-14T11:00:00.000Z',
+    }) => data.db.customStatement(
+      'INSERT INTO map_feature_placements (id, created_at, created_by, '
+      'updated_at, updated_by, deleted_at, property_id, map_feature_id, '
+      'effective_from, geometry) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)',
+      [
+        id,
+        createdAt,
+        'other-user',
+        createdAt,
+        'other-user',
+        propertyId,
+        featureId,
+        from,
+        shape,
+      ],
+    );
+
+    Future<List<MapFeaturePlacement>> rows(String featureId) => (data.db.select(
+      data.db.mapFeaturePlacements,
+    )..where((p) => p.mapFeatureId.equals(featureId))).get();
+
+    test('QA S05-1 AC4 and AC8: the derive order and the read order are '
+        'one: "from the beginning" first even when made later, then the '
+        'date, then created_at, then id; the last placement handed out with '
+        'a shape is the stored geometry', () async {
+      final added = await features.add(propertyId, fields());
+      // Same date and created_at: the higher id counts.
+      await rawPlacement(
+        'pl-b',
+        added.id,
+        from: '2025-01-01',
+        shape: toGeoJson(north),
+      );
+      await rawPlacement(
+        'pl-a',
+        added.id,
+        from: '2025-01-01',
+        shape: toGeoJson(east),
+      );
+      // No date, made last: still first.
+      await rawPlacement(
+        'pl-late-undated',
+        added.id,
+        shape: toGeoJson(_line),
+        createdAt: '2027-01-01T00:00:00.000Z',
+      );
+      // Same date as pl-a and pl-b, made earlier: before both.
+      await rawPlacement(
+        'pl-z-early',
+        added.id,
+        from: '2025-01-01',
+        shape: toGeoJson(_point),
+        createdAt: '2026-03-14T10:59:59.999Z',
+      );
+      await features.deriveGeometry(added.id);
+      expect(await rawGeometry(added.id), toGeoJson(north));
+      final read = (await features.getFeature(added.id))!;
+      expect(read.placements.map((p) => p.id), [
+        firstPlacementId(added.id),
+        'pl-late-undated',
+        'pl-z-early',
+        'pl-a',
+        'pl-b',
+      ]);
+      expect(
+        read.placements.lastWhere((p) => p.hasShape).shapeText,
+        read.row.geometry,
+      );
+      for (final listed in [
+        (await features.watchForProperty(propertyId).first).single,
+        (await features.watchFeature(added.id).first)!,
+      ]) {
+        expect(listed.placements, read.placements);
+      }
+    });
+
+    test('QA S05-1 AC8: features come out in their own order (created_at, '
+        'id), each with only its own placements, whatever the placements\' '
+        'dates', () async {
+      final first = await features.add(propertyId, fields(name: 'Feeder A'));
+      data.stamps.advance(const Duration(minutes: 1));
+      final second = await features.add(propertyId, fields(name: 'Feeder B'));
+      await rawPlacement(
+        'pl-second-early',
+        second.id,
+        from: '1999-01-01',
+        shape: toGeoJson(east),
+      );
+      await rawPlacement('pl-first-late', first.id, from: '2026-01-01');
+      final listed = await features.watchForProperty(propertyId).first;
+      expect(listed.map((f) => f.id), [first.id, second.id]);
+      expect(listed[0].placements.map((p) => p.id), [
+        firstPlacementId(first.id),
+        'pl-first-late',
+      ]);
+      expect(listed[1].placements.map((p) => p.id), [
+        firstPlacementId(second.id),
+        'pl-second-early',
+      ]);
+    });
+
+    test('QA S05-1 AC8 (reading 4, observation 16): a live feature whose '
+        'only placement was removed is handed out with no placements, not '
+        'the default one, and its info still holds the last shape', () async {
+      final added = await features.add(propertyId, fields());
+      await data.writer.softDelete(
+        data.db.mapFeaturePlacements,
+        firstPlacementId(added.id),
+        data.stamps.stamp,
+      );
+      await features.deriveGeometry(added.id);
+      final read = (await features.getFeature(added.id))!;
+      expect(read.deletedAt, isNull);
+      expect(read.placements, isEmpty);
+      expect(read.info.placements, isEmpty);
+      expect(read.info.geometry, _point);
+      // Built without placements, the info has the default one.
+      expect(
+        read.row.toInfo().placements.single.id,
+        firstPlacementId(added.id),
+      );
+    });
+
+    test('QA S05-1 AC9: a move on a feature whose only live placement says '
+        'nothing (no date, no shape) writes the shape to its first '
+        'placement and makes no other row', () async {
+      await rawFeature('f-raw', 'feeder', toGeoJson(_point));
+      await rawPlacement(firstPlacementId('f-raw'), 'f-raw');
+      expect((await features.getFeature('f-raw'))!.placements, isEmpty);
+      await features.setGeometry('f-raw', toGeoJson(east));
+      final stored = await rows('f-raw');
+      expect(stored.single.id, firstPlacementId('f-raw'));
+      expect(stored.single.geometry, toGeoJson(east));
+      expect(await rawGeometry('f-raw'), toGeoJson(east));
+      expect(
+        (await features.getFeature('f-raw'))!.placements.single.geometry,
+        east,
+      );
+    });
+
+    test(
+      'QA S05-1 AC6: the delete is one transaction: when a placement\'s '
+      'delete fails, the feature stays live and so do its placements',
+      () async {
+        final added = await features.add(propertyId, fields());
+        final failing = MapFeatureRepository(
+          data.db,
+          clock: data.stamps.clock,
+          currentUserId: data.stamps.currentUserId,
+          changeSink: _FailOn('map_feature_placements'),
+        );
+        await expectLater(failing.softDelete(added.id), throwsStateError);
+        expect((await features.getFeature(added.id))!.deletedAt, isNull);
+        expect((await rows(added.id)).single.deletedAt, isNull);
+      },
+    );
+
+    test('QA S05-1 AC4: addPlaced with a "not there" date and no first date '
+        'writes the first placement from the beginning and the "not there" '
+        'row; with today as the date it is allowed', () async {
+      data.stamps.now = DateTime.utc(2026, 6, 1, 15);
+      final added = await features.addPlaced(
+        propertyId,
+        fields(),
+        takenDown: DateTime.utc(2026, 6, 1),
+      );
+      expect(added.placements.map((p) => p.isFromTheBeginning), [true, false]);
+      expect(added.placements.last.effectiveFrom, DateTime.utc(2026, 6, 1));
+      expect(added.placements.last.isNotThere, isTrue);
+      expect(added.row.geometry, toGeoJson(_point));
     });
   });
 }
