@@ -23,6 +23,7 @@ import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
+import '../../core/domain/map/map_links.dart';
 import '../../core/domain/map/map_shown.dart';
 import '../../core/domain/map/map_views.dart';
 import '../../core/domain/map/symbol_library.dart';
@@ -106,12 +107,24 @@ const locationTimeoutMessage =
 /// With [focusFeatureId] (`/map?propertyId=…&featureId=…`, S03-10 AC9), it
 /// centers on that feature of property [focusPropertyId] and opens its
 /// sheet; a shape this version can't read opens the sheet without moving
-/// the camera. Such a route ends the overview (S04-14 AC5).
+/// the camera. Such a route ends the overview (S04-14 AC5). With
+/// [focusDate] too (`&date=2023-02-03`, S05-12), the feature opens where
+/// it stood that day, as `featureLinkOpens` says: in the saved view, or on
+/// a visit to a date.
 class MapScreen extends ConsumerWidget {
-  const MapScreen({super.key, this.focusPropertyId, this.focusFeatureId});
+  const MapScreen({
+    super.key,
+    this.focusPropertyId,
+    this.focusFeatureId,
+    this.focusDate,
+  });
 
   final String? focusPropertyId;
   final String? focusFeatureId;
+
+  /// The route's date as given (S05-12 AC1); the map reads it with today's
+  /// date (`readMapLinkDate`).
+  final String? focusDate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,13 +147,13 @@ class MapScreen extends ConsumerWidget {
             if (context.mounted) ref.read(mapOverviewProvider.notifier).end();
           });
         }
+        // Once the route's property is current (F10).
+        final routesProperty =
+            focusPropertyId == null || focusPropertyId == property.id;
         return _PropertyMap(
           property: property,
-          // Once the route's property is current (F10).
-          focusFeatureId:
-              focusPropertyId == null || focusPropertyId == property.id
-              ? focus
-              : null,
+          focusFeatureId: routesProperty ? focus : null,
+          focusDate: routesProperty && focus != null ? focusDate : null,
         );
       }
       return Scaffold(
@@ -160,12 +173,19 @@ class MapScreen extends ConsumerWidget {
 }
 
 class _PropertyMap extends ConsumerStatefulWidget {
-  const _PropertyMap({required this.property, this.focusFeatureId});
+  const _PropertyMap({
+    required this.property,
+    this.focusFeatureId,
+    this.focusDate,
+  });
 
   final Property property;
 
   /// The feature to center on with its sheet open (S03-10 AC9).
   final String? focusFeatureId;
+
+  /// The route's date for [focusFeatureId], as given (S05-12 AC1).
+  final String? focusDate;
 
   @override
   ConsumerState<_PropertyMap> createState() => _PropertyMapState();
@@ -228,8 +248,17 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// canceled, or another property becomes current.
   ToolRun? _moveRun;
 
-  /// The route's feature, waiting for the features to load (S03-10 AC9).
+  /// The route's feature, waiting for the features to load (S03-10 AC9),
+  /// and its date as given (S05-12 AC1).
   String? _focus;
+  String? _focusDate;
+
+  /// The date the map visits (S05-12; design 6.1, "On a date"), or null
+  /// for the view the saved filter chooses. It lasts for the visit, in
+  /// this state only, and is never stored: its card's button, another
+  /// property becoming current (D25) and the overview (D28, which replaces
+  /// this state) end it.
+  MapOnDate? _visit;
 
   /// A line, an area or the boundary being drawn (S03-11, S03-12), and the
   /// accuracy of its last point from "Add my position".
@@ -291,6 +320,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     super.initState();
     _guards = ref.read(formGuardsProvider);
     _focus = widget.focusFeatureId;
+    _focusDate = widget.focusDate;
     unawaited(checkNetwork());
     unawaited(_checkAddressLookup());
   }
@@ -312,11 +342,17 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   void didUpdateWidget(_PropertyMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     final focus = widget.focusFeatureId;
-    if (focus != null && focus != oldWidget.focusFeatureId) _focus = focus;
+    if (focus != null &&
+        (focus != oldWidget.focusFeatureId ||
+            widget.focusDate != oldWidget.focusDate)) {
+      _focus = focus;
+      _focusDate = widget.focusDate;
+    }
     if (widget.property.id != oldWidget.property.id) {
       // Another property is current, by any route: every tool belonged to
       // the last one, so each ends and nothing is saved to it (D25, A6,
-      // S04-5 AC4).
+      // S04-5 AC4). A visit to a date was the last one's too (S05-12 AC4).
+      _visit = null;
       _endDrawing();
       _endEdit();
       _endMove();
@@ -337,32 +373,57 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   @override
   String get shownPropertyId => widget.property.id;
 
-  /// The view this map shows now (S05-3): today's map, or the year chosen
-  /// in "Filters". A token taken before a wait is stale once the view has
-  /// changed, so an answer for one year's place is never used on another's
-  /// (D44, S05-3 AC6).
+  /// The view this map shows now (S05-3, S05-12): the date it visits, else
+  /// today's map or the year chosen in "Filters". A token taken before a
+  /// wait is stale once the view has changed, a visit begun or ended
+  /// included, so an answer for one view's place is never used on
+  /// another's (D44, S05-3 AC6).
   @override
   MapShown get shownView =>
-      ref.read(mapShownProvider(widget.property.id)).value ?? MapShown.today;
+      _visit ??
+      ref.read(mapShownProvider(widget.property.id)).value ??
+      MapShown.today;
 
-  /// Whether a year before today's shows: the map's tools are off (S05-3
-  /// AC7) until S05-10, S05-11 and S05-14 turn them on.
-  bool get _pastYear => isPastYear(shownView, ref.read(todayProvider));
+  /// Whether the map's tools are off: on a year before today's (S05-3 AC7)
+  /// until S05-10, S05-11 and S05-14 turn them on, and on a date (S05-12
+  /// AC5) until S05-10 and S05-14, where "Add" and the boundary's tools
+  /// are never offered.
+  bool get _toolsOff => !toolsOnIn(shownView, ref.read(todayProvider));
 
-  /// The view changed (S05-3; QA round 1, observation 5): every tool ran on
-  /// the last view's places, so each ends and nothing is saved from it, as
-  /// when another property becomes current. Its tokens are stale already;
-  /// this puts the bars and `_savingShape` back too.
+  /// The saved view changed (S05-3; QA round 1, observation 5): every tool
+  /// ran on the last view's places, so each ends and nothing is saved from
+  /// it, as when another property becomes current. Its tokens are stale
+  /// already; this puts the bars and `_savingShape` back too. During a
+  /// visit the view shown is the visit's, which a saved change doesn't
+  /// change (S05-12 AC3).
   void _viewChanged(MapShown? before, MapShown? after) {
     if (before == null || after == null || before == after || !mounted) {
       return;
     }
+    if (_visit != null) return;
+    setState(_endTools);
+  }
+
+  /// Ends every running tool, with nothing saved: the view it ran on is
+  /// gone.
+  void _endTools() {
     if (!_toolRunning && _moving == null && !_placingAtCenter) return;
+    _endDrawing();
+    _endEdit();
+    _endMove();
+    _placingAtCenter = false;
+  }
+
+  /// Begins a visit to [visit]'s date, or ends the visit for null (S05-12).
+  /// When that changes the view shown, every running tool ends with
+  /// nothing saved, as a change of the saved view does (S05-3), and the
+  /// tokens taken for the last view are stale (D44). Nothing is saved.
+  void _setVisit(MapOnDate? visit) {
+    if (visit == _visit || !mounted) return;
+    final before = shownView;
     setState(() {
-      _endDrawing();
-      _endEdit();
-      _endMove();
-      _placingAtCenter = false;
+      _visit = visit;
+      if (shownView != before) _endTools();
     });
   }
 
@@ -397,36 +458,51 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       !_toolRunning && _moving == null && !_placingAtCenter;
 
   /// Centers on the route's feature and opens its sheet, once the
-  /// features are loaded (S03-10 AC9). A feature that isn't one of this
-  /// property's, or is deleted, opens nothing. The camera goes where the
-  /// view draws it, or where it is stored when the view hasn't it (S05-12
-  /// gives that case its visit).
+  /// features and the saved view are loaded (S03-10 AC9). A feature that
+  /// isn't one of this property's, or is deleted, opens nothing. Where it
+  /// opens is `featureLinkOpens`' (S05-12 AC2; design 6.1, "What an
+  /// entry's link opens"): with the route's date, in the saved view or as
+  /// a visit to a date; with none, in the saved view, any visit ended. The
+  /// camera goes to the place it opens at.
   void _focusOnce(MapShownFeatures features) {
     final id = _focus;
     if (id == null) return;
+    final saved = ref.read(mapShownProvider(widget.property.id)).value;
+    if (saved == null) return;
     _focus = null;
+    final today = ref.read(todayProvider);
+    final date = readMapLinkDate(_focusDate, today: today);
+    _focusDate = null;
     // The route is done with: the same feature can be asked for again.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       GoRouter.maybeOf(context)?.go(AppRoutes.mapOf(widget.property.id));
-      final feature = features.inView(id)?.item ?? features.stored(id);
+      final feature = features.stored(id);
       if (feature == null) return;
+      final opening = featureLinkOpens(
+        feature,
+        date: date,
+        saved: saved,
+        today: today,
+      );
       // A sheet already open (another feature's) closes first.
       Navigator.of(context).popUntil((route) => route.settings is Page);
-      final shape = feature.geometry;
-      if (shape != null) {
+      _setVisit(opening.visit);
+      if (opening.place?.shape case final shape?) {
         _fittedPropertyId = widget.property.id;
         _controller.move(switch (shape) {
           PointGeometry(:final point) => CenterOn(point, pointZoom),
           _ => FitToBounds(boundsOf(shape)),
         });
       }
-      _openFeature(feature.id);
+      _openFeature(feature.id, notThereOn: opening.notThereOn);
     });
   }
 
-  /// A feature tapped on the map: its sheet (S03-10 AC1).
-  Future<void> _openFeature(String featureId) async {
+  /// A feature tapped on the map: its sheet (S03-10 AC1). Opened from a
+  /// link, with [notThereOn] when the feature wasn't on the map on the
+  /// link's date (S05-12 AC2 (c)).
+  Future<void> _openFeature(String featureId, {DateTime? notThereOn}) async {
     if (_moving != null || _placingAtCenter || _formOpen || _toolRunning) {
       return;
     }
@@ -436,6 +512,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       context,
       propertyId: widget.property.id,
       featureId: featureId,
+      // The feature as the visit draws it, if there is one (S05-12).
+      visit: _visit,
+      notThereOn: notThereOn,
       // The sheet's messages show in the Map tab, over "Add" (S04-32 AC1).
       onMessage: _showMessage,
     );
@@ -449,11 +528,16 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     setState(() => _selected = null);
-    if (result == null || _pastYear) return;
+    if (result == null || _toolsOff) return;
     // The feature as the view draws it: "Move" and "Edit shape" start from
     // that shape (S05-3 AC6). One the view hasn't starts nothing.
     final feature = ref
-        .read(mapShownFeaturesProvider(widget.property.id))
+        .read(
+          mapShownFeaturesProvider((
+            propertyId: widget.property.id,
+            visit: _visit,
+          )),
+        )
         .value
         ?.inView(featureId)
         ?.item;
@@ -699,8 +783,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     final result = await showBoundarySheet(
       context,
       propertyId: propertyId,
-      // Off on a past year until S05-8 (S05-3 AC7).
-      changeable: !_pastYear,
+      // That day's boundary on a visit (S05-12).
+      visit: _visit,
+      // Off on a past year until S05-8 (S05-3 AC7), and always on a date
+      // (S05-12 AC5).
+      changeable: !_toolsOff,
       onMessage: _showMessage,
     );
     if (!asked.still || result == null) return;
@@ -1137,8 +1224,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// areas (S03-11), and the boundary (S03-12), or its sheet when there is
   /// one ("Edit property boundary").
   Future<void> _openAddSheet() async {
-    // Off on a past year until S05-11 (S05-3 AC7).
-    if (_busy || _formOpen || _toolRunning || _pastYear) return;
+    // Off on a past year until S05-11 (S05-3 AC7), and never offered on a
+    // date (S05-12 AC5).
+    if (_busy || _formOpen || _toolRunning || _toolsOff) return;
     final hasBoundary = widget.property.boundary != null;
     final asked = ask();
     final choice = await showAddToMapSheet(context, hasBoundary: hasBoundary);
@@ -1200,8 +1288,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// that first (S03-32 AC8).
   void _onLongPress(GeoPoint point) {
     if (_drawing != null) return _addPoint(point);
-    // "Add" is off on a past year until S05-11 (S05-3 AC7).
-    if (_busy || _moving != null || _edit != null || _pastYear) return;
+    // "Add" is off on a past year until S05-11 (S05-3 AC7), and never
+    // offered on a date (S05-12 AC5).
+    if (_busy || _moving != null || _edit != null || _toolsOff) return;
     if (_placingAtCenter) setState(() => _placingAtCenter = false);
     _openForm(point);
   }
@@ -1347,7 +1436,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     );
     final layers = ref.watch(baseLayersProvider);
     final view = ref.watch(
-      mapViewProvider((propertyId: property.id, selection: _selected)),
+      mapViewProvider((
+        propertyId: property.id,
+        visit: _visit,
+        selection: _selected,
+      )),
     );
     final Widget body;
     if (layers.hasError) {
@@ -1360,7 +1453,14 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       final mapView = view.requireValue;
       _fitOnce(property.id, mapView);
       if (_focus != null) {
-        if (ref.read(mapShownFeaturesProvider(property.id)).value
+        if (ref
+                .read(
+                  mapShownFeaturesProvider((
+                    propertyId: property.id,
+                    visit: _visit,
+                  )),
+                )
+                .value
             case final features?) {
           _focusOnce(features);
         }
@@ -1403,6 +1503,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         // "Show today": "Any year", the other filters kept (S05-3 AC5).
         onShowToday: () =>
             _saveFilter(property.id, mapView.filter.withYear(null)),
+        // The date card's "Show today" or "Show 2024" ends the visit and
+        // saves nothing (S05-12 AC3, AC4).
+        onEndVisit: () => _setVisit(null),
         controller: _controller,
         myLocation: _myLocation,
         offline: mapOffline,
@@ -1424,8 +1527,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         onPlaceOnMap: () =>
             context.push(AppRoutes.placeOnMap(widget.property.id)),
         onPlaceAtCenter: _placeAtCenter,
-        // "Add" is off on a past year until S05-11 (S05-3 AC7).
-        showAdd: idle && !mapView.pastYear,
+        // "Add" is off on a past year until S05-11 (S05-3 AC7), and never
+        // offered on a date (S05-12 AC5).
+        showAdd: idle && mapView.changeable,
         onCancelPlacing: _cancelPlacing,
         // A feature the filters hide isn't in the scene, so the surface
         // can't report a tap on it (S03-13 AC5).
@@ -1546,6 +1650,7 @@ class _MapBody extends StatelessWidget {
     this.onChangeIcons,
     this.onClearFilters,
     this.onShowToday,
+    this.onEndVisit,
     this.showCrosshair = false,
     this.doubleTapZoom = true,
     this.onTap,
@@ -1598,6 +1703,9 @@ class _MapBody extends StatelessWidget {
 
   /// The past year's card's "Show today" (S05-3 AC5).
   final VoidCallback? onShowToday;
+
+  /// The date card's button, which ends the visit (S05-12 AC3).
+  final VoidCallback? onEndVisit;
   final VoidCallback onGoToMyLocation;
   final VoidCallback onTilesFailed;
   final VoidCallback onTilesRecovered;
@@ -1722,9 +1830,18 @@ class _MapBody extends StatelessWidget {
                     keepCenterClear: bar != null,
                     bottomCardYields: bar == null && legendOpen,
                     statusCards: [
+                      // A date: one card, with the count when the
+                      // filters hide something (S05-12 AC3).
+                      if (view.visit case final visit?)
+                        _VisitCard(
+                          date: visit.date,
+                          savedYear: view.filter.year,
+                          onEnd: onEndVisit,
+                          counts: view.counts.hidesAny ? view.counts : null,
+                        )
                       // A past year: one card, with the count and "Clear"
                       // when the filters hide something (S05-3 AC5).
-                      if (view.pastYearShown case final year?)
+                      else if (view.pastYearShown case final year?)
                         _YearCard(
                           year: year,
                           onShowToday: onShowToday,
@@ -1757,11 +1874,12 @@ class _MapBody extends StatelessWidget {
                             // Suggestions need the lookup and signal.
                             addressSentence: lookupAvailable && !offline,
                             // "Add" and the boundary's tools are off on a
-                            // past year until S05-11 and S05-8 (S05-3 AC7).
-                            onAddPoint: busy || view.pastYear
+                            // past year until S05-11 and S05-8 (S05-3 AC7),
+                            // and never offered on a date (S05-12 AC5).
+                            onAddPoint: busy || !view.changeable
                                 ? null
                                 : onAddPoint,
-                            onDrawBoundary: busy || view.pastYear
+                            onDrawBoundary: busy || !view.changeable
                                 ? null
                                 : onDrawBoundary,
                             onPlaceOnMap: busy ? null : onPlaceOnMap,
@@ -1866,19 +1984,21 @@ class _FilterBar extends StatelessWidget {
 
 /// One line of a status card: an icon, [text], and a text button,
 /// [action], beside it while it fits; with larger text, on a line of its
-/// own under it, so it is never squeezed out of view.
+/// own under it, so it is never squeezed out of view. With no [action],
+/// the text alone.
 class _CardLine extends StatelessWidget {
   const _CardLine({
+    super.key,
     required this.icon,
     required this.text,
-    required this.action,
-    required this.onAction,
+    this.action,
+    this.onAction,
     this.actionKey,
   });
 
   final IconData icon;
   final String text;
-  final String action;
+  final String? action;
   final VoidCallback? onAction;
   final Key? actionKey;
 
@@ -1903,7 +2023,8 @@ class _CardLine extends StatelessWidget {
             ],
           ),
         ),
-        TextButton(key: actionKey, onPressed: onAction, child: Text(action)),
+        if (action case final action?)
+          TextButton(key: actionKey, onPressed: onAction, child: Text(action)),
       ],
     );
   }
@@ -1953,6 +2074,66 @@ class _YearCard extends StatelessWidget {
                 action: MapFilterTexts.clear,
                 actionKey: const ValueKey('map-year-card-clear'),
                 onAction: onClear,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Showing the map on Feb 3, 2023" with one button, "Show today", or "Show
+/// 2024" when a year is chosen in "Filters" (S05-12 AC3): it ends the visit
+/// and saves nothing. Under it "Showing 8 of 12 features" while the
+/// filters other than the year hide something, with no button: the card
+/// has one, and "Clear" would change the saved filter the button goes
+/// back to. One card, as the past year's (S05-3 AC5).
+class _VisitCard extends StatelessWidget {
+  const _VisitCard({
+    required this.date,
+    required this.savedYear,
+    required this.onEnd,
+    required this.counts,
+  });
+
+  final DateTime date;
+
+  /// The year chosen in "Filters", or null for "Any year".
+  final int? savedYear;
+  final VoidCallback? onEnd;
+
+  /// The count, when the filters hide something.
+  final FeatureCounts? counts;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = this.counts;
+    final year = savedYear;
+    return Card(
+      key: const ValueKey('map-visit-card'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _CardLine(
+              icon: Icons.event_outlined,
+              text: MapFilterTexts.showingMapOn(date),
+              action: year == null
+                  ? MapFilterTexts.showToday
+                  : MapFilterTexts.showYear(year),
+              actionKey: const ValueKey('map-visit-card-end'),
+              onAction: onEnd,
+            ),
+            if (counts != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: _CardLine(
+                  key: const ValueKey('map-visit-card-count'),
+                  icon: Icons.filter_list,
+                  text: MapFilterTexts.showing(counts.shown, counts.total),
+                ),
               ),
           ],
         ),

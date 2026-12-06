@@ -1,6 +1,7 @@
 import '../domain/activity.dart';
 import '../domain/agenda.dart';
 import '../domain/map/map_symbol.dart';
+import '../domain/map/placements.dart' show workDateText;
 import 'import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
@@ -23,12 +24,30 @@ abstract final class AppRoutes {
   static const featureIdParam = 'featureId';
   static const mapFeatureIdParam = 'mapFeatureId';
 
+  /// The query parameter of [mapFeature]'s date, `YYYY-MM-DD` (S05-12
+  /// AC1).
+  static const mapDateParam = 'date';
+
   /// The Map tab for [propertyId], centered on feature [featureId] with its
   /// sheet open (S03-10 AC9). Opening it makes the property current first
   /// (F10).
-  static String mapFeature(String propertyId, String featureId) => Uri(
+  ///
+  /// With [on], an entry's date (S05-12 AC1): the feature opens where it
+  /// stood that day, as design 6.1's "What an entry's link opens" says
+  /// (`featureLinkOpens`). Only its calendar date is kept; a date the Map
+  /// tab can't read, or one in the future, reads as none
+  /// (`readMapLinkDate`).
+  static String mapFeature(
+    String propertyId,
+    String featureId, {
+    DateTime? on,
+  }) => Uri(
     path: map,
-    queryParameters: {'propertyId': propertyId, featureIdParam: featureId},
+    queryParameters: {
+      'propertyId': propertyId,
+      featureIdParam: featureId,
+      if (on != null) mapDateParam: workDateText(on),
+    },
   ).toString();
 
   /// The feature form for the stored feature [featureId] (S03-10 AC4).

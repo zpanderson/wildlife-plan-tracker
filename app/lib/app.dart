@@ -134,13 +134,16 @@ GoRouter buildRouter({
               path: AppRoutes.map,
               redirect: (_, state) => _guardProperty(state, propertyExists),
               // With `featureId`, the tab centers on that feature with its
-              // sheet open (S03-10 AC9).
+              // sheet open (S03-10 AC9); with `date` too, where it stood
+              // that day (S05-12 AC1, AC2). The screen reads the date, as
+              // only it knows today's.
               builder: (_, state) {
-                final propertyId = state.uri.queryParameters[propertyIdParam];
+                final query = state.uri.queryParameters;
+                final propertyId = query[propertyIdParam];
                 final screen = MapScreen(
                   focusPropertyId: propertyId,
-                  focusFeatureId:
-                      state.uri.queryParameters[AppRoutes.featureIdParam],
+                  focusFeatureId: query[AppRoutes.featureIdParam],
+                  focusDate: query[AppRoutes.mapDateParam],
                 );
                 if (propertyId == null) return screen;
                 return OpensForProperty(propertyId: propertyId, child: screen);

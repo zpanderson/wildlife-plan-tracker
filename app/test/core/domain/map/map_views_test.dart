@@ -508,4 +508,64 @@ void main() {
       expect(lastStood(featureHistory(drifted))!.shape, spot(2));
     });
   });
+
+  group('S05-12: the map on a date', () {
+    final visit = MapShown.on(DateTime.utc(2023, 2, 3));
+
+    test("S05-12 AC3: on a date the year in \"Filters\" doesn't apply and the "
+        'other filters do; elsewhere the saved filter applies as it is', () {
+      final saved = MapFilter(
+        year: 2024,
+        hiddenActivities: [Activity.census],
+        hiddenTypes: [MapFeatureType.gate],
+        hideNoActivity: true,
+      );
+      expect(
+        filterIn(visit, saved),
+        MapFilter(
+          hiddenActivities: [Activity.census],
+          hiddenTypes: [MapFeatureType.gate],
+          hideNoActivity: true,
+        ),
+      );
+      expect(filterIn(MapShown.today, saved), saved);
+      expect(filterIn(MapShown.year(2023), saved), saved);
+      // With "Any year" saved, the visit applies it as it is.
+      expect(filterIn(visit, MapFilter()), MapFilter());
+    });
+
+    test('S05-12 AC3: "Show" on a date shows its activity and type, and '
+        'keeps the year and the switch as saved', () {
+      final saved = MapFilter(
+        year: 2024,
+        onlyWithWork: true,
+        hiddenActivities: [Activity.supplementalFood, Activity.census],
+        hiddenTypes: [MapFeatureType.feeder],
+      );
+      final shown = showingOnDate(saved, feeder('a', null, stored: spot(1)));
+      expect(
+        shown,
+        MapFilter(
+          year: 2024,
+          hiddenActivities: [Activity.census],
+          onlyWithWork: true,
+        ),
+      );
+      // A feature with no activity: "No activity" is shown again.
+      final none = showingOnDate(
+        MapFilter(year: 2024, hideNoActivity: true),
+        feeder('b', null, stored: spot(2), activity: null),
+      );
+      expect(none, MapFilter(year: 2024));
+    });
+
+    test("S05-12 AC5: the map's tools are off on a date and on a past year, "
+        "on on today's map and the current year", () {
+      expect(toolsOnIn(visit, today), isFalse);
+      expect(toolsOnIn(MapShown.on(today), today), isFalse);
+      expect(toolsOnIn(MapShown.year(2025), today), isFalse);
+      expect(toolsOnIn(MapShown.today, today), isTrue);
+      expect(toolsOnIn(MapShown.year(2026), today), isTrue);
+    });
+  });
 }

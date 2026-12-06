@@ -36,6 +36,13 @@ MapShown mapShownBy(MapFilter filter) => switch (filter.year) {
 bool isPastYear(MapShown view, DateTime today) =>
     view is YearMap && view.year < today.year;
 
+/// Whether the map's tools are on in [view] (S05-3 AC7, S05-12 AC5): not
+/// on a past year until S05-10, S05-11 and S05-14, nor on the map on a
+/// date until S05-10 and S05-14, where "Add" and the boundary's tools are
+/// never offered.
+bool toolsOnIn(MapShown view, DateTime today) =>
+    view is! MapOnDate && !isPastYear(view, today);
+
 /// The placement a feature handed out with no live row reads as (QA round
 /// 4, observation 30): one from the beginning holding its stored shape,
 /// with the id of its first placement, as `MapFeatureInfo.placements`
@@ -131,6 +138,20 @@ MapFilter showingInView(
     workYears: entryYearsByFeature[feature.id] ?? const {},
   );
 }
+
+/// The filter [view] applies of [saved], the property's saved filter: on
+/// the map on a date the year chosen in "Filters" doesn't apply and the
+/// other filters do (S05-12 AC3; design 6.4); elsewhere [saved] as it is.
+MapFilter filterIn(MapShown view, MapFilter saved) =>
+    view is MapOnDate ? saved.withYear(null) : saved;
+
+/// [filter] with [feature] on show again on the map on a date (S05-12 AC3):
+/// only its activity and type, the filters a visit applies. The year and
+/// "Only features with work logged" stay as saved, since a visit doesn't
+/// apply them and "Show today" or "Show 2024" goes back to them.
+MapFilter showingOnDate(MapFilter filter, MapFeatureInfo feature) => filter
+    .withActivity(feature.activity, shown: true)
+    .withType(feature.type, shown: true);
 
 /// The feature sheet's line for the place shown (S05-3 AC6; design 6.11).
 ///

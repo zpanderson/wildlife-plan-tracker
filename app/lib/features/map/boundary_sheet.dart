@@ -9,6 +9,7 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/geometry.dart';
+import '../../core/domain/map/map_shown.dart' show MapOnDate;
 import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/asked.dart';
@@ -154,13 +155,15 @@ enum BoundarySheetResult {
 /// from the sheet. Its messages show through [onMessage], the Map tab's
 /// messenger (S04-32 AC1).
 ///
-/// It shows the boundary the map's view draws (S05-3 AC4). Without
-/// [changeable] (a past year, until S05-8), "Edit shape", "Use as total
-/// acres" and "Delete boundary" are off and it says "The boundary can be
-/// changed on today's map." (S05-3 AC7).
+/// It shows the boundary the map's view draws (S05-3 AC4), or on [visit]
+/// that day's (S05-12). Without [changeable] (a past year, until S05-8; a
+/// date, always: S05-12 AC5), "Edit shape", "Use as total acres" and
+/// "Delete boundary" are off and it says "The boundary can be changed on
+/// today's map." (S05-3 AC7).
 Future<BoundarySheetResult?> showBoundarySheet(
   BuildContext context, {
   required String propertyId,
+  MapOnDate? visit,
   bool changeable = true,
   ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<BoundarySheetResult>(
@@ -170,6 +173,7 @@ Future<BoundarySheetResult?> showBoundarySheet(
   useSafeArea: true,
   builder: (context) => BoundarySheet(
     propertyId: propertyId,
+    visit: visit,
     changeable: changeable,
     onMessage: onMessage,
   ),
@@ -194,11 +198,16 @@ class BoundarySheet extends ConsumerStatefulWidget {
   const BoundarySheet({
     super.key,
     required this.propertyId,
+    this.visit,
     this.changeable = true,
     this.onMessage,
   });
 
   final String propertyId;
+
+  /// The date the map visits (S05-12): the sheet shows that day's
+  /// boundary. Null for the view the saved filter chooses.
+  final MapOnDate? visit;
 
   /// Whether the boundary shown can be changed here: false on a past year
   /// until S05-8 (S05-3 AC7).
@@ -287,9 +296,14 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet>
 
   Widget _content(BuildContext context) {
     final property = ref.watch(propertyProvider(widget.propertyId));
-    // The boundary the map's view draws: today's, or the year's (S05-3
-    // AC4).
-    final boundary = ref.watch(mapShownBoundaryProvider(widget.propertyId));
+    // The boundary the map's view draws: today's, the year's (S05-3 AC4),
+    // or that day's on a visit (S05-12).
+    final boundary = ref.watch(
+      mapShownBoundaryProvider((
+        propertyId: widget.propertyId,
+        visit: widget.visit,
+      )),
+    );
     final theme = Theme.of(context);
     if (property.hasError || boundary.hasError) {
       return const _Padded(Text("The boundary couldn't be loaded."));

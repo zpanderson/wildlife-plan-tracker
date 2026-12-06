@@ -2940,7 +2940,7 @@ committed shards, two at a time, T4)
 
 ### S05-12 The map on a date
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-5, MAP-17 (proposed, Q205), D25, D28, D37; design 6.1 ("On a date", "What an entry's link opens"), 6.4, 6.10, 6.11; H9
 
 As a landowner opening an entry's place, I want to see the map as it was
@@ -2998,6 +2998,132 @@ stood for February's entry.
   saved filter's year and needs no "Show".
 - With S05-17 (optional) in the same batch: `_focusOnce` centers the
   feature above its sheet.
+
+**Handoff (developer, 2026-12-06)**
+
+Built alone, on `3ae5c55`: S05-17 wasn't built (its own note below says
+why). Every criterion has a test; S05-12 has no `[manual]` criterion.
+Nothing in `core/data/` changed (S05-9 is in QA there).
+
+- **What changed:**
+  - `app/lib/core/domain/map/map_links.dart` (new, pure Dart):
+    `readMapLinkDate` (AC1: `YYYY-MM-DD` through `readWorkDate`; not a
+    real date, or after today, reads as none) and `featureLinkOpens`
+    (AC2: design 6.1's table as one function of the live feature, the
+    date, the saved view and today), giving a `FeatureLinkOpening`: the
+    place the camera goes to and the sheet shows, the visit (null for the
+    saved view) and the date for "It wasn't on the map on …".
+  - `app/lib/core/domain/map/map_views.dart`: `toolsOnIn(view, today)`
+    (AC5: off on a past year and on a date), `filterIn(view, saved)`
+    (AC3: a visit applies the saved filter without its year) and
+    `showingOnDate(filter, feature)` ("Show" during a visit: its activity
+    and type only, the year and the switch kept).
+  - `app/lib/core/app/app_routes.dart`: `mapFeature(propertyId,
+    featureId, {DateTime? on})` adds `date=YYYY-MM-DD` (`mapDateParam`);
+    `app/lib/app.dart` passes it to `MapScreen.focusDate` as given, and
+    the screen reads it with `todayProvider`.
+  - `app/lib/features/map/map_data.dart`: **the providers' keys gain the
+    visit** (S05-3's reading 5): `MapShownKey` (`propertyId`, `visit`)
+    for `mapShownInProvider` (the visit, else the saved filter's view),
+    `mapShownFeaturesProvider` and `mapShownBoundaryProvider`;
+    `MapViewKey` gains `visit`. `mapViewProvider` applies `filterIn` to
+    the scene, the visible list, the counts and the legend; `MapView`
+    keeps the saved filter and gains `visit` and `changeable`.
+    `mapShownProvider` is still the saved view. `showHiddenFeature` takes
+    `onDate`.
+  - `app/lib/features/map/map_screen.dart`: the visit is `_visit`, in the
+    screen's state only, never stored. `shownView` is the visit, else
+    the saved view, so S05-18's tokens go stale when a visit begins or
+    ends. `_setVisit` ends any running tool when the view shown changes
+    (as S05-3's view change does). `_focusOnce` waits for the saved view,
+    reads the date, asks `featureLinkOpens`, sets or ends the visit,
+    moves the camera to the place's shape and opens the sheet with the
+    line's date. `_pastYear` became `_toolsOff` (a past year or a date):
+    "Add", the long-press, the empty card's "Add a point" and "Draw
+    boundary" are off, and the boundary's sheet opens with that day's
+    boundary and `changeable: false`. Another property ends the visit in
+    `didUpdateWidget` (D25); the overview replaces this state, so it ends
+    there (D28). The card, `_VisitCard`, sits beside `_YearCard`.
+  - `app/lib/features/map/feature_sheet.dart`: `visit` (the feature as
+    the visit draws it, the tools off with "This map can't be changed
+    yet.") and `notThereOn` (the line "It wasn't on the map on Mar 3,
+    2021.", `feature-sheet-not-there`, under the place line); "hidden"
+    uses `filterIn`. `app/lib/features/map/boundary_sheet.dart`: `visit`.
+    `app/lib/features/map/filters_sheet.dart`: the texts `showingMapOn`
+    and `showYear`.
+- **Tests** (T1, T2: the new files import only `test/support/`):
+  - `app/test/core/domain/map/map_links_test.dart` (new, 14 unit tests:
+    AC1's route and reader, AC2 row by row, with the June move and the
+    2023 filter's 2026 date);
+  - `app/test/core/domain/map/map_views_test.dart` (a group `S05-12`, 3
+    unit tests: `filterIn`, `showingOnDate`, `toolsOnIn`);
+  - `app/test/features/map/map_on_date_test.dart` (new, 25 widget tests
+    on S05-3's `YearRanch`: AC2 (a) to (d) with the boundary that day,
+    the filters' hidden line and a bad or future date; AC3's card,
+    buttons, count and "Show"; AC4's button, property, overview and a
+    route ending the overview, and a tool ended by a visit; AC5's sheet,
+    "Edit shape", "Add", long-press and the boundary's sheet).
+- **Probes** (each made a test fail, then restored): a future date read;
+  case (a) always a visit; case (c)'s visit to today instead of the
+  place's last day; the year applied on a visit; `shownView` ignoring
+  the visit (the tool test, "Add" and the boundary sheet fail); the
+  visit kept across a property change; the tools on during a visit; no
+  "It wasn't on the map" line; "Show" during a visit by the year's
+  table; the boundary sheet without the visit; `_setVisit` not ending
+  the tools; the visible list ignoring `filterIn`.
+- **How to verify:** `flutter test
+  test/features/map/map_on_date_test.dart
+  test/core/domain/map/map_links_test.dart`; by hand, open a route
+  `/map?propertyId=…&featureId=…&date=2023-02-03` (entry links carry the
+  date from S05-7).
+- **Readings and assumptions (for QA and the analyst):**
+  1. **The card is in `map_screen.dart`**, beside S05-3's `_YearCard`,
+     not in `map_overlays.dart` as the notes name: the status cards are
+     built there since S05-3.
+  2. **The visit card counts what the other filters hide, with no
+     "Clear"**: "Showing 3 of 4 features" under its first line. AC3 gives
+     the card one button, and "Clear" would change the saved filter that
+     "Show 2024" goes back to. "Filters" stays reachable for that.
+  3. **"Filters" during a visit** edits the saved filter; a new year
+     changes the card's button ("Show 2025") and doesn't end the visit;
+     the other filters apply at once.
+  4. **"Show" on a sheet during a visit** shows the feature's activity
+     and type and keeps the year and the switch (they don't apply there).
+  5. **A route with no date, or one that reads as none, opens the saved
+     view and ends any visit** ("what the Map tab would show with no
+     visit"). The camera goes to the saved view's place, else where the
+     feature last stood (observation 25), no longer the stored `geometry`
+     (they agree except for rows that hold no day).
+  6. **A visit begun while a tool runs ends the tool with no question**,
+     as S05-3's reading 3 for a view change. It is reached only by a link
+     from another tab while a drawing, a shape edit, "Move" or the
+     crosshair runs on the Map tab. With D43 (S05-20) the analyst may
+     want that to ask first; ending a visit can't meet a tool, since none
+     runs during one.
+  7. **Case (c) over the saved view**: when the saved view has the
+     feature at its latest place, the sheet adds the line over that view
+     (today's map or the chosen year's), with no card.
+  8. **A feature with no place with a shape** (only "not there" rows, no
+     screen makes one) opens in the saved view with the line and no
+     camera move.
+  9. **"Edit" (name, notes) and photos stay on** during a visit, as
+     S05-3's reading 7.
+  10. **S04-43's guard:** no dialog, sheet or screen is new (the card is
+      a status card on the Map tab, and the sheets are the existing two),
+      so its list has no new row; the scan passes.
+
+*Runs* (on the final tree, 2026-12-06; the committed shards, two at a
+time, T4)
+
+- `flutter analyze`: no issues. `dart format`: no change.
+  `build_runner`: no generated code touched.
+- Shard 1 of 3 (231 files): 2,758 passed, 2 skipped, 19m19s.
+- Shard 2 of 3 (230 files): 3,203 passed, 2 skipped, 19m26s.
+- Shard 3 of 3 (230 files): 2,967 passed, 8 skipped, 13m22s.
+- In all: 8,928 passed, 12 skipped, none failed (shards 1 and 2 ran
+  together, then shard 3). The format test, S05-18's late-answer scan,
+  S05-21's refusal scan, S05-23's import scan, the layers test and
+  S04-43's guard and scan are among them.
 
 ### S05-9 Changing a place: the writes
 
@@ -4060,6 +4186,23 @@ Optional; built with S05-12, which changes `_focusOnce`. If it isn't
   and 132), and it is no longer a few hours' work: if that is too much
   for an optional story, it moves to the next release with L3. Without
   D46 it is built as written above.
+
+**Developer note (2026-12-06): not built with S05-12.** D46 is accepted
+(O56), so L3 joins this story, and that is far larger than AC1 and AC2:
+`FitToBounds.topPadding` becomes insets on `CenterOn` and `FitToBounds`;
+the controller must know who moved the camera (flutter_map's gesture
+flag, dropped today in `core/map/surface/flutter_map_surface.dart`) and
+make the last asked move again when the insets change; the overview's
+camera logic (`overview_map.dart`: `_LastFit`, `_noteCamera`,
+`_fitsWaiting` and its post-frame moves, about 80 tests, with S04-46's
+and S04-50's to pass unchanged) is rewritten on it; the fake surface
+starts where the real one does, which every screen test reading
+`camera.moves` sees; and the fit for a size becomes one function. That
+is a refactor of the seam and the overview, not an optional story's
+work, so as the notes allow it moves to the next release with L3 (or to
+its own story before the report's map). Nothing of it was started; the
+status stays `Todo`. S05-12's `_focusOnce` moves the camera through
+`_controller.move` as before, so the insets slot in there.
 
 ## Out of scope for v0.5.0
 

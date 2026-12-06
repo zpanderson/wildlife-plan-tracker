@@ -56,6 +56,22 @@ final mapBoundaryRowsProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
+/// A property's map and the date it visits, if any (S05-12; design 6.1,
+/// "On a date"): the key of the providers that resolve the map's view.
+/// With no [visit], the view is the one its saved filter chooses
+/// ([mapShownProvider]). A visit is the screen's, for as long as it lasts,
+/// and is never stored.
+typedef MapShownKey = ({String propertyId, MapOnDate? visit});
+
+/// The view [key]'s map shows: its visit, else the saved filter's view
+/// (S05-12 AC3: the year in "Filters" doesn't choose a visit's view).
+final mapShownInProvider = Provider.autoDispose
+    .family<AsyncValue<MapShown>, MapShownKey>((ref, key) {
+      final visit = key.visit;
+      if (visit != null) return AsyncData(visit);
+      return ref.watch(mapShownProvider(key.propertyId));
+    });
+
 /// The property's features in the view its map shows (S05-3 AC1; design
 /// 6.4): [features], every live feature as stored, and [shown], those the
 /// view has, each as the view draws it with its place shown.
@@ -101,9 +117,9 @@ final class MapShownFeatures {
 /// see them (design 6.4, D37). The scene, the legend, the counts, the
 /// feature sheet and the map's tools take the features from here.
 final mapShownFeaturesProvider = Provider.autoDispose
-    .family<AsyncValue<MapShownFeatures>, String>((ref, propertyId) {
-      final features = ref.watch(mapFeaturesProvider(propertyId));
-      final view = ref.watch(mapShownProvider(propertyId));
+    .family<AsyncValue<MapShownFeatures>, MapShownKey>((ref, key) {
+      final features = ref.watch(mapFeaturesProvider(key.propertyId));
+      final view = ref.watch(mapShownInProvider(key));
       for (final value in [features, view]) {
         if (value case AsyncError(:final error, :final stackTrace)) {
           return AsyncError(error, stackTrace);
@@ -121,10 +137,12 @@ final mapShownFeaturesProvider = Provider.autoDispose
     });
 
 /// The boundary the property's map draws in its view (S05-3 AC4): today's
-/// stored boundary on today's map, that year's on a year's map.
+/// stored boundary on today's map, that year's on a year's map, that day's
+/// on a visit (S05-12 AC2).
 final mapShownBoundaryProvider = Provider.autoDispose
-    .family<AsyncValue<BoundaryReading>, String>((ref, propertyId) {
-      final view = ref.watch(mapShownProvider(propertyId));
+    .family<AsyncValue<BoundaryReading>, MapShownKey>((ref, key) {
+      final propertyId = key.propertyId;
+      final view = ref.watch(mapShownInProvider(key));
       final today = ref.watch(mapBoundaryProvider(propertyId));
       final rows = ref.watch(mapBoundaryRowsProvider(propertyId));
       for (final value in [view, today, rows]) {
@@ -153,6 +171,10 @@ final mapShownBoundaryProvider = Provider.autoDispose
 /// hides it). The years of work are the ones the map draws with, read at
 /// the tap; while they aren't loaded, the feature counts as having none.
 ///
+/// On a visit to a date ([onDate]), only its activity and type are shown
+/// again: the year and the switch don't apply there, and stay as saved
+/// ([showingOnDate], S05-12 AC3).
+///
 /// Returns whether it was saved. A filter that can't be saved (an
 /// `Exception`, an `ArgumentError` or a `StateError`) leaves the map and
 /// the stored filter as they were, and the caller says "The change
@@ -161,8 +183,9 @@ final mapShownBoundaryProvider = Provider.autoDispose
 Future<bool> showHiddenFeature(
   WidgetRef ref,
   String propertyId,
-  MapFeatureInfo feature,
-) => writeSucceeded(() async {
+  MapFeatureInfo feature, {
+  bool onDate = false,
+}) => writeSucceeded(() async {
   final years =
       ref.read(entryYearsByFeatureProvider(propertyId)).value ?? const {};
   final currentYear = ref.read(todayProvider).year;
@@ -173,12 +196,14 @@ Future<bool> showHiddenFeature(
   final filter = await store.load(propertyId);
   await store.save(
     propertyId,
-    showingInView(
-      filter,
-      feature,
-      entryYearsByFeature: years,
-      currentYear: currentYear,
-    ),
+    onDate
+        ? showingOnDate(filter, feature)
+        : showingInView(
+            filter,
+            feature,
+            entryYearsByFeature: years,
+            currentYear: currentYear,
+          ),
   );
 });
 
@@ -263,6 +288,17 @@ final class MapView {
     _ => null,
   };
 
+  /// The date the map visits (S05-12), when [shown] is the map on a date;
+  /// else null.
+  MapOnDate? get visit => switch (shown) {
+    final MapOnDate visit => visit,
+    _ => null,
+  };
+
+  /// Whether the map's tools are on: not on a past year (S05-3 AC7) nor
+  /// on a date (S05-12 AC5).
+  bool get changeable => !pastYear && visit == null;
+
   /// This view with [scene] in place of its own: the shape being drawn or
   /// edited, or the point being moved, drawn over it.
   MapView withScene(MapScene scene) => MapView(
@@ -279,8 +315,9 @@ final class MapView {
   );
 }
 
-/// A property and the selected feature: the key of [mapViewProvider].
-typedef MapViewKey = ({String propertyId, String? selection});
+/// A property, the date its map visits if any (S05-12), and the selected
+/// feature: the key of [mapViewProvider].
+typedef MapViewKey = ({String propertyId, MapOnDate? visit, String? selection});
 
 /// The property's name and map point (S04-4 AC3): the marker's, from
 /// `propertyMapPoint`. Emitted again only when one of them changes.
@@ -309,7 +346,8 @@ final mapPropertyPointProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
-/// The property's [MapView], in the view its filter chooses (S05-3): the
+/// The property's [MapView], in the view its filter chooses (S05-3), or on
+/// the date it visits (S05-12; the key gains the view, design 6.4): the
 /// features and the boundary are resolved for the view once
 /// ([mapShownFeaturesProvider], [mapShownBoundaryProvider]) and the scene,
 /// the legend and the counts are given them (D21). The scene is built
@@ -317,8 +355,9 @@ final mapPropertyPointProvider = StreamProvider.autoDispose
 /// icon choices or selection change (map design 3.7, S04-9).
 final mapViewProvider = Provider.autoDispose
     .family<AsyncValue<MapView>, MapViewKey>((ref, key) {
-      final shownFeatures = ref.watch(mapShownFeaturesProvider(key.propertyId));
-      final shownBoundary = ref.watch(mapShownBoundaryProvider(key.propertyId));
+      final shown = (propertyId: key.propertyId, visit: key.visit);
+      final shownFeatures = ref.watch(mapShownFeaturesProvider(shown));
+      final shownBoundary = ref.watch(mapShownBoundaryProvider(shown));
       final todaysBoundary = ref.watch(mapBoundaryProvider(key.propertyId));
       final boundaryRows = ref.watch(mapBoundaryRowsProvider(key.propertyId));
       final property = ref.watch(mapPropertyPointProvider(key.propertyId));
@@ -379,17 +418,20 @@ final mapViewProvider = Provider.autoDispose
       ];
       final choices = symbols.requireValue;
       final saved = filter.requireValue;
+      // On a date the year in "Filters" doesn't apply; the other filters
+      // do (S05-12 AC3).
+      final applied = filterIn(resolved.view, saved);
       final workYears = years.requireValue;
       final scene = buildMapScene(
         features,
         area,
-        saved,
+        applied,
         key.selection,
         entryYearsByFeature: workYears,
         properties: markers,
         choices: choices,
       );
-      final visible = visibleFeatures(features, saved, workYears);
+      final visible = visibleFeatures(features, applied, workYears);
       // A view that shows nothing starts where today's map would (S05-3
       // AC3); changing the view never moves the camera (the screen fits
       // once per property).
@@ -399,7 +441,7 @@ final mapViewProvider = Provider.autoDispose
           ? _todaysStart(
               resolved.features,
               todaysArea,
-              saved,
+              applied,
               workYears,
               propertyPoint,
             )
