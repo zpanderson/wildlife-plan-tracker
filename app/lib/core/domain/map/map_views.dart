@@ -75,6 +75,7 @@ MapFeatureInfo featureAt(MapFeatureInfo feature, Place place) => MapFeatureInfo(
       ? place.placement.unreadableReason
       : null,
   placements: feature.placements,
+  addedOn: feature.addedOn,
 );
 
 /// The features on [view]'s map, in the order given, each as the view
@@ -138,6 +139,17 @@ MapFilter showingInView(
     workYears: entryYearsByFeature[feature.id] ?? const {},
   );
 }
+
+/// The filter the filter bar's "Clear" saves on [view] (S03-13 AC2, S05-3
+/// AC5): everything shown. On a year's map, a past year's or the current
+/// year's, it keeps the year and shows everything there that year, so
+/// "Clear" never changes the view and never ends a running tool with
+/// nothing asked (D05-4, QA round 6). Elsewhere, [MapFilter.none] as
+/// before.
+MapFilter clearedFilter(MapShown view) => switch (view) {
+  YearMap(:final year) => MapFilter(year: year, onlyWithWork: false),
+  _ => MapFilter.none(),
+};
 
 /// The filter [view] applies of [saved], the property's saved filter: on
 /// the map on a date the year chosen in "Filters" doesn't apply and the

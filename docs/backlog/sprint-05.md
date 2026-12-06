@@ -3000,6 +3000,23 @@ Failed QA on one minor defect, D05-4 (`docs/qa/sprint-05-report.md`,
 - The 13 tests AC8 changed carry dated notes. The two moved from 2025 to
   2026 still test what they did.
 
+*D05-4: fixed (developer, 2026-12-06, in S05-4's batch; QA round 6 at
+`4db0049`).* The filter bar's "Clear" never changes the view: on any
+year's map, the current year included, it saves the year with everything
+there shown (`MapFilter(year: …, onlyWithWork: false)`), as it already
+did on a past year; elsewhere `MapFilter.none()` as before. One pure
+function says so, `clearedFilter(view)` in `core/domain/map/map_views.dart`,
+called from `map_screen.dart`'s `onClearFilters`. So a running drawing
+or "Edit shape" goes on through "Clear". Tests: QA's "(as built, D05-4)"
+test in `year_map_test.dart` is deleted (T3) and replaced by "D05-4: with
+the current year chosen …" in a group of its own (the drawing goes on
+with its points, the year kept; with "Any year" as before), and
+`map_views_test.dart` has `clearedFilter`'s unit test. Probe: the current
+year's case taken out, both fail (`dev-s05-4-16-probe-d05-4-clear.log`).
+Observation 38 (a view change through "Filters" still ends a tool
+unasked) is S05-20's and isn't changed. The status line waits for QA's
+retest.
+
 ### S05-12 The map on a date
 
 Status: Done (QA Sprint 5 round 6)
@@ -3647,7 +3664,7 @@ Built on `ead81dc` (QA round 5 merged). Status left for QA's retest.
 
 ### S05-4 "It moved" or "Fix position"
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, MAP-15 (proposed, Q205), NFR-5, D35, D40 (proposed; the dates shown, Q204), O49 (questions 1 and 2); design 6.1 ("On today's map"), 6.10, 6.11
 
 Today's map only (and the current year chosen in "Filters", which counts as
@@ -3726,6 +3743,152 @@ everywhere.
   edit (S05-20 AC4); AC7's tests then change with a dated note. "Cancel"
   back to the edit, and Save disabled only while the write runs, don't
   change.
+
+**Handoff (developer, 2026-12-06)**
+
+Built with S05-16 in one batch (and D05-4's fix, S05-3's notes), on
+`f967f11` with QA round 6's test files from `4db0049`. Every `[unit]`
+and `[widget]` criterion has a test; AC10 is `[manual]` and not done.
+
+- **What changed:**
+  - `core/domain/map/change_box.dart` (new, pure): `TodaysChangeBox`
+    (`plain`, `movedOrFix`, `fixOnly`) and `todaysChangeBox(question)`,
+    from S05-13's `changeIsPlainFix` and `offerMoved`; `ChangeBoxTexts`
+    (the answers, their lines, "Change date", the picker's helper,
+    "Cancel").
+  - `core/domain/map/feature_details.dart`: `saveShapeTitle(name)`,
+    beside `moveFeatureTitle`.
+  - `core/domain/map/map_feature.dart`: `MapFeatureInfo.addedOn`, the
+    local calendar date the feature was added (D2), set by
+    `core/data/mappers.dart` from `created_at` as the write's
+    `PlaceParent.addedOn` is, and kept by `featureAt`
+    (`map_views.dart`). The screen needs it for the plain case (AC4).
+  - `core/widgets/change_date.dart` (new): `pickChangeDate`, Flutter's
+    date picker with the answer's limits and the helper as its
+    `helpText`, for every later "Change date" (S05-5, S05-6, S05-8,
+    S05-10, S05-14).
+  - `features/map/place_change_box.dart` (new): `ChangeAnswer` (fix, or
+    moved from a date), `ChangeAnswers` (the two answers with their
+    lines, "Change date" and the advice of S05-13 AC7 under each, or
+    "Fix position" alone with the sentence that names the place's dates
+    and the maps that change), `ChangeBoxCancel`, and
+    `ShapeChangeDialog`, "Save the new shape of Food plot 2?". Buttons
+    are at least 48 dp; 24 dp separate the two answers.
+  - `features/map/move_point.dart`: `MovePointDialog` takes the question
+    and closes with a `ChangeAnswer`; the plain case (or no question)
+    keeps today's "Cancel" and "Move", "Move" a fix.
+  - `features/map/map_screen.dart`: `_confirmMove` and `_saveEdit` read
+    the place shown from the view as the box opens (`_questionFor`), take
+    the token before the first wait, and write with `places.fix` or
+    `places.moved` (`_writePlace`, `ShownDates.of` the place the box
+    asked about) in place of `setGeometry`. Save's question comes after
+    the full shape check and before the write; `_savingShape` is set only
+    for the write, so the edit stays changed (and in the form registry)
+    while the box shows; `_askingSave` allows one box at a time. The
+    boundary's Save is unchanged (S05-8).
+- **Tests** (T1, T2):
+  - `test/core/domain/map/change_box_test.dart` (new, 6): AC1, AC4, AC8's
+    box by question; the texts of AC1 to AC3.
+  - `test/features/map/place_change_box_test.dart` (new, 34): AC1 (the
+    box, 48 dp, "It moved", "Fix position", "Cancel"), AC2 (the picker's
+    limits, initial day and helper, the line and the advice after a date,
+    the write from it; the picker canceled), AC3 (the Save box and both
+    answers; unchanged shape; a crossing shape shows its message and no
+    box), AC4 (added today; the day of its latest move; a shape added
+    today), AC5 (today's map, 2025's map, the map on Jun 1, 2026), AC6
+    (the property changed under the box, under the date picker and under
+    Save's box: nothing written; a reminder closing the box and the
+    picker; "It moved" and "It changed" refused with an `Exception`, a
+    `StateError` and a `WriteRefused`: the tool's message, the drag or
+    the moves kept; D40's dates changed under the open box), AC7
+    ("Cancel" keeps the moves and the guard; a reminder's "Discard" and
+    "Keep editing"; Save disabled only during a held write), AC8 (the
+    current year: two answers; Feeder 9 taken down this year: "Fix
+    position" alone with "This changes where Feeder 9 was from Mar 1, 2025
+    to Mar 31, 2026." and "Maps that change: 2025 to 2026."), AC9 (the
+    guard list's row; 48 dp).
+  - `test/support/place_write_fakes.dart` (new): `GatedPlaceWrites` and
+    `GatedPlacesFeatures`, place writes that wait for a gate or throw.
+  - `test/support/system_bar_surfaces.dart`: S04-43's row for
+    `dialog features/map/map_screen.dart _PropertyMapState._saveEdit`
+    (`showDialogSafeArea`). The date picker needs none (QA round 14).
+  - `test/features/map/late_answer_scan_test.dart`: `_saveEdit`'s write is
+    now its second wait (index 1, dated note); two new probes: the check
+    after Save's question, and after "Change date"'s picker.
+  - Changed with dated notes, because "Move" and "Edit shape" now write
+    through the place writes: `late_answers_test.dart` (`_HeldGeometry`),
+    `shape_edit_round24_qa_test.dart` (`GatedFeatures`) and
+    `failed_writes_map_test.dart` (`_RefusingFeatures`; S04-34 AC2's test
+    name says "the Move write", not `setGeometry`) hold or refuse the
+    place writes. And because a raw row (`created_at` in March) now asks:
+    `draw_shapes_test.dart` (O12), `draw_shapes_round12a_qa_test.dart`
+    (two D16 tests) and `feature_sheet_round11a_qa_test.dart` (D16) answer
+    "Fix the outline" or "Fix position", the write they pin.
+- **Probes** (each broken alone, the tests run, restored; logs
+  `dev-s05-4-16-probe-*.log`): the plain case off: 4 failed (AC4's three
+  and the unit); "It moved" written as a fix: 8; `_savingShape` set
+  before the box: 2 (AC7's reminder tests); the check after Save's box
+  removed: 7 (AC6's and S05-18's scan tests); the check after the
+  Move box removed: 2 (AC6); the picker's first day a year early: 1 (AC2); the dates read
+  again at the write instead of kept from before the box: 1 (D40).
+- **How to verify:** `flutter test test/features/map/place_change_box_test.dart
+  test/core/domain/map/change_box_test.dart`; on a phone, AC10 below.
+- **AC10 (manual), not done.** On an Android phone, with gloves: a
+  property with a feeder added on an earlier day (or a restore of one);
+  open its sheet, "Move", "Use my location" outdoors, then "It moved";
+  repeat with "Fix position" on another feeder. Record the phone, Android
+  version, glove type, and whether either answer (or "Change date") was
+  hit by mistake. Also open the box for a feature with a long name and
+  at 2.0x text: the box scrolls, and both answers should still be
+  reachable without a mis-tap.
+- **Readings and assumptions:**
+  1. *"From today."* also when "Change date" picks today itself; any
+     other day reads as the date ("From Nov 20, 2026.").
+  2. *The picker's first day* when the place is from the beginning is Jan
+     1, 1900 (`changeDateEarliest`): the limits have none, and Flutter's
+     picker needs one.
+  3. *Today* in the box is `todayProvider`'s and in the write the
+     repository's clock; both read the same clock.
+  4. *A box of the last property stays open* when another property
+     becomes current by a path that doesn't close root popups:
+     `didUpdateWidget` pops only the tab's navigator, and `showDialog`
+     uses the root one. On one phone nothing reaches that under a modal
+     box but a reminder, which closes it (`closeRootPopups`), so the
+     token (D44) is the net: its answer writes nothing (AC6's tests
+     pin both). As built before this story for "Move"'s dialog.
+  5. *The fix-only box* (AC8) shows the sentence and the maps that change
+     as design 6.11's one-answer boxes do, no "It was always here.".
+  6. *Advice* reads the entries' start dates (`featureEntriesProvider`),
+     as S05-7 and the year filter do; none shows while they load.
+- **For S05-10 (a past year):** `ChangeAnswers`/`ChangeAnswer`,
+  `pickChangeDate`, `_questionFor` (which already takes the view the
+  provider resolved for, a visit included) and `_writePlace` are the
+  pieces to extend: add "It moved later" (`places.movedLater` with the
+  view) to the answer and the switch, and its own box for a past year
+  (title "Change the 2023 map?"). `todaysChangeBox` reads only today's
+  view; on a past year or a date it gives `fixOnly` (no "It moved"), which
+  S05-10 should replace with its own rule rather than rely on.
+  `_toolsOff` still keeps both tools off there. Save's question already
+  sits between the shape check and the write and keeps the edit changed,
+  so S05-10 AC8 and AC9 can reuse that path.
+
+*Runs* (S05-4, S05-16 and D05-4 together, on the final tree, 2026-12-06;
+the committed shards, two at a time, T4; QA's round ran beside them, so
+the times are long)
+
+- `flutter analyze`: no issues. `dart format --set-exit-if-changed lib
+  test`: no change. `build_runner`: no generated code touched.
+- Shard 1 of 3 (232 files): 3,023 passed, 4 skipped, 31m32s. Its first
+  run stopped making progress after 5 minutes (1,026 passed, none
+  failed; a hung `flutter_tester` while QA's run shared the machine) and
+  was killed after 36 minutes; the rerun above is the result
+  (`dev-s05-4-16-shard1-hung.log` keeps the first).
+- Shard 2 of 3 (231 files): 3,307 passed, 5 skipped, 17m38s.
+- Shard 3 of 3 (231 files): 2,701 passed, 3 skipped, 30m06s.
+- In all (694 files): 9,031 passed, 12 skipped, none failed. The format
+  test, S05-18's late-answer scan, S05-21's refusal scan, S05-23's import
+  scan and S04-43's guard (with the new row) are among them. Logs:
+  `dev-s05-4-16-shard{1,2,3}.log` in the session's scratchpad.
 
 ### S05-7 Entries and photos use the place on their date
 
@@ -4779,7 +4942,7 @@ pass. No defect.
 
 ### S05-16 "Go to my location"'s messages after the Map tab is left (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, Sprint 4's out of scope row (v0.4.0 observation 2)
 
 Optional; in Developer 1's column after S05-4, in the same file. If it
@@ -4799,6 +4962,35 @@ isn't `Done` when the rest is, it moves to the next release.
 - **Files:** `features/map/map_screen.dart` (`Future<void>
   _goToMyLocation`), its tests. Tests override `locationServiceProvider`
   from `core/data/location_service_provider.dart`, where S04-35 moved it.
+
+**Handoff (developer, 2026-12-06)**
+
+Built with S05-4 in one batch, on the same tree.
+
+- **What changed:** `features/map/map_screen.dart`, `_goToMyLocation`:
+  besides its token (`ask()`, which drops the answer when another
+  property or view is current), it takes a second, `ask(onScreen:
+  true)`, current only while the map is what the user sees (S04-30's
+  `isOnScreen`, what the three requests that show "Finding your
+  position…" check; the old `_showing` is gone since S05-18). A failure
+  shows its message only while that token is still current. A position
+  found moves the camera and shows the dot as today, even when the tab
+  was left (AC2 says "as today"; nothing asks otherwise).
+- **Tests:** `test/features/map/map_position_test.dart` (the unit's file
+  for position requests while the map isn't showing, S04-30), a new
+  group of 10: AC1 for each failure (denied, denied for good, off, timed
+  out): no message after leaving the tab, there or back on the Map tab,
+  and the button asks again; leaving and coming back before the answer
+  shows it; AC2 for each failure with the tab showing, and a position
+  found moving the camera with the dot.
+- **Probe:** the new check removed: AC1's four tests fail
+  (`dev-s05-4-16-probe-s05-16-showing.log`).
+- **How to verify:** `flutter test test/features/map/map_position_test.dart`.
+- **Reading:** `isOnScreen` is also false while a sheet, a dialog or a
+  pushed screen covers the map, so a failure that comes while the
+  feature sheet is open says nothing either, as for the three other
+  requests (S04-30 AC1).
+- **Runs:** with S05-4's (above).
 
 ### S05-17 A feature opened from an entry is centered above its sheet (optional)
 

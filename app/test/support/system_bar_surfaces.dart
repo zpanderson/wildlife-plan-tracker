@@ -995,6 +995,8 @@ final barSurfaces = <BarSurface>[
     'dialog features/map/feature_sheet.dart _FeatureSheetState._delete',
     'dialog features/map/map_screen.dart _PropertyMapState._confirmDiscard',
     'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    // S05-4 AC9: "Edit shape"'s Save box, "Save the new shape of …?".
+    'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
     'dialog features/photos/photo_viewer_screen.dart '
         '_PhotoViewerScreenState._delete',
     'dialog features/schedule/chore_editor.dart _ChoreFormState._delete',

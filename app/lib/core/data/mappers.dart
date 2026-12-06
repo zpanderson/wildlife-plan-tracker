@@ -144,6 +144,7 @@ extension MapFeatureMapping on MapFeature {
       notes: notes,
       unreadableReason: reading.reason,
       placements: placements,
+      addedOn: dateOnly(createdAt.toLocal()),
     );
   }
 }

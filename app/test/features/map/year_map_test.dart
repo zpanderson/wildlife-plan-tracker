@@ -866,14 +866,16 @@ void main() {
       expect(find.byType(MapCrosshair), findsNothing);
       expect(find.text(addLabel), findsOneWidget);
     });
+  });
 
-    // D05-4: the fix deletes this test (T3) and pins that "Clear" leaves a
-    // running drawing as it was.
-    testWidgets('QA S05-3 (round 6, as built, D05-4): with the current year '
-        'chosen and a filter hiding something, the filter bar\'s "Clear" '
-        'during a drawing drops the year, and the drawing ends with its '
-        'points and no "Discard this drawing?"; with "Any year" it goes '
-        'on', (tester) async {
+  group('D05-4: "Clear" on the current year\'s map', () {
+    // D05-4 (fixed 2026-12-06 in S05-4's batch): QA's "(as built, D05-4)"
+    // test in the group above is deleted (T3); this one pins the fix.
+    testWidgets('D05-4: with the current year chosen and a filter hiding '
+        'something, the filter bar\'s "Clear" during a drawing keeps the '
+        'year and the drawing goes on with its points, as with "Any year"', (
+      tester,
+    ) async {
       for (final year in [2026, null]) {
         final ranch = await YearRanch.make();
         await ranch.map.add(
@@ -900,11 +902,23 @@ void main() {
           find.descendant(of: filterBar, matching: find.text('Clear')),
         );
         await tester.pumpAndSettle();
-        expect(await ranch.storedFilter(), MapFilter.none(), reason: '$year');
-        expect(find.text(DrawingTexts.discardTitle), findsNothing);
         expect(
-          find.byType(DrawingBar),
-          year == null ? findsOneWidget : findsNothing,
+          await ranch.storedFilter(),
+          year == null
+              ? MapFilter.none()
+              : MapFilter(year: year, onlyWithWork: false),
+          reason: '$year',
+        );
+        expect(filterBar, findsNothing, reason: '$year');
+        expect(find.text(DrawingTexts.discardTitle), findsNothing);
+        expect(find.byType(DrawingBar), findsOneWidget, reason: '$year');
+        // The drawing still has its two points: "Finish" is offered.
+        expect(
+          find.descendant(
+            of: find.byType(DrawingBar),
+            matching: find.text(DrawingTexts.finish),
+          ),
+          findsOneWidget,
           reason: '$year',
         );
         await tester.pumpWidget(const SizedBox());

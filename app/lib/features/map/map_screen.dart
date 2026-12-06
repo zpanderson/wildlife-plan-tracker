@@ -15,8 +15,10 @@ import '../../core/app/property_labels.dart' show placeOnMapLabel;
 import '../../core/app/today.dart';
 import '../../core/data/database.dart';
 import '../../core/data/location_service_provider.dart';
+import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
 import '../../core/domain/map/boundary.dart';
+import '../../core/domain/map/change_box.dart';
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
@@ -26,6 +28,7 @@ import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_links.dart';
 import '../../core/domain/map/map_shown.dart';
 import '../../core/domain/map/map_views.dart';
+import '../../core/domain/map/placement_changes.dart';
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
@@ -53,6 +56,7 @@ import 'map_data.dart';
 import 'map_buttons.dart';
 import 'map_overlays.dart';
 import 'move_point.dart';
+import 'place_change_box.dart';
 import 'network_watch.dart';
 import 'offline_banner.dart';
 import 'overview_map.dart';
@@ -287,6 +291,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// Back and a tapped reminder that come while it shows, so the user sees
   /// one dialog (S04-33 AC3, AC4; as S04-19's guard, D04-12).
   Future<bool>? _askingShape;
+
+  /// Save's question about a feature's changed shape ("It changed" or "Fix
+  /// the outline", S05-4 AC3) is showing: a second Save opens no second
+  /// box.
+  var _askingSave = false;
 
   /// The registry of forms with a change (S04-19 AC4), which the shape
   /// edit joins while its points differ from those when it began (S04-33
@@ -939,17 +948,50 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       setState(_endEdit);
       return;
     }
-    setState(() => _savingShape = true);
-    // The property whose shape this is, kept from before the write: by the
-    // time it lands, another property may be current (D04-13).
+    // The property whose shape this is, kept from before the first wait:
+    // by the time an answer lands, another property may be current
+    // (D04-13), or the edit may have ended (D44).
     final asked = ask(run: _editRun);
+    // A feature's changed shape asks "It changed" or "Fix the outline"
+    // after the full check and before the write (S05-4 AC3), about the
+    // place the view shows as the box opens (D40); the plain case asks
+    // nothing and is a fix (AC4). The boundary is S05-8's.
+    final question = id == boundaryId ? null : _questionFor(id);
+    var answer = const ChangeAnswer.fix();
+    if (question != null &&
+        todaysChangeBox(question) != TodaysChangeBox.plain) {
+      // One box at a time. While it shows, the edit still counts as
+      // changed, so a tapped reminder asks "Discard changes to this
+      // shape?" (S04-33 AC4, S05-4 AC7).
+      if (_askingSave) return;
+      _askingSave = true;
+      final ChangeAnswer? picked;
+      try {
+        picked = await showDialog<ChangeAnswer>(
+          context: context,
+          builder: (context) => ShapeChangeDialog(
+            name: _editFeature?.name ?? '',
+            featureId: id,
+            kind: geometry.kind,
+            question: question,
+          ),
+        );
+      } finally {
+        _askingSave = false;
+      }
+      // "Cancel" goes back to the edit with its moves; an edit ended
+      // meanwhile (a reminder's "Discard", another property) writes
+      // nothing (S05-4 AC6, AC7).
+      if (!asked.still || picked == null) return;
+      answer = picked;
+    }
+    // Save is disabled only while the write runs (S04-33 AC3).
+    setState(() => _savingShape = true);
     final Future<Object> write = id == boundaryId
         ? ref
               .read(propertyRepositoryProvider)
               .setBoundary(asked.propertyId!, geometry as AreaGeometry)
-        : ref
-              .read(mapFeatureRepositoryProvider)
-              .setGeometry(id, toGeoJson(geometry));
+        : _writePlace(id, question, answer, geometry);
     final written = await _written(write);
     if (!asked.still) {
       // Another property became current meanwhile: the edit ended with it,
@@ -1066,33 +1108,39 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
   }
 
-  /// "Move Feeder 4 here?" with "Cancel" and "Move" (S03-10 AC5). "Move"
-  /// saves the point there; "Cancel" puts it back and keeps moving.
+  /// "Move Feeder 4 here?" (S03-10 AC5, S05-4 AC1): "It moved" adds a
+  /// place from its date, "Fix position" changes the place shown; on the
+  /// day the feature was added or last moved, today's "Move", a fix (AC4).
+  /// "Cancel" puts the point back and keeps moving.
   Future<void> _confirmMove(GeoPoint to, {double? accuracyMeters}) async {
     final feature = _moving;
     if (feature == null) return;
+    // The place shown, read from the view as the box opens: what the box
+    // asks about and the write names (D40, design 6.10).
+    final question = _questionFor(feature.id);
     final asked = ask(run: _moveRun);
-    final confirmed = await showDialog<bool>(
+    final answer = await showDialog<ChangeAnswer>(
       context: context,
       builder: (context) => MovePointDialog(
         name: feature.name,
         to: to,
         accuracyMeters: accuracyMeters,
+        featureId: feature.id,
+        question: question,
       ),
     );
-    // Another property became current while the dialog was open: the move
-    // ended with it, and nothing is saved to the last one's point (S04-5
-    // AC4).
+    // Another property became current while the dialog (or its date
+    // picker) was open: the move ended with it, and nothing is saved to
+    // the last one's point (S04-5 AC4, S05-4 AC6).
     if (!asked.still) return;
-    if (confirmed != true) {
+    if (answer == null) {
       setState(() => _movedTo = null);
       return;
     }
-    // A refusal (an `ArgumentError` or a `StateError`, S04-34 AC2) says so
-    // as a failed write does, and moving goes on.
-    final write = ref
-        .read(mapFeatureRepositoryProvider)
-        .setGeometry(feature.id, toGeoJson(PointGeometry(to)));
+    // A refusal (an `ArgumentError`, a `StateError` or a `WriteRefused`,
+    // S04-34 AC2, S05-4 AC6) says so as a failed write does, and moving
+    // goes on with the drag kept.
+    final write = _writePlace(feature.id, question, answer, PointGeometry(to));
     final written = await _written(write);
     if (!asked.still) {
       // This move ended meanwhile (another property became current): a
@@ -1106,6 +1154,56 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     _cancelMove();
+  }
+
+  /// The question a box asks about feature [featureId] (S05-4; D40,
+  /// design 6.10): the place the view shows now, taken each time a box
+  /// opens, with the view, today and the day the feature was added. Null
+  /// when the view hasn't the feature.
+  PlaceQuestion? _questionFor(String featureId) {
+    final features = ref
+        .read(
+          mapShownFeaturesProvider((
+            propertyId: widget.property.id,
+            visit: _visit,
+          )),
+        )
+        .value;
+    final shown = features?.inView(featureId);
+    if (features == null || shown == null) return null;
+    return PlaceQuestion(
+      shown: shown.place,
+      view: features.view,
+      today: ref.read(todayProvider),
+      addedOn: shown.item.addedOn,
+    );
+  }
+
+  /// The write for [answer] about [question]'s place of feature
+  /// [featureId] with [shape] (S05-4, S05-9): "Fix position" / "Fix the
+  /// outline" (and the plain case) changes the place shown; "It moved" /
+  /// "It changed" adds a place from its date. Each names the place shown
+  /// with the dates the box showed (D40). With no place shown, a refusal.
+  Future<Object> _writePlace(
+    String featureId,
+    PlaceQuestion? question,
+    ChangeAnswer answer,
+    Geometry shape,
+  ) async {
+    if (question == null) {
+      throw StateError('Feature $featureId is not in the view');
+    }
+    final places = ref.read(mapFeatureRepositoryProvider).places;
+    final shown = ShownDates.of(question.shown);
+    return switch ((answer.answer, answer.date)) {
+      (PlaceAnswer.moved, final date?) => places.moved(
+        featureId,
+        shown,
+        date: date,
+        shape: shape,
+      ),
+      _ => places.fix(featureId, shown, shape),
+    };
   }
 
   void _cancelMove() => setState(_endMove);
@@ -1180,9 +1278,15 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
   }
 
+  /// "Go to my location" (S03-9 AC3): one position, and the camera moves
+  /// there; a failure's message shows only while the map is what the user
+  /// sees (S05-16).
   Future<void> _goToMyLocation() async {
     if (_busy) return;
     final asked = ask();
+    // The same, current only while the map shows: for the failure's
+    // message (S05-16 AC1).
+    final showing = ask(onScreen: true);
     setState(() => _locating = true);
     final LocationResult result;
     try {
@@ -1202,6 +1306,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
           LocationPermissionDeniedForever() ||
           LocationOff() ||
           LocationTimedOut():
+        // The Map tab was left (or covered) before the answer came: no
+        // message, as for the three requests that show "Finding your
+        // position…" (S05-16 AC1, S04-30 AC1).
+        if (!showing.still) return;
         _showLocationError(result);
     }
   }
@@ -1490,16 +1598,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         onCloseLegend: () => setState(() => _legendOpen = false),
         // The property the map shows (D25, S04-9 AC6).
         onChangeIcons: () => context.push(AppRoutes.mapIcons(property.id)),
-        onClearFilters: () => _saveFilter(
-          property.id,
-          // On a past year's card, "Clear" keeps the year and shows
-          // everything there that year (S05-3 AC5); elsewhere it shows
-          // everything, as before (S03-13 AC2).
-          switch (mapView.pastYearShown) {
-            final year? => MapFilter(year: year, onlyWithWork: false),
-            null => MapFilter.none(),
-          },
-        ),
+        // "Clear" never changes the view (D05-4): see [clearedFilter].
+        onClearFilters: () =>
+            _saveFilter(property.id, clearedFilter(mapView.shown)),
         // "Show today": "Any year", the other filters kept (S05-3 AC5).
         onShowToday: () =>
             _saveFilter(property.id, mapView.filter.withYear(null)),

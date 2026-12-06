@@ -1062,6 +1062,13 @@ void main() {
       expect(barText(tester, 'drawing-error'), isNull);
       expect(barText(tester, 'drawing-measure'), '264.3 acres');
       await tapBar(tester, 'Save');
+      // S05-4 AC3 (2026-12-06): the raw row was added in March, so Save asks
+      // "It changed" or "Fix the outline"; the fix is the write this test
+      // pins.
+      await tester.ensureVisible(find.text('Fix the outline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fix the outline'));
+      await tester.pumpAndSettle();
       expect(editBar, findsNothing);
       expect(
         (await map.row('bow-tie')).geometry,

@@ -62,6 +62,27 @@ void main() {
       expect(isPastYear(MapShown.today, today), isFalse);
       expect(isPastYear(MapShown.on(DateTime.utc(2023, 3, 3)), today), isFalse);
     });
+
+    test('D05-4: "Clear" keeps the year on any year\'s map, the current '
+        'year included, so the view it saves is the view shown; elsewhere '
+        'it clears everything', () {
+      for (final view in [
+        MapShown.year(2023),
+        MapShown.year(2026),
+        MapShown.today,
+      ]) {
+        expect(mapShownBy(clearedFilter(view)), view, reason: '$view');
+      }
+      expect(
+        clearedFilter(MapShown.year(2026)),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
+      expect(clearedFilter(MapShown.today), MapFilter.none());
+      expect(
+        clearedFilter(MapShown.on(DateTime.utc(2023, 3, 3))),
+        MapFilter.none(),
+      );
+    });
   });
 
   group('S05-3 AC1: each feature where it last stood in the view', () {

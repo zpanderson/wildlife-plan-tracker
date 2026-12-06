@@ -175,7 +175,12 @@ void main() {
       await tester.pump();
       map.surface.endMarkerDrag('f-windmill');
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, MoveTexts.move));
+      // S05-4 AC1 (2026-12-06): the raw row was added in March, so the box
+      // asks "It moved" or "Fix position"; the fix is the write this test
+      // pins.
+      await tester.ensureVisible(find.text('Fix position'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fix position'));
       await tester.pumpAndSettle();
       final after = await map.row('f-windmill');
       expect(after.geometry, '{"type":"Point","coordinates":[-98.68,30.76]}');
