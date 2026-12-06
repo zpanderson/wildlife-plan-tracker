@@ -525,10 +525,12 @@ void main() {
           geometry: PointGeometry(gp(30.70, -98.60)),
         ),
       );
+      // S05-2 AC9 (2026-12-05): the text gains `onlyWithWork` after the
+      // four keys, which keep their names and values (D6).
       expect(
         await settings.getValue('map.filters.p-1'),
         '{"hiddenActivities":["census"],"hideNoActivity":false,'
-        '"hiddenTypes":["feeder"],"year":null}',
+        '"hiddenTypes":["feeder"],"year":null,"onlyWithWork":true}',
       );
       await map.app.db.close();
     });

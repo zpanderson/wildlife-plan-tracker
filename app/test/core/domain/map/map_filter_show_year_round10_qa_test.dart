@@ -323,10 +323,12 @@ void main() {
           '"hideNoActivity":true,"hiddenTypes":["feeder"],"year":2026}';
       final filter = MapFilter.fromJson(stored);
       final shown = filter.showing(features.first, entryYearsByFeature: years);
+      // S05-2 AC9 (2026-12-05): the text gains `onlyWithWork` after the
+      // four keys, which keep their names and values (D6).
       expect(
         shown.toJson(),
         '{"hiddenActivities":["census"],"hideNoActivity":true,'
-        '"hiddenTypes":[],"year":2026}',
+        '"hiddenTypes":[],"year":2026,"onlyWithWork":true}',
       );
       expect(MapFilter.fromJson(shown.toJson()), shown);
     });

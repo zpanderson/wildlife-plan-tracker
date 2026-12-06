@@ -10,23 +10,27 @@ import 'map_feature.dart';
 
 /// What the map hides: activities, "No activity", feature types, and
 /// features without work logged in a year. The default hides nothing and
-/// shows any year. Kept per property and phone (S03-7's `MapFilterStore`).
+/// shows any year, with "Only features with work logged" on. Kept per
+/// property and phone (S03-7's `MapFilterStore`).
 final class MapFilter {
   MapFilter({
     Iterable<Activity> hiddenActivities = const [],
     this.hideNoActivity = false,
     Iterable<MapFeatureType> hiddenTypes = const [],
     this.year,
+    this.onlyWithWork = true,
   }) : hiddenActivities = Set.unmodifiable(hiddenActivities),
        hiddenTypes = Set.unmodifiable(hiddenTypes);
 
-  /// The default filter: nothing hidden, any year.
+  /// The default filter: nothing hidden, any year, "Only features with
+  /// work logged" on.
   factory MapFilter.none() => MapFilter();
 
   /// The filter in [text], as [toJson] writes it. Unknown activity or type
   /// names are ignored, a year that isn't a 4-digit whole number gives any
-  /// year, and anything that can't be read gives the default. Never throws
-  /// (S03-6 AC12).
+  /// year, only `false` turns `onlyWithWork` off (a missing key or any other
+  /// value reads as on, S05-2 AC9), and anything that can't be read gives
+  /// the default. Never throws (S03-6 AC12).
   factory MapFilter.fromJson(String? text) {
     if (text == null) return MapFilter.none();
     final Object? json;
@@ -49,6 +53,7 @@ final class MapFilter {
         for (final name in _strings(json['hiddenTypes'])) ?types[name],
       ],
       year: year is int && year >= 1000 && year <= 9999 ? year : null,
+      onlyWithWork: json['onlyWithWork'] != false,
     );
   }
 
@@ -64,16 +69,26 @@ final class MapFilter {
   /// Only features with work logged in this year show; null for any year.
   final int? year;
 
-  /// Whether nothing is hidden and no year is set.
+  /// "Only features with work logged" (S05-2 AC9; MAP-9, O49 question 4):
+  /// with a [year], whether only features with work logged in it show. On
+  /// by default, which is MAP-9 as v0.4.0 built it; off, the year's map
+  /// shows everything that was there that year (S05-3). Stored as
+  /// `onlyWithWork`, a name permanent from v0.5.0 (D6).
+  final bool onlyWithWork;
+
+  /// Whether this is the default filter ([MapFilter.none]): nothing
+  /// hidden, no year set, and "Only features with work logged" on.
   bool get isDefault =>
       hiddenActivities.isEmpty &&
       !hideNoActivity &&
       hiddenTypes.isEmpty &&
-      year == null;
+      year == null &&
+      onlyWithWork;
 
-  /// The filter as JSON text, lists in their enum's order:
+  /// The filter as JSON text, lists in their enum's order, `onlyWithWork`
+  /// written every time after v0.4.0's four keys (S05-2 AC9):
   /// `{"hiddenActivities":["census"],"hideNoActivity":true,
-  /// "hiddenTypes":["gate"],"year":2026}`.
+  /// "hiddenTypes":["gate"],"year":2026,"onlyWithWork":true}`.
   String toJson() => jsonEncode({
     'hiddenActivities': [
       for (final activity in Activity.values)
@@ -85,6 +100,7 @@ final class MapFilter {
         if (hiddenTypes.contains(type)) type.name,
     ],
     'year': year,
+    'onlyWithWork': onlyWithWork,
   });
 
   /// Whether [feature]'s activity and type are on show, regardless of year.
@@ -114,6 +130,7 @@ final class MapFilter {
         hideNoActivity: !shown,
         hiddenTypes: hiddenTypes,
         year: year,
+        onlyWithWork: onlyWithWork,
       );
     }
     return MapFilter(
@@ -123,6 +140,7 @@ final class MapFilter {
       hideNoActivity: hideNoActivity,
       hiddenTypes: hiddenTypes,
       year: year,
+      onlyWithWork: onlyWithWork,
     );
   }
 
@@ -134,6 +152,7 @@ final class MapFilter {
         ? hiddenTypes.where((t) => t != type)
         : {...hiddenTypes, type},
     year: year,
+    onlyWithWork: onlyWithWork,
   );
 
   /// This filter with [year], or any year for null (S03-13 AC1).
@@ -142,6 +161,17 @@ final class MapFilter {
     hideNoActivity: hideNoActivity,
     hiddenTypes: hiddenTypes,
     year: year,
+    onlyWithWork: onlyWithWork,
+  );
+
+  /// This filter with "Only features with work logged" [on] or off (S05-2
+  /// AC9).
+  MapFilter withOnlyWithWork(bool on) => MapFilter(
+    hiddenActivities: hiddenActivities,
+    hideNoActivity: hideNoActivity,
+    hiddenTypes: hiddenTypes,
+    year: year,
+    onlyWithWork: on,
   );
 
   /// This filter with [feature] on show again: the "Show" of S03-13 AC5,
@@ -169,15 +199,59 @@ final class MapFilter {
   }
 
   /// Whether this filter's year keeps [feature] off the map: a year is set
-  /// and [entryYearsByFeature] (as [visibleFeatures] takes it) has no work
-  /// on the feature in it. The year part of [hides] (S04-38).
+  /// with "Only features with work logged" on, and [entryYearsByFeature]
+  /// (as [visibleFeatures] takes it) has no work on the feature in it. The
+  /// year part of [hides] (S04-38); false with the switch off (S05-2 AC9).
   bool hidesByYear(
     MapFeatureInfo feature,
     Map<String, Set<int>> entryYearsByFeature,
   ) {
     final year = this.year;
     return year != null &&
+        onlyWithWork &&
         !(entryYearsByFeature[feature.id]?.contains(year) ?? false);
+  }
+
+  /// This filter with [feature] on show again, by design 6.3's "Show"
+  /// table (S05-2 AC8; O38): its activity (or "No activity") and its type
+  /// are shown again, then the smallest change that shows it.
+  ///
+  /// - Any year: nothing more when it is [onTodaysMap]; otherwise the year
+  ///   becomes [lastYearThere], the last year it was there.
+  /// - A year it was there ([thereInYear]): the year stays, and with no
+  ///   work logged in it ([workYears]) "Only features with work logged"
+  ///   goes off.
+  /// - A year it wasn't there: "Any year" when it is [onTodaysMap];
+  ///   otherwise [lastYearThere].
+  ///
+  /// Where the year becomes [lastYearThere], the switch also goes off when
+  /// [workYears] hasn't that year. With no [lastYearThere] (never on any
+  /// map), the year becomes "Any year". It takes plain values, so this
+  /// file learns nothing about placements; [thereInYear] is ignored with
+  /// any year.
+  MapFilter showingOverTime(
+    MapFeatureInfo feature, {
+    required bool thereInYear,
+    required bool onTodaysMap,
+    required int? lastYearThere,
+    required Set<int> workYears,
+  }) {
+    final shown = withActivity(
+      feature.activity,
+      shown: true,
+    ).withType(feature.type, shown: true);
+    final year = this.year;
+    if (year != null && thereInYear) {
+      return onlyWithWork && !workYears.contains(year)
+          ? shown.withOnlyWithWork(false)
+          : shown;
+    }
+    if (onTodaysMap) return shown.withYear(null);
+    if (lastYearThere == null) return shown.withYear(null);
+    final moved = shown.withYear(lastYearThere);
+    return onlyWithWork && !workYears.contains(lastYearThere)
+        ? moved.withOnlyWithWork(false)
+        : moved;
   }
 
   /// Whether this filter keeps [feature] off the map, with
@@ -196,6 +270,7 @@ final class MapFilter {
       other is MapFilter &&
       other.hideNoActivity == hideNoActivity &&
       other.year == year &&
+      other.onlyWithWork == onlyWithWork &&
       other.hiddenActivities.length == hiddenActivities.length &&
       other.hiddenActivities.containsAll(hiddenActivities) &&
       other.hiddenTypes.length == hiddenTypes.length &&
@@ -205,6 +280,7 @@ final class MapFilter {
   int get hashCode => Object.hash(
     hideNoActivity,
     year,
+    onlyWithWork,
     Object.hashAllUnordered(hiddenActivities),
     Object.hashAllUnordered(hiddenTypes),
   );
