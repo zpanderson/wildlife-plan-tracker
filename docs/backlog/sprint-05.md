@@ -2711,7 +2711,7 @@ criterion has a test, and each key rule was probed (below).
 
 ### S05-3 The year's map
 
-Status: Ready for QA
+Status: Failed QA (QA Sprint 5 round 6: D05-4)
 Traces: MAP-9, MAP-17 (proposed, Q205), MAP-18 (proposed), S04-31, S04-38, D37, O38, O49 (questions 3 and 4); design 6.1 ("The map has three views"), 6.4, 6.10, 6.11; H4, H11
 
 As a landowner, I want to choose a year and see the map as it was then, so
@@ -2966,9 +2966,43 @@ committed shards, two at a time, T4)
   S04-43's guard are among them. No dialog, sheet or screen is new, so
   S04-43's surface list has no new row.
 
+**QA (round 6, 2026-12-06, on `31cab8d`)**
+
+Failed QA on one minor defect, D05-4 (`docs/qa/sprint-05-report.md`,
+"Round 6: S05-3, S05-15 and S05-12"). AC1 to AC9 pass.
+
+- **D05-4.** With the current year chosen and a filter hiding
+  something, the filter bar's "Clear" saves "Any year". That is a view
+  change, so a running drawing ends with its points, or a changed shape
+  with its changes, and nothing is asked.
+  - Before this story "Clear" never ended a tool. S03-11 AC4 and AC5
+    and S04-33 AC3 ask before either is dropped.
+  - Simplest fix: "Clear" keeps the year on any year's map, the current
+    year included, as reading 2 does on a past year.
+  - QA's "(as built, D05-4)" test in `year_map_test.dart` goes with the
+    fix.
+- **Reading 3's reach** is wider than the handoff says: "Clear" as well
+  as "Filters". What a view change loses is observation 38, for the
+  analyst with D43 and S05-20.
+- **Readings 1, 2 and 4 to 11:** agreed. Observation 28 is closed with
+  no change. Observations 5, 16, 25 and 30 are closed for the map.
+- **`MapFilterStore.showFeature`** ("For S05-9 and the analyst") is
+  observation 39: remove it or make it apply `showingInView`, after
+  D05-2 and D05-3.
+- **QA's tests.** QA added `group('QA S05-3 (round 6)')` in
+  `year_map_test.dart` (6) and a group in `map_views_test.dart` (3):
+  - a feature with no placement rows on every view;
+  - the count against what is drawn (40 filters);
+  - no camera move with features in both views;
+  - what a view change loses ("Edit shape", "Move", the crosshair);
+  - the year's end for `isPastYear` and `toolsOnIn`;
+  - D05-4.
+- The 13 tests AC8 changed carry dated notes. The two moved from 2025 to
+  2026 still test what they did.
+
 ### S05-12 The map on a date
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 6)
 Traces: MAP-5, MAP-17 (proposed, Q205), D25, D28, D37; design 6.1 ("On a date", "What an entry's link opens"), 6.4, 6.10, 6.11; H9
 
 As a landowner opening an entry's place, I want to see the map as it was
@@ -3152,6 +3186,42 @@ time, T4)
   together, then shard 3). The format test, S05-18's late-answer scan,
   S05-21's refusal scan, S05-23's import scan, the layers test and
   S04-43's guard and scan are among them.
+
+**QA (round 6, 2026-12-06, on `31cab8d`)**
+
+Done (`docs/qa/sprint-05-report.md`, "Round 6: S05-3, S05-15 and
+S05-12"). AC1 to AC5 pass. No defect.
+
+- **AC2, case by case.** `featureLinkOpens` matches design 6.1's table
+  and Q209's rule (design 13, finding 2). The comparison is with the
+  saved view. Case (c) goes to the latest place with a shape: in the
+  saved view when that view has it there, otherwise on that place's last
+  day.
+- **The keys.** `MapShownKey` and `MapViewKey` carry the visit. QA's
+  test runs visits A, B and A, ends the visit, then runs A again: no
+  view is kept from an earlier visit.
+- **S05-18's token** goes stale when a visit begins, changes or ends
+  (QA's test through `MapAsking.ask()`).
+- **Readings 1 to 10:** agreed.
+  - Reading 6 (a visit ends a running tool) is part of observation 38,
+    with S05-3's reading 3.
+  - Reading 5 (an undated link) is observation 40, for S05-7: a sheet
+    can open over a view that hasn't the feature.
+- **QA's tests.** QA added `group('QA S05-12 (round 6)')` in
+  `map_on_date_test.dart` (6) and in `map_links_test.dart` (6):
+  - visits one after another;
+  - the token;
+  - "Filters" during a visit;
+  - Dec 31 against Jan 1 for the boundary;
+  - the current year saved;
+  - the camera from the rows (observation 25);
+  - `readMapLinkDate` with a local today, Jan 1, a leap day and years
+    out of range;
+  - `featureLinkOpens` with a move on Jan 1, a move inside the saved
+    year, the day it was taken down, only "not there" rows and an
+    unreadable last place.
+- **S05-17** wasn't built. Its dated note is sound: it moves to the next
+  release with L3.
 
 ### S05-9 Changing a place: the writes
 
@@ -4414,7 +4484,7 @@ time.
 
 ### S05-15 The map's status cards show they scroll (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 6; AC4 is a phone check for the release)
 Traces: MAP-1, MAP-14 (pending re-export), NFR-5, Sprint 4's out of scope row (QA round 21, v0.4.0 observation 79), D03-140, S04-16, S04-46, S04-50; design 11 ("The form of S05-15's sign"), 6.11
 
 Optional; built with S05-3, which adds the year's card to the same column.
@@ -4505,6 +4575,31 @@ tests; AC4 is `[manual]` and **not done** (phone steps below).
   chip is readable against the card under it.
 - *Runs:* with S05-3's, above (8,858 passed, 12 skipped, none failed).
   No surface is new for S04-43's list: the chip is part of `MapOverlays`.
+
+**QA (round 6, 2026-12-06, on `31cab8d`)**
+
+Done, with AC4 left as a phone check (`docs/qa/sprint-05-report.md`,
+"Round 6: S05-3, S05-15 and S05-12", with the phone steps). AC1 to AC3
+pass. No defect.
+
+- **The 8 dp end.** It holds exactly: no chip at 0, 4 or 8 dp left, and
+  a chip at 8.5, 9 or 48 dp.
+- **The property map offline on the 2023 map.** At 320 x 568 and 360 x
+  640 dp, at 1.0x, 1.3x and 2.0x, the chip shows exactly while more
+  than 8 dp is cut, at the top, the middle and the end of the scroll. It
+  sits on the column's bottom edge with a target of at least 48 dp.
+- **Contrast.** In the app's own light and dark themes, "More" on its
+  pill is above 4.5 to 1, and the pill against a card or the offline
+  banner is above 3 to 1. The tap-target and contrast guidelines pass.
+- **Observation 37.** The chip sits over the cards, as design 11 places
+  it, so it can lie over the middle of a whole "Clear". Two cases were
+  measured: 320 x 568 dp at 1.3x on a past year's card, and at 2.0x on
+  today's filter bar offline. The first tap there scrolls instead of
+  clearing. S03-13's own test passes. This is for the architect, with
+  two suggested fixes, and QA's "(as built, observation 37)" test pins
+  it.
+- **QA's tests.** QA added `group('QA S05-15 (round 6)')` in
+  `map_overlays_test.dart` (10).
 
 ### S05-16 "Go to my location"'s messages after the Map tab is left (optional)
 
