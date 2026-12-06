@@ -1,0 +1,633 @@
+// S05-12: the map on a date. A Map route that names a feature and a date
+// opens what design 6.1's "What an entry's link opens" says (AC2): in the
+// saved view, or as a visit to a date with its card (AC3), which ends with
+// its button, another property and the overview (AC4), with the tools off
+// (AC5). With the fake surface; today is Nov 28, 2026, and the ranch is
+// `YearRanch`: Feeder 1 moved on Jun 14, 2024, Feeder 2 taken down on Mar 1,
+// 2024, Feeder 3 put in on May 1, 2025, Feeder 4 taken down on Apr 1, 2026.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
+import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
+import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
+import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/move_point.dart';
+import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
+
+import '../../support/feature_helpers.dart';
+import '../../support/test_app.dart';
+import '../../support/year_map_helpers.dart';
+
+Finder get visitCard => find.byKey(const ValueKey('map-visit-card'));
+Finder get visitCardEnd => find.byKey(const ValueKey('map-visit-card-end'));
+Finder get visitCardCount => find.byKey(const ValueKey('map-visit-card-count'));
+Finder get notThereLine =>
+    find.byKey(const ValueKey('feature-sheet-not-there'));
+
+/// [text] in the visit card.
+Finder inVisitCard(String text) =>
+    find.descendant(of: visitCard, matching: find.text(text));
+
+/// The feature sheet's name line.
+String sheetName(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const ValueKey('feature-sheet-name'))).data!;
+
+/// The Map route for [featureId] on [date] (null: none).
+String link(YearRanch ranch, String featureId, [DateTime? date]) =>
+    AppRoutes.mapFeature(ranch.property.id, featureId, on: date);
+
+/// The location the router shows.
+String routeOf(WidgetTester tester) =>
+    GoRouter.of(tester.element(find.byType(MapScreen)))
+        .routerDelegate
+        .currentConfiguration
+        .uri
+        .toString();
+
+/// The last camera move.
+CameraMove? lastMove(YearRanch ranch) => ranch.map.surface.camera!.moves.last;
+
+/// The property title in the Map tab's app bar.
+Finder get mapTitle => find.descendant(
+  of: find.byType(AppBar),
+  matching: find.byType(PropertyTitle),
+);
+
+/// Chooses [row] (a property's name, or "All properties") from the Map
+/// tab's title.
+Future<void> chooseFromTitle(WidgetTester tester, Finder row) async {
+  await tester.tap(mapTitle);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
+Finder propertyRow(String name) =>
+    find.ancestor(of: find.text(name), matching: find.byType(ListTile)).last;
+
+Finder get allPropertiesRow =>
+    find.byKey(const ValueKey('switcher-all-properties'));
+
+void main() {
+  group('S05-12 AC2: what a route with a feature and a date opens', () {
+    testWidgets('S05-12 AC2 (a): there on the date at the place today\'s '
+        'map has it: the map opens as today, with no card', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2025, 2, 3)));
+
+      expect(visitCard, findsNothing);
+      expect(yearCard, findsNothing);
+      expect(featureSheet, findsOneWidget);
+      expect(sheetName(tester), 'Feeder 1');
+      expect(notThereLine, findsNothing);
+      expect(lastMove(ranch), CenterOn(feeder1After, pointZoom));
+      // Today's map: Feeder 2 and Feeder 4 were taken down.
+      expect(ranch.drawn, {ranch.f1, ranch.f3});
+      // The route is done with (S03-10 AC9).
+      expect(routeOf(tester), AppRoutes.mapOf(ranch.property.id));
+    });
+
+    testWidgets('S05-12 AC2 (b): a feature moved in June: a February date '
+        'opens the map on that day at the old place; a July date the new '
+        'one', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+
+      expect(visitCard, findsOneWidget);
+      expect(inVisitCard('Showing the map on Feb 3, 2024'), findsOneWidget);
+      // Every feature as it stood that day: Feeder 2 not yet taken down,
+      // Feeder 3 not yet put in.
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(ranch.pointOf(ranch.f1), feeder1Before);
+      expect(lastMove(ranch), CenterOn(feeder1Before, pointZoom));
+      expect(featureSheet, findsOneWidget);
+      expect(sheetName(tester), 'Feeder 1');
+      expect(
+        inFeatureSheet(find.text('Here until Jun 13, 2024')),
+        findsOneWidget,
+      );
+      expect(notThereLine, findsNothing);
+      await closeFeatureSheet(tester);
+
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 7, 3)));
+      // Today's map has it at the July place: as today, the visit ended.
+      expect(visitCard, findsNothing);
+      expect(ranch.drawn, {ranch.f1, ranch.f3});
+      expect(lastMove(ranch), CenterOn(feeder1After, pointZoom));
+      expect(featureSheet, findsOneWidget);
+    });
+
+    testWidgets("S05-12 AC2 (b): a feature today's map doesn't have opens "
+        'the map on the date, centered on it with its sheet open', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+
+      expect(inVisitCard('Showing the map on May 1, 2023'), findsOneWidget);
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(lastMove(ranch), CenterOn(ranch.pointOf(ranch.f2)!, pointZoom));
+      expect(sheetName(tester), 'Feeder 2');
+      expect(inFeatureSheet(find.text('Removed Mar 1, 2024')), findsOneWidget);
+    });
+
+    testWidgets('S05-12 AC2 (b): the boundary is drawn as it stood that day', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make(boundary: true);
+      await ranch.open(tester);
+      expect(ranch.boundaryDrawn, boundaryNow.parts.first.outer);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2023, 2, 3)));
+      expect(visitCard, findsOneWidget);
+      expect(ranch.boundaryDrawn, boundaryBefore.parts.first.outer);
+      await closeFeatureSheet(tester);
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(ranch.boundaryDrawn, boundaryNow.parts.first.outer);
+    });
+
+    testWidgets('S05-12 AC2: with 2023 chosen in "Filters" and a feature '
+        'moved in 2024, a 2026 date opens a visit, not the 2023 map', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(ranch.pointOf(ranch.f1), feeder1Before);
+
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2026, 3, 1)));
+      expect(inVisitCard('Showing the map on Mar 1, 2026'), findsOneWidget);
+      expect(yearCard, findsNothing);
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+      // Mar 1, 2026: Feeder 4 not yet taken down, Feeder 3 put in.
+      expect(ranch.drawn, {ranch.f1, ranch.f3, ranch.f4});
+      expect(lastMove(ranch), CenterOn(feeder1After, pointZoom));
+      expect(sheetName(tester), 'Feeder 1');
+      // The saved filter keeps its year.
+      expect((await ranch.storedFilter()).year, 2023);
+    });
+
+    testWidgets('S05-12 AC2 (a): with 2023 chosen, a 2023 date at the place '
+        "2023's map has it opens the 2023 map, with no visit", (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2023, 8, 1)));
+      expect(visitCard, findsNothing);
+      expect(yearCard, findsOneWidget);
+      expect(lastMove(ranch), CenterOn(feeder1Before, pointZoom));
+      expect(sheetName(tester), 'Feeder 1');
+    });
+
+    testWidgets('S05-12 AC2 (a) (S04-31): at the place the saved year has it '
+        'while the filters hide it: that year\'s map, and the sheet says so '
+        'with "Show"', (tester) async {
+      final ranch = await YearRanch.make();
+      // 2024 with "Only features with work logged": Feeder 2, there until
+      // Mar 1, 2024 at the place it had on Feb 3, 2023, had no work then.
+      await ranch.saveFilter(MapFilter(year: 2024));
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 2, 3)));
+      expect(visitCard, findsNothing);
+      expect(yearCard, findsOneWidget);
+      expect(sheetName(tester), 'Feeder 2');
+      expect(
+        inFeatureSheet(find.text('Your filters hide this feature.')),
+        findsOneWidget,
+      );
+      expect(notThereLine, findsNothing);
+    });
+
+    testWidgets("S05-12 AC2 (c): it wasn't there yet and today's map has it: "
+        'as today, with "It wasn\'t on the map on Mar 3, 2021."', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f3, DateTime.utc(2021, 3, 3)));
+
+      expect(visitCard, findsNothing);
+      expect(sheetName(tester), 'Feeder 3');
+      expect(
+        inFeatureSheet(find.text("It wasn't on the map on Mar 3, 2021.")),
+        findsOneWidget,
+      );
+      expect(lastMove(ranch), CenterOn(ranch.pointOf(ranch.f3)!, pointZoom));
+      // No "Show": the saved filter never changes for an old entry.
+      expect(inFeatureSheet(find.text('Show')), findsNothing);
+    });
+
+    testWidgets('S05-12 AC2 (c): it had been taken down: a visit to the last '
+        'day of where it last stood, with the line', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2025, 1, 1)));
+
+      expect(inVisitCard('Showing the map on Feb 29, 2024'), findsOneWidget);
+      expect(ranch.drawn, contains(ranch.f2));
+      expect(sheetName(tester), 'Feeder 2');
+      expect(
+        inFeatureSheet(find.text("It wasn't on the map on Jan 1, 2025.")),
+        findsOneWidget,
+      );
+      expect(inFeatureSheet(find.text('Removed Mar 1, 2024')), findsOneWidget);
+      expect(lastMove(ranch), CenterOn(ranch.pointOf(ranch.f2)!, pointZoom));
+    });
+
+    testWidgets("S05-12 AC2 (c): it wasn't there yet and 2023 is chosen: a "
+        'visit to today, its place holding until today', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f3, DateTime.utc(2021, 3, 3)));
+      expect(inVisitCard('Showing the map on Nov 28, 2026'), findsOneWidget);
+      expect(inVisitCard('Show 2023'), findsOneWidget);
+      expect(sheetName(tester), 'Feeder 3');
+      expect(notThereLine, findsOneWidget);
+      expect((await ranch.storedFilter()).year, 2023);
+    });
+
+    testWidgets('S05-12 AC2 (d): a deleted feature, or another property\'s, '
+        'opens nothing', (tester) async {
+      final ranch = await YearRanch.make();
+      final other = await ranch.map.app.addProperty('Other Ranch');
+      final theirs = await ranch.map.feeder(other.id, 'Their feeder');
+      await ranch.map.features.softDelete(ranch.f2);
+      await ranch.open(tester);
+      final before = ranch.map.surface.camera!.moves.length;
+
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+      expect(featureSheet, findsNothing);
+      expect(visitCard, findsNothing);
+      await goTo(
+        tester,
+        AppRoutes.mapFeature(
+          ranch.property.id,
+          theirs.info.id,
+          on: DateTime.utc(2023, 5, 1),
+        ),
+      );
+      expect(featureSheet, findsNothing);
+      expect(visitCard, findsNothing);
+      expect(ranch.map.surface.camera!.moves.length, before);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("S05-12 AC1, AC2: a route's date in the future, or one that "
+        "isn't a real date, reads as none: the map opens as today", (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      for (final date in ['2026-11-29', '2024-02-30', 'Feb 3']) {
+        await goTo(
+          tester,
+          Uri(
+            path: AppRoutes.map,
+            queryParameters: {
+              'propertyId': ranch.property.id,
+              AppRoutes.featureIdParam: ranch.f2,
+              AppRoutes.mapDateParam: date,
+            },
+          ).toString(),
+        );
+        expect(visitCard, findsNothing, reason: date);
+        expect(sheetName(tester), 'Feeder 2', reason: date);
+        // Where it last stood, as an undated link opens it.
+        expect(notThereLine, findsNothing, reason: date);
+        await closeFeatureSheet(tester);
+      }
+    });
+  });
+
+  group('S05-12 AC3: the card of the map on a date', () {
+    testWidgets('S05-12 AC3: "Show today" ends the visit, and nothing is '
+        'saved', (tester) async {
+      final ranch = await YearRanch.make();
+      final filter = MapFilter(hiddenTypes: [MapFeatureType.gate]);
+      await ranch.saveFilter(filter);
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      await closeFeatureSheet(tester);
+      expect(inVisitCard('Show today'), findsOneWidget);
+      expect(await ranch.storedFilter(), filter);
+
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(visitCard, findsNothing);
+      expect(ranch.drawn, {ranch.f1, ranch.f3});
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+      expect(await ranch.storedFilter(), filter);
+    });
+
+    testWidgets('S05-12 AC3: with a year chosen, the button reads "Show '
+        '2024" and goes back to that year\'s map; the year doesn\'t apply '
+        'during the visit', (tester) async {
+      final ranch = await YearRanch.make();
+      // 2024 with "Only features with work logged": no feeder had work in
+      // 2024, so the 2024 map shows none of them.
+      final filter = MapFilter(year: 2024);
+      await ranch.saveFilter(filter);
+      await ranch.open(tester);
+      expect(ranch.drawn, isEmpty);
+
+      // Feeder 1 moved in 2024, so the 2024 map has it at its new place.
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2023, 2, 3)));
+      expect(inVisitCard('Show 2024'), findsOneWidget);
+      // Neither the year nor its switch applies: every feature there that
+      // day shows.
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(visitCardCount, findsNothing);
+      await closeFeatureSheet(tester);
+
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(visitCard, findsNothing);
+      expect(yearCard, findsOneWidget);
+      expect(ranch.drawn, isEmpty);
+      expect(await ranch.storedFilter(), filter);
+    });
+
+    testWidgets('S05-12 AC3: the other filters apply during the visit, and '
+        'the card counts what they hide, with no second button', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      final route = await ranch.map.add(
+        ranch.property.id,
+        'Route 1',
+        LineGeometry([gp(30.70, -98.60), gp(30.72, -98.62)]),
+        activity: Activity.census,
+      );
+      final filter = MapFilter(year: 2025, hiddenActivities: [Activity.census]);
+      await ranch.saveFilter(filter);
+      await ranch.open(tester);
+
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2023, 2, 3)));
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+      expect(ranch.drawn, isNot(contains(route.info.id)));
+      expect(visitCardCount, findsOneWidget);
+      expect(inVisitCard('Showing 3 of 4 features'), findsOneWidget);
+      expect(
+        find.descendant(of: visitCard, matching: find.byType(TextButton)),
+        findsOneWidget,
+      );
+      expect(inVisitCard('Show 2025'), findsOneWidget);
+    });
+
+    testWidgets('S05-12 AC3: "Show" on a feature the other filters hide '
+        'during a visit shows its activity and keeps the year', (tester) async {
+      final ranch = await YearRanch.make();
+      final filter = MapFilter(
+        year: 2025,
+        hiddenActivities: [Activity.supplementalFood],
+      );
+      await ranch.saveFilter(filter);
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 2, 3)));
+      expect(visitCard, findsOneWidget);
+      expect(ranch.drawn, isEmpty);
+      expect(
+        inFeatureSheet(find.text('Your filters hide this feature.')),
+        findsOneWidget,
+      );
+      await tester.tap(inFeatureSheet(find.text('Show')));
+      await tester.pumpAndSettle();
+      expect(await ranch.storedFilter(), MapFilter(year: 2025));
+      expect(visitCard, findsOneWidget);
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
+    });
+  });
+
+  group('S05-12 AC4: how a visit ends', () {
+    testWidgets('S05-12 AC4 (D25): another property becoming current ends '
+        'the visit; coming back shows the saved view', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.map.app.addProperty('Other Ranch');
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      await closeFeatureSheet(tester);
+      expect(visitCard, findsOneWidget);
+
+      await chooseFromTitle(tester, propertyRow('Other Ranch'));
+      expect(appBarText('Other Ranch'), findsOneWidget);
+      expect(visitCard, findsNothing);
+      await chooseFromTitle(tester, propertyRow('Hilltop Ranch'));
+      expect(appBarText('Hilltop Ranch'), findsOneWidget);
+      expect(visitCard, findsNothing);
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+    });
+
+    testWidgets('S05-12 AC4 (D28): the overview ends the visit; leaving it '
+        'shows the saved view', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.map.app.addProperty('Other Ranch');
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      await closeFeatureSheet(tester);
+      expect(visitCard, findsOneWidget);
+
+      await chooseFromTitle(tester, allPropertiesRow);
+      expect(find.byType(OverviewMap), findsOneWidget);
+      expect(visitCard, findsNothing);
+      await chooseFromTitle(tester, propertyRow('Hilltop Ranch'));
+      expect(find.byType(OverviewMap), findsNothing);
+      expect(visitCard, findsNothing);
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+    });
+
+    testWidgets('S05-12 AC4 (D28): a Map route that names a feature and a '
+        'date ends the overview and opens the visit', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.map.app.addProperty('Other Ranch');
+      await ranch.open(tester);
+      await chooseFromTitle(tester, allPropertiesRow);
+      expect(find.byType(OverviewMap), findsOneWidget);
+
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      expect(find.byType(OverviewMap), findsNothing);
+      expect(inVisitCard('Showing the map on Feb 3, 2024'), findsOneWidget);
+      expect(sheetName(tester), 'Feeder 1');
+      expect(ranch.pointOf(ranch.f1), feeder1Before);
+    });
+
+    testWidgets('S05-12 AC4: a route with no date ends a visit and opens the '
+        'feature in the saved view', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      expect(visitCard, findsOneWidget);
+      await goTo(tester, link(ranch, ranch.f1));
+      expect(visitCard, findsNothing);
+      expect(sheetName(tester), 'Feeder 1');
+      expect(lastMove(ranch), CenterOn(feeder1After, pointZoom));
+    });
+
+    testWidgets('S05-12 AC4 (D44): a visit begun while a tool runs ends the '
+        'tool with nothing saved: a drawing, and "Move"', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.line));
+      await tester.pumpAndSettle();
+      ranch.map.surface.tap(gp(30.75, -98.66));
+      await tester.pumpAndSettle();
+      expect(find.byType(DrawingBar), findsOneWidget);
+
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      expect(find.byType(DrawingBar), findsNothing);
+      expect(visitCard, findsOneWidget);
+      // The tool ended, so the sheet opens.
+      expect(sheetName(tester), 'Feeder 1');
+      await closeFeatureSheet(tester);
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+
+      // "Move" on today's map, then a visit.
+      ranch.map.surface.tapFeature(ranch.f1);
+      await tester.pumpAndSettle();
+      await tester.tap(featureSheetButton(FeatureSheetTexts.move));
+      await tester.pumpAndSettle();
+      expect(find.text(MoveTexts.prompt('Feeder 1')), findsOneWidget);
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 5, 1)));
+      expect(find.text(MoveTexts.prompt('Feeder 1')), findsNothing);
+      expect(visitCard, findsOneWidget);
+      expect(sheetName(tester), 'Feeder 2');
+      expect(ranch.pointOf(ranch.f1), feeder1Before);
+      // Nothing was saved: today's map still has Feeder 1 where it was.
+      await closeFeatureSheet(tester);
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(ranch.pointOf(ranch.f1), feeder1After);
+    });
+  });
+
+  group('S05-12 AC5: the tools during a visit', () {
+    testWidgets('S05-12 AC5: the sheet says "This map can\'t be changed '
+        'yet." with "Move" and "Delete" off; "Log work here" and "Edit" '
+        'work', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      expect(
+        inFeatureSheet(find.text("This map can't be changed yet.")),
+        findsOneWidget,
+      );
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.move)),
+        isFalse,
+      );
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.delete)),
+        isFalse,
+      );
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.logWorkHere)),
+        isTrue,
+      );
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.edit)),
+        isTrue,
+      );
+      // A feature tapped during the visit: the same.
+      await closeFeatureSheet(tester);
+      ranch.map.surface.tapFeature(ranch.f4);
+      await tester.pumpAndSettle();
+      expect(sheetName(tester), 'Feeder 4');
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.move)),
+        isFalse,
+      );
+    });
+
+    testWidgets('S05-12 AC5: "Edit shape" is off during a visit', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      final route = await ranch.map.add(
+        ranch.property.id,
+        'Route 1',
+        LineGeometry([gp(30.70, -98.60), gp(30.72, -98.62)]),
+      );
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, route.info.id, DateTime.utc(2023, 2, 3)));
+      // Its one place, from the beginning, is today's: as today.
+      expect(visitCard, findsNothing);
+      await closeFeatureSheet(tester);
+      await goTo(tester, link(ranch, ranch.f2, DateTime.utc(2023, 2, 3)));
+      expect(visitCard, findsOneWidget);
+      await closeFeatureSheet(tester);
+      ranch.map.surface.tapFeature(route.info.id);
+      await tester.pumpAndSettle();
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.editShape)),
+        isFalse,
+      );
+    });
+
+    testWidgets('S05-12 AC5: "Add" isn\'t offered: no button, and a '
+        'long-press opens nothing; "Show today" brings it back', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      expect(find.text(addLabel), findsOneWidget);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
+      await closeFeatureSheet(tester);
+      expect(find.text(addLabel), findsNothing);
+      ranch.map.surface.longPress(gp(30.75, -98.66));
+      await tester.pumpAndSettle();
+      expect(find.text('New point'), findsNothing);
+      expect(find.byType(MapScreen), findsOneWidget);
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(find.text(addLabel), findsOneWidget);
+    });
+
+    testWidgets('S05-12 AC5: the boundary\'s sheet shows that day\'s boundary '
+        'and its tools aren\'t offered', (tester) async {
+      final ranch = await YearRanch.make(boundary: true);
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2023, 2, 3)));
+      await closeFeatureSheet(tester);
+      ranch.map.surface.tapBoundary();
+      await tester.pumpAndSettle();
+      expect(boundarySheet, findsOneWidget);
+      // That day's boundary, measured.
+      expect(
+        inBoundarySheet(
+          find.text(BoundaryTexts.measures(areaAcres(boundaryBefore)!)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        inBoundarySheet(
+          find.text("The boundary can be changed on today's map."),
+        ),
+        findsOneWidget,
+      );
+      Finder button(String label) => inBoundarySheet(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
+      expect(enabled(tester, button(BoundaryTexts.editShape)), isFalse);
+      expect(enabled(tester, button(BoundaryTexts.delete)), isFalse);
+      expect(button(BoundaryTexts.useAsTotalAcres), findsNothing);
+    });
+  });
+}

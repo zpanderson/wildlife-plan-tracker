@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/year_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/formatting.dart' show formatDate;
 import '../../core/domain/map/feature_details.dart' show noActivityLabel;
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
@@ -44,6 +45,15 @@ abstract final class MapFilterTexts {
   /// The past year's card over the map, with [showToday] (S05-3 AC5).
   static String showingYearMap(int year) => 'Showing the $year map';
   static const showToday = 'Show today';
+
+  /// The card over the map on a date (S05-12 AC3): "Showing the map on Feb
+  /// 3, 2023", with [showToday], or [showYear] when a year is chosen.
+  static String showingMapOn(DateTime date) =>
+      'Showing the map on ${formatDate(date)}';
+
+  /// The date card's button when [year] is chosen in "Filters": "Show
+  /// 2024" (S05-12 AC3).
+  static String showYear(int year) => 'Show $year';
 
   /// The bar over the map: "Showing 8 of 12 features".
   static String showing(int shown, int total) =>

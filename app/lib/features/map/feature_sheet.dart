@@ -15,10 +15,12 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
+import '../../core/domain/formatting.dart' show formatDate;
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_shown.dart' show MapOnDate;
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/map_views.dart';
 import '../../core/domain/map/placements.dart' show Place;
@@ -56,9 +58,14 @@ abstract final class FeatureSheetTexts {
   /// After "Log work here" saved an entry, as "Log work" says it (S01-11).
   static const entrySaved = 'Entry saved';
 
-  /// Above the buttons while a past year shows, until S05-10, S05-11 and
-  /// S05-14 turn its tools on (S05-3 AC7).
+  /// Above the buttons while a past year or a date shows, until S05-10,
+  /// S05-11 and S05-14 turn its tools on (S05-3 AC7, S05-12 AC5).
   static const cantBeChanged = "This map can't be changed yet.";
+
+  /// The sheet of a feature a link opens where it wasn't on the link's
+  /// date (S05-12 AC2 (c); design 6.1).
+  static String wasntOnMap(DateTime date) =>
+      "It wasn't on the map on ${formatDate(date)}.";
 }
 
 /// What the sheet asks the map to do once it has closed.
@@ -75,10 +82,16 @@ enum FeatureSheetResult {
 /// [FeatureSheetResult.editShape] for "Edit shape" (S03-11 AC6), else null. "Edit", "Log
 /// work here" and "Delete" are done from the sheet. Its messages show
 /// through [onMessage], the Map tab's messenger (S04-32 AC1).
+///
+/// With [visit], the sheet shows the feature as the map on that date draws
+/// it (S05-12); with [notThereOn], it says "It wasn't on the map on Mar 3,
+/// 2021." (S05-12 AC2 (c)).
 Future<FeatureSheetResult?> showFeatureSheet(
   BuildContext context, {
   required String propertyId,
   required String featureId,
+  MapOnDate? visit,
+  DateTime? notThereOn,
   ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<FeatureSheetResult>(
   context: context,
@@ -88,6 +101,8 @@ Future<FeatureSheetResult?> showFeatureSheet(
   builder: (_) => FeatureSheet(
     propertyId: propertyId,
     featureId: featureId,
+    visit: visit,
+    notThereOn: notThereOn,
     onMessage: onMessage,
   ),
 );
@@ -145,11 +160,22 @@ class FeatureSheet extends ConsumerStatefulWidget {
     super.key,
     required this.propertyId,
     required this.featureId,
+    this.visit,
+    this.notThereOn,
     this.onMessage,
   });
 
   final String propertyId;
   final String featureId;
+
+  /// The date the map visits (S05-12): the sheet shows the feature as the
+  /// map on that date draws it, and its tools are off (AC5). Null for the
+  /// view the saved filter chooses.
+  final MapOnDate? visit;
+
+  /// The date a link asked for, when the feature wasn't on the map that
+  /// day: "It wasn't on the map on Mar 3, 2021." (S05-12 AC2 (c)).
+  final DateTime? notThereOn;
 
   /// Shows the sheet's messages ("Entry saved", a failed delete) in the Map
   /// tab's own messenger, so the map's overlays lift over them (S04-32
@@ -229,7 +255,12 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     final show = _failures();
     // No check: only a failure is said, over the sheet or, once it has
     // closed, in the Map tab, whatever shows by then (S04-34 AC6).
-    final shown = await showHiddenFeature(ref, widget.propertyId, feature);
+    final shown = await showHiddenFeature(
+      ref,
+      widget.propertyId,
+      feature,
+      onDate: widget.visit != null,
+    );
     if (!shown) show(photoChangeFailedMessage);
   }
 
@@ -455,7 +486,12 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
       SheetMessenger(key: _sheetMessenger, child: _content(context));
 
   Widget _content(BuildContext context) {
-    final features = ref.watch(mapShownFeaturesProvider(widget.propertyId));
+    final features = ref.watch(
+      mapShownFeaturesProvider((
+        propertyId: widget.propertyId,
+        visit: widget.visit,
+      )),
+    );
     final plans = ref.watch(propertyPlansProvider(widget.propertyId));
     if (features.hasError || plans.hasError) {
       return const _Padded(Text("This feature couldn't be loaded."));
@@ -495,16 +531,19 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
         .watch(entryYearsByFeatureProvider(widget.propertyId))
         .value;
     // Hidden by the year chosen (not there that year) or by the other
-    // filters (S05-3 AC8). A feature that isn't on today's map with "Any
-    // year" isn't hidden by a filter: S05-12 gives that sheet its line.
+    // filters (S05-3 AC8); on a date, by the filters other than the year
+    // (S05-12 AC3). A feature that isn't on today's map with "Any year"
+    // isn't hidden by a filter.
+    final applied = filter == null ? null : filterIn(resolved.view, filter);
     final hidden =
-        filter != null &&
+        applied != null &&
         years != null &&
-        (place == null ? filter.year != null : filter.hides(feature, years));
+        (place == null ? applied.year != null : applied.hides(feature, years));
     // Tools are off on a past year until S05-10, S05-11 and S05-14 (S05-3
-    // AC7).
-    final pastYear = isPastYear(resolved.view, ref.watch(todayProvider));
+    // AC7), and on a date until S05-10 and S05-14 (S05-12 AC5).
+    final changeable = toolsOnIn(resolved.view, ref.watch(todayProvider));
     final line = place == null ? null : placeLine(place, resolved.view);
+    final notThereOn = widget.notThereOn;
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
@@ -527,13 +566,17 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
               today: ref.watch(todayProvider),
             ),
             placeLine: line,
+            notThereLine: notThereOn == null
+                ? null
+                : FeatureSheetTexts.wasntOnMap(notThereOn),
           ),
-          if (pastYear) const _CantBeChanged(),
+          if (!changeable) const _CantBeChanged(),
           _Buttons(
             feature: feature,
-            // "Move", "Edit shape" and "Delete" are off on a past year
-            // (S05-3 AC7); "Log work here" works as today.
-            changeable: !pastYear,
+            // "Move", "Edit shape" and "Delete" are off on a past year and
+            // on a date (S05-3 AC7, S05-12 AC5); "Log work here" works as
+            // today.
+            changeable: changeable,
             onLogWork: () => _logWorkHere(feature!, plans.requireValue),
             onEdit: () => _edit(feature!),
             onMove: () => _close(FeatureSheetResult.move),
@@ -623,6 +666,7 @@ class _Details extends StatelessWidget {
     required this.choices,
     required this.practice,
     this.placeLine,
+    this.notThereLine,
   });
 
   final MapFeatureInfo feature;
@@ -634,6 +678,10 @@ class _Details extends StatelessWidget {
   /// The line for the place shown: "Here since Jun 14, 2022", "Removed Jun
   /// 2, 2025" and so on (S05-3 AC6); null for none.
   final String? placeLine;
+
+  /// "It wasn't on the map on Mar 3, 2021." (S05-12 AC2 (c)); null for
+  /// none.
+  final String? notThereLine;
 
   @override
   Widget build(BuildContext context) {
@@ -715,6 +763,12 @@ class _Details extends StatelessWidget {
               icon: Icons.history,
               text: line,
             ),
+          if (notThereLine case final line?)
+            _Line(
+              key: const ValueKey('feature-sheet-not-there'),
+              icon: Icons.event_busy_outlined,
+              text: line,
+            ),
         ],
       ),
     );
@@ -771,8 +825,9 @@ class _Buttons extends StatelessWidget {
 
   final MapFeatureInfo feature;
 
-  /// Whether the map shown can be changed: false on a past year, where
-  /// "Move", "Edit shape" and "Delete" are off (S05-3 AC7).
+  /// Whether the map shown can be changed: false on a past year and on a
+  /// date, where "Move", "Edit shape" and "Delete" are off (S05-3 AC7,
+  /// S05-12 AC5).
   final bool changeable;
   final VoidCallback onLogWork;
   final VoidCallback onEdit;
@@ -829,7 +884,8 @@ class _Buttons extends StatelessWidget {
 }
 
 /// "This map can't be changed yet." above the buttons, while a past year
-/// shows (S05-3 AC7): the card's "Show today" is the way out.
+/// or a date shows (S05-3 AC7, S05-12 AC5): the card's "Show today" is the
+/// way out.
 class _CantBeChanged extends StatelessWidget {
   const _CantBeChanged();
 
