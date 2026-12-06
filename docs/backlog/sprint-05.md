@@ -3242,7 +3242,7 @@ S05-12"). AC1 to AC5 pass. No defect.
 
 ### S05-9 Changing a place: the writes
 
-Status: Failed QA (QA Sprint 5 round 5: D05-3)
+Status: Done (QA Sprint 5 round 7; D05-3 fixed)
 Traces: MAP-15 to MAP-18 (proposed, Q205), D5, D11, D35, D36, D38, D40 (proposed; AC2 waits for it, Q204), D45 (proposed, Q214; the refusal's type in AC2 to AC4, S05-21), S04-34, M10; design 6.3, 6.6, 6.10; review R5
 
 Plumbing: every screen story calls these, so they are built once.
@@ -3662,6 +3662,29 @@ Built on `ead81dc` (QA round 5 merged). Status left for QA's retest.
   `app/test/core/domain/map/placement_changes_test.dart`. No screen, no
   package.
 
+**QA (round 7, 2026-12-06, on `5087479`)**
+
+Done. Every criterion passes (`docs/qa/sprint-05-report.md`, "Round 7:
+S05-9 retest and S05-7").
+
+- **D05-3: fixed.** `setDate` with no date on a "not there" row, a
+  replaced one included, is refused as `invalid` and writes nothing, for
+  features and for the boundary. A place with a shape still takes "from
+  the beginning". The refusal comes after `gone` and `changed`. QA's new
+  tests fail on `ead81dc` and pass now. The two "(as built, D05-3)" tests
+  are deleted.
+- **D05-2: fixed.** QA's round 5 test passes in `TZ=Australia/Sydney`,
+  `TZ=America/Chicago` and UTC, and still fails in Sydney on `ead81dc`.
+- **Observation 33's refused answer:** the view check now runs on every
+  view except "It's back". The developer's test fails on `ead81dc`. The
+  two answers left are S05-25's.
+- **Observation 36:** the four seeded tests pass with five other seeds
+  each.
+- **The four tests that fail in Sydney** fail the same way on `ead81dc`:
+  their clock (Dec 5, 15:00 UTC) is Dec 6 there. Observation 41 asks
+  whether date fixtures should be zone-proof.
+- Observation 31's "It's back" test lost "(as built)" (T3).
+
 ### S05-4 "It moved" or "Fix position"
 
 Status: Ready for QA
@@ -3892,7 +3915,7 @@ the times are long)
 
 ### S05-7 Entries and photos use the place on their date
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 7)
 Traces: MAP-5, MAP-17 (proposed, Q205), PHO-2, D19, D37, O18; design 6.1 ("What an entry's link opens"), 6.3, 6.4; H5, H9
 
 As a landowner reading an old entry, I want its "Location on map" and its
@@ -4121,6 +4144,33 @@ package, no generated code, no stored value.
   comment. The format test, S05-18's late-answer scan, S05-21's refusal
   scan, S05-23's import scan, the layers test and S04-43's guard and
   scan are among them.
+
+**QA (round 7, 2026-12-06, on `5087479`)**
+
+Done. AC1 to AC6 pass, with no defect (`docs/qa/sprint-05-report.md`,
+"Round 7: S05-9 retest and S05-7").
+
+- Both `AppRoutes.mapFeature` calls in `lib/` carry the entry's start
+  date. QA checked the day before a move and the day of it.
+- The picker's four groups are in order, a named feature always shows,
+  and the groups regroup by the date. QA checked the year's ends, local
+  dates and a leap-day move.
+- The advice is a note on the form and the Entry screen, and Save never
+  reads it.
+- A photo's date is taken, else the entry's, else the day added. A
+  feature that wasn't there gives no place: the position logged on site,
+  else "No location" (reading 3, agreed). `photo_repository.dart`'s one
+  line fills `addedAt` and writes nothing.
+- AC5's reads store nothing. AC6 reads a deleted feature as
+  `defaultPlacementFor`.
+- **Observation 40: confirmed.** An entry dated after this phone's today,
+  and a hand-made route, still open undated. QA pinned the first "(as
+  built, observation 40)" for the analyst.
+- **S05-3 AC8's two changed tests** still test AC8. Their undated route
+  is observation 40's path, so they depend on its decision
+  (observation 42).
+- In `TZ=Australia/Sydney`, two of this story's tests fail because their
+  fixtures assume CI's zones (observation 41). The app is right.
 
 ### S05-25 The writes refuse what no screen offers, and the filter store's old "Show" goes
 

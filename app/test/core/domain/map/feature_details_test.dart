@@ -595,4 +595,136 @@ void main() {
       expect(groups.notThere, isEmpty);
     });
   });
+
+  group('QA S05-7 (round 7): the groups and the advice at the edges', () {
+    final here = PointGeometry(p(30.75, -98.67));
+    final there = PointGeometry(p(30.76, -98.66));
+
+    Placement row(String id, {String? from, Geometry? shape}) => Placement(
+      id: id,
+      effectiveFrom: from == null ? null : DateTime.parse('${from}T00:00:00Z'),
+      geometry: shape,
+    );
+
+    MapFeatureInfo feeder(String id, String name, List<Placement> rows) =>
+        MapFeatureInfo(
+          id: id,
+          type: MapFeatureType.feeder,
+          name: name,
+          geometry: here,
+          activity: Activity.supplementalFood,
+          placements: rows,
+        );
+
+    // Put in on Jan 1, 2025 and taken down on Jan 1, 2026: the year's
+    // ends.
+    final yearOnly = feeder('y', 'Feeder Y', [
+      row('y1', from: '2025-01-01', shape: here),
+      row('y2', from: '2026-01-01'),
+    ]);
+    // Moved on Mar 1, 2024 (the day after a leap day).
+    final moved = feeder('m', 'Feeder M', [
+      row('m1', shape: here),
+      row('m2', from: '2024-03-01', shape: there),
+    ]);
+
+    List<String> notThere(DateTime date, List<MapFeatureInfo> live) => [
+      for (final f in pickerGroups(
+        activity: Activity.supplementalFood,
+        date: date,
+        live: live,
+      ).notThere)
+        f.id,
+    ];
+
+    test('QA S05-7 AC2, AC3 (round 7): the year\'s ends: Dec 31 before a '
+        'Jan 1 put-in is "not there" with the advice, Jan 1 is there; Dec 31 '
+        'before a Jan 1 removal is there, Jan 1 isn\'t', () {
+      for (final (date, expected) in [
+        (DateTime.utc(2024, 12, 31), ['y']),
+        (DateTime.utc(2025), <String>[]),
+        (DateTime.utc(2025, 12, 31), <String>[]),
+        (DateTime.utc(2026), ['y']),
+      ]) {
+        expect(notThere(date, [yearOnly]), expected, reason: '$date');
+        final advice = entryFeaturesAdvice([
+          (info: yearOnly, deleted: false),
+        ], date: date);
+        expect(advice.length, expected.length, reason: '$date');
+      }
+      expect(
+        entryFeaturesAdvice([
+          (info: yearOnly, deleted: false),
+        ], date: DateTime.utc(2024, 12, 31)).single.text,
+        "Feeder Y wasn't on the map on Dec 31, 2024. The entry keeps it.",
+      );
+    });
+
+    test('QA S05-7 AC2, AC3 (round 7): a local date, as the form\'s date '
+        'picker gives it, is read by its own fields at midnight and at 23:59 '
+        '(D2), in any time zone', () {
+      for (final date in [
+        DateTime(2024, 12, 31),
+        DateTime(2024, 12, 31, 23, 59),
+      ]) {
+        expect(notThere(date, [yearOnly]), ['y'], reason: '$date');
+      }
+      for (final date in [DateTime(2025), DateTime(2025, 1, 1, 23, 59)]) {
+        expect(notThere(date, [yearOnly]), isEmpty, reason: '$date');
+        expect(
+          entryFeaturesAdvice([(info: yearOnly, deleted: false)], date: date),
+          isEmpty,
+          reason: '$date',
+        );
+      }
+    });
+
+    test('QA S05-7 AC2 (round 7): a move is never "not there": on a leap '
+        'day, the day of the move and either side, the feature is listed '
+        'as there, with no advice', () {
+      for (final date in [
+        DateTime.utc(2024, 2, 28),
+        DateTime.utc(2024, 2, 29),
+        DateTime.utc(2024, 3, 1),
+        DateTime.utc(2024, 3, 2),
+      ]) {
+        final groups = pickerGroups(
+          activity: Activity.supplementalFood,
+          date: date,
+          live: [moved],
+        );
+        expect(groups.under.single.id, 'm', reason: '$date');
+        expect(groups.notThere, isEmpty, reason: '$date');
+        expect(
+          entryFeaturesAdvice([(info: moved, deleted: false)], date: date),
+          isEmpty,
+          reason: '$date',
+        );
+      }
+    });
+
+    test('QA S05-7 AC2, AC3 (round 7): "Not there on that date" and the '
+        'advice share one order, by name ignoring case, and a very long name '
+        'is kept whole in the advice', () {
+      final long = 'Feeder ${'very long name ' * 12}end';
+      final named = [
+        feeder('b', 'b feeder', [row('b1', from: '2025-05-01', shape: here)]),
+        feeder('a', 'A feeder', [row('a1', from: '2025-05-01', shape: here)]),
+        feeder('l', long, [row('l1', from: '2025-05-01', shape: here)]),
+        feeder('c', 'C feeder', [row('c1', from: '2025-05-01', shape: here)]),
+      ];
+      final date = DateTime.utc(2025, 4, 30);
+      final ids = notThere(date, named);
+      expect(ids, ['a', 'b', 'c', 'l']);
+      final advice = entryFeaturesAdvice([
+        for (final f in named) (info: f, deleted: false),
+      ], date: date);
+      expect(advice.map((a) => a.text), [
+        for (final name in ['A feeder', 'b feeder', 'C feeder', long])
+          "$name wasn't on the map on Apr 30, 2025. The entry keeps it.",
+      ]);
+      // A note: advice, never a block (O18, NFR-15).
+      expect(advice.map((a) => a.kind).toSet(), {AdviceKind.note});
+    });
+  });
 }

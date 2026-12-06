@@ -25,6 +25,11 @@
 // test kept only "Fix position" on a "not there" row: "No longer there"
 // and "It moved" on a "not there" last row are now refused (its
 // "S05-9 AC4 (QA observation 33)" test).
+//
+// QA round 7 (2026-12-06) added the retest of D05-3 and observation 33
+// (the boundary's "not there" row, the refusals' order with D05-3's check,
+// and the view check on today's map and on a date), and observation 31's
+// "It's back" test lost "(as built)" (closed "No change", D41; T3).
 import 'dart:convert';
 import 'dart:math';
 
@@ -854,8 +859,11 @@ void main() {
       },
     );
 
-    test('QA S05-9 AC2 (as built, observation 31): "It\'s back" puts back '
-        'the shape as stored, not the one the box showed, when only the '
+    // Observation 31's "It's back" half was closed "No change" by the
+    // analyst on 2026-12-06 (D41: a write names only its own field), so
+    // the name lost "(as built)" in QA round 7 (T3).
+    test('QA S05-9 AC2 (observation 31, no change by D41): "It\'s back" puts '
+        'back the shape as stored, not the one the box showed, when only the '
         'shape changed underneath (D40 names dates only)', () async {
       final id = await seedFeature([
         _row('a', null, spot(1), order: 1),
@@ -1342,6 +1350,174 @@ void main() {
       final h = await featureHistory(id);
       await places.setDate(id, ShownDates.inHistory(h, 'r')!, day(2023));
       expect((await featureHistory(id)).replaced, isEmpty);
+    });
+  });
+
+  group('QA S05-9 (round 7): D05-3 and observation 33, retest', () {
+    test('QA S05-9 AC4 (round 7, D05-3): the boundary\'s "not there" row '
+        '("No boundary from") takes no "from the beginning" either: refused '
+        'as invalid, nothing written; a date is taken, and a boundary row '
+        'with an outline still takes none', () async {
+      await seedBoundary(propertyId, [
+        _row('b1', null, outline(1), order: 1),
+        _row('b2', day(2018), outline(2), order: 2),
+        _row('none', day(2020), null, order: 3),
+      ]);
+      final h = await boundaryHistory(propertyId);
+      expect(h.today, isNull);
+      final before = await snapshot();
+      await expectLater(
+        boundary.setDate(
+          propertyId,
+          ShownDates.of(h.placeWithId('none')!),
+          null,
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before);
+      expect((await boundaryHistory(propertyId)).today, isNull);
+
+      await boundary.setDate(
+        propertyId,
+        ShownDates.of(h.placeWithId('none')!),
+        day(2021),
+      );
+      final h2 = await boundaryHistory(propertyId);
+      expect(h2.onDate(day(2020, 6))!.id, 'b2');
+      expect(h2.today, isNull);
+      await boundary.setDate(
+        propertyId,
+        ShownDates.of(h2.placeWithId('b2')!),
+        null,
+      );
+      final h3 = await boundaryHistory(propertyId);
+      expect(h3.onDate(day(2010))!.id, 'b2');
+      expect(h3.today, isNull);
+    });
+
+    test('QA S05-9 AC2 to AC4 (round 7, D05-3): the null-date refusal keeps '
+        'the order gone, changed, invalid: a deleted feature is gone, stale '
+        'dates are changed, and only then is no date invalid', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('down', day(2020), null, order: 2),
+      ]);
+      final h = await featureHistory(id);
+      final shown = ShownDates.of(h.placeWithId('down')!);
+      final stale = ShownDates(id: 'down', from: day(2019), next: shown.next);
+      final before = await snapshot();
+      await expectLater(
+        places.setDate(id, stale, null),
+        throwsRefused(WriteRefusalReason.changed),
+      );
+      await expectLater(
+        places.setDate(id, shown, null),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      // With a past year's view ("It wasn't there yet"), no date is
+      // refused by the answer's own check.
+      await expectLater(
+        places.setDate(
+          id,
+          ShownDates.of(h.placeWithId('a')!),
+          null,
+          view: _y2023,
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before);
+      await features.softDelete(id);
+      final deleted = await snapshot();
+      await expectLater(
+        places.setDate(id, shown, null),
+        throwsRefused(WriteRefusalReason.gone),
+      );
+      expect(await snapshot(), deleted);
+    });
+
+    test('QA S05-9 AC4 (round 7, observation 33): on today\'s map, "It '
+        'moved" and "No longer there" about a place today\'s map doesn\'t '
+        'show (an earlier place with a shape) are refused as invalid; '
+        '"It\'s back", exempt from the view check, is still refused about '
+        'a place that is on today\'s map, by its own offer', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('b', day(2024), spot(2), order: 2),
+      ]);
+      final h = await featureHistory(id);
+      expect(h.today!.id, 'b');
+      final earlier = ShownDates.of(h.placeWithId('a')!);
+      final before = await snapshot();
+      for (final (name, change) in <(String, Future<Object?> Function())>[
+        (
+          'moved',
+          () => places.moved(id, earlier, date: day(2025), shape: spot(8)),
+        ),
+        (
+          'notThereFrom',
+          () => places.notThereFrom(
+            id,
+            earlier,
+            date: day(2025),
+            view: MapShown.today,
+          ),
+        ),
+        (
+          'back',
+          () => places.back(
+            id,
+            ShownDates.of(h.placeWithId('b')!),
+            date: day(2025),
+          ),
+        ),
+      ]) {
+        await expectLater(
+          change(),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: name,
+        );
+        expect(await snapshot(), before, reason: name);
+      }
+      // The place today's map shows still takes both.
+      final shown = ShownDates.of(h.placeWithId('b')!);
+      final rows = await places.notThereFrom(
+        id,
+        shown,
+        date: day(2025),
+        view: MapShown.today,
+      );
+      expect(PlaceHistory(rows).today, isNull);
+      // And "It's back" on the place before the "not there" row.
+      final h2 = await featureHistory(id);
+      final back = await places.back(
+        id,
+        ShownDates.of(h2.placeWithId('b')!),
+        date: day(2026),
+      );
+      expect(PlaceHistory(back).today!.shape, spot(2));
+    });
+
+    test('QA S05-9 AC4 (round 7, observation 33): on a date, "No longer '
+        'there" about a place the visit doesn\'t show (a later one) is '
+        'refused as invalid, as before the fix', () async {
+      final id = await seedFeature([
+        _row('a', null, spot(1), order: 1),
+        _row('b', day(2024), spot(2), order: 2),
+      ]);
+      final h = await featureHistory(id);
+      final visit = MapShown.on(day(2023, 6));
+      expect(h.shownIn(visit)!.id, 'a');
+      final before = await snapshot();
+      await expectLater(
+        places.notThereFrom(
+          id,
+          ShownDates.of(h.placeWithId('b')!),
+          date: day(2025),
+          view: visit,
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before);
     });
   });
 }

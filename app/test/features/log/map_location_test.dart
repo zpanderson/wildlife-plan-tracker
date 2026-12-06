@@ -915,4 +915,141 @@ void main() {
       expect(rowsUnder(tester, 'not-there', [bare.info.id]), isEmpty);
     });
   });
+
+  group('QA S05-7 (round 7)', () {
+    testWidgets('QA S05-7 AC2 (round 7): the four groups top to bottom: the '
+        'entry\'s activity, "Other features", "Not there on that date", '
+        '"Deleted"; a named feature not there that day stays listed, and '
+        'stays when unchecked until "Done"', (tester) async {
+      final ranch = await YearRanch.make();
+      final gate = await ranch.map.add(
+        ranch.property.id,
+        'Gate',
+        PointGeometry(gp(30.75, -98.67)),
+        type: MapFeatureType.gate,
+      );
+      // Nov 1, 2026: Feeder 2 and Feeder 4 had been taken down.
+      final entry = await entryNaming(ranch, DateTime.utc(2026, 11, 1), [
+        ranch.f2,
+        ranch.f3,
+      ]);
+      await ranch.map.features.softDelete(ranch.f3);
+      final all = [ranch.f1, ranch.f2, ranch.f3, ranch.f4, gate.id];
+      await ranch.open(tester);
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      await openPicker(tester);
+
+      double top(String key) => tester.getTopLeft(pickerGroup(key)).dy;
+      expect(top('under'), lessThan(top('other')));
+      expect(top('other'), lessThan(top('not-there')));
+      expect(top('not-there'), lessThan(top('deleted')));
+      expect(rowsUnder(tester, 'under', all), [ranch.f1]);
+      expect(rowsUnder(tester, 'other', all), [gate.id]);
+      expect(rowsUnder(tester, 'not-there', all), [ranch.f2, ranch.f4]);
+      expect(rowsUnder(tester, 'deleted', all), [ranch.f3]);
+      expect(checked(tester, ranch.f2), isTrue);
+      expect(checked(tester, ranch.f4), isFalse);
+
+      await tester.tap(pickerRow(ranch.f2));
+      await tester.pump();
+      expect(checked(tester, ranch.f2), isFalse);
+      expect(rowsUnder(tester, 'not-there', all), [ranch.f2, ranch.f4]);
+      await tester.tap(pickerRow(ranch.f3));
+      await tester.pump();
+      expect(rowsUnder(tester, 'deleted', all), [ranch.f3]);
+      await tapDone(tester);
+      expect(fieldText('None'), findsOneWidget);
+      // Nothing is written before Save (S03-10 AC8).
+      expect(await ranch.map.linked(entry.id), {ranch.f2, ranch.f3});
+    });
+
+    testWidgets('QA S05-7 AC1 (round 7): the day before a move opens a visit '
+        'to that day at the old place; the day of the move opens as today at '
+        'the new place', (tester) async {
+      final ranch = await YearRanch.make();
+      final before = await entryNaming(ranch, DateTime.utc(2024, 6, 13), [
+        ranch.f1,
+      ]);
+      final on = await entryNaming(ranch, DateTime.utc(2024, 6, 14), [
+        ranch.f1,
+      ]);
+      await ranch.open(tester);
+      await tapEntryLocation(tester, before);
+      expect(
+        find.descendant(
+          of: visitCard,
+          matching: find.text('Showing the map on Jun 13, 2024'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        ranch.map.surface.camera!.moves.last,
+        CenterOn(feeder1Before, pointZoom),
+      );
+      expect(sheetName(tester), 'Feeder 1');
+      await closeFeatureSheet(tester);
+
+      await tapEntryLocation(tester, on);
+      expect(visitCard, findsNothing);
+      expect(
+        ranch.map.surface.camera!.moves.last,
+        CenterOn(feeder1After, pointZoom),
+      );
+      expect(sheetName(tester), 'Feeder 1');
+      expect(notThereLine, findsNothing);
+    });
+
+    testWidgets('QA S05-7 AC1 (round 7, as built, observation 40): an entry '
+        'dated after this phone\'s today (synced or restored from a phone '
+        'ahead of it) opens as a route with no date: the saved view, '
+        'which hasn\'t the feature, with its sheet over it, no visit, no '
+        '"It wasn\'t on the map" line and no "Show"', (tester) async {
+      final ranch = await YearRanch.make();
+      final entry = await entryNaming(ranch, DateTime.utc(2026, 11, 28), [
+        ranch.f2,
+      ]);
+      // The clock is Nov 28, 2026, 15:00 UTC, which is Nov 28 or Nov 29
+      // on the phone, by its zone: Nov 30 is after today in every zone
+      // (QA observation 41).
+      await ranch.map.db.customStatement(
+        "UPDATE log_entries SET start_date = '2026-11-30', "
+        "end_date = '2026-11-30' WHERE id = ?",
+        [entry.id],
+      );
+      await ranch.open(tester);
+      expect(ranch.drawn.contains(ranch.f2), isFalse);
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      expect(
+        find.text(notThereAdvice('Feeder 2', 'Nov 30, 2026')),
+        findsOneWidget,
+      );
+      await tapVisible(tester, entryLocation);
+
+      expect(sheetName(tester), 'Feeder 2');
+      expect(visitCard, findsNothing);
+      expect(ranch.drawn.contains(ranch.f2), isFalse);
+      expect(notThereLine, findsNothing);
+      expect(inFeatureSheet(find.text('Show')), findsNothing);
+      // Dated Nov 28 (today or yesterday), the same entry opens case (c):
+      // a visit to the last day Feeder 2 stood, with the line.
+      await closeFeatureSheet(tester);
+      await ranch.map.db.customStatement(
+        "UPDATE log_entries SET start_date = '2026-11-28', "
+        "end_date = '2026-11-28' WHERE id = ?",
+        [entry.id],
+      );
+      await tapEntryLocation(tester, entry);
+      expect(
+        find.descendant(
+          of: visitCard,
+          matching: find.text('Showing the map on Feb 29, 2024'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        inFeatureSheet(find.text("It wasn't on the map on Nov 28, 2026.")),
+        findsOneWidget,
+      );
+    });
+  });
 }

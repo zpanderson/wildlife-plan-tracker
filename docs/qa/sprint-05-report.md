@@ -2520,3 +2520,347 @@ date until S05-7, so the map on a date has no phone path yet.
 
 **Open defects:** D05-2 (S05-13, minor), D05-3 (S05-9, minor) and D05-4
 (S05-3, minor).
+
+## Round 7: S05-9 retest and S05-7
+
+On 2026-12-06, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard 5087479`
+("Merge S05-7 into sprint-05"). The retest is `6de6ee4` (D05-2, D05-3,
+observations 33 and 36; merged as `21831e3`), built on `ead81dc`. S05-7
+is `12fe599` (merged as `5087479`), built on `4db0049`. QA touched no
+file under `app/lib/`. A developer was building S05-4, S05-16 and
+D05-4's fix on this machine at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-9 Changing a place: the writes | 6 | 6 | 0 | 0 | Done |
+| S05-7 Entries and photos use the place on their date | 6 | 6 | 0 | 0 | Done |
+
+- **D05-3 is fixed** (S05-9 AC4 now passes). **D05-2 is fixed** (S05-13's
+  `whenThereProblems`). Observation 33's refused answer and observation
+  36's floors hold.
+- **S05-7** passes all six criteria. No defect was found, so D05-5 is
+  unused.
+- **Observations 41 and 42** are new, for the analyst and the architect.
+  **Observation 40** (round 6) is confirmed as the developer describes
+  it. None needs the owner.
+
+### Results of analyze and test (round 7)
+
+Run from `app/` after `git reset --hard 5087479`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's four changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,080 files, 0 changed |
+| Other time zones (targeted runs) | D05-2's test passes in `TZ=Australia/Sydney`, `TZ=America/Chicago` and UTC. S05-7's seven test files (`map_location_test.dart`, `entry_photos_test.dart`, `feature_photos_test.dart`, `entry_service_test.dart`, `feature_details_test.dart`, `photo_location_test.dart`, `photo_item_test.dart`) pass in Chicago (149). In Sydney, three fail, each a fixture that assumes CI's zones (observation 41). QA's 13 tests pass in Sydney and Chicago, and the observation 40 test also in UTC, `Pacific/Kiritimati` (UTC+14) and `Pacific/Pago_Pago` (UTC−11) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time | All passed: **9,029 passed, 12 skipped, 0 failed** (692 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 231 files, 3,041 passed, 7 skipped, 05:39:50 to 05:59:39 (19:49). Shard 2: 231 files, 2,862 passed, none skipped, 05:39:50 to 06:01:07 (21:17, beside shard 1). Shard 3: 230 files, 3,126 passed, 5 skipped, 05:59:49 to 06:14:20 (14:31, beside shard 2). 55:37 of shard time. QA's 13 tests are in shard 1 (`place_writes_qa_test.dart`, `feature_details_test.dart`), shard 2 (`photo_location_test.dart`) and shard 3 (`map_location_test.dart`). Without them, 9,016 passed, as in S05-7's handoff (3,033, 2,860 and 3,123). The 12 skipped are the test host's: they need `TZ=America/Chicago` or `SEED_MAP_BACKUP` |
+
+Logs are in the session's scratchpad:
+
+- `qa-s05-round7-shard-1.log` to `-3.log`, with `-shard-k-files.txt` for
+  each shard's file list and `.start` and `.end` for its times;
+- `qa-s05-round7-analyze.log` and `qa-s05-round7-setup.log`;
+- `qa-s05-round7-d05-2-<zone>.log` (D05-2 in three zones),
+  `qa-s05-round7-sydney-writes-new.log` and `-old.log` (the four tests
+  fixed at Dec 5, 15:00 UTC, on this code and on `ead81dc`),
+  `qa-s05-round7-seeds.log` (observation 36),
+  `qa-s05-round7-s05-7-<zone>.log` (S05-7's files in Sydney and Chicago)
+  `qa-s05-round7-qa-<zone>.log` (QA's four files in Sydney and
+  Chicago) and `qa-s05-round7-maploc-<zone>.log` (QA's widget tests in
+  five zones).
+
+QA added 13 tests and renamed one. All were run, none skipped, and all
+are formatted. Each is in a `group('QA … (round 7)')` in its unit's test
+file (T1), with the round in its name. No file was added. The tests
+import only `lib/` and `test/support/`, plus the files' existing imports
+(T2).
+
+- `app/test/core/data/place_writes_qa_test.dart`, group `QA S05-9 (round
+  7): D05-3 and observation 33, retest` (4):
+  - the boundary's "No boundary from" row with no date: refused as
+    `invalid`, nothing written; a date is taken; a row with an outline
+    takes none;
+  - the order with D05-3's check: stale dates are `changed`, then no date
+    is `invalid`, and a deleted feature is `gone`; with a past year's view
+    ("It wasn't there yet") no date is refused too;
+  - on today's map, "It moved" and "No longer there" about an earlier
+    place with a shape are refused as `invalid`, and "It's back" about the
+    place on today's map is refused by its own offer; the place shown
+    still takes "No longer there", then "It's back";
+  - on a date, "No longer there" about a place the visit doesn't show is
+    refused.
+- `app/test/core/domain/map/feature_details_test.dart`, group `QA S05-7
+  (round 7): the groups and the advice at the edges` (4): the year's ends
+  (a put-in and a removal on Jan 1); a local date at midnight and 23:59;
+  a move on Mar 1, 2024, never "not there", the leap day included; one
+  order by name ignoring case for the group and the advice, a 190-character
+  name kept whole, and every advice a note.
+- `app/test/core/domain/photos/photo_location_test.dart`, group `QA S05-7
+  AC4 (round 7): the photo's own date first` (2): a photo taken on a day
+  its feature wasn't there, though the entry's date had it, falls back to
+  "logged on site", else "No location" (logged outside the boundary), and
+  the day added doesn't stand in for the date taken; with two features
+  named, none on any date (O9).
+- `app/test/features/log/map_location_test.dart`, group `QA S05-7 (round
+  7)` (3, widget):
+  - the picker's four groups top to bottom, with a named feature not there
+    that day listed and checked, still listed when unchecked, and nothing
+    written before Save;
+  - the day before a move opens a visit at the old place, and the day of
+    the move opens as today at the new place;
+  - "(as built, observation 40)": an entry dated after this phone's today
+    opens as an undated route (below), and the same entry dated Nov 28
+    opens case (c). Its first draft dated the entry Nov 29 and failed in
+    Sydney, where the test clock (Nov 28, 15:00 UTC) is already Nov 29.
+    It now uses Nov 30, which is after today in every zone (observation
+    41). It was edited at 06:02 UTC, before shard 3 reached the file
+    (06:05), and passes in the five zones above.
+- Renamed (T3, the analyst's triage): `place_writes_qa_test.dart`'s
+  "QA S05-9 AC2 (as built, observation 31): "It's back" puts back the
+  shape as stored …" is now "QA S05-9 AC2 (observation 31, no change by
+  D41): …", with a dated comment. Its body is unchanged.
+
+### S05-9 Changing a place: the writes (retest)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unchanged since round 5 (PASS). `place_writes_test.dart`'s AC1 group and QA's forced failures pass in the shards | PASS |
+| 2 | Unchanged since round 5 (PASS). QA's 300 boxes with the rows changed underneath pass. QA's new order test: stale dates with no date on a "not there" row are `changed` before `invalid` | PASS |
+| 3 | Unchanged since round 5 (PASS). QA's new order test: a deleted feature asked for no date is `gone` | PASS |
+| 4 | **D05-3 retest: fixed.** `place_writes_test.dart` "S05-9 AC4 (D05-3): …" (round 5's two cases and a replaced "not there" row; nothing written; a date taken; a shaped place takes none) and `placement_checks_test.dart` "S05-13 AC6 (D05-3): …" pass. QA's two new D05-3 tests (the boundary's row, and the order) pass, and both fail on `ead81dc` (the code before the fix). Read: `placementDateProblem` (`placement_checks.dart`) returns `chooseTakenDownMessage` for no date on a row with no shape (`isNotThere` is `!hasShape`, so a row with an unreadable shape still takes none), and `setDate` without a view calls it through `refuseIfInvalid` before `checkedWorkDate`, inside `change()`, so after the gone and changed checks. With a view, "It wasn't there yet" needs a date by `checkAnswer`. The boundary shares the class. QA's two "(as built, D05-3)" tests are gone, and the file's header says why. **Observation 33's refused answer:** `checkAnswer` now checks the place against `history.shownIn(view)` on every view but for `PlaceAnswer.back`; `offerBack` checks "It's back"'s place. The developer's "S05-9 AC4 (QA observation 33): …" passes and fails on `ead81dc`. QA's new tests (an earlier place on today's map, a later place on a date) pass. They also pass on `ead81dc`, where `offerFor` already refused those, so the fix's own case is the "not there" last row. The other two answers of observation 33 are S05-25's (`Todo`), and QA's two "(as built, observation 33)" tests stay until it lands | PASS |
+| 5 | Unchanged since round 5 (PASS). QA's check of 3,503 changes passes | PASS |
+| 6 | **Observation 36: the floors hold.** The developer's two seeded tests and S05-13's two seeded tests were run from temporary copies with five other seeds each: 13, 77, 2025, 31,337 and 987,654 (the boundary and same-date tests with seed + 1). All 20 runs passed, and the copies were then deleted. QA's independent check passes | PASS |
+
+**D05-2 retest: fixed.** `whenThereProblems` compares
+`calendarDate(takenDown)` with `calendarDate(since)`. QA's round 5 test
+"QA S05-13 AC6 (round 5, D05-2): …" passes in `TZ=Australia/Sydney`,
+`TZ=America/Chicago` and UTC. On `ead81dc` it fails in Sydney
+(`offset 11:00:00.000000`), as in round 5. `addPlaced`'s own
+`calendarDate(since)` is now redundant, which does no harm.
+
+**The four tests that fail in Sydney.** Confirmed, and they fail the same
+way on the old code. With `TZ=Australia/Sydney`, these fail on
+`5087479` and on `ead81dc`:
+
+- `map_feature_repository_test.dart`: "S05-1 AC4, S05-9 AC4: a date after
+  today, a date with a time of day, …";
+- `place_writes_test.dart`: "S05-9 AC4: each change refuses what S05-13
+  refuses …" ("moved: in the future");
+- `place_writes_test.dart`: both AC6 seeded tests ("Choose a date from Jan
+  1, 2025 to Jan 1, 2026").
+
+Their clock is fixed at Dec 5, 2026, 15:00 UTC, which is Dec 6, 02:00 in
+Sydney. The repository's today is that phone's local date, Dec 6, so the
+test's "future" day isn't in the future and its limits are a day off.
+The app is right, and the fixtures assume CI's two zones (observation
+41). QA's `place_writes_qa_test.dart` uses the same clock and passes in
+Sydney.
+
+### S05-7 Entries and photos use the place on their date
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `map_location_test.dart` "S05-7 AC1" (4): before the move, a visit to Jul 1, 2023 at the old place with its sheet; after the move, as today; with 2023 saved, a feature the 2023 map hasn't opens a visit, not the 2023 map; "Places on the map" opens the one chosen on the entry's date. QA: the day before a move and the day of the move. Read: `lib/` has exactly two calls to `AppRoutes.mapFeature`, both in `entry_screen.dart` (`_openOnMap` and `_showPlaces`), both with `on: date`, and `_LocationOnMap` gets `entry.startDate`. `AppRoutes.mapFeature` writes it with `workDateText`, by its fields. What opens is S05-12's `featureLinkOpens`, unchanged | PASS |
+| 2 | `feature_details_test.dart` "S05-7 AC2" (2 unit): groups, and regrouping on the day of a move, a removal and a put-in. `map_location_test.dart` "S05-7 AC2" (2 widget): there first, "Not there on that date" after "Other features", still choosable, regrouped by a new date with the chosen feature kept and checked; no group when all are there. QA: the four groups top to bottom with a deleted one last, a named feature listed when unchecked; the year's ends, local dates and a leap-day move (unit). Read: `pickerGroups` puts every live feature in exactly one of `under`, `other` and `notThere`, and the named deleted ones in `deleted`; the picker gets `_start` each time it opens | PASS |
+| 3 | `feature_details_test.dart` "S05-7 AC3" (1 unit), `map_location_test.dart` "S05-7 AC3" (5 widget): the Entry screen's advice and its link with "It wasn't on the map on Jul 1, 2023." (as today, and as a visit to Feb 29, 2024); one line per feature not there, by name; the form's advice under the field, following the date, and Save with the feature; editing keeps the link. QA: one line per feature (one or several), by name ignoring case, a very long name whole, and every line `AdviceKind.note`. Read: both screens build the advice with `entryFeaturesAdvice` (S05-13's `entryNotThereAdvice`) and show it with `AdviceView`, outside the field's tap target; nothing on the Save path reads it (O18, NFR-15) | PASS |
+| 4 | `photo_location_test.dart` "S05-7 AC4" (7 unit), `entry_photos_test.dart` "S05-7 AC4" (6 widget), `feature_photos_test.dart` "S05-7 AC4" (1 widget): taken, else the entry's start date, else the day added; in the entry's viewer, the form's viewer as its date changes, and a feature's viewer. QA: a photo taken on a day its feature wasn't there, while the entry's date had it, and two features named. Read: `photoDate` takes `takenOn ?? entryDate ?? addedOn` and reads it by its fields; the viewer passes `takenAt` and `addedAt` as local times. `PhotoItem.addedAt` is new and `photoItemOf` fills it from `created_at` (`photo_repository.dart`, outside the story's file list but needed, and read-only). It isn't stored or written anywhere. Reading 3 (no place from a feature that wasn't there; logged on site, else "No location") is what `photoLocation` does with a null shape, and QA agrees with it | PASS |
+| 5 | `entry_service_test.dart` "S05-7 AC5" (4 unit): `entry_features`' columns; the same link row whether the feature was there or not; an entry's date moved across a move and a removal leaves its link rows equal; reading the groups, the advice, the photo fallback and `featureLinkOpens` leaves every row of every table as it was. Read: no new write in the diff; the providers only read (D7, D18) | PASS |
+| 6 | `feature_details_test.dart` "S05-7 AC6" (4 unit), `map_location_test.dart` "S05-7 AC6" (2 widget), `entry_photos_test.dart` AC6 (2 widget). Read: `linkedFeatureHistory` returns `PlaceHistory(const [], whenEmpty: defaultPlacementFor(feature))` for a deleted feature, whatever rows it has, and `featureHistory` for a live one (which reads no rows as the default). The picker, the advice and the photo fallback all go through it | PASS |
+
+**Readings 1 to 9 (S05-7's handoff).**
+
+1. **The picker's order.** Agreed. QA's widget test pins the four groups.
+2. **"A feature the entry already names always shows".** Agreed. It is
+   pinned when checked and when unchecked.
+3. **A photo whose feature wasn't there.** Agreed. It is AC4 read
+   literally, and the Entry screen shows the advice.
+4. **A photo with no date at all.** Agreed. No screen reaches it.
+5. **A feature with nothing stored.** Agreed. It is unit-tested.
+6. **The advice is a note.** Agreed. It is pinned in the unit test.
+7. **Observation 40.** Confirmed (below).
+8. **"Entry updated" not found in one test.** Not a criterion, so not
+   investigated. The saved row is checked.
+9. **S05-3 AC8's rows 5 and 6.** Observation 42.
+
+### The two changed S05-3 tests (`year_map_test.dart`, "Show" rows 5 and 6)
+
+The tests are "S05-3 AC8: a feature not there that year and on today's
+map: "Show" sets "Any year"" and "… nor on today's map: "Show" sets the
+last year it was there".
+
+- **Do they still test S05-3 AC8?** Yes. AC8 asks that "Show" on the
+  sheet's line follows design 6.3's table. The arrangement (the saved
+  year, the feature not on it) and every assertion are unchanged. Only
+  the way to the sheet changed: from the entry's link, which is now
+  dated, to `goTo(AppRoutes.mapFeature(…))` with no date. Each has a
+  dated note. `map_views_test.dart`'s AC8 row-by-row unit tests are
+  unchanged.
+- **Is the path legitimate?** As a harness, yes. As a screen path, only
+  in the cases observation 40 lists.
+  - Design 6.1 says a sheet only ever opens over a view that has its
+    feature.
+  - Design 6.3 says rows 5 and 6 are reached only from a past year's
+    "Add" (S05-11, not built).
+  - So in the app today, the only ways to rows 5 and 6 are observation
+    40's: a future-dated entry and a hand-made route. QA's test shows
+    the first opens the same way.
+  - If the analyst closes observation 40 by opening an undated route as
+    case (c), these two tests lose their path. They would then move to
+    S05-11's "Add", as the developer's reading 9 says (observation 42).
+
+### Observation 40 (round 6): confirmed
+
+Both paths the developer names exist:
+
+- **An entry dated after this phone's today.** `readMapLinkDate` returns
+  null for a date after `calendarDate(today)`, and `_focusOnce` then
+  opens the saved view. QA's test "QA S05-7 AC1 (round 7, as built,
+  observation 40): …":
+  - an entry naming Feeder 2 (taken down in 2024), dated Nov 30, 2026,
+    on a phone whose today is Nov 28 (Nov 29 at UTC+9 and east of it);
+  - its link opens Feeder 2's sheet over today's map, which doesn't draw
+    Feeder 2: no visit card, no "It wasn't on the map" line, no "Show";
+  - the same entry dated Nov 28 opens case (c), a visit to Feb 29, 2024
+    with the line.
+
+  The app's own forms refuse a future date, so such an entry comes from
+  a restore or a sync from a phone ahead in time zone, or from this
+  phone's clock moving back.
+- **A hand-made route** (`/map?propertyId=…&featureId=…` with no date, or
+  with a bad date). `year_map_test.dart`'s two S05-3 AC8 tests use it.
+  Every `AppRoutes.mapFeature` call in `lib/` now passes a date, so the
+  app makes no undated route itself.
+
+For the analyst, with round 6's proposal: open an undated or dropped date
+as case (c) without the line, or accept these two paths as they are.
+QA's "(as built, observation 40)" test goes or loses "(as built)" with
+that decision (T3).
+
+### T1 to T3 for the new and changed test files
+
+- **T1.**
+  - S05-7's tests are each in their unit's file: `feature_details_test.dart`,
+    `photo_location_test.dart`, `entry_service_test.dart`,
+    `map_location_test.dart`, `entry_photos_test.dart`,
+    `feature_photos_test.dart`.
+  - The changed tests are `photo_item_test.dart`,
+    `map_icons_screen_test.dart` and `year_map_test.dart`.
+  - QA's tests are `group('QA …')` blocks in those units' files. No file
+    is named for a round.
+  - The D05-2 and D05-3 batch added no file.
+- **T2.**
+  - No new or changed file imports a test file. `map_location_test.dart`
+    newly imports `test/support/year_map_helpers.dart`.
+  - `place_writes_test.dart` and `place_writes_qa_test.dart` import
+    `data_test_helpers.dart`, a non-test helper in `test/core/data/`, as
+    before (`test_imports_test.dart` passes).
+- **T3.**
+  - The two "(as built, D05-3)" tests are deleted by the fixing batch, as
+    T3 asks, and the header says so.
+  - Observation 33's first "(as built)" test kept only its "Fix position"
+    part. Its "It moved" and "No longer there" parts are now refused and
+    pinned by the developer's test.
+  - Observation 31's "It's back" test lost "(as built)" (closed "No
+    change" in the triage).
+  - QA added one: "(as built, observation 40)".
+  - That makes 49 "(as built)" tests in 27 files: round 6's 51, less
+    D05-3's two and observation 31's "It's back", plus observation 40's.
+  - The triage's other renames (observation 1's four in
+    `late_answer_scan_qa_test.dart`, 4's two in `form_session_qa_test.dart`
+    and 25's one in `map_feature_repository_test.dart`) wait for a round
+    that touches those files. This round didn't.
+  - **Those that remain, and why:**
+    - observations 14, 15, 26, 31 ("Remove this change" half) and 34:
+      the sync design pass;
+    - 32 and 33's two: S05-25 (`Todo`);
+    - D05-4's: its fix is in progress;
+    - 37's: the architect;
+    - 40's: the analyst;
+    - 1's, 4's and 25's: closed "No change", and they lose "(as built)"
+      when their files are next touched;
+    - the rest are from v0.4.0 rounds, as listed in round 6.
+
+### Defects (round 7)
+
+None. D05-5 is not used.
+
+### Observations (round 7; not defects)
+
+41. **Tests that assume CI's two time zones** (low; for the architect and
+    the analyst).
+    - With `TZ=Australia/Sydney`, these fail. The app is right in each:
+      - the four tests in `place_writes_test.dart` and
+        `map_feature_repository_test.dart` whose clock is Dec 5, 15:00
+        UTC (Dec 6 in Sydney). They also fail on `ead81dc`;
+      - S05-7's own "S05-7 AC4: when it was taken, else the day it was
+        added" (`feature_photos_test.dart`). A photo taken Dec 31, 2025,
+        18:00 UTC is taken Jan 1 in Sydney, after the move;
+      - S05-7's "S05-7 AC3: the entry form shows the advice under
+        'Location on map' …" (`map_location_test.dart`). A new entry's
+        date there is Sydney's today, Nov 29, not Nov 28;
+      - S03-16's "S03-16 AC14: each thumbnail's semantics label"
+        (`entry_photos_test.dart`).
+    - Every S05-7 file passes in `TZ=America/Chicago`, and QA's four
+      changed files pass in Sydney and Chicago.
+    - CI runs UTC and US Central, which covers Texas. But a zone east of
+      UTC is what showed D05-2, and nothing runs one.
+    - **Should they be zone-proof?** QA thinks new date tests should be,
+      at low cost: derive a fixture's today from its clock
+      (`calendarDate(now.toLocal())`), or use a clock time that is the
+      same date in every zone. Existing ones can follow when their
+      files are touched (T1's merge on touch). A third CI zone would
+      catch more, but it would add a shard run's time.
+42. **S05-3 AC8's rows 5 and 6 have no screen path of their own until
+    S05-11** (low; for the analyst, with observation 40).
+    - Their two widget tests now reach the sheet by an undated route,
+      which design 6.1 says opens no sheet over a view without its
+      feature.
+    - If observation 40 is closed by opening such routes as case (c),
+      the tests must move to S05-11's past-year "Add", or to a seam
+      that opens the sheet over the saved year. S05-11's criteria could
+      say so.
+
+### The owner's phone steps (round 7)
+
+S05-9 and S05-7 have no `[manual]` criteria. For the release (the
+developer's step): move a feeder, or set "On the property since", then
+open an older entry naming it and tap "Location on map". The map should
+show the feeder where it stood on the entry's date, with "Showing the map
+on …".
+
+### Review of the code against CLAUDE.md and the decisions (round 7)
+
+| Rule | Finding |
+| --- | --- |
+| D7, D18 | Links aren't rewritten and nothing resolved is stored. S05-7's diff adds no write; `addedAt` is read from `created_at` |
+| D19, D37, design 6.3 and 6.4 | An entry's place uses its start date. The picker, the advice and the photo fallback each say for when, and one function (`linkedFeatureHistory`) reads a linked feature |
+| D2 | `onDate`, `photoDate`, `workDateText` and `whenThereProblems` read dates by their fields. QA's local-date tests pass in Sydney and Chicago |
+| O18, NFR-15 | The advice is `Advice.note`, outside the field's tap target and off the Save path. The entry saves (developer's tests) |
+| D11, D40, D45 | The writes' refusal order (gone, changed, invalid) holds with D05-3's check. The view check covers every view but "It's back" |
+| D10, layers | `feature_details.dart` and `photo_location.dart` stay pure Dart in `core/domain/`; `photo_providers.dart` imports only `linkedFeatureHistory`. `layers_test.dart` passes |
+| S04-43, S05-18, S05-21, S05-23, format | The guard and scan, the late-answer scan, the refusal scan, the import scan and the format test pass in the shards. No surface is new |
+| O34 | New text and names are in American English, and the spelling tests pass |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | None found. `entryPhotoFeature` became generic, and both callers use it |
+| Obvious bugs | None found |
+| Skipped tests | The test host's 12 (`TZ=America/Chicago` and `SEED_MAP_BACKUP`), as in round 6 |
+
+### Sprint 5 (v0.5.0) status after round 7
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4). D05-2 against S05-13 is fixed
+  (round 7).
+- S05-9: **Done** (round 7). D05-3 is fixed.
+- S05-3: **Failed QA** (round 6), D05-4 (its fix is in progress).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-7: **Done** (round 7).
+- S05-21: **Ready for QA** in the sprint file, and not yet verified
+  in any QA round (for the main session).
+- S05-17: **Todo**, moved to the next release with L3.
+
+**Open defects:** D05-4 (S05-3, minor).
