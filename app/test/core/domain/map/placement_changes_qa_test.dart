@@ -10,12 +10,17 @@
 // shape this version can read (AC2), over generated histories, and the
 // design table's reading above follows it; `offerYearAdd` checked against
 // its own code from before S05-25, and `yearAddOn` on past years (AC4).
+//
+// QA round 11 (2026-12-06, S05-10 AC12): when the three answers give the
+// line "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here.",
+// over generated histories, and the cases next to it.
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_validation.dart'
     show futureDateMessage;
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_checks.dart';
@@ -684,6 +689,174 @@ void main() {
         }
       }
       expect(offered, greaterThan(300));
+    });
+  });
+
+  group('QA S05-10 (round 11): AC12\'s line', () {
+    test('QA S05-10 AC12 (round 11): over 400 seeded histories with many '
+        'Jan 1 dates, on every past year, today\'s map, the current year and '
+        'dates: "It moved later", "No longer there" and "It wasn\'t there '
+        'yet" (when the place is the first) give AC12\'s reason exactly when '
+        'the place shown is followed by a place (not "not there") from Jan 1 '
+        'after the year shown; the lines then hold it once, before the '
+        'closing line; no other view or case gives it', () {
+      final random = Random(11122026);
+      var withLine = 0;
+      var without = 0;
+      var shape = 0;
+      for (var n = 0; n < 400; n++) {
+        final today = [_today, day(2026), day(2026, 1, 1)][random.nextInt(3)];
+        DateTime randomDay() {
+          final year = 2015 + random.nextInt(today.year - 2015 + 1);
+          final date = switch (random.nextInt(6)) {
+            0 || 1 || 2 => DateTime.utc(year),
+            3 => DateTime.utc(year, 12, 31),
+            4 => DateTime.utc(year, 1, 2),
+            _ => DateTime.utc(year, 1, 1 + random.nextInt(365)),
+          };
+          return date.isAfter(today) ? today : date;
+        }
+
+        final dates = <DateTime>{};
+        final count = 1 + random.nextInt(4);
+        while (dates.length < count) {
+          dates.add(randomDay());
+        }
+        final sorted = dates.toList()..sort();
+        final h = PlaceHistory([
+          for (var i = 0; i < sorted.length; i++)
+            place(
+              'r$i',
+              i == 0 && random.nextBool() ? null : sorted[i],
+              i > 0 && random.nextInt(10) < 3 ? null : spot(++shape),
+              order: i,
+            ),
+        ]);
+        final views = <MapShown>[
+          for (var year = 2014; year <= today.year; year++) MapShown.year(year),
+          MapShown.today,
+          MapShown.on(randomDay()),
+        ];
+        for (final view in views) {
+          final shown = h.shownIn(view);
+          if (shown == null) continue;
+          final q = PlaceQuestion(shown: shown, view: view, today: today);
+          final year = q.pastYear;
+          final next = shown.next;
+          final hasLine =
+              year != null &&
+              next != null &&
+              !next.isNotThere &&
+              shown.nextDay == DateTime.utc(year + 1);
+          final offers = {
+            for (final answer in PlaceAnswer.values)
+              answer: offerFor(answer, q),
+          };
+          final reasons = [
+            for (final offer in offers.values)
+              if (offer case NotOffered(:final why?)) why,
+          ];
+          final ac12 = reasons.where(
+            (why) => why.kind == WhyNotOfferedKind.lastYearBeforeMove,
+          );
+          final lines = whyNotOfferedLines(
+            offers.values,
+            name: 'Feeder 4',
+            kind: GeometryKind.point,
+          );
+          if (!hasLine) {
+            expect(ac12, isEmpty, reason: '$view $h');
+            without++;
+            continue;
+          }
+          withLine++;
+          final why = WhyNotOffered(
+            WhyNotOfferedKind.lastYearBeforeMove,
+            DateTime.utc(year + 1),
+            year: year,
+          );
+          expect(offers[PlaceAnswer.movedLater], NotOffered(why));
+          expect(offers[PlaceAnswer.noLongerThere], NotOffered(why));
+          expect(
+            offers[PlaceAnswer.notThereYet],
+            shown.isFirst
+                ? NotOffered(why)
+                : isA<NotOffered>().having(
+                    (o) => o.why?.kind,
+                    'why',
+                    WhyNotOfferedKind.somewhereElseBefore,
+                  ),
+            reason: '$view $h',
+          );
+          final line =
+              'Feeder 4 moved on ${_format(DateTime.utc(year + 1))}, so '
+              '$year was its last year here.';
+          expect(lines.where((l) => l == line), hasLength(1));
+          expect(lines.last, useWhereItsBeenLine);
+          expect(lines.indexOf(line), lessThan(lines.length - 1));
+        }
+      }
+      expect(withLine, greaterThan(50));
+      expect(without, greaterThan(1000));
+    });
+
+    test('QA S05-10 AC12 (round 11): a feeder removed on Jan 1, 2024 keeps '
+        'the removal\'s lines on the 2023 map, not AC12\'s; one that moved on '
+        'Jan 2, 2024 or on Jan 1, 2025 is offered "It moved later" with no '
+        'line', () {
+      PlaceQuestion on2023(List<Placement> rows) {
+        final h = PlaceHistory(rows);
+        return PlaceQuestion(
+          shown: h.inYear(2023)!,
+          view: const MapShown.year(2023),
+          today: _today,
+        );
+      }
+
+      final removed = on2023([place('a', null, spot(1)), gone('b', day(2024))]);
+      expect(
+        offerMovedLater(removed),
+        NotOffered(
+          WhyNotOffered(WhyNotOfferedKind.removedSoDidNotMoveAfter, day(2024)),
+        ),
+      );
+      expect(
+        whyNotOfferedLines(
+          [for (final a in PlaceAnswer.values) offerFor(a, removed)],
+          name: 'Feeder 4',
+          kind: GeometryKind.point,
+        ),
+        [
+          "Feeder 4 was removed on Jan 1, 2024, so it didn't move after that.",
+          'Feeder 4 was removed on Jan 1, 2024, so it was put in before that.',
+          'Feeder 4 is already marked removed from Jan 1, 2024.',
+          useWhereItsBeenLine,
+        ],
+      );
+      for (final moved in [day(2024, 1, 2), day(2025)]) {
+        final q = on2023([
+          place('a', null, spot(1)),
+          place('b', moved, spot(2)),
+        ]);
+        expect(
+          offerMovedLater(q),
+          isA<Offered>().having(
+            (o) => o.limits?.last,
+            'last',
+            addDays(moved, -1),
+          ),
+          reason: '$moved',
+        );
+        expect(
+          [for (final a in PlaceAnswer.values) offerFor(a, q)].any(
+            (o) =>
+                o is NotOffered &&
+                o.why?.kind == WhyNotOfferedKind.lastYearBeforeMove,
+          ),
+          isFalse,
+          reason: '$moved',
+        );
+      }
     });
   });
 }

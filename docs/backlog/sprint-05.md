@@ -4657,7 +4657,7 @@ so that it stays on earlier years' maps with its entries and photos.
 
 ### S05-20 Map tools and a change of property
 
-Status: Failed QA (QA Sprint 5 round 9; D05-5 major, D05-6 minor)
+Status: Done (QA Sprint 5 round 11; D05-5 and D05-6 fixed)
 Traces: MAP-3, USR-2, D25, D31, D43 (proposed, Q213, Q214), S04-5 AC3, S04-33 AC4, S05-4 AC7; review R3, section 6
 
 What ends unsaved work asks first, at the place that ends it (D43).
@@ -4962,9 +4962,25 @@ AC10 pass. AC3 and AC4 fail.
   and "Cancel", Back and a tap outside still put the point back. Probe:
   the drag reset on null again, the first fails.
 
+**QA (round 11, 2026-12-06, on `2956973`): Done.** D05-5 and D05-6 are
+fixed (`docs/qa/sprint-05-report.md`, "Round 11: S05-10 and the S05-20
+retest"). AC3 and AC4 now pass, and the other eight still do.
+
+- **D05-5.** QA's two round 9 tests, now in
+  `property_switcher_sheet_test.dart` on their own fixture (T2), fail on
+  `de432e1` with go_router's "popped the last page" assertion and pass
+  on `2956973`. QA added two: a reminder for a third property sharing the
+  question ("Discard": no page popped, the reminder's property current),
+  and "Keep editing" alone still closing the sheet once.
+- **D05-6.** "Move Feeder 4 here?" and the past year's box keep the drag
+  when a same-property reminder closes them, and put the point back for
+  "Cancel", Back and a tap outside. The "(as built, D05-6)" test is gone,
+  and its two replacements pass.
+- Other pops after a wait, outside the Map tab, are observation 54.
+
 ### S05-10 Fixing a past year's map: "Move" and "Edit shape"
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 11; AC11 is a phone check for the release)
 Traces: MAP-3, MAP-15 and MAP-17 (proposed, Q205), NFR-5, D35, D40 (proposed; AC10 waits for it, Q204), O50, Q201; design 5.1 (P3), 6.1 ("On a past year's map", "On a date", "What the map shows afterward"), 6.10, 6.11; H8
 
 As a landowner whose feeder stood by the creek in 2023 and is by the barn
@@ -5234,6 +5250,32 @@ stays pure.
     among them (the late-answer scan, the refusal scan, the import scan,
     S04-43's guard with the four new rows, the format test). Logs:
     `dev-s05-10-shard{1,2,3}.log` in the session's scratchpad.
+
+**QA (round 11, 2026-12-06, on `2956973`): Done.** Every `[unit]` and
+`[widget]` criterion passes (`docs/qa/sprint-05-report.md`, "Round 11:
+S05-10 and the S05-20 retest"); AC11 is a phone check for the release,
+with the developer's steps.
+
+- **Checked:** "Move" and "Edit shape" are on on a past year and a date;
+  "Delete" and "Add" stay off. The box's order: "It moved later", then
+  "Fix position", then the lines that say why. Its dates and maps are
+  `changedDates`' and `MapYears`' for the place the view shows, kept
+  from before the box opens (D40). The writes go through
+  `places.movedLater(…, view:)` or `places.fix`, and a refusal keeps the
+  drag. The token is checked after each wait. `_savingMove` and
+  `_savingShape` cover the writes. AC12's line shows only for a move on
+  Jan 1 after the year. "Show today" and the visit card ask first. The
+  four guard rows and the changed tests (each with its dated note) are
+  sound. The developer's readings 1 to 8 are agreed.
+- **QA's tests (10):** `map_fixes_test.dart`'s `group('QA S05-10 (round
+  11)')` (8: the past year's boxes closed by "Cancel", Back, a tap
+  outside and a reminder; the 2024 and 2021 maps' boxes and "It moved
+  later" from Jan 1, 2025; "Change date" on the place's last day; the
+  visit card during a "Move"; the box at 2.0x text on a 360 x 640 dp
+  phone) and `placement_changes_qa_test.dart`'s `group('QA S05-10 (round
+  11): AC12's line')` (2, over 400 generated histories).
+- No defect. Observation 53 (design 6.11's "not offered" table) is for
+  the architect.
 
 ### S05-11 A past year's map: "Add"
 

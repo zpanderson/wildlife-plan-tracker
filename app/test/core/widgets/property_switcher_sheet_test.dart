@@ -148,4 +148,50 @@ void main() {
       expect(appBarText('Creek Place'), findsOneWidget);
     });
   });
+
+  group('QA S05-20 (round 11): the D05-5 retest', () {
+    testWidgets('QA S05-20 AC3 (round 11, D05-5): the picker chooses Creek '
+        'Place and a reminder for a third property shares the question; '
+        '"Discard": no page is popped, the reminder\'s property is current '
+        'and Home shows it with its tabs', (tester) async {
+      final r = await _Ranch.make();
+      final mesa = await r.map.app.addProperty('Mesa Tract');
+      await r.openDrawing(tester);
+      await _chooseOnHome(tester, 'Creek Place');
+      expect(toolDiscardDialog, findsOneWidget);
+      r.tapReminder(mesa.id);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget, reason: 'shared');
+      await answerToolQuestion(tester, discard: true);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(locationOf(tester), startsWith(AppRoutes.home));
+      // The reminder was tapped last, and its route replaces the stack
+      // (D31): its property is the one shown.
+      expect(await r.current(), mesa.id);
+      expect(appBarText('Mesa Tract'), findsOneWidget);
+      await openMapTab(tester);
+      expect(_drawingBar, findsNothing);
+    });
+
+    testWidgets('QA S05-20 AC2 (round 11, D05-5): "Keep editing" on the '
+        'picker\'s question alone still closes the sheet once, and Home '
+        'Ranch stays current with the drawing', (tester) async {
+      final r = await _Ranch.make();
+      await r.openDrawing(tester);
+      await _chooseOnHome(tester, 'Creek Place');
+      expect(toolDiscardDialog, findsOneWidget);
+      await answerToolQuestion(tester, discard: false);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(await r.current(), r.home.id);
+      expect(appBarText('Home Ranch'), findsOneWidget);
+      await openMapTab(tester);
+      expect(_drawingBar, findsOneWidget);
+    });
+  });
 }
