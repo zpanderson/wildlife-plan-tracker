@@ -116,6 +116,24 @@ String mapsThatChangeLine(MapYears maps) {
       : 'Maps that change: $first to $last$today';
 }
 
+/// The second line under "No longer there" on a past year (S05-14 AC8),
+/// and under the boundary's "No boundary from" there (S05-8 AC5; QA
+/// observation 29), from the years [maps] whose maps the change alters
+/// (`changedDates` for `PlaceAnswer.noLongerThere`): "It comes off the 2023
+/// map and every later one, today's included. Earlier maps keep it.",
+/// naming the first of them, which is the year after the date's when the
+/// date is after Jan 1 (that year's map keeps it, marked "Removed"); and
+/// when no year's map changes (a date after Jan 1 of this year), "It comes
+/// off today's map. Earlier maps keep it."
+String noLongerThereSecondLine(MapYears maps) {
+  final first = maps.first;
+  if (!maps.hasYears || first == null) {
+    return "It comes off today's map. Earlier maps keep it.";
+  }
+  return "It comes off the $first map and every later one, today's "
+      'included. Earlier maps keep it.';
+}
+
 /// The one line that says why an answer isn't offered (S05-13 AC3, and
 /// S05-10 AC12's "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year
 /// here."), for the feature [name] of [kind]; for a line or an area

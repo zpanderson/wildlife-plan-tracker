@@ -22,6 +22,8 @@ import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
+import '../../support/boundary_box_helpers.dart'
+    show removeFromEveryYear, tapBox;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import 'add_point_test.dart' show addFab, choose, typeField;
@@ -237,8 +239,10 @@ void main() {
         final map = await refusingHilltop(tester);
         await openBoundary(tester, map);
         await tapSheet(tester, BoundaryTexts.delete);
-        await tester.tap(dialogButton(BoundaryTexts.deleteConfirm));
-        await tester.pumpAndSettle();
+        // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+        // asks "No boundary from" or "Remove it from every year"; the old
+        // "Delete" is "Remove it from every year", which removes every row.
+        await tapBox(tester, removeFromEveryYear);
 
         expect(find.byType(BoundarySheet), findsOneWidget);
         expectOverSheet(

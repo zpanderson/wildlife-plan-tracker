@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 
 GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 
@@ -167,6 +170,113 @@ void main() {
       expect(
         loggedSiteLine(LoggedSiteStatus.unreadableBoundary),
         loggedNotRecordedLine,
+      );
+    });
+  });
+
+  group('S05-8 AC3: "Logged on site" uses the boundary on the entry\'s '
+      'start date', () {
+    // The ranch had both tracts until it sold the east one on Jun 1, 2025.
+    final rows = [
+      Placement(
+        id: 'b-both',
+        shapeText: toGeoJson(twoParts),
+        geometry: twoParts,
+        createdAt: DateTime.utc(2020),
+      ),
+      Placement(
+        id: 'b-sold',
+        effectiveFrom: DateTime.utc(2025, 6, 1),
+        shapeText: toGeoJson(rectangle),
+        geometry: rectangle,
+        createdAt: DateTime.utc(2025, 6, 1),
+      ),
+    ];
+    // Logged in the east tract, accurate to 8 m.
+    final east = p(30.005, -97.975);
+
+    LoggedSiteStatus status(DateTime? date) {
+      final boundary = loggedSiteBoundary(
+        propertyId: 'ranch',
+        today: BoundaryReading.readable(rectangle),
+        rows: rows,
+        date: date,
+      );
+      return loggedSiteStatus(
+        east,
+        8,
+        boundary.area,
+        boundaryUnreadable: boundary.isUnreadable,
+      );
+    }
+
+    test('S05-8 AC3: an entry logged in the pasture before it was sold is '
+        'still on site; one logged there after the sale is outside', () {
+      expect(status(DateTime.utc(2024, 3, 14)), LoggedSiteStatus.onSite);
+      expect(status(DateTime.utc(2025, 5, 31)), LoggedSiteStatus.onSite);
+      expect(status(DateTime.utc(2025, 6, 1)), LoggedSiteStatus.outside);
+      expect(status(DateTime.utc(2026, 3, 14)), LoggedSiteStatus.outside);
+    });
+
+    test("S05-8 AC3: with no date, today's boundary; with no rows, the "
+        'stored boundary from the beginning; before any boundary, none', () {
+      expect(status(null), LoggedSiteStatus.outside);
+      expect(
+        loggedSiteBoundary(
+          propertyId: 'ranch',
+          today: BoundaryReading.readable(twoParts),
+          rows: const [],
+          date: DateTime.utc(2019),
+        ).area,
+        twoParts,
+      );
+      final later = [
+        Placement(
+          id: 'b-later',
+          effectiveFrom: DateTime.utc(2025),
+          shapeText: toGeoJson(rectangle),
+          geometry: rectangle,
+          createdAt: DateTime.utc(2025),
+        ),
+      ];
+      final before = loggedSiteBoundary(
+        propertyId: 'ranch',
+        today: BoundaryReading.readable(rectangle),
+        rows: later,
+        date: DateTime.utc(2024, 7, 1),
+      );
+      expect(before.area, isNull);
+      expect(before.isUnreadable, isFalse);
+      expect(
+        loggedSiteStatus(p(30.005, -97.995), 8, before.area),
+        LoggedSiteStatus.noBoundary,
+      );
+    });
+
+    test('S05-8 AC3: a boundary this version can\'t read on that date gives '
+        'no status, as today\'s does (S04-29 AC2)', () {
+      final unreadable = [
+        const Placement(
+          id: 'b-circle',
+          shapeText: '{"type":"Circle"}',
+          unreadableReason: 'A Circle',
+        ),
+      ];
+      final boundary = loggedSiteBoundary(
+        propertyId: 'ranch',
+        today: const BoundaryReading.unreadable('A Circle'),
+        rows: unreadable,
+        date: DateTime.utc(2024),
+      );
+      expect(boundary.isUnreadable, isTrue);
+      expect(
+        loggedSiteStatus(
+          east,
+          8,
+          boundary.area,
+          boundaryUnreadable: boundary.isUnreadable,
+        ),
+        LoggedSiteStatus.unreadableBoundary,
       );
     });
   });

@@ -9,8 +9,10 @@ import '../../domain/map/geometry.dart';
 import '../../domain/map/inner_point.dart';
 import '../../domain/map/placement.dart';
 import '../../domain/map/placement_changes.dart';
+import '../../domain/map/placements.dart' show workDateText;
 import '../../domain/month_day.dart';
 import '../../domain/number_input.dart';
+import '../../domain/plan_rules.dart' show dateOnly;
 import '../../domain/property_details_input.dart';
 import '../../domain/property_input.dart';
 import '../../domain/report_requirement.dart';
@@ -492,8 +494,11 @@ class PropertyRepository extends StampedRepository {
   /// property's latest live boundary row, which is stamped and keeps the
   /// earlier outline in `changes` (M10). With no live row, the first row
   /// ([firstBoundaryId]) takes it: written, or restored when it was
-  /// deleted, so no second row is made. `properties.boundary` follows
-  /// ([deriveBoundary]). Writing the same boundary again changes nothing.
+  /// deleted, so no second row is made. When the latest live row is "no
+  /// boundary from" a day before today (S05-8's "No boundary from"), the
+  /// outline is a new row from today instead; one dated today takes the
+  /// outline. `properties.boundary` follows ([deriveBoundary]). Writing the
+  /// same boundary again changes nothing.
   ///
   /// Throws an [ArgumentError] when the area has more points than the
   /// limit ([areaPointCountProblem], S04-28 AC1) or a part fails S03-6 AC4
@@ -507,7 +512,25 @@ class PropertyRepository extends StampedRepository {
     return db.transaction(() async {
       await _requireProperty(propertyId);
       final latest = (await _liveBoundaryRows(propertyId)).lastOrNull;
-      if (latest != null) {
+      final today = workDateText(this.today());
+      if (latest != null &&
+          latest.boundary == null &&
+          latest.effectiveFrom != today) {
+        // "No boundary from" an earlier day (S05-8 AC2): the outline drawn
+        // on today's map holds from today, and the days since keep no
+        // boundary, as the user said. Never written into that row, which
+        // would date it from that earlier day (D40).
+        await writer.insert(
+          db.propertyBoundaries,
+          PropertyBoundariesCompanion(
+            id: Value(newId()),
+            propertyId: Value(propertyId),
+            effectiveFrom: Value(today),
+            boundary: Value(text),
+          ),
+          s,
+        );
+      } else if (latest != null) {
         await writer.update(
           db.propertyBoundaries,
           latest.id,
@@ -604,11 +627,72 @@ class PropertyRepository extends StampedRepository {
     });
   }
 
+  /// The day property [propertyId]'s boundary was added (S05-8 AC9; D11,
+  /// O49's plain case): the local calendar date (D2) of its first row's
+  /// `created_at`, the row with [firstBoundaryId], deleted or not (the day
+  /// the boundary was first drawn; on a property upgraded from v0.4.0, the
+  /// day the property was added, S05-1 AC2). A property with no such row
+  /// (a boundary written before its rows, or rows only another client
+  /// wrote: observations 15 and 35, the sync design pass's) reads as the
+  /// upgrade would have written that row, from the property's own
+  /// `created_at`. Null when there is no such property (or it is deleted).
+  ///
+  /// The one function the boundary's writes ([BoundaryPlaceWrites.parent])
+  /// and the Map tab's Save read it from, so the screen never asks what
+  /// the write refuses.
+  Future<DateTime?> boundaryAddedOn(String propertyId) async {
+    final property = await getById(propertyId);
+    if (property == null) return null;
+    final first =
+        await (db.select(db.propertyBoundaries)
+              ..where((b) => b.id.equals(firstBoundaryId(propertyId))))
+            .getSingleOrNull();
+    return dateOnly((first?.createdAt ?? property.createdAt).toLocal());
+  }
+
+  /// Makes property [propertyId]'s stored outline [text] its first row
+  /// ([firstBoundaryId]), from the beginning: inserted, or restored when it
+  /// was deleted. For a boundary written before its rows, so a change asked
+  /// about the place the map reads it as (`defaultBoundaryPlacement`) has
+  /// a row to change, as a feature's default placement does (S05-8).
+  Future<void> _holdStoredBoundary(
+    String propertyId,
+    String text,
+    Stamp s,
+  ) async {
+    final id = firstBoundaryId(propertyId);
+    final first = await (db.select(
+      db.propertyBoundaries,
+    )..where((b) => b.id.equals(id))).getSingleOrNull();
+    if (first == null) {
+      await writer.insert(
+        db.propertyBoundaries,
+        PropertyBoundariesCompanion(
+          id: Value(id),
+          propertyId: Value(propertyId),
+          boundary: Value(text),
+        ),
+        s,
+      );
+      return;
+    }
+    await writer.update(
+      db.propertyBoundaries,
+      id,
+      PropertyBoundariesCompanion(
+        effectiveFrom: const Value(null),
+        boundary: Value(text),
+        deletedAt: const Value(null),
+      ),
+      s,
+    );
+  }
+
   /// The changes to a property's boundary rows (S05-9): the same writes
   /// as a feature's places ([PlaceWrites]), each taking the property's id,
   /// and the boundary's "Add to the 2023 map?"
   /// ([BoundaryPlaceWrites.addToYear]).
-  late final BoundaryPlaceWrites boundaryPlaces = BoundaryPlaceWrites._(this);
+  late final BoundaryPlaceWrites boundaryPlaces = BoundaryPlaceWrites(this);
 
   /// Works out `properties.boundary` for property [propertyId] (S05-1 AC4;
   /// D7, D36): the outline of its latest live boundary row, null included,
@@ -819,20 +903,39 @@ class PropertyRepository extends StampedRepository {
 }
 
 /// [PlaceWrites] on `property_boundaries` (S05-9; design 6.5): every
-/// outline is an area, and the boundary has no day it was added (the plain
-/// case is the screen's, S05-8).
-final class BoundaryPlaceWrites extends PlaceWrites {
-  BoundaryPlaceWrites._(this.properties) : super(properties);
+/// outline is an area. The boundary's added date is the day it was first
+/// drawn ([PropertyRepository.boundaryAddedOn]), so its writes keep the
+/// plain case as a feature's do (S05-8 AC9, D11): "The property changed"
+/// on that day, or on the day the outline shown began, is refused as
+/// invalid, and a fix is written.
+class BoundaryPlaceWrites extends PlaceWrites {
+  BoundaryPlaceWrites(this.properties) : super(properties);
 
   final PropertyRepository properties;
 
   AppDatabase get _db => properties.db;
 
   @override
-  Future<PlaceParent?> parent(String parentId) async =>
-      await properties.getById(parentId) == null
-      ? null
-      : const PlaceParent(kind: GeometryKind.area);
+  Future<PlaceParent?> parent(String parentId) async {
+    final addedOn = await properties.boundaryAddedOn(parentId);
+    return addedOn == null
+        ? null
+        : PlaceParent(kind: GeometryKind.area, addedOn: addedOn);
+  }
+
+  /// A property with a stored boundary and no live row reads as one row
+  /// from the beginning holding it (`defaultBoundaryPlacement`). Asked
+  /// about that place, the row is made first, so the change has a row to
+  /// change, as a feature's default placement is (S05-8).
+  @override
+  Future<void> beforeChange(String parentId, ShownDates shown, Stamp s) async {
+    if (shown.id != firstBoundaryId(parentId)) return;
+    if ((await liveRows(parentId)).isNotEmpty) return;
+    final stored = (await properties.getById(parentId))?.boundary;
+    if (stored != null) {
+      await properties._holdStoredBoundary(parentId, stored, s);
+    }
+  }
 
   @override
   Future<List<Placement>> liveRows(String parentId) =>

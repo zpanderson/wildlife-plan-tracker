@@ -44,6 +44,8 @@ import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
+import '../../support/boundary_box_helpers.dart'
+    show removeFromEveryYear, tapBox;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
@@ -272,8 +274,10 @@ void main() {
         ]);
         await openBoundary(tester, map);
         await tapSheet(tester, BoundaryTexts.delete);
-        await tester.tap(dialogButton(BoundaryTexts.deleteConfirm));
-        await tester.pumpAndSettle();
+        // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+        // asks "No boundary from" or "Remove it from every year"; the old
+        // "Delete" is "Remove it from every year", which removes every row.
+        await tapBox(tester, removeFromEveryYear);
 
         expect(tester.takeException(), isNull);
         expect(find.byType(BoundarySheet), findsOneWidget);

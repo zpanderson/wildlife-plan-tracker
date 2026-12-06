@@ -578,18 +578,45 @@ void main() {
       },
     );
 
+    // Changed on 2026-12-06 by S05-8: "No boundary from" (AC2) makes a
+    // dated "no boundary" row from the screen, and an outline drawn on
+    // today's map after it holds from today (D40: the days since keep no
+    // boundary, as the user said). Before, setBoundary wrote the outline
+    // into that row, dating it from Jun 1, 2025. A row dated today still
+    // takes the outline (below).
     test('QA S05-1 AC9: with a dated "no boundary" row as the latest, '
-        'setBoundary writes the outline to that row (it keeps its date) '
-        'and leaves the earlier row as it was', () async {
+        'setBoundary writes the outline as a new row from today (S05-8), '
+        'and leaves that row and the earlier one as they were', () async {
       await data.properties.setBoundary(propertyId, first);
       await rawBorder('b-none', from: '2025-06-01');
       await data.properties.deriveBoundary(propertyId);
       expect(await stored(), isNull);
       await data.properties.setBoundary(propertyId, second);
       final kept = {for (final r in await rows()) r.id: r};
-      expect(kept['b-none']!.boundary, toGeoJson(second));
+      expect(kept, hasLength(3));
+      expect(kept['b-none']!.boundary, isNull);
       expect(kept['b-none']!.effectiveFrom, '2025-06-01');
       expect(kept[firstBoundaryId(propertyId)]!.boundary, toGeoJson(first));
+      final added = kept.values.singleWhere(
+        (r) => r.id != 'b-none' && r.id != firstBoundaryId(propertyId),
+      );
+      expect(added.id, isUuidV4);
+      expect(added.effectiveFrom, '2026-03-14', reason: "the clock's today");
+      expect(added.boundary, toGeoJson(second));
+      expect(await stored(), toGeoJson(second));
+    });
+
+    test('S05-8: with a "no boundary" row dated today as the latest, '
+        'setBoundary writes the outline to that row, so no second row of '
+        'that date is made', () async {
+      await data.properties.setBoundary(propertyId, first);
+      await rawBorder('b-none', from: '2026-03-14');
+      await data.properties.deriveBoundary(propertyId);
+      await data.properties.setBoundary(propertyId, second);
+      final kept = {for (final r in await rows()) r.id: r};
+      expect(kept, hasLength(2));
+      expect(kept['b-none']!.boundary, toGeoJson(second));
+      expect(kept['b-none']!.effectiveFrom, '2026-03-14');
       expect(await stored(), toGeoJson(second));
     });
 

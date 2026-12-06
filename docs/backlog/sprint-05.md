@@ -5433,7 +5433,7 @@ it wasn't there yet, so that it comes off 2023 and stays on today's map.
 
 ### S05-8 The boundary by date
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-6, MAP-18 (proposed, Q205), LOG-14 (changed wording proposed), D36, D37, D40 (proposed; the dates shown), O49 (question 7), O50; design 6.5, 6.10, 6.11; H3
 
 It can slip one release with no schema change (design 11): S05-3 AC7 then
@@ -5523,7 +5523,204 @@ sale to keep "Logged on site", so that the evidence stays true.
   Earlier maps keep it."). Whichever of S05-8 and S05-14 is built first
   adds it to `placement_texts.dart`.
 
-### S05-27 What a Map link opens: with no date, and while a tool runs
+**Handoff (developer, 2026-12-06)**
+
+Built on `77f577b`. Every criterion is `[unit]` or `[widget]` and has a
+test; none is `[manual]`. No package, schema, stored name or stored format
+change; `core/domain/` stays pure (D2: the added date's local conversion
+is in the repository). S05-18 is built, so AC7 is its token (`ask()`,
+`asked.still`), whose view is the year or date shown.
+
+- **What changed (`app/lib/`):**
+  - `core/domain/map/boundary_changes.dart` (new): `BoundaryBoxTexts` (the
+    boundary rows of "Texts and labels"), `boundaryYearAddLine` ("Add to
+    the 2023 map?"'s line from `yearAddDates`), `changesTodaysBoundary`
+    (AC4: whether an answer changes today's boundary).
+  - `core/domain/map/placement_texts.dart`: `noLongerThereSecondLine`, S05-14
+    AC8's function (observation 29), used here by "No boundary from" on a
+    past year. S05-14 uses it for "No longer there".
+  - `core/domain/map/logged_site.dart` (AC3, D37): `loggedSiteBoundary`, the
+    boundary on the entry's start date, read as the map on that date reads
+    it (`boundaryIn`); its docs no longer say "today's boundary".
+    `core/domain/map/map_views.dart`: `boundaryHistory` (the rows, or the
+    stored boundary as one row from the beginning), which `boundaryIn` now
+    calls. `core/domain/photos/photo_location.dart`: docs only (its
+    `boundary` is the one on the entry's date).
+  - `core/data/repositories/property_repository.dart`:
+    `boundaryAddedOn` (AC9), the one function the write and the screen read
+    the added date from: the local date of the first row's `created_at`
+    (`firstBoundaryId`, deleted or not); with no such row, the property's
+    `created_at` (as S05-1 AC2's upgrade would date that row; see reading
+    2). `BoundaryPlaceWrites` is now `class` with a public constructor (so
+    tests can hold its writes); its `parent` carries `addedOn`, so `moved`
+    on the plain day is refused as `invalid` (AC9); `beforeChange` makes a
+    stored boundary with no row its first row before a change (as a
+    feature's default placement, reading 3). `setBoundary`: when the latest
+    live row is "no boundary" from a day before today, the outline drawn is
+    a new row from today (reading 1).
+  - `core/data/photo_providers.dart`: `propertyBoundaryRowsProvider` and
+    `loggedSiteBoundaryProvider` (property and date; an error is an error,
+    which the callers read as no boundary, as before). The Entry screen
+    (`features/log/logged_site_line.dart`), the entry form's photo
+    fallback (`features/log/entry_form_screen.dart`, the form's start date)
+    and `entryPhotoPlaceProvider` read it.
+  - `features/map/boundary_change_box.dart` (new): `BoundarySaveDialog`
+    ("Save the new property boundary?" / "Change the 2023 map?"),
+    `BoundaryDeleteDialog` ("Delete the property boundary?" / "Change the
+    2023 map?"), `BoundaryYearAddDialog` ("Add to the 2023 map?", "Cancel",
+    "Add"), and `BoundaryDeleteAnswer`. What each offers, its dates and
+    limits are S05-13's functions, asked of the boundary's rows; each dated
+    answer has "Change date" (`pickChangeDate`, its own token). Buttons are
+    at least 48 dp.
+  - `features/map/boundary_sheet.dart`: "Delete boundary" asks the box
+    about the outline the view shows, taken as the box opens (D40), and
+    writes `notThereFrom`, `setDate` (with the view) or `clearBoundary`;
+    every failure is "The boundary couldn't be deleted." `changeable` is
+    false on a date only; "Use as total acres" needs the outline shown to
+    be today's (AC4). The sheet closes when the view draws no outline (the
+    old "today's stored boundary is null" test closed a past year's sheet
+    whose outline today hasn't). `confirmDeleteBoundary` is gone;
+    `BoundaryTexts.deleteConfirm` is gone, `deleteTitle` and
+    `deleteMessage` point at the new texts.
+  - `features/map/map_data.dart`: `BoundaryInView` and
+    `mapBoundaryInViewProvider` (the rows and the outline the view shows,
+    the question, `showsTodays`); `MapView.boundaryChangeable` (not on a
+    date).
+  - `features/map/map_screen.dart`, **the boundary's paths only** (for the
+    merge with S05-5): `_toolsOff`'s doc and the new `_boundaryToolsOff`
+    and `_boundaryInView`; `_saveBoundary` (a past year's "Add to the 2023
+    map?" before `addToYear`; the acreage offered only when today's map
+    gets the outline); `_openBoundary` (`changeable: !_boundaryToolsOff`;
+    "Edit shape" starts from the outline the view draws, with no read and
+    so no wait); `_saveEdit` (the boundary goes to the new
+    `_saveBoundaryEdit` and returns; the feature path lost its
+    `id == boundaryId` branches only); `_saveBoundaryEdit` and
+    `_writeBoundary` (new, after `_saveEdit`); `_openAddSheet`'s
+    `hasBoundary` (the view's boundary, so on a past year with none
+    "Property boundary" draws once S05-11 turns "Add" on); in
+    `_MapBody`'s empty card, `onDrawBoundary` uses
+    `view.boundaryChangeable`. Imports: `boundary_changes.dart`,
+    `boundary_change_box.dart`.
+- **How to verify:** `flutter analyze` (no issues); the full suite as the
+  committed shards (`dart run tool/test_shards.dart --shard k --of 3
+  --run`): see the counts below. On a phone: draw a boundary, and the next
+  day "Edit shape", Save: the box asks; "Delete boundary": "No boundary
+  from" or "Remove it from every year". With 2023 chosen in "Filters":
+  "Edit shape" asks "Change the 2023 map?" with "It changed later".
+- **Tests** (T1, T2; names start with the story and criterion):
+  - `test/features/map/boundary_change_box_test.dart` (new, 32): AC1 (the
+    box and its lines; "The property changed" from today and from a date
+    chosen; "Fix the outline"; "Cancel"; the plain case for a boundary
+    drawn today, drawn on the map today, and an outline that began today;
+    a refused write), AC2 (the box, its order and lines; each answer
+    written; "Change date"; "Cancel"; refusals over the sheet), AC4 (the
+    acreage in view on a past year and today; the offer after "It changed
+    later", "The property changed" and a past year's fix), AC5 (both
+    boxes' answers, lines and maps; "It changed later", "No boundary
+    from" on Jun 2, "No boundary yet" written; "Add to the 2023 map?" from
+    the empty card, and its "Cancel"), AC7 (another property under the
+    Save box, the delete box on today's map and a past year, and "Add to
+    the 2023 map?"), AC8 (every box's buttons at least 48 dp).
+  - `test/core/domain/map/boundary_changes_test.dart` (new, 12): the texts,
+    "Add to the 2023 map?"'s four forms, `changesTodaysBoundary`, the plain
+    case (AC1, AC2, AC4, AC5, AC9).
+  - `test/core/data/place_writes_test.dart`: groups "S05-8 AC9" (5: the
+    plain day refused and fixed; the outline's own first day; the added
+    date's rules; `parent` and `boundaryAddedOn` agree; a stored boundary
+    with no row is fixed) and "S05-8 AC6" (1: `properties.boundary`, the
+    map point and `readBoundary` after each answer).
+  - `test/core/domain/map/logged_site_test.dart` (3) and
+    `test/features/log/logged_position_test.dart` (3): AC3 in the rule,
+    the Entry screen, the entry viewer's fallback and the form's.
+  - `test/features/map/late_answer_scan_test.dart`: the new waits' checks
+    removed fail the scan (AC7).
+  - `test/support/boundary_box_helpers.dart` (new): the ranch, the box
+    finders, `GatedBoundaryPlaces` and `GatedBoundaryProperties`.
+  - `test/support/system_bar_surfaces.dart` (AC8): rows for
+    `_BoundarySheetState._delete`, `_PropertyMapState._saveBoundaryEdit`
+    and `_PropertyMapState._saveBoundary`; `confirmDeleteBoundary`'s row
+    is gone with it.
+- **Existing tests changed, each with a dated note:** the box's "Delete"
+  is "Remove it from every year" (`boundary_test.dart`,
+  `boundary_round12a_qa_test.dart`, `failed_writes_map_test.dart`,
+  `map_messages_test.dart`, `map_messages_round5_qa_test.dart`,
+  `s04_34_map_round25_qa_test.dart` (observation 98's test now expects
+  the box), `late_answers_qa_test.dart`); the boundary's shape Save holds
+  and refuses through `boundaryPlaces` (`late_answers_qa_test.dart`'s
+  `_HeldClear`, `shape_edit_round24_qa_test.dart`'s `GatedProperties`,
+  `tool_discard_test.dart`'s `_HeldBoundary`, `s04_34_map_round25_qa_test
+  .dart`'s `_HeldReads`); its refusal says "The boundary couldn't be
+  saved." (`late_answers_qa_test.dart`; it said "The shape couldn't be
+  saved."); `year_map_test.dart`'s S05-3 AC7 boundary test now expects
+  the tools on (S05-8); `s04_34_map_round25_qa_test.dart`'s D04-14 test
+  of "Edit shape" while the boundary is read (there is no read now);
+  `late_answer_scan_test.dart` and `late_answer_scan_qa_test.dart` (the
+  waits' new names and indexes); `property_boundary_test.dart`'s QA S05-1
+  AC9 test (reading 1); the two seeded boundary property tests in
+  `place_writes_test.dart` and `place_writes_qa_test.dart` add each
+  property on Jan 1, 2009, as their features are, so no seeded today is
+  its plain day.
+- **Probes** (each rule broken, a test failed, then restored):
+  `BoundaryPlaceWrites.parent` with no `addedOn` (2 AC9 tests); the Save
+  reading no added date (2 AC1/AC9 widget tests); `loggedSiteBoundary`
+  always today (5 AC3 tests); "Use as total acres" without `todays` (2
+  AC4 tests); the check after the delete box, Save's box and "Add to the
+  2023 map?" removed (4 AC7 tests); the acreage offer after any change (1
+  AC4 test).
+- **Readings, for QA and the analyst:**
+  1. **Drawing a boundary on today's map after "No boundary from".** S05-1
+     AC9's `setBoundary` wrote the outline into the latest row, so after
+     "No boundary from Jun 1, 2026" a boundary drawn today would have held
+     from Jun 1, changing days the user said had none (D40). It is now a
+     new row from today; a "no boundary" row dated today takes it.
+     QA's round 3 test pinned the old write and changes with a note.
+  2. **The added date with no first row.** AC9's notes leave a stored
+     boundary with no row to the sync design pass. It reads as the
+     upgrade would have written its row: the property's `created_at`. So
+     a raw or merged boundary on a property added today is the plain case
+     today, as before S05-8, and older ones ask.
+  3. **A stored boundary with no row can be changed.** The screen already
+     drew it as one row from the beginning (`defaultBoundaryPlacement`);
+     its writes now make that row first, as a feature's default placement
+     does (`beforeChange`). Without it, every change of such a boundary
+     was refused as `gone`. Many existing tests use one
+     (`setStoredBoundary`).
+  4. **The first row after "Remove it from every year".** Drawing again
+     restores the first row with its `created_at` (S05-1 AC7), so the
+     added date stays the day it was first drawn and an edit on the day
+     it is drawn again asks, unless the outline began that day. That is
+     AC9's "its first row's created_at"; noted as it may surprise.
+  5. **No line when a boundary answer isn't offered.** "Texts and labels"
+     gives the "why" lines for features only, so the boundary's boxes
+     leave an answer out with no line (for example "It changed later" for
+     an outline that ends on Dec 31, or "No boundary from" for an outline
+     followed by another). Texts for the analyst if wanted.
+  6. **No message after a boundary change.** "Messages after a change"
+     lists features only; the boundary says nothing after any answer, as
+     today's boundary edits did. "Fixed the property boundary from …" is
+     what `fixedMessage` would give, if the analyst wants it.
+  7. **"Total acres stays as it is."** shows under the delete box's
+     answers on a past year too (AC2 names today's): it is true there,
+     and "Remove it from every year" changes today's boundary from that
+     box as well.
+  8. **"No boundary yet"'s second line** names the last year whose map
+     changes, read from the dates (2023 for Jan 1, 2024 on the 2023 map,
+     as "Texts and labels" has it; 2024 for a later date), as
+     observation 29 did for "No longer there".
+  9. **The delete box's failures** all say "The boundary couldn't be
+     deleted.", "No boundary yet" included.
+  10. **Reaching "Draw boundary" on a past year** is by the empty card
+      today (a property with nothing in any year); the "Add" button's
+      "Property boundary" draws there once S05-11 turns "Add" on (its
+      `hasBoundary` now reads the view).
+  11. **No advice under the boundary's answers.** The entries a boundary
+      change moves in or out of "Logged on site" have no advice text;
+      none is shown.
+- **Test runs (T4):** `flutter analyze`: no issues. The committed shards
+  (`dart run tool/test_shards.dart --shard k --of 3 --run`), 1 and 2 side
+  by side, then 3: shard 1, 2,907 passed and 3 skipped (17.7 min); shard
+  2, 3,420 passed and 7 skipped (17.8 min); shard 3, 2,994 passed and 2
+  skipped (16.0 min). 9,321 passed, 12 skipped, none failed.
 
 Status: Todo
 Traces: MAP-5, MAP-17 (proposed, Q205), S03-10 AC9, S05-12 AC1 and AC2, S05-20 AC1 and AC9, D43, D44; design 6.1 ("What an entry's link opens"); QA observations 40 (round 6), 42 (round 7, with S05-11 AC10) and 47 (round 9)

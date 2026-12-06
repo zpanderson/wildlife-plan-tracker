@@ -1,12 +1,20 @@
-/// Whether an entry was logged on site (S03-6 AC15; LOG-14, Q75, O11).
+/// Whether an entry was logged on site (S03-6 AC15; LOG-14, Q75, O11),
+/// against the property boundary as it was on the entry's start date
+/// (S05-8 AC3; D37, which amends Q75's "from today's boundary"; O49
+/// question 7).
 library;
 
+import 'boundary.dart';
 import 'feature_form.dart' show accuracyFeet, shownAccuracyMeters;
 import 'geo_point.dart';
 import 'geometry.dart';
+import 'map_shown.dart';
+import 'map_views.dart' show boundaryIn;
+import 'placements.dart';
 
-/// Where an entry was logged, against the property boundary. Worked out
-/// from today's boundary each time it is shown, never stored (Q75, D7).
+/// Where an entry was logged, against the property boundary on the entry's
+/// start date ([loggedSiteBoundary]). Worked out each time it is shown,
+/// never stored (Q75, D7).
 enum LoggedSiteStatus {
   /// No position was recorded.
   notRecorded,
@@ -27,6 +35,28 @@ enum LoggedSiteStatus {
   /// Outside the boundary, whatever the accuracy.
   outside,
 }
+
+/// The boundary "Logged on site" judges an entry against (S05-8 AC3; D37):
+/// property [propertyId]'s boundary as it was on the entry's start date
+/// [date], read from its live boundary [rows] as the map on that date
+/// reads it (`boundaryIn`), so an entry logged in a pasture later sold
+/// still reads "Logged on site". [today] is the stored boundary, which
+/// stands in for a property with no rows (`defaultBoundaryPlacement`).
+/// With no [date], today's boundary. No clock is read: [date] is a
+/// calendar date (D2).
+BoundaryReading loggedSiteBoundary({
+  required String propertyId,
+  required BoundaryReading today,
+  required Iterable<Placement> rows,
+  DateTime? date,
+}) => date == null
+    ? today
+    : boundaryIn(
+        MapShown.on(date),
+        propertyId: propertyId,
+        today: today,
+        rows: rows,
+      );
 
 /// The worst accuracy that still counts as on site: 100 ft (Q75).
 const onSiteAccuracyMeters = 30.48;
@@ -126,7 +156,7 @@ const loggedOnSiteChip = 'Logged on site';
 
 /// Section 1's "Logged on site" line (S03-19 AC6) for an entry logged at
 /// [position] with [accuracyMeters], whose [status] is worked out from
-/// today's boundary (Q75):
+/// the boundary on the entry's start date (Q75, S05-8 AC3):
 /// - on site: "Logged at 30.75102, -98.67541, accurate to about 26 ft";
 /// - too rough: "Logged at …, accurate to about 650 ft. That's too rough
 ///   to show it was on site.";

@@ -5,20 +5,26 @@ import '../../core/data/database.dart';
 import '../../core/data/photo_providers.dart';
 import '../../core/domain/map/logged_site.dart';
 
-/// Where an entry was logged, against the property's boundary as it is now
-/// (S03-19 AC6, AC7; S03-6 AC15, Q75): worked out each time it is shown,
-/// never stored. Null while the boundary loads, so a recorded position
-/// never flashes the wrong line.
+/// Where an entry was logged, against the property's boundary as it was on
+/// the entry's start date (S03-19 AC6, AC7; S03-6 AC15, Q75; S05-8 AC3,
+/// D37): worked out each time it is shown, never stored. Null while the
+/// boundary loads, so a recorded position never flashes the wrong line.
 typedef LoggedSite = ({LoggedSiteStatus status, String line});
 
 /// [entry]'s [LoggedSite], following the boundary as it is drawn, changed
-/// or deleted (S03-12).
+/// or deleted (S03-12), read on the entry's start date (S05-8 AC3): an
+/// entry logged in a pasture later sold still reads "Logged on site".
 LoggedSite? watchLoggedSite(WidgetRef ref, LogEntry entry) {
   final point = loggedPointOf(entry);
   if (point == null) {
     return (status: LoggedSiteStatus.notRecorded, line: loggedNotRecordedLine);
   }
-  final boundary = ref.watch(propertyBoundaryProvider(entry.propertyId));
+  final boundary = ref.watch(
+    loggedSiteBoundaryProvider((
+      propertyId: entry.propertyId,
+      date: entry.startDate,
+    )),
+  );
   if (!boundary.hasValue && !boundary.hasError) return null;
   // A stored boundary that can't be read gives the position alone (S04-29
   // AC2, Q131); a boundary that failed to load is treated as none.

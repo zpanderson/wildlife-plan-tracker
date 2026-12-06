@@ -989,7 +989,10 @@ final barSurfaces = <BarSurface>[
         '_PracticeFormState._delete',
     'dialog features/log/entry_form_screen.dart _EntryFormState._confirmLeave',
     'dialog features/log/entry_screen.dart _EntryScreenState._delete',
-    'dialog features/map/boundary_sheet.dart confirmDeleteBoundary',
+    // S05-8 AC8 (2026-12-06): "Delete boundary"'s box, "Delete the property
+    // boundary?" on today's map and "Change the 2023 map?" on a past year
+    // (`BoundaryDeleteDialog`), replaced `confirmDeleteBoundary`.
+    'dialog features/map/boundary_sheet.dart _BoundarySheetState._delete',
     'dialog features/map/boundary_sheet.dart useBoundaryAcres',
     'dialog features/map/boundary_sheet.dart useBoundaryAcres #2',
     'dialog features/map/feature_sheet.dart _FeatureSheetState._delete',
@@ -997,6 +1000,13 @@ final barSurfaces = <BarSurface>[
     'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
     // S05-4 AC9: "Edit shape"'s Save box, "Save the new shape of …?".
     'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    // S05-8 AC8: the boundary's Save box, "Save the new property
+    // boundary?" on today's map and "Change the 2023 map?" on a past year
+    // (`BoundarySaveDialog`).
+    'dialog features/map/map_screen.dart _PropertyMapState._saveBoundaryEdit',
+    // S05-8 AC8: "Draw boundary"'s "Add to the 2023 map?" on a past year
+    // with none (`BoundaryYearAddDialog`).
+    'dialog features/map/map_screen.dart _PropertyMapState._saveBoundary',
     // S05-20 AC8: before a map tool's unsaved work is dropped, "Discard
     // your drawing on Home Ranch?" and the other tools' titles.
     'dialog features/map/map_screen.dart _PropertyMapState._askDiscardTool',

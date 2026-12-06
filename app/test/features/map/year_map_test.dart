@@ -539,8 +539,16 @@ void main() {
       expect(find.text(addLabel), findsOneWidget);
     });
 
-    testWidgets('S05-3 AC7: the boundary\'s sheet says "The boundary can be '
-        'changed on today\'s map." with its tools off', (tester) async {
+    // Changed on 2026-12-06 by S05-8 (AC5; design 6.5): the boundary's
+    // tools are on on a past year, where they ask about the dates they
+    // change; they stay off on a date only (S05-12 AC5,
+    // `map_on_date_test.dart`). 2023's outline isn't today's, so "Use as
+    // total acres" isn't offered (S05-8 AC4).
+    testWidgets('S05-3 AC7 (S05-8): the boundary\'s sheet on a past year has '
+        'its tools on, with no "The boundary can be changed on today\'s '
+        'map."; "Use as total acres" isn\'t offered for 2023\'s outline', (
+      tester,
+    ) async {
       final ranch = await YearRanch.make(boundary: true);
       await ranch.saveFilter(MapFilter(year: 2023));
       await ranch.open(tester);
@@ -550,7 +558,7 @@ void main() {
         inBoundarySheet(
           find.text("The boundary can be changed on today's map."),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       Finder button(String label) => inBoundarySheet(
         find.ancestor(
@@ -558,8 +566,8 @@ void main() {
           matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
         ),
       );
-      expect(enabled(tester, button(BoundaryTexts.editShape)), isFalse);
-      expect(enabled(tester, button(BoundaryTexts.delete)), isFalse);
+      expect(enabled(tester, button(BoundaryTexts.editShape)), isTrue);
+      expect(enabled(tester, button(BoundaryTexts.delete)), isTrue);
       expect(button(BoundaryTexts.useAsTotalAcres), findsNothing);
     });
 

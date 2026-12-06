@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/map/boundary.dart';
 import '../domain/map/feature_details.dart' show linkedFeatureHistory;
 import '../domain/map/geo_point.dart';
+import '../domain/map/logged_site.dart' show loggedSiteBoundary;
+import '../domain/map/placements.dart' show Placement;
 import '../domain/photos/photo_item.dart';
 import '../domain/photos/photo_location.dart';
 import '../platform/display_copy_maker.dart';
@@ -67,6 +69,46 @@ final propertyBoundaryProvider = StreamProvider.autoDispose
       retry: (_, _) => null,
     );
 
+/// A property's live boundary rows (S05-1 AC8), for its boundary on a date
+/// (S05-8 AC3).
+final propertyBoundaryRowsProvider = StreamProvider.autoDispose
+    .family<List<Placement>, String>(
+      (ref, propertyId) =>
+          ref.watch(propertyRepositoryProvider).watchBoundaryRows(propertyId),
+      retry: (_, _) => null,
+    );
+
+/// A property and an entry's start date: the key of
+/// [loggedSiteBoundaryProvider].
+typedef LoggedSiteBoundaryKey = ({String propertyId, DateTime? date});
+
+/// The boundary "Logged on site" judges an entry of [LoggedSiteBoundaryKey]'s
+/// property against: the boundary on its start date (S05-8 AC3,
+/// `loggedSiteBoundary`), following the boundary's rows as they change. An
+/// error while either loads is an error here, which the callers read as no
+/// boundary (S04-29 AC2's "a boundary that failed to load is treated as
+/// none").
+final loggedSiteBoundaryProvider = Provider.autoDispose
+    .family<AsyncValue<BoundaryReading>, LoggedSiteBoundaryKey>((ref, key) {
+      final today = ref.watch(propertyBoundaryProvider(key.propertyId));
+      final rows = ref.watch(propertyBoundaryRowsProvider(key.propertyId));
+      if (today case AsyncError(:final error, :final stackTrace)) {
+        return AsyncError(error, stackTrace);
+      }
+      if (rows case AsyncError(:final error, :final stackTrace)) {
+        return AsyncError(error, stackTrace);
+      }
+      if (!today.hasValue || !rows.hasValue) return const AsyncLoading();
+      return AsyncData(
+        loggedSiteBoundary(
+          propertyId: key.propertyId,
+          today: today.requireValue,
+          rows: rows.requireValue,
+          date: key.date,
+        ),
+      );
+    });
+
 /// Feature [featureId], deleted or not, as it changes.
 final photoFeatureProvider = StreamProvider.autoDispose
     .family<StoredMapFeature?, String>(
@@ -91,8 +133,14 @@ final entryPhotoPlaceProvider = Provider.autoDispose.family<PhotoPlace, String>(
     final entry = ref.watch(_entryRowProvider(entryId)).value;
     final linked = ref.watch(_entryFeaturesProvider(entryId)).value;
     if (entry == null || linked == null) return noPhotoPlace;
+    // The boundary on the entry's start date (S05-8 AC3).
     final boundary = ref
-        .watch(propertyBoundaryProvider(entry.propertyId))
+        .watch(
+          loggedSiteBoundaryProvider((
+            propertyId: entry.propertyId,
+            date: entry.startDate,
+          )),
+        )
         .value;
     return entryPhotoPlace(
       linked: [for (final feature in linked) photoFeatureOf(feature)],

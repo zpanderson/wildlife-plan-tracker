@@ -58,10 +58,10 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
-import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart'
-    show DrawingTexts;
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 
+import '../../support/boundary_box_helpers.dart'
+    show GatedBoundaryPlaces, removeFromEveryYear;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart' show appBarText;
@@ -93,11 +93,23 @@ class _HeldClear extends PropertyRepository {
     return super.clearBoundary(propertyId);
   }
 
-  /// While set, `setBoundary` waits for it (QA S05-18, round 1).
-  Completer<void>? setGate;
+  /// The boundary's place writes, which hold and refuse with
+  /// `setBoundary`: since S05-8 (2026-12-06) "Edit shape"'s Save writes
+  /// through them (`boundaryPlaces.fix`), not `setBoundary`.
+  late final _places = GatedBoundaryPlaces(this);
 
-  /// While set, `setBoundary` throws it after [setGate] (a refusal).
-  Object? setError;
+  @override
+  GatedBoundaryPlaces get boundaryPlaces => _places;
+
+  /// While set, `setBoundary` and the boundary's place writes wait for it
+  /// (QA S05-18, round 1).
+  Completer<void>? get setGate => _places.gate;
+  set setGate(Completer<void>? gate) => _places.gate = gate;
+
+  /// While set, `setBoundary` and the boundary's place writes throw it
+  /// after [setGate] (a refusal).
+  Object? get setError => _places.error;
+  set setError(Object? error) => _places.error = error;
 
   @override
   Future<Property> setBoundary(String propertyId, AreaGeometry area) async {
@@ -220,7 +232,9 @@ void main() {
       await openBoundary(tester, map);
       await tapSheet(tester, 'Delete boundary');
       properties.holdClear();
-      await tester.tap(dialogButton('Delete'));
+      // Changed on 2026-12-06 by S05-8 AC2: the box's "Delete" is "Remove
+      // it from every year", which removes every row.
+      await tester.tap(removeFromEveryYear);
       await frames(tester);
       expect(properties.clears, 1, reason: 'the write waits');
 
@@ -247,7 +261,9 @@ void main() {
       await openBoundary(tester, map);
       await tapSheet(tester, 'Delete boundary');
       properties.holdClear();
-      await tester.tap(dialogButton('Delete'));
+      // Changed on 2026-12-06 by S05-8 AC2: the box's "Delete" is "Remove
+      // it from every year", which removes every row.
+      await tester.tap(removeFromEveryYear);
       await frames(tester);
       expect(properties.clears, 1);
 
@@ -591,8 +607,8 @@ void main() {
     });
 
     testWidgets('QA S05-18: Back during the boundary\'s shape Save, then the '
-        'write refused: "The shape couldn\'t be saved." still shows in the '
-        'Map tab, and the stored boundary is as it was', (tester) async {
+        'write refused: "The boundary couldn\'t be saved." (S05-8) still shows '
+        'in the Map tab, and the stored boundary is as it was', (tester) async {
       final (map, hilltop, _, properties) = await _ranches(tester);
       await _savingBoundary(tester, map, properties);
       await tester.binding.handlePopRoute();
@@ -603,7 +619,10 @@ void main() {
       properties.setGate!.complete();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text(DrawingTexts.saveFailed), findsOneWidget);
+      // Changed on 2026-12-06 by S05-8: the boundary's Save says the
+      // boundary's own words, "The boundary couldn't be saved."
+      // (`BoundaryTexts`), as its boxes do ("Texts and labels").
+      expect(find.text(BoundaryTexts.saveFailed), findsOneWidget);
       expect((await stored(map, hilltop.id)).boundary, toGeoJson(boundaryArea));
     });
 
@@ -640,14 +659,16 @@ void main() {
       final (map, hilltop, creek, properties) = await _ranches(tester);
       await openBoundary(tester, map);
       await tapSheet(tester, 'Delete boundary');
-      expect(dialogButton('Delete'), findsOneWidget);
+      // Changed on 2026-12-06 by S05-8 AC2: the box's "Delete" is "Remove
+      // it from every year", which removes every row.
+      expect(removeFromEveryYear, findsOneWidget);
 
       await map.app.setLastProperty(creek.id);
       await tester.pumpAndSettle();
       expect(find.byType(BoundarySheet), findsNothing);
-      expect(dialogButton('Delete'), findsOneWidget, reason: 'root navigator');
+      expect(removeFromEveryYear, findsOneWidget, reason: 'root navigator');
 
-      await tester.tap(dialogButton('Delete'));
+      await tester.tap(removeFromEveryYear);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(properties.clears, 0);
