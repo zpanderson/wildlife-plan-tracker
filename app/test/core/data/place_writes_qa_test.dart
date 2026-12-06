@@ -911,6 +911,12 @@ void main() {
         final rows = _randomHistory(random, today, nextShape);
         late final String id;
         if (forBoundary) {
+          // Changed on 2026-12-06 by S05-8 AC9: the boundary's writes keep
+          // the plain case from its added date, which for rows with no
+          // first row is the day the property was added. Each property is
+          // added on Jan 1, 2009, as each feature is (`seedFeature`), so no
+          // seeded today is that day.
+          data.stamps.now = DateTime.utc(2009, 1, 1, 12);
           id = (await data.property('P$seed-$n')).id;
           await seedBoundary(id, rows, prefix: 's$seed-$n-', now: now);
         } else {

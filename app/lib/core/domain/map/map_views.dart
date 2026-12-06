@@ -227,6 +227,17 @@ Placement? defaultBoundaryPlacement(String propertyId, BoundaryReading today) {
   );
 }
 
+/// Where property [propertyId]'s boundary was over time (design 6.5): its
+/// live boundary [rows], or with none, [today]'s stored boundary as one
+/// row from the beginning ([defaultBoundaryPlacement]). What the boundary's
+/// boxes ask about (S05-8) and what [boundaryIn] draws.
+PlaceHistory boundaryHistory(
+  String propertyId, {
+  required BoundaryReading today,
+  required Iterable<Placement> rows,
+}) =>
+    PlaceHistory(rows, whenEmpty: defaultBoundaryPlacement(propertyId, today));
+
 /// The boundary [view]'s map draws (S05-3 AC4; design 6.5): [today], the
 /// stored boundary, on today's map; on a year's map or a date, the place
 /// of [rows] (the live boundary rows) in it, read as [readBoundary] reads
@@ -238,10 +249,7 @@ BoundaryReading boundaryIn(
   required Iterable<Placement> rows,
 }) {
   if (view is TodaysMap) return today;
-  final history = PlaceHistory(
-    rows,
-    whenEmpty: defaultBoundaryPlacement(propertyId, today),
-  );
+  final history = boundaryHistory(propertyId, today: today, rows: rows);
   final place = history.shownIn(view);
   if (place == null) return const BoundaryReading.none();
   return switch (place.shape) {

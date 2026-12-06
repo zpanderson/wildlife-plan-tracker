@@ -19,6 +19,7 @@ import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
 import '../../core/domain/form_changes.dart' show DiscardTexts;
 import '../../core/domain/map/boundary.dart';
+import '../../core/domain/map/boundary_changes.dart';
 import '../../core/domain/map/change_box.dart';
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/feature_details.dart' show ToolDiscardTexts;
@@ -47,6 +48,7 @@ import '../../core/widgets/asked.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/property_title.dart';
 import 'add_sheet.dart';
+import 'boundary_change_box.dart';
 import 'boundary_sheet.dart';
 import 'crosshair.dart';
 import 'drawing/drawing_bar.dart';
@@ -413,11 +415,28 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   @override
   MapShown get shownView => _visit ?? _savedView;
 
-  /// Whether "Add" and the boundary's tools are off: on a year before
-  /// today's (S05-3 AC7) until S05-11 and S05-8 turn them on, and on a date
-  /// (S05-12 AC5), where they are never offered. "Move" and "Edit shape"
-  /// are on in every view since S05-10.
+  /// Whether "Add" is off: on a year before today's (S05-3 AC7) until
+  /// S05-11 turns it on, and on a date (S05-12 AC5), where it is never
+  /// offered. "Move" and "Edit shape" are on in every view since S05-10,
+  /// and the boundary's tools by [_boundaryToolsOff].
   bool get _toolsOff => !toolsOnIn(shownView, ref.read(todayProvider));
+
+  /// Whether the boundary's tools are off: on a date only (S05-12 AC5;
+  /// design 6.5). On a past year they ask about the dates they change
+  /// (S05-8).
+  bool get _boundaryToolsOff => shownView is MapOnDate;
+
+  /// The boundary in the view shown (S05-8): its rows and the outline the
+  /// view draws, read as a box opens (D40, design 6.10). Null while they
+  /// load.
+  BoundaryInView? _boundaryInView() => ref
+      .read(
+        mapBoundaryInViewProvider((
+          propertyId: widget.property.id,
+          visit: _visit,
+        )),
+      )
+      .value;
 
   /// The saved view changed (S05-3; QA round 1, observation 5): every tool
   /// ran on the last view's places, so each ends and nothing is saved from
@@ -886,7 +905,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
 
   /// The boundary's sheet "Property boundary" with its acreage; "Save"
   /// stores it, fits the camera to it, and offers its acreage as total
-  /// acres (S03-12 AC2, AC3).
+  /// acres (S03-12 AC2, AC3). On a past year with no boundary, "Save" asks
+  /// "Add to the 2023 map?" first, with the dates the outline will hold,
+  /// and its acreage is offered only when today's boundary is among them
+  /// (S05-8 AC4, AC5).
   Future<void> _saveBoundary(AreaGeometry area) async {
     // The property whose boundary this is, kept from before the sheet and
     // the write: by the time either ends, another property may be current
@@ -901,6 +923,54 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
     if (!asked.still || save != true) return;
     final repository = ref.read(propertyRepositoryProvider);
+    // A past year with no boundary: "Add to the 2023 map?" (S05-8 AC5),
+    // about the rows as the box opens (D40).
+    final today = ref.read(todayProvider);
+    if (asked.view case YearMap(:final year) when year < today.year) {
+      final inView = _boundaryInView();
+      final yearAdd = inView == null
+          ? null
+          : offerYearAdd(inView.history, inView.view, today);
+      if (inView == null || yearAdd == null) {
+        // The year has a boundary now: nothing is written to another
+        // year's (D40).
+        _showMessage(BoundaryTexts.saveFailed);
+        return;
+      }
+      if (!mounted) return;
+      final dates = yearAddDates(inView.history, yearAdd, today);
+      final add = await showDialog<bool>(
+        context: context,
+        builder: (context) => BoundaryYearAddDialog(year: year, dates: dates),
+      );
+      if (!asked.still || add != true) return;
+      _savingBoundary = true;
+      final bool added;
+      try {
+        added = await _written(
+          repository.boundaryPlaces.addToYear(
+            asked.propertyId!,
+            yearAdd,
+            year: year,
+            shape: area,
+          ),
+        );
+      } finally {
+        if (_drawingRun == asked.run) _savingBoundary = false;
+      }
+      if (!asked.still || !added) {
+        if (!added) _showMessage(BoundaryTexts.saveFailed);
+        return;
+      }
+      setState(_endDrawing);
+      _controller.move(FitToBounds(boundsOf(area)));
+      // Total acres is one number: offered only when today's map gets
+      // this outline (S05-8 AC4).
+      if (dates.includesToday) {
+        await _offerBoundaryAcres(asked.withoutRun(), areaAcres(area));
+      }
+      return;
+    }
     // While it writes, the drawing holds nothing unsaved (S05-20 AC5).
     _savingBoundary = true;
     final bool written;
@@ -972,19 +1042,22 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       propertyId: propertyId,
       // That day's boundary on a visit (S05-12).
       visit: _visit,
-      // Off on a past year until S05-8 (S05-3 AC7), and always on a date
-      // (S05-12 AC5).
-      changeable: !_toolsOff,
+      // On today's map and a past year (S05-8), off on a date (S05-12
+      // AC5).
+      changeable: !_boundaryToolsOff,
       onMessage: _showMessage,
     );
     if (!asked.still || result == null) return;
     switch (result) {
       case BoundarySheetResult.editShape:
-        final reading = await ref
-            .read(propertyRepositoryProvider)
-            .getBoundary(propertyId);
-        if (!asked.still) return;
-        _startEdit(boundaryId, reading.area);
+        // The outline the view draws: on a past year, that year's (S05-8
+        // AC5).
+        final reading = ref
+            .read(
+              mapShownBoundaryProvider((propertyId: propertyId, visit: _visit)),
+            )
+            .value;
+        _startEdit(boundaryId, reading?.area);
       case BoundarySheetResult.deleted:
         setState(() => _refitWithoutBoundary = true);
     }
@@ -1104,13 +1177,17 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // by the time an answer lands, another property may be current
     // (D04-13), or the edit may have ended (D44).
     final asked = ask(run: _editRun);
+    if (id == boundaryId) {
+      await _saveBoundaryEdit(asked, edit, geometry as AreaGeometry);
+      return;
+    }
     // A feature's changed shape asks after the full check and before the
     // write, about the place the view shows as the box opens (D40): "It
     // changed" or "Fix the outline" on today's map (S05-4 AC3), "It changed
     // later" or "Fix the outline" on a past year (S05-10 AC6), "Fix the
     // outline" alone on a date (AC8); today's plain case asks nothing and
-    // is a fix (S05-4 AC4). The boundary is S05-8's.
-    final question = id == boundaryId ? null : _questionFor(id);
+    // is a fix (S05-4 AC4). The boundary's is [_saveBoundaryEdit] (S05-8).
+    final question = _questionFor(id);
     final feature = _editFeature;
     var answer = const ChangeAnswer.fix();
     if (question != null && changeBoxFor(question) != ChangeBox.plain) {
@@ -1141,12 +1218,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
     // Save is disabled only while the write runs (S04-33 AC3).
     setState(() => _savingShape = true);
-    final Future<Object> write = id == boundaryId
-        ? ref
-              .read(propertyRepositoryProvider)
-              .setBoundary(asked.propertyId!, geometry as AreaGeometry)
-        : _writePlace(id, question, answer, geometry);
-    final written = await _written(write);
+    final written = await _written(_writePlace(id, question, answer, geometry));
     if (!asked.still) {
       // Another property became current meanwhile: the edit ended with it,
       // another property's tools are untouched, and nothing is offered to
@@ -1163,15 +1235,126 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // The view stays and the camera doesn't move; off today's map a message
     // repeats the dates the box named (S05-10 AC7).
     if (feature != null) _announceChange(question, answer, feature);
-    if (id == boundaryId) {
-      final before = areaAcres(edit.original as AreaGeometry);
-      final after = areaAcres(geometry as AreaGeometry);
-      final changed =
-          before == null ||
-          after == null ||
-          roundAcres(before) != roundAcres(after);
-      if (changed) await _offerBoundaryAcres(asked.withoutRun(), after);
+  }
+
+  /// The boundary's Save (S05-8 AC1, AC5, AC9), after the full check: about
+  /// the outline the view shows as the box opens (D40), "Save the new
+  /// property boundary?" on today's map ("The property changed" or "Fix the
+  /// outline"), "Change the 2023 map?" on a past year ("It changed later" or
+  /// "Fix the outline"). Today's plain case (the day the boundary was first
+  /// drawn, or the day the outline shown began) asks nothing and is a fix;
+  /// its added date is the one the write reads
+  /// (`PropertyRepository.boundaryAddedOn`), so the box never offers what
+  /// the write refuses. "Cancel" goes back to the edit with its moves. The
+  /// acreage is offered when the outline's acreage changed and today's
+  /// boundary is the one changed (S03-12 AC6, S05-8 AC4). A failed or
+  /// refused write says "The boundary couldn't be saved." and the edit
+  /// goes on.
+  Future<void> _saveBoundaryEdit(
+    Asked asked,
+    ShapeEdit edit,
+    AreaGeometry area,
+  ) async {
+    // One box at a time. While it shows, the edit still counts as changed,
+    // so a tapped reminder asks first (S04-33 AC4, S05-20).
+    if (_askingSave) return;
+    _askingSave = true;
+    PlaceQuestion? question;
+    var answer = const ChangeAnswer.fix();
+    try {
+      final addedOn = await ref
+          .read(propertyRepositoryProvider)
+          .boundaryAddedOn(asked.propertyId!);
+      if (!asked.still) return;
+      question = _boundaryInView()?.question(
+        ref.read(todayProvider),
+        addedOn: addedOn,
+      );
+      final box = question;
+      if (box != null && changeBoxFor(box) != ChangeBox.plain && mounted) {
+        final picked = await showDialog<ChangeAnswer>(
+          context: context,
+          builder: (context) => BoundarySaveDialog(question: box),
+        );
+        // "Cancel" goes back to the edit with its moves; an edit ended
+        // meanwhile (a reminder's "Discard", another property) writes
+        // nothing.
+        if (!asked.still || picked == null) return;
+        answer = picked;
+      }
+    } finally {
+      _askingSave = false;
     }
+    // Save is disabled only while the write runs (S04-33 AC3).
+    setState(() => _savingShape = true);
+    final written = await _written(
+      _writeBoundary(asked.propertyId!, question, answer, area),
+    );
+    if (!asked.still) {
+      // Another property became current meanwhile: the edit ended with it,
+      // and nothing is offered to the property now shown (D04-13). A
+      // failed write still says so.
+      if (!written) _showMessage(BoundaryTexts.saveFailed);
+      return;
+    }
+    if (!written) {
+      setState(() => _savingShape = false);
+      _showMessage(BoundaryTexts.saveFailed);
+      return;
+    }
+    setState(_endEdit);
+    // Total acres is one number: offered only when today's boundary
+    // changed (S05-8 AC4).
+    if (question != null &&
+        !changesTodaysBoundary(question, answer.answer, date: answer.date)) {
+      return;
+    }
+    final before = areaAcres(edit.original as AreaGeometry);
+    final after = areaAcres(area);
+    final changed =
+        before == null ||
+        after == null ||
+        roundAcres(before) != roundAcres(after);
+    if (changed) await _offerBoundaryAcres(asked.withoutRun(), after);
+  }
+
+  /// The boundary's write for [answer] about [question]'s outline of
+  /// property [propertyId], with [shape] (S05-8, S05-9): "Fix the outline"
+  /// (and the plain case) changes the outline shown; "The property
+  /// changed" adds an outline from its date; "It changed later" gives the
+  /// outline shown the shape up to the day before its date, on the view
+  /// the box asked about. Each names the outline shown with the dates the
+  /// box showed (D40). With no outline shown, a refusal.
+  Future<Object> _writeBoundary(
+    String propertyId,
+    PlaceQuestion? question,
+    ChangeAnswer answer,
+    AreaGeometry shape,
+  ) async {
+    if (question == null) {
+      throw const WriteRefused(
+        WriteRefusalReason.gone,
+        'No boundary in the view',
+      );
+    }
+    final places = ref.read(propertyRepositoryProvider).boundaryPlaces;
+    final shown = ShownDates.of(question.shown);
+    return switch ((answer.answer, answer.date)) {
+      (PlaceAnswer.moved, final date?) => places.moved(
+        propertyId,
+        shown,
+        date: date,
+        shape: shape,
+      ),
+      (PlaceAnswer.movedLater, final date?) => places.movedLater(
+        propertyId,
+        shown,
+        date: date,
+        shape: shape,
+        view: question.view,
+      ),
+      _ => places.fix(propertyId, shown, shape),
+    };
   }
 
   /// Whether [write] succeeded. A refusal from the write path (an
@@ -1536,7 +1719,19 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // Off on a past year until S05-11 (S05-3 AC7), and never offered on a
     // date (S05-12 AC5).
     if (_busy || _formOpen || _toolRunning || _toolsOff) return;
-    final hasBoundary = widget.property.boundary != null;
+    // The boundary the view draws (S05-8): its sheet when there is one,
+    // else drawing it, which on a past year asks "Add to the 2023 map?".
+    final shownBoundary = ref
+        .read(
+          mapShownBoundaryProvider((
+            propertyId: widget.property.id,
+            visit: _visit,
+          )),
+        )
+        .value;
+    final hasBoundary = shownBoundary == null
+        ? widget.property.boundary != null
+        : shownBoundary.area != null || shownBoundary.isUnreadable;
     final asked = ask();
     final choice = await showAddToMapSheet(context, hasBoundary: hasBoundary);
     if (!asked.still || choice == null) return;
@@ -2194,13 +2389,15 @@ class _MapBody extends StatelessWidget {
                         ? _EmptyMapCard(
                             // Suggestions need the lookup and signal.
                             addressSentence: lookupAvailable && !offline,
-                            // "Add" and the boundary's tools are off on a
-                            // past year until S05-11 and S05-8 (S05-3 AC7),
-                            // and never offered on a date (S05-12 AC5).
+                            // "Add" is off on a past year until S05-11
+                            // (S05-3 AC7), and never offered on a date
+                            // (S05-12 AC5). "Draw boundary" is on on a past
+                            // year, where Save asks "Add to the 2023 map?"
+                            // (S05-8 AC5).
                             onAddPoint: busy || !view.changeable
                                 ? null
                                 : onAddPoint,
-                            onDrawBoundary: busy || !view.changeable
+                            onDrawBoundary: busy || !view.boundaryChangeable
                                 ? null
                                 : onDrawBoundary,
                             onPlaceOnMap: busy ? null : onPlaceOnMap,

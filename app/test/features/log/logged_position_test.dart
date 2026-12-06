@@ -1,6 +1,7 @@
 // S03-19: where each entry was logged, and "Logged on site": the entry
 // form's one request (AC1 to AC4), and the Entry screen's chip and line
-// (AC6, AC7, AC9), with the photos' fallback (AC8).
+// (AC6, AC7, AC9), with the photos' fallback (AC8). S05-8 AC3: each reads
+// the boundary on the entry's start date.
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Variable;
@@ -12,6 +13,8 @@ import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
@@ -706,5 +709,148 @@ void main() {
         );
       },
     );
+  });
+
+  group('S05-8 AC3: "Logged on site" uses the boundary on the entry\'s start '
+      'date', () {
+    // Today is Mar 14, 2026. The ranch had both tracts ([_twoParts]) until
+    // it sold the east one on Mar 1, 2026; from then on it is [rectangle].
+    const east = (latitude: 30.005, longitude: -97.975);
+    final beforeSale = DateTime.utc(2026, 2, 1);
+
+    /// The ranch's boundary rows: both tracts from the beginning (its
+    /// first row), the west one alone from Mar 1, 2026.
+    Future<void> sold(TestApp app, String propertyId) async {
+      for (final (id, from, outline) in [
+        (firstBoundaryId(propertyId), null, _twoParts),
+        ('b-sold', '2026-03-01', rectangle),
+      ]) {
+        await app.db.customStatement(
+          'INSERT INTO property_boundaries (id, created_at, created_by, '
+          'updated_at, updated_by, deleted_at, property_id, effective_from, '
+          'boundary) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+          [
+            id,
+            '2025-01-01T15:00:00.000Z',
+            'local:test-user',
+            '2025-01-01T15:00:00.000Z',
+            'local:test-user',
+            propertyId,
+            from,
+            toGeoJson(outline),
+          ],
+        );
+      }
+      await app.properties.deriveBoundary(propertyId);
+    }
+
+    /// An entry of [propertyId] started on [date], logged in the east tract
+    /// accurate to 8 m.
+    Future<LogEntry> loggedEast(
+      TestApp app,
+      String propertyId,
+      DateTime date,
+    ) => app.entries.addLogged(
+      EntryFields(
+        propertyId: propertyId,
+        activity: Activity.habitatControl,
+        startDate: date,
+        description: 'Cleared brush',
+      ),
+      LoggedFix.tryCreate(east.latitude, east.longitude, 8),
+    );
+
+    testWidgets('S05-8 AC3: on the Entry screen, an entry logged in the '
+        'pasture before it was sold still reads "Logged on site"; one logged '
+        'there after the sale reads outside', (tester) async {
+      final (app, property, _) = await _ranch(PhoneLocation());
+      await sold(app, property.id);
+      final before = await loggedEast(app, property.id, beforeSale);
+      final after = await loggedEast(
+        app,
+        property.id,
+        DateTime.utc(2026, 3, 2),
+      );
+      await app.pump(tester);
+      await pushTo(tester, AppRoutes.entry(before.id));
+      expect(_onSiteChip, findsOneWidget);
+      expect(
+        _lineText(tester),
+        'Logged at 30.00500, -97.97500, accurate to about 26 ft',
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await pushTo(tester, AppRoutes.entry(after.id));
+      expect(_onSiteChip, findsNothing);
+      expect(
+        _lineText(tester),
+        'Logged outside the property boundary, at 30.00500, -97.97500',
+      );
+    });
+
+    testWidgets("S05-8 AC3: for a photo's fallback, in the entry's viewer: "
+        'the entry logged before the sale gives where it was logged on site', (
+      tester,
+    ) async {
+      final photos = PhotoTestApp(now: DateTime.utc(2026, 3, 14, 15));
+      final property = await photos.map.property('Home Ranch');
+      await sold(photos.app, property.id);
+      final entry = await loggedEast(photos.app, property.id, beforeSale);
+      final rows = await photos.onEntry(property.id, entry.id, [
+        preparedPhoto(property.id),
+      ]);
+      await photos.pump(tester);
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      await tester.ensureVisible(thumbnail(rows[0].id));
+      await tester.pumpAndSettle();
+      await tester.tap(thumbnail(rows[0].id));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('viewer-location'))).data,
+        '30.00500, -97.97500 · From where the entry was logged on site, '
+        'since the photo has no location',
+      );
+    });
+
+    testWidgets("S05-8 AC3: in the entry form, the photo's fallback follows "
+        "the form's start date: before the sale, logged on site; moved after "
+        'it, "No location"', (tester) async {
+      final photos = PhotoTestApp(now: DateTime.utc(2026, 3, 14, 15));
+      final property = await photos.map.property('Home Ranch');
+      await sold(photos.app, property.id);
+      final entry = await loggedEast(photos.app, property.id, beforeSale);
+      final rows = await photos.onEntry(property.id, entry.id, [
+        preparedPhoto(property.id),
+      ]);
+      await photos.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      Future<String?> line() async {
+        await tapVisible(tester, thumbnail(rows[0].id));
+        final text = tester
+            .widget<Text>(find.byKey(const ValueKey('viewer-location')))
+            .data;
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        return text;
+      }
+
+      expect(
+        await line(),
+        '30.00500, -97.97500 · From where the entry was logged on site, '
+        'since the photo has no location',
+      );
+
+      // Mar 10, 2026: after the sale.
+      Finder inPicker(Finder finder) =>
+          find.descendant(of: find.byType(DatePickerDialog), matching: finder);
+      await tapVisible(tester, find.byKey(const ValueKey('date-Date')));
+      await tester.tap(inPicker(find.byTooltip('Next month')));
+      await tester.pumpAndSettle();
+      await tester.tap(inPicker(find.text('10')));
+      await tester.pumpAndSettle();
+      await tester.tap(inPicker(find.text('OK')));
+      await tester.pumpAndSettle();
+      expect(await line(), 'No location');
+    });
   });
 }

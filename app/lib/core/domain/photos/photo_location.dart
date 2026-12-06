@@ -121,9 +121,12 @@ typedef PhotoPlace = ({
 const PhotoPlace noPhotoPlace = (feature: null, logged: null, entryDate: null);
 
 /// The fallback of an entry's photos: the entry's one linked feature (none
-/// with several, O9), its logged position with its status against the
-/// property's [boundary] (S03-6 AC15; worked out now, never stored, Q75),
-/// and its start date [entryDate] (S05-7 AC4).
+/// with several, O9), its logged position with its status against
+/// [boundary] (S03-6 AC15; worked out now, never stored, Q75), and its
+/// start date [entryDate] (S05-7 AC4). [boundary] is the property's
+/// boundary on [entryDate] (`loggedSiteBoundary`, S05-8 AC3), so a photo
+/// of an entry logged in a pasture later sold still falls back to where
+/// the entry was logged on site.
 PhotoPlace entryPhotoPlace({
   required List<PhotoFeature> linked,
   DateTime? entryDate,

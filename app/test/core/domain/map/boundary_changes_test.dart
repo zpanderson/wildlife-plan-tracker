@@ -1,0 +1,275 @@
+// S05-8: the property boundary's boxes (`core/domain/map/boundary_changes
+// .dart`): their texts as "Texts and labels" gives them (AC1, AC2, AC5),
+// the line of "Add to the 2023 map?" (AC5), and which changes alter
+// today's boundary, for the acreage offer (AC4). Today is Dec 5, 2026.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/boundary_changes.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placement_texts.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
+
+import '../../../support/placement_helpers.dart';
+
+void main() {
+  final today = day(2026, 12, 5);
+
+  /// The question about [rows]' outline on [view].
+  PlaceQuestion question(
+    List<Placement> rows,
+    MapShown view, {
+    DateTime? addedOn,
+  }) {
+    final h = history(rows);
+    return PlaceQuestion(
+      shown: h.shownIn(view)!,
+      view: view,
+      today: today,
+      addedOn: addedOn,
+    );
+  }
+
+  group('S05-8 AC1, AC2, AC5: the texts of "Texts and labels"', () {
+    test('S05-8 AC1: "Save the new property boundary?", "The property '
+        'changed" with "From today. Earlier dates keep the old boundary." '
+        '(the date chosen after "Change date"), and "Fix the outline" with '
+        '"It was always this shape."', () {
+      expect(BoundaryBoxTexts.saveTitle, 'Save the new property boundary?');
+      expect(BoundaryBoxTexts.propertyChanged, 'The property changed');
+      expect(
+        BoundaryBoxTexts.propertyChangedLine(today, today: today),
+        'From today. Earlier dates keep the old boundary.',
+      );
+      expect(
+        BoundaryBoxTexts.propertyChangedLine(day(2026, 11, 20), today: today),
+        'From Nov 20, 2026. Earlier dates keep the old boundary.',
+      );
+      expect(BoundaryBoxTexts.fixOutline, 'Fix the outline');
+      expect(BoundaryBoxTexts.fixLine, 'It was always this shape.');
+    });
+
+    test('S05-8 AC2: "Delete the property boundary?" (today\'s), "No '
+        'boundary from" with "From today. Earlier dates keep the '
+        'boundary.", "Remove it from every year" with "It was a mistake. It '
+        'goes from every year.", and today\'s "Total acres stays as it '
+        'is."', () {
+      expect(BoundaryBoxTexts.deleteTitle, 'Delete the property boundary?');
+      expect(BoundaryBoxTexts.noBoundaryFrom, 'No boundary from');
+      expect(
+        BoundaryBoxTexts.noBoundaryFromLine(today, today: today),
+        'From today. Earlier dates keep the boundary.',
+      );
+      expect(
+        BoundaryBoxTexts.noBoundaryFromLine(day(2026, 11, 20), today: today),
+        'From Nov 20, 2026. Earlier dates keep the boundary.',
+      );
+      expect(BoundaryBoxTexts.removeFromEveryYear, 'Remove it from every year');
+      expect(
+        BoundaryBoxTexts.removeFromEveryYearLine,
+        'It was a mistake. It goes from every year.',
+      );
+      expect(BoundaryBoxTexts.totalAcresStays, 'Total acres stays as it is.');
+    });
+
+    test('S05-8 AC5: a past year\'s lines: "It changed later", "No boundary '
+        'yet", "No boundary from", "Add to the 2023 map?"', () {
+      expect(BoundaryBoxTexts.changedLater, 'It changed later');
+      expect(
+        BoundaryBoxTexts.changedLaterLine(day(2024)),
+        'The property had this boundary until it changed on Jan 1, 2024.',
+      );
+      expect(BoundaryBoxTexts.noBoundaryYet, 'No boundary yet');
+      expect(
+        BoundaryBoxTexts.noBoundaryYetLine(day(2024)),
+        'The property had no boundary until Jan 1, 2024.',
+      );
+      expect(
+        BoundaryBoxTexts.noBoundaryYetSecondLine(2023, day(2024)),
+        'It comes off the 2023 map and earlier ones. From Jan 1, 2024 '
+        'nothing changes.',
+      );
+      expect(
+        BoundaryBoxTexts.noBoundaryFromPastLine(day(2023)),
+        'The property had no boundary from Jan 1, 2023.',
+      );
+      expect(BoundaryBoxTexts.yearAddTitle(2023), 'Add to the 2023 map?');
+      expect(BoundaryBoxTexts.add, 'Add');
+      expect(BoundaryBoxTexts.cancel, 'Cancel');
+    });
+
+    test('S05-8 AC5: "It changed later"\'s second line is S05-13\'s, for '
+        'the boundary: "This changes the property boundary up to Dec 31, '
+        '2023. From Jan 1, 2024 nothing changes."', () {
+      final q = question([boundaryRow('b', null, outline(1))], _y2023);
+      final dates = changedDates(q, PlaceAnswer.movedLater, date: day(2024));
+      expect(
+        laterUnchangedSentence(const BoundarySubject(), dates, from: day(2024)),
+        'This changes the property boundary up to Dec 31, 2023. From Jan 1, '
+        '2024 nothing changes.',
+      );
+      expect(
+        mapsThatChangeLine(dates.maps),
+        'Maps that change: 2023 and '
+        'earlier.',
+      );
+    });
+
+    test(
+      'S05-8 AC5 (S05-14 AC8, QA observation 29): "No boundary from"\'s '
+      'second line names the first year whose map changes: Jan 1, 2023 '
+      'on the 2023 map, Jun 2, 2023, and a date after Jan 1 of this year',
+      () {
+        final q = question([boundaryRow('b', null, outline(1))], _y2023);
+        String second(DateTime date) => noLongerThereSecondLine(
+          changedDates(q, PlaceAnswer.noLongerThere, date: date).maps,
+        );
+        expect(
+          second(day(2023)),
+          "It comes off the 2023 map and every later one, today's included. "
+          'Earlier maps keep it.',
+        );
+        expect(
+          second(day(2023, 6, 2)),
+          "It comes off the 2024 map and every later one, today's included. "
+          'Earlier maps keep it.',
+        );
+        expect(
+          second(day(2026, 3, 1)),
+          "It comes off today's map. Earlier maps keep it.",
+        );
+      },
+    );
+  });
+
+  group('S05-8 AC5: "Add to the 2023 map?" for the boundary names its '
+      'dates and maps', () {
+    String line(List<Placement> rows) {
+      final h = history(rows);
+      final add = offerYearAdd(h, _y2023, today)!;
+      return boundaryYearAddLine(yearAddDates(h, add, today));
+    }
+
+    test('S05-8 AC5: no boundary in any year: "in every year, today\'s '
+        'included"', () {
+      expect(
+        line(const []),
+        "The boundary will be on the map in every year, today's included.",
+      );
+    });
+
+    test('S05-8 AC5: the first outline begins later: "up to Dec 31, 2023: '
+        'the maps of 2023 and earlier."', () {
+      expect(
+        line([boundaryRow('b', day(2024), outline(1))]),
+        'The boundary will be on the map up to Dec 31, 2023: the maps of '
+        '2023 and earlier.',
+      );
+    });
+
+    test('S05-8 AC5: removed before: "from Jan 1, 2023 until today: the '
+        'maps of 2023 to 2026, and today\'s."', () {
+      expect(
+        line([
+          boundaryRow('b', null, outline(1)),
+          boundaryRow('none', day(2022, 6, 1), null, order: 1),
+        ]),
+        'The boundary will be on the map from Jan 1, 2023 until today: the '
+        "maps of 2023 to 2026, and today's.",
+      );
+    });
+
+    test('S05-8 AC5: removed before and drawn again later: "from Jan 1, '
+        '2023 to Dec 31, 2024: the maps of 2023 to 2024."; one year: "the '
+        '2023 map only."', () {
+      expect(
+        line([
+          boundaryRow('b', null, outline(1)),
+          boundaryRow('none', day(2022, 6, 1), null, order: 1),
+          boundaryRow('again', day(2025), outline(2), order: 2),
+        ]),
+        'The boundary will be on the map from Jan 1, 2023 to Dec 31, 2024: '
+        'the maps of 2023 to 2024.',
+      );
+      expect(
+        line([
+          boundaryRow('b', null, outline(1)),
+          boundaryRow('none', day(2022, 6, 1), null, order: 1),
+          boundaryRow('again', day(2024), outline(2), order: 2),
+        ]),
+        'The boundary will be on the map from Jan 1, 2023 to Dec 31, 2023: '
+        'the 2023 map only.',
+      );
+    });
+  });
+
+  group("S05-8 AC4: which changes alter today's boundary", () {
+    final rows = [
+      boundaryRow('b', null, outline(1)),
+      boundaryRow('now', day(2024), outline(2), order: 1),
+    ];
+
+    test('S05-8 AC4: "The property changed" and today\'s "Fix the outline" '
+        'do', () {
+      final q = question(rows, MapShown.today);
+      expect(
+        changesTodaysBoundary(q, PlaceAnswer.moved, date: day(2026, 11, 1)),
+        isTrue,
+      );
+      expect(changesTodaysBoundary(q, PlaceAnswer.fix), isTrue);
+    });
+
+    test('S05-8 AC4: on a past year, "It changed later" doesn\'t, and "Fix '
+        'the outline" does only when the outline shown holds until today', () {
+      final before = question(rows, _y2023);
+      expect(changesTodaysBoundary(before, PlaceAnswer.fix), isFalse);
+      expect(
+        changesTodaysBoundary(
+          before,
+          PlaceAnswer.movedLater,
+          date: day(2023, 7, 1),
+        ),
+        isFalse,
+      );
+      final held = question([boundaryRow('b', null, outline(1))], _y2023);
+      expect(changesTodaysBoundary(held, PlaceAnswer.fix), isTrue);
+      expect(
+        changesTodaysBoundary(held, PlaceAnswer.movedLater, date: day(2024)),
+        isFalse,
+      );
+    });
+  });
+
+  group('S05-8 AC1, AC9: the plain case on the boundary', () {
+    test('S05-8 AC1: on the day the boundary was first drawn, or the day the '
+        'outline shown began, the box is plain; on a later day it asks', () {
+      final drawnToday = question(
+        [boundaryRow('b', null, outline(1))],
+        MapShown.today,
+        addedOn: today,
+      );
+      expect(changeIsPlainFix(drawnToday), isTrue);
+      expect(offerMoved(drawnToday).isOffered, isFalse);
+      final beganToday = question(
+        [
+          boundaryRow('b', null, outline(1)),
+          boundaryRow('now', today, outline(2), order: 1),
+        ],
+        MapShown.today,
+        addedOn: day(2024),
+      );
+      expect(changeIsPlainFix(beganToday), isTrue);
+      final earlier = question(
+        [boundaryRow('b', null, outline(1))],
+        MapShown.today,
+        addedOn: day(2026, 12, 4),
+      );
+      expect(changeIsPlainFix(earlier), isFalse);
+      expect(
+        offerMoved(earlier),
+        Offered(defaultDate: today, limits: DateLimits(null, today)),
+      );
+    });
+  });
+}
+
+const _y2023 = MapShown.year(2023);

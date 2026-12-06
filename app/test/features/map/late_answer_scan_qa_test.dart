@@ -80,9 +80,13 @@ void main() {
 
     test("QA S05-18 AC3: the check removed after the boundary sheet's "
         'delete dialog, and after its write', () {
+      // Changed on 2026-12-06 by S05-8 AC2: the dialog is the delete box
+      // (`BoundaryDeleteDialog`), and the write is its answer's
+      // (`_writeDelete`: "No boundary from", "No boundary yet" or
+      // `clearBoundary` for "Remove it from every year").
       for (final (index, waitsFor) in [
-        (0, 'confirmDeleteBoundary'),
-        (1, 'clearBoundary'),
+        (0, 'BoundaryDeleteDialog'),
+        (1, '_writeDelete'),
       ]) {
         expect(
           _problemsAfter(

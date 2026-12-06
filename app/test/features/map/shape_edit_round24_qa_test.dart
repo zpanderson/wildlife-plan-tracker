@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 
 import '../../core/app/notification_discard_test.dart' show homeOf, payloadFor;
+import '../../support/boundary_box_helpers.dart' show GatedBoundaryPlaces;
 import '../../support/discard_helpers.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
@@ -39,7 +40,16 @@ class GatedProperties extends PropertyRepository {
   GatedProperties(super.db, {required super.clock})
     : super(currentUserId: () async => 'local:test-user');
 
-  Completer<void>? gate;
+  /// Changed on 2026-12-06 by S05-8: the boundary's "Edit shape" saves
+  /// through its place writes (`boundaryPlaces.fix`, `boundaryPlaces
+  /// .moved`), not `setBoundary`, so those wait too, for the same gate.
+  late final _places = GatedBoundaryPlaces(this);
+
+  @override
+  GatedBoundaryPlaces get boundaryPlaces => _places;
+
+  Completer<void>? get gate => _places.gate;
+  set gate(Completer<void>? value) => _places.gate = value;
 
   @override
   Future<Property> setBoundary(String propertyId, AreaGeometry area) async {

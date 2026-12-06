@@ -12,6 +12,7 @@ import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_legend.dart';
 import '../../core/domain/map/map_shown.dart';
 import '../../core/domain/map/map_views.dart';
+import '../../core/domain/map/placement_changes.dart' show PlaceQuestion;
 import '../../core/domain/map/placements.dart';
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/write_refusal.dart';
@@ -163,6 +164,74 @@ final mapShownBoundaryProvider = Provider.autoDispose
       );
     });
 
+/// The property boundary in a view (S05-8; design 6.5): where it was over
+/// time ([history], `boundaryHistory`), and the outline [view] shows, which
+/// the boundary's boxes ask about (D40).
+final class BoundaryInView {
+  BoundaryInView({required this.view, required this.history});
+
+  /// The view resolved for.
+  final MapShown view;
+
+  /// The boundary's rows, read (with the stored boundary standing in for a
+  /// property with none).
+  final PlaceHistory history;
+
+  /// The outline [view] draws, as a place; null when it draws none.
+  late final Place? shown = history.shownIn(view);
+
+  /// Whether the outline shown is today's (S05-8 AC4): "Use as total
+  /// acres" is offered only then, since total acres is one number.
+  bool get showsTodays {
+    final shown = this.shown;
+    return shown != null && shown.id == history.today?.id;
+  }
+
+  /// The question a box asks about the outline shown, on [today], with the
+  /// boundary's added date [addedOn] for today's plain case (S05-8 AC9;
+  /// `PropertyRepository.boundaryAddedOn`). Take it each time a box opens
+  /// (design 6.10). Null when the view draws no outline.
+  PlaceQuestion? question(DateTime today, {DateTime? addedOn}) {
+    final shown = this.shown;
+    if (shown == null) return null;
+    return PlaceQuestion(
+      shown: shown,
+      view: view,
+      today: today,
+      addedOn: addedOn,
+    );
+  }
+}
+
+/// [BoundaryInView] of [MapShownKey]'s property and view (S05-8): what the
+/// boundary's sheet and boxes read, from the same rows as
+/// [mapShownBoundaryProvider].
+final mapBoundaryInViewProvider = Provider.autoDispose
+    .family<AsyncValue<BoundaryInView>, MapShownKey>((ref, key) {
+      final propertyId = key.propertyId;
+      final view = ref.watch(mapShownInProvider(key));
+      final today = ref.watch(mapBoundaryProvider(propertyId));
+      final rows = ref.watch(mapBoundaryRowsProvider(propertyId));
+      for (final value in [view, today, rows]) {
+        if (value case AsyncError(:final error, :final stackTrace)) {
+          return AsyncError(error, stackTrace);
+        }
+      }
+      if (!view.hasValue || !today.hasValue || !rows.hasValue) {
+        return const AsyncLoading();
+      }
+      return AsyncData(
+        BoundaryInView(
+          view: view.requireValue,
+          history: boundaryHistory(
+            propertyId,
+            today: today.requireValue,
+            rows: rows.requireValue,
+          ),
+        ),
+      );
+    });
+
 /// "Show" (S03-13 AC5, S04-31, S04-38, S05-3 AC8): saves property
 /// [propertyId]'s filter with [feature] on show again, by design 6.3's
 /// "Show" table ([showingInView]): its activity and type, then the
@@ -302,10 +371,16 @@ final class MapView {
     _ => null,
   };
 
-  /// Whether "Add" and the boundary's tools are on: not on a past year
-  /// (S05-3 AC7) nor on a date (S05-12 AC5). "Move" and "Edit shape" are
-  /// on in every view (S05-10).
+  /// Whether "Add" is on: not on a past year (S05-3 AC7) until S05-11, nor
+  /// on a date (S05-12 AC5). "Move" and "Edit shape" are on in every view
+  /// (S05-10), and the boundary's tools by [boundaryChangeable].
   bool get changeable => !pastYear && visit == null;
+
+  /// Whether the boundary's tools are on (S05-8; design 6.5): on today's
+  /// map and on a past year, where they ask about the dates they change;
+  /// off on a date (S05-12 AC5), with "The boundary can be changed on
+  /// today's map."
+  bool get boundaryChangeable => visit == null;
 
   /// This view with [scene] in place of its own: the shape being drawn or
   /// edited, or the point being moved, drawn over it.

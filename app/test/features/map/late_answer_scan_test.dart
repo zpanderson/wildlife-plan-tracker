@@ -163,9 +163,12 @@ class _S {
           (source) => withoutCheckAfter(
             source,
             member: '_PropertyMapState._saveEdit',
-            // 1 since S05-4 (2026-12-06): Save's question comes first.
-            index: 1,
-            waitsFor: '_written(write)',
+            // 1 since S05-4 (2026-12-06): Save's question comes first. 2
+            // since S05-8 (2026-12-06): the boundary's Save, its own
+            // function, is awaited first and returned from; the feature's
+            // write is `_written(_writePlace(…))`.
+            index: 2,
+            waitsFor: '_written(_writePlace',
           ),
         ),
         [contains('_PropertyMapState._saveEdit')],
@@ -225,18 +228,92 @@ class _S {
       );
     });
 
-    test('S05-18 AC3: the check removed after the read in _openBoundary', () {
+    // Changed on 2026-12-06 by S05-8: "Edit shape" starts from the outline
+    // the view draws (a past year's included), read with no wait, so
+    // `_openBoundary` has one wait, its sheet; the read after it is gone.
+    test('S05-18 AC3: the check removed after the sheet in _openBoundary', () {
       expect(
         _problemsAfter(
           'map_screen.dart',
           (source) => withoutCheckAfter(
             source,
             member: '_PropertyMapState._openBoundary',
-            index: 1,
-            waitsFor: 'getBoundary',
+            index: 0,
+            waitsFor: 'showBoundarySheet',
           ),
         ),
         [contains('_PropertyMapState._openBoundary')],
+      );
+    });
+
+    test("S05-8 AC7: the checks removed after the boundary's Save reads its "
+        'added date, after its box, and after its write', () {
+      for (final (index, waitsFor) in [
+        (0, 'boundaryAddedOn'),
+        (1, 'BoundarySaveDialog'),
+        (2, '_writeBoundary'),
+      ]) {
+        expect(
+          _problemsAfter(
+            'map_screen.dart',
+            (source) => withoutCheckAfter(
+              source,
+              member: '_PropertyMapState._saveBoundaryEdit',
+              index: index,
+              waitsFor: waitsFor,
+            ),
+          ),
+          [contains('_PropertyMapState._saveBoundaryEdit')],
+          reason: waitsFor,
+        );
+      }
+    });
+
+    test('S05-8 AC7: the check removed after "Add to the 2023 map?"', () {
+      expect(
+        _problemsAfter(
+          'map_screen.dart',
+          (source) => withoutCheckAfter(
+            source,
+            member: '_PropertyMapState._saveBoundary',
+            index: 1,
+            waitsFor: 'BoundaryYearAddDialog',
+          ),
+        ),
+        [contains('_PropertyMapState._saveBoundary')],
+      );
+    });
+
+    test('S05-8 AC7: the check removed after "Add to the 2023 map?"\'s '
+        'write', () {
+      expect(
+        _problemsAfter(
+          'map_screen.dart',
+          // The write's wait ends its `try`; its check follows the `try`,
+          // so the check is taken out of that statement.
+          (source) {
+            const check = '      if (!asked.still || !added) {';
+            expect(source, contains(check));
+            return source.replaceFirst(check, '      if (!added) {');
+          },
+        ),
+        [contains('_PropertyMapState._saveBoundary')],
+      );
+    });
+
+    test('S05-8 AC7: the check removed after "Change date"\'s picker in the '
+        "boundary's boxes", () {
+      expect(
+        _problemsAfter(
+          'boundary_change_box.dart',
+          (source) => withoutCheckAfter(
+            source,
+            member: '_BoundaryAnswersState._changeDate',
+            index: 0,
+            waitsFor: 'pickChangeDate',
+          ),
+        ),
+        [contains('_BoundaryAnswersState._changeDate')],
       );
     });
 

@@ -1041,8 +1041,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       loggedAccuracyMeters: saved == null
           ? _position?.accuracyMeters
           : saved.loggedAccuracyM,
+      // The boundary on the entry's start date as the form has it (S05-8
+      // AC3).
       boundary: ref
-          .watch(propertyBoundaryProvider(widget.propertyId))
+          .watch(
+            loggedSiteBoundaryProvider((
+              propertyId: widget.propertyId,
+              date: _start,
+            )),
+          )
           .value
           ?.area,
     );

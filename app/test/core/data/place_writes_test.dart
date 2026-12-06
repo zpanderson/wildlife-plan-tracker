@@ -8,7 +8,9 @@
 // days S05-13's `changedDates` names (AC6). S05-25 (2026-12-06): the
 // writes refuse what no screen offers ("Fix position" on a row with no
 // readable shape, AC2; "Change date" on a replaced row, AC3), and "Add to
-// the 2023 map?" follows the library's order (AC4).
+// the 2023 map?" follows the library's order (AC4). S05-8 (2026-12-06): the
+// boundary's writes keep the plain case from the day it was first drawn
+// (AC9), and today's boundary stays the one its readers read (AC6).
 import 'dart:convert';
 import 'dart:math';
 
@@ -23,9 +25,12 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/data/write/change_sink.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart'
+    show readBoundary;
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/inner_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
@@ -1610,6 +1615,243 @@ void main() {
     });
   });
 
+  group('S05-8 AC9 (D11, QA observation 35): the boundary\'s writes keep the '
+      'plain case, from the day it was first drawn', () {
+    /// The outline today's map shows, as a box would name it.
+    Future<ShownDates> todays() async =>
+        ShownDates.of((await boundaryHistory(propertyId)).today!);
+
+    test('S05-8 AC9: on the day the boundary was first drawn, "The property '
+        'changed" is refused as invalid, writing nothing, and "Fix the '
+        'outline" is written; the next day "The property changed" is '
+        'written', () async {
+      // Drawn today, Dec 5, 2026, at 15:00 UTC: its first row's
+      // created_at.
+      data.stamps.now = _now;
+      await data.properties.setBoundary(propertyId, outline(1));
+      expect(await data.properties.boundaryAddedOn(propertyId), _today);
+      final before = await snapshot();
+      await expectLater(
+        boundary.moved(
+          propertyId,
+          await todays(),
+          date: _today,
+          shape: outline(2),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before, reason: 'nothing written');
+
+      await boundary.fix(propertyId, await todays(), outline(2));
+      final fixed = await boundaryHistory(propertyId);
+      expect(fixed.rows, hasLength(1));
+      expect(fixed.today!.shape, outline(2));
+
+      data.stamps.now = _now.add(const Duration(days: 1));
+      await boundary.moved(
+        propertyId,
+        await todays(),
+        date: day(2026, 12, 6),
+        shape: outline(3),
+      );
+      final moved = await boundaryHistory(propertyId);
+      expect(moved.rows, hasLength(2));
+      expect(moved.today!.firstDay, day(2026, 12, 6));
+      expect(moved.onDate(_today)!.shape, outline(2));
+    });
+
+    test('S05-8 AC9: on the day the outline shown began, "The property '
+        'changed" is refused as invalid and a fix is written, though the '
+        'boundary was first drawn earlier', () async {
+      await seedBoundary(propertyId, [
+        _row('b1', null, outline(1), order: 1),
+        _row('b2', _today, outline(2), order: 2),
+      ]);
+      expect(
+        await data.properties.boundaryAddedOn(propertyId),
+        isNot(_today),
+        reason: 'the property was added in 2009',
+      );
+      final before = await snapshot();
+      await expectLater(
+        boundary.moved(
+          propertyId,
+          await todays(),
+          date: _today,
+          shape: outline(3),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before);
+      await boundary.fix(propertyId, await todays(), outline(3));
+      expect((await boundaryHistory(propertyId)).today!.shape, outline(3));
+    });
+
+    test(
+      'S05-8 AC9: the added date is the local date of the first row\'s '
+      'created_at, the row with the derived id, deleted or not; with no '
+      'such row, the day the property was added; none for no property',
+      () async {
+        // The property was added on Jan 1, 2009 (setUp).
+        expect(await data.properties.boundaryAddedOn(propertyId), day(2009));
+        data.stamps.now = DateTime.utc(2025, 3, 3, 15);
+        await data.properties.setBoundary(propertyId, outline(1));
+        expect(
+          await data.properties.boundaryAddedOn(propertyId),
+          day(2025, 3, 3),
+        );
+        // "Remove it from every year", then drawn again today: the first row
+        // is restored, with its created_at.
+        data.stamps.now = _now;
+        await data.properties.clearBoundary(propertyId);
+        expect(
+          await data.properties.boundaryAddedOn(propertyId),
+          day(2025, 3, 3),
+        );
+        await data.properties.setBoundary(propertyId, outline(2));
+        expect(
+          await data.properties.boundaryAddedOn(propertyId),
+          day(2025, 3, 3),
+        );
+        expect(
+          await data.properties.boundaryAddedOn('no-such-property'),
+          isNull,
+        );
+      },
+    );
+
+    test('S05-8 AC9: the write reads its added date from the same function '
+        'the screen does: a first row created today in this zone makes '
+        'today plain', () async {
+      // Created at 15:00 UTC, which is today in UTC and in US time zones.
+      data.stamps.now = _now;
+      await data.writer.insert(
+        data.db.propertyBoundaries,
+        PropertyBoundariesCompanion(
+          id: Value(firstBoundaryId(propertyId)),
+          propertyId: Value(propertyId),
+          boundary: Value(toGeoJson(outline(1))),
+        ),
+        data.stamps.stamp,
+      );
+      await data.properties.deriveBoundary(propertyId);
+      expect(
+        (await boundary.parent(propertyId))!.addedOn,
+        await data.properties.boundaryAddedOn(propertyId),
+      );
+      expect((await boundary.parent(propertyId))!.addedOn, _today);
+      await expectLater(
+        boundary.moved(
+          propertyId,
+          await todays(),
+          date: _today,
+          shape: outline(2),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+    });
+
+    test('S05-8: a stored boundary with no row (written before its rows) is '
+        'fixed through its default row, which the fix makes first', () async {
+      await data.db.customStatement(
+        'UPDATE properties SET boundary = ? WHERE id = ?',
+        [toGeoJson(outline(1)), propertyId],
+      );
+      final shown = ShownDates(id: firstBoundaryId(propertyId));
+      await boundary.fix(propertyId, shown, outline(2));
+      final rows = await data.properties.getBoundaryRows(propertyId);
+      expect(rows.single.id, firstBoundaryId(propertyId));
+      expect(rows.single.effectiveFrom, isNull);
+      expect(rows.single.geometry, outline(2));
+      expect(
+        (await data.properties.getById(propertyId))!.boundary,
+        toGeoJson(outline(2)),
+      );
+    });
+  });
+
+  group("S05-8 AC6: the overview's point, \"Place on map\" and saved "
+      "imagery read today's boundary, unchanged", () {
+    test("S05-8 AC6: after each of the boundary's answers, the stored "
+        'boundary they read (`properties.boundary`) is today\'s outline, and '
+        "the property's point is that outline's inner point; a change to a "
+        'past year alone leaves both as they were', () async {
+      await seedBoundary(propertyId, [
+        _row('b1', null, outline(1), order: 1),
+        _row('b2', day(2025), outline(2), order: 2),
+      ]);
+      Future<ShownDates> on(MapShown view) async =>
+          ShownDates.of((await boundaryHistory(propertyId)).shownIn(view)!);
+      Future<void> readsToday(String reason) async {
+        final row = (await data.properties.getById(propertyId))!;
+        final todays = (await boundaryHistory(propertyId)).today?.shape;
+        expect(
+          row.boundary,
+          todays == null ? isNull : toGeoJson(todays),
+          reason: reason,
+        );
+        final point = propertyMapPoint(
+          boundary: row.boundary,
+          mapPoint: row.mapPoint,
+          addressPoint: row.addressPoint,
+        );
+        expect(
+          point.point,
+          todays == null ? isNull : areaInnerPoint(todays as AreaGeometry),
+          reason: reason,
+        );
+        expect(
+          readBoundary(row.boundary).area,
+          todays,
+          reason: '$reason: saved imagery and "Place on map"',
+        );
+      }
+
+      await readsToday('seeded');
+      final todayBefore = (await data.properties.getById(propertyId))!.boundary;
+
+      // "It changed later" and "Fix the outline" on 2023: today's map isn't
+      // among the dates.
+      await boundary.movedLater(
+        propertyId,
+        await on(_y2023),
+        date: day(2024, 7, 1),
+        shape: outline(5),
+        view: _y2023,
+      );
+      await boundary.fix(propertyId, await on(_y2023), outline(6));
+      expect(
+        (await data.properties.getById(propertyId))!.boundary,
+        todayBefore,
+        reason: 'a past year alone',
+      );
+      await readsToday('after a past year');
+
+      // "The property changed" on today's map.
+      await boundary.moved(
+        propertyId,
+        await on(MapShown.today),
+        date: day(2026, 3),
+        shape: outline(7),
+      );
+      await readsToday('"The property changed"');
+      expect(
+        (await data.properties.getById(propertyId))!.boundary,
+        toGeoJson(outline(7)),
+      );
+
+      // "No boundary from" today: none, so the point falls through.
+      await boundary.notThereFrom(
+        propertyId,
+        await on(MapShown.today),
+        date: day(2026, 6),
+        view: MapShown.today,
+      );
+      await readsToday('"No boundary from"');
+      expect((await data.properties.getById(propertyId))!.boundary, isNull);
+    });
+  });
+
   group('S05-9 AC6: rows stored in the database change on exactly the days '
       'changedDates names (seeded)', () {
     test('S05-9 AC6: over seeded histories of a feature\'s placements, some '
@@ -1649,6 +1891,13 @@ void main() {
       final stats = await _StoredProperty(
         seed: 20261207,
         seedRows: (rows, prefix, now) async {
+          // Changed on 2026-12-06 by S05-8 AC9: the boundary's writes keep
+          // the plain case from its added date, which for rows with no
+          // first row is the day the property was added. Each property is
+          // added on Jan 1, 2009, as each feature is, so no seeded today
+          // is that day and the questions here (with no added date) ask
+          // what the writes accept.
+          data.stamps.now = DateTime.utc(2009, 1, 1, 12);
           final id = (await data.property('P${n++}')).id;
           await seedBoundary(id, rows, prefix: prefix, now: now);
           return id;
