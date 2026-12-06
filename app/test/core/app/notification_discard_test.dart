@@ -14,6 +14,7 @@ import 'package:wildlife_plan_tracker/core/domain/reminders/notification_request
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import 'package:wildlife_plan_tracker/core/widgets/photo_section.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
 import '../../features/log/entry_documents_test.dart' as documents;
@@ -260,8 +261,14 @@ void main() {
 
   group('S04-19 AC6: dialogs on the root navigator over the Map tab close '
       'before Home opens (triage R3.2)', () {
-    testWidgets('S04-19 AC6: "Move Feeder 4 here?" closes, Home shows B, and '
-        'the feeder isn\'t moved', (tester) async {
+    // Changed on 2026-12-06 by S05-20 (D43, AC1, AC3): the point found is
+    // unsaved work, so the reminder for B asks "Discard the move of Feeder
+    // 4 on Rocking R?" first, over the box; "Discard" then goes on as
+    // before. Was: no question.
+    testWidgets('S04-19 AC6, S05-20 AC3: "Move Feeder 4 here?" closes after '
+        'S05-20\'s "Discard", Home shows B, and the feeder isn\'t moved', (
+      tester,
+    ) async {
       late Property creek;
       late String feederId;
       final map = await mapWithProperty(
@@ -288,6 +295,11 @@ void main() {
 
       map.app.notifications.tap(payloadFor(homeOf(creek)));
       await tester.pumpAndSettle();
+      expect(
+        toolDiscardTitled('Discard the move of Feeder 4 on Rocking R?'),
+        findsOneWidget,
+      );
+      await answerToolQuestion(tester, discard: true);
       expect(tester.takeException(), isNull);
       expect(find.text('Move Feeder 4 here?'), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
@@ -296,8 +308,13 @@ void main() {
       expect((await map.row(feederId)).geometry, stored);
     });
 
-    testWidgets('S04-19 AC6: "Discard this drawing?" closes, Home shows B, and '
-        'nothing is saved', (tester) async {
+    // Changed on 2026-12-06 by S05-20 (D43; D04-12's sharing): the drawing
+    // has points, so the reminder for B asks it first, and "Discard this
+    // drawing?", already showing, answers for it: its "Discard" goes on to
+    // Home with B. Was: the reminder closed it with no answer.
+    testWidgets('S04-19 AC6, S05-20: "Discard this drawing?" answers for the '
+        'reminder; its "Discard" closes it, Home shows B, and nothing is '
+        'saved', (tester) async {
       late Property creek;
       final map = await mapWithProperty(
         tester,
@@ -312,6 +329,10 @@ void main() {
       expect(find.text('Discard this drawing?'), findsOneWidget);
 
       map.app.notifications.tap(payloadFor(homeOf(creek)));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget, reason: 'shared');
+      expect(toolDiscardDialog, findsNothing);
+      await tester.tap(dialogButton(DrawingTexts.discard));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Discard this drawing?'), findsNothing);

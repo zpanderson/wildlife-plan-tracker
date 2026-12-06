@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// A form with changes, as the registry knows it (D31, S04-19 AC4). A
 /// guarded form's `FormSession` gives one for its whole life, reading its
-/// own state (D42, S05-19); a surface that isn't a form (an edit on the
-/// map, S04-33) gives one while it has a change.
+/// own state (D42, S05-19). The map's tools aren't forms: they are
+/// [ToolGuard]s, asked when another property becomes current (D43,
+/// S05-20, which took the shape edit out of this registry).
 final class FormGuard {
   const FormGuard({
     required this.ask,
@@ -83,9 +84,8 @@ void reportFormError(Object error, StackTrace stack) {
 /// screen (a notification's other routes) asks nothing, but is dropped
 /// while a form's Save runs, or while a form closes itself after "Discard"
 /// ([mayPush], then [tellSaving]; S04-47): the form closes by popping the
-/// top route, which would then be the pushed one. A surface that isn't a form (an edit on the
-/// map) registers with [register] while it has a change and unregisters
-/// with [unregister].
+/// top route, which would then be the pushed one. Forms register with
+/// [register] and unregister with [unregister].
 class FormGuards {
   final _open = <Object, FormGuard>{};
 
@@ -159,7 +159,15 @@ class FormGuards {
   ///   S04-35 AC13).
   ///
   /// With no form counting, true at once.
-  Future<bool> mayReplaceStack() async {
+  ///
+  /// With [then], what the navigation ends besides the forms is asked once
+  /// every form has answered "Discard", and before any form drops what it
+  /// holds: the map's tools, when the route makes another property current
+  /// (D43, S05-20 AC7). It gives null when it asks nothing. Its "Keep
+  /// editing" (false) is the forms' too: each form asked is told it was
+  /// kept, nothing is dropped, and this is false, so each is left as it
+  /// was. A question of its that throws is handled as a form's.
+  Future<bool> mayReplaceStack({Future<bool>? Function()? then}) async {
     final busy = _busy;
     if (busy != null) {
       busy.tellBusy?.call();
@@ -187,6 +195,10 @@ class FormGuards {
           return false;
         }
       }
+      if (then?.call() case final asking? when !await asking) {
+        tellKept();
+        return false;
+      }
     } catch (_) {
       tellKept();
       rethrow;
@@ -205,3 +217,76 @@ class FormGuards {
 /// The open forms with a change, or whose Save runs (S04-19 AC4, S04-25
 /// AC6).
 final formGuardsProvider = Provider<FormGuards>((ref) => FormGuards());
+
+/// A map tool, as D43 asks about it (S05-20): a drawing, a "Move" or a
+/// shape edit, and Sprint 5's later tools. The map registers its tools
+/// while it is mounted; what the guard answers reads their state now.
+final class ToolGuard {
+  const ToolGuard({
+    required this.propertyId,
+    required this.holds,
+    required this.ask,
+  });
+
+  /// The property the tools run on: the one the map shows now.
+  final String Function() propertyId;
+
+  /// Whether a tool holds unsaved work now: a drawing with at least one
+  /// point, a "Move" whose point has moved, a changed shape edit (S05-20
+  /// AC1). A tool with nothing unsaved, or whose write runs, holds none
+  /// (AC5). A pure query.
+  final bool Function() holds;
+
+  /// Asks whether the tool's work may be dropped, naming the tool and the
+  /// property (S05-20 AC1). "Discard" ends the tool, writing nothing, and
+  /// is true; "Keep editing" leaves it as it was and is false.
+  final Future<bool> Function() ask;
+}
+
+/// The map's tools (D43, S05-20). What ends a tool's unsaved work asks
+/// first, at the place that ends it: another property becoming current
+/// asks here, inside D25's one function
+/// (`CurrentPropertySelector.select`), whatever called it. Leaving a tab
+/// asks nothing, since the tab keeps its tools, and nor does choosing the
+/// property the tools run on.
+class ToolGuards {
+  final _open = <Object, ToolGuard>{};
+
+  /// Registers [owner] (a map's State) with [guard], or replaces its guard.
+  void register(Object owner, ToolGuard guard) => _open[owner] = guard;
+
+  /// Removes [owner]; nothing happens when it isn't registered.
+  void unregister(Object owner) => _open.remove(owner);
+
+  /// The tools that making [propertyId] current would end with unsaved
+  /// work, the last registered first.
+  List<ToolGuard> _endedBy(String propertyId) => [
+    for (final guard in _open.values.toList().reversed)
+      if (guard.propertyId() != propertyId && guard.holds()) guard,
+  ];
+
+  /// Whether making [propertyId] current would ask: a tool on another
+  /// property holds unsaved work. A pure query.
+  bool asksFor(String propertyId) => _endedBy(propertyId).isNotEmpty;
+
+  /// Asks each tool that making [propertyId] current would end with
+  /// unsaved work; null when there is none, so nothing is asked and the
+  /// caller goes on at once (S05-20 AC5). True once each has answered
+  /// "Discard" (each has ended, writing nothing); false at the first "Keep
+  /// editing", and the tools not asked yet are left as they were.
+  Future<bool>? askBefore(String propertyId) {
+    final tools = _endedBy(propertyId);
+    if (tools.isEmpty) return null;
+    return () async {
+      for (final tool in tools) {
+        // One that an earlier answer left with nothing to lose isn't asked.
+        if (!tool.holds()) continue;
+        if (!await tool.ask()) return false;
+      }
+      return true;
+    }();
+  }
+}
+
+/// The map's tools (D43, S05-20).
+final toolGuardsProvider = Provider<ToolGuards>((ref) => ToolGuards());

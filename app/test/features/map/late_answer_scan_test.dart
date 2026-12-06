@@ -50,6 +50,11 @@ const _exemptions = {
   'map_data.dart showHiddenFeature':
       "the filter is the property's own, read and saved whatever shows, as "
       'MapFilterStore.showFeature did; only a failure is said.',
+  // S05-20 AC9 (2026-12-06): the filter to be saved is given to the Map
+  // tab's question first, when it changes the view shown.
+  'map_data.dart showHiddenFeature #2':
+      "the Map tab's own question says whether to go on, and the filter is "
+      "the property's own, saved whatever shows (S05-20 AC9).",
   'boundary_sheet.dart useBoundaryAcres':
       'only a failure is said, in a messenger read before the write (S04-32 '
       'AC1), whatever shows by then.',

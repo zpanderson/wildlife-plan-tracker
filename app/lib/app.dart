@@ -145,7 +145,9 @@ GoRouter buildRouter({
                   focusFeatureId: query[AppRoutes.featureIdParam],
                   focusDate: query[AppRoutes.mapDateParam],
                 );
-                if (propertyId == null) return screen;
+                // Wrapped with or without `propertyId`, so the map keeps
+                // its state (and a tool its work) when a link with one
+                // opens over `/map` (S05-20 AC9).
                 return OpensForProperty(propertyId: propertyId, child: screen);
               },
             ),

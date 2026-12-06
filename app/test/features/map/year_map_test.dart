@@ -27,6 +27,8 @@ import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
+import '../../support/discard_helpers.dart'
+    show answerToolQuestion, toolDiscardTitled;
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/year_map_helpers.dart';
@@ -310,9 +312,13 @@ void main() {
       expect(yearCard, findsOneWidget);
     });
 
-    testWidgets('S05-3 AC5: the card stays while a tool runs: a drawing '
-        'begun on today\'s map ends when a past year is chosen, and the '
-        'card shows', (tester) async {
+    // Changed on 2026-12-06 by S05-20 (AC9, D43): the drawing has a point,
+    // so the year asks "Discard your drawing on Hilltop Ranch?" first;
+    // "Discard" ends it and the year is chosen. Was: it ended with no
+    // question.
+    testWidgets('S05-3 AC5, S05-20 AC9: the card stays while a tool runs: a '
+        'drawing begun on today\'s map ends when a past year is chosen, '
+        'after S05-20\'s question, and the card shows', (tester) async {
       final ranch = await YearRanch.make();
       await ranch.open(tester);
       await tester.tap(find.text(addLabel));
@@ -328,6 +334,11 @@ void main() {
       // and the card is there.
       await openFiltersSheet(tester);
       await tapInSheet(tester, yearChip(2023));
+      expect(
+        toolDiscardTitled('Discard your drawing on Hilltop Ranch?'),
+        findsOneWidget,
+      );
+      await answerToolQuestion(tester, discard: true);
       await closeFiltersSheet(tester);
       expect(find.byType(DrawingBar), findsNothing);
       expect(yearCard, findsOneWidget);
@@ -793,11 +804,17 @@ void main() {
       }
     });
 
-    testWidgets('QA S05-3 (round 6, reading 3): a year chosen during "Edit '
-        'shape" with the shape changed ends the edit with no question; the '
-        'change is lost, nothing is saved and nothing is left to ask about', (
-      tester,
-    ) async {
+    // Changed on 2026-12-06 by S05-20 (AC9, D43; reading 3 is closed by
+    // it): the year now asks "Discard changes to the shape of Food plot 1
+    // on Hilltop Ranch?" first, and "Discard" ends the edit. Was "QA S05-3
+    // (round 6, reading 3): a year chosen during "Edit shape" with the
+    // shape changed ends the edit with no question; the change is lost,
+    // nothing is saved and nothing is left to ask about", which read the
+    // forms' registry.
+    testWidgets('QA S05-3 (round 6, reading 3), S05-20 AC9: a year chosen '
+        'during "Edit shape" with the shape changed asks S05-20\'s question; '
+        '"Discard" ends the edit, nothing is saved and nothing is left to '
+        'ask about', (tester) async {
       final ranch = await YearRanch.make();
       final plot = await ranch.map.add(
         ranch.property.id,
@@ -814,17 +831,24 @@ void main() {
       expect(editBar, findsOneWidget);
       ranch.map.surface.dragVertex(plot.info.id, 0, [gp(29.99, -98.0)]);
       await tester.pumpAndSettle();
-      final guards = ProviderScope.containerOf(
+      final tools = ProviderScope.containerOf(
         tester.element(find.byType(MapScreen)),
-      ).read(formGuardsProvider);
-      expect(guards.hasChanges, isTrue);
+      ).read(toolGuardsProvider);
+      expect(tools.asksFor('another property'), isTrue);
 
       await openFiltersSheet(tester);
       await tapInSheet(tester, yearChip(2023));
+      expect(
+        toolDiscardTitled(
+          'Discard changes to the shape of Food plot 1 on Hilltop Ranch?',
+        ),
+        findsOneWidget,
+      );
+      await answerToolQuestion(tester, discard: true);
       await closeFiltersSheet(tester);
       expect(editBar, findsNothing);
       expect(find.text(DrawingTexts.discardShapeTitle), findsNothing);
-      expect(guards.hasChanges, isFalse);
+      expect(tools.asksFor('another property'), isFalse);
       final stored = await ranch.map.features.getFeature(plot.info.id);
       expect(stored!.info.geometry, rectangle);
       expect(yearCard, findsOneWidget);
