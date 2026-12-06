@@ -123,9 +123,13 @@ void main() {
       ]);
     });
 
-    test('S05-13 AC3: a move on Jan 1 after the year ends the place on Dec '
-        '31: nothing is offered past the year, and no line says it was '
-        'removed or still there', () {
+    // Changed on 2026-12-06 by S05-10 AC12 (QA observation 24): the three
+    // answers that aren't offered give a reason of their own, and its line
+    // shows once. Was "… and no line says it was removed or still there",
+    // with no line at all (S05-13's reading 3).
+    test('S05-13 AC3, S05-10 AC12: a move on Jan 1 after the year ends the '
+        'place on Dec 31: nothing is offered past the year, and one line says '
+        '2023 was its last year here, then the closing line once', () {
       final h = history([
         place('first', null, spot(1)),
         place('moved', day(2024), spot(2)),
@@ -142,7 +146,22 @@ void main() {
       expect(offers.where((o) => o.isOffered), [const Offered()]);
       expect(
         whyNotOfferedLines(offers, name: 'Feeder 4', kind: GeometryKind.point),
-        isEmpty,
+        [
+          'Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here.',
+          'To change that, use "Where it\'s been".',
+        ],
+      );
+      expect(
+        whyNotOfferedLines(
+          offers,
+          name: 'Food plot 2',
+          kind: GeometryKind.area,
+        ),
+        [
+          'Food plot 2 changed on Jan 1, 2024, so 2023 was its last year with '
+              'this shape.',
+          'To change that, use "Where it\'s been".',
+        ],
       );
     });
 
@@ -319,6 +338,83 @@ void main() {
       expect(
         mapsThatChangeLine(const MapYears.none(today: true)),
         "Maps that change: today's.",
+      );
+    });
+  });
+
+  // Added on 2026-12-06 by S05-10.
+  group('S05-10 AC2, AC7, AC12: a past year\'s texts', () {
+    test('S05-10 AC12: the line for a move on Jan 1 after the year: "moved" '
+        'and "here" for a point, "changed" and "with this shape" for a line '
+        'or an area', () {
+      final why = WhyNotOffered(
+        WhyNotOfferedKind.lastYearBeforeMove,
+        day(2024),
+        year: 2023,
+      );
+      expect(
+        whyNotOfferedLine(why, name: 'Feeder 4', kind: GeometryKind.point),
+        'Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here.',
+      );
+      expect(
+        whyNotOfferedLine(why, name: 'Food plot 2', kind: GeometryKind.area),
+        'Food plot 2 changed on Jan 1, 2024, so 2023 was its last year with '
+        'this shape.',
+      );
+      expect(
+        whyNotOfferedLine(why, name: 'North fence', kind: GeometryKind.line),
+        'North fence changed on Jan 1, 2024, so 2023 was its last year with '
+        'this shape.',
+      );
+    });
+
+    test('S05-10 AC2: "It moved later"\'s sentence names the dates it '
+        'changes and says later dates don\'t, with or without a first day, '
+        'for a point, a shape and the boundary', () {
+      final upTo = ChangedDates(
+        last: day(2023, 12, 31),
+        maps: const MapYears(last: 2023, today: false),
+      );
+      final both = ChangedDates(
+        first: day(2022, 6, 14),
+        last: day(2023, 12, 31),
+        maps: const MapYears(first: 2022, last: 2023, today: false),
+      );
+      expect(
+        laterUnchangedSentence(feeder, upTo, from: day(2024)),
+        'This changes where Feeder 4 was up to Dec 31, 2023. From Jan 1, '
+        '2024 nothing changes.',
+      );
+      expect(
+        laterUnchangedSentence(feeder, both, from: day(2024)),
+        'This changes where Feeder 4 was from Jun 14, 2022 to Dec 31, 2023. '
+        'From Jan 1, 2024 nothing changes.',
+      );
+      expect(
+        laterUnchangedSentence(plot, upTo, from: day(2024)),
+        'This changes the shape of Food plot 2 up to Dec 31, 2023. From Jan '
+        '1, 2024 nothing changes.',
+      );
+      expect(
+        laterUnchangedSentence(boundary, upTo, from: day(2024)),
+        'This changes the property boundary up to Dec 31, 2023. From Jan 1, '
+        '2024 nothing changes.',
+      );
+    });
+
+    test('S05-10 AC7: the message after "It moved later" and "It changed '
+        'later"', () {
+      expect(
+        changedLaterMessage(feeder, day(2023, 12, 31)),
+        'Feeder 4 was here until Dec 31, 2023.',
+      );
+      expect(
+        changedLaterMessage(plot, day(2023, 12, 31)),
+        'Food plot 2 had this shape until Dec 31, 2023.',
+      );
+      expect(
+        changedLaterMessage(fence, day(2024, 2, 29)),
+        'North fence had this shape until Feb 29, 2024.',
       );
     });
   });

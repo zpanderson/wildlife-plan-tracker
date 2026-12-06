@@ -531,19 +531,23 @@ void main() {
   });
 
   group('S05-12 AC5: the tools during a visit', () {
-    testWidgets('S05-12 AC5: the sheet says "This map can\'t be changed '
-        'yet." with "Move" and "Delete" off; "Log work here" and "Edit" '
-        'work', (tester) async {
+    // Changed on 2026-12-06 by S05-10: "Move" and "Edit shape" are on
+    // during a visit, so "This map can't be changed yet." no longer shows
+    // beside them; "Delete" stays off until S05-14. Was: the line, and
+    // "Move" off for both feeders.
+    testWidgets('S05-12 AC5, S05-10: during a visit "Delete" is off and "Log '
+        'work here" and "Edit" work; "Move" is on (S05-10), so the sheet '
+        'doesn\'t say "This map can\'t be changed yet."', (tester) async {
       final ranch = await YearRanch.make();
       await ranch.open(tester);
       await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
       expect(
         inFeatureSheet(find.text("This map can't be changed yet.")),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.move)),
-        isFalse,
+        isTrue,
       );
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.delete)),
@@ -564,11 +568,17 @@ void main() {
       expect(sheetName(tester), 'Feeder 4');
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.move)),
+        isTrue,
+      );
+      expect(
+        enabled(tester, featureSheetButton(FeatureSheetTexts.delete)),
         isFalse,
       );
     });
 
-    testWidgets('S05-12 AC5: "Edit shape" is off during a visit', (
+    // Changed on 2026-12-06 by S05-10, which turns "Edit shape" on during
+    // a visit. Was "S05-12 AC5: "Edit shape" is off during a visit".
+    testWidgets('S05-12 AC5, S05-10: "Edit shape" is on during a visit', (
       tester,
     ) async {
       final ranch = await YearRanch.make();
@@ -589,7 +599,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.editShape)),
-        isFalse,
+        isTrue,
       );
     });
 

@@ -48,14 +48,18 @@ ScenePoint movingScenePoint(
 }
 
 /// "Move Feeder 4 here?" (S03-10 AC5): where to, and for a GPS fix its
-/// accuracy line and S03-9 AC2's warning. It closes with a [ChangeAnswer],
-/// or null for "Cancel".
+/// accuracy line and S03-9 AC2's warning. It closes with a [ChangeAnswer];
+/// with [MoveBoxClosed.canceled] for "Cancel", Back or a tap outside; or
+/// with null when closed from outside (D05-6).
 ///
-/// On today's map (S05-4) it asks what [question] needs: in the plain case
+/// It asks what [question] needs (`changeBoxFor`): in today's plain case
 /// (the day the feature was added or last moved, S05-13 AC4), or with no
 /// [question], today's "Cancel" and "Move", "Move" being a fix; otherwise
-/// "It moved" or "Fix position", or "Fix position" alone
-/// ([ChangeAnswers]), and "Cancel".
+/// the answers of [ChangeAnswers] and "Cancel": on today's map "It moved"
+/// or "Fix position" (S05-4), on a past year "It moved later" or "Fix
+/// position" under the title "Change the 2023 map?" (S05-10 AC1, AC2), and
+/// on a date, or for a move started for a fix ([fixOnly]), "Fix position"
+/// alone (S05-10 AC8).
 class MovePointDialog extends StatelessWidget {
   const MovePointDialog({
     super.key,
@@ -64,6 +68,7 @@ class MovePointDialog extends StatelessWidget {
     this.accuracyMeters,
     this.featureId,
     this.question,
+    this.fixOnly = false,
   });
 
   final String name;
@@ -77,20 +82,43 @@ class MovePointDialog extends StatelessWidget {
   /// (D40, design 6.10).
   final PlaceQuestion? question;
 
+  /// The move was started for a fix, from "Where it's been" (S05-6 AC4).
+  final bool fixOnly;
+
   @override
   Widget build(BuildContext context) {
+    final question = this.question;
+    final asks =
+        question != null &&
+        featureId != null &&
+        changeBoxFor(question, fixOnly: fixOnly) != ChangeBox.plain;
+    final title = moveFeatureTitle(name);
+    // Back and a tap outside close it as "Cancel" does; only a close from
+    // outside (a reminder's `closeRootPopups`) gives null (D05-6).
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(MoveBoxClosed.canceled);
+      },
+      child: _dialog(context, asks: asks, title: title),
+    );
+  }
+
+  Widget _dialog(
+    BuildContext context, {
+    required bool asks,
+    required String title,
+  }) {
     // Neither for an accuracy too large to show (S04-37 AC4).
     final accuracy = accuracyLabel(accuracyMeters);
     final warning = moveRoughPositionWarning(accuracyMeters);
     final question = this.question;
     final featureId = this.featureId;
-    final asks =
-        question != null &&
-        featureId != null &&
-        todaysChangeBox(question) != TodaysChangeBox.plain;
     return AlertDialog(
       scrollable: asks,
-      title: Text(moveFeatureTitle(name)),
+      title: Text(
+        asks && question != null ? changeBoxTitle(question, title) : title,
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,23 +130,24 @@ class MovePointDialog extends StatelessWidget {
             const SizedBox(height: 8),
             Text(warning, key: const ValueKey('move-warning')),
           ],
-          if (asks) ...[
+          if (asks && question != null && featureId != null) ...[
             const SizedBox(height: 16),
             ChangeAnswers(
               question: question,
               featureId: featureId,
               name: name,
               kind: GeometryKind.point,
+              fixOnly: fixOnly,
             ),
           ],
         ],
       ),
       actions: [
         if (asks)
-          const ChangeBoxCancel()
+          const ChangeBoxCancel(result: MoveBoxClosed.canceled)
         else ...[
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(context).pop(MoveBoxClosed.canceled),
             child: const Text(MoveTexts.cancel),
           ),
           TextButton(

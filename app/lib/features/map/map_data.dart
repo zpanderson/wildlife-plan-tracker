@@ -302,8 +302,9 @@ final class MapView {
     _ => null,
   };
 
-  /// Whether the map's tools are on: not on a past year (S05-3 AC7) nor
-  /// on a date (S05-12 AC5).
+  /// Whether "Add" and the boundary's tools are on: not on a past year
+  /// (S05-3 AC7) nor on a date (S05-12 AC5). "Move" and "Edit shape" are
+  /// on in every view (S05-10).
   bool get changeable => !pastYear && visit == null;
 
   /// This view with [scene] in place of its own: the shape being drawn or

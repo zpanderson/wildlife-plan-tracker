@@ -134,6 +134,13 @@ enum WhyNotOfferedKind {
   /// "No longer there": "Feeder 4 is already marked removed from Jun 2,
   /// 2025."
   alreadyRemoved,
+
+  /// "It moved later", "It wasn't there yet" and "No longer there" on a
+  /// past year whose place shown ends on Dec 31 because the feature moved
+  /// on Jan 1 after it (S05-10 AC12; QA observation 24): "Feeder 4 moved
+  /// on Jan 1, 2024, so 2023 was its last year here." [WhyNotOffered.date]
+  /// is the day of the move, [WhyNotOffered.year] the year shown.
+  lastYearBeforeMove,
 }
 
 /// A reason an answer isn't offered, with its date (and year).
@@ -220,17 +227,12 @@ AnswerOffer offerFix(PlaceQuestion q) =>
 /// place shown runs past Dec 31 of it. Its date is from Jan 1 of the next
 /// year to the place's last day, or today; Jan 1 of the next year by
 /// default. Not offered, with a line, when the place was removed in the
-/// year; with no line when it moved on Jan 1 after it (it ends on Dec 31,
-/// which design 6.11 doesn't cover).
+/// year, or when it moved on Jan 1 after it, so that it ends on Dec 31
+/// (S05-10 AC12, [WhyNotOfferedKind.lastYearBeforeMove]).
 AnswerOffer offerMovedLater(PlaceQuestion q) {
   final year = q.pastYear;
   if (year == null) return const NotOffered();
-  if (!_runsPast(q.shown, year)) {
-    return _notOffered(
-      WhyNotOfferedKind.removedSoDidNotMoveAfter,
-      q.shown.removedOn,
-    );
-  }
+  if (!_runsPast(q.shown, year)) return _endsInTheYear(q, year);
   return _afterTheYear(q, year);
 }
 
@@ -244,9 +246,10 @@ AnswerOffer offerNotThereYet(PlaceQuestion q) {
     return _notOffered(WhyNotOfferedKind.somewhereElseBefore, q.shown.firstDay);
   }
   if (!_runsPast(q.shown, year)) {
-    return _notOffered(
-      WhyNotOfferedKind.removedSoPutInBefore,
-      q.shown.removedOn,
+    return _endsInTheYear(
+      q,
+      year,
+      removed: WhyNotOfferedKind.removedSoPutInBefore,
     );
   }
   return _afterTheYear(q, year);
@@ -264,9 +267,12 @@ AnswerOffer offerNoLongerThere(PlaceQuestion q) {
     if (next.isNotThere) {
       return _notOffered(WhyNotOfferedKind.alreadyRemoved, q.shown.nextDay);
     }
+    // Only a past year names the year in its line (S05-13's reading 7).
+    if (year == null) return const NotOffered();
     // A move on Jan 1 after the year ends the place on Dec 31: it wasn't
-    // still there after the year, and 6.11 has no line for that.
-    if (year == null || !_runsPast(q.shown, year)) return const NotOffered();
+    // still there after the year, and the line says 2023 was its last year
+    // there (S05-10 AC12).
+    if (!_runsPast(q.shown, year)) return _endsInTheYear(q, year);
     return _notOffered(
       WhyNotOfferedKind.movedSoStillThereAfter,
       q.shown.nextDay,
@@ -799,6 +805,24 @@ MapYears _yearsDrawing({
 bool _runsPast(Place place, int year) {
   final last = place.lastDay;
   return last == null || last.year > year;
+}
+
+/// Not offered, on [year]'s map, for a place shown that ends inside the
+/// year: taken down that year ([removed]'s line, "Feeder 4 was removed on
+/// Jun 2, 2023, …"), or followed by a place from Jan 1 after it, the only
+/// other way a place the year's map draws ends in the year
+/// ([WhyNotOfferedKind.lastYearBeforeMove], S05-10 AC12). Anything else
+/// (only stored dates that aren't real dates can make it, D16) has no line.
+AnswerOffer _endsInTheYear(
+  PlaceQuestion q,
+  int year, {
+  WhyNotOfferedKind removed = WhyNotOfferedKind.removedSoDidNotMoveAfter,
+}) {
+  final shown = q.shown;
+  if (shown.followedByNotThere) return _notOffered(removed, shown.removedOn);
+  final moved = shown.nextDay;
+  if (moved != DateTime.utc(year + 1)) return const NotOffered();
+  return _notOffered(WhyNotOfferedKind.lastYearBeforeMove, moved, year: year);
 }
 
 /// [_fromDate]'s offer for a date from Jan 1 after [year] to the place's

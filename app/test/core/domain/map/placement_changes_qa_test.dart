@@ -504,8 +504,13 @@ void main() {
       );
     });
 
-    test('QA S05-13 AC1, AC3 (reading 3): moved on Jan 1 after the year '
-        'shown: only "Fix position" is offered, and no line', () {
+    // Changed on 2026-12-06 by S05-10 AC12 (QA observation 24): the
+    // answers that aren't offered give their reason, one line shown once.
+    // Was "… only "Fix position" is offered, and no line", with
+    // `whyNotOfferedLines` empty.
+    test('QA S05-13 AC1, AC3 (reading 3), S05-10 AC12: moved on Jan 1 after '
+        'the year shown: only "Fix position" is offered, and one line says '
+        'why', () {
       final h = history([
         place('a', null, spot(1)),
         place('b', day(2024), spot(2)),
@@ -519,10 +524,10 @@ void main() {
         for (final answer in PlaceAnswer.values) offerFor(answer, q),
       ];
       expect(offers.whereType<Offered>(), [const Offered()]);
-      expect(
-        whyNotOfferedLines(offers, name: 'Feeder 4', kind: spot(1).kind),
-        isEmpty,
-      );
+      expect(whyNotOfferedLines(offers, name: 'Feeder 4', kind: spot(1).kind), [
+        'Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here.',
+        'To change that, use "Where it\'s been".',
+      ]);
     });
   });
 

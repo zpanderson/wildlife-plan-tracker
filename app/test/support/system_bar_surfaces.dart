@@ -1006,4 +1006,29 @@ final barSurfaces = <BarSurface>[
     'dialog features/settings/backup_screen.dart _BackupScreenState._confirm',
   ])
     BarSurface(key, key, clearBy: showDialogSafeArea),
+  // S05-10 AC9: a past year's and a date's boxes. They are shown by the
+  // same two showDialog calls as today's (`MovePointDialog`,
+  // `ShapeChangeDialog`), so they share those keys; a row each names them.
+  for (final (name, key) in [
+    (
+      '"Change the 2023 map?" after "Move" on a past year (S05-10 AC1)',
+      'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    ),
+    (
+      '"Change the 2023 map?" after "Edit shape"\'s Save on a past year '
+          '(S05-10 AC6)',
+      'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    ),
+    (
+      '"Move Feeder 4 here?" with "Fix position" alone, on a date (S05-10 '
+          'AC8)',
+      'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    ),
+    (
+      '"Save the new shape of Food plot 2?" with "Fix the outline" alone, '
+          'on a date (S05-10 AC8)',
+      'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    ),
+  ])
+    BarSurface(name, key, clearBy: showDialogSafeArea),
 ];

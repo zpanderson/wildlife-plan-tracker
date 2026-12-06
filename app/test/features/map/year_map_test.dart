@@ -468,24 +468,24 @@ void main() {
   });
 
   group('S05-3 AC7: the tools are off on a past year', () {
-    testWidgets('S05-3 AC7: the feature\'s sheet says "This map can\'t be '
-        'changed yet." above its buttons; "Move" and "Delete" are off and '
-        '"Log work here" works', (tester) async {
+    // Changed on 2026-12-06 by S05-10: "Move" and "Edit shape" are on on a
+    // past year, so "This map can't be changed yet." no longer shows beside
+    // them; "Delete" stays off until S05-14. Was: the line above the
+    // buttons, and "Move" off.
+    testWidgets('S05-3 AC7, S05-10: on a past year "Delete" is off and "Log '
+        'work here" works; "Move" is on (S05-10), so the sheet doesn\'t say '
+        '"This map can\'t be changed yet."', (tester) async {
       final ranch = await YearRanch.make();
       await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
       await ranch.open(tester);
       ranch.map.surface.tapFeature(ranch.f1);
       await tester.pumpAndSettle();
       final line = inFeatureSheet(find.text("This map can't be changed yet."));
-      expect(line, findsOneWidget);
+      expect(line, findsNothing);
       final logWork = featureSheetButton(FeatureSheetTexts.logWorkHere);
       expect(
-        tester.getTopLeft(line).dy,
-        lessThan(tester.getTopLeft(logWork).dy),
-      );
-      expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.move)),
-        isFalse,
+        isTrue,
       );
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.delete)),
@@ -502,7 +502,9 @@ void main() {
       expect(featureSheet, findsNothing, reason: 'the log form is pushed');
     });
 
-    testWidgets('S05-3 AC7: "Edit shape" is off on a past year', (
+    // Changed on 2026-12-06 by S05-10, which turns "Edit shape" on on a
+    // past year. Was "S05-3 AC7: "Edit shape" is off on a past year".
+    testWidgets('S05-3 AC7, S05-10: "Edit shape" is on on a past year', (
       tester,
     ) async {
       final ranch = await YearRanch.make();
@@ -517,7 +519,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.editShape)),
-        isFalse,
+        isTrue,
       );
     });
 

@@ -1280,12 +1280,13 @@ void main() {
       expect((await map.app.properties.getById(creek.id))!.boundary, isNull);
     });
 
-    testWidgets('QA S05-20 AC4 (round 9, as built, D05-6): "Move Feeder 4 '
-        'here?" open when a reminder for Home Ranch itself is tapped: nothing '
-        'is asked and Home shows; back on the Map tab "Move" is there, but '
-        'the point is back where it was stored: the drag is lost unasked', (
-      tester,
-    ) async {
+    // D05-6, fixed on 2026-12-06 in S05-10's batch: QA's "(as built,
+    // D05-6)" test, which pinned the drag lost, is deleted (T3); this one
+    // pins the fix.
+    testWidgets('S05-20 AC4 (D05-6): "Move Feeder 4 here?" open when a '
+        'reminder for Home Ranch itself is tapped: nothing is asked and Home '
+        'shows; back on the Map tab "Move" is there as left, the point where '
+        'it was dragged, still unsaved', (tester) async {
       final r = await Ranch.make();
       final before = await r.stored();
       await r.open(tester);
@@ -1299,15 +1300,65 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(appBarText('Home Ranch'), findsOneWidget);
       await openMapTab(tester);
-      expect(toolBar(Tool.move), findsOneWidget, reason: 'the tool is there');
-      expect(
-        r.map.surface.scene.points
-            .singleWhere((p) => p.featureId == r.feeder)
-            .point,
-        isNot(movedTo),
-        reason: 'D05-6: the drag is gone',
+      r.expectKept(Tool.move);
+      expect(toolGuardsOf(tester).asksFor(r.creek.id), isTrue);
+      expect(await r.stored(), before);
+      // Let go again: the box asks (today's "Move": Feeder 4 was added
+      // today), and its answer writes.
+      r.map.surface.endMarkerDrag(r.feeder);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Move'),
+        ),
       );
-      expect(toolGuardsOf(tester).asksFor(r.creek.id), isFalse);
+      await tester.pumpAndSettle();
+      expect(
+        (await r.map.row(r.feeder)).geometry,
+        toGeoJson(PointGeometry(movedTo)),
+      );
+    });
+
+    testWidgets('S05-20 AC4 (D05-6): "Cancel", Back and a tap outside "Move '
+        'Feeder 4 here?" still put the point back and keep moving', (
+      tester,
+    ) async {
+      final r = await Ranch.make();
+      final before = await r.stored();
+      await r.open(tester);
+      await r.start(tester, Tool.move);
+      for (final close in ['Cancel', 'back', 'outside']) {
+        r.map.surface.dragMarker(r.feeder, movedTo);
+        await tester.pump();
+        r.map.surface.endMarkerDrag(r.feeder);
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget, reason: close);
+        switch (close) {
+          case 'Cancel':
+            await tester.tap(
+              find.descendant(
+                of: find.byType(AlertDialog),
+                matching: find.text('Cancel'),
+              ),
+            );
+          case 'back':
+            await tester.binding.handlePopRoute();
+          default:
+            await tester.tapAt(const Offset(5, 5));
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing, reason: close);
+        expect(toolBar(Tool.move), findsOneWidget, reason: close);
+        expect(
+          r.map.surface.scene.points
+              .singleWhere((p) => p.featureId == r.feeder)
+              .point,
+          isNot(movedTo),
+          reason: close,
+        );
+        expect(toolGuardsOf(tester).asksFor(r.creek.id), isFalse);
+      }
       expect(await r.stored(), before);
     });
 

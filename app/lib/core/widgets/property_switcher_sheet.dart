@@ -94,8 +94,16 @@ class PropertySwitcherSheet extends ConsumerWidget {
                             )
                           : null,
                       onTap: () async {
+                        // The sheet, taken before the wait: S05-20's
+                        // question can keep `select` waiting, and a
+                        // tapped reminder closes the sheet meanwhile
+                        // (`closeRootPopups`). Then nothing is left to
+                        // pop, and a pop would take the page under it
+                        // (D05-5; D44: check after every wait).
                         final navigator = Navigator.of(context);
+                        final sheet = ModalRoute.of(context);
                         await selectCurrentProperty(ref, property.id);
+                        if (sheet == null || !sheet.isCurrent) return;
                         navigator.pop();
                       },
                     ),
