@@ -571,7 +571,8 @@ ChangedDates addedDates({
 /// - [PlaceAnswer.moved]: a new row from [date] with [shape];
 /// - [PlaceAnswer.movedLater]: a new row with [shape] and the place
 ///   shown's date as stored, and the place shown gets [date];
-/// - [PlaceAnswer.notThereYet]: the place shown gets [date];
+/// - [PlaceAnswer.notThereYet]: the place shown gets [date], as
+///   [applyDate] gives it (the rows it replaced go with it);
 /// - [PlaceAnswer.noLongerThere]: a new "not there" row from [date];
 /// - [PlaceAnswer.back]: a new row from [date] with the place shown's
 ///   shape, as stored (one this version can't read included, D16).
@@ -620,8 +621,8 @@ List<Placement> applyAnswer(
         ),
       );
     case PlaceAnswer.notThereYet:
-      final index = indexOfShown();
-      rows[index] = _withDate(rows[index], needDate());
+      indexOfShown();
+      return applyDate(rows, id: id, date: needDate());
     case PlaceAnswer.noLongerThere:
       rows.add(
         Placement(
@@ -644,6 +645,58 @@ List<Placement> applyAnswer(
       );
   }
   return rows;
+}
+
+/// [live] with the row [id] from [date] instead (null: from the beginning):
+/// "It wasn't there yet", "On the property since" and "Change date" (S05-9
+/// AC1). A date that couldn't be read is replaced.
+///
+/// When the row counts, the rows it replaced (the same stored date, before
+/// it in the order, `PlaceHistory.replaced`) take [date] with it, so they
+/// stay replaced and never count again because of this change: the place
+/// changes on exactly the dates the box named (D40; QA observation 27, fixed
+/// in S05-9's batch). When the row is itself replaced, it alone moves. A
+/// row that says nothing is left as it is.
+///
+/// An [ArgumentError] when no row of [live] has [id].
+List<Placement> applyDate(
+  Iterable<Placement> live, {
+  required String id,
+  required DateTime? date,
+}) {
+  final rows = [...live];
+  final index = rows.indexWhere((row) => row.id == id);
+  if (index < 0) throw ArgumentError.value(id, 'id', 'not in the rows');
+  final moving = rowsReplacedBy(rows, id).map((row) => row.id).toSet()..add(id);
+  return [
+    for (final row in rows)
+      moving.contains(row.id) ? _withDate(row, date) : row,
+  ];
+}
+
+/// The rows of [live] that the row [id] replaces: those with its stored
+/// date that come before it in the order (`comparePlacements`), when it is
+/// the last of them and so counts; none when it is itself replaced, says
+/// nothing, or isn't in [live].
+List<Placement> rowsReplacedBy(Iterable<Placement> live, String id) {
+  final sameDate = <Placement>[];
+  Placement? row;
+  for (final candidate in live) {
+    if (candidate.id == id) row = candidate;
+  }
+  if (row == null || row.saysNothing) return const [];
+  final key = dateKey(row);
+  for (final candidate in live) {
+    if (!candidate.saysNothing && dateKey(candidate) == key) {
+      sameDate.add(candidate);
+    }
+  }
+  sameDate.sort(comparePlacements);
+  if (sameDate.last.id != id) return const [];
+  return [
+    for (final candidate in sameDate)
+      if (candidate.id != id) candidate,
+  ];
 }
 
 /// [live] with the boundary's [add] applied: a new row from its date with
@@ -687,10 +740,11 @@ Placement _shaped(String id, DateTime? from, Geometry shape, DateTime now) =>
       createdAt: now,
     );
 
-/// [row] from [date] instead; a date that couldn't be read is replaced.
-Placement _withDate(Placement row, DateTime date) => Placement(
+/// [row] from [date] instead (null: from the beginning); a date that
+/// couldn't be read is replaced.
+Placement _withDate(Placement row, DateTime? date) => Placement(
   id: row.id,
-  effectiveFrom: calendarDate(date),
+  effectiveFrom: date == null ? null : calendarDate(date),
   shapeText: row.shapeText,
   geometry: row.geometry,
   unreadableReason: row.unreadableReason,

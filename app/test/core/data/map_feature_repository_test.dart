@@ -1,5 +1,6 @@
 // S03-7 AC4 and AC17 (history on a feature's shape): MapFeatureRepository.
-// S05-1 AC4, AC6, AC8, AC9: its placements (D35, D36).
+// S05-1 AC4, AC6, AC8, AC9: its placements (D35, D36). S05-9: addPlaced's
+// date refusals (S05-9's writes are in place_writes_test.dart).
 // QA S05-1 (round 3): the derive and read order, reading 4, a failed delete.
 // QA S05-2 (round 4): the pure reader's today is the derived shape.
 import 'dart:math';
@@ -19,7 +20,9 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
+import '../../support/write_refusal_matchers.dart';
 import 'data_test_helpers.dart';
 
 final _point = PointGeometry(GeoPoint(30.751024, -98.675413));
@@ -561,9 +564,14 @@ void main() {
         );
       });
 
-      test('S05-1 AC4: a date after today, a date with a time of day, or a '
-          '"not there" date that isn\'t after the first refuses the add '
-          'and writes nothing', () async {
+      // Changed on 2026-12-06 by S05-9 (D45, S05-21): the refusals are a
+      // WriteRefused with the reason invalid, by S05-13's validations,
+      // where S05-1's placeholder checks threw an ArgumentError. A year
+      // before 0, which reached the CHECK as a SqliteException (QA round 3,
+      // observation 18), is one of them.
+      test('S05-1 AC4, S05-9 AC4: a date after today, a date with a time of '
+          'day, a year before 0, or a "not there" date that isn\'t after the '
+          'first refuses the add as invalid and writes nothing', () async {
         data.stamps.now = DateTime.utc(2026, 6, 1, 15);
         for (final (since, takenDown) in [
           (DateTime.utc(2026, 6, 2), null),
@@ -571,6 +579,9 @@ void main() {
           (DateTime.utc(2024, 1, 1, 12), null),
           (DateTime.utc(2024, 6, 1), DateTime.utc(2024, 6, 1)),
           (DateTime.utc(2024, 6, 1), DateTime.utc(2024, 5, 31)),
+          (DateTime.utc(-1, 6, 1), null),
+          (null, DateTime.utc(-1, 6, 1)),
+          (DateTime.utc(10000), null),
         ]) {
           await expectLater(
             features.addPlaced(
@@ -579,7 +590,7 @@ void main() {
               since: since,
               takenDown: takenDown,
             ),
-            throwsArgumentError,
+            throwsRefused(WriteRefusalReason.invalid),
             reason: '$since $takenDown',
           );
         }
@@ -588,6 +599,35 @@ void main() {
           await data.db.select(data.db.mapFeaturePlacements).get(),
           isEmpty,
         );
+      });
+
+      test('S05-9 AC4 (QA round 3, observation 18): a date is read by its '
+          'own fields (D2): a local DateTime for today is today, not the '
+          'future, in a time zone behind UTC as in UTC; year 0 is a date '
+          'the stored pattern holds', () async {
+        // 9 am in US Central time, 3 pm UTC: Jun 1 in both. CI runs this
+        // file with TZ=America/Chicago too (S05-22), where the local
+        // midnight below is 6 am UTC, after the UTC day began.
+        data.stamps.now = DateTime.utc(2026, 6, 1, 15);
+        final added = await features.addPlaced(
+          propertyId,
+          fields(),
+          since: DateTime(2026, 6, 1),
+        );
+        expect(added.placements.single.effectiveFrom, DateTime.utc(2026, 6, 1));
+        final down = await features.addPlaced(
+          propertyId,
+          fields(name: 'Feeder 2'),
+          since: DateTime(2026, 5, 31),
+          takenDown: DateTime(2026, 6, 1),
+        );
+        expect(down.placements.last.effectiveFrom, DateTime.utc(2026, 6, 1));
+        final early = await features.addPlaced(
+          propertyId,
+          fields(name: 'Feeder 3'),
+          since: DateTime.utc(0, 1, 1),
+        );
+        expect(early.placements.single.effectiveFrom, DateTime.utc(0));
       });
     });
 

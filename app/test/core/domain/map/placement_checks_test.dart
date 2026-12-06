@@ -315,6 +315,32 @@ void main() {
       expect(removePlacementProblem(rows, 'a'), isNull);
       expect(removePlacementProblem(rows, 'b'), isNull);
     });
+
+    test('S05-13 AC6 (QA observation 27, fixed in S05-9\'s batch): a '
+        'replaced row with a shape isn\'t another place: the last place '
+        'with a shape that counts can\'t be removed while only a replaced '
+        'one is left; a replaced row that would count once the other row '
+        'is gone is', () {
+      final rows = [
+        place('a', null, spot(1), order: 1),
+        place('moved', day(2025), spot(2), order: 2),
+        gone('down', day(2025), order: 3),
+      ];
+      expect([for (final row in history(rows).replaced) row.id], ['moved']);
+      // Without "a", "down" replaces "moved": no place with a shape counts.
+      expect(removePlacementProblem(rows, 'a'), onlyPlaceMessage);
+      // Without "down", "moved" counts again.
+      expect(removePlacementProblem(rows, 'down'), isNull);
+      expect(removePlacementProblem(rows, 'moved'), isNull);
+      // A "not there" row that replaced the only shape on its date.
+      final only = [
+        place('first', day(2024), spot(1), order: 1),
+        gone('down', day(2024), order: 2),
+      ];
+      expect(history(only).today, isNull);
+      expect(removePlacementProblem(only, 'down'), isNull);
+      expect(removePlacementProblem(only, 'first'), onlyPlaceMessage);
+    });
   });
 
   group('S05-13 AC7: advice, which never blocks', () {

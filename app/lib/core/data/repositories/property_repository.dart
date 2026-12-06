@@ -7,14 +7,18 @@ import '../../domain/map/geo_point.dart';
 import '../../domain/map/geojson.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/map/inner_point.dart';
+import '../../domain/map/map_shown.dart';
 import '../../domain/map/placement.dart';
+import '../../domain/map/placement_changes.dart';
 import '../../domain/month_day.dart';
 import '../../domain/number_input.dart';
 import '../../domain/property_details_input.dart';
 import '../../domain/property_input.dart';
 import '../../domain/report_requirement.dart';
+import '../../domain/write_refusal.dart';
 import '../database.dart';
 import '../mappers.dart';
+import '../place_writes.dart';
 import 'stamped_repository.dart';
 
 /// The fields a user edits on a property (PLN-1, without the boundary and
@@ -601,6 +605,12 @@ class PropertyRepository extends StampedRepository {
     });
   }
 
+  /// The changes to a property's boundary rows (S05-9): the same writes
+  /// as a feature's places ([PlaceWrites]), each taking the property's id,
+  /// and the boundary's "Add to the 2023 map?"
+  /// ([BoundaryPlaceWrites.addToYear]).
+  late final BoundaryPlaceWrites boundaryPlaces = BoundaryPlaceWrites._(this);
+
   /// Works out `properties.boundary` for property [propertyId] (S05-1 AC4;
   /// D7, D36): the outline of its latest live boundary row, null included,
   /// in date order ("from the beginning" first, then by date, then
@@ -807,4 +817,104 @@ class PropertyRepository extends StampedRepository {
           (p) => OrderingTerm.asc(p.name),
           (p) => OrderingTerm.asc(p.id),
         ]);
+}
+
+/// [PlaceWrites] on `property_boundaries` (S05-9; design 6.5): every
+/// outline is an area, and the boundary has no day it was added (the plain
+/// case is the screen's, S05-8).
+final class BoundaryPlaceWrites extends PlaceWrites {
+  BoundaryPlaceWrites._(this.properties) : super(properties);
+
+  final PropertyRepository properties;
+
+  AppDatabase get _db => properties.db;
+
+  @override
+  Future<PlaceParent?> parent(String parentId) async =>
+      await properties.getById(parentId) == null
+      ? null
+      : const PlaceParent(kind: GeometryKind.area);
+
+  @override
+  Future<List<Placement>> liveRows(String parentId) =>
+      properties.getBoundaryRows(parentId);
+
+  @override
+  Future<void> insertRow(
+    String parentId,
+    String id,
+    String? from,
+    String? shape,
+    Stamp s,
+  ) => properties.writer.insert(
+    _db.propertyBoundaries,
+    PropertyBoundariesCompanion(
+      id: Value(id),
+      propertyId: Value(parentId),
+      effectiveFrom: Value(from),
+      boundary: Value(shape),
+    ),
+    s,
+  );
+
+  @override
+  Future<void> updateRow(
+    String id,
+    Stamp s, {
+    Value<String?> from = const Value.absent(),
+    Value<String?> shape = const Value.absent(),
+  }) => properties.writer.update(
+    _db.propertyBoundaries,
+    id,
+    PropertyBoundariesCompanion(effectiveFrom: from, boundary: shape),
+    s,
+  );
+
+  @override
+  Future<void> deleteRow(String id, Stamp s) =>
+      properties.writer.softDelete(_db.propertyBoundaries, id, s);
+
+  /// `deriveBoundary`, for a live property only: a deleted one keeps the
+  /// outline it had (QA round 3, observation 14), which only
+  /// [storeFromAnotherPhone] could reach; every other write refuses a
+  /// deleted property.
+  @override
+  Future<void> derive(String parentId) async {
+    if (await properties.getById(parentId) == null) return;
+    await properties.deriveBoundary(parentId);
+  }
+
+  /// "Add to the 2023 map?" (design 6.5; S05-13 AC2): the boundary [shape]
+  /// drawn on [year]'s map, which has none, as a new row from [shown]'s
+  /// date (`applyYearAdd`). [shown] is the `offerYearAdd` the box showed.
+  ///
+  /// Refused, writing nothing, as `gone` when the property is gone; as
+  /// `invalid` when [year] isn't a past year or [shape] fails today's
+  /// rules; as `changed` when the rows no longer give [shown] (D40): the
+  /// year has a boundary now, or the new row's date would differ.
+  Future<List<Placement>> addToYear(
+    String propertyId,
+    YearAdd shown, {
+    required int year,
+    required AreaGeometry shape,
+  }) => change(propertyId, null, (c) {
+    c.checkShape(shape);
+    if (year >= c.today.year) {
+      throw WriteRefused(WriteRefusalReason.invalid, '$year is not past');
+    }
+    final add = offerYearAdd(c.history, MapShown.year(year), c.today);
+    if (add != shown) {
+      throw WriteRefused(
+        WriteRefusalReason.changed,
+        'Shown $shown, stored $add',
+      );
+    }
+    return applyYearAdd(
+      c.before,
+      add!,
+      shape: shape,
+      newId: newId(),
+      now: c.now,
+    );
+  });
 }

@@ -6,9 +6,12 @@ import '../../domain/map/geojson.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/map/map_feature.dart';
 import '../../domain/map/placement.dart';
-import '../converters.dart';
+import '../../domain/map/placement_checks.dart';
+import '../../domain/map/placements.dart' show calendarDate;
+import '../../domain/plan_rules.dart' show dateOnly;
 import '../database.dart';
 import '../mappers.dart';
+import '../place_writes.dart';
 import 'stamped_repository.dart';
 
 /// The fields a user edits on a map feature (MAP-2, MAP-4; S03-9, S03-10).
@@ -102,9 +105,15 @@ class MapFeatureRepository extends StampedRepository {
   /// Throws an [ArgumentError], writing nothing, when [fields] has no shape
   /// or one that can't be read, its kind doesn't match the type, a line or
   /// an area fails S03-6 AC3 or AC4, or a field fails the feature form's
-  /// checks (`validateFeatureFields`, D11); when a date has a time of day
-  /// or is after today; or when [takenDown] isn't after [since]. Throws a
-  /// [StateError] when there is no such property.
+  /// checks (`validateFeatureFields`, D11). Throws a [StateError] when
+  /// there is no such property.
+  ///
+  /// Refuses the dates with a `WriteRefused` with the reason `invalid`
+  /// (S05-9, D45), writing nothing, by S05-13's validations
+  /// (`whenThereProblems`, `workDateProblem`): a date with a time of day,
+  /// one the stored pattern can't hold (a year before 0), one after today,
+  /// or [takenDown] not after [since]. Dates are read by their own fields
+  /// (D2), so a local midnight today is today in any time zone.
   Future<StoredMapFeature> addPlaced(
     String propertyId,
     MapFeatureFields fields, {
@@ -118,15 +127,19 @@ class MapFeatureRepository extends StampedRepository {
     final shape = _read(text);
     _checkShape(fields.type, shape);
     _checkFields(fields, all: true);
-    final from = _workDate(since, 'since');
-    final until = _workDate(takenDown, 'takenDown');
-    if (since != null && takenDown != null && !takenDown.isAfter(since)) {
-      throw ArgumentError.value(
-        takenDown,
-        'takenDown',
-        'Taken down on must be after On the property since',
-      );
-    }
+    final today = this.today();
+    final from = since == null ? null : checkedWorkDate(since, today: today);
+    final until = takenDown == null
+        ? null
+        : checkedWorkDate(takenDown, today: today);
+    final problems = whenThereProblems(
+      since: since == null ? null : calendarDate(since),
+      stillThere: takenDown == null,
+      takenDown: takenDown,
+      today: today,
+    );
+    refuseIfInvalid(problems.since, since);
+    refuseIfInvalid(problems.takenDown, takenDown);
     final s = await stamp();
     return db.transaction(() async {
       final property = await (db.select(
@@ -271,30 +284,7 @@ class MapFeatureRepository extends StampedRepository {
     Stamp s,
   ) async {
     final id = place?.id ?? firstPlacementId(feature.id);
-    if (place == null) {
-      final first = await (db.select(
-        db.mapFeaturePlacements,
-      )..where((p) => p.id.equals(id))).getSingleOrNull();
-      if (first == null) {
-        await writer.insert(
-          db.mapFeaturePlacements,
-          MapFeaturePlacementsCompanion(
-            id: Value(id),
-            propertyId: Value(feature.propertyId),
-            mapFeatureId: Value(feature.id),
-            geometry: Value(feature.geometry),
-          ),
-          s,
-        );
-      } else if (first.deletedAt != null) {
-        await writer.update(
-          db.mapFeaturePlacements,
-          id,
-          const MapFeaturePlacementsCompanion(deletedAt: Value(null)),
-          s,
-        );
-      }
-    }
+    if (place == null) await _holdStoredShape(feature, s);
     await writer.update(
       db.mapFeaturePlacements,
       id,
@@ -302,6 +292,43 @@ class MapFeatureRepository extends StampedRepository {
       s,
     );
   }
+
+  /// Makes feature [feature]'s first placement ([firstPlacementId]) hold
+  /// its stored shape, from the beginning as the `MapFeatureInfo` default
+  /// reads it: written, or restored when it was deleted (S05-1 AC9). For a
+  /// feature written before its placements (by another phone or a raw
+  /// restore).
+  Future<void> _holdStoredShape(MapFeature feature, Stamp s) async {
+    final id = firstPlacementId(feature.id);
+    final first = await (db.select(
+      db.mapFeaturePlacements,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    if (first == null) {
+      await writer.insert(
+        db.mapFeaturePlacements,
+        MapFeaturePlacementsCompanion(
+          id: Value(id),
+          propertyId: Value(feature.propertyId),
+          mapFeatureId: Value(feature.id),
+          geometry: Value(feature.geometry),
+        ),
+        s,
+      );
+    } else if (first.deletedAt != null) {
+      await writer.update(
+        db.mapFeaturePlacements,
+        id,
+        const MapFeaturePlacementsCompanion(deletedAt: Value(null)),
+        s,
+      );
+    }
+  }
+
+  /// The changes to a feature's places (S05-9): one function per change,
+  /// each in one transaction, refused with a `WriteRefused` (gone,
+  /// changed, invalid) before anything is written. The parent id each
+  /// takes is the feature's id. See [PlaceWrites].
+  late final PlaceWrites places = _FeaturePlaceWrites(this);
 
   /// Works out `map_features.geometry` for feature [featureId] (S05-1 AC4;
   /// D7, D36): the shape of its latest live placement that has one, in
@@ -343,17 +370,6 @@ class MapFeatureRepository extends StampedRepository {
       (await _livePlacements(featureId))
           .where((p) => p.geometry != null)
           .lastOrNull;
-
-  /// [date] as a stored work date, or null. Throws an [ArgumentError] when
-  /// it has a time of day or is after today (D38).
-  String? _workDate(DateTime? date, String name) {
-    if (date == null) return null;
-    final text = DateOnlyConverter.format(date);
-    if (date.isAfter(today())) {
-      throw ArgumentError.value(date, name, "A date can't be in the future");
-    }
-    return text;
-  }
 
   /// Moves feature [id] to the shape [geometry] (S03-10 AC5's "Move"),
   /// keeping every other field as stored: a type this version doesn't know
@@ -493,6 +509,87 @@ class MapFeatureRepository extends StampedRepository {
       }
     }
   }
+}
+
+/// [PlaceWrites] on `map_feature_placements` (S05-9).
+final class _FeaturePlaceWrites extends PlaceWrites {
+  _FeaturePlaceWrites(this.features) : super(features);
+
+  final MapFeatureRepository features;
+
+  AppDatabase get _db => features.db;
+
+  @override
+  Future<PlaceParent?> parent(String parentId) async {
+    final row = await features._byId(parentId);
+    if (row == null || row.deletedAt != null) return null;
+    return PlaceParent(
+      kind: row.toInfo().kind,
+      addedOn: dateOnly(row.createdAt.toLocal()),
+    );
+  }
+
+  @override
+  Future<List<Placement>> liveRows(String parentId) async => [
+    for (final row in await features._livePlacements(parentId))
+      if (row.toPlacement() case final place when !place.saysNothing) place,
+  ];
+
+  /// A feature with no live row that says something reads as its default
+  /// placement (one from the beginning, `firstPlacementId`, holding its
+  /// stored shape; S05-2's `whenEmpty`). Asked about that place, the row
+  /// is made first, so the change has a row to change (as `setGeometry`
+  /// does, S05-1 AC9).
+  @override
+  Future<void> beforeChange(String parentId, ShownDates shown, Stamp s) async {
+    if (shown.id != firstPlacementId(parentId)) return;
+    if ((await liveRows(parentId)).isNotEmpty) return;
+    final feature = await features._byId(parentId);
+    if (feature != null) await features._holdStoredShape(feature, s);
+  }
+
+  @override
+  Future<void> insertRow(
+    String parentId,
+    String id,
+    String? from,
+    String? shape,
+    Stamp s,
+  ) async {
+    final feature = await features._byId(parentId);
+    if (feature == null) throw StateError('No map feature $parentId');
+    await features.writer.insert(
+      _db.mapFeaturePlacements,
+      MapFeaturePlacementsCompanion(
+        id: Value(id),
+        propertyId: Value(feature.propertyId),
+        mapFeatureId: Value(parentId),
+        effectiveFrom: Value(from),
+        geometry: Value(shape),
+      ),
+      s,
+    );
+  }
+
+  @override
+  Future<void> updateRow(
+    String id,
+    Stamp s, {
+    Value<String?> from = const Value.absent(),
+    Value<String?> shape = const Value.absent(),
+  }) => features.writer.update(
+    _db.mapFeaturePlacements,
+    id,
+    MapFeaturePlacementsCompanion(effectiveFrom: from, geometry: shape),
+    s,
+  );
+
+  @override
+  Future<void> deleteRow(String id, Stamp s) =>
+      features.writer.softDelete(_db.mapFeaturePlacements, id, s);
+
+  @override
+  Future<void> derive(String parentId) => features.deriveGeometry(parentId);
 }
 
 /// A left join from `map_features` to each feature's live placements, for
