@@ -4898,9 +4898,35 @@ AC10 pass. AC3 and AC4 fail.
   "(as built)" test that S05-20 AC5 now asks for (T3). Observations 47
   to 49 are for the analyst; none needs the owner.
 
+**Developer (2026-12-06): D05-5 and D05-6, in S05-10's batch** (on
+`de432e1`; the status stays for QA's retest)
+
+- **D05-5: fixed.** `core/widgets/property_switcher_sheet.dart`: a
+  property's row takes the sheet's route before `selectCurrentProperty`
+  and pops only while that route is still current (D44's check after the
+  wait). A sheet closed meanwhile by a reminder's `closeRootPopups` pops
+  nothing, so the app keeps its pages. The sheet's other rows don't wait.
+  QA's two repro tests are committed, passing, in the switcher's own test
+  file, `test/core/widgets/property_switcher_sheet_test.dart` (T1), on a
+  fixture of their own (T2: `tool_discard_test.dart`'s `Ranch` can't be
+  imported), with a third: with nothing asked, a choice still closes the
+  sheet. Probe: the check removed, all three fail (the first two with
+  go_router's "popped the last page" assertion).
+- **D05-6: fixed.** "Move Feeder 4 here?" (`move_point.dart`) now closes
+  with `MoveBoxClosed.canceled` for "Cancel", Back and a tap outside (a
+  `PopScope` turns the last two into "Cancel"), and with null only when
+  it is closed from outside (`closeRootPopups`). `_confirmMove` puts the
+  point back only for "Cancel"; on null it keeps the drag, so after a
+  same-property reminder "Move" is there as left, still unsaved, as
+  Save's box keeps an edit's moves. QA's "(as built, D05-6)" test in
+  `tool_discard_test.dart` is deleted (T3); two tests replace it: the
+  reminder keeps the drag (and the box asks again on the next let-go),
+  and "Cancel", Back and a tap outside still put the point back. Probe:
+  the drag reset on null again, the first fails.
+
 ### S05-10 Fixing a past year's map: "Move" and "Edit shape"
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, MAP-15 and MAP-17 (proposed, Q205), NFR-5, D35, D40 (proposed; AC10 waits for it, Q204), O50, Q201; design 5.1 (P3), 6.1 ("On a past year's map", "On a date", "What the map shows afterward"), 6.10, 6.11; H8
 
 As a landowner whose feeder stood by the creek in 2023 and is by the barn
@@ -4994,6 +5020,182 @@ later, so that 2023 is right and today's map isn't touched.
   question, one for the same property asks nothing; under Q215's "time is
   short" fallback, S05-20 comes after this story and changes AC9's tests
   with a dated note.
+
+**Handoff (developer, 2026-12-06)**
+
+Built on `82f4ab1`, then rebased by hand on `de432e1` (QA round 9's test
+and doc changes) with D05-5 and D05-6 fixed in the same batch (S05-20's
+dated note above). Every `[unit]` and `[widget]` criterion has a test;
+AC11 is `[manual]` and not done. D40 is accepted (O54), so AC10 is built.
+No package, schema, stored name or stored format change; `core/domain/`
+stays pure.
+
+- **What changed (`app/lib/`):**
+  - `core/domain/map/placement_changes.dart` (AC12, unit): a new reason,
+    `WhyNotOfferedKind.lastYearBeforeMove` (the date of the move, the year
+    shown). `offerMovedLater`, `offerNotThereYet` (when the place is the
+    first) and `offerNoLongerThere` give it on a past year whose place
+    shown ends on Dec 31 because the next place begins on Jan 1 after it
+    (`_endsInTheYear`). A removal keeps its own lines; on a date there is
+    still no line (S05-13's reading 7).
+  - `core/domain/map/placement_texts.dart`: its line ("Feeder 4 moved on
+    Jan 1, 2024, so 2023 was its last year here." / "Food plot 2 changed
+    on Jan 1, 2024, so 2023 was its last year with this shape.");
+    `laterUnchangedSentence` ("This changes … up to Dec 31, 2023. From Jan
+    1, 2024 nothing changes.", for any subject, the boundary included);
+    `changedLaterMessage` ("Feeder 4 was here until Dec 31, 2023.").
+  - `core/domain/map/change_box.dart`: `ChangeBox` (`plain`, `movedOrFix`,
+    `fixOnly`, `pastYear`) and `changeBoxFor(q, {fixOnly})`, the one rule
+    for every view (past year: its own box; a date: "Fix position" alone;
+    today: `todaysChangeBox`; a tool started for a fix: "Fix position"
+    alone everywhere); `changeBoxTitle` ("Change the 2023 map?" on a past
+    year, else the tool's own); `changeSavedMessage` (AC7: "It moved
+    later"'s message, "Fixed …" off today's map or for a fix-only start;
+    nothing on today's map); `ChangeBoxTexts.pastYearTitle`, `movedLater`,
+    `movedLaterLine`.
+  - `features/map/place_change_box.dart`: `ChangeAnswer.movedLater(date)`;
+    `ChangeAnswers` lays out the box `changeBoxFor` gives. A past year:
+    "It moved later" (when offered) with its line, the dated sentence,
+    the maps that change, "Change date" (its limits from `offerFor`) and
+    the advice; then "Fix position" with its sentence and maps; then, when
+    "It moved later" isn't offered, the reason and "To change that, use
+    "Where it's been"." once. `fixOnly` on `ChangeAnswers` and
+    `ShapeChangeDialog`, whose title follows `changeBoxTitle`.
+    `MoveBoxClosed` and `ChangeBoxCancel(result:)` are D05-6's.
+  - `features/map/move_point.dart`: `MovePointDialog` takes `fixOnly`,
+    titles itself by `changeBoxTitle`, and asks `changeBoxFor`; D05-6's
+    `PopScope`.
+  - `features/map/map_screen.dart`: "Move" and "Edit shape" start in every
+    view (`_openFeature` no longer stops at `_toolsOff`). `_saveEdit` asks
+    `changeBoxFor`. `_writePlace` writes "It moved later" through
+    `places.movedLater(…, view: question.view)`. `_announceChange` shows
+    the message after the write, with the dates the box named (D40); the
+    view and the camera aren't touched. `_confirmMove` and `_saveEdit` are
+    the same two waits as before (the late-answer scan's pins hold), with
+    `_savingMove`/`_savingShape` set during the writes as S05-20 left
+    them. D05-6's `_confirmMove` change.
+  - `features/map/feature_sheet.dart`: "Move" and "Edit shape" are on in
+    every view; "Delete" stays off on a past year and on a date (S05-14).
+    "This map can't be changed yet." shows only for a feature that has
+    neither "Move" nor "Edit shape" (reading 4).
+  - Docs only: `toolsOnIn` (`map_views.dart`), `MapView.changeable`
+    (`map_data.dart`) and `_toolsOff` now say they gate "Add", "Delete"
+    and the boundary's tools.
+- **Tests** (T1, T2):
+  - `test/features/map/map_fixes_test.dart` (new, 45): AC1 (the box, its
+    title, coordinates, sentence, maps and advice; the four cases), AC2
+    ("It moved later" first, its lines; "Change date"'s limits, helper
+    and the lines after a date; a place until today; a place removed in
+    2023: no answer, its line and the closing line), AC3 (2022, 2023,
+    2024, 2021, today's map, the derived column, the map on Dec 31, 2023
+    and on Jan 1, 2024), AC4 (day by day from 2020 to today, and the
+    years), AC5, AC6 (the box, "It changed later" written, an unchanged
+    shape), AC7 (the four messages, the year card, the camera; today's map
+    says nothing), AC8 (a visit's "Move" and "Edit shape", the visit
+    kept; "Where it's been" starts in three views, at the dialog level),
+    AC9 (the guard rows; 48 dp; another property under the box and under
+    the picker; the view changed under the box; a reminder for Creek
+    Place over each box; "Cancel" back to the edit, Save off only while
+    the write runs; S05-20 AC5 during "It moved later"'s write; the year
+    card's "Show today" for a dragged move ("Keep editing" and "Discard")
+    and a changed edit; the visit card's button), AC10 ("It moved later"
+    and "Fix the outline" refused when the dates changed under the box,
+    the next box naming the stored dates; a date's "Fix position" refused
+    with an `Exception` and a `WriteRefused`), AC12 (a point and an area),
+    and the sheet in a past year (reading 4).
+  - Unit (AC12, and the texts): `placement_changes_test.dart` (+5, group
+    "S05-10 AC12"), `placement_texts_test.dart` (+3), `change_box_test.dart`
+    (+6, group "S05-10").
+  - `test/support/system_bar_surfaces.dart`: four rows (AC9), one for each
+    new box, sharing the two `showDialog` keys they are shown by
+    (`_confirmMove`, `_saveEdit`; reading 7).
+  - **Changed, each with a dated note** (what S05-10 changes): S05-13's
+    "no line" for a Jan 1 move, in `placement_texts_test.dart` and QA's
+    `placement_changes_qa_test.dart` (now AC12's line, once); S05-3 AC7's
+    two sheet tests in `year_map_test.dart` and S05-12 AC5's two in
+    `map_on_date_test.dart` ("Move" and "Edit shape" on, "Delete" still
+    off, no "can't be changed" line). None was weakened.
+- **Probes** (each broken alone, its tests run, restored; logs
+  `dev-s05-10-probe-*.log`, script `dev_s05_10_probe.py`): AC12's line
+  dropped: 7 failed; a past year asking "Fix position" alone: 19; "It
+  moved later" written as a fix: 6; the title not naming the year: 12;
+  no "Fixed …" message: 4; the dates read again at the write (D40): 2;
+  the check after the Move box removed: 3; "Move" off again on a past
+  year: 27; the sheet's line always on a past year: 2; D05-5's check
+  removed: 3; D05-6's drag reset on null: 1.
+- **How to verify:** `flutter test test/features/map/map_fixes_test.dart
+  test/core/domain/map/ test/core/widgets/property_switcher_sheet_test.dart`.
+  On a phone: choose 2023 in "Filters", "Move" a feeder that moved in
+  2024, then "It moved later"; the 2023 map shows the new place and
+  today's map doesn't change.
+- **AC11 (manual), not done.** On a small Android phone (about 360 x 640
+  dp) at the largest text size in Android's display settings: a property
+  with a feeder that moved on a later date and a food plot whose outline
+  changed later. In "Filters" choose an earlier year; "Move" the feeder
+  and let go; in "Change the 2023 map?" scroll to and tap each of "It
+  moved later", "Change date", "Fix position" and "Cancel" (once each,
+  reopening the box). Repeat with "Edit shape" on the food plot and
+  Save, and with "Move" on the map on a date (an entry's "Location on
+  map"). Record the phone, Android version and text size, and whether
+  any button couldn't be reached or was cut off.
+- **Readings and assumptions:**
+  1. *"Says the year is being changed"* (AC1): the title, "Change the 2023
+     map?", says it; no other line is added.
+  2. *Order:* "It moved later" first, then "Fix position" (design 6.1's
+     table), 24 dp apart; each answer's lines are under its button. A
+     past year's lone "Fix position" keeps that order (button, then its
+     sentence), while a date's keeps S05-4 AC8's (sentence, maps,
+     button). The reasons come last, under the answers.
+  3. *AC12's line* is given only when the next place begins exactly on
+     Jan 1 after the year; a place that otherwise ends in the year without
+     a removal (only stored dates that aren't real dates can make it, D16)
+     still has no line.
+  4. *The sheet on a past year or a date:* "This map can't be changed
+     yet." would be untrue beside "Move", so it shows only for a feature
+     with neither "Move" nor "Edit shape" (an area of several parts, a
+     shape this version can't read). "Delete" is off there with no line
+     until S05-14.
+  5. *"Where it's been"* (AC8's second half) doesn't exist yet: the
+     dialogs take `fixOnly` and `changeSavedMessage` takes `fixOnly`, and
+     their tests pump the dialogs directly. S05-6 starts the tools for a
+     fix and passes it to both, and to the message (`_announceChange`
+     needs the flag then).
+  6. *The message* comes after the write, while the same tool run and
+     view are current; a write that ended under another property or view
+     says nothing (a failure still says so, as before).
+  7. *Guard rows:* the new boxes are the same two `showDialog` calls
+     (`_confirmMove` with `MovePointDialog`, `_saveEdit` with
+     `ShapeChangeDialog`), so the scan finds no new call site; four named
+     rows share those keys, as the list allows.
+  8. *"Change date"'s first day* on a past year is Jan 1 of the next year
+     (`offerMovedLater`), and its initial day the answer's default.
+- **For S05-11 and S05-14 (a past year's "Add" and "Remove"):**
+  - `toolsOnIn` and `_toolsOff` now gate only "Add" (S05-11: `_openAddSheet`,
+    `_onLongPress`, `MapView.changeable`'s "Add" button), "Delete" on the
+    sheet (S05-14) and the boundary's tools (S05-8). When S05-14 turns
+    "Remove" on, the sheet's `changeable` and `_CantBeChanged` can go.
+  - `changeBoxTitle`/`ChangeBoxTexts.pastYearTitle` give "Change the 2023
+    map?"; `whyNotOfferedLines` already gives S05-14 AC1's lines with
+    AC12's reason once (it removes repeats), since "It wasn't there yet"
+    and "No longer there" give it too.
+  - `laterUnchangedSentence(BoundarySubject(), …)` is the boundary's "It
+    changed later" sentence for S05-8.
+  - D05-6's `MoveBoxClosed` is "Move"'s only; a new box that must tell a
+    user's "Cancel" from a close by a reminder can do the same.
+- **Runs** (the final tree, with D05-5 and D05-6; the committed shards,
+  `dart run tool/test_shards.dart --shard k --of 3 --run`, T4; QA's round
+  10 ran beside them, so the times are long): `flutter analyze`: no
+  issues. `dart format --set-exit-if-changed lib test`: no change.
+  `build_runner`: no generated code touched.
+  - Shard 1 of 3 (232 files): 3,219 passed, 8 skipped, 28m35s.
+  - Shard 2 of 3 (232 files): 3,106 passed, 2 skipped, 22m46s. Its first
+    start never ran (the shell that was to start it hung before writing
+    anything); it was stopped and started again on its own.
+  - Shard 3 of 3 (232 files): 2,917 passed, 2 skipped, 13m50s.
+  - In all (696 files): 9,242 passed, 12 skipped, none failed; every scan
+    among them (the late-answer scan, the refusal scan, the import scan,
+    S04-43's guard with the four new rows, the format test). Logs:
+    `dev-s05-10-shard{1,2,3}.log` in the session's scratchpad.
 
 ### S05-11 A past year's map: "Add"
 

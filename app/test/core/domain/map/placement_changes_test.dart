@@ -312,6 +312,111 @@ void main() {
     });
   });
 
+  // Added on 2026-12-06 by S05-10 AC12 (QA observation 24): S05-13's
+  // reading 3 gave no reason here.
+  group('S05-10 AC12: a place shown that ends on Dec 31 because the feature '
+      'moved on Jan 1 after the year', () {
+    WhyNotOffered lastYear(int year) => WhyNotOffered(
+      WhyNotOfferedKind.lastYearBeforeMove,
+      day(year + 1),
+      year: year,
+    );
+
+    test('S05-10 AC12: the first place: "It moved later", "It wasn\'t there '
+        'yet" and "No longer there" each give the reason of their own; "Fix '
+        'position" is offered', () {
+      final h = history([
+        place('a', null, spot(1)),
+        place('moved', day(2024), spot(2)),
+      ]);
+      final q = ask(h, y2023);
+      expect(q.shown.id, 'a');
+      expect(offerMovedLater(q), NotOffered(lastYear(2023)));
+      expect(offerNotThereYet(q), NotOffered(lastYear(2023)));
+      expect(offerNoLongerThere(q), NotOffered(lastYear(2023)));
+      expect(offerFix(q), const Offered());
+    });
+
+    test('S05-10 AC12: a later place from Jun 14, 2022: "It wasn\'t there '
+        'yet" keeps its own reason (somewhere else before), the other two '
+        'give the new one', () {
+      final h = history([
+        place('a', null, spot(1)),
+        place('b', day(2022, 6, 14), spot(2)),
+        place('c', day(2024), spot(3)),
+      ]);
+      final q = ask(h, y2023);
+      expect(q.shown.id, 'b');
+      expect(offerMovedLater(q), NotOffered(lastYear(2023)));
+      expect(
+        offerNotThereYet(q),
+        because(WhyNotOfferedKind.somewhereElseBefore, day(2022, 6, 14)),
+      );
+      expect(offerNoLongerThere(q), NotOffered(lastYear(2023)));
+    });
+
+    test('S05-10 AC12: a line or an area alike (the boundary too: the same '
+        'functions)', () {
+      final h = history([
+        place('a', day(2020, 3, 3), outline(1)),
+        place('b', day(2022), outline(2)),
+      ]);
+      final q = ask(h, const MapShown.year(2021));
+      expect(offerMovedLater(q), NotOffered(lastYear(2021)));
+      expect(offerNotThereYet(q), NotOffered(lastYear(2021)));
+      expect(offerNoLongerThere(q), NotOffered(lastYear(2021)));
+    });
+
+    test('S05-10 AC12: removed on Jan 1 after the year keeps the removal\'s '
+        'lines; a move inside the next year runs past the year and is '
+        'offered as before', () {
+      final removed = history([
+        place('a', null, spot(1)),
+        gone('down', day(2024)),
+      ]);
+      final q = ask(removed, y2023);
+      expect(
+        offerMovedLater(q),
+        because(WhyNotOfferedKind.removedSoDidNotMoveAfter, day(2024)),
+      );
+      expect(
+        offerNotThereYet(q),
+        because(WhyNotOfferedKind.removedSoPutInBefore, day(2024)),
+      );
+      expect(
+        offerNoLongerThere(q),
+        because(WhyNotOfferedKind.alreadyRemoved, day(2024)),
+      );
+      final movedLater = history([
+        place('a', null, spot(1)),
+        place('moved', day(2024, 1, 2), spot(2)),
+      ]);
+      final q2 = ask(movedLater, y2023);
+      expect(offerMovedLater(q2), offered(day(2024), day(2024), day(2024)));
+      expect(
+        offerNoLongerThere(q2),
+        because(
+          WhyNotOfferedKind.movedSoStillThereAfter,
+          day(2024, 1, 2),
+          year: 2023,
+        ),
+      );
+    });
+
+    test('S05-10 AC12: on a date, the same place gives no reason: the line '
+        'names a year shown (S05-13\'s reading 7)', () {
+      final h = history([
+        place('a', null, spot(1)),
+        place('moved', day(2024), spot(2)),
+      ]);
+      final q = ask(h, MapShown.on(day(2023, 12, 31)));
+      expect(q.shown.id, 'a');
+      expect(offerMovedLater(q), const NotOffered());
+      expect(offerNotThereYet(q), const NotOffered());
+      expect(offerNoLongerThere(q), const NotOffered());
+    });
+  });
+
   group('S05-13 AC1: the only place, from the beginning', () {
     final h = history([place('only', null, spot(1))]);
 

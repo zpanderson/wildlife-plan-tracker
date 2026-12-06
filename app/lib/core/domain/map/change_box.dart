@@ -1,14 +1,16 @@
-/// Today's "Move" and "Edit shape" boxes (S05-4; MAP-15, D40, O49
-/// questions 1 and 2; map history design 6.1, "On today's map", and 6.11):
-/// which box a change of place asks, and its texts. The answers' offers,
-/// dates and advice are S05-13's (`placement_changes.dart`,
+/// The "Move" and "Edit shape" boxes (S05-4 on today's map, S05-10 on a
+/// past year and on a date; MAP-15, D40, O49 questions 1 and 2, O50, Q201;
+/// map history design 6.1 and 6.11): which box a change of place asks, its
+/// title and texts, and the message after it. The answers' offers, dates
+/// and advice are S05-13's (`placement_changes.dart`,
 /// `placement_checks.dart`); nothing here reads a clock (D2).
 library;
 
 import '../formatting.dart';
 import 'geometry.dart';
 import 'placement_changes.dart';
-import 'placements.dart' show calendarDate;
+import 'placement_texts.dart';
+import 'placements.dart' show addDays, calendarDate;
 
 /// The box a "Move" or a changed "Edit shape" asks on today's map (the
 /// current year chosen in "Filters" counts as today, design 6.1).
@@ -38,6 +40,79 @@ TodaysChangeBox todaysChangeBox(PlaceQuestion q) {
   return offerMoved(q).isOffered
       ? TodaysChangeBox.movedOrFix
       : TodaysChangeBox.fixOnly;
+}
+
+/// The box a "Move" or a changed "Edit shape" asks, in any view (S05-4,
+/// S05-10).
+enum ChangeBox {
+  /// Today's plain case ([TodaysChangeBox.plain]): nothing more is asked.
+  plain,
+
+  /// Today's "It moved" or "Fix position" ([TodaysChangeBox.movedOrFix]).
+  movedOrFix,
+
+  /// "Fix position" (or "Fix the outline") alone, with the sentence that
+  /// names the dates of the place shown and the maps that change: on a
+  /// date (S05-10 AC8), for a tool started from "Where it's been" in any
+  /// view (S05-6 AC4), and on today's map when nothing may follow the
+  /// place shown ([TodaysChangeBox.fixOnly], S05-4 AC8).
+  fixOnly,
+
+  /// A past year's box, "Change the 2023 map?" (S05-10 AC1, AC2, AC12):
+  /// "It moved later" (or "It changed later") when `offerMovedLater`
+  /// offers it, else the line that says why; then "Fix position" (or "Fix
+  /// the outline"), each with the dates it changes and the maps that
+  /// change.
+  pastYear,
+}
+
+/// The box [q] asks (S05-10): on a past year [ChangeBox.pastYear], on a
+/// date [ChangeBox.fixOnly], on today's map [todaysChangeBox]'s. A tool
+/// started for a fix ([fixOnly], from "Where it's been", S05-6 AC4) asks
+/// [ChangeBox.fixOnly] in every view, the plain case included: the button
+/// said fix (design 6.1, "Where it's been").
+ChangeBox changeBoxFor(PlaceQuestion q, {bool fixOnly = false}) {
+  if (fixOnly) return ChangeBox.fixOnly;
+  if (q.pastYear != null) return ChangeBox.pastYear;
+  if (!q.isTodays) return ChangeBox.fixOnly;
+  return switch (todaysChangeBox(q)) {
+    TodaysChangeBox.plain => ChangeBox.plain,
+    TodaysChangeBox.movedOrFix => ChangeBox.movedOrFix,
+    TodaysChangeBox.fixOnly => ChangeBox.fixOnly,
+  };
+}
+
+/// The box's title (S05-10 AC1, AC8; design 6.1, 6.11): "Change the 2023
+/// map?" on a past year, in every case; elsewhere the tool's own,
+/// [toolTitle] ("Move Feeder 4 here?" or "Save the new shape of Food plot
+/// 2?").
+String changeBoxTitle(PlaceQuestion q, String toolTitle) {
+  final year = q.pastYear;
+  return year == null ? toolTitle : ChangeBoxTexts.pastYearTitle(year);
+}
+
+/// The message after a change of place is saved (S05-10 AC7; design 6.11,
+/// "Messages after a change"), or null when there is none: "It moved
+/// later" says "Feeder 4 was here until Dec 31, 2023."; "Fix position" on
+/// a past year, on a date or started from "Where it's been" ([fixOnly])
+/// says "Fixed where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024.", with
+/// the dates the box named for [q]; today's "It moved" and "Fix position"
+/// say nothing more than today. [date] is "It moved later"'s.
+String? changeSavedMessage(
+  PlaceQuestion q,
+  PlaceAnswer answer, {
+  DateTime? date,
+  required FeatureSubject subject,
+  bool fixOnly = false,
+}) {
+  switch (answer) {
+    case PlaceAnswer.movedLater when date != null:
+      return changedLaterMessage(subject, addDays(calendarDate(date), -1));
+    case PlaceAnswer.fix when fixOnly || !q.isTodays:
+      return fixedMessage(subject, changedDates(q, PlaceAnswer.fix));
+    default:
+      return null;
+  }
 }
 
 /// The texts of today's "Move" and "Edit shape" boxes (`sprint-05.md`,
@@ -83,4 +158,22 @@ abstract final class ChangeBoxTexts {
 
   /// The box's "Cancel".
   static const cancel = 'Cancel';
+
+  /// A past year's box, its title (S05-10 AC1): "Change the 2023 map?"
+  static String pastYearTitle(int year) => 'Change the $year map?';
+
+  /// "It moved later"; "It changed later" for a line or an area (S05-10
+  /// AC2, AC6).
+  static String movedLater(GeometryKind kind) =>
+      kind == GeometryKind.point ? 'It moved later' : 'It changed later';
+
+  /// The first line under "It moved later": "It was here until it moved on
+  /// Jan 1, 2024."; under "It changed later": "It had this shape until it
+  /// changed on Jan 1, 2024." [date] is the day of the move.
+  static String movedLaterLine(DateTime date, {required GeometryKind kind}) {
+    final day = formatDate(calendarDate(date));
+    return kind == GeometryKind.point
+        ? 'It was here until it moved on $day.'
+        : 'It had this shape until it changed on $day.';
+  }
 }

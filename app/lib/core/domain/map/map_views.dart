@@ -30,16 +30,18 @@ MapShown mapShownBy(MapFilter filter) => switch (filter.year) {
 };
 
 /// Whether [view] is a year before [today]'s (S05-3 AC5, AC7): the map's
-/// card says so, and the tools are off until S05-10, S05-11 and S05-14.
+/// card says so, and "Add", "Delete" and the boundary's tools are off until
+/// S05-11, S05-14 and S05-8 ("Move" and "Edit shape" are on since S05-10).
 /// The current year counts as today for every change (design 6.1), and a
 /// later year reads as today's map.
 bool isPastYear(MapShown view, DateTime today) =>
     view is YearMap && view.year < today.year;
 
-/// Whether the map's tools are on in [view] (S05-3 AC7, S05-12 AC5): not
-/// on a past year until S05-10, S05-11 and S05-14, nor on the map on a
-/// date until S05-10 and S05-14, where "Add" and the boundary's tools are
-/// never offered.
+/// Whether "Add", "Delete" and the boundary's tools are on in [view]
+/// (S05-3 AC7, S05-12 AC5): not on a past year until S05-11, S05-14 and
+/// S05-8, nor on the map on a date until S05-14, where "Add" and the
+/// boundary's tools are never offered. "Move" and "Edit shape" are on in
+/// every view since S05-10, whose boxes name the dates they change.
 bool toolsOnIn(MapShown view, DateTime today) =>
     view is! MapOnDate && !isPastYear(view, today);
 

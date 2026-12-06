@@ -31,6 +31,7 @@ import '../../core/domain/map/map_links.dart';
 import '../../core/domain/map/map_shown.dart';
 import '../../core/domain/map/map_views.dart';
 import '../../core/domain/map/placement_changes.dart';
+import '../../core/domain/map/placement_texts.dart' show FeatureSubject;
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
@@ -412,10 +413,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   @override
   MapShown get shownView => _visit ?? _savedView;
 
-  /// Whether the map's tools are off: on a year before today's (S05-3 AC7)
-  /// until S05-10, S05-11 and S05-14 turn them on, and on a date (S05-12
-  /// AC5) until S05-10 and S05-14, where "Add" and the boundary's tools
-  /// are never offered.
+  /// Whether "Add" and the boundary's tools are off: on a year before
+  /// today's (S05-3 AC7) until S05-11 and S05-8 turn them on, and on a date
+  /// (S05-12 AC5), where they are never offered. "Move" and "Edit shape"
+  /// are on in every view since S05-10.
   bool get _toolsOff => !toolsOnIn(shownView, ref.read(todayProvider));
 
   /// The saved view changed (S05-3; QA round 1, observation 5): every tool
@@ -700,7 +701,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     setState(() => _selected = null);
-    if (result == null || _toolsOff) return;
+    // "Move" and "Edit shape" are on in every view (S05-10): on a past year
+    // and on a date, their boxes name the dates they change.
+    if (result == null) return;
     // The feature as the view draws it: "Move" and "Edit shape" start from
     // that shape (S05-3 AC6). One the view hasn't starts nothing.
     final feature = ref
@@ -1101,14 +1104,16 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // by the time an answer lands, another property may be current
     // (D04-13), or the edit may have ended (D44).
     final asked = ask(run: _editRun);
-    // A feature's changed shape asks "It changed" or "Fix the outline"
-    // after the full check and before the write (S05-4 AC3), about the
-    // place the view shows as the box opens (D40); the plain case asks
-    // nothing and is a fix (AC4). The boundary is S05-8's.
+    // A feature's changed shape asks after the full check and before the
+    // write, about the place the view shows as the box opens (D40): "It
+    // changed" or "Fix the outline" on today's map (S05-4 AC3), "It changed
+    // later" or "Fix the outline" on a past year (S05-10 AC6), "Fix the
+    // outline" alone on a date (AC8); today's plain case asks nothing and
+    // is a fix (S05-4 AC4). The boundary is S05-8's.
     final question = id == boundaryId ? null : _questionFor(id);
+    final feature = _editFeature;
     var answer = const ChangeAnswer.fix();
-    if (question != null &&
-        todaysChangeBox(question) != TodaysChangeBox.plain) {
+    if (question != null && changeBoxFor(question) != ChangeBox.plain) {
       // One box at a time. While it shows, the edit still counts as
       // changed, so a tapped reminder asks "Discard changes to this
       // shape?" (S04-33 AC4, S05-4 AC7).
@@ -1119,7 +1124,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         picked = await showDialog<ChangeAnswer>(
           context: context,
           builder: (context) => ShapeChangeDialog(
-            name: _editFeature?.name ?? '',
+            name: feature?.name ?? '',
             featureId: id,
             kind: geometry.kind,
             question: question,
@@ -1155,6 +1160,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     setState(_endEdit);
+    // The view stays and the camera doesn't move; off today's map a message
+    // repeats the dates the box named (S05-10 AC7).
+    if (feature != null) _announceChange(question, answer, feature);
     if (id == boundaryId) {
       final before = areaAcres(edit.original as AreaGeometry);
       final after = areaAcres(geometry as AreaGeometry);
@@ -1260,7 +1268,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// "Move Feeder 4 here?" (S03-10 AC5, S05-4 AC1): "It moved" adds a
   /// place from its date, "Fix position" changes the place shown; on the
   /// day the feature was added or last moved, today's "Move", a fix (AC4).
-  /// "Cancel" puts the point back and keeps moving.
+  /// "Cancel" (or Back, or a tap outside) puts the point back and keeps
+  /// moving; a box closed from outside keeps the drag (D05-6).
   Future<void> _confirmMove(GeoPoint to, {double? accuracyMeters}) async {
     final feature = _moving;
     if (feature == null) return;
@@ -1268,7 +1277,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // asks about and the write names (D40, design 6.10).
     final question = _questionFor(feature.id);
     final asked = ask(run: _moveRun);
-    final answer = await showDialog<ChangeAnswer>(
+    final closed = await showDialog<Object?>(
       context: context,
       builder: (context) => MovePointDialog(
         name: feature.name,
@@ -1282,10 +1291,15 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // picker) was open: the move ended with it, and nothing is saved to
     // the last one's point (S04-5 AC4, S05-4 AC6).
     if (!asked.still) return;
-    if (answer == null) {
-      setState(() => _movedTo = null);
+    if (closed is! ChangeAnswer) {
+      // A box closed from outside (a reminder for this property, whose
+      // `closeRootPopups` closes it with null) keeps the drag, so "Move" is
+      // there as left (S05-20 AC4, D05-6), as Save's box keeps an edit's
+      // moves.
+      if (closed == MoveBoxClosed.canceled) setState(() => _movedTo = null);
       return;
     }
+    final answer = closed;
     // A refusal (an `ArgumentError`, a `StateError` or a `WriteRefused`,
     // S04-34 AC2, S05-4 AC6) says so as a failed write does, and moving
     // goes on with the drag kept.
@@ -1306,6 +1320,30 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     _cancelMove();
+    // The view stays and the camera doesn't move; off today's map a message
+    // repeats the dates the box named (S05-10 AC7).
+    _announceChange(question, answer, feature);
+  }
+
+  /// The message after [answer] about [question]'s place of [feature] is
+  /// saved, when it has one (S05-10 AC7, `changeSavedMessage`): "Feeder 4
+  /// was here until Dec 31, 2023." or "Fixed where Feeder 4 was from Jun
+  /// 14, 2022 to Mar 2, 2024.", with the dates the box named (D40). Today's
+  /// "It moved" and "Fix position" say nothing more than today.
+  void _announceChange(
+    PlaceQuestion? question,
+    ChangeAnswer answer,
+    MapFeatureInfo feature,
+  ) {
+    final kind = feature.geometry?.kind;
+    if (question == null || kind == null) return;
+    final message = changeSavedMessage(
+      question,
+      answer.answer,
+      date: answer.date,
+      subject: FeatureSubject(feature.name, kind),
+    );
+    if (message != null) _showMessage(message);
   }
 
   /// The question a box asks about feature [featureId] (S05-4; D40,
@@ -1332,10 +1370,13 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   }
 
   /// The write for [answer] about [question]'s place of feature
-  /// [featureId] with [shape] (S05-4, S05-9): "Fix position" / "Fix the
-  /// outline" (and the plain case) changes the place shown; "It moved" /
-  /// "It changed" adds a place from its date. Each names the place shown
-  /// with the dates the box showed (D40). With no place shown, a refusal.
+  /// [featureId] with [shape] (S05-4, S05-9, S05-10): "Fix position" /
+  /// "Fix the outline" (and the plain case) changes the place shown; "It
+  /// moved" / "It changed" adds a place from its date; "It moved later" /
+  /// "It changed later" gives the place shown the shape up to the day
+  /// before its date, on the view the box asked about. Each names the
+  /// place shown with the dates the box showed (D40). With no place shown,
+  /// a refusal.
   Future<Object> _writePlace(
     String featureId,
     PlaceQuestion? question,
@@ -1353,6 +1394,13 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         shown,
         date: date,
         shape: shape,
+      ),
+      (PlaceAnswer.movedLater, final date?) => places.movedLater(
+        featureId,
+        shown,
+        date: date,
+        shape: shape,
+        view: question.view,
       ),
       _ => places.fix(featureId, shown, shape),
     };

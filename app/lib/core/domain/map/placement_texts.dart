@@ -66,6 +66,30 @@ String changesSentence(PlaceSubject subject, ChangedDates dates) {
 String fixedMessage(PlaceSubject subject, ChangedDates dates) =>
     'Fixed ${changeWhat(subject)} ${changeWhen(dates)}.';
 
+/// The sentence under "It moved later" and "It changed later" (S05-10 AC2;
+/// design 6.1, 6.11): [changesSentence] for the [dates] it changes, then
+/// that nothing changes from [from], the day of the move: "This changes
+/// where Feeder 4 was up to Dec 31, 2023. From Jan 1, 2024 nothing
+/// changes." With a first day, "from Jun 14, 2022 to Dec 31, 2023".
+String laterUnchangedSentence(
+  PlaceSubject subject,
+  ChangedDates dates, {
+  required DateTime from,
+}) =>
+    '${changesSentence(subject, dates)} From ${formatDate(from)} nothing '
+    'changes.';
+
+/// The message after "It moved later" or "It changed later" (S05-10 AC7;
+/// design 6.11): "Feeder 4 was here until Dec 31, 2023." or "Food plot 2
+/// had this shape until Dec 31, 2023.", [lastDay] being the day before the
+/// move.
+String changedLaterMessage(FeatureSubject subject, DateTime lastDay) {
+  final until = formatDate(lastDay);
+  return subject.kind == GeometryKind.point
+      ? '${subject.name} was here until $until.'
+      : '${subject.name} had this shape until $until.';
+}
+
 /// The maps that change (S05-13 AC8): "Maps that change: 2023.", "Maps
 /// that change: 2022 to 2023.", "Maps that change: 2023 and earlier.",
 /// any of them ending ", and today's." when today's map changes too,
@@ -92,9 +116,10 @@ String mapsThatChangeLine(MapYears maps) {
       : 'Maps that change: $first to $last$today';
 }
 
-/// The one line that says why an answer isn't offered (S05-13 AC3), for
-/// the feature [name] of [kind]; for a line or an area "moved" reads
-/// "changed".
+/// The one line that says why an answer isn't offered (S05-13 AC3, and
+/// S05-10 AC12's "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year
+/// here."), for the feature [name] of [kind]; for a line or an area
+/// "moved" reads "changed".
 String whyNotOfferedLine(
   WhyNotOffered why, {
   required String name,
@@ -114,6 +139,11 @@ String whyNotOfferedLine(
       '$name $moved on $date, so it was still there after ${why.year}.',
     WhyNotOfferedKind.alreadyRemoved =>
       '$name is already marked removed from $date.',
+    WhyNotOfferedKind.lastYearBeforeMove =>
+      kind == GeometryKind.point
+          ? '$name moved on $date, so ${why.year} was its last year here.'
+          : '$name changed on $date, so ${why.year} was its last year with '
+                'this shape.',
   };
 }
 

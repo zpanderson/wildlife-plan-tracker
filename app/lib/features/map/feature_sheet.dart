@@ -58,8 +58,10 @@ abstract final class FeatureSheetTexts {
   /// After "Log work here" saved an entry, as "Log work" says it (S01-11).
   static const entrySaved = 'Entry saved';
 
-  /// Above the buttons while a past year or a date shows, until S05-10,
-  /// S05-11 and S05-14 turn its tools on (S05-3 AC7, S05-12 AC5).
+  /// Above the buttons while a past year or a date shows and none of the
+  /// sheet's map tools is on (S05-3 AC7, S05-12 AC5): since S05-10, only
+  /// for a feature with neither "Move" nor "Edit shape", until S05-14 turns
+  /// "Delete" on.
   static const cantBeChanged = "This map can't be changed yet.";
 
   /// The sheet of a feature a link opens where it wasn't on the link's
@@ -539,9 +541,11 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
         applied != null &&
         years != null &&
         (place == null ? applied.year != null : applied.hides(feature, years));
-    // Tools are off on a past year until S05-10, S05-11 and S05-14 (S05-3
-    // AC7), and on a date until S05-10 and S05-14 (S05-12 AC5).
+    // "Delete" is off on a past year and on a date until S05-14 (S05-3 AC7,
+    // S05-12 AC5); "Move" and "Edit shape" are on in every view (S05-10).
     final changeable = toolsOnIn(resolved.view, ref.watch(todayProvider));
+    final hasPlaceTools =
+        feature.geometry is PointGeometry || canEditShape(feature.geometry);
     final line = place == null ? null : placeLine(place, resolved.view);
     final notThereOn = widget.notThereOn;
     return DraggableScrollableSheet(
@@ -570,12 +574,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
                 ? null
                 : FeatureSheetTexts.wasntOnMap(notThereOn),
           ),
-          if (!changeable) const _CantBeChanged(),
+          // Only while none of the sheet's map tools is on: "This map can't
+          // be changed yet." would be untrue beside "Move" (S05-10).
+          if (!changeable && !hasPlaceTools) const _CantBeChanged(),
           _Buttons(
             feature: feature,
-            // "Move", "Edit shape" and "Delete" are off on a past year and
-            // on a date (S05-3 AC7, S05-12 AC5); "Log work here" works as
-            // today.
+            // "Delete" is off on a past year and on a date (S05-3 AC7,
+            // S05-12 AC5) until S05-14; "Log work here", "Edit", "Move" and
+            // "Edit shape" work there (S05-10).
             changeable: changeable,
             onLogWork: () => _logWorkHere(feature!, plans.requireValue),
             onEdit: () => _edit(feature!),
@@ -825,9 +831,9 @@ class _Buttons extends StatelessWidget {
 
   final MapFeatureInfo feature;
 
-  /// Whether the map shown can be changed: false on a past year and on a
-  /// date, where "Move", "Edit shape" and "Delete" are off (S05-3 AC7,
-  /// S05-12 AC5).
+  /// Whether "Delete" is on: false on a past year and on a date (S05-3
+  /// AC7, S05-12 AC5) until S05-14. "Move" and "Edit shape" are on in
+  /// every view (S05-10).
   final bool changeable;
   final VoidCallback onLogWork;
   final VoidCallback onEdit;
@@ -860,14 +866,14 @@ class _Buttons extends StatelessWidget {
           if (feature.geometry is PointGeometry)
             OutlinedButton.icon(
               style: outlined,
-              onPressed: changeable ? onMove : null,
+              onPressed: onMove,
               icon: const Icon(Icons.open_with),
               label: const Text(FeatureSheetTexts.move),
             ),
           if (canEditShape(feature.geometry))
             OutlinedButton.icon(
               style: outlined,
-              onPressed: changeable ? onEditShape : null,
+              onPressed: onEditShape,
               icon: const Icon(Icons.edit_location_alt_outlined),
               label: const Text(FeatureSheetTexts.editShape),
             ),
@@ -884,8 +890,9 @@ class _Buttons extends StatelessWidget {
 }
 
 /// "This map can't be changed yet." above the buttons, while a past year
-/// or a date shows (S05-3 AC7, S05-12 AC5): the card's "Show today" is the
-/// way out.
+/// or a date shows and the feature has neither "Move" nor "Edit shape"
+/// (S05-3 AC7, S05-12 AC5, S05-10): the card's "Show today" is the way
+/// out.
 class _CantBeChanged extends StatelessWidget {
   const _CantBeChanged();
 
