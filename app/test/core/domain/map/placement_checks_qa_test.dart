@@ -133,12 +133,13 @@ void main() {
   });
 
   group('QA S05-13 (round 5): dates read by their own fields (D2)', () {
-    // D05-2: whenThereProblems reads "Taken down on" by its own fields
-    // (calendarDate) and compares it with "since" as an instant, so a
+    // D05-2: whenThereProblems read "Taken down on" by its own fields
+    // (calendarDate) and compared it with "since" as an instant, so a
     // local "since" in a zone ahead of UTC (its midnight before UTC's)
-    // lets "Taken down on" equal it. In UTC and in US Central time (CI's
-    // two zones) this passes; with TZ=Australia/Sydney it fails until
-    // D05-2 is fixed.
+    // let "Taken down on" equal it. Fixed on 2026-12-06 (S05-9's D05-2
+    // and D05-3 batch): "since" is read by its own fields too. It passes
+    // in UTC, US Central time (CI's two zones) and TZ=Australia/Sydney,
+    // where it failed before the fix.
     test('QA S05-13 AC6 (round 5, D05-2): local dates, as a form gives '
         'them: "Taken down on" the day "since" says is refused and the day '
         'after passes, in any time zone', () {

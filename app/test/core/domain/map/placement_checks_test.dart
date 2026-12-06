@@ -222,6 +222,29 @@ void main() {
       );
     });
 
+    test('S05-13 AC6 (D05-3): a row\'s new date ("Change date", "On the '
+        'property since"): a "not there" row needs one, as "No longer '
+        'there" does; a place with a shape may take none ("from the '
+        'beginning"); neither takes a day after today', () {
+      final down = gone('down', day(2020));
+      final shaped = place('a', day(2020), spot(1));
+      final unreadable = place('u', day(2020), null, unreadable: 'circle');
+      expect(
+        placementDateProblem(down, null, today: today),
+        chooseTakenDownMessage,
+      );
+      expect(placementDateProblem(down, day(2019), today: today), isNull);
+      expect(placementDateProblem(shaped, null, today: today), isNull);
+      expect(placementDateProblem(unreadable, null, today: today), isNull);
+      expect(placementDateProblem(down, today, today: today), isNull);
+      for (final row in [down, shaped]) {
+        expect(
+          placementDateProblem(row, day(2026, 12, 6), today: today),
+          futureDateMessage,
+        );
+      }
+    });
+
     test('S05-13 AC6: with "Still there today" on, "Taken down on" isn\'t '
         'checked', () {
       expect(

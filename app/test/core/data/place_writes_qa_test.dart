@@ -17,7 +17,14 @@
 //   seeds, with "Change date" and "Remove this change" (observation 27's
 //   retest) as well as the answers;
 // - D11: what `storeFromAnotherPhone` skips and what it doesn't;
-// - observations 31 to 34 and D05-3 (as built).
+// - observations 31 to 34 (as built).
+//
+// Changed on 2026-12-06 by the D05-3 and observation 33 fixes (S05-9): the
+// two "(as built, D05-3)" tests went (T3; `place_writes_test.dart`'s
+// "S05-9 AC4 (D05-3)" test pins the refusal), and observation 33's first
+// test kept only "Fix position" on a "not there" row: "No longer there"
+// and "It moved" on a "not there" last row are now refused (its
+// "S05-9 AC4 (QA observation 33)" test).
 import 'dart:convert';
 import 'dart:math';
 
@@ -1310,44 +1317,6 @@ void main() {
     });
   });
 
-  group('QA S05-9 AC4 (round 5, D05-3): a "not there" row\'s date', () {
-    test('QA S05-9 AC4 (as built, D05-3): setDate with no date ("from the '
-        'beginning") on a "not there" row is written, though "No longer '
-        'there" needs a date (S05-13 AC6): the row then says nothing and '
-        'is ignored, so the feature is back on today\'s map', () async {
-      final id = await seedFeature([
-        _row('a', null, spot(1), order: 1),
-        _row('down', day(2020), null, order: 2),
-      ]);
-      final h = await featureHistory(id);
-      expect(h.today, isNull);
-      await places.setDate(id, ShownDates.of(h.placeWithId('down')!), null);
-      final raw = {for (final r in await rawFeature(id)) r.id: r};
-      expect((raw['down']!.from, raw['down']!.shape), (null, null));
-      expect(raw['down']!.deletedAt, isNull);
-      expect((await featureHistory(id)).today!.shape, spot(1));
-    });
-
-    test('QA S05-9 AC4 (as built, D05-3): the same on a "not there" row '
-        'that replaced a row with a shape on its date (a merge): the row it '
-        'took with it counts again, from the beginning (observation 27\'s '
-        'promise broken in this corner)', () async {
-      final id = await seedFeature([
-        _row('r0', day(2012, 5, 30), spot(1), order: 1),
-        _row('down', day(2012, 5, 30), null, order: 2),
-        _row('r1', day(2016), spot(2), order: 3),
-      ]);
-      final h = await featureHistory(id);
-      expect([for (final r in h.replaced) r.id], ['r0']);
-      expect(h.onDate(day(2013)), isNull);
-      await places.setDate(id, ShownDates.of(h.placeWithId('down')!), null);
-      final after = await featureHistory(id);
-      expect(after.replaced, isEmpty);
-      expect(after.onDate(day(2010))!.id, 'r0');
-      expect(after.onDate(day(2013))!.id, 'r0');
-    });
-  });
-
   group('QA S05-9 (round 5): answers no screen asks', () {
     test('QA S05-9 AC4 (as built, observation 33): "Fix position" on a '
         '"not there" row, which S05-6 AC5 doesn\'t offer, is written: the '
@@ -1358,27 +1327,7 @@ void main() {
       ]);
       final h = await featureHistory(id);
       expect(h.today, isNull);
-      final down = ShownDates.of(h.placeWithId('down')!);
-      // Today's map skips the check that the place is the one the view
-      // shows, so "No longer there" and "It moved" can be asked about the
-      // "not there" row too: a second "not there" row, or a new place.
-      final again = await places.notThereFrom(
-        id,
-        down,
-        date: day(2025),
-        view: MapShown.today,
-      );
-      expect([for (final r in again) r.isNotThere], [false, true, true]);
-      final h2 = await featureHistory(id);
-      final rows = await places.moved(
-        id,
-        ShownDates.of(h2.places.last),
-        date: day(2025, 6),
-        shape: spot(8),
-      );
-      expect(PlaceHistory(rows).today!.shape, spot(8));
-      final h3 = await featureHistory(id);
-      await places.fix(id, ShownDates.of(h3.placeWithId('down')!), spot(9));
+      await places.fix(id, ShownDates.of(h.placeWithId('down')!), spot(9));
       expect((await featureHistory(id)).onDate(day(2024, 2))!.shape, spot(9));
     });
 

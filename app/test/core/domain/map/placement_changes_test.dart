@@ -835,12 +835,16 @@ void main() {
         expect(stats.applied[answer], greaterThan(100), reason: answer.name);
       }
       // Histories with replaced rows, and answers on a place that replaced
-      // one, are exercised.
-      expect(stats.withReplaced, greaterThan(120));
+      // one, are exercised. The floors are about half the lowest count over
+      // this seed and seeds 1 to 12 (fewest: 132 histories with a replaced
+      // row; on a place that replaced one, "It wasn't there yet" 129 and
+      // "It's back" 21), so a reseed runs cleanly (QA observation 36,
+      // 2026-12-06).
+      expect(stats.withReplaced, greaterThanOrEqualTo(65));
       for (final answer in PlaceAnswer.values) {
         expect(
           stats.onReplacing[answer],
-          greaterThan(answer == PlaceAnswer.back ? 20 : 100),
+          greaterThanOrEqualTo(answer == PlaceAnswer.back ? 10 : 60),
           reason: answer.name,
         );
       }
