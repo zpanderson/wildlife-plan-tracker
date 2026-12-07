@@ -153,6 +153,7 @@ which can start once S05-2 is merged, for Sprint 6 (design 11; Q212).
 | O59 (owner, 2026-12-07): on a property's map, a button that brings the map back to the property (added on 2026-12-06) | S05-26 (optional) |
 | v0.5.0 QA observations 37 to 52 (rounds 6 to 10; the second triage, added on 2026-12-06) | "Observations triaged during v0.5.0": 40 and 47: S05-27 (new). 42: S05-11 AC10. 41 and 46: S05-28 (new, optional), with "Dates in tests" under "Build order". 50: S05-29 (new, optional). 51: a note in S05-25. 37 and 52: the architect ("Open questions"). 43 and 45: later, with review L2. The rest: no change |
 | v0.5.0 QA observations 63 to 70, 80 and 81, D05-15 and D05-16, and the readings of rounds 14 to 16 (the fourth triage, added on 2026-12-07) | "Observations triaged during v0.5.0": 66 and 67: S05-28 AC2 (optional). 64 and 68: "Texts and labels" and S05-6 AC7, as built; S05-6's reading 1: S05-6 AC1, as built. 69 and 81: phone checks ("Release conditions"); 69 and 70: later ("Out of scope"). 37, 52, 53, 54, 63, 80, D05-15 and D05-16: the architect (`docs/design/map-overlays-small-screens.md`, to come). 65: no change |
+| The architect's design for the map's overlays on small screens (`docs/design/map-overlays-small-screens.md`, 2026-12-07): D47 and D48 (accepted on 2026-12-07, O60), D05-15, D05-16 and observations 37, 52 to 54, 63 and 80 (added on 2026-12-07) | S05-30 (D05-15, D05-16) and S05-31 (80, with v0.4.0's 21), both for v0.5.0 (D47, accepted on 2026-12-07, O60). 63: no change. 37: no change for v0.5.0 (Q218). 52 and 53: corrected in the design. 54: later, with D48 (accepted, O60). Sideways use: none planned (Q219, O60). "Observations triaged during v0.5.0" has a row for each |
 
 ## Build order
 
@@ -183,6 +184,7 @@ without them, the table is the order written before the review.
 | 5 | S05-20 Map tools and a change of property (Q213, Q215); then S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-20 is in `core/app/form_guards.dart`, `core/app/current_property.dart`, `notifications.dart` and the map's three tools in `map_screen.dart`, after S05-18 and S05-19, and (AC9, added on 2026-12-06) `features/map/filters_sheet.dart`, whose year asks first; S05-5 changes none of them. S05-10 builds on S05-4's dialog in `map_screen.dart` and `move_point.dart`, and (with S05-20) on its question. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
 | 6 | S05-8 The boundary by date; then S05-27 What a Map link opens (added on 2026-12-06); then S05-26 "Show property" (optional, added on 2026-12-06) | S05-11 A past year's "Add"; then S05-14 A past year's "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge; its change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's, and the second to merge takes the first. S05-14 is in `feature_sheet.dart` after S05-5 and S05-11. *(Added on 2026-12-06, the second triage and O59.)* S05-27 follows S05-8 in Developer 1's column: it changes `core/domain/map/map_links.dart` and `map_screen.dart`'s `void _focusOnce` and `_openLink`, and needs S05-11 merged (its AC10 moves two S05-3 tests off the route with no date). S05-26 (optional) changes `map_screen.dart`'s buttons (`buttons: MapButtons(` in `_MapBody`) and a new `_showProperty`, `map_data.dart`'s `MapView`, and a new `core/domain/map/show_property.dart`; if S05-11 isn't merged when S05-8 ends, S05-26 goes before S05-27. Neither changes S05-11's or S05-14's functions |
 | 7 | S05-6 "Where it's been" (whoever is free) | S05-28 Date tests that pass in any time zone (optional); then S05-29 `MapFilter.showing` goes (optional); both added on 2026-12-06, for the other developer | It needs S05-9, S05-10 and S05-12, and changes `feature_sheet.dart` after S05-5, S05-11 and S05-14, and `map_screen.dart` after S05-8 and S05-27 (and S05-26 when it is built first). S05-28 changes only test files: a helper in `test/support/` and eight files of S05-1's, S05-4's, S05-5's and S05-14's, S05-7's, S05-9's, S05-12's and S03-16's units (eight since 2026-12-07, QA observations 66 and 67), after S05-10, S05-8, S05-14 and S05-6 have merged their changes to them. S05-29 changes `core/domain/map/map_filter.dart` and four test files of `MapFilter`. S05-6 changes none of them |
+| 8 (added on 2026-12-07; Q217) | S05-30 A tool's bar keeps its buttons whole; then S05-31 The map's buttons and the "More" chip are whole or absent (one batch, in this order) | (S05-28 and S05-29, optional, if still open) | Every story whose layout they change is `Done`. S05-30 changes `map_screen.dart` (`_MapBody`), `crosshair.dart` and `drawing/drawing_bar.dart`; S05-31 changes `map_buttons.dart` and `map_overlays.dart`. They share only tests (the checker in `test/support/` and the grid in `map_overlays_layout_test.dart`), so S05-31 follows S05-30 in one column (design section 9 of `docs/design/map-overlays-small-screens.md`). S05-28's eight test files and S05-29's `map_filter.dart` and its tests are none of theirs. Then the release ("Release conditions") |
 
 **What depends on what** (design 11, complete):
 
@@ -213,6 +215,12 @@ without them, the table is the order written before the review.
   merged); it follows S05-8 in Developer 1's column only for
   `map_screen.dart`. S05-28 follows S05-10 and S05-8 (their test files).
   S05-29 needs nothing.
+- *(Added on 2026-12-07, the architect's design for the map's overlays
+  on small screens.)* S05-30 needs nothing new: the stories whose layout
+  it changes (S03-32, S04-32, S05-11, S05-15, S05-26) are `Done`. S05-31
+  needs S05-30 (its checker and grid, and the bars' heights the grid
+  measures). Both waited for Q217 (D47), answered yes on 2026-12-07
+  (O60).
 
 The review's stories, while Q215 is yes (added on 2026-12-05):
 
@@ -7933,6 +7941,296 @@ to the next release; nothing depends on it.
   its one caller for the same reason. It shares no file with S05-6,
   S05-26 or S05-28.
 
+### S05-30 A tool's bar keeps its buttons whole
+
+Status: Todo
+Traces: D05-15 and D05-16 (fixes both); MAP-3, MAP-6, NFR-5, NFR-10; S03-9 (AC3's three location messages), S03-10, S03-11, S03-32 AC6, S04-32 AC2, S05-26 AC6; D03-111, D03-140; D47 (accepted, O60); `docs/design/map-overlays-small-screens.md` 5.1 and 6
+
+Added on 2026-12-07 from the architect's design for the map's overlays on
+small screens (`docs/design/map-overlays-small-screens.md`, "the overlays
+design" in this story and S05-31; its section 9.1). Required for v0.5.0
+("Release conditions"). Built first, in one batch with S05-31, which uses
+its checker. It rests on D47, accepted by the owner on 2026-12-07 (Q217,
+O60). No schema, stored name, text, route or package change, and
+nothing needs the network (the overlays design, section 3: nothing here
+is stored).
+
+As a landowner using a map tool on a phone turned sideways, or at large
+text while a location message shows, I want the tool's "Cancel" and
+"Finish" whole and above the message, so that I can always finish or
+cancel what I'm doing.
+
+**Acceptance criteria**
+
+1. Given a 640 x 360 and a 568 x 320 dp phone (turned sideways), at 1.0x
+   and 2.0x text, with no message, when "Point at the center of the
+   map", "Move", drawing an area or editing a shape runs, then nothing
+   overflows or throws; "Cancel" and the bar's main button are whole, at
+   least 56 dp high and inside the bar; and the bar starts at the map's
+   bottom edge and ends above the navigation bar (D05-15). [widget]
+2. Given S04-32 AC2 with the longest of S03-9 AC3's three location
+   messages, chosen by the test from the three texts by length and not
+   by name (today `locationDeniedMessage`, "Location is off for …"), at
+   360 x 640 dp and 1.0x and at 320 x 568 dp and 2.0x, when the message
+   shows during each drawing mode and the shape edit, then "Cancel" and
+   "Finish" (or "Save") are whole, end above the message and a tap on
+   each reaches it; nothing overflows; and when the message goes, the
+   bar, its buttons and the map are back where they were (D05-16).
+   [widget]
+3. Given the state the body can't hold (568 x 320 dp, 2.0x text, drawing
+   an area, the longest message), when the message shows, then nothing
+   overflows or throws and the bar's buttons keep their full height (the
+   message may cover the bar for its seconds, the overlays design 5.1);
+   when the message goes, every box (the map, the bar, its buttons) and
+   the camera's center are what they were before it. [widget]
+4. Given each bar alone at 320 dp wide and 2.0x text with bold text, in
+   a box as tall as the body allows, then its buttons are whole, and the
+   crosshair's "Place point" and "Use my location" are whole on their
+   two lines (about 80 dp high): a bar's height comes from its layout.
+   [widget] No constant for a bar's height is added to `lib/`. [manual:
+   read in review]
+5. Given a bar that had room before (its cap at or above its buttons'
+   part), then nothing moves: S03-32 AC6's, D03-111's and D03-140's
+   matrices and S04-32 AC2's other tests pass unchanged, except the
+   tests the notes name (T3). [widget]
+6. Given the checker of the overlays design's section 6, then it exists
+   in `test/support/` with its seven checks and imports only `lib/` and
+   packages (T2); and in the grid in `map_overlays_layout_test.dart`, the
+   rows for the four bars with no message, and for the two lifting bars
+   (drawing, shape editing) with the longest message, pass its bar
+   checks (5 and 6) with no overflow in a bar's own column. Its other
+   checks over the whole grid are S05-31 AC6. [widget]
+7. On a phone turned sideways: "Point at the center of the map" and a
+   drawing show their buttons whole. At the largest text on the smallest
+   phone at hand, with location off, draw an area and tap "Add my
+   position": "Cancel" and "Finish" stay above the message. [manual]
+
+**Notes for the developer**
+
+- **Files:** `features/map/map_screen.dart` (`_MapBody`: `maxBarHeight`,
+  `minMapHeight`, `tool-bar-lift`), `features/map/crosshair.dart`
+  (`CrosshairBar`), `features/map/drawing/drawing_bar.dart` (`_Bar`); a
+  new checker in `test/support/` (for example `map_body_checks.dart`;
+  the name is a suggestion); `test/features/map/map_overlays_layout_test.dart`
+  (the grid, T1: the layout's file), `map_messages_test.dart` and
+  `map_messages_round5_qa_test.dart` (comments only).
+- **The rule (the overlays design 5.1):** a bar's cap is a cap on its
+  text, not on its buttons.
+  - The bar is bounded by the body, not by the cap. Its column keeps
+    `Flexible` text over a gap and the button row, as now, so the layout
+    gives the buttons their height first.
+  - A small widget around each bar's scrolling part takes the height it
+    is given and gives its child that much less, by "the body less the
+    cap", never under zero. `_MapBody` passes the amount down (an
+    inherited widget, for example), with the cap worked out as today
+    (`maxBarHeight`, on the body less the lift). No number for a bar's
+    height is written anywhere, so a wrapped or translated label counts.
+  - The lift is flexible: the spacer under a lifting bar asks for the
+    message's height and takes what the body leaves after the bar.
+  - `minMapHeight` becomes what the map keeps where the body allows, not
+    a promise; its comment and `maxBarHeight`'s say so.
+- **What follows** (the overlays design 5.1, measured on a throwaway
+  build): at 640 x 360 dp the crosshair's bar is 92 dp and the map 132
+  dp; at 320 x 568 dp and 2.0x, drawing, with "Location is off for …",
+  the bar is 88 dp with "Cancel" and "Finish" whole above the message and
+  the map 76 dp for the message's four seconds; where the cap was already
+  above the bar's buttons, every box is where it is today.
+- **The checker** is the design's sweep `check`, made to fail instead of
+  list, given the tester and whether a tool's bar shows; its seven checks
+  are the overlays design's section 6 table. `overflowingFlexes` moves
+  into it from `map_overlays_layout_test.dart` (no other file uses it).
+  It keeps its own small rect helpers rather than importing the layout
+  file's, so T2's allow-list gains no line (moving `pumpMap`,
+  `useLargeText` and the modes to `test/support/` is merge on touch, not
+  this story: the overlays design, section 11).
+- **The grid** (the overlays design, section 6): 320 x 568, 360 x 740, 360
+  x 640, 640 x 360 and 568 x 320 dp; 1.0x, 1.3x and 2.0x; no tool, "Point
+  at the center of the map", "Move", drawing an area, editing a shape,
+  each on a property with a placed point (`pumpMap(place: true)`, so
+  "Show property" shows); offline; three moments (before the message,
+  while it shows, after it goes, when the map's box is what it was); the
+  light theme, and both themes at 320 x 568 and 568 x 320 dp at 2.0x;
+  one more row with a past year and a filter at 320 x 568 dp. This story
+  adds the checker and the grid and runs the rows AC6 names with the bar
+  checks; S05-31 runs all seven checks on every row. Until S05-31 lands,
+  some of these rows still fail the button and chip checks (observation
+  80; the chip cut to about 27 dp sideways), which is why AC6 runs only
+  the bar checks.
+- **Tests that change (T3):**
+  - Deleted: QA's three "QA S05-26 AC6 (round 16, as built, D05-15): …"
+    in `map_overlays_layout_test.dart` ("Point at the center of the map"
+    and "Move" at 640 x 360 dp, the first at 568 x 320 dp). The grid's
+    landscape rows replace them.
+  - Renamed and changed, with a dated note: the two crosshair halves
+    (light and dark) of "S05-26 AC6: offline on a 640 x 360 dp phone at
+    text scale 2.0 …" lose "nothing overflows but the crosshair bar's own
+    buttons (as built, D05-15: …)" and the one overflow they accept, and
+    expect none.
+  - Changed, with a dated note: `map_messages_test.dart`'s "S04-32 AC2:
+    …" matrix uses the longest message, chosen by length, and its map
+    height expectation becomes the least of 240 dp, 60% of what the
+    message leaves, and what the message and the bar's buttons leave.
+  - The "S03-9 AC3's longest message" comments in `map_messages_test.dart`,
+    `map_overlays_layout_test.dart` and `map_messages_round5_qa_test.dart`
+    are corrected: the timeout message is the shortest of the three.
+- **Story notes with the handoff** (the overlays design 9.1): S05-26 AC6,
+  here, gains a dated note that its crosshair half no longer accepts an
+  overflow; S04-32 AC2 in `sprint-04.md` gains a dated note that "any
+  other" message includes the longest.
+- **Observation 70:** this is the next story to change `map_screen.dart`,
+  so it rewords `_setVisit`'s doc comment ("Out of scope for v0.5.0",
+  "Three doc comments"), with no criterion; QA's round checks it.
+- **Evidence, not a patch:** the architect's throwaway build,
+  `arch/prototype3.patch` in the session's scratchpad, with the probes
+  and logs beside it (the overlays design, section 2), shows the rule
+  removes every failure measured. It has no tests, no docs and prototype
+  names: build from the design's text, not by applying it. The
+  scratchpad is temporary and may be gone.
+- **Not this story:** a fixed floor for the cap (D05-15's suggestion; not
+  recommended, the bars' buttons differ and grow with wrapped labels);
+  the crosshair's and "Move"'s bars lifting over a message (a small story
+  for a later release, S03-32 AC6 and S04-32 AC2 pin today's behavior); a
+  body shorter than a bar's buttons, a split-screen window under about
+  250 dp tall, which still overflows (the rule's floor); a sideways
+  layout (Q219). All are in the overlays design's section 11.
+- No dialog, sheet or screen is new, so S04-43's guard list gains no row;
+  nothing new waits, so S05-18's late-answer scan gains no exemption.
+
+### S05-31 The map's buttons and the "More" chip are whole or absent
+
+Status: Todo
+Traces: observation 80 (settles it), v0.4.0's observation 21, observation 37 (T3 only; Q218); MAP-1, MAP-14, NFR-5; S03-8 AC14, S05-11, S05-15 AC1 to AC3, S05-26 AC6; D03-111, D03-140; D47 (accepted, O60); `docs/design/map-overlays-small-screens.md` 5.2, 5.3 and 6
+
+Added on 2026-12-07 from the overlays design (section 9.2). Required for
+v0.5.0 ("Release conditions"). Built after S05-30 in the same batch: it
+uses S05-30's checker and grid and shares no file under `app/lib/` with
+it. It rests on D47, accepted by the owner on 2026-12-07 (Q217, O60). No schema,
+stored name, text, route or package change, and nothing needs the
+network.
+
+As a landowner on a small phone at large text, I want the map's buttons
+and its "More" chip either whole or out of the way while a message
+shows, so that none covers the crosshair or is too small to tap.
+
+**Acceptance criteria**
+
+1. Given the pure function, then it says how many of a count of 48 dp
+   buttons, 8 dp apart, fit whole in a width and a height, in columns
+   filled top to bottom; none when the width or the height is under 48
+   dp; all of them with no width limit. Cases include heights of 47, 48,
+   103, 104 and 160 dp and widths of 48, 103, 104, 120 and 216 dp.
+   [unit]
+2. Given `MapOverlays` with stand-in cards at 320, 360 and 568 dp wide,
+   then the buttons get at most, while the center is kept clear, the
+   width that keeps them right of the 48 dp square at the map's center
+   with 8 dp to spare, and otherwise the width that leaves the status
+   cards' column 120 dp. `MapButtons` shows the first buttons of its
+   list that fit whole, in the list's order, and builds no other. [widget]
+3. Given a 320 x 568 dp phone at 2.0x text with no tool, offline, on a
+   property with a placed point, when "Location is off for …" shows,
+   then "Zoom in", "Zoom out" and "Go to my location" show whole in a
+   row, "Show property" doesn't, and nothing overflows; when the message
+   goes, all four are where they were. [widget]
+4. Given drawing an area on the same phone at 1.3x and at 2.0x, and on a
+   360 x 640 dp phone at 2.0x, while that message shows, then no button
+   and no status card overlaps the 48 dp square at the map's center;
+   each button that shows is 48 dp; nothing overflows. [widget]
+5. Given the "More" chip, then it shows only in a column at least 48 dp
+   high, and wholly inside it; in a column narrower than its pill (for
+   example 60 dp) its label shrinks, nothing overflows and its target is
+   still 48 dp each way. On a 640 x 360 dp phone with a tool's bar,
+   offline, no chip shows and the cards still scroll by dragging.
+   [widget]
+6. Given the grid of the overlays design's section 6 (S05-30), then
+   every row passes all seven of the checker's checks at all three
+   moments, in the light theme and in both themes at its two extremes
+   (320 x 568 and 568 x 320 dp at 2.0x). [widget]
+7. Given the rest of the map, then the overview's tests (S04-46, S04-50,
+   its buttons) and S05-15 AC1 to AC3's pass unchanged. [widget]
+8. Given no message, then on every size of the grid all four buttons
+   show, and on the sizes of today's matrices they are where they are
+   today. [widget]
+9. On the smallest phone at hand, at the largest text, with location
+   off: tap "Go to my location", then draw an area and tap "Add my
+   position". Nothing is cut or stacked while the message shows, the
+   crosshair is clear, and the buttons are back when it goes. [manual]
+
+**Notes for the developer**
+
+- **Files:** `features/map/map_buttons.dart` (`MapButtons` and the pure
+  function; its name is the developer's), `features/map/map_overlays.dart`
+  (`_laidOut`, `_StatusScrolling`, `_MoreChip`), their tests
+  (`map_buttons`' unit test file, `map_overlays_test.dart` for AC2 and
+  AC5), the grid in `map_overlays_layout_test.dart`, and the three test
+  files below.
+- **The buttons (the overlays design 5.2):**
+  - `MapOverlays` limits the buttons' width in `_laidOut`. With the
+    center kept clear (a tool's bar, and the overview): half the map's
+    width, less half the square (24 dp) and two margins (16 dp), which is
+    two columns at 320 and 360 dp and four at 568 dp. Otherwise: what
+    leaves the cards' column 120 dp (the pill's 111.5 dp at 2.0x, rounded
+    up), three columns at 320 dp and four at 360 dp.
+  - `MapButtons` asks the pure function how many fit (rows of 48 dp with
+    8 dp between, columns the same) and builds the first that many in
+    today's `Wrap`, so where all fit nothing moves. The list's order is
+    the order they are kept: "Zoom in", "Zoom out", "Go to my location",
+    then the rest ("Show property"; on the overview, "Map layers").
+    Under 48 dp of height none shows.
+  - "Add" keeps its place before the buttons, as built: with room for
+    "Add" and not for a button beside it, "Add" shows. Observation 63 is
+    that rule at work (no change); QA's test of it ("QA S05-11 (round
+    14, observation 60): with room, …" in `map_overlays_test.dart`)
+    stays as it is.
+  - The overview gets the same limit, since its center is always kept
+    clear; its tests pass unchanged (AC7).
+  - A button steps aside only while a message shows, in the sizes swept,
+    and comes back when it goes.
+- **The chip (the overlays design 5.3):** shown only in a column at
+  least 48 dp high (in a shorter one the cards still scroll by
+  dragging); its label shrinks to fit a narrower column inside a target
+  at least 48 dp each way. With the buttons' limit the column is at
+  least 120 dp on any phone, so the second is a guard for a narrower
+  window. Its place, colors, texts and what a tap does don't change
+  (design 11, S05-15 AC1 to AC3).
+- **Tests that change (T3):**
+  - Deleted, each replaced by a test of the opposite with the same
+    arrangement and the longest message, chosen by length: the
+    developer's "S05-26 AC6 (as built, observation 80: S05-26's reading
+    2): …" and QA's "QA S05-26 AC6 (round 16, as built, observation 80):
+    …", both in `map_overlays_layout_test.dart`.
+  - Rewritten, with a dated note: "QA S04-32 AC2 (cramped case, today):
+    at 320 x 568 and 2.0x text, … "Zoom in" covers part of the crosshair
+    …" in `map_messages_round5_qa_test.dart` now expects no button over
+    the crosshair. This story rewrites its unit's test, so by T1 it moves
+    to `map_overlays_layout_test.dart`. Its twin at 360 x 640 dp and
+    1.0x (the drawing bar's tools a scroll away) isn't this story's and
+    stays.
+  - In `map_messages_test.dart`'s "S04-32 AC2: …" matrix, the check of
+    the buttons against the crosshair loses its `if (mapRect.height >=
+    240)`.
+  - Observation 37 (no change for v0.5.0, Q218): QA's "QA S05-15 AC3
+    (round 6, as built, observation 37): …" in `map_overlays_test.dart`
+    loses "(as built, observation 37)" and stays, with its dated note of
+    2026-12-07: it pins what a tap on the chip does. If the owner picks
+    the strip (Q218), the test keeps its name until the strip's story
+    deletes it.
+- **Story notes with the handoff** (the overlays design 9.2): S05-15 AC1
+  and S05-26 AC6, here, each gain a dated note (the chip's two guards; a
+  button may step aside under a message).
+- **v0.4.0's observation 21** ("Zoom in" over the crosshair's arm under a
+  long message, "No change" then) has the same cause and is settled here.
+- **Evidence, not a patch:** as in S05-30's notes, the architect's
+  `arch/prototype3.patch` is evidence that the rule works, not code to
+  apply.
+- **Not this story:** "Show property" hidden while a bar is lifted
+  (observation 80's first suggestion; not recommended: it misses the case
+  with no tool and leaves two buttons over the crosshair); the chip in a
+  strip of its own (Q218); a sideways layout (Q219); the credit over the
+  crosshair on a map under about 180 dp at large text (the credit must
+  stay, S03-8 AC2). All are in the overlays design's section 11.
+- No dialog, sheet or screen is new, so S04-43's guard list gains no row;
+  nothing new waits, so S05-18's late-answer scan gains no exemption.
+
 ### S05-15 The map's status cards show they scroll (optional)
 
 Status: Done (QA Sprint 5 round 6; AC4 is a phone check for the release)
@@ -8409,6 +8707,31 @@ tests. The rows are at the end of the table below.
   rounds 14 and 15) and 62 (the sync design pass, beside 34; S05-8's QA
   note).
 
+**The architect's answer on the eight (added on 2026-12-07).**
+`docs/design/map-overlays-small-screens.md`, written at `70cda13`,
+answers the eight items this triage left with the architect. It proposes
+D47 (the Map tab's body is shared in a fixed order and nothing on it is
+squeezed) and D48 (D44 for every screen and sheet), and two stories for
+v0.5.0. Each item's decision is a row of its own, under the row that
+sent it to the architect.
+
+- **v0.5.0, 2 stories:** D05-15 and D05-16 (**S05-30**, new); 80, with
+  v0.4.0's 21 and the "More" chip's two new guards (**S05-31**, new).
+  Both waited for Q217 (D47), answered yes on 2026-12-07 (O60).
+- **No change, 2:** 63; and 37 for v0.5.0 (Q218).
+- **Corrected in the design, 2:** 52 and 53 (`map-history.md`, with
+  notes dated 2026-12-07); no code or story changes.
+- **Later, 1:** 54, with D48: one story in the sprint that starts sync
+  ("Out of scope for v0.5.0").
+- **Owner questions, 3:** Q217 (D47 and D48), Q218 (the chip over
+  "Clear") and Q219 (sideways use), all answered by the owner on
+  2026-12-07 as recommended (O60).
+- **T3:** S05-30 deletes QA's three D05-15 tests and renames the
+  developer's two; S05-31 deletes observation 80's two, each replaced by
+  a test of the opposite, rewrites v0.4.0's "cramped case, today" test,
+  and drops "(as built, observation 37)" from QA's test unless the owner
+  picks the strip (Q218).
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | S05-18 AC3's late-answer scan reads names: a wrong token, a check that ends nothing, an answer used in a `return` or in the wait's own statement, and waits that aren't `await` pass it (low) | No change | None is in the code as built (QA's reading). The scan's target is honest mistakes, as v0.4.0 observation 73's scans; a stricter rule can come with the first miss it would have caught. |
@@ -8479,7 +8802,15 @@ tests. The rows are at the end of the table below.
 | S05-5, reading 4 | The tooltip "Clear date" on "On the property since" has no row in "Texts and labels" | No change in the code (a row added) | It reads as the app's "Clear county" does, and is for a screen reader only. |
 | S05-5, reading 5 | A sheet opened for a feature the view doesn't have offers only "Delete" under "Remove" | No change | Only a link with no date opens such a sheet, and S05-27 AC1 closes that route (decision 7; design 6.1: a sheet only opens over a view that has its feature). With no place shown to ask about (D40), "Delete" alone is the safe answer meanwhile. |
 | S05-8, readings 4, 5, 6, 9 and 11 | The readings QA left for the analyst | 4: row 55. 5: rows 56 and 59 (S05-8 AC11). 6, 9 and 11: row 59 | As in those rows. QA agreed readings 1 to 3, 7, 8 and 10 (10 with observation 57). |
-| 37, 63, 80, D05-15, D05-16; 52, 53, 54 | The map's overlays and bars on small screens: "Add" stepping aside moves the map's buttons into its row (63); "Show property" crowds the buttons under a long location message on a 320 dp wide phone (80, S05-26's reading 2); the crosshair's and "Move"'s bars overflow on any phone turned sideways (D05-15, S05-26's reading 1); the drawing bars under "Location is off for …" (D05-16); 37's "More" chip; and 52 (design 6.3's "Always"), 53 (design 6.11's "not offered" table) and 54 (two pops outside the Map tab, D44) | **With the architect:** `docs/design/map-overlays-small-screens.md` (to come) | Not decided here. Each fix changes where design 11 and D03-140 put a button, a bar or the chip, or a design text, which is the architect's (decision 11); stories follow the design. Meanwhile as built, each "(as built)" test staying (T3). D05-15 and D05-16 are minor and pre-existing, neither S05-26's. |
+| 37, 63, 80, D05-15, D05-16; 52, 53, 54 | The map's overlays and bars on small screens: "Add" stepping aside moves the map's buttons into its row (63); "Show property" crowds the buttons under a long location message on a 320 dp wide phone (80, S05-26's reading 2); the crosshair's and "Move"'s bars overflow on any phone turned sideways (D05-15, S05-26's reading 1); the drawing bars under "Location is off for …" (D05-16); 37's "More" chip; and 52 (design 6.3's "Always"), 53 (design 6.11's "not offered" table) and 54 (two pops outside the Map tab, D44) | **With the architect:** `docs/design/map-overlays-small-screens.md`. *(Decided on 2026-12-07: one row for each item, below.)* | Not decided here. Each fix changes where design 11 and D03-140 put a button, a bar or the chip, or a design text, which is the architect's (decision 11); stories follow the design. Meanwhile as built, each "(as built)" test staying (T3). D05-15 and D05-16 are minor and pre-existing, neither S05-26's. |
+| D05-15 | The crosshair's and "Move"'s bars overflow their cap on any phone turned sideways (2.4 dp at 360 dp tall, 18.4 dp at 320 dp), and the drawing and editing bars do too there (the overlays design, F2; minor, pre-existing) | **v0.5.0: S05-30** (AC1, AC6, AC7); D47 accepted (O60) | The overlays design 5.1: a bar's cap limits its text, never its buttons, which the layout measures. A fixed floor (D05-15's suggestion) isn't the fix: the bars' buttons differ and grow with wrapped or translated labels. D05-15's five "(as built)" tests: QA's three deleted, the developer's two renamed and expecting no overflow (T3). |
+| D05-16 | With "Location is off for …" at 320 x 568 dp and 2.0x, the drawing and editing bars overflow and "Cancel" and "Finish" run under the message; S04-32's tests used the timeout message, the shortest, as "the longest" (minor, pre-existing) | **v0.5.0: S05-30** (AC2, AC3, AC7); D47 accepted (O60) | The overlays design 5.1: the lift is flexible, so the bar's buttons stay whole and above the message whenever the body holds both, and the message covers the bar for its seconds where no layout can show both. S04-32 AC2's tests use the longest message, chosen by length. |
+| 80; v0.4.0's 21 | "Show property" crowds the map's buttons under a long location message on a 320 dp wide phone: "Zoom in" and "Zoom out" over the crosshair, the "More" pill overflowing; also with no tool, and buttons over the crosshair on 360 dp wide phones (the overlays design, F1). New: the "More" chip cut to about 27 dp in a short column sideways (F3) | **v0.5.0: S05-31**; D47 accepted (O60) | The overlays design 5.2 and 5.3: the map's buttons show as many, in their order, as fit whole clear of the center square or leaving the cards 120 dp; the chip shows only in a column at least 48 dp high, and its label shrinks before it overflows. v0.4.0's 21 ("No change" then) has the same cause and is settled with it. Observation 80's two "(as built)" tests are deleted, each replaced by a test of the opposite, and v0.4.0's "cramped case, today" test is rewritten (T3). |
+| 63 | While "Add" steps aside, the map's buttons take its row | No change | The overlays design, section 4: the rule at work. "Add" steps aside exactly when less than its 64 dp is left above the message, and the buttons moving into that row is what keeps them whole. QA's test of it isn't "(as built)" and stays. |
+| 37 | The "More" chip can lie over the middle of a whole "Clear" or "Show today" | No change for v0.5.0 (Q218) | The overlays design, section 4: a strip of its own is the only fix that removes the overlap, and it costs 48 dp of the cards where they have least room (a small phone, a tool running, offline, a past year shown). The owner judges it at S05-15 AC4's phone check (Q218). S05-31 drops "(as built, observation 37)" from QA's test, which stays and pins what a tap does, unless the owner picks the strip, then a small later story ("Out of scope for v0.5.0"). |
+| 52 | "Fix position: always" in design 6.3 and 6.1 | Corrected in the design; no code or story changes | `map-history.md` 6.3's table and 6.1, with notes dated 2026-12-07: offered for every place a view draws. `placement_changes_test.dart`'s "S05-13 AC1: "Fix position" is always offered, with no date" still gains "for a place with a shape" when a story next touches that file (row 52 above). |
+| 53 | Design 6.11's "not offered" table misses S05-10 AC12's row | Corrected in the design; no code or story changes | `map-history.md` 6.11, with a note dated 2026-12-07: "Only" gone from the first row, a row for a move on Jan 1 after the year (S05-10 AC12's line), a row for S05-5 AC10's line, and a sentence that a reason shared by several answers shows its line once. The words are those of "Texts and labels", which stays the list the developers build from. |
+| 54 | Two screens outside the Map tab pop after a local write with only a `mounted` check: the entry's "Delete" (`entry_screen.dart`, `_delete`) and the plan wizard's close (`import_wizard_screen.dart`, `_closeEdit`) | Later: D48 (accepted, O60), one story in the sprint that starts sync ("Out of scope for v0.5.0") | The overlays design, section 7: D44's rule already holds there; only its scan stops at the Map tab. Nobody can reach it today (local writes of a few milliseconds), the scan needs narrower words outside the Map tab (a throwaway run flags 109 places, most right as they are), and sync brings the route changes and visible waits that make it reachable. Nothing for v0.5.0. |
 | 64 | Four texts of a past year's "Add" have no row: `yearAddLine`'s forms with "On the property since" cleared and from a day of this year, and the advice under the box's line (S05-11's readings 2 and 3) | No change in the code; "Texts and labels": a gap row, and the advice row names the box | Each follows a row already there word for word: the boundary's "Add to the 2023 map?" (6.11) and 6.3's advice, which adds no text and never blocks (NFR-15). QA agreed both readings. Nothing stored depends on them, so no question (Q206). |
 | 65 | Two doc comments S05-27 left inexact: `_askBeforeView`'s and `_setVisit`'s (S05-27's reading 1) | No change | The first was reworded by S05-6 (QA round 15); the second is part of 70. |
 | 66, 67 | Sixteen more tests assume CI's zones: `map_on_date_test.dart`'s "S05-12 AC2 (c) … 2023 is chosen …" (66), and fifteen in `feature_sheet_remove_test.dart`: eleven of S05-5's and QA round 13's (66) and four of S05-14's (67, S05-14's reading 9) | **v0.5.0, optional: S05-28 AC2** (the list, now 29 tests in eight files) | Decision 12. The app is right in each (D2), and one list keeps AC3's full run from finding them again. The fifteen share `RemoveRanch`'s clock, which S05-28's notes now name with the file that shares it. |
@@ -8524,7 +8855,9 @@ What a reader might expect here, and where it goes instead.
 | Upgrading flutter_map from 8.3.2 to 8.4.0 | MAP-1 | Later, only as its own story, with the real-surface tests (`test/core/map/flutter_map_surface_start_test.dart`, `test/features/map/map_start_tiles_test.dart`): two workarounds depend on its internals (review section 8) |
 | When the current property disappears (sync, a removed member), selecting the fallback through D25's function, so D43's question and D28's end of the overview apply | USR-7, SYN-4, D25 | The sync design pass (review section 8). Today `pickCurrentProperty` falls back to the first by name with no event |
 | Rows a merge or another phone brings, for the placement and boundary writes (v0.5.0 QA observations 14, 15, 26, 31, 34 and 35's second half; added on 2026-12-06): what a deleted feature's or property's derived copy holds when a merge re-derives it (14); a property whose stored `boundary` has no row, which `clearBoundary` and S05-9's boundary writes can't keep or change while the map reads it as one boundary from the beginning (15, 35); stamps stored without milliseconds and ids beyond ASCII, which order differently in SQL and in Dart (26: normalize stamps and require UUID ids on the way in, or order by the stored text); D40's check not seeing a row flip between counting and replaced, for "Remove this change" (31; QA suggests `ShownDates` carries whether the row counted, refused as `changed`); `storeFromAnotherPhone`'s gaps: a given row stored deleted (a restore by merge) fails on its id, the other phone's stamps aren't kept, a stored row that says nothing is never soft-deleted, and a clock behind another phone's lets an older row count over "It moved later"'s new one (34) | SYN-4, SYN-5, D7, D11, D36, D40 | The sync design pass, which takes D35 to D38 and D40 (the sign-in and sync row above). On one phone only raw rows make these states, and nothing calls `storeFromAnotherPhone` yet. S05-25 AC3 closes 31's "Change date" case now. QA's "(as built)" tests for 14, 15, 26, 31 ("Remove this change") and 34 stay until then (T3) |
-| The "More" chip over a whole "Clear" at 320 x 568 dp (v0.5.0 observation 37; added on 2026-12-06) | MAP-1, NFR-5 | The architect first: design 11 places the chip ("Open questions", "For the architect"). A small story follows the answer, in v0.5.0 if it comes in time, otherwise in the next release. Until then as built: the first tap there scrolls and the second clears; QA's "(as built, observation 37)" test stays (T3) |
+| The "More" chip in a strip of its own, under the cards' viewport, so it never covers a "Clear" or "Show today" (v0.5.0 observation 37; added on 2026-12-06, updated on 2026-12-07 with the architect's answer) | MAP-1, NFR-5 | Later, only if the owner picks it (Q218): a small story in `map_overlays.dart`, which costs 48 dp of the cards whenever they are cut (`docs/design/map-overlays-small-screens.md`, section 4). Meanwhile as built: the first tap there scrolls and the second clears; S05-31 drops "(as built, observation 37)" from QA's test unless the owner picks the strip (T3) |
+| Navigation after a wait checks its route, app-wide: the entry's "Delete" and the plan wizard's close, and any pop, `go`, push, dialog, sheet or message after a wait in `lib/features/` (outside `map/`) and `core/widgets/`, with one helper and a scan beside `late_answer_scan.dart` (v0.5.0 observation 54; added on 2026-12-07) | D44, D48 (accepted, O60) | One story in the sprint that starts sync (Q217 answered yes, O60; the overlays design 9.3). Nobody can reach it today: both waits are local writes of a few milliseconds. Sync brings routes that change with no tap and waits a person can see |
+| A layout for a phone turned sideways: the navigation at the side, the status cards and messages beside the center square (added on 2026-12-07) | MAP-1 | Later, only if the owner wants sideways use made good (Q219): a larger story across the app's shell, not the Map tab alone (the overlays design, section 11). Meanwhile S05-30 and S05-31 keep everything whole sideways. Locking the app upright is not recommended: it hides D05-15's cause rather than fixing it |
 | Directions to the property in a maps app (O59; added on 2026-12-06) | — | Not planned: the owner chose a button that moves the map only (S05-26) |
 | A way back from "Remove this change" on a row with a shape: a question before it, or "Undo" on the list (v0.5.0 observation 69; added on 2026-12-07) | MAP-17 (proposed) | Later, only if the owner's phone check finds it easy to hit by mistake: a small story then, with no stored change (the words are the analyst's; an "Undo" that clears the row's `deleted_at` is a restore, D3, so the architect first). Meanwhile as design 6.1 and 6.11 give it: one tap, no question, no message; the row stays in the database (D3) |
 | Three doc comments (v0.5.0 observation 70, with observation 65's second half; added on 2026-12-07): `showFeatureSheet`'s (`feature_sheet.dart`) doesn't name `FeatureSheetPlaces`; `_setVisit`'s (`map_screen.dart`) says "Its callers ask first ([_askBeforeView])", though `_showOpening` calls it after `_openLink`'s question or with no tool running; `ShapeChangeDialog`'s (`place_change_box.dart`) has a 118-character line | — | The next story that changes each file, in v0.5.0 or later, with no criterion of its own; QA's round on that story checks it. The code is right in each |
@@ -8567,6 +8900,19 @@ Q181), so S05-18 to S05-23 aren't started.
 | Q215 | Build S05-18 to S05-21 before the map-by-year stories that touch the same files? Four small stories, two of them as a "step 0" before S05-1 starts. | **Yes.** Each is cheaper before Sprint 5 adds its boxes than after. If time is short, keep S05-18 and S05-19 and move S05-20 behind S05-10 | **No step 0:** the order before the review. "Build order" gives both fallbacks ("time is short", and "no") **Answered by the owner on 2026-12-05 (O57): yes, as recommended.** |
 | Q216 | Change how the tests run (S05-22: parallel jobs, superseded runs canceled, no run for planning-only pushes) and add T1 to T4 to CLAUDE.md? Both time zones still run in full. | **Yes.** A push is checked in about 12 minutes instead of 61, and nothing is deleted | **CI as today**, and T1 to T4 are suggestions only ("Build order"); S05-22 and S05-23 aren't built. If yes, the main session adds T1 to T4 to CLAUDE.md and the agents' definitions; this backlog doesn't edit CLAUDE.md **Answered by the owner on 2026-12-05 (O58): yes, as recommended.** |
 
+### For the owner: the map's overlays on small screens (added on 2026-12-07)
+
+From `docs/design/map-overlays-small-screens.md` (section 10, "For the
+owner"); the recommendation is the architect's. None changes what is
+stored (its section 3), so each is reversible with no data change. The
+main session is asking the owner; all three are open.
+
+| # | Question | Recommended | Assumption meanwhile, and what changes otherwise |
+| --- | --- | --- | --- |
+| Q217 | Accept D47 and D48 (the design's section 8)? **D47:** the Map tab's body is shared in a fixed order and nothing on it is squeezed: a message takes its height, then a tool bar's buttons (measured by the layout, never by a number), then the bar's text, which scrolls, then the map, whose credit and center square are never covered; what lies over the map is whole or absent. **D48:** D44 holds on every screen and sheet: outside the Map tab, a pop, `go`, push, dialog, sheet or message after a wait checks that its route is still the current one, with a scan, built before the first sync story. | **Yes to both.** D47 is the rule S05-30 and S05-31 build; D48 widens D44 to the whole app before sync | **Answered by the owner on 2026-12-07 (O60): yes to both, as recommended.** D47 and D48 are in `decisions.md`. S05-30 and S05-31 can start. *(Before the answer:)* S05-30 and S05-31 were written to D47 as proposed and waited for this answer before they started (Q181). If D47 is declined, the main session asks the owner how D05-15 and D05-16 are to be fixed and whether v0.5.0 waits, and the analyst rewrites the two stories to that answer. D48 builds nothing in v0.5.0 either way: if accepted, the design's 9.3 becomes one story for the sprint that starts sync ("Out of scope for v0.5.0"); if not, observation 54 stays as built. |
+| Q218 | When the map's messages are cut off, the "More" button can sit on top of "Clear" or "Show today", and the first tap then scrolls instead (observation 37). Keep it, or give "More" a strip of its own, which hides 48 dp more of the messages whenever they are cut? | **Keep it for v0.5.0,** and look at it in the phone check of the chip (S05-15 AC4: largest text, offline, a past year shown). The strip is a small later story if it annoys | **Answered by the owner on 2026-12-07 (O60): keep it for v0.5.0, as recommended,** and judge it at the chip's phone check (S05-15 AC4). As built, and S05-31 drops "(as built, observation 37)" from QA's test, which stays. If the owner picks the strip, the test keeps its name until a small story in `map_overlays.dart` builds the strip and deletes it (T3; "Out of scope for v0.5.0"); S05-31 is otherwise unchanged. |
+| Q219 | Turning the phone sideways: after S05-30 and S05-31 nothing is cut or overflows sideways, but the map is small there: the bottom navigation bar takes 80 dp of a 360 dp tall screen, so with a tool the map is about 130 dp high, and it is hidden while a long message shows. Do you want sideways use made good (a later story: the navigation at the side, the messages beside the crosshair), or is upright enough? | **Leave it as it is after the fixes,** and plan a sideways layout only if you use the map that way (a truck mount, a tablet) | **Answered by the owner on 2026-12-07 (O60): leave it, as recommended.** No sideways layout ("Out of scope for v0.5.0"). S05-30 and S05-31 keep everything whole sideways either way. A "yes" is a larger story across the app's shell for a later release, not v0.5.0. |
+
 ### For the architect (added on 2026-12-06)
 
 From the second triage ("Observations triaged during v0.5.0"). Neither
@@ -8575,8 +8921,8 @@ stored behind it.
 
 | Item | Question | Assumption meanwhile |
 | --- | --- | --- |
-| Observation 37 | Design 11 puts S05-15's "More" chip over the cards, so it can lie over the middle of a whole "Clear" (QA measured two cases at 320 x 568 dp). Which fix: the scroll view's end padded by 48 dp while the chip shows; the chip's target on its 32 dp pill only, with the 48 dp target kept by the column's margin; or another, such as the cards' viewport ending above the chip? | As built: the first tap there scrolls and the second clears. QA's "(as built, observation 37)" test stays. A small story follows the answer |
-| Observation 52 | Design 6.3's table ("What a change may do") offers "Fix position" "Always". Since S05-25 it is offered for a place with a shape this version can read, which every place a view draws has (6.1's "Where it's been" already gives no "Fix position" to a "Removed" row or an unreadable one). Should 6.3 say so? | The code and the stories follow S05-25 AC2; only the design's word differs |
+| Observation 37 | Design 11 puts S05-15's "More" chip over the cards, so it can lie over the middle of a whole "Clear" (QA measured two cases at 320 x 568 dp). Which fix: the scroll view's end padded by 48 dp while the chip shows; the chip's target on its 32 dp pill only, with the 48 dp target kept by the column's margin; or another, such as the cards' viewport ending above the chip? | As built: the first tap there scrolls and the second clears. QA's "(as built, observation 37)" test stays. A small story follows the answer. *(Answered by the architect on 2026-12-07, `docs/design/map-overlays-small-screens.md` section 4: no change for v0.5.0. The owner chooses between keeping it and a strip of its own (Q218); S05-31 drops "(as built, observation 37)" unless the owner picks the strip.)* |
+| Observation 52 | Design 6.3's table ("What a change may do") offers "Fix position" "Always". Since S05-25 it is offered for a place with a shape this version can read, which every place a view draws has (6.1's "Where it's been" already gives no "Fix position" to a "Removed" row or an unreadable one). Should 6.3 say so? | The code and the stories follow S05-25 AC2; only the design's word differs. *(Answered by the architect on 2026-12-07, `docs/design/map-overlays-small-screens.md` section 7: `map-history.md` 6.3 and 6.1 are corrected, with dated notes; no code or story changes.)* |
 
 ### Settled in the design
 
@@ -8666,7 +9012,9 @@ follow it.
 v0.5.0 ships when S05-1 to S05-14, S05-25 (added on 2026-12-06) and
 S05-27 (added on 2026-12-06 by the second triage) are `Done`, with D40
 accepted (Q204) or the owner's decision on S05-9 AC2 and S05-10 AC10
-recorded.
+recorded. *(Added on 2026-12-07.)* S05-30 and S05-31, from the
+architect's design for the map's overlays on small screens, are `Done`
+too: the owner accepted D47 on 2026-12-07 (Q217, O60).
 
 - **May slip, only by the owner's decision** (design 11): S05-8, then
   S05-6. With S05-8 out, S05-3 AC7 stays in force for the boundary.
@@ -8681,7 +9029,8 @@ recorded.
   each then ships with the stories built after it. S05-22 and S05-23
   (Q216) change no app code; if accepted, they are `Done` before the
   release like any story.
-- **Manual criteria** (S05-4 AC10, S05-10 AC11, S05-15 AC4) are recorded
+- **Manual criteria** (S05-4 AC10, S05-10 AC11, S05-15 AC4, and S05-30
+  AC7 and S05-31 AC9, added on 2026-12-07) are recorded
   when the owner or QA sends them, as in Sprint 4; they don't hold a
   story's other criteria.
 - **Phone checks from the fourth triage** (added on 2026-12-07; QA
@@ -8691,8 +9040,10 @@ recorded.
   on today's map, and the old outline's on a past year. Neither is a
   criterion and neither holds the release; what the owner finds becomes
   a story for the next release, or nothing ("Out of scope for v0.5.0").
-  The layout checks QA named (observations 63 and 80, D05-15, D05-16)
-  wait for the architect's design.
+  The layout checks QA named (observation 80, D05-15, D05-16) are S05-30
+  AC7 and S05-31 AC9 (updated on 2026-12-07); observation 63 needs none
+  (no change). S05-15 AC4's check is also where the owner judges the
+  "More" chip over "Clear" (Q218).
 - **S05-22's checks on GitHub** (QA observation 11; added on 2026-12-06):
   at the v0.5.0 merge and release the main session records that a push
   to `main` while another `main` run goes on lets both finish, that a

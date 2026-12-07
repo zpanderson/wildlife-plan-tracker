@@ -578,7 +578,8 @@ the list the developers build from. No code or story changes.
 
 ## 8. Proposed decisions
 
-**Proposed by the architect on 2026-12-07; not yet accepted.** For
+**Proposed by the architect on 2026-12-07; accepted by the owner on
+2026-12-07 (O60, Q217), and recorded in `decisions.md`.** For
 `decisions.md` when the owner agrees (section 10, question 1). Neither
 replaces a decision: D47 is new ground, and D48 adds to D44.
 
