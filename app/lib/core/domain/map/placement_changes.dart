@@ -141,6 +141,13 @@ enum WhyNotOfferedKind {
   /// on Jan 1, 2024, so 2023 was its last year here." [WhyNotOffered.date]
   /// is the day of the move, [WhyNotOffered.year] the year shown.
   lastYearBeforeMove,
+
+  /// "No longer there" (or the boundary's "No boundary from") when the
+  /// place shown began today, so no day after its own date is left (S05-5
+  /// AC10, S05-8 AC11; QA observation 56): "Feeder 4 has been here since
+  /// today, so "No longer there" can be chosen from tomorrow."
+  /// [WhyNotOffered.date] is today.
+  beganToday,
 }
 
 /// A reason an answer isn't offered, with its date (and year).
@@ -259,7 +266,8 @@ AnswerOffer offerNotThereYet(PlaceQuestion q) {
 /// place shown. Its date is after the place's own date, up to today; on a
 /// past year it starts at Jan 1 of that year, or the day after the place
 /// began if that is later (design 6.1), which is also its default; today
-/// by default elsewhere.
+/// by default elsewhere. Not offered, with a line, when the place shown
+/// began today, since no day is left ([WhyNotOfferedKind.beganToday]).
 AnswerOffer offerNoLongerThere(PlaceQuestion q) {
   final next = q.shown.next;
   final year = q.pastYear;
@@ -284,6 +292,9 @@ AnswerOffer offerNoLongerThere(PlaceQuestion q) {
     final january = DateTime.utc(year);
     if (first == null || first.isBefore(january)) first = january;
     return _fromDate(first, q.today, first);
+  }
+  if (q.shown.firstDay == q.today) {
+    return _notOffered(WhyNotOfferedKind.beganToday, q.today);
   }
   return _fromDate(first, q.today, q.today);
 }

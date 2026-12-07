@@ -1,7 +1,8 @@
 /// The property boundary's boxes (S05-8; MAP-6, MAP-18, D36, D40, O49
 /// question 7, O50; map history design 6.5 and 6.11; `sprint-05.md`,
 /// "Texts and labels"): their texts, the line of "Add to the 2023 map?",
-/// and whether a change alters today's boundary (AC4's acreage offer).
+/// the lines that say why an answer isn't offered (AC11), and whether a
+/// change alters today's boundary (AC4's acreage offer).
 /// What each box offers, its dates and limits are S05-13's
 /// (`placement_changes.dart`), the functions a feature's boxes use, read
 /// for the boundary's rows (design 6.5). Nothing here reads a clock (D2).
@@ -124,6 +125,58 @@ String boundaryYearAddLine(ChangedDates dates) {
       : 'the maps of $firstYear to $lastYear';
   return 'The boundary will be on the map $when: $which$today.';
 }
+
+/// The one line that says why an answer in a boundary box isn't offered
+/// (S05-8 AC11; QA observations 56 and 59; "Texts and labels", the row
+/// dated 2026-12-07): S05-13's reason [why] in the boundary's words.
+/// - "It changed later": "The property had no boundary from Jun 2, 2023,
+///   so this boundary didn't change after that."
+/// - "No boundary yet": "This boundary began on Jun 14, 2022, so it wasn't
+///   the property's first." or "The property had no boundary from Jun 2,
+///   2023, so it had this boundary before that."
+/// - "No boundary from": "The boundary changed on Mar 3, 2024, so the
+///   property still had one after 2023.", "The property already has no
+///   boundary from Jun 2, 2025.", or on the day the outline shown began,
+///   "The property has had this boundary since today, so "No boundary
+///   from" can be chosen from tomorrow."
+/// - Any of the three, for an outline that ended on Dec 31 with a change
+///   on Jan 1 after it: "The boundary changed on Jan 1, 2024, so 2023 was
+///   its last year with this outline."
+String boundaryWhyNotOfferedLine(WhyNotOffered why) {
+  final date = formatDate(calendarDate(why.date));
+  return switch (why.kind) {
+    WhyNotOfferedKind.removedSoDidNotMoveAfter =>
+      "The property had no boundary from $date, so this boundary didn't "
+          'change after that.',
+    WhyNotOfferedKind.somewhereElseBefore =>
+      "This boundary began on $date, so it wasn't the property's first.",
+    WhyNotOfferedKind.removedSoPutInBefore =>
+      'The property had no boundary from $date, so it had this boundary '
+          'before that.',
+    WhyNotOfferedKind.movedSoStillThereAfter =>
+      'The boundary changed on $date, so the property still had one after '
+          '${why.year}.',
+    WhyNotOfferedKind.alreadyRemoved =>
+      'The property already has no boundary from $date.',
+    WhyNotOfferedKind.lastYearBeforeMove =>
+      'The boundary changed on $date, so ${why.year} was its last year with '
+          'this outline.',
+    WhyNotOfferedKind.beganToday =>
+      'The property has had this boundary since today, so "No boundary '
+          'from" can be chosen from tomorrow.',
+  };
+}
+
+/// The lines of a boundary box for the answers [offers] doesn't offer with
+/// a reason, in order, each once ([boundaryWhyNotOfferedLine]); none when
+/// every answer is offered or has no line. No closing line follows: the
+/// boundary has no "Where it's been" (S05-8 AC11).
+List<String> boundaryWhyNotOfferedLines(Iterable<AnswerOffer> offers) => [
+  ...{
+    for (final offer in offers)
+      if (offer case NotOffered(:final why?)) boundaryWhyNotOfferedLine(why),
+  },
+];
 
 /// Whether [answer] (with [date]) about [q]'s outline changes today's
 /// boundary (S05-8 AC4): only then is "Use the boundary's acreage?"

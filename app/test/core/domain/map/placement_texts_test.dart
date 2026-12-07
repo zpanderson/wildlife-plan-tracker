@@ -1,7 +1,8 @@
 // S05-13 AC3 and AC8: the texts of a change to a place, as "Texts and
 // labels" in sprint-05.md and map history design 6.11 give them: the lines
 // when an answer isn't offered, the sentence that names the dates, the
-// message after a fix, and the maps that change.
+// message after a fix, and the maps that change. S05-5 AC10 (2026-12-07):
+// the line for a place that began today.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
@@ -174,6 +175,35 @@ void main() {
           kind: GeometryKind.point,
         ),
         isEmpty,
+      );
+    });
+
+    test('S05-5 AC10: a place that began today: "Feeder 4 has been here '
+        'since today, so "No longer there" can be chosen from tomorrow." '
+        '(for a line or an area, "has had this shape"), then once the '
+        'closing line', () {
+      final why = WhyNotOffered(WhyNotOfferedKind.beganToday, today);
+      expect(
+        whyNotOfferedLines(
+          [NotOffered(why)],
+          name: 'Feeder 4',
+          kind: GeometryKind.point,
+        ),
+        [
+          'Feeder 4 has been here since today, so "No longer there" can be '
+              'chosen from tomorrow.',
+          'To change that, use "Where it\'s been".',
+        ],
+      );
+      expect(
+        whyNotOfferedLine(why, name: 'Food plot 2', kind: GeometryKind.area),
+        'Food plot 2 has had this shape since today, so "No longer there" '
+        'can be chosen from tomorrow.',
+      );
+      expect(
+        whyNotOfferedLine(why, name: 'North fence', kind: GeometryKind.line),
+        'North fence has had this shape since today, so "No longer there" '
+        'can be chosen from tomorrow.',
       );
     });
   });

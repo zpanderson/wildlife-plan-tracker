@@ -4,14 +4,18 @@
 // on today's map; one drawn today doesn't (AC1, AC9). Its boxes on today's
 // map (AC1, AC2) and on a past year (AC5), the acreage of the outline in
 // view (AC4), another property made current while a box is open (AC7),
-// and the boxes' 48 dp buttons (AC8).
+// and the boxes' 48 dp buttons (AC8). With no live row, the boundary drawn
+// is the first row, from the beginning (AC10), and a box says why an
+// answer isn't offered (AC11); both added on 2026-12-07.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
+import 'package:wildlife_plan_tracker/core/data/place_writes.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart'
@@ -20,6 +24,7 @@ import 'package:wildlife_plan_tracker/features/map/map_screen.dart'
 import '../../support/boundary_box_helpers.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart' show appBarText;
+import '../../support/year_map_helpers.dart' show yearCard, yearCardShowToday;
 
 final _today = DateTime.utc(2026, 11, 28);
 
@@ -715,6 +720,258 @@ void main() {
       expect(boundaryYearAddBox, findsNothing);
       expect(find.byKey(const ValueKey('drawing-bar')), findsOneWidget);
       expect((await boundaryRowsOf(map, property.id)).rows, isEmpty);
+    });
+  });
+
+  group("S05-8 AC11 (QA observations 56 and 59): why a boundary answer isn't "
+      'offered', () {
+    const beganToday =
+        'The property has had this boundary since today, so "No boundary '
+        'from" can be chosen from tomorrow.';
+
+    /// [ranch] whose outline [soldOutline] began on [from], after the first.
+    Future<(FeatureTestApp, Property)> soldOn(String from, {int? year}) async {
+      final (map, property) = await ranch(year: year);
+      await map.rawBoundaryRow(
+        'b-sold',
+        property.id,
+        from: from,
+        outline: toGeoJson(soldOutline),
+      );
+      await map.app.properties.deriveBoundary(property.id);
+      return (map, property);
+    }
+
+    /// The why lines the box shows, in order.
+    List<String> whyLines(WidgetTester tester) => [
+      for (var i = 0; boxKey('boundary-why-not-$i').evaluate().isNotEmpty; i++)
+        boxText(tester, 'boundary-why-not-$i'),
+    ];
+
+    testWidgets('S05-8 AC11: on the day the outline shown began, "Delete the '
+        'property boundary?" shows "$beganToday" in place of "No boundary '
+        'from", above "Remove it from every year", with no "Where it\'s '
+        'been" line', (tester) async {
+      final (map, _) = await soldOn('2026-11-28');
+      await open(tester, map);
+      await openBoundarySheet(tester, map);
+      await tapBoundarySheet(tester, BoundaryTexts.delete);
+      expect(dialogTitle(tester), 'Delete the property boundary?');
+      expect(boxKey('boundary-no-boundary-from'), findsNothing);
+      expect(whyLines(tester), [beganToday]);
+      expect(
+        tester.getBottomLeft(boxKey('boundary-why-not-0')).dy,
+        lessThan(tester.getTopLeft(removeFromEveryYear).dy),
+        reason: 'above "Remove it from every year"',
+      );
+      expect(find.textContaining("Where it's been"), findsNothing);
+      expectTallButtons(tester, boundaryDeleteBox);
+    });
+
+    testWidgets('S05-8 AC11: the day after, "No boundary from" is offered '
+        'and no line shows', (tester) async {
+      final (map, _) = await soldOn('2026-11-27');
+      await open(tester, map);
+      await openBoundarySheet(tester, map);
+      await tapBoundarySheet(tester, BoundaryTexts.delete);
+      expect(boxKey('boundary-no-boundary-from'), findsOneWidget);
+      expect(whyLines(tester), isEmpty);
+    });
+
+    testWidgets('S05-8 AC11: on a past year whose outline was followed by '
+        '"no boundary" in the year, "Edit shape"\'s box says why "It changed '
+        'later" isn\'t offered, after "Fix the outline"', (tester) async {
+      final (map, property) = await ranch(year: 2023);
+      await map.rawBoundaryRow('b-none', property.id, from: '2023-06-02');
+      await map.app.properties.deriveBoundary(property.id);
+      await open(tester, map);
+      await editBoundaryAndSave(tester, map);
+      expect(dialogTitle(tester), 'Change the 2023 map?');
+      expect(boxKey('boundary-changed-later'), findsNothing);
+      expect(whyLines(tester), [
+        'The property had no boundary from Jun 2, 2023, so this boundary '
+            "didn't change after that.",
+      ]);
+      expect(
+        tester.getTopLeft(boxKey('boundary-why-not-0')).dy,
+        greaterThan(tester.getBottomLeft(boxKey('boundary-fix')).dy),
+      );
+      expect(find.textContaining("Where it's been"), findsNothing);
+    });
+
+    testWidgets('S05-8 AC11: the same year\'s "Delete boundary" gives a line '
+        'for "No boundary yet" and one for "No boundary from", above '
+        '"Remove it from every year"', (tester) async {
+      final (map, property) = await ranch(year: 2023);
+      await map.rawBoundaryRow('b-none', property.id, from: '2023-06-02');
+      await map.app.properties.deriveBoundary(property.id);
+      await open(tester, map);
+      await openBoundarySheet(tester, map);
+      await tapBoundarySheet(tester, BoundaryTexts.delete);
+      expect(dialogTitle(tester), 'Change the 2023 map?');
+      expect(boxKey('boundary-no-boundary-yet'), findsNothing);
+      expect(boxKey('boundary-no-boundary-from'), findsNothing);
+      expect(whyLines(tester), [
+        'The property had no boundary from Jun 2, 2023, so it had this '
+            'boundary before that.',
+        'The property already has no boundary from Jun 2, 2023.',
+      ]);
+      expect(
+        tester.getBottomLeft(boxKey('boundary-why-not-1')).dy,
+        lessThan(tester.getTopLeft(removeFromEveryYear).dy),
+      );
+    });
+
+    testWidgets('S05-8 AC11: on a past year, an outline that was not the '
+        'first and changed later: "No boundary yet" and "No boundary from" '
+        'each have their line', (tester) async {
+      final (map, property) = await soldOn('2022-06-14', year: 2023);
+      await map.rawBoundaryRow(
+        'b-later',
+        property.id,
+        from: '2024-03-03',
+        outline: toGeoJson(ranchOutline),
+      );
+      await map.app.properties.deriveBoundary(property.id);
+      await open(tester, map);
+      await openBoundarySheet(tester, map);
+      await tapBoundarySheet(tester, BoundaryTexts.delete);
+      expect(dialogTitle(tester), 'Change the 2023 map?');
+      expect(boxKey('boundary-no-boundary-yet'), findsNothing);
+      expect(boxKey('boundary-no-boundary-from'), findsNothing);
+      expect(whyLines(tester), [
+        "This boundary began on Jun 14, 2022, so it wasn't the property's "
+            'first.',
+        'The boundary changed on Mar 3, 2024, so the property still had one '
+            'after 2023.',
+      ]);
+    });
+
+    testWidgets('S05-8 AC11: an outline that ended on Dec 31 with a change '
+        'on Jan 1 after it gives its line once in each box', (tester) async {
+      final (map, _) = await soldOn('2024-01-01', year: 2023);
+      await open(tester, map);
+      await openBoundarySheet(tester, map);
+      await tapBoundarySheet(tester, BoundaryTexts.delete);
+      const line =
+          'The boundary changed on Jan 1, 2024, so 2023 was its last year '
+          'with this outline.';
+      expect(whyLines(tester), [line]);
+      expect(boxKey('boundary-no-boundary-yet'), findsNothing);
+      expect(boxKey('boundary-no-boundary-from'), findsNothing);
+      await tapBox(
+        tester,
+        find.descendant(
+          of: boundaryDeleteBox,
+          matching: find.widgetWithText(TextButton, 'Cancel'),
+        ),
+      );
+      expect(boundaryDeleteBox, findsNothing);
+      Navigator.of(tester.element(boundarySheetFinder)).pop();
+      await tester.pumpAndSettle();
+      await editBoundaryAndSave(tester, map);
+      expect(boxKey('boundary-changed-later'), findsNothing);
+      expect(whyLines(tester), [line]);
+    });
+
+    testWidgets('S05-8 AC11: an answer not offered with no reason shows no '
+        "line: today's Save box, whose answers have no reason", (tester) async {
+      final (map, _) = await ranch();
+      await open(tester, map);
+      await editBoundaryAndSave(tester, map);
+      expect(boundarySaveBox, findsOneWidget);
+      expect(whyLines(tester), isEmpty);
+    });
+  });
+
+  group('S05-8 AC10 (D05-7, D05-8, QA observation 55): with no live row, the '
+      'boundary drawn is the first row, from the beginning', () {
+    testWidgets('S05-8 AC10 (D05-7): a boundary first drawn through "Add to '
+        'the 2023 map?" is the plain case on today\'s map that day: Save '
+        'asks nothing and fixes the outline', (tester) async {
+      final map = FeatureTestApp();
+      // Added on Jan 1, 2009, so only the boundary's own first row can make
+      // today plain.
+      map.app.now = DateTime.utc(2009, 1, 1, 12);
+      final property = await map.property('Hilltop Ranch');
+      map.app.now = DateTime.utc(2026, 11, 28, 15);
+      await MapFilterStore(map.app.settings)
+          .save(property.id, MapFilter(year: 2023, onlyWithWork: false));
+      final properties = await open(tester, map);
+      await tester.tap(find.text(drawBoundaryLabel));
+      await tester.pumpAndSettle();
+      for (final point in rectangle.parts.single.outer) {
+        map.surface.tap(point);
+        await tester.pump();
+      }
+      await tapEditBarOrDrawing(tester, 'Finish');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      await tapBox(tester, boxKey('boundary-year-add'));
+      await tapBox(tester, find.text(BoundaryTexts.notNow));
+      final added = await boundaryRowsOf(map, property.id);
+      expect(added.rows.single.id, firstBoundaryId(property.id));
+      expect(added.rows.single.effectiveFrom, isNull);
+
+      await tapBox(tester, yearCardShowToday);
+      expect(yearCard, findsNothing);
+      final writes = properties.boundaryPlaces.writes;
+      await editBoundaryAndSave(tester, map);
+      expect(boundarySaveBox, findsNothing, reason: 'the plain case');
+      expect(find.byKey(const ValueKey('shape-edit-bar')), findsNothing);
+      expect(properties.boundaryPlaces.writes, writes + 1);
+      final rows = await boundaryRowsOf(map, property.id);
+      expect(
+        rows.rows.single.id,
+        firstBoundaryId(property.id),
+        reason: 'a fix',
+      );
+      expect(rows.today!.shape, isNot(rectangle));
+      expect(rows.inYear(2023)!.shape, rows.today!.shape);
+    });
+
+    testWidgets('S05-8 AC10 (D05-8, observation 55): after "No boundary yet" '
+        'and "Remove it from every year", a boundary drawn again on '
+        "today's map is on every year's map; an edit the same day asks "
+        '"Save the new property boundary?"', (tester) async {
+      // Total acres is the new outline's, so no acreage is offered.
+      final (map, property) = await ranch(totalAcres: 132.1);
+      final places = map.app.properties.boundaryPlaces;
+      // "No boundary yet" on the 2023 map from Jan 1, 2024 (AC5), then
+      // "Remove it from every year" (AC2).
+      final history = await boundaryRowsOf(map, property.id);
+      await places.setDate(
+        property.id,
+        ShownDates.of(history.inYear(2023)!),
+        DateTime.utc(2024),
+        view: const MapShown.year(2023),
+      );
+      expect((await boundaryRowsOf(map, property.id)).inYear(2023), isNull);
+      await map.app.properties.clearBoundary(property.id);
+      await open(tester, map);
+      await tester.tap(find.widgetWithText(FloatingActionButton, addLabel));
+      await tester.pumpAndSettle();
+      await tapBox(tester, find.text('Property boundary'));
+      for (final point in soldOutline.parts.single.outer) {
+        map.surface.tap(point);
+        await tester.pump();
+      }
+      await tapEditBarOrDrawing(tester, 'Finish');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(find.text(BoundaryTexts.offerTitle), findsNothing);
+      final rows = await boundaryRowsOf(map, property.id);
+      expect(rows.rows.single.id, firstBoundaryId(property.id));
+      expect(rows.rows.single.effectiveFrom, isNull);
+      expect(rows.inYear(2023)!.shape, soldOutline);
+      expect(rows.inYear(2010)!.shape, soldOutline);
+      expect(rows.today!.shape, soldOutline);
+
+      // Observation 55: the added date is still Mar 14, 2026.
+      await editBoundaryAndSave(tester, map, to: gp(29.999, -97.996));
+      expect(boundarySaveBox, findsOneWidget);
+      expect(dialogTitle(tester), 'Save the new property boundary?');
+      expect(boxKey('boundary-changed'), findsOneWidget);
     });
   });
 

@@ -620,29 +620,32 @@ void main() {
       expect(await stored(), toGeoJson(second));
     });
 
-    test(
-      'QA S05-1 AC7: a deleted first row with a date is restored with '
-      'its date kept; a live row that says nothing is left as it is',
-      () async {
-        await rawBorder(
-          firstBoundaryId(propertyId),
-          from: '2024-01-01',
-          text: toGeoJson(first),
-          deletedAt: '2026-03-14T12:00:00.000Z',
-        );
-        await rawBorder('b-empty');
-        await data.properties.setBoundary(propertyId, second);
-        final kept = {for (final r in await rows()) r.id: r};
-        expect(kept, hasLength(2));
-        final restored = kept[firstBoundaryId(propertyId)]!;
-        expect(restored.deletedAt, isNull);
-        expect(restored.effectiveFrom, '2024-01-01');
-        expect(restored.boundary, toGeoJson(second));
-        expect(kept['b-empty']!.boundary, isNull);
-        expect(kept['b-empty']!.deletedAt, isNull);
-        expect(await stored(), toGeoJson(second));
-      },
-    );
+    // Changed on 2026-12-07 by S05-8 AC10 (D05-8): a deleted first row is
+    // restored from the beginning, its old date cleared, since "Remove it
+    // from every year" leaves no date to bring back (D40). It was "restored
+    // with its date kept" (S05-1's handoff), which brought back a date no
+    // answer had stated.
+    test('QA S05-1 AC7, S05-8 AC10: a deleted first row with a date is '
+        'restored from the beginning; a live row that says nothing is left '
+        'as it is', () async {
+      await rawBorder(
+        firstBoundaryId(propertyId),
+        from: '2024-01-01',
+        text: toGeoJson(first),
+        deletedAt: '2026-03-14T12:00:00.000Z',
+      );
+      await rawBorder('b-empty');
+      await data.properties.setBoundary(propertyId, second);
+      final kept = {for (final r in await rows()) r.id: r};
+      expect(kept, hasLength(2));
+      final restored = kept[firstBoundaryId(propertyId)]!;
+      expect(restored.deletedAt, isNull);
+      expect(restored.effectiveFrom, isNull);
+      expect(restored.boundary, toGeoJson(second));
+      expect(kept['b-empty']!.boundary, isNull);
+      expect(kept['b-empty']!.deletedAt, isNull);
+      expect(await stored(), toGeoJson(second));
+    });
 
     test('QA S05-1 AC9 (as built, observation 15): clearBoundary on a '
         'property whose boundary was written before its rows sets it to '

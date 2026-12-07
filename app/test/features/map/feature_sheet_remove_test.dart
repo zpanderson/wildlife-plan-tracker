@@ -1,6 +1,6 @@
 // S05-5: "Remove" with "No longer there" or "Delete", and "It's back", on
 // today's map and with the current year chosen in "Filters" (AC1 to AC3,
-// AC5 to AC8; design 6.1, 6.10 and 6.11). With the fake surface; the
+// AC5 to AC8, AC10; design 6.1, 6.10 and 6.11). With the fake surface; the
 // features were added on May 1, 2026 and today is Dec 5, 2026.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -394,6 +394,104 @@ void main() {
       expect(box, findsNothing);
       expect(sheet, findsOneWidget);
       expect(await r.rows(r.feeder4), [('2025-03-01', point(feederAt))]);
+    });
+  });
+
+  group('S05-5 AC10: "Remove" on the day the place shown began', () {
+    /// Feeder 4 moved today: a new place from Dec 5, 2026.
+    Future<void> movedToday(RemoveRanch r) async {
+      await r.map.rawPlacement(
+        'p4-today',
+        r.home.id,
+        r.feeder4,
+        from: '2026-12-05',
+        shape: point(feeder9At),
+        createdAt: '2026-12-05T15:00:00.000Z',
+      );
+      await r.map.features.deriveGeometry(r.feeder4);
+    }
+
+    const feederLine =
+        'Feeder 4 has been here since today, so "No longer there" can be '
+        'chosen from tomorrow.';
+    const closing = 'To change that, use "Where it\'s been".';
+
+    for (final year in [null, 2026]) {
+      testWidgets(
+        'S05-5 AC10: Feeder 4 moved today${year == null ? '' : ', '
+                  'with the current year chosen'}: "No longer there" isn\'t offered; '
+        'in its place "$feederLine", then once "$closing"; "Delete" is '
+        'offered as before',
+        (tester) async {
+          final r = await RemoveRanch.make();
+          await movedToday(r);
+          if (year != null) await r.chooseYear(year);
+          await r.open(tester);
+          await openRemove(tester, r, r.feeder4);
+          expect(noLongerThere, findsNothing);
+          expect(removeChangeDate, findsNothing);
+          expect(textOf(tester, 'remove-why-not-0'), feederLine);
+          expect(textOf(tester, 'remove-why-not-1'), closing);
+          expect(find.byKey(const ValueKey('remove-why-not-2')), findsNothing);
+          expect(inBox(closing), findsOneWidget, reason: 'once');
+          expect(
+            tester
+                .getTopLeft(find.byKey(const ValueKey('remove-why-not-1')))
+                .dy,
+            lessThan(tester.getTopLeft(removeDelete).dy),
+          );
+          expect(removeDelete, findsOneWidget);
+          expect(
+            textOf(tester, 'remove-delete-line'),
+            'It was a mistake. It goes from every year.',
+          );
+          await tapInBox(tester, removeDelete);
+          expect(inBox('Delete Feeder 4?'), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets('S05-5 AC10: an area added with "On the property since" '
+        'today reads "Food plot 2 has had this shape since today, …"', (
+      tester,
+    ) async {
+      final r = await RemoveRanch.make();
+      final plot = await r.map.features.addPlaced(
+        r.home.id,
+        MapFeatureFields(
+          type: MapFeatureType.foodPlot,
+          name: 'Food plot 2',
+          geometry: toGeoJson(rectangle),
+        ),
+        since: DateTime.utc(2026, 12, 5),
+      );
+      await r.open(tester);
+      await openRemove(tester, r, plot.id);
+      expect(inBox('Remove Food plot 2?'), findsOneWidget);
+      expect(noLongerThere, findsNothing);
+      expect(
+        textOf(tester, 'remove-why-not-0'),
+        'Food plot 2 has had this shape since today, so "No longer there" '
+        'can be chosen from tomorrow.',
+      );
+      expect(textOf(tester, 'remove-why-not-1'), closing);
+    });
+
+    testWidgets('S05-5 AC10: a place that began yesterday is offered "No '
+        'longer there" from today, with no line', (tester) async {
+      final r = await RemoveRanch.make();
+      await r.map.rawPlacement(
+        'p4-yesterday',
+        r.home.id,
+        r.feeder4,
+        from: '2026-12-04',
+        shape: point(feeder9At),
+      );
+      await r.map.features.deriveGeometry(r.feeder4);
+      await r.open(tester);
+      await openRemove(tester, r, r.feeder4);
+      expect(noLongerThere, findsOneWidget);
+      expect(find.byKey(const ValueKey('remove-why-not-0')), findsNothing);
     });
   });
 

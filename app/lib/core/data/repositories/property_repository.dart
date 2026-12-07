@@ -493,11 +493,12 @@ class PropertyRepository extends StampedRepository {
   /// From schema 5 (S05-1 AC7, AC9) the outline is written to the
   /// property's latest live boundary row, which is stamped and keeps the
   /// earlier outline in `changes` (M10). With no live row, the first row
-  /// ([firstBoundaryId]) takes it: written, or restored when it was
-  /// deleted, so no second row is made. When the latest live row is "no
-  /// boundary from" a day before today (S05-8's "No boundary from"), the
-  /// outline is a new row from today instead; one dated today takes the
-  /// outline. `properties.boundary` follows ([deriveBoundary]). Writing the
+  /// ([firstBoundaryId]) takes it from the beginning: written, or restored
+  /// when it was deleted (its old date cleared, S05-8 AC10), so no second
+  /// row is made. When the latest live row is "no boundary from" a day
+  /// before today (S05-8's "No boundary from"), the outline is a new row
+  /// from today instead; one dated today takes the outline.
+  /// `properties.boundary` follows ([deriveBoundary]). Writing the
   /// same boundary again changes nothing.
   ///
   /// Throws an [ArgumentError] when the area has more points than the
@@ -546,11 +547,12 @@ class PropertyRepository extends StampedRepository {
   }
 
   /// Writes [text] to property [propertyId]'s first boundary row
-  /// ([firstBoundaryId], D1): restored when it was deleted (its date kept),
-  /// and inserted from the beginning when there is none. A property whose
-  /// `boundary` was written before its rows (by another phone or a raw
-  /// restore) first gets the row holding that outline, so the earlier one
-  /// is kept in `changes` (M10).
+  /// ([firstBoundaryId], D1), from the beginning: restored when it was
+  /// deleted, its old date cleared (S05-8 AC10: "Remove it from every
+  /// year" leaves no date to bring back, D40), and inserted when there is
+  /// none. A property whose `boundary` was written before its rows (by
+  /// another phone or a raw restore) first gets the row holding that
+  /// outline, so the earlier one is kept in `changes` (M10).
   Future<void> _writeFirstBoundary(
     String propertyId,
     String text,
@@ -560,28 +562,8 @@ class PropertyRepository extends StampedRepository {
     final first = await (db.select(
       db.propertyBoundaries,
     )..where((b) => b.id.equals(id))).getSingleOrNull();
-    if (first != null) {
-      await writer.update(
-        db.propertyBoundaries,
-        id,
-        PropertyBoundariesCompanion(
-          boundary: Value(text),
-          deletedAt: const Value(null),
-        ),
-        s,
-      );
-      return;
-    }
-    final stored = (await getById(propertyId))?.boundary;
-    await writer.insert(
-      db.propertyBoundaries,
-      PropertyBoundariesCompanion(
-        id: Value(id),
-        propertyId: Value(propertyId),
-        boundary: Value(stored ?? text),
-      ),
-      s,
-    );
+    final stored = first == null ? (await getById(propertyId))?.boundary : null;
+    await _putFirstBoundary(propertyId, from: null, text: stored ?? text, s: s);
     if (stored != null) {
       await writer.update(
         db.propertyBoundaries,
@@ -590,6 +572,47 @@ class PropertyRepository extends StampedRepository {
         s,
       );
     }
+  }
+
+  /// Writes property [propertyId]'s first boundary row ([firstBoundaryId])
+  /// from [from] (a stored work date; null: from the beginning) holding
+  /// [text]: inserted when there is none, and otherwise restored (its
+  /// `deleted_at` cleared) with that date and outline, so the row keeps its
+  /// `created_at`, the boundary's added date ([boundaryAddedOn], S05-8
+  /// AC10), and no second first row is ever made (D36).
+  Future<void> _putFirstBoundary(
+    String propertyId, {
+    required String? from,
+    required String? text,
+    required Stamp s,
+  }) async {
+    final id = firstBoundaryId(propertyId);
+    final first = await (db.select(
+      db.propertyBoundaries,
+    )..where((b) => b.id.equals(id))).getSingleOrNull();
+    if (first == null) {
+      await writer.insert(
+        db.propertyBoundaries,
+        PropertyBoundariesCompanion(
+          id: Value(id),
+          propertyId: Value(propertyId),
+          effectiveFrom: Value(from),
+          boundary: Value(text),
+        ),
+        s,
+      );
+      return;
+    }
+    await writer.update(
+      db.propertyBoundaries,
+      id,
+      PropertyBoundariesCompanion(
+        effectiveFrom: Value(from),
+        boundary: Value(text),
+        deletedAt: const Value(null),
+      ),
+      s,
+    );
   }
 
   /// Sets property [propertyId]'s total acres to [acres], rounded to one
@@ -655,38 +678,8 @@ class PropertyRepository extends StampedRepository {
   /// was deleted. For a boundary written before its rows, so a change asked
   /// about the place the map reads it as (`defaultBoundaryPlacement`) has
   /// a row to change, as a feature's default placement does (S05-8).
-  Future<void> _holdStoredBoundary(
-    String propertyId,
-    String text,
-    Stamp s,
-  ) async {
-    final id = firstBoundaryId(propertyId);
-    final first = await (db.select(
-      db.propertyBoundaries,
-    )..where((b) => b.id.equals(id))).getSingleOrNull();
-    if (first == null) {
-      await writer.insert(
-        db.propertyBoundaries,
-        PropertyBoundariesCompanion(
-          id: Value(id),
-          propertyId: Value(propertyId),
-          boundary: Value(text),
-        ),
-        s,
-      );
-      return;
-    }
-    await writer.update(
-      db.propertyBoundaries,
-      id,
-      PropertyBoundariesCompanion(
-        effectiveFrom: const Value(null),
-        boundary: Value(text),
-        deletedAt: const Value(null),
-      ),
-      s,
-    );
-  }
+  Future<void> _holdStoredBoundary(String propertyId, String text, Stamp s) =>
+      _putFirstBoundary(propertyId, from: null, text: text, s: s);
 
   /// The changes to a property's boundary rows (S05-9): the same writes
   /// as a feature's places ([PlaceWrites]), each taking the property's id,
@@ -941,6 +934,9 @@ class BoundaryPlaceWrites extends PlaceWrites {
   Future<List<Placement>> liveRows(String parentId) =>
       properties.getBoundaryRows(parentId);
 
+  /// A new row; the first row ([firstBoundaryId]) is restored when it is
+  /// stored already (deleted, or live saying nothing), with [from] and
+  /// [shape], keeping its `created_at` (S05-8 AC10).
   @override
   Future<void> insertRow(
     String parentId,
@@ -948,16 +944,18 @@ class BoundaryPlaceWrites extends PlaceWrites {
     String? from,
     String? shape,
     Stamp s,
-  ) => properties.writer.insert(
-    _db.propertyBoundaries,
-    PropertyBoundariesCompanion(
-      id: Value(id),
-      propertyId: Value(parentId),
-      effectiveFrom: Value(from),
-      boundary: Value(shape),
-    ),
-    s,
-  );
+  ) => id == firstBoundaryId(parentId)
+      ? properties._putFirstBoundary(parentId, from: from, text: shape, s: s)
+      : properties.writer.insert(
+          _db.propertyBoundaries,
+          PropertyBoundariesCompanion(
+            id: Value(id),
+            propertyId: Value(parentId),
+            effectiveFrom: Value(from),
+            boundary: Value(shape),
+          ),
+          s,
+        );
 
   @override
   Future<void> updateRow(
@@ -989,6 +987,10 @@ class BoundaryPlaceWrites extends PlaceWrites {
   /// "Add to the 2023 map?" (design 6.5; S05-13 AC2): the boundary [shape]
   /// drawn on [year]'s map, which has none, as a new row from [shown]'s
   /// date (`applyYearAdd`). [shown] is the `offerYearAdd` the box showed.
+  /// On a property with no live row, the row is the first row
+  /// ([firstBoundaryId], D36), from the beginning: inserted, or restored
+  /// with its `created_at` when it was deleted (S05-8 AC10), so its
+  /// `created_at` is the boundary's added date.
   ///
   /// Refused, writing nothing, in the library's order: as `gone` when the
   /// property is gone; then as `changed` when the rows no longer give
@@ -1017,7 +1019,8 @@ class BoundaryPlaceWrites extends PlaceWrites {
       c.before,
       add!,
       shape: shape,
-      newId: newId(),
+      // With no live row, the boundary drawn is the first (D36, D05-7).
+      newId: c.before.isEmpty ? firstBoundaryId(propertyId) : newId(),
       now: c.now,
     );
   });

@@ -136,8 +136,9 @@ String noLongerThereSecondLine(MapYears maps) {
 
 /// The one line that says why an answer isn't offered (S05-13 AC3, and
 /// S05-10 AC12's "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year
-/// here."), for the feature [name] of [kind]; for a line or an area
-/// "moved" reads "changed".
+/// here."; S05-5 AC10's "Feeder 4 has been here since today, so "No longer
+/// there" can be chosen from tomorrow."), for the feature [name] of
+/// [kind]; for a line or an area "moved" reads "changed".
 String whyNotOfferedLine(
   WhyNotOffered why, {
   required String name,
@@ -146,6 +147,9 @@ String whyNotOfferedLine(
   final date = formatDate(why.date);
   final moved = kind == GeometryKind.point ? 'moved' : 'changed';
   final move = kind == GeometryKind.point ? 'move' : 'change';
+  final since = kind == GeometryKind.point
+      ? 'has been here'
+      : 'has had this shape';
   return switch (why.kind) {
     WhyNotOfferedKind.removedSoDidNotMoveAfter =>
       "$name was removed on $date, so it didn't $move after that.",
@@ -162,6 +166,9 @@ String whyNotOfferedLine(
           ? '$name moved on $date, so ${why.year} was its last year here.'
           : '$name changed on $date, so ${why.year} was its last year with '
                 'this shape.',
+    WhyNotOfferedKind.beganToday =>
+      '$name $since since today, so "No longer there" can be chosen from '
+          'tomorrow.',
   };
 }
 

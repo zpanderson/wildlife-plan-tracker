@@ -4810,6 +4810,41 @@ imported by `feature_details.dart`). `map_screen.dart` isn't touched.
   5. A sheet opened for a feature the view hasn't (from an entry, with
      tools on) asks "Remove" about no place: the box offers "Delete" only.
 
+**Handoff (developer, 2026-12-07): AC10**
+
+Built with S05-8's AC10 and AC11 on `04ea35b` (S05-8's handoff of the
+same day has the files, probes and runs). Status stays `Ready for QA`.
+`[unit, widget]`, with tests; no package, schema or stored change.
+
+- **What changed:** S05-8 AC11's new reason, `WhyNotOfferedKind
+  .beganToday`, which `offerNoLongerThere` returns when the place shown
+  began today on today's map or the current year
+  (`core/domain/map/placement_changes.dart`), and its feature line in
+  `whyNotOfferedLine` (`core/domain/map/placement_texts.dart`): "Feeder 4
+  has been here since today, so "No longer there" can be chosen from
+  tomorrow."; for a line or an area "Food plot 2 has had this shape since
+  today, …". "Remove Feeder 4?" (`features/map/remove_box.dart`) already
+  showed `whyNotOfferedLines` in place of "No longer there", so it now
+  shows that line, then once "To change that, use "Where it's been".";
+  "Delete" is offered as before. Only its doc changed.
+- **Tests:** `test/features/map/feature_sheet_remove_test.dart`, group
+  "S05-5 AC10" (4: Feeder 4 moved today, on today's map and with 2026
+  chosen; an area added "On the property since" today; a place that began
+  yesterday is offered with no line).
+  `test/core/domain/map/placement_changes_test.dart`, group "S05-5 AC10,
+  S05-8 AC11" (3: moved, put back and dated today, on today's map and the
+  current year; a feature added today with no date is offered; the next
+  day it is offered). `test/core/domain/map/placement_texts_test.dart` (1:
+  the point, line and area texts and the closing line once).
+- **Changed:** QA round 4's generated test in
+  `placement_changes_qa_test.dart` expects the reason (dated note).
+- **Probe:** `offerNoLongerThere` without the reason: the three Remove
+  box tests of a place that began today fail, with the domain tests.
+- **Reading:** S05-5's reading 3's second case (a feature removed today
+  shows no "It's back") stays as the triage decided.
+- **Runs:** S05-8's handoff of 2026-12-07: analyze clean, format clean,
+  the three shards 9,400 passed, 12 skipped, none failed.
+
 ### S05-20 Map tools and a change of property
 
 Status: Done (QA Sprint 5 round 11; D05-5 and D05-6 fixed)
@@ -5596,7 +5631,7 @@ it wasn't there yet, so that it comes off 2023 and stays on today's map.
 
 ### S05-8 The boundary by date
 
-Status: Failed QA (QA Sprint 5 round 12; D05-7, D05-8)
+Status: Ready for QA (D05-7 and D05-8 fixed; AC10 and AC11 built, 2026-12-07)
 Traces: MAP-6, MAP-18 (proposed, Q205), LOG-14 (changed wording proposed), D36, D37, D40 (proposed; the dates shown), O49 (question 7), O50; design 6.5, 6.10, 6.11; H3
 
 It can slip one release with no schema change (design 11): S05-3 AC7 then
@@ -5995,6 +6030,144 @@ and AC9 fail on D05-7's path only; AC2 fails on D05-8.
   --run`, 1 and 2 side by side, then 3), with QA's tests: shard 1, 2,956
   passed and 2 skipped; shard 2, 3,354 passed and 8 skipped; shard 3,
   3,023 passed and 2 skipped. 9,333 passed, 12 skipped, none failed.
+
+**Handoff (developer, 2026-12-07): D05-7 and D05-8 fixed, AC10 and AC11**
+
+Built on `04ea35b` (QA round 12 and the third triage). Both criteria are
+`[unit, widget]` and have tests; none is `[manual]`. No package, schema,
+stored name or stored format change; `core/domain/` stays pure.
+`map_screen.dart` isn't touched (S05-11's functions included), and no
+new wait, write or surface was added, so the late-answer scan, the
+write-refusal scan and S04-43's guard list are unchanged and pass.
+
+- **What changed (`app/lib/`):**
+  - `core/data/repositories/property_repository.dart` (AC10):
+    - `_putFirstBoundary` (new): the first row (`firstBoundaryId`) from
+      a date (null: the beginning) with an outline, inserted when there
+      is none, else restored (`deleted_at` cleared) with that date and
+      outline, keeping its `created_at`. `_holdStoredBoundary` is now
+      that call.
+    - D05-8: `setBoundary` → `_writeFirstBoundary` restores the deleted
+      first row from the beginning (its old date cleared), so a boundary
+      drawn again after "Remove it from every year" is on every year's
+      map. Other deleted rows stay deleted.
+    - D05-7: `BoundaryPlaceWrites.addToYear` writes `firstBoundaryId`
+      when the property has no live row (`c.before.isEmpty`), and a new
+      UUID otherwise, as before. The D40 check before it is unchanged.
+      `BoundaryPlaceWrites.insertRow` restores the first row when it is
+      stored already (deleted, or live and saying nothing), so the add
+      after "Remove it from every year" writes no second row either.
+    - `boundaryAddedOn` doesn't change (observation 55): after a restore
+      the added date is still the day the boundary was first drawn.
+  - `core/domain/map/placement_changes.dart` (AC11, S05-5 AC10): the new
+    `WhyNotOfferedKind.beganToday`. `offerNoLongerThere` returns it, with
+    today's date, when the place shown began today, in any view but a
+    past year (on a past year the place shown can't begin today).
+  - `core/domain/map/placement_texts.dart`: `whyNotOfferedLine` gives the
+    features' line for it (S05-5 AC10).
+  - `core/domain/map/boundary_changes.dart` (AC11):
+    `boundaryWhyNotOfferedLine` (one line for each `WhyNotOfferedKind`,
+    in the words of "Texts and labels"' row dated 2026-12-07) and
+    `boundaryWhyNotOfferedLines` (each once, no closing line).
+  - `features/map/boundary_change_box.dart` (AC11): the Save box shows
+    the lines for "The property changed" and "It changed later" after its
+    answers (as a feature's past-year box shows them). The delete box
+    shows the lines for "No boundary yet" and "No boundary from" above
+    "Remove it from every year". Keys `boundary-why-not-0`, `-1`.
+  - `features/map/boundary_sheet.dart`: the dead `BoundaryTexts
+    .deleteTitle` and `deleteMessage` are gone, with the import that only
+    they used. `saveFailed` and `deleteFailed` have a doc that follows
+    "Texts and labels"' failed-change row ("its delete answers (two on
+    today's map, three on a past year's)"). `getBoundary` stays.
+  - `features/map/remove_box.dart`: doc only (the new reason shows
+    through `whyNotOfferedLines`, unchanged).
+- **Tests** (T1, T2; no test imports a test file):
+  - `test/core/data/place_writes_test.dart`, group "S05-8 AC10" (5): "Add
+    to the 2023 map?" on a property that never had a boundary writes the
+    first row from the beginning, created today, so "The property
+    changed" is refused and "Fix the outline" written that day (D05-7);
+    with a live row the add is still a new UUID; after "No boundary yet"
+    or "It changed later" dated the first row, "Remove it from every
+    year" and `setBoundary` restore it from the beginning, no second row,
+    the other row stays deleted (D05-8); observation 55 (the added date
+    kept, "The property changed" that day written); after a removal,
+    "Add to the 2023 map?" restores the first row with its `created_at`.
+  - `test/features/map/boundary_change_box_test.dart`: "S05-8 AC10" (2:
+    D05-7's steps through the screen, the plain case on today's map; D05-8's
+    steps, the outline on 2023's map and an edit the same day asks AC1's
+    box) and "S05-8 AC11" (7: today's delete box on the day the outline
+    began, the line above "Remove it from every year", no "Where it's
+    been" line, 48 dp buttons; the next day, no line; a past year's Save
+    box and delete box for an outline followed by "no boundary" in the
+    year; an outline that wasn't the first and changed later; an outline
+    that ended on Dec 31, its line once in each box; today's Save box has
+    no line).
+  - `test/core/domain/map/boundary_changes_test.dart`, "S05-8 AC11" (5):
+    each kind's text; the lines for each box on a past year; the Dec 31
+    line once; the began-today line on today's map and the current year;
+    no line without a reason.
+  - `test/core/domain/map/placement_changes_test.dart`, "S05-5 AC10,
+    S05-8 AC11" (3), and `placement_texts_test.dart` (1): see S05-5's
+    handoff.
+- **Tests deleted or changed (T3, each with a dated note):**
+  - Deleted: QA's "(as built, D05-7)" test and both "(as built, D05-8)"
+    tests in `place_writes_qa_test.dart`, replaced by the AC10 tests
+    above (the file's header says so).
+  - Changed: QA's "(as built, observation 56)" test in
+    `place_writes_qa_test.dart` is now "QA S05-8 AC11 (round 12,
+    observation 56)", without "(as built)": the reason is `beganToday`,
+    its line is the boundary's, the write refuses "No boundary from"
+    today, and the next day it is offered.
+  - Changed: QA round 3's "QA S05-1 AC7: a deleted first row with a date
+    is restored with its date kept" (`property_boundary_test.dart`) is now
+    "QA S05-1 AC7, S05-8 AC10: … restored from the beginning" and expects
+    no date.
+  - Changed: QA round 4's generated test in
+    `placement_changes_qa_test.dart` (its `_expectedOffer`) expects
+    `beganToday` where it expected a bare `NotOffered()`. No developer
+    S05-13 test expected a bare `NotOffered()` there.
+- **Probes** (each rule broken, its tests seen failing, then restored):
+  `addToYear` always writing a new id (3 fail: the two D05-7 unit tests
+  and the D05-7 widget test); `_writeFirstBoundary` restoring with the
+  old date (4 fail: two AC10 unit tests, QA round 3's changed test, the
+  D05-8 widget test); `offerNoLongerThere` without `beganToday` (8 fail,
+  across the domain, the writes' QA file, the boundary box and the Remove
+  box); the delete box without its lines (4 AC11 widget tests fail); the
+  Save box without its lines (2 fail).
+- **How to verify:** `flutter analyze` (no issues); `dart format
+  --set-exit-if-changed lib test` (clean); the shards below. On a phone:
+  on a property with nothing on its map, choose 2023, "Draw boundary",
+  Save, "Add"; "Show today", "Edit shape", Save: nothing is asked. Then
+  D05-8's steps (QA's report): after the redraw, 2023's map has the
+  outline. After "The property changed" today, "Delete boundary" shows
+  "The property has had this boundary since today, …".
+- **Readings, for QA and the analyst:**
+  1. `insertRow` restores the first row whenever it is stored already,
+     so `storeFromAnotherPhone` (nothing calls it until sync) now
+     restores a deleted first row the other phone sends live, where it
+     would have failed on the row's key. The sync design pass owns that
+     merge; noted as it is a change there too.
+  2. The delete box's lines sit together above "Remove it from every
+     year", after any dated answer that is offered. On a past year the
+     two dated answers can't both be missing for different reasons with
+     one offered between them, except "No boundary yet" missing (not the
+     first outline) with "No boundary from" offered: the line then
+     follows "No boundary from".
+  3. `beganToday` is given in any view but a past year, a date of today
+     included (`MapShown.on(today)`); no screen shows it there, as a
+     date's tools are off.
+  4. "The property already has no boundary from Jun 2, 2023." reads in
+     the present on a past year's box too, as the row gives it.
+- **Test runs (T4):** `flutter analyze`: no issues. `dart format
+  --output=none --set-exit-if-changed lib test`: 1,098 files, 0 changed.
+  No codegen change. The committed shards (`dart run tool/test_shards.dart
+  --shard k --of 3 --run`, from `app/`; 1 and 2 side by side, then 3
+  beside the end of 2), 701 files: shard 1, 234 files, 2,932 passed and 3
+  skipped (29:19); shard 2, 234 files, 3,476 passed and 7 skipped
+  (30:40); shard 3, 233 files, 2,992 passed and 2 skipped (21:46).
+  9,400 passed, 12 skipped, none failed. Logs:
+  `dev-fix-s05-8-shard1.log` to `dev-fix-s05-8-shard3.log` in the
+  session's scratchpad.
 
 ### S05-27 What a Map link opens: with no date, and while a tool runs
 
