@@ -5591,3 +5591,358 @@ the release:
 - S05-14 (being built), S05-6, S05-26, S05-28, S05-29: **Todo**.
 
 **Open defects:** none.
+
+## Round 16: S05-26
+
+On 2026-12-07, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-05`
+and `git reset --hard 842b391` ("Merge S05-26 (Show property) into
+sprint-05"). S05-26 is `c98208f`, built on `e14ba5b`. `842b391` also holds
+S05-6 (`8798447`, merged as `e1a4e66`), which round 15 verifies with
+S05-14 at the same time; this round doesn't judge either. QA touched no
+file under `app/lib/`. Round 15's QA agent was running the suite on this
+machine at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-26 "Show property" (optional) | 7 | 7 | 0 | 0 | Done |
+
+- **S05-26 passes.** A house under "Go to my location", styled like it,
+  reads "Show property". One tap makes one camera move, on the tap: the
+  boundary the view draws, else today's, fit as the start fits it; else
+  the placed point, else the address's point, at zoom 15. Features never
+  count, an unreadable boundary falls through (D16), and an unreadable
+  placed point gives no button. It is hidden with none of the three, and
+  off while a position is being found. On a past year or a date, and
+  while any tool runs, only the camera moves: nothing is asked or
+  written.
+- **Reading 1 is confirmed, and it is not S05-26's** (D05-15). QA
+  exported `e14ba5b` into the scratchpad (`git archive`, no button) and
+  measured the same 2.4 dp overflow of the crosshair bar at 640 x 360 dp
+  and 2.0x. It is wider than the handoff says: every text size from 1.0x,
+  "Move"'s bar too (the same `CrosshairBar`), every 360 dp tall landscape
+  phone, and 18.4 dp on a 320 dp tall one. The bar's fixed part is 92 dp
+  and D03-140's cap is 40% of the body. The developer's two crosshair
+  tests accept exactly that one overflow; they now name D05-15 (T3).
+- **Reading 2 is confirmed, and it reaches further** (observation 80).
+  The longest of S03-9 AC3's messages is "Location is off for …", not
+  the timeout. With it, a 320 x 568 dp phone at 1.3x text, the largest
+  Android 13 offers, is enough; with any of the three, 1.5x. 320 x 711
+  and 340 x 640 dp phones reach it at 2.0x. Shape editing does too (no
+  crosshair there, but "More" overflows). With three buttons none of
+  these overflow. It is the story's "if AC6 can't hold" case: the button
+  stays and the analyst decides.
+- **One more pre-existing defect, D05-15's neighbor** (D05-16): with
+  "Location is off for …" at 320 x 568 dp and 2.0x, S04-32 AC2's own
+  case, the drawing and editing bars overflow by 20 dp, and "Cancel" and
+  "Finish" sit 10.4 dp under the message, with or without the button.
+  S04-32's tests used the shorter timeout message as "the longest".
+- **Defects D05-15 and D05-16** (minor, both pre-existing, neither
+  S05-26's) and **observations 80 and 81** are new. None needs the owner.
+
+### Results of analyze and test (round 16)
+
+Run from `app/` after `git reset --hard 842b391`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's three changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,109 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time, with QA's tests | All passed but one timing check, which passed alone: **9,656 passed, 12 skipped, 1 failed under load** (707 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 236 files, 2,878 passed, 0 skipped, 1 failed (28:25). Shard 2: 236 files, 3,298 passed, 9 skipped (32:48, beside shard 1). Shard 3: 235 files, 3,480 passed, 3 skipped (18:50, started when shard 1 ended, beside the end of shard 2 and QA's zone runs; round 15's runs shared the machine). The failure is "QA S03-8 AC16: the full-size seeded property …" in `map_performance_seed_round9a_qa_test.dart`: `buildMapScene` took 618 ms against its 500 ms bound while three suites ran. Nothing in it changed since `e14ba5b`; run alone afterward it passed (`qa-r16-rerun-perf.log`). The total includes S05-6's tests, merged in `842b391`, and QA's 13 (shard 1: 5; shard 2: 8). No shard hung |
+| `TZ=Australia/Sydney` and `TZ=America/Chicago`, targeted | The two `show_property_test.dart` files and the layout file's S05-26 tests (QA's included): Sydney, 49 and 9 passed; Chicago, 49 and 9 passed. None failed |
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+
+- `qa-r16-shard1.log` to `qa-r16-shard3.log`, with
+  `qa-r16-shardk-files.txt` for each shard's file list and `.start` and
+  `.end` for its times (Unix seconds);
+- `qa-r16-setup.log` and `qa-r16-analyze.log`;
+- `qa-r16-probe.log`, `qa-r16-probe2.log` to `qa-r16-probe5.log`: QA's
+  layout measurements (a probe file, deleted before the shards);
+- `qa-r16-e14-probe.log`: the same measurements on `e14ba5b`, exported
+  to `qa-r16-e14/` (no button);
+- `qa-r16-tz-sydney.log` and `qa-r16-tz-chicago.log`.
+
+QA added 13 tests, all run, none skipped, all formatted, filed by unit
+(T1), and renamed three of the developer's (T3):
+
+- `test/core/domain/map/show_property_test.dart`, `showPropertyTarget`'s
+  file, in `group('QA S05-26 (round 16): showPropertyTarget')` (4):
+  - **Reading 4:** a point from the boundary with no boundary passed
+    gives none.
+  - **Reading 3:** a boundary whose points are all one point gets
+    `mapStart`'s own target, `MapStartFeaturePoint`.
+  - **A boundary in two parts** is fit to both parts' bounds.
+  - **A readable placed point with an unreadable address's point** gets
+    the placed point.
+- `test/features/map/show_property_test.dart`, the button's file, in
+  `group('QA S05-26 (round 16)')` (5), on the fake surface:
+  - **A boundary that ended** ("No boundary from" Jan 1, 2024; nothing
+    else): no button on today's map or on 2024's, though the map isn't
+    empty; on 2023's, that year's outline. With a point placed, 2023
+    keeps its outline and today's map centers on the point (observation
+    81).
+  - **The year of a change:** on 2024 (changed on Jan 1, 2024) the fit is
+    that year's outline, on 2023 the one before.
+  - **D16 on the screen:** an unreadable placed point with an address's
+    point shows no button and no marker; an unreadable boundary with a
+    placed point centers on the point.
+  - **AC7:** after a change of property (the title's switcher) the
+    button shows the new property's point; the overview ("All
+    properties") has no "Show property" and keeps "Show all properties".
+- `test/features/map/map_overlays_layout_test.dart`, the layout file, in
+  `group('QA S05-26 (round 16)')` (4):
+  - **D05-15, "(as built)"** (3): the bar of "Point at the center of the
+    map" and "Move"'s bar at 640 x 360 dp, and the first at 568 x 320 dp,
+    all at 1.0x on a property with no place (so no "Show property"):
+    the bar's only overflow is its own, by exactly 2.4 dp or 18.4 dp, and
+    the bar is 92 dp less that.
+  - **Observation 80, "(as built)"** (1): drawing at 320 x 568 dp and
+    1.3x with "Location is off for …": with the button, four in a row,
+    "Zoom in" and "Zoom out" over the crosshair's square, and "More"
+    overflows (its pill, alone); without it, three in a row, only "Zoom
+    in" over the square, nothing overflows. When the message goes,
+    nothing overflows either way.
+  - The developer's three "(as built)" tests were renamed, each with a
+    dated note: the two crosshair halves of "S05-26 AC6: offline on a 640
+    x 360 dp phone …" now say "(as built, D05-15: S05-26's reading 1 …)",
+    and reading 2's test "(as built, observation 80: S05-26's reading
+    2)". Their bodies are unchanged.
+
+### S05-26 "Show property" (optional)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `test/core/domain/map/show_property_test.dart` "S05-26 AC1" (16), read: the view's boundary first; a past year's differing boundary; a past year with none gets today's before either point; the placed point, the address's, placed over address; none; an unreadable boundary falls through, the view's to today's too; an unreadable placed point gives none, never the address's; an unreadable address's point gives none; on today's map the same as `mapStart` for a boundary and for a placed and an address's point; features and a placed point get the point, not the features' fit. QA (4): readings 3 and 4, two parts, an unreadable address beside a placed point. QA's screen tests: D16 for both, and a boundary that ended. Read: `showPropertyTarget` takes no features; it fits through `mapStart(boundary:, features: const [], visible: const [], mapPoint: null)`, so the fit can't differ from the start's; the switch accepts only `placed` and `address` sources with a point, so `propertyMapPoint`'s `unreadable` (which it gives for a bad placed point even with an address) yields none. `mapViewProvider` passes the view's `area` (null when unreadable, `boundaryIn`) and `todaysBoundary`'s `area`, read from the same column as `propertyMapPoint`'s | PASS |
+| 2 | `test/features/map/show_property_test.dart` "S05-26 AC2" (8): the button right under "Go to my location" (same left, 8 dp below), 48 x 48 dp target and filled shape, the same fill color, an icon other than `my_location`, light and dark; "Show property" read by a screen reader with a tap action, and `androidTapTargetGuideline` and `labeledTapTargetGuideline` pass; after a pan and zoom, one move each: `FitToBounds` of the boundary, `CenterOn(placed, 15)` with the marker there, `CenterOn(address, 15)` with the approximate marker; each tap one move and none after; the move counted before any frame is pumped (D46). Read: `_showProperty` calls `_controller.move(startMove(target))` directly; `_fitTo` (the post-frame path) isn't used | PASS |
+| 3 | `show_property_test.dart` "S05-26 AC3" (5): none of the three, with and without features: no button, the three others as before and "Go to my location" on; a point placed then removed; a boundary, then the boundary, the placed point and the address's point removed one at a time (the target following each); a boundary drawn with "Draw boundary". QA: a boundary that ended has no button on today's map. Read: the button is built only when `view.propertyTarget` isn't null, inside `more:` | PASS |
+| 4 | `show_property_test.dart` "S05-26 AC4" (4) with `YearRanch`: 2023 with its own boundary (that year's fit; the card, the drawn features, the saved filter and every stored row unchanged); 2023 before the boundary was drawn (today's fit, rows unchanged); 2023 with no boundary in any year (the placed point); a visit to Feb 3, 2023 (that day's boundary; the card and its text, Feeder 1's old place, the filter and every row unchanged). QA: the year of a change (2024 and 2023), and a boundary that ended. Read: `_showProperty` writes nothing and calls no `_setVisit` or filter save; `storedRows` covers the properties, boundaries, features, placements, settings and change log | PASS |
+| 5 | `show_property_test.dart` "S05-26 AC5" (7): for each of the five tools (a line with a point, the boundary's drawing with a point, "Move" dragged, a shape edit with a vertex moved, "Point at the center of the map"): one move to the placed point; the bar and the work kept; no S05-20 question and no dialog; no row written; the crosshair's point then placed. "Go to my location" and "Point at my location" waiting: the button's `onPressed` is null, a tap moves nothing, and it is on again after. Read: `withScene` copies `propertyTarget` (the developer's probe 4); `_showProperty` returns while `_busy` as well as the button being off | PASS |
+| 6 | `map_overlays_layout_test.dart`: "S05-26 AC6: offline on a 640 x 360 dp phone at text scale 2.0" (4, light and dark, no tool and the crosshair): each of the four buttons whole on the map, at least 48 dp (target and shape), none over another, the status cards, the credit, "Add" or the crosshair's square; in D03-111's columns (no tool: map 224 dp, 2 columns of 2; crosshair: map 134.4 dp, 4 columns of 1). No tool: nothing overflows. With the crosshair the bar's own 2.4 dp overflow is accepted narrowly (one exception with that text, and exactly one overflowing flex, the bar's) and is D05-15, measured the same on `e14ba5b` without the button. The S03-8/S03-9 matrix, the drawing tools' matrix, S03-13's legend case and S03-32 AC6's snack bar and crosshair checks (320 x 568 and 360 x 740 dp, 1.0x to 2.0x, both themes) pass `place: true` and list "Show property" from `mapButtonTips`, each with a dated note; the matrix also checks it is absent with no place. QA's probe of these sizes and 360 x 640 and 393 x 851 dp found nothing else. Reading 2's case is outside the sizes and modes AC6 lists (observation 80) | PASS |
+| 7 | The shards pass with `test/features/map/map_overlays_test.dart` (S05-15's tests, QA's "(as built, observation 37)" test among them), the overview's fit files (S04-46, S04-50) and the overview's button tests, none changed by `c98208f` (`git diff e14ba5b 842b391 --stat`: of the test files only `map_overlays_layout_test.dart` and the two new ones are S05-26's). `overview_map.dart` is unchanged; QA's test shows the overview has no "Show property". S04-43's guard and scan pass with no new row (`system_bar_surfaces.dart` changed only in S05-6's commit); the late-answer scan passes with no new exemption (`c98208f` touches no `test/support/` file; `_showProperty` is synchronous) | PASS |
+
+**What the brief asked to check.**
+
+- **AC6 and reading 1.** QA's export of `e14ba5b` (no button), offline at
+  640 x 360 dp and 2.0x on a property with a boundary: no tool, nothing
+  overflows; with "Point at the center of the map" the map is 134.4 dp,
+  the bar 89.6 dp (190.4 to 280), and "A RenderFlex overflowed by 2.4
+  pixels on the bottom", the bar's column. So it is not S05-26's. QA's
+  probe then found it at every text size from 1.0x, for "Move"'s bar
+  too, at 640, 740 and 800 x 360 dp alike, and by 18.4 dp at 568 x 320
+  dp: the bar's fixed part (92 dp) is more than 40% of any landscape body
+  under 230 dp. At 360 dp the buttons paint into the bar's 12 dp bottom
+  padding and stay whole; at 320 dp they reach 6.4 dp past the bar. The
+  app doesn't lock the orientation, so any phone turned sideways meets
+  it. The developer's two crosshair tests accept exactly one exception
+  whose text is the 2.4 dp one and exactly one overflowing flex, the
+  bar's, then check every button; any other overflow fails them. They
+  now name D05-15 (T3).
+- **Reading 2.** Measured with the developer's case (320 x 568 dp, 2.0x,
+  drawing an area, the timeout message): map 146.4 dp, the four buttons
+  in one row, "Zoom in" and "Zoom out" over the crosshair's square, and
+  the "More" pill overflowing by 31 dp; at `e14ba5b` the same screen has
+  three in a row, only "Zoom in" over the square (QA round 5's "cramped
+  case, today") and no overflow. QA's probe across sizes, text sizes and
+  all three of S03-9 AC3's location messages (observation 80):
+  - 360 dp wide phones (360 x 640, 360 x 740) and 393 x 851 dp: never.
+  - 320 x 568 dp: with "Location is off for …" (the longest, 113
+    characters) from 1.3x (8.7 dp); with the other two from 1.5x (15 dp),
+    1.75x (23 dp), 2.0x (31 dp).
+  - 320 x 600 and 320 x 640 dp from 1.75x; 320 x 690 and 320 x 711 dp at
+    2.0x with "Location is off …"; 340 x 640 dp at 2.0x (11 dp).
+  - Shape editing on the same phones: "More" overflows the same (no
+    crosshair there).
+  So a real phone reaches it: 320 dp wide is a 360 dp phone with its
+  display size one step up, or an older 4.5-inch phone, and 1.3x is the
+  largest font before Android 14. The messages are the app's own, shown
+  when "Add my position" or "Go to my location" fails during a drawing
+  or an edit. Each lasts about 4 seconds (none has an action), and
+  everything is back once it goes.
+- **AC1's order and fall-throughs.** See AC1. The screen agrees with the
+  function: QA's test of an unreadable placed point with an address's
+  point shows no button and no marker, as `propertyMapPoint` gives
+  `unreadable`.
+- **AC4.** A past year and a date keep the view, the card, the saved
+  filter and the visit; `storedRows` is unchanged after the tap.
+- **AC5.** Only the camera moves with each of the five tools; nothing is
+  asked or written. The button is off while `busy`, and `_showProperty`
+  returns while `_busy` too.
+- **AC7.** As in the table. QA's "(as built, observation 37)" test is
+  unchanged and passes in shard 1.
+- **The `pumpMap` change.** `place` defaults to false and its only
+  effect is a placed point in `Mode.showsProperty` modes. Eight other
+  files call `pumpMap` (`map_messages_test.dart`,
+  `map_messages_round5_qa_test.dart`, `add_point_round10b_qa_test.dart`,
+  `empty_card_layout_test.dart`, `empty_card_layout_qa_test.dart`,
+  `feature_sheet_round11a_qa_test.dart`,
+  `legend_layout_round13a_qa_test.dart`,
+  and `map_overlays_round10b_qa_test.dart`;
+  `map_screen_round9a_qa_test.dart` has its own `pumpMap`), all without
+  `place`, so they run as before.
+  Each already imports `map_overlays_layout_test.dart` and is on
+  `test/test_imports_allowed.txt` (lines 134 to 358); `c98208f` adds no
+  test-to-test import, and the two new files import only `test/support/`
+  (T2; `test_imports_test.dart` passes in the shards). As the handoff
+  says, with `place` on by default S04-32 AC2's nine tests in the first
+  two files would meet reading 2.
+- **Decisions and rules.**
+  - O59: the boundary, else the placed point, else the address; a camera
+    move only, not directions.
+  - D16: an unreadable boundary falls through; an unreadable placed point
+    gives none.
+  - D21: the button says what to show through `startMove`
+    (`core/map/map_surface.dart`); no flutter_map type leaves
+    `core/map/surface/`.
+  - D37: the view's boundary on a past year or a date.
+  - D46: the move is made on the tap, with no post-frame callback, and
+    infers nothing about who moved the camera.
+  - `core/domain/` purity: `show_property.dart` imports only
+    `geometry.dart`, `inner_point.dart` and `map_filter.dart`;
+    `layers_test.dart` passes.
+  - NFR-5: 48 dp, the guidelines pass.
+  - O34: American English in the new text, names, comments and tests.
+
+**The developer's readings (S05-26).**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. With the crosshair's bar at 640 x 360 dp and 2.0x, the bar overflows by 2.4 dp; the same at `e14ba5b`; not S05-26's | **Confirmed independently, and wider** (above). It is D05-15, a pre-existing defect of D03-140's cap, outside the story's files. AC6's buttons hold, so AC6 passes for S05-26; the two tests accept exactly that overflow and now name D05-15 |
+| 2. At 320 x 568 dp and 2.0x, drawing with the longest message, four buttons in one row: "Zoom in" and "Zoom out" over the crosshair, "More" overflows by 31 dp; both clear when the message goes | **Confirmed, and wider** (observation 80): from 1.3x with "Location is off for …", the longest message, and on 320 x 711 and 340 x 640 dp at 2.0x; in shape editing too. It is the case the story's notes foresaw: the button stays and the analyst decides. The test now names observation 80 |
+| 3. A boundary whose points are all one point gets `MapStartFeaturePoint` (zoom 17), as `mapStart` gives | **Agreed.** "As `mapStart` fits a boundary" is the start's own result, so the two can't disagree; QA's unit test pins it. The app's drawing refuses an area with no size, and no import of boundaries exists yet |
+| 4. A point from the boundary comes only with today's boundary; were the two to disagree it gives none | **Agreed.** Both are read from `properties.boundary`. QA's unit test pins none |
+| 5. The fit's padding is the start's, so the status cards may cover the top of the boundary at large text | **Agreed.** As at the start; D46's insets (review L3, next release) would reach both |
+| 6. "Point at the center of the map" goes on after the move, so its point lands where the property is | **Agreed.** The tool's work is the camera's center, which the user asked to move; nothing is placed until "Place point" |
+| 7. With `place`, the layout fixtures draw a property marker and the legend has a "Property location" row; other files' three-button lists run with no place | **Agreed** (above). AC6 names only `map_overlays_layout_test.dart` |
+| 8. The icon is `Icons.home`, the property marker's house | **Agreed.** The Home tab's `home_outlined` sits in the navigation bar, not beside it |
+| 9. The two new files pass in Sydney and Chicago | **Confirmed**, with QA's tests (above) |
+
+### T1 to T3 for the new and changed test files (round 16)
+
+- **T1.** The developer's new files are named for their units
+  (`show_property_test.dart` under `core/domain/map/` for
+  `showPropertyTarget`, and under `features/map/` for the button). QA's
+  tests are `group('QA …')`s in those two files and in the layout file.
+  The round is in each name; no file is named for a round.
+- **T2.** No new or changed file adds an import of a test file. QA's
+  helpers stay in their groups; the widget group imports only `lib/`
+  (`property_title.dart`, `overview_map.dart`, `overview_sheet.dart`).
+- **T3.**
+  - New "(as built)" tests: the developer's three (reading 1's two
+    crosshair halves and reading 2's), now naming D05-15 and observation
+    80, and QA's four (three for D05-15, one for observation 80). Each
+    fix's story deletes its tests.
+  - That makes 53 after round 14's 46, before what round 15 adds or
+    removes for S05-14 and S05-6.
+  - **Those that remain, and why:**
+    - D05-15's five and observation 80's two stay until the analyst
+      schedules their fixes.
+    - Observation 37's stays until the architect answers.
+    - Observation 31's "Remove this change" half and observation 34's
+      two stay until the sync design pass.
+    - The rest are as in rounds 11 to 14, with the v0.4.0 rounds' as
+      listed in round 6.
+
+### Defects (round 16)
+
+| ID | Story | Severity | Steps or failing test | Expected | Actual |
+| --- | --- | --- | --- | --- | --- |
+| D05-15 | S03-32 / D03-140's cap (`_MapBody.maxBarHeight`), found under S05-26 AC6; not S05-26's | minor | Turn any phone 360 dp tall (or less) sideways, at any text size. Start "Point at the center of the map", or a feeder's "Move". QA's tests: "QA S05-26 AC6 (round 16, as built, D05-15)" (3) in `map_overlays_layout_test.dart`, and the crosshair halves of "S05-26 AC6: offline on a 640 x 360 dp phone …" | The bar fits its prompt's gap and its 56 dp buttons; nothing overflows (D03-140, S05-26 AC6) | The bar's fixed part is 92 dp (12 + 12 padding, the 12 dp gap, 56 dp buttons). The cap on a landscape body is 40% of it: 89.6 dp of 224 dp, so the bar's column overflows by 2.4 dp (the buttons paint into the bottom padding); at 320 dp tall, 73.6 dp of 184 dp, 18.4 dp, and the buttons reach 6.4 dp past the bar. The same at `e14ba5b`. Fix: a cap of at least the bar's fixed part (`max(40% of the body, 92 dp + the bottom inset)`), which leaves the map 132 dp at 360 dp tall; or 8 dp padding when capped |
+| D05-16 | S04-32 AC2 (the tool bars lift over a message); not S05-26's | minor | On a 320 x 568 dp phone at 2.0x text, draw an area (or edit a shape) and tap "Add my position" with location permission denied, so "Location is off for Wildlife Plan Tracker. Allow it in Android Settings, or long-press the map to place the point." shows. Measured by QA's probe (`qa-r16-probe5.log`) | "Cancel" and "Finish" (or "Save") sit above the message, whole and tappable (S04-32 AC2) | The message is 268 dp tall; the bar, capped in the body less the message, is 65.6 dp, and its column overflows by 20 dp: "Cancel" and "Finish" run 10.4 dp under the message, 45.6 dp of them showing. The map is 98.4 dp. With the shorter "Turn on location …" it overflows by 4.1 dp and the buttons stay whole. The same with or without "Show property". S04-32's tests use the timeout message, which they call S03-9 AC3's longest; it isn't. Fix with D05-15's cap (the bar's fixed part wins over the map's least height), and the tests' "longest message" changed to the denied one |
+
+### Observations (round 16; not defects)
+
+80. **"Show property" crowds the map's buttons under a long message on a
+    320 dp wide phone** (S05-26's reading 2; minor; for the analyst, as
+    S05-26's notes say).
+    - While drawing or editing with a location message showing, the map
+      is too short for two rows, so the four buttons take one. "Zoom in"
+      and "Zoom out" cover part of the crosshair's square (only "Zoom
+      in" did with three, QA round 5), and the status cards keep 80 dp,
+      so S05-15's "More" pill overflows by 8.7 to 31 dp.
+    - Where: 320 x 568 dp from 1.3x with "Location is off for …" and
+      from 1.5x with the other two messages; 320 x 600 to 640 dp from
+      1.75x; 320 x 690 to 711 dp and 340 x 640 dp at 2.0x. Never on 360
+      dp wide phones. Shape editing overflows the same, with no
+      crosshair to cover.
+    - It lasts while the message shows (about 4 seconds); nothing is
+      lost, and everything is back when it goes.
+    - Fixes, smallest first: "Show property" steps aside while a tool's
+      bar is lifted over a message, as "Add" steps aside under a tall
+      message (S05-11), which brings back round 5's three-button layout;
+      or the "More" pill fits its column (a smaller label or `FittedBox`
+      below about 111 dp at 2.0x). The second leaves "Zoom out" over the
+      crosshair.
+    - QA's "(as built, observation 80)" test pins the 1.3x case and that
+      three buttons don't overflow; the developer's pins the 2.0x case.
+81. **A property whose boundary ended has no "Show property" on today's
+    map** (S05-26 AC1, AC3; trivial; no change).
+    - With "No boundary from" a date and no point, today's map draws its
+      features and no button, while a past year's map with the old
+      outline has it. As AC1 says: today's map has no boundary, and the
+      ended one isn't where the property is now.
+    - Placing a point on the map gives today's map the button; the empty
+      card isn't shown, so "Place on map" is reached from Property
+      details only.
+    - QA's test pins it. Worth a look on a phone; nothing to change for
+      v0.5.0.
+
+### The owner's phone steps (round 16)
+
+S05-26 has no `[manual]` criterion. Good phone checks for the release:
+
+- Open a property with a boundary on the Map tab, pan and zoom far away,
+  and tap the house under "Go to my location": the map fits the
+  boundary. On a property with only a placed point (or an address) it
+  centers on the marker at about a mile across. On a new property there
+  is no house.
+- Choose 2023 in "Filters" on a property whose boundary changed, and tap
+  the house: 2023's outline. Start a drawing, tap a point, pan away and
+  tap the house: the drawing is still there and nothing asks.
+- Turn the phone sideways and start "Point at the center of the map":
+  look at the bar's buttons (D05-15).
+- At the largest text on a small phone, draw an area and turn location
+  off, then tap "Add my position" (observation 80, D05-16).
+
+### Review of the code against CLAUDE.md and the decisions (round 16)
+
+| Rule | Finding |
+| --- | --- |
+| O59 | The boundary, else the placed point, else the address; the camera only |
+| D16 | Unreadable boundaries fall through; an unreadable placed point gives none (QA's screen tests) |
+| D21 | `startMove` gives a `CameraMove`; no map-package type outside `core/map/surface/` |
+| D37 | On a past year or a date, the boundary that view draws |
+| D46 | One move on the tap, no post-frame callback, nothing inferred about who moved the camera |
+| S04-43, S05-18 | No dialog, sheet or screen is new; no guard row; the late-answer scan has no new exemption |
+| `core/domain/` purity | `show_property.dart` is pure Dart with no clock; `layers_test.dart` passes |
+| NFR-5 | 48 dp each way; the tap-target and labeled-tap-target guidelines pass |
+| O34 | American English in the new text, names, comments and tests |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | None. `onShowProperty` is nullable, but the one caller always passes it |
+| Obvious bugs | None in S05-26's code. The layout test's `debugPrint` of the AC6 columns adds a line per run to the logs (harmless) |
+
+### Sprint 5 (v0.5.0) status after round 16
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-9 and S05-7: **Done** (round 7).
+- S05-3, S05-21, S05-16: **Done** (round 8).
+- S05-4: **Done** (round 8), with AC10 a phone check.
+- S05-25: **Done** (round 10).
+- S05-20: **Done** (round 11), with D05-5 and D05-6 fixed.
+- S05-10: **Done** (round 11), with AC11 a phone check.
+- S05-5 and S05-8: **Done** (round 13).
+- S05-11 and S05-27: **Done** (round 14).
+- S05-26: **Done** (round 16).
+- S05-14 and S05-6: in round 15.
+- S05-17: **Todo**, moved to the next release with L3.
+- S05-28, S05-29: **Todo**.
+
+**Open defects:** D05-15 and D05-16 (minor, both pre-existing, for the
+analyst to schedule), with round 15's.
