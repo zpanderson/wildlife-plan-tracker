@@ -9015,6 +9015,9 @@ accepted (Q204) or the owner's decision on S05-9 AC2 and S05-10 AC10
 recorded. *(Added on 2026-12-07.)* S05-30 and S05-31, from the
 architect's design for the map's overlays on small screens, are `Done`
 too: the owner accepted D47 on 2026-12-07 (Q217, O60).
+*(Added on 2026-12-07.)* The owner approved the release "when ready" on
+2026-12-07 (O61): once S05-30 and S05-31 are `Done` with no defect open;
+an optional story not `Done` by then moves to the next release.
 
 - **May slip, only by the owner's decision** (design 11): S05-8, then
   S05-6. With S05-8 out, S05-3 AC7 stays in force for the boundary.
