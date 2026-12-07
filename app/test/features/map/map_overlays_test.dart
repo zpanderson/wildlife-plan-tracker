@@ -553,4 +553,114 @@ void main() {
       expect(await ranch.storedFilter(), MapFilter.none());
     });
   });
+
+  // QA S05-11 (round 14; observation 60): the action's room check in
+  // `MapOverlays._layout`, as a message comes and goes on one screen.
+  group('QA S05-11 (round 14): the action as a snack bar comes and goes', () {
+    const actionKey = ValueKey('qa-action');
+    const buttonsKey = ValueKey('qa-buttons');
+    const bottomKey = ValueKey('qa-bottom-card');
+
+    /// MapOverlays on a 360 x 640 dp screen with one status card, a bottom
+    /// card, the map's buttons and "Add", under a snack bar [snackBar] tall.
+    Future<void> pump(
+      WidgetTester tester,
+      ValueNotifier<double> snackBar,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox.expand(
+              child: MapOverlays(
+                attribution: 'USGS',
+                snackBarHeight: snackBar,
+                bodyHeight: 640,
+                statusCards: [card(0, 80, [])],
+                bottomCard: const SizedBox(
+                  key: bottomKey,
+                  height: 120,
+                  child: Card(),
+                ),
+                buttons: const SizedBox(
+                  key: buttonsKey,
+                  width: 48,
+                  height: 112,
+                ),
+                action: FloatingActionButton.extended(
+                  key: actionKey,
+                  onPressed: () {},
+                  icon: const Icon(Icons.add_location_alt),
+                  label: const Text('Add'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Rect rectOf(WidgetTester tester, Key key) =>
+        tester.getRect(find.byKey(key));
+
+    testWidgets('QA S05-11 (round 14, observation 60): with room, the '
+        'layout is as before the room check (the action at the bottom end, '
+        'the buttons and the bottom card ending 8 dp above it, all lifted '
+        'by the snack bar alike); with too little room the action steps '
+        'aside, nothing overflows, and the buttons and the bottom card take '
+        'its row; once the message goes, the action is '
+        'back and every overlay is where it was', (tester) async {
+      final snackBar = ValueNotifier<double>(0);
+      addTearDown(snackBar.dispose);
+      await pump(tester, snackBar);
+      final action0 = rectOf(tester, actionKey);
+      final buttons0 = rectOf(tester, buttonsKey);
+      final bottom0 = rectOf(tester, bottomKey);
+      final card0 = tester.getRect(find.byKey(const ValueKey('card-0')));
+      expect(action0.height, 56);
+      expect(buttons0.bottom, closeTo(action0.top - 8, 0.01));
+      expect(bottom0.bottom, closeTo(action0.top - 8, 0.01));
+
+      // A message 120 dp tall: everything at the bottom is lifted by the
+      // same amount, the action included; the status card stays put.
+      snackBar.value = 120;
+      await tester.pumpAndSettle();
+      final lift = action0.bottom - rectOf(tester, actionKey).bottom;
+      expect(lift, greaterThan(0));
+      expect(rectOf(tester, actionKey), action0.shift(Offset(0, -lift)));
+      expect(rectOf(tester, buttonsKey), buttons0.shift(Offset(0, -lift)));
+      expect(rectOf(tester, bottomKey), bottom0.shift(Offset(0, -lift)));
+      expect(tester.getRect(find.byKey(const ValueKey('card-0'))), card0);
+      expect(tester.takeException(), isNull);
+
+      // A message that leaves less than the action's 56 dp and its 8 dp
+      // margin: the action steps aside, and nothing overflows.
+      snackBar.value = 640 - 8 - 8 - 60;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(actionKey), findsNothing);
+      // The buttons and the bottom card take the action's row: they end
+      // 8 dp above the message, as with no action (observation 63).
+      expect(
+        rectOf(tester, buttonsKey).bottom,
+        closeTo(640 - snackBar.value - 8, 0.01),
+      );
+      expect(
+        rectOf(tester, bottomKey).bottom,
+        closeTo(640 - snackBar.value - 8, 0.01),
+      );
+
+      // The message goes: the action is back, and nothing has moved.
+      snackBar.value = 0;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(rectOf(tester, actionKey), action0);
+      expect(rectOf(tester, buttonsKey), buttons0);
+      expect(rectOf(tester, bottomKey), bottom0);
+      expect(tester.getRect(find.byKey(const ValueKey('card-0'))), card0);
+    });
+  });
 }

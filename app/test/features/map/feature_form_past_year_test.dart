@@ -671,6 +671,152 @@ void main() {
       }
     });
   });
+
+  // QA S05-11 (round 14): the year's end, "Taken down on" with no day left
+  // (reading 4), a double-tapped Save, and a long name at 2.0x text.
+  group('QA S05-11 (round 14)', () {
+    testWidgets('QA S05-11 AC1, AC6 (round 14): on Jan 1, 2027 the 2026 map '
+        'is a past year: the form for 2026 has "Taken down on" Jan 1, 2027 '
+        '(today), valid, and "the 2026 map only."; on Dec 31, 2026 a route '
+        'with year=2026 opens today\'s form', (tester) async {
+      final r = await YearRanch.make();
+      r.map.app.now = DateTime.utc(2027, 1, 1, 12);
+      await r.saveFilter(MapFilter(year: 2026, onlyWithWork: false));
+      await r.open(tester);
+      r.map.surface.longPress(newAt);
+      await tester.pumpAndSettle();
+      expect(whenThere, findsOneWidget);
+      expect(formFieldText(tester, 'On the property since'), 'Jan 1, 2026');
+      await chooseFeeder(tester);
+      await toggleStillThere(tester);
+      expect(formFieldText(tester, 'Taken down on'), 'Jan 1, 2027');
+      expect(formFieldError(tester, 'Taken down on'), isNull);
+      expect(
+        textOf(tester, whenThereLine),
+        'It will be on the map from Jan 1, 2026 to Dec 31, 2026: the 2026 map '
+        'only.',
+      );
+      await saveFeatureForm(tester);
+      expect(
+        find.descendant(
+          of: yearAddBox,
+          matching: find.text('Add to the 2026 map?'),
+        ),
+        findsOneWidget,
+      );
+      await addInYearAddBox(tester);
+      final feature = (await addedTo(r))!;
+      expect(await placementRows(r, feature.id), [
+        ('2026-01-01', point(newAt)),
+        ('2027-01-01', null),
+      ]);
+      await tester.pumpWidget(const SizedBox());
+
+      // The day before: 2026 is the current year, today's map for every
+      // change.
+      final r2 = await YearRanch.make();
+      r2.map.app.now = DateTime.utc(2026, 12, 31, 12);
+      await r2.open(tester);
+      await openForm(tester, r2, year: '2026', chooseType: false);
+      expect(whenThere, findsNothing);
+      expect(
+        find.text('Leave blank if it has always been there.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('QA S05-11 AC2 (round 14, reading 4): put in today, "Taken '
+        'down on" has no day left: a tap opens no picker and says "Choose a '
+        'date after the day it was put in", and Save is blocked', (
+      tester,
+    ) async {
+      final r = await openRanch(tester);
+      await openForm(tester, r);
+      await setSince(tester, today(r));
+      await toggleStillThere(tester);
+      await tapInForm(tester, find.widgetWithText(TextField, 'Taken down on'));
+      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(
+        formFieldError(tester, 'Taken down on'),
+        'Choose a date after the day it was put in',
+      );
+      await saveFeatureForm(tester);
+      expect(yearAddBox, findsNothing);
+      expect(await addedTo(r), isNull);
+      // "Still there today" on again: nothing blocks, and Save asks.
+      await toggleStillThere(tester);
+      await saveFeatureForm(tester);
+      expect(yearAddBox, findsOneWidget);
+    });
+
+    testWidgets('QA S05-11 AC3 (round 14): Save tapped twice before the box '
+        'shows opens one box, and "Add" writes one feature', (tester) async {
+      final r0 = await YearRanch.make();
+      final features = CountingFeatures(r0.map.db, clock: r0.map.app.clock);
+      await r0.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await r0.open(tester, features: features);
+      await openForm(tester, r0);
+      await tester.tap(formSaveButton);
+      await tester.tap(formSaveButton, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(yearAddBox, findsOneWidget);
+      await addInYearAddBox(tester);
+      expect(yearAddBox, findsNothing);
+      expect(featureForm, findsNothing);
+      expect(features.adds, 1);
+    });
+
+    testWidgets('QA S05-11 AC1, AC3, AC9 (round 14): on a 360 x 640 dp phone '
+        'at 2.0x text with a 60-character name, "When was it there?" and '
+        '"Add to the 2023 map?" overflow nothing, and "Cancel" and "Add" '
+        'can be reached', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const name =
+          'Feeder 4 by the big live oaks at the north end of the creeks';
+      final r = await openRanch(tester);
+      await openForm(tester, r);
+      await toggleStillThere(tester);
+      await setSince(tester, DateTime(2025, 1, 1));
+      await setTakenDown(tester, DateTime(2026, 1, 1));
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), name);
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(whenThereAdvice);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await saveFeatureForm(tester);
+      expect(yearAddBox, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(
+        textOf(tester, yearAddBoxLine),
+        '$name will be on the map from Jan 1, 2025 to Dec 31, 2025: the 2025 '
+        'map only.',
+      );
+      for (final label in ['Cancel', 'Add']) {
+        final button = find.descendant(
+          of: yearAddBox,
+          matching: find.widgetWithText(TextButton, label),
+        );
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        final target = button.evaluate().single.renderObject!;
+        final path = tester.hitTestOnBinding(tester.getCenter(button)).path;
+        expect(
+          path.any((entry) => identical(entry.target, target)),
+          isTrue,
+          reason: label,
+        );
+      }
+      await addInYearAddBox(tester);
+      expect(featureForm, findsNothing);
+      expect((await addedTo(r))!.name, name);
+    });
+  });
 }
 
 /// Taps the feature sheet's button [label], scrolled into view.

@@ -5123,3 +5123,471 @@ release:
 - S05-11, S05-14, S05-6, S05-26 to S05-29: **Todo**.
 
 **Open defects:** none.
+
+## Round 14: S05-11 and S05-27
+
+On 2026-12-07, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-05`
+and `git reset --hard 4350814` ("Merge S05-27 (what a Map link opens)
+into sprint-05"). S05-11 is `a6dc20c`, built on `eb0fcf3` and merged as
+`42bc40a`. The main session then deleted QA's observation 57 "(as
+built)" test (`9572213`) and turned QA's observation 60 test into a
+no-overflow test (`8bfe2ac`). S05-27 is `3ed3691`, built on `42bc40a`
+with `9572213`. QA touched no file under `app/lib/`. A developer building
+S05-14 was running tests on this machine at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-11 A past year's map: "Add" | 10 | 10 | 0 | 0 | Done |
+| S05-27 What a Map link opens: with no date, and while a tool runs | 4 | 4 | 0 | 0 | Done |
+
+- **S05-11 passes.** On a past year, "Add" opens the form for that year.
+  The form ends with "When was it there?": "On the property since" Jan 1
+  of the year, "Still there today" on, and "Taken down on" Jan 1 of the
+  next year once the switch is off. The line and the advice say which
+  maps the feature will be on. The dates are validations, and the advice
+  never blocks. "Add to the 2023 map?" is the form session's question
+  phase, so the form isn't busy while it shows. "Add" writes the feature
+  and its rows in one write, and the map stays on the year with its
+  message or with 6.3's "Show". "Add" is off on a date. "Edit" from a
+  past year says what isn't kept by year.
+- **S05-27 passes.** With no date, a link opens the saved view when that
+  view has the feature. Otherwise it opens case (c), a visit to the last
+  day of the feature's last place, with no "It wasn't on the map" line.
+  A link opened while a tool holds unsaved work asks S05-20's question
+  first, whatever view it opens. The link's token is checked after the
+  question.
+- **Observation 57 is closed.** QA's two tests draw "Property boundary"
+  from "Add" on 2023 with no boundary that year. Each reaches "Add to the
+  2023 map?" with its dated line ("… up to Dec 31, 2023: the maps of 2023
+  and earlier." and "… from Jan 1, 2023 until today: the maps of 2023 to
+  2026, and today's."), and "Add" writes the row the line names.
+- **Observation 60 is fixed** by S05-11's room check in
+  `map_overlays.dart`. QA's tests on the Map tab and on `MapOverlays`
+  alone show the following. While the tall message shows, "Add" steps
+  aside and nothing overflows. Once the message goes, "Add" is back, and
+  it and the map's buttons are where they were. With room, the layout is
+  unchanged: everything at the bottom is lifted by the message together,
+  as before.
+- **Time zones.** In `TZ=Australia/Sydney`, the two tests the S05-27
+  developer named fail for their fixtures only (below). The second,
+  `map_on_date_test.dart`'s "S05-12 AC2 (c): it wasn't there yet and 2023
+  is chosen …", should join S05-28's list, and so should eleven in S05-5's
+  `feature_sheet_remove_test.dart` that fail the same way (observation
+  66).
+- No defect. **Observations 63 to 66** are new:
+  - 63: while "Add" steps aside, the map's buttons take its row;
+  - 64: four texts of a past year's "Add" have no row in "Texts and
+    labels";
+  - 65: two doc comments in `map_screen.dart` that S05-27 left inexact;
+  - 66: twelve more tests that assume CI's zones, for S05-28.
+  None needs the owner.
+
+### Results of analyze and test (round 14)
+
+Run from `app/` after `git reset --hard 4350814`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's six changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,101 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time, with QA's tests | All passed: **9,497 passed, 12 skipped, 0 failed** (703 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 235 files, 3,079 passed, 0 skipped (29:04). Shard 2: 234 files, 3,008 passed, 2 skipped (29:44, beside shard 1). Shard 3: 234 files, 3,410 passed, 10 skipped (17:54, started when shard 1 ended, beside the end of shard 2 and QA's zone runs; the S05-14 developer's runs shared the machine). That is the S05-27 handoff's 9,464, QA round 13's 18 merged after it, and QA's 15 (shard 1: 6; shard 2: 1; shard 3: 8). The 12 skipped are the test host's, as in round 13. No shard hung. The shards' only warnings are drift's "database class created multiple times", from older files |
+| `TZ=Australia/Sydney` and `TZ=America/Chicago`, targeted | 13 files (the stories' changed test files and QA's): Chicago, 371 passed, none failed. Sydney, 358 passed and 13 failed, every one a fixture written for CI's zones, with the app right (below and observation 66). QA's 15 pass in UTC, Chicago and Sydney |
+
+Logs are in the session's scratchpad:
+
+- `qa-r14-shard1.log` to `qa-r14-shard3.log`, with
+  `qa-r14-shardk-files.txt` for each shard's file list and `.start` and
+  `.end` for its times (Unix seconds);
+- `qa-r14-setup.log` and `qa-r14-analyze.log`;
+- `qa-r14-tz-sydney.log` and `qa-r14-tz-chicago.log`: the targeted runs.
+
+QA added 15 tests, all run, none skipped, all formatted, filed by unit
+(T1):
+
+- `test/features/map/boundary_change_box_qa_test.dart`, the boundary
+  box's QA file, in `group('QA S05-11 (round 14): "Property boundary"
+  from "Add" on a past year (observation 57)')` (2). Each draws from
+  "Add" on 2023 (the empty card's "Draw boundary" doesn't show there):
+  - **A boundary from Jan 1, 2024.** The box reads "The boundary will be
+    on the map up to Dec 31, 2023: the maps of 2023 and earlier." "Add"
+    writes a new row from the beginning, and the first row
+    (`firstBoundaryId`, from Jan 1, 2024) is unchanged. 2009's and 2023's
+    maps have the new outline; 2024's and today's keep the old one.
+    `properties.boundary` and total acres are unchanged, and no acreage
+    is offered.
+  - **A boundary off the map from Jun 1, 2022.** The box reads "The
+    boundary will be on the map from Jan 1, 2023 until today: the maps of
+    2023 to 2026, and today's." "Add" writes a row from Jan 1, 2023 after
+    the others. 2021's map keeps the first outline, 2023's and today's
+    have the new one, `properties.boundary` is the new one, and the
+    acreage is offered.
+- `test/features/map/feature_form_past_year_test.dart`, S05-11's form
+  file, in `group('QA S05-11 (round 14)')` (4):
+  - **The year's end.** On Jan 1, 2027, the 2026 map is a past year.
+    Its form has "Taken down on" Jan 1, 2027 (today), valid, with "… from
+    Jan 1, 2026 to Dec 31, 2026: the 2026 map only.". "Add to the 2026
+    map?" writes the place and the "not there" row from Jan 1, 2027. On
+    Dec 31, 2026, a route with `year=2026` opens today's form.
+  - **Reading 4.** Put in today, "Taken down on" has no day left. A tap
+    opens no picker and the field says "Choose a date after the day it
+    was put in". Save is blocked, and with "Still there today" on again,
+    Save asks.
+  - **A double-tapped Save** opens one box, and "Add" writes one
+    feature.
+  - **A long name at 2.0x text** (360 x 640 dp, 60 characters): the
+    section and the box overflow nothing, "Cancel" and "Add" are hit
+    where they show, and the box names the feature in full.
+- `test/features/map/map_overlays_test.dart`, `MapOverlays`' file, in
+  `group('QA S05-11 (round 14): the action as a snack bar comes and
+  goes')` (1). On one screen, the message's height goes 0, 120, too tall,
+  then 0:
+  - with room, the action, the buttons and the bottom card are lifted by
+    the same amount, and the status card stays put;
+  - too tall: the action steps aside, nothing overflows, and the buttons
+    and the bottom card end 8 dp above the message (observation 63);
+  - back at 0, every rectangle is what it was at the start.
+- `test/features/map/feature_sheet_remove_test.dart`, where observation
+  60's arrangement is, in `group('QA S05-11 (round 14): observation 60 on
+  today\'s map')` (2):
+  - **2.0x text, a 60-character name:** while "… is off the map from …"
+    (today, read in the local zone) shows, "Add" is gone and nothing
+    overflows. Once the
+    message has gone, "Add" and "Go to my location" are where they were,
+    and "Add" opens "Add to the map".
+  - **1.0x text:** "Add" stays. It and "Go to my location" are lifted
+    together and come back.
+- `test/core/domain/map/map_links_test.dart`, `featureLinkOpens`' file,
+  in `group('QA S05-27 (round 14)')` (4), each with no date:
+  - **Taken down on Jan 1, 2026:** 2025's map has it, so case (a). Today's
+    map and 2026's haven't, so a visit to Dec 31, 2025, with no line.
+  - **Put in on Jan 1, 2026:** today's map and 2026's have it; 2025's
+    hasn't, so a visit to today.
+  - **Taken down on Apr 1, 2026:** the current year's map has it, so no
+    visit; today's map hasn't, so a visit to Mar 31, 2026.
+  - **Removed in 2025 and back in 2026 at another place:** today's map and
+    2026's open at the new place, 2025's at the first, with no visit.
+- `test/features/map/tool_discard_test.dart`, the tools' question file,
+  in `group('QA S05-27 (round 14)')` (2):
+  - **Case (c) during a drawing** (Hilltop Ranch, Feeder 2 taken down,
+    no date). The question shows once. "Keep editing" keeps the drawing,
+    today's map and the camera. "Discard" ends the drawing and opens the
+    visit to Feb 29, 2024, with Feeder 2's sheet, the camera on it, and
+    no second question.
+  - **A link to a deleted feature** during a drawing opens nothing and
+    asks nothing; the drawing goes on.
+
+### S05-11 A past year's map: "Add"
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `feature_form_past_year_test.dart` S05-11 AC1 (5). A long-press on the 2023 map opens "New point". The form ends with "When was it there?", after the location. "On the property since" reads "Jan 1, 2023", with the clear button and no "Leave blank…" helper. "Still there today" is on. The line reads "It will be on the map from Jan 1, 2023 until today: the maps of 2023 to 2026, and today's.". Off, "Taken down on" reads "Jan 1, 2024" and the line "… to Dec 31, 2023: the 2023 map only."; on again, the field goes. Cleared: "in every year, today's included." and "up to Dec 31, 2023: the maps of 2023 and earlier.". Since Jan 1, 2025, or taken down on Jan 1, 2023 with no "since": "With these dates it won't be on the 2023 map.", and Save still asks. The pickers' limits: "since" from 1900 to today, opened on Jan 1, 2023; "Taken down on" from the day after "since" to today, opened on Jan 1, 2024. `placement_texts_test.dart` S05-11 (3): `yearAddLine`'s forms. QA: the year's end (Jan 1, 2027 on the 2026 map) and 2.0x text with a long name. Read: the defaults are set in `initState` from `PastYearAdd`, the line and advice show only for valid dates, and the advice is `addOffYearAdvice` (`maps.contains(year)`) | PASS |
+| 2 | `feature_form_past_year_test.dart` S05-11 AC2 (5). "Since" and "Taken down on" a day after the clock is set back: "Date can't be in the future", no box, nothing written. "Taken down on" not after "since" (Mar 1, 2024 against Jan 1, 2024, and the same day): "Choose a date after the day it was put in" at once, the line hidden, Save blocked; with since Jun 1, 2023 the error goes. The write failing (`Exception`) or refused (`WriteRefused`): "The feature couldn't be saved.", the form stays with its dates, and Save works again. QA: reading 4 (put in today). Read: both fields are checked by `whenThereProblems`, as `addPlaced` checks them, and `_setSince` re-checks "Taken down on" | PASS |
+| 3 | `feature_form_past_year_test.dart` S05-11 AC3 (6). "Add to the 2023 map?" with the line ("Feeder 5 will be on the map from Jan 1, 2023 until today: …" or "… to Dec 31, 2023: the 2023 map only."). Nothing is written while it shows. "Add" calls `addPlaced` once with the dates (`DateTime.utc(2023)`, and `takenDown` Jan 1, 2024), and the rows are `('2023-01-01', point)` and `('2024-01-01', null)`. "Cancel" returns to the changed form, and Save asks again. While it shows, `isSaving` is false, `mayPush` is true, and Save is off. Back closes the box with no "Saving…". A pushed reminder isn't dropped, and the box is there on return. A Home reminder asks "Discard changes?", and "Discard" writes nothing. QA: Save tapped twice opens one box and writes one feature. Read: `_save` passes `_askYearAdd` as `FormSession.save`'s `confirm`, so the phase is `asking`, not busy (D42). `canSave` is false while it shows, and `_askYearAdd` checks `asked.still` after the dialog | PASS |
+| 4 | `feature_form_past_year_test.dart` S05-11 AC4 (2). Untouched, the form closes with no "Discard changes?". A changed "since" asks, and set back to Jan 1, 2023 it is no change. "Still there today" off is a change, and on again it isn't. A new "Taken down on" counts only while the switch is off. Read: `_inputs` ends with `_since`, `_stillThere` and `_takenDownSaved`. The defaults are set in `initState`, before the session's `start()` takes the snapshot when the guard is first built | PASS |
+| 5 | `year_map_test.dart` S05-11 AC5 (3). Saved on 2023: "Feeder 5 added to the 2023 map.", the year card stays, the filter is unchanged and the feature is drawn. With "Only features with work logged" on: "Feeder 5 added. Your filters hide it.", and "Show" saves `MapFilter(year: 2023, onlyWithWork: false)`, the year kept. A line drawn on 2023 is added the same way, and the drawing ends. Read: `_announceAdded` uses `addedToYear` only when the view shows the new feature and `saved.year` is set | PASS |
+| 6 | `feature_form_test.dart` S05-11 AC6 (3): `readFormYear` reads 2023, 2025 and 1000. It reads none for null, empty, 2026 (the current year), 2027, 9999, 0999, 999, 20233, signs, fractions, spaces, other scripts' digits and hex. On Jan 1, 2027, 2026 is past, and on Dec 31, 2026 it isn't. `app_routes_test.dart` (2): the routes carry `year` only when given. `feature_form_past_year_test.dart` S05-11 AC6 (5): hand-made routes with 2026, 2027, abc, -2023 and 20233 open today's form, which writes a place from the beginning. QA: the year's end on the screen. Read: `_pushForm` passes `offerPastYearAdd(shownView, today)?.year`, the year in view, read once in `initState` | PASS |
+| 7 | `feature_form_past_year_test.dart` S05-11 AC7 (2). "Edit" on the 2023 map's sheet shows "Name, type, activity and notes are the same in every year." (above Type), and "On the property since" still writes the first place's date. On today's map and on 2026's there is no line. Read: `_edit` names the year only for `isPastYear` | PASS |
+| 8 | `year_map_test.dart` S05-11 AC8 (1): on the map on Feb 3, 2025 there is no "Add", and a long-press opens nothing; on 2023 "Add" shows. `map_views_test.dart` (1): `addOnIn` is false only for a date. Read: `_openAddSheet`, `_onLongPress` and `MapView.changeable` read `addOnIn` | PASS |
+| 9 | `feature_form_past_year_test.dart` S05-11 AC9 (2): `_FeatureFormState._askYearAdd` is on `barSurfaces`, and "Add" and "Cancel" are at least 48 dp. S04-43's scan and guard pass in the shards. QA: the box at 2.0x text | PASS |
+| 10 | `year_map_test.dart` "S05-3 AC8, S05-11 AC10" (2). On 2023, added from Jan 1, 2025 (on today's map): "Feeder 5 added. Your filters hide it.", and "Show" saves `MapFilter(onlyWithWork: false)` ("Any year"), as the old test did. On 2025, from Jan 1, 2024 and taken down on Jan 1, 2025: "Show" saves `MapFilter(year: 2024, onlyWithWork: false)`, the last year it was there. The old assertion `MapFilter(year: 2024)` changed by reading 6. Each test has a dated note naming the route it no longer uses. Neither uses `AppRoutes.mapFeature` with no date | PASS |
+
+**What the brief asked to check.**
+
+- **AC3: the box is the session's question phase.** `_save` passes
+  `confirm: _askYearAdd` to `FormSession.save`, which moves `_savePhase`
+  to `asking` between `check` and `write`. `busy` is only `checking` or
+  `writing`, so the guard's `busy` is false while the box shows (D42,
+  S05-19 AC7). The developer's tests show what follows: `isSaving` false,
+  `mayPush` true, Back closing the box, a pushed reminder kept and a Home
+  reminder asking. Save is off (`canSave`) while the box shows, and
+  QA's double tap opens one box.
+- **AC4: the dates are in the snapshot.** `initState` sets `_since` and
+  `_takenDown` from `PastYearAdd` before anything reads `_session`. The
+  session takes its snapshot in `start()`, which the guard calls when it
+  is first built. `_inputs` lists `_stillThere` and `_takenDownSaved` (the
+  date only while the switch is off), so an untouched form is unchanged
+  and the AC4 tests show both directions.
+- **AC6: the route's year.** `readFormYear` takes four ASCII digits from
+  1000 up to the year before today's, as `MapFilter.fromJson` keeps a
+  saved year (1000 to 9999), so any year the Map tab can show is one the
+  form takes (reading 1). The map passes the year only for a past year
+  in view (`offerPastYearAdd`). Both read `todayProvider`, so they agree
+  at the year's end (QA's test).
+- **AC10: the two moved tests.** Each still asserts the saved filter
+  after "Show". The first keeps its value. The second's is
+  `MapFilter(year: 2024, onlyWithWork: false)`, because a new feature has
+  no work in 2024 and design 6.3 (under the table) turns the switch off
+  then (reading 6). The case it used to cover on the screen (the last
+  year with work keeps the switch on) is still pinned in
+  `map_filter_test.dart` ("… the switch staying on with …") and
+  `map_views_test.dart`.
+- **`map_overlays.dart`.** `_layout` works out the bottom inset as before
+  and hides the action only when `room < 56 + 8`. With the action shown,
+  `_laidOut` is the old layout with the same inset, so nothing else
+  moves; QA's overlay test compares the rectangles. The property map's
+  action is a `FloatingActionButton.extended`, which is 56 dp at any text
+  size, and the overview passes no action, so the constant holds for
+  both callers. What follows a step aside is observation 63.
+- **Observation 57.** `_openAddSheet` reads the boundary the view draws
+  (S05-8), so "Property boundary" offers drawing on 2023 when 2023 has
+  none, and `_saveBoundary` asks "Add to the 2023 map?". QA's two tests
+  (above) replace the deleted one (T3).
+- **Decisions and rules.**
+  - D35, S05-1 AC4: one `addPlaced` writes the feature, its first place
+    and the "not there" row.
+  - D40: a new feature has no stored dates to change underneath; the box
+    names the dates before the write.
+  - D42, D31: see AC3 and AC4.
+  - D44: `_askYearAdd` and `_pickTakenDown` take `ask()` and check
+    `asked.still` after their waits. The feature form's five waits pass
+    the late-answer scan (`late_answer_scan_qa_test.dart`, with a dated
+    note).
+  - D45: a refusal and a failure show "The feature couldn't be saved.".
+  - NFR-15: future dates and "Taken down on" not after "since" block;
+    "With these dates it won't be on the 2023 map." is advice and never
+    blocks.
+  - O50: the box names the year; the card stays.
+  - O34: American English in the new texts, names and comments.
+
+**The developer's readings (S05-11).**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. "A past year the app offers" is any year the Map tab can show: four digits, before today's year, as a saved filter's year reads | **Agreed.** A year saved earlier that "Filters" no longer lists still shows with its card, so "Add" there must open its form. QA's year's-end test shows both sides of Jan 1 |
+| 2. The box also shows the form's advice when the dates keep the feature off the year | **Agreed.** It adds 6.3's advice, with no new text, to a box that names the dates, and it never blocks. The row in "Texts and labels" lists the box's lines without it (observation 64) |
+| 3. Texts the story doesn't give follow `boundaryYearAddLine`: "since" cleared ("up to Dec 31, 2022: the maps of 2022 and earlier.", "in every year, today's included.") and a date of the current year ("the 2026 map, and today's.") | **Agreed**, for the analyst to add as rows (observation 64). They follow the boundary's approved forms word for word. `yearAddLine` and `boundaryYearAddLine` share a pattern; merging them is a later tidy-up, not needed now |
+| 4. "Taken down on" has no clear button; with no day left after "since" a tap shows the error instead of a picker; the date is kept while the switch goes on and off, and isn't in the snapshot or written while on | **Agreed.** QA's test shows the error and no picker; the developer's AC4 test shows the date kept and not counted |
+| 5. AC7's line is the form's first; "Edit" from a date has no line | **Agreed.** AC7 and design 6.1 name a past year; a visit shows one feature's dates |
+| 6. AC10's second test now expects `onlyWithWork: false` | **Agreed** (design 6.3, under the table; above) |
+| 7. Observation 37: "Add" on a past year puts its button on the 2023 map, so QA's first measured case no longer has a whole "Clear" under the chip; the test moved to the second case | **Agreed.** The second case is unchanged by S05-11 and still shows what the observation says. The developer's measurements (the chip over a cut "Clear" at 1.15x) are for the architect, with observation 37. The test keeps "(as built, observation 37)" with a dated note (T3) |
+
+### S05-27 What a Map link opens: with no date, and while a tool runs
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `map_links_test.dart` "S05-27 AC1: a link with no date" (6). (a): a feature the saved view has opens there at the place it has, with no visit and no line (today's map, a year, an earlier place, a feature with no row). (c): taken down, a visit to the last day of its latest place (Feb 29, 2024; Jun 1, 2025 after a move); not there in the saved year, a visit to today. A bad or future date opens as none. A feature with no place with a shape opens in the saved view at no place. A last place this version can't read: a visit to its last day with no camera move (D16). The S05-12 test changed with its dated note. `map_on_date_test.dart` "S05-27 AC1" (2 of 4): (a) in the saved view, and a deleted feature opening nothing. QA: the year's end (taken down or put in on Jan 1), the current year, and a feature removed and back. Read: `featureLinkOpens` returns `inSaved` for no date when it is set, else falls through to (c) with `notThereOn: day` (null) | PASS |
+| 2 | `map_location_test.dart` "S05-27 AC2" (2). The replaced observation 40 test keeps its arrangement (an entry dated Nov 30, then Nov 28, naming Feeder 2). It now expects the visit to Feb 29, 2024, the card, the sheet, the camera on Feeder 2, no line and no "Show"; the Nov 28 half is unchanged. The same entry naming Feeder 1 opens today's map with no visit. `map_on_date_test.dart` "S05-27 AC1, AC2" (4) and the changed "S05-12 AC1, AC2, S05-27 AC2": hand-made routes with no date, or a bad or future one, open as AC1 says, and nothing is saved. Read in the diff: the old test is gone and its name is quoted in the dated note (T3) | PASS |
+| 3 | `tool_discard_test.dart` "S05-27 AC3" (10). The replaced observation 47 test keeps its arrangement (a drawing with a point, the Entries tab, a link with no date). The question shows first and the camera hasn't moved. "Keep editing" keeps the drawing, with no sheet, the camera where it was, and nothing written. "Discard" ends it, writes nothing, moves the camera to Feeder 4 and opens its sheet. For each of the four tools with unsaved work and a dated link of case (a): the tool's title, "Keep editing" and "Discard" as above, with no visit card. Each tool with nothing unsaved, and the crosshair, ends with no question and the sheet opens. QA: case (c) during a drawing asks once and opens the visit; a link to a deleted feature asks nothing. Read: `_openLink` asks when `_unsavedToolTitle != null`, before `_setVisit` and the camera move, then `setState(_endTools)` | PASS |
+| 4 | `tool_discard_test.dart` "S05-27 AC4" (2): Creek Place made current, and 2023 saved in "Filters", while the question shows. "Discard" opens no sheet, moves no camera and writes nothing. `late_answer_scan_test.dart` "S05-27 AC4" (1): with the check after `_askToDiscardTool` in `_openLink` removed, the scan names `_PropertyMapState._openLink`. The scan passes in the shards with no new exemption. Read: `ask()` is taken before the wait; `asked.still` (property and view), `discard` and `mounted` are checked after it | PASS |
+
+**What the brief asked to check.**
+
+- **`_openLink` asks whenever a tool holds unsaved work** (reading 1,
+  decision 9). The condition is `_unsavedToolTitle != null`, not a change
+  of view, so a link that keeps the view (AC3) and one that changes it
+  (S05-20 AC9) ask in one place. After "Discard", or with nothing
+  unsaved, `setState(_endTools)` ends what is left, the crosshair
+  included, so `_openFeature` (which returns while a tool runs) opens the
+  sheet. A link to a deleted feature returns in `_focusOnce` before
+  `_openLink`, so it asks nothing (QA's test). The question is
+  `_askToDiscardTool`, S05-20's, so it shares a question already showing
+  and adds no dialog to S04-43's list.
+- **The token checks.** `_openLink` takes its token before the question
+  and checks `asked.still`, `discard` and `mounted` after it.
+  `_askToDiscardTool` takes its own token and ends the tools only while
+  it is current. The token names the property and the view, not a tool's
+  run, so "Discard" ending the tool doesn't make the link's token stale.
+  The developer's two AC4 tests change each of the two while the
+  question shows. The scan probe fails without the check.
+- **The replaced "(as built)" tests.**
+  - Observation 40's (`map_location_test.dart`) is replaced by "S05-27
+    AC2: an entry dated after this phone's today …", with the same
+    entries and dates and the opposite outcome. Its dated note names the
+    old test.
+  - Observation 47's (`tool_discard_test.dart`) is replaced by the first
+    "S05-27 AC3" test, with the same tool, tab and link and the opposite
+    outcome. Its dated note names the old test.
+  - "S05-20 AC9 (S05-3, S05-12 as built)" lost "as built" (round 9's T3
+    note), with a dated note.
+- **Decisions and rules.**
+  - Design 6.1: a sheet only opens over a view that has its feature,
+    except for a feature with no place with a shape (S05-12's reading 8)
+    or one whose last place this version can't read (D16), as before.
+  - D43: what ends unsaved work asks first.
+  - D44: the token is taken before the wait and checked after it.
+  - D7, D18: a link saves nothing; the filter stays (tests).
+  - `core/domain/` purity: `map_links.dart` reads no clock (`today` is
+    passed); `layers_test.dart` passes.
+  - O34: American English.
+
+**The developer's readings (S05-27).**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. `_openLink` asks whenever a tool holds unsaved work, whatever view it opens; `_askBeforeView` is no longer called by it, and its doc still calls itself the one function for every change of view | **Agreed.** This is decision 9. The two docs it leaves (`_askBeforeView`'s, and `_setVisit`'s "Its callers ask first ([_askBeforeView])") are now inexact (observation 65), for S05-6, which is next in `map_screen.dart` |
+| 2. A tool whose write runs holds nothing unsaved, so a link asks nothing and ends it; the write finishes, and its token drops what follows | **Agreed**, as noted. It is what a view change already does (`_setVisit`). Read in `_saveBoundary`: a failed write still says "The boundary couldn't be saved." with the token stale, so no failure goes unsaid. A successful write would drop only today's acreage offer. It is reachable only by tapping a link elsewhere during a local write that takes milliseconds |
+| 3. AC4's "another property made current" is tested by writing `lastPropertyId` directly | **Agreed.** D25's selector would share this question (`_askingTool`), so it can't make the property current before the link's check. A sync or a later selector would write the setting as the test does |
+| 4. "The saved view has it" with no date is `shownIn(saved)`, as case (a) with a date | **Agreed.** One reading for both, and the year's last place on a past year (S05-2 AC4). QA's unit tests add the year's end and the current year |
+| 5. No text is new | **Agreed.** The visit card, the sheet and the question are S05-12's and S05-20's; "Texts and labels" needs no row |
+
+**Time zones** (the brief's question). In `TZ=Australia/Sydney`, 13 of the 371 tests in
+the 13 files fail, all for the same reason. The test clock is Nov 28,
+2026 (or Dec 5, 2026) at 15:00 UTC, which is the next day there, and the
+app reads today in the local zone (D2), as it should. The tests expect
+the UTC day.
+
+- "S05-7 AC3: the entry form shows the advice …" in
+  `map_location_test.dart` expects "Nov 28, 2026". It is one of S05-28's
+  thirteen.
+- "S05-12 AC2 (c): it wasn't there yet and 2023 is chosen: a visit to
+  today …" in `map_on_date_test.dart` expects "Showing the map on Nov 28,
+  2026". It isn't on S05-28's list. The S05-27 group in the same file
+  derives today in the local zone and passes.
+- Eleven in `feature_sheet_remove_test.dart` (S05-5's file, written after
+  S05-28's list): nine of the developer's (AC1, AC2, AC5 twice, AC6, AC8,
+  AC10 three times) and QA round 13's two (reading 3's second case and
+  observation 60's). Each expects Dec 5, 2026 and sees Dec 6, or offers
+  "No longer there" because the place shown began "yesterday" there.
+  QA's two new tests in that file failed the same way on the first
+  Sydney run, so QA made them read today in the local zone (`localToday`);
+  they now pass in all three zones.
+
+So S05-28's list should take the second test (the brief's question:
+yes) and the eleven in `feature_sheet_remove_test.dart` (observation
+66). S05-28 AC3's full Sydney run would find them all, since Sprint 5
+stories changed both files. QA fixed none of the developers' or round
+13's tests.
+
+### T1 to T3 for the new and changed test files (round 14)
+
+- **T1.**
+  - The developers' new files are named for their units:
+    `feature_form_past_year_test.dart` (the form opened from a past
+    year) and `app_routes_test.dart` (`AppRoutes`). Their other tests are
+    groups in their units' files.
+  - QA's tests are `group('QA …')`s in their units' files:
+    `boundary_change_box_qa_test.dart`, `feature_form_past_year_test.dart`,
+    `map_overlays_test.dart`, `map_links_test.dart` and
+    `tool_discard_test.dart`. Observation 60's screen tests are in
+    `feature_sheet_remove_test.dart`, beside observation 60's own test,
+    whose arrangement (`RemoveRanch`) T2 keeps in that file. The round is
+    in each name; no file is named for a round.
+- **T2.** No new or changed file imports a test file. The developers'
+  helpers are in `test/support/` (`past_year_add_helpers.dart`,
+  `enterPickerDate`, `YearRanch.open(features:)`). QA's helpers stay in
+  their groups. `test_imports_test.dart` passes in the shards.
+- **T3.**
+  - Gone: observation 57's (deleted by the main session, replaced by
+    QA's two tests), and observation 40's and observation 47's (replaced
+    by S05-27's tests of the opposite). Observation 60's lost "(as
+    built)" with the fix (main session, dated note).
+  - "S05-20 AC9 (S05-3, S05-12 as built)" lost "as built"; it was never
+    counted (round 9).
+  - Neither the developers nor QA added an "(as built)" test.
+  - That makes 46: round 13's 50, less 57's, 60's, 40's and 47's.
+  - **Those that remain, and why:**
+    - Observation 37's stays until the architect answers (S05-11 moved
+      it to QA's second measured case, with a dated note).
+    - Observation 31's "Remove this change" half and observation 34's
+      two stay until the sync design pass.
+    - The rest are as in rounds 11 to 13, with the v0.4.0 rounds' as
+      listed in round 6.
+
+### Defects (round 14)
+
+None.
+
+### Observations (round 14; not defects)
+
+63. **While "Add" steps aside, the map's buttons take its row**
+    (S05-11's `map_overlays.dart`; trivial; for the analyst).
+    - This happens only while a message leaves less than 64 dp for
+      "Add": at 2.0x text with a long name on a 360 x 640 dp phone
+      (observation 60's case). "Add" goes, and the buttons' column and
+      the bottom card move down into its row, ending 8 dp above the
+      message, 64 dp lower than they sit with "Add" shown. Nothing
+      overlaps or overflows. When the message goes, everything is back
+      where it was (QA's tests).
+    - "Add" can't be tapped while such a message shows, normally 4
+      seconds. With TalkBack on, a message with an action ("Show") stays
+      until it is dismissed, and "Add" stays hidden with it.
+    - Nothing to do for v0.5.0. If the phone check finds the jump odd,
+      the column could keep the row empty instead.
+64. **Four texts of a past year's "Add" have no row in "Texts and
+    labels"** (S05-11's readings 2 and 3; trivial; for the analyst).
+    - `yearAddLine`'s forms with "On the property since" cleared ("… up
+      to Dec 31, 2022: the maps of 2022 and earlier." and "… in every
+      year, today's included.") and for a date of the current year ("…
+      the 2026 map, and today's.").
+    - The advice "With these dates it won't be on the 2023 map." under
+      the box's line.
+    - Each follows a row that is already there (the boundary's "Add to
+      the 2023 map?" and the form's advice), as the triage's rows for
+      S05-8 did. Nothing stored depends on them.
+65. **Two doc comments S05-27 left inexact** (reading 1; trivial; for
+    S05-6).
+    - `_askBeforeView` calls itself "the one function every change of
+      the view shown goes through", and `_setVisit` says "Its callers ask
+      first ([_askBeforeView])". `_openLink` now asks through
+      `_askToDiscardTool` directly.
+    - The code is right. S05-6, next in `map_screen.dart`, can reword
+      both.
+66. **Twelve more tests assume CI's zones** (the S05-27 developer's
+    Sydney run and QA's; trivial; for S05-28).
+    - `map_on_date_test.dart`'s "S05-12 AC2 (c): it wasn't there yet and
+      2023 is chosen: a visit to today …" expects "Nov 28, 2026", which
+      is Nov 29 east of UTC+9.
+    - Eleven in `feature_sheet_remove_test.dart` (S05-5 AC1, AC2, AC5
+      twice, AC6, AC8, AC10 three times, and QA round 13's reading 3 and
+      observation 60 tests) expect Dec 5, 2026, which is Dec 6 there.
+    - In each the app is right (D2). S05-28 AC2 lists thirteen tests, and
+      these aren't among them. Its AC3 run would find them. Adding them
+      to AC2's list keeps one list.
+
+### The owner's phone steps (round 14)
+
+S05-11 and S05-27 have no `[manual]` criterion. Good phone checks for
+the release:
+
+- **S05-11:** choose 2023 in "Filters" and long-press the map. The form
+  ends with "When was it there?". Turn "Still there today" off and Save:
+  "Add to the 2023 map?" names Jan 1, 2023 to Dec 31, 2023. "Add": the
+  map stays on 2023 with "Feeder 9 added to the 2023 map.". Then "Add",
+  "Property boundary" on a year with no boundary. At the largest text,
+  with a long name, watch "Add" while a message shows (observation 63).
+- **S05-27:** start a line and tap a point, go to Entries, open an entry
+  naming a feeder and tap "Location on map": "Discard your drawing on
+  …?" asks first. "Keep editing" stays on the drawing; "Discard" opens
+  the feeder's sheet.
+
+### Review of the code against CLAUDE.md and the decisions (round 14)
+
+| Rule | Finding |
+| --- | --- |
+| D31, D42 | The past year's dates are inputs, snapshotted when the form opens; the box is the session's question phase, not busy |
+| D35, S05-1 AC4 | One `addPlaced` writes the feature, its first place and its "not there" row |
+| D40, O50 | The box names the year and the dates before the write; the boundary's add names its dates too (observation 57's tests) |
+| D43 | A link asks before it ends a tool's unsaved work, whatever view it opens |
+| D44 | `_askYearAdd`, `_pickTakenDown` and `_openLink` take their token before the wait and check it after; the late-answer scan passes, with S05-27's probe |
+| D45 | The form shows "The feature couldn't be saved." for a refusal and a failure |
+| Design 6.1, 6.3, 6.10, 6.11 | "Add" is off on a date; "Show" follows 6.3's table; a sheet opens over a view that has its feature; the texts are 6.11's, with observation 64's four |
+| S04-43 | A row for `_askYearAdd`; the scan and the guard pass |
+| `core/domain/` purity | `feature_form.dart`, `map_views.dart`, `placement_texts.dart` and `map_links.dart` read no clock; `layers_test.dart` passes |
+| NFR-15, O18 | Date limits and "Taken down on" after "since" are validations; the off-year advice never blocks |
+| O34 | Texts, names and comments are in American English; the spelling tests pass |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | None. `toolsOnIn` now has one reader (the sheet's "Remove" and "It's back"), as its doc says |
+| Obvious bugs | None. Observation 65 is two doc comments |
+
+### Sprint 5 (v0.5.0) status after round 14
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-9 and S05-7: **Done** (round 7).
+- S05-3, S05-21, S05-16: **Done** (round 8).
+- S05-4: **Done** (round 8), with AC10 a phone check.
+- S05-25: **Done** (round 10).
+- S05-20: **Done** (round 11), with D05-5 and D05-6 fixed.
+- S05-10: **Done** (round 11), with AC11 a phone check.
+- S05-5 and S05-8: **Done** (round 13).
+- S05-11 and S05-27: **Done** (round 14).
+- S05-17: **Todo**, moved to the next release with L3.
+- S05-14 (being built), S05-6, S05-26, S05-28, S05-29: **Todo**.
+
+**Open defects:** none.

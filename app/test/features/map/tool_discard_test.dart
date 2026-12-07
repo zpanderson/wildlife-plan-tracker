@@ -1603,4 +1603,83 @@ void main() {
       expect(await r.stored(), before);
     });
   });
+
+  // QA Sprint 5 round 14 (2026-12-07): S05-27 with a link that opens a
+  // visit (case (c), no date), and with a link that opens nothing.
+  group('QA S05-27 (round 14)', () {
+    final visitCard = find.byKey(const ValueKey('map-visit-card'));
+
+    testWidgets('QA S05-27 AC1, AC3 (round 14): during a drawing with a '
+        'point on Hilltop Ranch, a link with no date to Feeder 2 (taken '
+        'down, so case (c)) asks once: "Keep editing" keeps the drawing and '
+        'today\'s map; "Discard" ends it and opens the visit to Feb 29, 2024 '
+        'with Feeder 2\'s sheet, with no second question', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.line));
+      await tester.pumpAndSettle();
+      ranch.map.surface.tap(gp(30.75, -98.66));
+      await tester.pumpAndSettle();
+      final moves = [...ranch.map.surface.camera!.moves];
+      final link = AppRoutes.mapFeature(ranch.property.id, ranch.f2);
+
+      await goTo(tester, link);
+      expect(
+        toolDiscardTitled('Discard your drawing on Hilltop Ranch?'),
+        findsOneWidget,
+      );
+      await answerToolQuestion(tester, discard: false);
+      expect(find.byKey(const ValueKey('drawing-bar')), findsOneWidget);
+      expect(ranch.map.surface.scene.sketch!.points, hasLength(1));
+      expect(visitCard, findsNothing);
+      expect(featureSheet, findsNothing);
+      expect(ranch.map.surface.camera!.moves, moves);
+
+      await goTo(tester, link);
+      await answerToolQuestion(tester, discard: true);
+      expect(find.byType(AlertDialog), findsNothing, reason: 'asked once');
+      expect(find.byKey(const ValueKey('drawing-bar')), findsNothing);
+      expect(
+        find.descendant(
+          of: visitCard,
+          matching: find.text('Showing the map on Feb 29, 2024'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: featureSheet,
+                matching: find.byKey(const ValueKey('feature-sheet-name')),
+              ),
+            )
+            .data,
+        'Feeder 2',
+      );
+      expect(
+        ranch.map.surface.camera!.moves.last,
+        CenterOn(ranch.pointOf(ranch.f2)!, pointZoom),
+      );
+    });
+
+    testWidgets('QA S05-27 AC1, AC3 (round 14): a link to a deleted feature '
+        'during a drawing with a point opens nothing and asks nothing: the '
+        'drawing goes on', (tester) async {
+      final r = await Ranch.make();
+      await r.open(tester);
+      await r.start(tester, Tool.drawing);
+      await r.map.features.softDelete(r.feeder);
+      await tester.pumpAndSettle();
+      final moves = [...r.map.surface.camera!.moves];
+      await goTo(tester, AppRoutes.mapFeature(r.home.id, r.feeder));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(featureSheet, findsNothing);
+      r.expectKept(Tool.drawing);
+      expect(r.map.surface.camera!.moves, moves);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

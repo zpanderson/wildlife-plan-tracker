@@ -508,4 +508,81 @@ void main() {
       expect(opening.notThereOn, day(2026, 1, 1));
     });
   });
+
+  // QA Sprint 5 round 14 (2026-12-07): a link with no date at the year's
+  // end, with the current year saved, and for a feature removed and back.
+  group('QA S05-27 (round 14)', () {
+    // Taken down on Jan 1, 2026 (the current year's first day).
+    final downJan1 = feeder('j', [
+      place('j0', null, spot(1)),
+      gone('j1', day(2026)),
+    ]);
+    // Put in on Jan 1, 2026.
+    final upJan1 = feeder('u', [place('u0', day(2026), spot(2))]);
+    // Taken down on Apr 1, 2026, earlier this year.
+    final downThisYear = feeder('t', [
+      place('t0', null, spot(3)),
+      gone('t1', day(2026, 4, 1)),
+    ]);
+    // Taken down on Jun 2, 2025 and back from Mar 1, 2026 at another place.
+    final back = feeder('b', [
+      place('b0', null, spot(4)),
+      gone('b1', day(2025, 6, 2)),
+      place('b2', day(2026, 3, 1), spot(5)),
+    ]);
+
+    test('QA S05-27 AC1 (round 14): taken down on Jan 1, 2026: with no '
+        'date, 2025\'s map has it, as (a); today\'s map and 2026\'s haven\'t '
+        'it, so a visit to Dec 31, 2025, with no line', () {
+      final in2025 = opens(downJan1, null, saved: MapShown.year(2025));
+      expect(in2025.place?.id, 'j0');
+      expect(in2025.visit, isNull);
+      expect(in2025.notThereOn, isNull);
+      for (final saved in [MapShown.today, MapShown.year(2026)]) {
+        final opening = opens(downJan1, null, saved: saved);
+        expect(opening.place?.id, 'j0', reason: '$saved');
+        expect(opening.visit, MapShown.on(day(2025, 12, 31)), reason: '$saved');
+        expect(opening.notThereOn, isNull, reason: '$saved');
+      }
+    });
+
+    test('QA S05-27 AC1 (round 14): put in on Jan 1, 2026: with no date, '
+        'today\'s map and 2026\'s have it, as (a); 2025\'s hasn\'t, so a '
+        'visit to today, with no line', () {
+      for (final saved in [MapShown.today, MapShown.year(2026)]) {
+        final opening = opens(upJan1, null, saved: saved);
+        expect(opening.place?.id, 'u0', reason: '$saved');
+        expect(opening.visit, isNull, reason: '$saved');
+      }
+      final in2025 = opens(upJan1, null, saved: MapShown.year(2025));
+      expect(in2025.place?.id, 'u0');
+      expect(in2025.visit, MapShown.on(today));
+      expect(in2025.notThereOn, isNull);
+    });
+
+    test('QA S05-27 AC1 (round 14): taken down earlier this year: the '
+        'current year\'s map has it (design 6.1), so no visit; today\'s map '
+        'hasn\'t, so a visit to Mar 31, 2026', () {
+      final current = opens(downThisYear, null, saved: MapShown.year(2026));
+      expect(current.place?.id, 't0');
+      expect(current.visit, isNull);
+      final onToday = opens(downThisYear, null);
+      expect(onToday.place?.id, 't0');
+      expect(onToday.visit, MapShown.on(day(2026, 3, 31)));
+      expect(onToday.notThereOn, isNull);
+    });
+
+    test('QA S05-27 AC1 (round 14): removed and back at another place: with '
+        'no date, today\'s map and 2026\'s open at its new place and 2025\'s '
+        'at its first, each with no visit', () {
+      final onToday = opens(back, null);
+      expect(onToday.place?.id, 'b2');
+      expect(onToday.visit, isNull);
+      // 2025's map has its first place (there until Jun 1, 2025).
+      expect(opens(back, null, saved: MapShown.year(2025)).place?.id, 'b0');
+      // Put in again only in 2026: a saved 2026 has it.
+      expect(opens(back, null, saved: MapShown.year(2026)).place?.id, 'b2');
+      expect(opens(back, null, saved: MapShown.year(2026)).visit, isNull);
+    });
+  });
 }
