@@ -6908,7 +6908,7 @@ S05-11 and S05-27"); none is `[manual]`.
 
 ### S05-26 "Show property" (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: O59 (owner, 2026-12-07), MAP-1, MAP-6, NFR-2, NFR-5, S03-9 AC3 ("Go to my location"), S04-4 (`mapStart`; `propertyMapPoint`'s order), S04-46 AC6 (640 x 360 dp at 2.0x), D03-111, D16, D21, D37, D46, S05-3, S05-12
 
 Added on 2026-12-06 for the owner's decision O59. Optional: if it isn't
@@ -7037,6 +7037,208 @@ to find it again by hand.
 - **Not this story:** directions in a maps app (O59); the features'
   extent as a fallback (O59 names the boundary and the two points); the
   overview, whose "Show all properties" is its own; "Place on map".
+
+**Handoff (developer, 2026-12-07)**
+
+Built on `e14ba5b` (S05-11, S05-27, S05-5 and S05-8 `Done`; S05-14
+merged, waiting for QA). Every criterion has tests; none is `[manual]`.
+AC6 holds for the map's buttons at every size it names; readings 1 and
+2 are two layout cases for the analyst, each pinned "(as built)".
+No package, schema, stored name, stored format or route change;
+`core/domain/` stays pure Dart. No dialog, sheet or screen is new, so
+S04-43's guard list gains no row; `_showProperty` waits for nothing, so
+S05-18's scan gains no exemption; nothing is written, so S05-21's
+refusals don't apply. flutter_map types stay in `core/map/surface/`
+(D21): the button says what to show through `startMove`.
+
+- **What changed (`app/lib/`):**
+  - `core/domain/map/show_property.dart` (new, AC1):
+    `showPropertyTarget({viewBoundary, todaysBoundary, mapPoint})`
+    returns a `MapStart?`: the view's boundary, else today's, each fit by
+    calling `mapStart` with the boundary alone (so the two can't
+    disagree); else `mapPoint`'s placed or address's point as
+    `MapStartPropertyPoint`; else null. `mapPoint` is `propertyMapPoint`'s
+    reading, so an unreadable placed point gives none, never the
+    address's point, and features never count (the function doesn't
+    take them).
+  - `features/map/map_data.dart`: `MapView.propertyTarget` (new field),
+    worked out in `mapViewProvider` from `area`, `todaysArea` and
+    `mapPoint`; `withScene` copies it (AC5).
+  - `features/map/map_screen.dart`, six hunks:
+    1. Texts at the top: `const showPropertyLabel = 'Show property';`
+       after `drawBoundaryLabel`.
+    2. `void _showProperty(MapStart target)`, right after
+       `Future<void> _goToMyLocation`: returns while `_busy`, else
+       `_controller.move(startMove(target))` on the tap (no post-frame
+       callback, D46). `_fitOnce` and `_fitTo` are unchanged.
+    3. `build`, in the `_MapBody(` call: `onShowProperty: _showProperty,`
+       after `onGoToMyLocation:`.
+    4. `_MapBody`'s constructor: `this.onShowProperty,`.
+    5. `_MapBody`'s field `final ValueChanged<MapStart>? onShowProperty;`.
+    6. `_MapBody.build`, `buttons: MapButtons(` gains `more: [...]`:
+       `IconButton.filled` (key `map-show-property`, `mapButtonStyle()`,
+       tooltip `showPropertyLabel`, `onPressed: busy ? null : …`, icon
+       `Icons.home`, the property marker's house), only when
+       `view.propertyTarget` isn't null (AC3).
+  - `features/map/map_buttons.dart`: its doc comment only, naming the
+    button.
+- **Tests** (T1, T2: the new files import only `test/support/`):
+  - `test/core/domain/map/show_property_test.dart` (new, 16, AC1): the
+    view's boundary first; a past year's differing boundary; a past year
+    with none gets today's (before either point); the placed point; the
+    address's point; placed over address (`propertyMapPoint`); none; an
+    unreadable boundary falls through (D16), the view's to today's too;
+    an unreadable placed point gives none, never the address's; an
+    unreadable address's point gives none; a boundary's inner point comes
+    with today's boundary; on today's map the same as `mapStart` for a
+    boundary, a placed and an address's point (3); features and a placed
+    point get the point, not the features' fit.
+  - `test/features/map/show_property_test.dart` (new, 24, AC2 to AC5,
+    fake surface): AC2 (8): under "Go to my location", 8 dp below, same
+    left, 48 x 48 (target and filled shape), the same fill color, not
+    `my_location`'s icon, in light and dark; "Show property" read by a
+    screen reader, with `androidTapTargetGuideline` and
+    `labeledTapTargetGuideline`; after a pan and zoom one move each to
+    the boundary's `FitToBounds`, the placed point's and the address's
+    `CenterOn(…, 15)` with the marker there; one move per tap and none
+    after; the move made on the tap itself, before any frame (D46). AC3
+    (5): none of the three, with and without features: no button, the
+    three others as today; a point placed then removed; a boundary set,
+    then the boundary, the placed point and the address's point removed
+    one by one (the target following); a boundary drawn on the map with
+    "Draw boundary". AC4 (4, `YearRanch`): 2023 with its own boundary
+    (the year's fit; card, drawn features, saved filter and every stored
+    row unchanged); 2023 before the boundary was drawn (today's fit);
+    2023 with no boundary in any year (the placed point); a visit to Feb
+    3, 2023 (that day's boundary; card, Feeder 1's old place, filter and
+    rows unchanged). AC5 (7): the five tools (a line with a point, the
+    boundary's drawing with a point, "Move" dragged, a shape edit with a
+    vertex moved, "Point at the center of the map"): one move to the
+    placed point, the bar and the work kept, no S05-20 question or any
+    dialog, no row written; the crosshair's point is then placed;
+    "Go to my location" and "Point at my location" waiting: the button
+    off, a tap moves nothing, on again after.
+  - `test/features/map/map_overlays_layout_test.dart` (AC6), each change
+    with a dated note: `pumpMap` gains `place` (default false, so the other
+    files that import it are as before): with it, the property has a
+    placed point in every mode but the card and "Finding your position…"
+    (`Mode.showsProperty`), so "Show property" shows. The tests that list
+    the map's buttons (the S03-8/S03-9 matrix, the drawing tools' matrix,
+    S03-13's drawing with the legend, S03-32 AC6's snack bar and its
+    crosshair check) pass `place: true` and take their lists from
+    `mapButtonTips`, with "Show property" where it shows; the matrix
+    checks it is absent without a place. New (5): reading 2's "(as
+    built)" test, and four at 640 x 360 dp, 2.0x, offline, a property
+    with a boundary, light and dark, with no tool and with the
+    crosshair's bar: every button whole,
+    on the map, at least 48 dp (target and shape), none over another,
+    the banner, the credit, "Add" or the crosshair's 48 dp square, in
+    D03-111's columns (no tool: map 224 dp, 2 columns of 2; crosshair:
+    map 134.4 dp, 4 columns of 1, from x 416 to 632, the square at 296 to
+    344). The two with the crosshair's bar are "(as built)" for the bar's
+    own overflow (reading 1).
+- **Probes** (each broke one rule, saw tests fail, then was restored):
+  1. Today's boundary before the view's: 3 fail (1 AC1, the year and the
+     date of AC4).
+  2. The address's point dropped: 4 fail (2 AC1, AC2's address, AC3's
+     last of them).
+  3. The start (`mapStart`, which counts features) in place of the
+     target: 9 fail (AC2, AC3 with features, AC4, AC5).
+  4. `withScene` not copying the target: 4 fail (AC5's four tools that
+     redraw the scene).
+  5. The view's boundary not passed (today's only): 2 fail (AC4's year
+     and date).
+  6. The button on while busy, with no guard: 2 fail (AC5's busy tests).
+  7. `IconButton.filledTonal`: 2 fail (AC2, light and dark).
+  8. The button shown with nothing to show: 4 fail (AC3).
+  9. The move through `_fitTo` (a post-frame callback): 1 fails (AC2's
+     D46 test).
+  10. A 40 dp button: AC2's style test and AC6's four 640 x 360 tests
+      fail (S03-32 AC6's matrix too).
+  The first full run had `pumpMap`'s placed point on by default: 9 tests
+  of S04-32 AC2 in `map_messages_test.dart` (4) and
+  `map_messages_round5_qa_test.dart` (5), which call it, failed on the
+  overflow of reading 2. They are unchanged and pass again with `place`
+  off by default; reading 2's test keeps the case in view.
+- **How to verify:** `flutter analyze` (no issues); `dart format
+  --set-exit-if-changed lib test` (no change); the shards below. On a
+  phone: open a property with a boundary on the Map tab, pan and zoom
+  away, tap the house under "Go to my location": the map fits the
+  boundary. On a property with only a placed point (or an address's
+  point) it centers on the marker; on a new property there is no house.
+- **Full run (T4, committed shards `--of 3`, 2026-12-07; 1 and 2
+  together, then 3):** `flutter analyze` no issues; `dart format
+  --set-exit-if-changed lib test` no change; no generated code changed.
+  Shard 1: 235 files, 3,347 passed, 7 skipped, 27:43. Shard 2: 235
+  files, 3,121 passed, 2 skipped, 27:14. Shard 3: 235 files, 3,112
+  passed, 3 skipped, 12:30. 9,580 passed, 12 skipped, none failed; the
+  late-answer, refusal, import (T2) and layers scans and S04-43's guard
+  among them (the two new files move the shards' split, so the skips
+  fall 7, 2 and 3).
+- **Readings for QA and the analyst:**
+  1. **AC6 with the crosshair's bar, at 640 x 360 dp and 2.0x text:**
+     the map's four buttons hold (whole, 48 dp, in four columns clear of
+     the square), but the crosshair bar of "Point at the center of the
+     map" overflows its own height by 2.4 dp ("A RenderFlex overflowed by
+     2.4 pixels on the bottom", the bar's column in `crosshair.dart`).
+     The body is 224 dp, so the bar's cap is `_MapBody.maxBarHeight` =
+     40% of it, 89.6 dp, and the bar's fixed part is 92 dp (12 + 12
+     padding, the 12 dp gap and 56 dp buttons). It is the same at
+     `e14ba5b` with the button taken out (checked), so it isn't S05-26's,
+     and no earlier test ran the property map at this size. The buttons
+     paint into the bar's bottom padding (9.6 dp left of 12), so they
+     stay whole; in debug builds the overflow stripe shows. Fixing it is
+     D03-140's cap or the bar's padding, outside this story's files, so
+     it is left as built: the AC6 crosshair tests take the one overflow,
+     assert it is exactly the bar's 2.4 dp, and are named "(as built:
+     S05-26's reading 1 …)" (T3). For the analyst (AC6 says "nothing
+     overflows"): a fix story deletes the "(as built)" half. The
+     story's notes say the button stays and the analyst decides.
+  2. **S04-32 AC2's cramped case with the button** (320 x 568 dp, 2.0x
+     text, drawing or editing with S03-9 AC3's longest message showing;
+     QA round 5's case, about 4 s at a time, longer with TalkBack): the
+     map is 146.4 dp tall, too short for one button per column, so the
+     four buttons take one row of four columns (x 96 to 312). Then (a)
+     "Zoom in" and "Zoom out" cover part of the crosshair's square (only
+     "Zoom in" did with three buttons, QA round 5's "as built" test), and
+     (b) the status cards keep 80 dp, too narrow for S05-15's "More" chip
+     at 2.0x, which overflows by 31 dp ("A RenderFlex overflowed by 31
+     pixels on the right", the chip's row). When the message goes,
+     nothing covers the crosshair and nothing overflows. This is the
+     story's "if AC6 can't hold at some size": the button stays and the
+     analyst decides (for example, the button stepping aside while a
+     drawing or editing bar is lifted over a message, as "Add" steps
+     aside under a tall message, S05-11; or the chip shrinking to fit).
+     It is pinned by "S05-26 AC6 (as built: S05-26's reading 2) …" in
+     `map_overlays_layout_test.dart` (T3), which a fix deletes. AC6's
+     listed sizes hold (reading 1 aside).
+  3. **A boundary whose points are all one point** (readable, bounds of
+     zero size) gives what `mapStart` gives, `MapStartFeaturePoint` (zoom
+     17), not `MapStartFit`, since the target is `mapStart`'s own fit of
+     the boundary ("as `mapStart` fits a boundary"). Not reachable from
+     the app's own drawing, which refuses an area with no size.
+  4. **A point from the boundary** (`MapPointSource.boundary`) comes
+     only with today's boundary, read from the same column, which
+     applies first; were the two ever to disagree it gives none.
+  5. **The fit's padding** is the start's (`fitPadding`), so the status
+     cards may cover the top of the boundary at large text, as at the
+     start; D46's insets (review L3) would reach both.
+  6. **"Point at the center of the map"** goes on after the move, so its
+     point lands where the property is: the tool's work is the camera's
+     center, which the user asked to move.
+  7. **Layout fixtures:** with `place`, the layout tests draw a property
+     marker in the feature, crosshair, "Move" and legend modes, and the
+     legend has a "Property location" row; all pass unchanged otherwise.
+     Other files' lists of
+     the three buttons (`map_messages_test.dart`, `map_followups_test.
+     dart` and four QA files) run on properties with no place, so they are
+     as before; AC6 names only `map_overlays_layout_test.dart`.
+  8. **The icon** is `Icons.home`, the property marker's house; the Home
+     tab's is `Icons.home_outlined`, in the navigation bar, so the two
+     don't sit together.
+  9. **Time zones:** none of these tests reads the clock beyond
+     `YearRanch`'s fixed today. The two new files pass in Sydney (40) and
+     Chicago (24, the widget file).
 
 ### S05-6 "Where it's been"
 

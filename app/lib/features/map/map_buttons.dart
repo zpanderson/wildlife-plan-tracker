@@ -11,7 +11,8 @@ ButtonStyle mapButtonStyle() {
 
 /// A map's own buttons, 48 dp each: "+" and "−" (S03-8 AC9, AC14), then
 /// [last]: "Go to my location" on a property's map, "Show all properties"
-/// on the overview (S04-15 AC9), and then [more]: "Map layers" on the
+/// on the overview (S04-15 AC9), and then [more]: "Show property" on a
+/// property's map with something to show (S05-26), "Map layers" on the
 /// overview (S04-45 AC1). New map buttons go here, so both maps lay them
 /// out alike beside the cards (`MapOverlays`).
 class MapButtons extends StatelessWidget {

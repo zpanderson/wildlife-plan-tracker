@@ -95,6 +95,10 @@ const addLabel = 'Add';
 /// The card's button that draws the boundary (S03-12 AC1).
 const drawBoundaryLabel = 'Draw boundary';
 
+/// The map's button under "Go to my location" that brings the property
+/// back into view: its tooltip and screen reader label (S05-26 AC2, O59).
+const showPropertyLabel = 'Show property';
+
 /// Shown while "Point at my location" waits for a fix (S03-9 AC2).
 const findingPositionText = 'Finding your position…';
 
@@ -1705,6 +1709,17 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
   }
 
+  /// "Show property" (S05-26 AC2, O59): one camera move to [target], the
+  /// view's [MapView.propertyTarget], through the start's [startMove], on
+  /// the tap itself (D46). It moves the camera only and waits for nothing:
+  /// a running tool goes on with its work and its bar, nothing is asked
+  /// and nothing is saved (AC5). Off while a position is being found, as
+  /// "Go to my location" is, so the two moves never race.
+  void _showProperty(MapStart target) {
+    if (_busy) return;
+    _controller.move(startMove(target));
+  }
+
   /// S03-9 AC3's message for a request that found no position.
   void _showLocationError(LocationResult result) {
     switch (result) {
@@ -2050,6 +2065,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         showCrosshair: _placingAtCenter || drawing != null,
         doubleTapZoom: !_toolRunning,
         onGoToMyLocation: _goToMyLocation,
+        onShowProperty: _showProperty,
         onTilesFailed: onTilesFailed,
         onTilesRecovered: onTilesRecovered,
         onTap: drawing == null ? null : _onTap,
@@ -2183,6 +2199,7 @@ class _MapBody extends StatelessWidget {
     this.onClearFilters,
     this.onShowToday,
     this.onEndVisit,
+    this.onShowProperty,
     this.showCrosshair = false,
     this.doubleTapZoom = true,
     this.onTap,
@@ -2239,6 +2256,10 @@ class _MapBody extends StatelessWidget {
   /// The date card's button, which ends the visit (S05-12 AC3).
   final VoidCallback? onEndVisit;
   final VoidCallback onGoToMyLocation;
+
+  /// "Show property" (S05-26): moves the camera to the view's
+  /// [MapView.propertyTarget].
+  final ValueChanged<MapStart>? onShowProperty;
   final VoidCallback onTilesFailed;
   final VoidCallback onTilesRecovered;
   final ValueChanged<GeoPoint> onLongPress;
@@ -2435,6 +2456,22 @@ class _MapBody extends StatelessWidget {
                               )
                             : const Icon(Icons.my_location),
                       ),
+                      more: [
+                        // Only with a boundary or a point to show (S05-26
+                        // AC3): with none, nothing here makes it work.
+                        if ((view.propertyTarget, onShowProperty) case (
+                          final target?,
+                          final onShow?,
+                        ))
+                          IconButton.filled(
+                            key: const ValueKey('map-show-property'),
+                            style: mapButtonStyle(),
+                            tooltip: showPropertyLabel,
+                            onPressed: busy ? null : () => onShow(target),
+                            // The property marker's house (S04-4 AC3).
+                            icon: const Icon(Icons.home),
+                          ),
+                      ],
                     ),
                     action: showAdd
                         ? FloatingActionButton.extended(
