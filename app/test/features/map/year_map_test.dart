@@ -4,6 +4,9 @@
 // sheet as the view draws it (AC6), the tools off on a past year (AC7),
 // "Show" by design 6.3's table (AC8) and a place this version can't read
 // listed and not drawn (AC9). With the fake surface; today is Nov 28, 2026.
+// S05-11 (2026-12-07): a past year's "Add" on the map: its message and
+// "Show" (AC5, AC10), and none on a date (AC8); the form's own criteria are
+// in `feature_form_past_year_test.dart`.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +34,7 @@ import '../../support/discard_helpers.dart'
     show answerToolQuestion, toolDiscardTitled;
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/past_year_add_helpers.dart';
 import '../../support/year_map_helpers.dart';
 
 /// [text] in a snack bar in the Map tab.
@@ -525,20 +529,21 @@ void main() {
       );
     });
 
-    testWidgets('S05-3 AC7: "Add" is off: no button, and a long-press opens '
-        'nothing', (tester) async {
+    // Changed on 2026-12-07 by S05-11, which turns "Add" on on a past year:
+    // the form then asks when the feature was there ("When was it
+    // there?"). Was "S05-3 AC7: "Add" is off: no button, and a long-press
+    // opens nothing", with "Show today" bringing the button back.
+    testWidgets('S05-3 AC7, S05-11: "Add" is on on a past year: the button '
+        'shows, and a long-press opens the form for that year', (tester) async {
       final ranch = await YearRanch.make();
       await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
       await ranch.open(tester);
-      expect(find.text(addLabel), findsNothing);
+      expect(find.text(addLabel), findsOneWidget);
       ranch.map.surface.longPress(gp(30.75, -98.66));
       await tester.pumpAndSettle();
-      expect(find.byType(MapScreen), findsOneWidget);
-      expect(find.text('New point'), findsNothing);
-      // "Show today" is the way out.
-      await tester.tap(yearCardShowToday);
-      await tester.pumpAndSettle();
-      expect(find.text(addLabel), findsOneWidget);
+      expect(find.text('New point'), findsOneWidget);
+      expect(whenThere, findsOneWidget);
+      expect(formFieldText(tester, 'On the property since'), 'Jan 1, 2023');
     });
 
     // Changed on 2026-12-06 by S05-8 (AC5; design 6.5): the boundary's
@@ -625,56 +630,166 @@ void main() {
       expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4});
     });
 
-    testWidgets('S05-3 AC8: a feature not there that year and on today\'s '
-        'map: "Show" sets "Any year"', (tester) async {
+    // Moved on 2026-12-07 by S05-11 AC10 (QA observation 42) onto the path
+    // design 6.3 gives this row: a past year's "Add" whose dates keep the
+    // new feature off the year shown. Was Feeder 3 (put in in 2025, with
+    // work in 2025) opened by the Map route with no date, which S05-27
+    // changes. The assertion on the saved filter is kept.
+    testWidgets('S05-3 AC8, S05-11 AC10: a feature not there that year and '
+        'on today\'s map: "Show" sets "Any year"', (tester) async {
       final ranch = await YearRanch.make();
-      final entry = await ranch.map.app.logWork(
-        propertyId: ranch.property.id,
-        activity: Activity.supplementalFood,
-        description: 'Filled the feeder',
-        date: DateTime.utc(2025, 7, 1),
-      );
-      await ranch.map.links.setFeatures(entry.id, [ranch.f3]);
       await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
       await ranch.open(tester);
-      expect(ranch.drawn.contains(ranch.f3), isFalse);
 
-      // S05-7 (2026-12-06): the entry's link now carries its date, which
-      // opens a visit to that day here (design 6.1, case (b)), with no
-      // "Show". This row is reached in the saved year through the route
-      // without a date (QA observation 40's path); design 6.3 leaves it to
-      // a past year's "Add" (S05-11).
-      await goTo(tester, AppRoutes.mapFeature(ranch.property.id, ranch.f3));
-      await tester.tap(inFeatureSheet(find.text(MapFilterTexts.show)));
+      // Added on the 2023 map, on the property since Jan 1, 2025.
+      final added = await addOnPastYear(
+        tester,
+        ranch,
+        gp(30.75, -98.66),
+        since: DateTime(2025, 1, 1),
+      );
+      expect(ranch.drawn.contains(added), isFalse);
+      expect(mapSnack('Feeder 5 added. Your filters hide it.'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(SnackBarAction, MapFilterTexts.show),
+      );
       await tester.pumpAndSettle();
       expect(await ranch.storedFilter(), MapFilter(onlyWithWork: false));
-      expect(ranch.drawn, {ranch.f1, ranch.f3});
+      expect(ranch.drawn, {ranch.f1, ranch.f3, added});
     });
 
-    testWidgets('S05-3 AC8: a feature not there that year nor on today\'s '
-        'map: "Show" sets the last year it was there', (tester) async {
+    // Moved on 2026-12-07 by S05-11 AC10 (QA observation 42), as the test
+    // above. Was Feeder 2 (taken down in 2024, with work in 2024) opened by
+    // the Map route with no date; its assertion was `MapFilter(year:
+    // 2024)`, the switch staying on for the work logged in 2024. A new
+    // feature has no work, so the switch also goes off (design 6.3, under
+    // the table).
+    testWidgets('S05-3 AC8, S05-11 AC10: a feature not there that year nor '
+        'on today\'s map: "Show" sets the last year it was there', (
+      tester,
+    ) async {
       final ranch = await YearRanch.make();
-      final entry = await ranch.map.app.logWork(
-        propertyId: ranch.property.id,
-        activity: Activity.supplementalFood,
-        description: 'Filled the feeder',
-        date: DateTime.utc(2024, 2, 1),
-      );
-      await ranch.map.links.setFeatures(entry.id, [ranch.f2]);
       await ranch.saveFilter(MapFilter(year: 2025));
       await ranch.open(tester);
 
-      // S05-7 (2026-12-06): the entry's link now carries its date, which
-      // opens a visit to that day here (design 6.1, case (b)), with no
-      // "Show". This row is reached in the saved year through the route
-      // without a date (QA observation 40's path); design 6.3 leaves it to
-      // a past year's "Add" (S05-11).
-      await goTo(tester, AppRoutes.mapFeature(ranch.property.id, ranch.f2));
-      await tester.tap(inFeatureSheet(find.text(MapFilterTexts.show)));
+      // Added on the 2025 map: from Jan 1, 2024, taken down on Jan 1, 2025.
+      final added = await addOnPastYear(
+        tester,
+        ranch,
+        gp(30.75, -98.66),
+        since: DateTime(2024, 1, 1),
+        takenDown: DateTime(2025, 1, 1),
+      );
+      expect(mapSnack('Feeder 5 added. Your filters hide it.'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(SnackBarAction, MapFilterTexts.show),
+      );
       await tester.pumpAndSettle();
-      // Its last year, 2024, has its work: the switch stays on.
-      expect(await ranch.storedFilter(), MapFilter(year: 2024));
-      expect(ranch.drawn.contains(ranch.f2), isTrue);
+      // Its last year, 2024, has no work: the switch goes off.
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2024, onlyWithWork: false),
+      );
+      expect(ranch.drawn.contains(added), isTrue);
+    });
+  });
+
+  group('S05-11: a past year\'s "Add" on the map', () {
+    testWidgets('S05-11 AC5: saved, the map stays on 2023 and says "Feeder 5 '
+        'added to the 2023 map."; the feature is drawn', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      final added = await addOnPastYear(tester, ranch, gp(30.75, -98.66));
+      expect(mapSnack('Feeder 5 added to the 2023 map.'), findsOneWidget);
+      expect(yearCard, findsOneWidget);
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4, added});
+    });
+
+    testWidgets('S05-11 AC5: with "Only features with work logged" on, the '
+        'new feature is hidden: "Feeder 5 added. Your filters hide it.", and '
+        '"Show" turns the switch off and keeps the year (6.3)', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await ranch.open(tester);
+      final added = await addOnPastYear(tester, ranch, gp(30.75, -98.66));
+      expect(ranch.drawn, {ranch.f1});
+      expect(mapSnack('Feeder 5 added. Your filters hide it.'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(SnackBarAction, MapFilterTexts.show),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        await ranch.storedFilter(),
+        MapFilter(year: 2023, onlyWithWork: false),
+      );
+      expect(yearCard, findsOneWidget);
+      expect(ranch.drawn, {ranch.f1, ranch.f2, ranch.f4, added});
+    });
+
+    testWidgets('S05-11 AC5: a line drawn on the 2023 map is added the same '
+        'way, and the drawing ends', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.line));
+      await tester.pumpAndSettle();
+      ranch.map.surface.tap(gp(30.75, -98.66));
+      ranch.map.surface.tap(gp(30.76, -98.66));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DrawingBar),
+          matching: find.text(DrawingTexts.finish),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(appBarText('New line'), findsOneWidget);
+      expect(formFieldText(tester, 'On the property since'), 'Jan 1, 2023');
+      await tapInForm(tester, find.byKey(const ValueKey('feature-type')));
+      await tester.tap(find.text('Fence').last);
+      await tester.pumpAndSettle();
+      await saveFeatureForm(tester);
+      await addInYearAddBox(tester);
+      expect(find.byType(DrawingBar), findsNothing);
+      final added = (await addedTo(ranch))!;
+      expect(mapSnack('${added.name} added to the 2023 map.'), findsOneWidget);
+      expect(await placementRows(ranch, added.id), [
+        ('2023-01-01', added.geometry),
+      ]);
+      expect(ranch.drawn.contains(added.id), isTrue);
+    });
+
+    testWidgets('S05-11 AC8: on the map on a date "Add" isn\'t offered: no '
+        'button, and a long-press opens nothing; on a past year it is', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(find.text(addLabel), findsOneWidget);
+      // Feeder 1 had moved by Feb 3, 2025: its link visits that day.
+      await goTo(
+        tester,
+        AppRoutes.mapFeature(
+          ranch.property.id,
+          ranch.f1,
+          on: DateTime.utc(2025, 2, 3),
+        ),
+      );
+      expect(find.text('Showing the map on Feb 3, 2025'), findsOneWidget);
+      await closeFeatureSheet(tester);
+      expect(find.text(addLabel), findsNothing);
+      ranch.map.surface.longPress(gp(30.75, -98.66));
+      await tester.pumpAndSettle();
+      expect(find.text('New point'), findsNothing);
+      expect(find.byType(MapScreen), findsOneWidget);
     });
   });
 

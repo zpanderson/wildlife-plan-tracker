@@ -50,20 +50,23 @@ Widget card(int n, double height, List<int> taps) => SizedBox(
   ),
 );
 
-/// MapOverlays alone on a [size] screen, with [cards] of these heights.
+/// MapOverlays alone on a [size] screen, with [cards] of these heights,
+/// [action] along the bottom, and a snack bar [snackBarHeight] tall.
 Future<(List<int>, MapStatusCardsMeasure)> pumpOverlays(
   WidgetTester tester, {
   required List<double> cards,
   Size size = const Size(360, 640),
   bool keepCenterClear = false,
   Brightness brightness = Brightness.light,
+  Widget? action,
+  double snackBarHeight = 0,
 }) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final taps = <int>[];
   final measure = MapStatusCardsMeasure();
-  final snackBar = ValueNotifier<double>(0);
+  final snackBar = ValueNotifier<double>(snackBarHeight);
   addTearDown(snackBar.dispose);
   await tester.pumpWidget(
     MaterialApp(
@@ -81,7 +84,7 @@ Future<(List<int>, MapStatusCardsMeasure)> pumpOverlays(
             ],
             bottomCard: null,
             buttons: const SizedBox(width: 48, height: 48),
-            action: null,
+            action: action,
           ),
         ),
       ),
@@ -200,6 +203,57 @@ void main() {
         tester.getRect(find.byType(OfflineBanner)).bottom,
         lessThanOrEqualTo(tester.getRect(scroll).bottom + 0.5),
       );
+    });
+  });
+
+  // S05-11 (2026-12-07): "Add" on a past year shows the action there too,
+  // where QA's S05-10 AC11 test (`map_fixes_test.dart`: 360 x 640 dp, 2.0x
+  // text, a 60-character name in "It moved later"'s message) found the
+  // overlays' column 4 dp too short for it under the tall snack bar. The
+  // same holds on today's map under any snack bar that tall.
+  group('S05-11: the action under a tall snack bar', () {
+    final action = FloatingActionButton.extended(
+      key: const ValueKey('overlay-action'),
+      onPressed: () {},
+      icon: const Icon(Icons.add_location_alt),
+      label: const Text('Add'),
+    );
+    Finder actionShown() => find.byKey(const ValueKey('overlay-action'));
+
+    testWidgets('S05-11: a snack bar that leaves less room than the action '
+        'needs overflows nothing, and the action steps aside', (tester) async {
+      // 640 dp, less 8 dp at the top and the snack bar and 8 dp at the
+      // bottom: 60 dp for the action's 56 and its 8 dp margin.
+      await pumpOverlays(
+        tester,
+        cards: [80],
+        action: action,
+        snackBarHeight: 640 - 8 - 8 - 60,
+      );
+      expect(tester.takeException(), isNull);
+      expect(actionShown(), findsNothing);
+    });
+
+    testWidgets('S05-11: with room for it, the action shows at the bottom '
+        'end, 8 dp above the snack bar, as before', (tester) async {
+      await pumpOverlays(tester, cards: [80], action: action);
+      expect(actionShown(), findsOneWidget);
+
+      // Just enough room: 64 dp.
+      const snackBar = 640 - 8 - 8 - 64.0;
+      await pumpOverlays(
+        tester,
+        cards: [80],
+        action: action,
+        snackBarHeight: snackBar,
+      );
+      expect(tester.takeException(), isNull);
+      expect(actionShown(), findsOneWidget);
+      expect(
+        tester.getRect(actionShown()).bottom,
+        closeTo(640 - 8 - snackBar, 0.01),
+      );
+      expect(tester.getRect(actionShown()).height, 56);
     });
   });
 
@@ -448,40 +502,55 @@ void main() {
       );
     }
 
+    // Changed on 2026-12-07 by S05-11: "Add" is on on a past year, so its
+    // button now shows on the 2023 map too, and the cards' column ends
+    // above it (at 302 dp, not 366). The 2023 card's "Clear" (308 to 356
+    // dp) is then below the column's end, cut, and no longer whole under
+    // the chip. The test moves to QA's other measured case, which the
+    // button doesn't change: today's filter bar at 2.0x (observation 37's
+    // second case; "Clear" 28 to 184.5 dp wide and 248 to 296 high, the
+    // chip 52.8 to 211.2 and 254 to 302). Was: 1.3x on the 2023 map, the
+    // year card's "Clear", `MapFilter(year: 2023)` kept and then
+    // `MapFilter(year: 2023, onlyWithWork: false)`.
     testWidgets('QA S05-15 AC3 (round 6, as built, observation 37): on a '
-        '320 x 568 dp phone at 1.3x, offline, on the 2023 map, the chip '
-        'covers the middle of the year card\'s "Clear": a tap there scrolls '
+        '320 x 568 dp phone at 2.0x, offline, on today\'s map, the chip '
+        'covers the middle of the filter bar\'s "Clear": a tap there scrolls '
         'the cards, and "Clear" works once scrolled up', (tester) async {
       tester.view.physicalSize = const Size(320, 568) * 3;
       tester.view.devicePixelRatio = 3;
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       final ranch = await YearRanch.make();
       ranch.map.app.network.online = false;
-      await ranch.saveFilter(MapFilter(year: 2023));
+      final hiding = MapFilter(hiddenActivities: [Activity.supplementalFood]);
+      await ranch.saveFilter(hiding);
       await ranch.open(tester);
       final scroll = find
-          .ancestor(of: yearCard, matching: find.byType(Scrollable))
+          .ancestor(of: filterBar, matching: find.byType(Scrollable))
           .first;
       final at = tester.state<ScrollableState>(scroll).position;
-      final clear = tester.getRect(yearCardClear);
+      final clearButton = find.descendant(
+        of: filterBar,
+        matching: find.ancestor(
+          of: find.text('Clear'),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
+      final clear = tester.getRect(clearButton);
       // "Clear" is whole in the column, and the chip lies over its middle.
       expect(tester.getRect(scroll).contains(clear.topLeft), isTrue);
       expect(tester.getRect(scroll).contains(clear.bottomRight), isTrue);
       expect(tester.getRect(more).contains(clear.center), isTrue);
 
-      await tester.tap(yearCardClear, warnIfMissed: false);
+      await tester.tap(clearButton, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(at.pixels, greaterThan(0));
-      expect(await ranch.storedFilter(), MapFilter(year: 2023));
+      expect(await ranch.storedFilter(), hiding);
 
-      await tester.tap(yearCardClear);
+      await tester.tap(clearButton);
       await tester.pumpAndSettle();
-      expect(
-        await ranch.storedFilter(),
-        MapFilter(year: 2023, onlyWithWork: false),
-      );
+      expect(await ranch.storedFilter(), MapFilter.none());
     });
   });
 }

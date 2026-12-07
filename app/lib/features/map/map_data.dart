@@ -354,8 +354,8 @@ final class MapView {
   /// The view the map shows (S05-3).
   final MapShown shown;
 
-  /// Whether [shown] is a year before today's: the year's card shows and
-  /// the tools are off (S05-3 AC5, AC7).
+  /// Whether [shown] is a year before today's: the year's card shows
+  /// (S05-3 AC5).
   final bool pastYear;
 
   /// The year [shown] shows when it is a past year; else null.
@@ -371,10 +371,11 @@ final class MapView {
     _ => null,
   };
 
-  /// Whether "Add" is on: not on a past year (S05-3 AC7) until S05-11, nor
-  /// on a date (S05-12 AC5). "Move" and "Edit shape" are on in every view
-  /// (S05-10), and the boundary's tools by [boundaryChangeable].
-  bool get changeable => !pastYear && visit == null;
+  /// Whether "Add" is on (`addOnIn`): not on a date (S05-12 AC5, S05-11
+  /// AC8); on a past year since S05-11, whose form asks when the feature
+  /// was there. "Move" and "Edit shape" are on in every view (S05-10), and
+  /// the boundary's tools by [boundaryChangeable].
+  bool get changeable => addOnIn(shown);
 
   /// Whether the boundary's tools are on (S05-8; design 6.5): on today's
   /// map and on a past year, where they ask about the dates they change;

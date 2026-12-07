@@ -418,4 +418,60 @@ void main() {
       );
     });
   });
+
+  group('S05-11 AC1, AC3: a past year\'s "Add", its line', () {
+    // Today is Nov 28, 2026, as the widget tests' clock.
+    final now = day(2026, 11, 28);
+    String line(String who, DateTime? since, DateTime? takenDown) =>
+        yearAddLine(
+          who,
+          addedDates(since: since, takenDown: takenDown, today: now),
+        );
+
+    test('S05-11 AC3: the box\'s two sentences of "Texts and labels"', () {
+      expect(
+        line('Feeder 9', day(2023), day(2024)),
+        'Feeder 9 will be on the map from Jan 1, 2023 to Dec 31, 2023: the '
+        '2023 map only.',
+      );
+      expect(
+        line('Feeder 9', day(2023), null),
+        'Feeder 9 will be on the map from Jan 1, 2023 until today: the maps '
+        "of 2023 to 2026, and today's.",
+      );
+    });
+
+    test('S05-11 AC1: under "When was it there?", the box\'s sentence '
+        'without the name', () {
+      expect(
+        line('It', day(2023), null),
+        'It will be on the map from Jan 1, 2023 until today: the maps of '
+        "2023 to 2026, and today's.",
+      );
+    });
+
+    test('S05-11 AC1, AC3: the other dates the form allows, in the '
+        "boundary's pattern: several years, the current year alone, "
+        '"On the property since" cleared', () {
+      expect(
+        line('It', day(2022, 6, 14), day(2024, 3, 2)),
+        'It will be on the map from Jun 14, 2022 to Mar 1, 2024: the maps of '
+        '2022 to 2024.',
+      );
+      expect(
+        line('It', day(2026, 3, 1), null),
+        'It will be on the map from Mar 1, 2026 until today: the 2026 map, '
+        "and today's.",
+      );
+      expect(
+        line('It', null, day(2023)),
+        'It will be on the map up to Dec 31, 2022: the maps of 2022 and '
+        'earlier.',
+      );
+      expect(
+        line('It', null, null),
+        "It will be on the map in every year, today's included.",
+      );
+    });
+  });
 }

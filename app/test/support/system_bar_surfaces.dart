@@ -995,6 +995,10 @@ final barSurfaces = <BarSurface>[
     'dialog features/map/boundary_sheet.dart _BoundarySheetState._delete',
     'dialog features/map/boundary_sheet.dart useBoundaryAcres',
     'dialog features/map/boundary_sheet.dart useBoundaryAcres #2',
+    // S05-11 AC9: a past year's "Add to the 2023 map?"
+    // (`FeatureYearAddDialog`), asked by the feature form's Save.
+    'dialog features/map/feature_form_screen.dart '
+        '_FeatureFormState._askYearAdd',
     'dialog features/map/feature_sheet.dart _FeatureSheetState._delete',
     // S05-5 AC7: "Remove Feeder 4?" and "Put Feeder 4 back on the map?".
     'dialog features/map/feature_sheet.dart _FeatureSheetState._remove',

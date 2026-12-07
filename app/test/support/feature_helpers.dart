@@ -241,6 +241,25 @@ Future<void> pushTo(WidgetTester tester, String location) async {
   await tester.pumpAndSettle();
 }
 
+/// In the open date picker, enters [date] by typing it, and taps OK
+/// (S05-11's form; the picker's "Switch to input").
+Future<void> enterPickerDate(WidgetTester tester, DateTime date) async {
+  await tester.tap(find.byTooltip('Switch to input'));
+  await tester.pumpAndSettle();
+  final mm = date.month.toString().padLeft(2, '0');
+  final dd = date.day.toString().padLeft(2, '0');
+  await tester.enterText(
+    find.descendant(
+      of: find.byType(DatePickerDialog),
+      matching: find.byType(TextField),
+    ),
+    '$mm/$dd/${date.year}',
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
 /// S05-5 AC3: "Delete" in "Remove Feeder 4?", the box the feature sheet's
 /// "Remove" opens: the box closes and today's "Delete Feeder 4?" dialog
 /// shows.

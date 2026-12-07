@@ -588,6 +588,15 @@ void main() {
       expect(toolsOnIn(MapShown.today, today), isTrue);
       expect(toolsOnIn(MapShown.year(2026), today), isTrue);
     });
+
+    test('S05-11 AC8: "Add" is on on today\'s map and on every year\'s, a '
+        'past year included; never on a date', () {
+      expect(addOnIn(MapShown.today), isTrue);
+      expect(addOnIn(MapShown.year(2026)), isTrue);
+      expect(addOnIn(MapShown.year(2023)), isTrue);
+      expect(addOnIn(visit), isFalse);
+      expect(addOnIn(MapShown.on(today)), isFalse);
+    });
   });
 
   // QA Sprint 5 round 6 (2026-12-06): the year's end, a feature with no

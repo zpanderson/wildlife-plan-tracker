@@ -415,11 +415,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   @override
   MapShown get shownView => _visit ?? _savedView;
 
-  /// Whether "Add" is off: on a year before today's (S05-3 AC7) until
-  /// S05-11 turns it on, and on a date (S05-12 AC5), where it is never
-  /// offered. "Move" and "Edit shape" are on in every view since S05-10,
-  /// and the boundary's tools by [_boundaryToolsOff].
-  bool get _toolsOff => !toolsOnIn(shownView, ref.read(todayProvider));
+  /// Whether "Add" is off: on a date only (S05-12 AC5, S05-11 AC8), where
+  /// it is never offered. On a past year the form asks when the feature was
+  /// there (S05-11). "Move" and "Edit shape" are on in every view since
+  /// S05-10, and the boundary's tools by [_boundaryToolsOff].
+  bool get _addOff => !addOnIn(shownView);
 
   /// Whether the boundary's tools are off: on a date only (S05-12 AC5;
   /// design 6.5). On a past year they ask about the dates they change
@@ -1716,9 +1716,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// areas (S03-11), and the boundary (S03-12), or its sheet when there is
   /// one ("Edit property boundary").
   Future<void> _openAddSheet() async {
-    // Off on a past year until S05-11 (S05-3 AC7), and never offered on a
-    // date (S05-12 AC5).
-    if (_busy || _formOpen || _toolRunning || _toolsOff) return;
+    // Never offered on a date (S05-12 AC5); on a past year since S05-11.
+    if (_busy || _formOpen || _toolRunning || _addOff) return;
     // The boundary the view draws (S05-8): its sheet when there is one,
     // else drawing it, which on a past year asks "Add to the 2023 map?".
     final shownBoundary = ref
@@ -1792,9 +1791,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// that first (S03-32 AC8).
   void _onLongPress(GeoPoint point) {
     if (_drawing != null) return _addPoint(point);
-    // "Add" is off on a past year until S05-11 (S05-3 AC7), and never
-    // offered on a date (S05-12 AC5).
-    if (_busy || _moving != null || _edit != null || _toolsOff) return;
+    // "Add" is never offered on a date (S05-12 AC5); on a past year since
+    // S05-11.
+    if (_busy || _moving != null || _edit != null || _addOff) return;
     if (_placingAtCenter) setState(() => _placingAtCenter = false);
     _openForm(point);
   }
@@ -1836,7 +1835,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   }
 
   /// The feature form for a new feature of [geometry] (S03-9 AC5, S03-11
-  /// AC2); the saved feature, or null when it was left unsaved.
+  /// AC2); the saved feature, or null when it was left unsaved. On a past
+  /// year the route carries the year in view, and the form adds to that
+  /// year's map (S05-11 AC1, AC6).
   Future<NewFeatureSaved?> _pushForm(
     Geometry geometry, {
     double? accuracyMeters,
@@ -1849,6 +1850,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
           widget.property.id,
           geometry: toGeoJson(geometry),
           accuracyMeters: accuracyMeters,
+          year: offerPastYearAdd(shownView, ref.read(todayProvider))?.year,
         ),
       );
       return result is NewFeatureSaved ? result : null;
@@ -1861,6 +1863,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// new feature, "Feeder 4 added. Your filters hide it." with "Show",
   /// which makes the smallest change that shows it (S03-13 AC5, S04-31
   /// AC1, S05-3 AC8).
+  ///
+  /// A past year's "Add" says "Feeder 9 added to the 2023 map."; when the
+  /// view hides it (its dates keep it off the year, or "Only features with
+  /// work logged"), "Show" follows design 6.3's table (S05-11 AC5, AC10).
   void _announceAdded(NewFeatureSaved saved) {
     final id = widget.property.id;
     final filter = ref.read(mapFilterProvider(id)).value ?? MapFilter.none();
@@ -1869,7 +1875,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     final inView = featuresIn(mapShownBy(filter), [feature]);
     if (inView.isNotEmpty &&
         visibleFeatures([inView.single.item], filter, years).isNotEmpty) {
-      _showMessage(FeatureFormTexts.added(saved.name));
+      _showMessage(switch (saved.year) {
+        final year? => FeatureFormTexts.addedToYear(saved.name, year),
+        null => FeatureFormTexts.added(saved.name),
+      });
       return;
     }
     _showMessage(
@@ -2043,8 +2052,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         onPlaceOnMap: () =>
             context.push(AppRoutes.placeOnMap(widget.property.id)),
         onPlaceAtCenter: _placeAtCenter,
-        // "Add" is off on a past year until S05-11 (S05-3 AC7), and never
-        // offered on a date (S05-12 AC5).
+        // "Add" is never offered on a date (S05-12 AC5); on a past year
+        // since S05-11.
         showAdd: idle && mapView.changeable,
         onCancelPlacing: _cancelPlacing,
         // A feature the filters hide isn't in the scene, so the surface
@@ -2389,9 +2398,10 @@ class _MapBody extends StatelessWidget {
                         ? _EmptyMapCard(
                             // Suggestions need the lookup and signal.
                             addressSentence: lookupAvailable && !offline,
-                            // "Add" is off on a past year until S05-11
-                            // (S05-3 AC7), and never offered on a date
-                            // (S05-12 AC5). "Draw boundary" is on on a past
+                            // "Add" is never offered on a date (S05-12
+                            // AC5); on a past year since S05-11, where the
+                            // form asks "Add to the 2023 map?" (S05-11
+                            // AC3). "Draw boundary" is on on a past
                             // year, where Save asks "Add to the 2023 map?"
                             // (S05-8 AC5).
                             onAddPoint: busy || !view.changeable

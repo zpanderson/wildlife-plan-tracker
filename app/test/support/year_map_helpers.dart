@@ -10,7 +10,8 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart'
-    show mapFilterStoreProvider;
+    show mapFeatureRepositoryProvider, mapFilterStoreProvider;
+import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
@@ -159,8 +160,13 @@ class YearRanch {
   Future<MapFilter> storedFilter() =>
       MapFilterStore(map.app.settings).load(property.id);
 
-  /// Pumps the app with [store] as the filter store, and opens the Map tab.
-  Future<void> open(WidgetTester tester, {MapFilterStore? store}) async {
+  /// Pumps the app with [store] as the filter store and [features] as the
+  /// feature repository, and opens the Map tab.
+  Future<void> open(
+    WidgetTester tester, {
+    MapFilterStore? store,
+    MapFeatureRepository? features,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -171,6 +177,8 @@ class YearRanch {
             location: map.location,
           ),
           if (store != null) mapFilterStoreProvider.overrideWithValue(store),
+          if (features != null)
+            mapFeatureRepositoryProvider.overrideWithValue(features),
         ],
         child: const WildlifePlanTrackerApp(),
       ),

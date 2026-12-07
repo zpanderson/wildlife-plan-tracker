@@ -123,6 +123,11 @@ class _RenderMeasureSlot extends RenderProxyBox {
 /// The space between the map's edges, the credit and the overlays.
 const _overlayMargin = 8.0;
 
+/// The action's height: the property map's "Add", a
+/// `FloatingActionButton.extended`, which is 56 dp at any text size. Below
+/// that and its 8 dp margin the action steps aside (S05-11).
+const _actionHeight = 56.0;
+
 /// The least height the status cards keep above the empty map card: the
 /// banner's icon and first lines, the rest a scroll away (D03-111).
 const _minStatusHeight = 120.0;
@@ -246,18 +251,33 @@ class MapOverlays extends StatelessWidget {
   Widget _layout(
     BuildContext context,
     BoxConstraints constraints,
-    Widget? action, {
+    Widget? shownAction, {
     required double covered,
+  }) {
+    final bottom =
+        math.max(
+          MapCredit.heightFor(context, attribution, constraints.maxWidth),
+          covered,
+        ) +
+        _overlayMargin;
+    // The action steps aside while a snack bar leaves it no room, as the
+    // Scaffold's own button would be lifted off the top (S05-11; QA's S05-10
+    // AC11 test at 2.0x text): it is back when the snack bar goes.
+    final room = constraints.maxHeight - _overlayMargin - bottom;
+    final action = room >= _actionHeight + _overlayMargin ? shownAction : null;
+    return _laidOut(constraints, action, bottom: bottom);
+  }
+
+  Widget _laidOut(
+    BoxConstraints constraints,
+    Widget? action, {
+    required double bottom,
   }) => Padding(
     padding: EdgeInsets.fromLTRB(
       _overlayMargin,
       _overlayMargin,
       _overlayMargin,
-      math.max(
-            MapCredit.heightFor(context, attribution, constraints.maxWidth),
-            covered,
-          ) +
-          _overlayMargin,
+      bottom,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
