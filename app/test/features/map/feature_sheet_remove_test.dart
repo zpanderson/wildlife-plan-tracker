@@ -1144,11 +1144,16 @@ void main() {
       expect(await r.rows(r.feeder9), hasLength(2));
     });
 
-    testWidgets('QA S05-5 AC2 (round 13, as built, observation 60): on a 360 '
-        'x 640 dp phone at 2.0x text, with a 60-character name, "… is off '
-        'the map from Dec 5, 2026." lifts the Map tab\'s overlays until their '
-        'column overflows by 4 dp while it shows; with a 50-character name '
-        'nothing overflows', (tester) async {
+    // 2026-12-07 (main session, merging QA round 13 after S05-11): QA wrote
+    // this "(as built, observation 60)" on `51eac7f`, where a 60-character
+    // name overflowed `MapOverlays`' column by 4 dp. S05-11's room check in
+    // `map_overlays.dart` (the Add button steps aside while a snack bar
+    // leaves it too little room) fixed it, so the test now checks that
+    // neither name overflows (T3).
+    testWidgets('QA S05-5 AC2 (round 13, observation 60): on a 360 x 640 dp '
+        'phone at 2.0x text, "… is off the map from Dec 5, 2026." for a 50- '
+        'or a 60-character name shows without the Map tab\'s overlays '
+        'overflowing', (tester) async {
       tester.view.physicalSize = const Size(1080, 1920);
       tester.view.devicePixelRatio = 3;
       tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -1172,20 +1177,7 @@ void main() {
           mapTabSnack('$name is off the map from Dec 5, 2026.'),
           findsOneWidget,
         );
-        final error = tester.takeException();
-        if (name == long) {
-          // As built (observation 60): `MapOverlays`' column.
-          expect(
-            error,
-            isA<FlutterError>().having(
-              (e) => e.message,
-              'message',
-              contains('A RenderFlex overflowed by 4.0 pixels'),
-            ),
-          );
-        } else {
-          expect(error, isNull, reason: '50 characters');
-        }
+        expect(tester.takeException(), isNull, reason: name);
         await tester.pumpWidget(const SizedBox());
         await r.db.close();
       }

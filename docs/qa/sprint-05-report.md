@@ -5022,6 +5022,12 @@ None. D05-7 and D05-8 are fixed.
 
 60. **A long message overflows the Map tab's overlays at 2.0x text**
     (S05-5 AC2, AC5; `map_overlays.dart`; minor, for the analyst).
+    - *2026-12-07, main session, merging this round after S05-11:* fixed
+      by S05-11's room check in `map_overlays.dart` (the Add button steps
+      aside while a snack bar leaves it too little room), written for the
+      same overflow on a past year (S05-11's handoff). QA's test lost
+      "(as built)" and now checks that neither name overflows. S05-11's
+      QA round confirms it.
     - On a 360 x 640 dp phone at 2.0x text, "… is off the map from Dec 5,
       2026." or "… is back from Dec 5, 2026." for a feature with a
       60-character name lifts the overlays (S03-32 AC6). While the
