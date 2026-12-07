@@ -5,20 +5,29 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
+import '../../core/domain/formatting.dart' show formatDate;
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/map_views.dart' show featureHistory;
+import '../../core/domain/map/placement_changes.dart' show DateLimits;
+import '../../core/domain/map/placement_checks.dart';
+import '../../core/domain/map/placements.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/asked.dart';
+import '../../core/widgets/change_date.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
@@ -39,6 +48,15 @@ abstract final class FeatureFormTexts {
   static const practice = 'Practice';
   static const notes = 'Notes';
   static const location = 'Location';
+
+  /// The optional date the feature was put in (S05-5 AC4; design 6.1).
+  static const since = 'On the property since';
+
+  /// Under it on today's form (design 6.11).
+  static const sinceHelp = 'Leave blank if it has always been there.';
+
+  /// The button that clears it, for a screen reader.
+  static const clearSince = 'Clear date';
 
   /// The heading of a line's length or an area's acreage (S03-11 AC2).
   static const size = 'Size';
@@ -244,7 +262,8 @@ class _FeatureForm extends ConsumerStatefulWidget {
   ConsumerState<_FeatureForm> createState() => _FeatureFormState();
 }
 
-class _FeatureFormState extends ConsumerState<_FeatureForm> {
+class _FeatureFormState extends ConsumerState<_FeatureForm>
+    with SheetAsking<_FeatureForm> {
   final _formKey = GlobalKey<FormState>();
   final _nameKey = GlobalKey<FormFieldState<String>>();
   late final TextEditingController _name;
@@ -261,6 +280,19 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   /// Set by "Show all activities": the Activity list offers every activity
   /// for the rest of this form (S04-7 AC2).
   var _showAllActivities = false;
+
+  /// "On the property since" (S05-5 AC4): the first place's date, or null
+  /// for "from the beginning" (blank).
+  DateTime? _since;
+  final _sinceKey = GlobalKey<FormFieldState<String>>();
+  late final TextEditingController _sinceText;
+
+  /// An edited feature's places, read when the form opens, and its first
+  /// place, whose date "On the property since" changes; null for a new
+  /// feature (or one with no place with a shape). The write names it with
+  /// the dates the form was shown (D40).
+  PlaceHistory? _history;
+  Place? _firstPlace;
 
   /// The form's life: its inputs, Save and leaving (D42, S05-19). While
   /// Save runs, Back and a tapped reminder say "Saving… The form closes
@@ -299,13 +331,28 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     _practiceKey = info?.practiceKey;
     _nameEdited = info != null;
     _activityEdited = info != null;
+    if (info != null) {
+      final history = featureHistory(info);
+      _history = history;
+      for (final place in history.places) {
+        if (place.isNotThere) continue;
+        _firstPlace = place;
+        break;
+      }
+      _since = _firstPlace?.firstDay;
+    }
+    _sinceText = TextEditingController(text: _sinceLabel(_since));
   }
+
+  static String _sinceLabel(DateTime? date) =>
+      date == null ? '' : formatDate(date);
 
   @override
   void dispose() {
     _session.dispose();
     _name.dispose();
     _notes.dispose();
+    _sinceText.dispose();
     super.dispose();
   }
 
@@ -330,6 +377,62 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
           widget.plans.latestPractice(key)?.description ??
           unknownFeaturePracticeTitle,
     );
+  }
+
+  /// "On the property since"'s error (S05-13 AC6): no date in the future,
+  /// checked as the write checks it (D11): a new feature's by
+  /// `whenThereProblems` (`addPlaced`), an edited one's first place by
+  /// `placementDateProblem` (`setDate`).
+  String? _sinceProblem() {
+    final today = _today();
+    final first = _firstPlace;
+    if (first == null) {
+      return whenThereProblems(
+        since: _since,
+        stillThere: true,
+        takenDown: null,
+        today: today,
+      ).since;
+    }
+    return placementDateProblem(first.placement, _since, today: today);
+  }
+
+  /// The advice when "On the property since" passes another place's date
+  /// (S05-5 AC4, AC9; S05-13 AC7): "That is after the place from Mar 3,
+  /// 2024, so the order of places changes.", or "… the removal on Jun 2,
+  /// 2025, …"; null when the order stays, and for a new feature.
+  Advice? _sinceAdvice() {
+    final history = _history;
+    final first = _firstPlace;
+    if (history == null || first == null) return null;
+    return dateOrderAdvice(history: history, id: first.id, date: _since);
+  }
+
+  /// Opens the date picker for "On the property since": any day up to
+  /// today, opened on the date set, else today (S05-13 AC6). The day
+  /// picked is used only while the form's route is current (D44): a form
+  /// a reminder's route has covered or closed meanwhile takes none.
+  Future<void> _pickSince() async {
+    final today = calendarDate(_today());
+    final asked = ask();
+    final picked = await pickChangeDate(
+      context,
+      limits: DateLimits(null, today),
+      initial: _since ?? today,
+    );
+    if (!asked.still || picked == null) return;
+    _setSince(picked);
+  }
+
+  void _setSince(DateTime? date) {
+    setState(() {
+      _since = date;
+      _sinceText.text = _sinceLabel(date);
+    });
+    // A date picked or cleared is checked at once, as the entry form's.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sinceKey.currentState?.validate();
+    });
   }
 
   MapFeatureFieldErrors _errors() => validateFeatureFields(
@@ -411,14 +514,31 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       activity: _activity,
       practiceKey: _activity == null ? null : _practiceKey,
     );
-    final repository = ref.read(mapFeatureRepositoryProvider);
     final initial = widget.initial;
     if (initial == null) {
+      // Today's "Add": on the map from "On the property since", or from
+      // the beginning when it is blank (S05-5 AC4).
+      final repository = ref.read(mapFeatureRepositoryProvider);
       return NewFeatureSaved(
-        (await repository.add(widget.propertyId, fields)).info,
+        (await repository.addPlaced(
+          widget.propertyId,
+          fields,
+          since: _since,
+        )).info,
       );
     }
-    await repository.update(initial.id, fields);
+    // The first place's date changes only when "On the property since"
+    // did, so an edit of the name alone writes no place (S05-5 AC4).
+    final first = _firstPlace;
+    final sinceChanged = first != null && _since != first.firstDay;
+    await ref
+        .read(featureServiceProvider)
+        .update(
+          initial.id,
+          fields,
+          firstPlace: sinceChanged ? ShownDates.of(first) : null,
+          since: _since,
+        );
     return name;
   }
 
@@ -431,6 +551,8 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     _activity,
     _activity == null ? null : _practiceKey,
     _notes,
+    // "On the property since" (S05-5 AC4, D31).
+    _since,
   ];
 
   /// Back to the map with [result] (a [NewFeatureSaved], or an edit's
@@ -720,11 +842,63 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                 if (widget.geometry case final shape?
                     when shape is LineGeometry || shape is AreaGeometry)
                   _ShapeSize(_sizeLabel(shape) ?? ''),
+                // When it was put in, after where it is (S05-5 AC4). An
+                // edited feature's first place; none to change when it has
+                // no place with a shape (only rows another phone left).
+                if (_isNew || _firstPlace != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: KeyedSubtree(
+                      key: const ValueKey('feature-since'),
+                      child: _sinceField(),
+                    ),
+                  ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// "On the property since" (S05-5 AC4): optional; a tap picks the date,
+  /// the clear button makes it blank again ("from the beginning"). Under
+  /// it, "Leave blank if it has always been there." and the advice when
+  /// the date passes another place's.
+  Widget _sinceField() {
+    final advice = _sinceAdvice();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          key: _sinceKey,
+          controller: _sinceText,
+          readOnly: true,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          decoration: _decoration(FeatureFormTexts.since).copyWith(
+            helperText: FeatureFormTexts.sinceHelp,
+            helperMaxLines: 3,
+            suffixIcon: _since == null
+                ? const Icon(Icons.calendar_today_outlined)
+                : IconButton(
+                    key: const ValueKey('feature-since-clear'),
+                    tooltip: FeatureFormTexts.clearSince,
+                    onPressed: () => _setSince(null),
+                    icon: const Icon(Icons.clear),
+                  ),
+          ),
+          validator: (_) => _sinceProblem(),
+          onTap: _pickSince,
+        ),
+        if (advice != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: AdviceView(
+              advice,
+              key: const ValueKey('feature-since-advice'),
+            ),
+          ),
+      ],
     );
   }
 

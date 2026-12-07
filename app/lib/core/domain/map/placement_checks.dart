@@ -235,7 +235,10 @@ Advice? entriesFollowAdvice({
 /// one; "That is before the place from Jun 14, 2022, so the order of
 /// places changes." when it moves before a row that was before it (the
 /// nearest row passed), and "That is after …" when it moves after one.
-/// Null [date] is "from the beginning". Null when the order stays.
+/// A "not there" row passed is named as the removal it is (S05-5 AC9, QA
+/// observation 22): "That is after the removal on Jun 2, 2025, so the
+/// order of places changes." Null [date] is "from the beginning". Null
+/// when the order stays.
 Advice? dateOrderAdvice({
   required PlaceHistory history,
   required String id,
@@ -248,25 +251,36 @@ Advice? dateOrderAdvice({
   final day = date == null ? null : calendarDate(date);
   final others = [
     for (final row in rows)
-      if (row.id != id) placementDay(row),
+      if (row.id != id) (day: placementDay(row), row: row),
   ];
-  if (others.contains(day)) {
+  if (others.any((other) => other.day == day)) {
     return const Advice.note(
       'Another place has the same date. One of the two will show as '
       'replaced.',
     );
   }
-  // Rows strictly between the old date and the new one are passed.
+  // Rows strictly between the old date and the new one are passed. A row
+  // that counts comes before a replaced one of its date, so the row named
+  // for a date is the one that counts there.
   final passed = [
-    for (final from in others)
-      if (_between(from, old, day)) from!,
-  ]..sort();
+    for (final other in others)
+      if (_between(other.day, old, day)) (day: other.day!, row: other.row),
+  ];
   if (passed.isEmpty) return null;
   final earlier = _before(day, old);
-  final named = earlier ? passed.first : passed.last;
+  var named = passed.first;
+  for (final other in passed.skip(1)) {
+    final further = earlier
+        ? other.day.isBefore(named.day)
+        : other.day.isAfter(named.day);
+    if (further) named = other;
+  }
+  final what = named.row.isNotThere
+      ? 'the removal on ${formatDate(named.day)}'
+      : 'the place from ${formatDate(named.day)}';
   return Advice.note(
-    'That is ${earlier ? 'before' : 'after'} the place from '
-    '${formatDate(named)}, so the order of places changes.',
+    'That is ${earlier ? 'before' : 'after'} $what, so the order of places '
+    'changes.',
   );
 }
 

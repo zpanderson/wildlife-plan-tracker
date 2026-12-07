@@ -339,7 +339,10 @@ void main() {
       final id = await feederId(map, hilltop);
       await openFeature(tester, map, id);
       expect(find.byType(FeatureSheet), findsOneWidget);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       service.holdDelete();
       await tester.tap(dialogButton('Delete'));
       await frames(tester);
@@ -453,7 +456,10 @@ void main() {
       await map.pump(tester);
       await openMapTab(tester);
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       expect(dialogButton('Cancel'), findsOneWidget);
 
       await map.features.softDelete(feeder.id);
@@ -480,7 +486,10 @@ void main() {
       await map.pump(tester);
       await openMapTab(tester);
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
 
       await map.features.softDelete(feeder.id);
       await tester.pumpAndSettle();
@@ -520,10 +529,15 @@ void main() {
       expect((await stored(map, property.id)).boundary, isNull);
     });
 
-    testWidgets('QA D04-17 (reading 5, as built): the sheet\'s own "Delete" '
-        'with "Add photos" opened during its write: the "Add photos" sheet '
-        'isn\'t popped, but once it is closed the feature\'s sheet stays '
-        'open, empty, until Back (observation 120)', (tester) async {
+    // Changed on 2026-12-06 by S05-5 AC8 (v0.4.0 observation 120): "Add
+    // photos" does nothing while the sheet is closing, so the sheet closes
+    // when the write ends. Was "QA D04-17 (reading 5, as built): … the "Add
+    // photos" sheet isn't popped, but once it is closed the feature's sheet
+    // stays open, empty, until Back (observation 120)" (T3).
+    testWidgets('QA D04-17 (reading 5), S05-5 AC8: the sheet\'s own "Delete" '
+        'with "Add photos" tapped during its write: nothing opens, and when '
+        'the write ends the sheet closes; no empty sheet is left open '
+        '(observation 120)', (tester) async {
       final map = FeatureTestApp();
       final property = await map.property('Home Ranch');
       final feeder = await map.feeder(property.id, 'Feeder 4');
@@ -545,38 +559,29 @@ void main() {
       await tester.pumpAndSettle();
       await openMapTab(tester);
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       service.deleteGate = Completer<void>();
       await tester.tap(dialogButton('Delete'));
       await tester.pumpAndSettle();
       expect(service.deletes, 1, reason: 'the write waits');
 
-      // "Add photos" can still be tapped while the write runs.
+      // "Add photos" takes the tap, and nothing opens while the write runs.
       await scrollToPhotos(tester);
       await tester.tap(
         inSheet(find.widgetWithText(OutlinedButton, 'Add photos')),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(AddPhotosSheet), findsOneWidget);
+      expect(find.byType(AddPhotosSheet), findsNothing);
 
       service.deleteGate!.complete();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect((await map.features.getFeature(feeder.id))?.deletedAt, isNotNull);
-      expect(find.byType(AddPhotosSheet), findsOneWidget, reason: 'stays');
-
-      Navigator.of(tester.element(find.byType(AddPhotosSheet))).pop();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      // As built: `_closing` is set, so the build schedules no close.
-      expect(sheet, findsOneWidget, reason: 'stays open');
-      expect(find.text('Feeder 4'), findsNothing, reason: 'empty');
-
-      // Back closes it, onto the map.
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(sheet, findsNothing);
+      expect(sheet, findsNothing, reason: 'closed when the write ended');
+      expect(find.byType(AddPhotosSheet), findsNothing);
       expect(appBarText('Home Ranch'), findsOneWidget, reason: 'Map tab');
     });
   });
@@ -636,7 +641,10 @@ void main() {
       await map.pump(tester);
       await openMapTab(tester);
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       expect(dialogButton('Delete'), findsOneWidget);
 
       await map.app.setLastProperty(creek.id);

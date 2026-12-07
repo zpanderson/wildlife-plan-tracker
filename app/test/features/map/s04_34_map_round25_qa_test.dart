@@ -446,14 +446,18 @@ void main() {
         featureServiceProvider.overrideWithValue(service),
       ]);
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       await tester.tap(dialogButton('Delete'));
       await tester.pumpAndSettle();
       final message = sheetSnackBar(sheet);
       expect(message, findsOneWidget);
       // "Delete" was scrolled into view, so the sheet's list is scrolled: a
-      // drag down that starts on the message scrolls it back.
-      final delete = find.descendant(of: sheet, matching: find.text('Delete'));
+      // drag down that starts on the message scrolls it back. (S05-5,
+      // 2026-12-06: the sheet's button is now "Remove".)
+      final delete = find.descendant(of: sheet, matching: find.text('Remove'));
       final before = tester.getTopLeft(delete).dy;
       await tester.dragFrom(tester.getCenter(message), const Offset(0, 80));
       await tester.pumpAndSettle();

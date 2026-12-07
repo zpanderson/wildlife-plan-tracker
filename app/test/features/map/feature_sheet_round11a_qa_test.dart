@@ -64,7 +64,10 @@ void main() {
       await openMapTab(tester);
 
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       expect(
         find.text('It will be removed from the map. Its 1 log entry is kept.'),
         findsOneWidget,

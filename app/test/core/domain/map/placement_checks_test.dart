@@ -12,6 +12,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_checks.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart'
+    show PlaceHistory;
 
 import '../../../support/import_rules.dart';
 import '../../../support/placement_helpers.dart';
@@ -645,6 +647,106 @@ void main() {
         );
         expect(offer, Offered(defaultDate: now, limits: DateLimits(null, now)));
       }
+    });
+  });
+
+  group('S05-5 AC9: "On the property since" past a "not there" row names '
+      'the removal', () {
+    String? advice(PlaceHistory h, String id, DateTime? date) =>
+        dateOrderAdvice(history: h, id: id, date: date)?.text;
+
+    test('S05-5 AC9: moved later past a "not there" row: "That is after the '
+        'removal on Jun 2, 2025, so the order of places changes."', () {
+      final h = history([
+        place('a', null, spot(1)),
+        gone('gone', day(2025, 6, 2)),
+      ]);
+      expect(
+        advice(h, 'a', day(2026)),
+        'That is after the removal on Jun 2, 2025, so the order of places '
+        'changes.',
+      );
+    });
+
+    test('S05-5 AC9: moved earlier past a "not there" row: "That is before '
+        'the removal on Mar 1, 2023, so the order of places changes."', () {
+      final h = history([
+        place('a', null, spot(1)),
+        gone('gone', day(2023, 3, 1)),
+        place('c', day(2024), spot(3)),
+      ]);
+      expect(
+        advice(h, 'c', day(2022)),
+        'That is before the removal on Mar 1, 2023, so the order of places '
+        'changes.',
+      );
+    });
+
+    test('S05-5 AC9: past a place it reads as built: "That is after the '
+        'place from Mar 3, 2024, so the order of places changes."', () {
+      final h = history([
+        place('a', null, spot(1)),
+        place('b', day(2024, 3, 3), spot(2)),
+        gone('gone', day(2025, 6, 2)),
+      ]);
+      expect(
+        advice(h, 'a', day(2024, 6)),
+        'That is after the place from Mar 3, 2024, so the order of places '
+        'changes.',
+      );
+      // Past both, the row it now follows is the removal.
+      expect(
+        advice(h, 'a', day(2026)),
+        'That is after the removal on Jun 2, 2025, so the order of places '
+        'changes.',
+      );
+    });
+
+    test('S05-5 AC9: moving earlier past a removal and a place names the '
+        'first passed, whichever it is', () {
+      final h = history([
+        place('a', null, spot(1)),
+        place('b', day(2022, 6, 14), spot(2)),
+        gone('gone', day(2023, 3, 1)),
+        place('d', day(2024), spot(4)),
+      ]);
+      expect(
+        advice(h, 'd', day(2021)),
+        'That is before the place from Jun 14, 2022, so the order of places '
+        'changes.',
+      );
+      expect(
+        advice(h, 'd', day(2022, 12)),
+        'That is before the removal on Mar 1, 2023, so the order of places '
+        'changes.',
+      );
+    });
+
+    test('S05-5 AC9: of a replaced row and the row that counts on one date, '
+        'the one that counts is named', () {
+      // A place and a later "not there" row share Jun 2, 2025: the "not
+      // there" row counts, so it is the removal.
+      final removal = history([
+        place('a', null, spot(1)),
+        place('same', day(2025, 6, 2), spot(2), order: 1),
+        gone('gone', day(2025, 6, 2), order: 2),
+      ]);
+      expect(
+        advice(removal, 'a', day(2026)),
+        'That is after the removal on Jun 2, 2025, so the order of places '
+        'changes.',
+      );
+      // The other way round, the place counts.
+      final placed = history([
+        place('a', null, spot(1)),
+        gone('gone', day(2025, 6, 2), order: 1),
+        place('same', day(2025, 6, 2), spot(2), order: 2),
+      ]);
+      expect(
+        advice(placed, 'a', day(2026)),
+        'That is after the place from Jun 2, 2025, so the order of places '
+        'changes.',
+      );
     });
   });
 }

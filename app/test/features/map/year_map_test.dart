@@ -472,7 +472,9 @@ void main() {
     // past year, so "This map can't be changed yet." no longer shows beside
     // them; "Delete" stays off until S05-14. Was: the line above the
     // buttons, and "Move" off.
-    testWidgets('S05-3 AC7, S05-10: on a past year "Delete" is off and "Log '
+    // S05-5 (2026-12-06): the sheet's "Delete" is now "Remove", still off
+    // here until S05-14.
+    testWidgets('S05-3 AC7, S05-10: on a past year "Remove" is off and "Log '
         'work here" works; "Move" is on (S05-10), so the sheet doesn\'t say '
         '"This map can\'t be changed yet."', (tester) async {
       final ranch = await YearRanch.make();
@@ -488,7 +490,7 @@ void main() {
         isTrue,
       );
       expect(
-        enabled(tester, featureSheetButton(FeatureSheetTexts.delete)),
+        enabled(tester, featureSheetButton(FeatureSheetTexts.remove)),
         isFalse,
       );
       expect(enabled(tester, logWork), isTrue);

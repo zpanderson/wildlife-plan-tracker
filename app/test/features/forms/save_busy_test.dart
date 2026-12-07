@@ -162,13 +162,23 @@ class _HeldFeatures extends MapFeatureRepository with _Hold {
         currentUserId: app.settings.currentUserId,
       );
 
+  // S05-5 (2026-12-06): the form adds through `addPlaced` (with "On the
+  // property since"), which `add` calls too; the hold is there. Was an
+  // override of `add`.
   @override
-  Future<StoredMapFeature> add(
+  Future<StoredMapFeature> addPlaced(
     String propertyId,
-    MapFeatureFields fields,
-  ) async {
+    MapFeatureFields fields, {
+    DateTime? since,
+    DateTime? takenDown,
+  }) async {
     await hold();
-    return super.add(propertyId, fields);
+    return super.addPlaced(
+      propertyId,
+      fields,
+      since: since,
+      takenDown: takenDown,
+    );
   }
 
   @override

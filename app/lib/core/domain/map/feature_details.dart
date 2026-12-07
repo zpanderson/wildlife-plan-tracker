@@ -6,6 +6,7 @@ library;
 import '../activity.dart';
 import '../advice.dart';
 import '../dashboard.dart';
+import '../formatting.dart';
 import 'feature_form.dart';
 import 'geo_point.dart';
 import 'geometry.dart';
@@ -338,3 +339,64 @@ String? moveRoughPositionWarning(double? meters) {
 
 /// The delete dialog's title (S03-10 AC6).
 String deleteFeatureTitle(String name) => 'Delete $name?';
+
+/// The texts of "Remove" and "It's back" on today's map (S05-5; MAP-16,
+/// D38, O49 questions 5 and 6; `sprint-05.md`, "Texts and labels"; design
+/// 6.1 and 6.11). "Delete" then opens today's "Delete Feeder 4?" dialog,
+/// [deleteFeatureTitle] and [deleteFeatureMessage], unchanged (design 6.1,
+/// "Delete" still asks twice).
+abstract final class RemoveTexts {
+  /// The feature sheet's button, replacing "Delete" (S05-5 AC1).
+  static const remove = 'Remove';
+
+  /// "Remove"'s box, its title: "Remove Feeder 4?"
+  static String title(String name) => 'Remove $name?';
+
+  /// The box's first answer.
+  static const noLongerThere = 'No longer there';
+
+  /// The line under "No longer there": "From today. It stays on earlier
+  /// years' maps with its entries and photos." After "Change date",
+  /// "today" reads as the date chosen, as under "It moved": "From Nov 20,
+  /// 2026. It stays on …".
+  static String noLongerThereLine(DateTime date, {required DateTime today}) =>
+      'From ${_fromDay(date, today)}. It stays on earlier years\' maps with '
+      'its entries and photos.';
+
+  /// The box's second answer, which opens today's dialog.
+  static const delete = 'Delete';
+
+  /// The line under "Delete" (design 6.1: the dialog says what happens to
+  /// the entries and photos).
+  static const deleteLine = 'It was a mistake. It goes from every year.';
+
+  /// The removed feature's button, beside "Removed Jun 2, 2026" (S05-5
+  /// AC5).
+  static const itsBack = "It's back";
+
+  /// "It's back"'s box, its title: "Put Feeder 4 back on the map?"
+  static String backTitle(String name) => 'Put $name back on the map?';
+
+  /// Its one line: "From today. Earlier dates don't change."; after
+  /// "Change date", "From Nov 20, 2026. Earlier dates don't change."
+  static String backLine(DateTime date, {required DateTime today}) =>
+      "From ${_fromDay(date, today)}. Earlier dates don't change.";
+
+  /// Its button.
+  static const putItBack = 'Put it back';
+
+  /// The message after "No longer there", in any view: "Feeder 4 is off
+  /// the map from Jan 1, 2023."
+  static String offTheMap(String name, DateTime date) =>
+      '$name is off the map from ${formatDate(calendarDate(date))}.';
+
+  /// The message after "It's back": "Feeder 4 is back from Dec 5, 2026."
+  static String isBack(String name, DateTime date) =>
+      '$name is back from ${formatDate(calendarDate(date))}.';
+
+  /// "today" when [date] is [today]'s calendar date, else the date.
+  static String _fromDay(DateTime date, DateTime today) =>
+      calendarDate(date) == calendarDate(today)
+      ? 'today'
+      : formatDate(calendarDate(date));
+}

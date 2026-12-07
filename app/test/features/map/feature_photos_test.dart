@@ -307,11 +307,14 @@ void main() {
           preparedPhoto(property.id),
         ], featureId: feeder.id);
         await openSheet(tester, photos, feeder.id);
-        final delete = inSheet(find.widgetWithText(OutlinedButton, 'Delete'));
+        // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box, opens
+        // today's dialog, unchanged.
+        final delete = inSheet(find.widgetWithText(OutlinedButton, 'Remove'));
         await tester.ensureVisible(delete);
         await tester.pumpAndSettle();
         await tester.tap(delete);
         await tester.pumpAndSettle();
+        await chooseDeleteInRemoveBox(tester);
         expect(
           dialogText(
             'It will be removed from the map. Its 2 photos are deleted with it. '
