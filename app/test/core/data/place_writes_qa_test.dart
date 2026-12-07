@@ -2235,6 +2235,63 @@ void main() {
       expect(await snapshot(), before);
     });
   });
+
+  // QA S05-28 (round 17, 2026-12-07): S05-28 made `_now` here and in
+  // `place_writes_test.dart` a local time. At 3 pm local time a clock's
+  // UTC and local dates are the same day in UTC, Chicago and Sydney (and
+  // they were at 3 pm UTC in UTC and Chicago), so no test of a stored
+  // moment's added date tells a created_at read in UTC from one read in
+  // local time (D2) in CI's two zones. These write the first row at a
+  // moment whose UTC date is another day than its local date in the zone
+  // the test runs in, so such a read fails in every zone but UTC.
+  group('QA S05-28 (round 17): an added date is its created_at\'s local '
+      'date', () {
+    /// A moment on Mar 3, 2025 in UTC that is Mar 4 east of UTC and Mar 2
+    /// west of it.
+    DateTime split() {
+      final offset = DateTime.utc(2025, 3, 3, 12).toLocal().timeZoneOffset;
+      return offset > Duration.zero
+          ? DateTime.utc(2025, 3, 3, 23, 59)
+          : DateTime.utc(2025, 3, 3, 0, 1);
+    }
+
+    test('QA S05-28 (round 17): a boundary first drawn at a moment whose '
+        'UTC date is another day: its added date, for the write and the '
+        'screen alike, is the local date', () async {
+      final drawn = split();
+      data.stamps.now = drawn;
+      await data.properties.setBoundary(propertyId, outline(1));
+      data.stamps.now = _now;
+      expect((await rawBoundary(propertyId)).single.createdAt, drawn);
+      expect(
+        await data.properties.boundaryAddedOn(propertyId),
+        localDate(drawn),
+      );
+      expect((await boundary.parent(propertyId))!.addedOn, localDate(drawn));
+      if (drawn.toLocal().timeZoneOffset != Duration.zero) {
+        expect(localDate(drawn), isNot(day(2025, 3, 3)));
+      }
+    });
+
+    test('QA S05-28 (round 17): a feature added at a moment whose UTC date '
+        'is another day: its added date is the local date', () async {
+      final added = split();
+      data.stamps.now = added;
+      final feature = await features.add(
+        propertyId,
+        MapFeatureFields(
+          type: MapFeatureType.feeder,
+          name: 'Feeder 1',
+          geometry: toGeoJson(PointGeometry(GeoPoint(30.75, -98.67))),
+        ),
+      );
+      data.stamps.now = _now;
+      expect((await places.parent(feature.id))!.addedOn, localDate(added));
+      if (added.toLocal().timeZoneOffset != Duration.zero) {
+        expect(localDate(added), isNot(day(2025, 3, 3)));
+      }
+    });
+  });
 }
 
 /// [text] as a `changes` value: the stored text as JSON (M10).

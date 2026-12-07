@@ -7651,7 +7651,7 @@ S05-14 and S05-6"); none is `[manual]`.
 
 ### S05-28 Date tests that pass in any time zone (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 17)
 Traces: D2 (dates read by their fields), O58 (CI's two zones, unchanged), T1, T2, T4; QA observations 41 (round 7), 46 (round 8), 66 (round 14) and 67 (round 15)
 
 Added on 2026-12-06 by the second triage. Test files only: no code under
@@ -7895,7 +7895,36 @@ expected dates are built changed, and each changed test has a dated note
      test using them runs on the local clock. Only the listed tests carry
      a per-test note; each fixture carries its own note.
   3. The eight files and the six AC3 files also pass in Kiritimati
-     (UTC+14) and Pago Pago (UTC-11), which no earlier run covered. `MapFilter.showing` goes (optional)
+     (UTC+14) and Pago Pago (UTC-11), which no earlier run covered.
+
+**QA (round 17, 2026-12-07, on `baa7ddb`)**
+
+Done. All four criteria pass (`docs/qa/sprint-05-report.md`, "Round 17:
+S05-28"); AC3's and AC4's manual checks were made from the logs and by
+reading.
+
+- **The helper** imports only `lib/` (T2). Its tests catch a helper that
+  reads UTC in every zone but UTC, and one that builds its clock in UTC
+  (QA's probes). QA added 2 tests that pick a moment whose UTC and local
+  dates differ in the zone they run in.
+- **Every changed test** keeps its tests and assertions (the same counts
+  per file as at `6ac5baf`), and only how its clock or expected date is
+  built changed, with a dated note. The 17 files pass in UTC, Chicago,
+  Sydney, Kiritimati and Pago Pago (537 each, QA's 4 included).
+- **The local fixtures** are no weaker: at 15:00, UTC or local, no test
+  told a UTC read of an added date from a local one in CI's zones, before
+  or after. QA added 2 tests in `place_writes_qa_test.dart` that do, in
+  Chicago too (observation 85).
+- **AC3:** 43 failures in Sydney, 13 fixed and 30 listed; QA's Sydney run
+  of six of the 18 listed files found the same 12, each the app rightly
+  showing the local date.
+- **Observations 82 to 85** (no defect): S05-29's heading, which the
+  handoff swallowed and QA restored (next); the "13 more" heading that
+  lists 19, and the list of 30 kept only in this handoff; `RemoveRanch`'s
+  May 1 clock, which passes local too; and choosing a moment near
+  midnight to test a stored moment's local date.
+
+### S05-29 `MapFilter.showing` goes (optional)
 
 Status: Todo
 Traces: MAP-9, S03-13 AC5, S04-31, S04-38, D21; design 6.3; QA observations 39 (round 6) and 50 (round 10); S05-25 AC1
