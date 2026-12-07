@@ -6,8 +6,11 @@
 // S03-10 adds "Move"'s bar, which sits where the crosshair bar does.
 // S03-13 adds the filter bar ("Showing 3 of 4 features"), a status card,
 // and the legend, which takes the bottom card's place.
+// S05-26 (2026-12-07) adds "Show property" under "Go to my location" where
+// the property has a place, and a short landscape phone (AC6).
 // The real surface draws the credit, with a fake tile source (no network)
 // and Roboto, so text has real widths.
+import 'package:flutter/rendering.dart' show RenderFlex;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,6 +78,11 @@ enum Mode {
   /// Whether a bar replaces "Add" under the map.
   bool get hasBar => this == placing || this == moving;
 
+  /// Whether [pumpMap]'s `place` gives the property a placed point, so
+  /// "Show property" shows (S05-26, added on 2026-12-07): every mode but
+  /// the new property's.
+  bool get showsProperty => this != card && this != finding;
+
   const Mode(this.label);
   final String label;
 }
@@ -98,14 +106,24 @@ Future<void> useLargeText(
 
 /// The Map tab, offline (or [online], with no banner), with the real surface
 /// and a location service that waits for the test.
+///
+/// With [place] (S05-26 AC6, added on 2026-12-07), the property has a
+/// placed point in the modes that have something on the map
+/// ([Mode.showsProperty]), so "Show property" is among the map's buttons;
+/// the features still choose where the map starts. Without it, the
+/// property is as before, for the other files that call this.
 Future<void> pumpMap(
   WidgetTester tester,
   Mode mode, {
   bool online = false,
+  bool place = false,
 }) async {
   final map = MapTestApp(realSurface: true);
   map.app.network.online = online;
   final property = await map.property('Rocking R');
+  if (place && mode.showsProperty) {
+    await map.app.properties.setMapPoint(property.id, showPropertyPoint);
+  }
   if (mode == Mode.feature || mode == Mode.placing || mode == Mode.legend) {
     await map.addArea(property.id, 'Plot', [
       GeoPoint(30.74, -98.69),
@@ -161,6 +179,76 @@ Future<void> pumpMap(
       await startMoving(tester, feeder!);
   }
 }
+
+/// The Map tab offline with the real surface, on a property with a
+/// boundary and a food plot inside it (S05-26 AC6).
+Future<void> pumpBoundaryMap(WidgetTester tester) async {
+  final map = MapTestApp(realSurface: true);
+  map.app.network.online = false;
+  final property = await map.property('Rocking R');
+  await map.app.properties.setBoundary(
+    property.id,
+    AreaGeometry([
+      AreaPart([
+        GeoPoint(30.73, -98.70),
+        GeoPoint(30.73, -98.68),
+        GeoPoint(30.75, -98.68),
+        GeoPoint(30.75, -98.70),
+      ]),
+    ]),
+  );
+  await map.addArea(property.id, 'Plot', [
+    GeoPoint(30.74, -98.69),
+    GeoPoint(30.74, -98.685),
+    GeoPoint(30.745, -98.685),
+    GeoPoint(30.745, -98.69),
+  ]);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...map.app.overrides,
+        ...mapOverrides(tiles: map.tiles, location: PendingLocationService()),
+      ],
+      child: const WildlifePlanTrackerApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await openMap(tester);
+}
+
+/// Every `RenderFlex` on screen whose children are longer than it along
+/// its axis: those that overflow (S05-26 AC6).
+List<RenderFlex> overflowingFlexes(WidgetTester tester) => [
+  for (final flex in tester.allRenderObjects.whereType<RenderFlex>())
+    if (_childrenExtent(flex) > _extent(flex, flex) + 0.01) flex,
+];
+
+double _extent(RenderFlex flex, RenderBox box) =>
+    flex.direction == Axis.vertical ? box.size.height : box.size.width;
+
+double _childrenExtent(RenderFlex flex) {
+  var total = 0.0;
+  for (
+    var child = flex.firstChild;
+    child != null;
+    child = flex.childAfter(child)
+  ) {
+    total += _extent(flex, child);
+  }
+  return total;
+}
+
+/// The placed point of [pumpMap]'s property, beside its features (S05-26).
+final showPropertyPoint = GeoPoint(30.743, -98.686);
+
+/// The map's buttons, top to bottom: with [showProperty], "Show property"
+/// under "Go to my location" (S05-26 AC6, added on 2026-12-07).
+List<String> mapButtonTips({required bool showProperty}) => [
+  'Zoom in',
+  'Zoom out',
+  'Go to my location',
+  if (showProperty) showPropertyLabel,
+];
 
 /// A feeder and a gate on show, and a game camera that the stored filter
 /// hides (S03-13): the legend lists Supplemental food, "No activity",
@@ -320,7 +408,7 @@ void main() {
                 scale: scale,
                 brightness: brightness,
               );
-              await pumpMap(tester, mode);
+              await pumpMap(tester, mode, place: true);
               expect(tester.takeException(), isNull);
 
               final mapRect = tester.getRect(find.byType(MapSurface));
@@ -344,13 +432,17 @@ void main() {
                 tester,
                 find.ancestor(of: content, matching: find.byType(Card)).first,
               );
+              // S05-26 AC6 (2026-12-07): "Show property" too, where the
+              // property has a place; with none it isn't shown (AC3).
+              expect(
+                find.byTooltip(showPropertyLabel),
+                mode.showsProperty ? findsOneWidget : findsNothing,
+              );
               final overlays = <String, Rect>{
                 'banner': cardOf(find.text(offlineBannerText)),
-                for (final (i, tip) in [
-                  'Zoom in',
-                  'Zoom out',
-                  'Go to my location',
-                ].indexed)
+                for (final (i, tip) in mapButtonTips(
+                  showProperty: mode.showsProperty,
+                ).indexed)
                   'button $i': visibleRect(tester, find.byTooltip(tip)),
               };
               for (final MapEntry(key: name, value: rect) in overlays.entries) {
@@ -646,7 +738,7 @@ void main() {
                 scale: scale,
                 brightness: brightness,
               );
-              await pumpMap(tester, Mode.feature);
+              await pumpMap(tester, Mode.feature, place: true);
               await startDrawMode(tester, mode);
               expect(tester.takeException(), isNull);
 
@@ -713,7 +805,8 @@ void main() {
                       )
                       .first,
                 ),
-                for (final tip in ['Zoom in', 'Zoom out', 'Go to my location'])
+                // S05-26 AC6 (2026-12-07): "Show property" too.
+                for (final tip in mapButtonTips(showProperty: true))
                   tip: visibleRect(tester, find.byTooltip(tip)),
               };
               expect(overlays['banner']!.height, greaterThan(40));
@@ -792,7 +885,7 @@ void main() {
               scale: scale,
               brightness: brightness,
             );
-            await pumpMap(tester, Mode.legend);
+            await pumpMap(tester, Mode.legend, place: true);
             await startDrawMode(tester, DrawMode.area);
             expect(tester.takeException(), isNull);
             expect(find.byKey(const ValueKey('map-legend')), findsNothing);
@@ -830,7 +923,8 @@ void main() {
                     )
                     .first,
               ),
-              for (final tip in ['Zoom in', 'Zoom out', 'Go to my location'])
+              // S05-26 AC6 (2026-12-07): "Show property" too.
+              for (final tip in mapButtonTips(showProperty: true))
                 tip: visibleRect(tester, find.byTooltip(tip)),
             };
             for (final MapEntry(key: name, value: rect) in overlays.entries) {
@@ -933,14 +1027,14 @@ void main() {
                 scale: scale,
                 brightness: brightness,
               );
-              await pumpMap(tester, mode);
+              await pumpMap(tester, mode, place: true);
 
               Map<String, Rect> lifted() => {
-                for (final (i, tip) in [
-                  'Zoom in',
-                  'Zoom out',
-                  'Go to my location',
-                ].indexed)
+                // S05-26 AC6 (2026-12-07): "Show property" too, where the
+                // property has a place.
+                for (final (i, tip) in mapButtonTips(
+                  showProperty: mode.showsProperty,
+                ).indexed)
                   'button $i': visibleRect(tester, find.byTooltip(tip)),
                 if (mode != Mode.placing) 'Add': tester.getRect(addFab),
                 if (mode == Mode.card)
@@ -1017,11 +1111,8 @@ void main() {
                   height: 48,
                 );
                 expect(cross.center, mapRect.center);
-                for (final tip in [
-                  'Zoom in',
-                  'Zoom out',
-                  'Go to my location',
-                ]) {
+                // S05-26 AC6 (2026-12-07): "Show property" too.
+                for (final tip in mapButtonTips(showProperty: true)) {
                   expect(
                     overlaps(tester.getRect(find.byTooltip(tip)), cross),
                     isFalse,
@@ -1040,6 +1131,234 @@ void main() {
           );
         }
       }
+    }
+  }
+
+  // S05-26's reading 2 (2026-12-07), as built: S04-32 AC2's cramped case
+  // (QA round 5) with "Show property". The map is too short for one column
+  // and the four buttons take one row; the status cards keep 80 dp, too
+  // narrow for S05-15's "More" at 2.0x. For the analyst (the story's
+  // notes: the button stays, the analyst decides).
+  testWidgets(
+    "S05-26 AC6 (as built: S05-26's reading 2): drawing an area with the "
+    'longest message showing on a 320 x 568 dp phone at 2.0x text, on a '
+    'property with a placed point, the map is under 240 dp and its four '
+    'buttons sit in one row: "Zoom in" and "Zoom out" cover part of the '
+    "crosshair's square, and the status cards' \"More\" overflows its "
+    'column; when the message goes, nothing does',
+    (tester) async {
+      await useLargeText(tester, phone: const Size(320, 568), scale: 2);
+      await pumpMap(tester, Mode.feature, place: true);
+      await startDrawMode(tester, DrawMode.area);
+      ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
+          .showSnackBar(const SnackBar(content: Text(locationTimeoutMessage)));
+      await tester.pumpAndSettle();
+      final error = tester.takeException();
+      expect(
+        '$error',
+        contains('A RenderFlex overflowed by 31 pixels on the right'),
+      );
+      expect(overflowingFlexes(tester), [
+        isA<RenderFlex>().having(
+          (flex) => '${flex.debugCreator}',
+          'creator',
+          contains("Container-[<'map-status-more-pill'>]"),
+        ),
+      ]);
+      final mapRect = tester.getRect(find.byType(MapSurface));
+      expect(mapRect.height, lessThan(240));
+      final cross = Rect.fromCenter(
+        center: mapRect.center,
+        width: MapCrosshair.size,
+        height: MapCrosshair.size,
+      );
+      final tips = mapButtonTips(showProperty: true);
+      final rects = {
+        for (final tip in tips) tip: tester.getRect(find.byTooltip(tip)),
+      };
+      expect({for (final rect in rects.values) rect.top}, hasLength(1));
+      expect(
+        [
+          for (final tip in tips)
+            if (overlaps(rects[tip]!, cross)) tip,
+        ],
+        ['Zoom in', 'Zoom out'],
+      );
+
+      ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
+          .hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(overflowingFlexes(tester), isEmpty);
+      final after = Rect.fromCenter(
+        center: tester.getRect(find.byType(MapSurface)).center,
+        width: MapCrosshair.size,
+        height: MapCrosshair.size,
+      );
+      for (final tip in tips) {
+        expect(
+          overlaps(tester.getRect(find.byTooltip(tip)), after),
+          isFalse,
+          reason: tip,
+        );
+      }
+    },
+  );
+
+  // S05-26 AC6 (added on 2026-12-07): on a short landscape phone at the
+  // largest text, offline, on a property with a boundary, the four map
+  // buttons wrap into columns (D03-111) and stay whole and clear of
+  // everything else, with no tool and with the crosshair's bar.
+  for (final brightness in Brightness.values) {
+    for (final crosshair in [false, true]) {
+      testWidgets(
+        'S05-26 AC6: offline on a 640 x 360 dp phone at text scale 2.0 '
+        '(${brightness.name}), a property with a boundary, '
+        '${crosshair ? 'with the crosshair bar' : 'with no tool'}: every map '
+        'button is whole and at least 48 dp, none overlaps another, the '
+        'status cards, the credit or '
+        '${crosshair ? "the crosshair's square" : '"Add"'}, and they wrap '
+        'into columns${crosshair ? '; nothing overflows but the crosshair '
+                  "bar's own buttons (as built: S05-26's reading 1, the bar "
+                  'is 2.4 dp short at this size without the button too)' : ''
+                  ', and nothing overflows'}',
+        (tester) async {
+          await useLargeText(
+            tester,
+            phone: const Size(640, 360),
+            scale: 2,
+            brightness: brightness,
+          );
+          await pumpBoundaryMap(tester);
+          if (crosshair) {
+            await openSheet(tester);
+            await tester.ensureVisible(find.text(AddSheetTexts.pointAtCenter));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(AddSheetTexts.pointAtCenter));
+            await tester.pumpAndSettle();
+            expect(find.byType(CrosshairBar), findsOneWidget);
+            // As built (S05-26's reading 1, 2026-12-07): the crosshair
+            // bar, capped at 40% of a 224 dp body (D03-140), is 2.4 dp
+            // short of its prompt's gap and its 56 dp buttons, at e14ba5b
+            // too, before "Show property". The only overflow is the bar's;
+            // the map's buttons are checked below.
+            final error = tester.takeException();
+            expect(
+              '$error',
+              contains('A RenderFlex overflowed by 2.4 pixels on the bottom'),
+            );
+            expect(overflowingFlexes(tester), [
+              isA<RenderFlex>().having(
+                (flex) => '${flex.debugCreator}',
+                'creator',
+                contains("Material-[<'crosshair-bar'>]"),
+              ),
+            ]);
+          }
+          expect(tester.takeException(), isNull);
+          if (!crosshair) expect(overflowingFlexes(tester), isEmpty);
+          expect(find.text(offlineBannerText), findsOneWidget);
+
+          final mapRect = tester.getRect(find.byType(MapSurface));
+          final creditText = tester.getRect(
+            find.descendant(
+              of: find.byType(MapCredit),
+              matching: find.byType(Text),
+            ),
+          );
+          final tips = mapButtonTips(showProperty: true);
+          final buttons = <String, Rect>{};
+          for (final tip in tips) {
+            final button = find.ancestor(
+              of: find.byTooltip(tip),
+              matching: find.byType(IconButton),
+            );
+            final rect = tester.getRect(button);
+            // Whole on screen: not clipped, and on the map.
+            expect(visibleRect(tester, button), rect, reason: tip);
+            expect(mapRect.contains(rect.topLeft), isTrue, reason: tip);
+            expect(mapRect.contains(rect.bottomRight), isTrue, reason: tip);
+            expect(rect.width, greaterThanOrEqualTo(48), reason: tip);
+            expect(rect.height, greaterThanOrEqualTo(48), reason: tip);
+            // Its filled shape too, not only its tap target.
+            final shape = tester.getSize(
+              find
+                  .descendant(of: button, matching: find.byType(Material))
+                  .first,
+            );
+            expect(shape.width, greaterThanOrEqualTo(48), reason: tip);
+            expect(shape.height, greaterThanOrEqualTo(48), reason: tip);
+            buttons[tip] = rect;
+          }
+          final others = <String, Rect>{
+            'the credit': creditText,
+            'the status cards': visibleRect(
+              tester,
+              find
+                  .ancestor(
+                    of: find.text(offlineBannerText),
+                    matching: find.byType(Card),
+                  )
+                  .first,
+            ),
+            if (crosshair)
+              "the crosshair's square": Rect.fromCenter(
+                center: mapRect.center,
+                width: MapCrosshair.size,
+                height: MapCrosshair.size,
+              )
+            else
+              'Add': tester.getRect(addFab),
+          };
+          if (crosshair) {
+            expect(addFab, findsNothing);
+            expect(
+              tester.getCenter(find.byKey(const ValueKey('map-crosshair'))),
+              mapRect.center,
+            );
+          }
+          for (final MapEntry(key: name, value: rect) in buttons.entries) {
+            for (final MapEntry(key: other, value: otherRect)
+                in buttons.entries) {
+              if (other == name) continue;
+              expect(
+                overlaps(rect, otherRect),
+                isFalse,
+                reason: '$name $rect covers $other $otherRect',
+              );
+            }
+            for (final MapEntry(key: other, value: otherRect)
+                in others.entries) {
+              expect(
+                overlaps(rect, otherRect),
+                isFalse,
+                reason: '$name $rect covers $other $otherRect',
+              );
+            }
+          }
+          // D03-111's columns: the buttons run down each column in order,
+          // and the columns sit side by side, 8 dp apart.
+          final columns = <double, List<String>>{};
+          for (final tip in tips) {
+            (columns[buttons[tip]!.left] ??= []).add(tip);
+          }
+          expect(columns.length, greaterThan(1), reason: '$columns');
+          final lefts = columns.keys.toList()..sort();
+          for (var i = 1; i < lefts.length; i++) {
+            expect(lefts[i] - lefts[i - 1], 56, reason: '$columns');
+          }
+          expect(
+            [for (final left in lefts) ...columns[left]!],
+            tips,
+            reason: '$columns',
+          );
+          debugPrint(
+            'S05-26 AC6 (${crosshair ? 'crosshair' : 'no tool'}): map '
+            '${mapRect.height}dp tall; columns $columns',
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   }
 }

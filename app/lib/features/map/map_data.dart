@@ -14,6 +14,7 @@ import '../../core/domain/map/map_shown.dart';
 import '../../core/domain/map/map_views.dart';
 import '../../core/domain/map/placement_changes.dart' show PlaceQuestion;
 import '../../core/domain/map/placements.dart';
+import '../../core/domain/map/show_property.dart';
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/map/map_providers.dart';
@@ -308,14 +309,15 @@ final entryYearsByFeatureProvider = StreamProvider.autoDispose
 /// What the map shows for a property: the scene, and where the camera
 /// starts ([mapStart], S04-4 AC1); with the filter, how many features it
 /// shows, and its legend (S03-13); the property's icon choices, which the
-/// legend and the filter sheet draw with (S04-6 AC6); and the view it
-/// shows (S05-3).
+/// legend and the filter sheet draw with (S04-6 AC6); the view it shows
+/// (S05-3); and where "Show property" moves the camera (S05-26).
 final class MapView {
   MapView({
     required this.scene,
     required this.start,
     required this.isEmpty,
     this.propertyPoint,
+    this.propertyTarget,
     MapFilter? filter,
     this.counts = const FeatureCounts(shown: 0, total: 0),
     MapLegend? legend,
@@ -333,6 +335,12 @@ final class MapView {
   /// The property's map point when it is placed or the address's; null
   /// when it comes from the boundary, or there is none (S04-4 AC6).
   final GeoPoint? propertyPoint;
+
+  /// Where "Show property" moves the camera ([showPropertyTarget], S05-26
+  /// AC1): the view's boundary, else today's, else the property's placed
+  /// or address's point; null with none of them, and then the button
+  /// isn't shown (AC3).
+  final MapStart? propertyTarget;
 
   /// Whether the property has nothing to show in any year, so the empty
   /// card shows (S04-4 AC5, S05-3 AC3; [nothingInAnyYear]).
@@ -390,6 +398,8 @@ final class MapView {
     start: start,
     isEmpty: isEmpty,
     propertyPoint: propertyPoint,
+    // While a tool runs the button stays (S05-26 AC5).
+    propertyTarget: propertyTarget,
     filter: filter,
     counts: counts,
     legend: legend,
@@ -546,6 +556,11 @@ final mapViewProvider = Provider.autoDispose
             mapPoint: propertyPoint,
           ),
           propertyPoint: propertyPoint,
+          propertyTarget: showPropertyTarget(
+            viewBoundary: area,
+            todaysBoundary: todaysArea,
+            mapPoint: mapPoint,
+          ),
           filter: saved,
           counts: FeatureCounts.of(features, visible),
           legend: MapLegend.of(
