@@ -195,7 +195,10 @@ void main() {
         'feature_form_screen.dart',
         _read('feature_form_screen.dart'),
       );
-      expect(form.waits, 2);
+      // Changed on 2026-12-06 by S05-5 AC4: "On the property since"'s
+      // picker is a third wait, followed by the check (`asked.still`, the
+      // form's route). Was `expect(form.waits, 2)`.
+      expect(form.waits, 3);
       expect(form.problems, isEmpty);
       final icons = scanLateAnswerSource(
         'map_icons_screen.dart',

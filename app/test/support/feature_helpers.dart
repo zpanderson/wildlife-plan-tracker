@@ -240,3 +240,11 @@ Future<void> pushTo(WidgetTester tester, String location) async {
   );
   await tester.pumpAndSettle();
 }
+
+/// S05-5 AC3: "Delete" in "Remove Feeder 4?", the box the feature sheet's
+/// "Remove" opens: the box closes and today's "Delete Feeder 4?" dialog
+/// shows.
+Future<void> chooseDeleteInRemoveBox(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('remove-delete')));
+  await tester.pumpAndSettle();
+}

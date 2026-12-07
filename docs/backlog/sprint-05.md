@@ -4561,7 +4561,7 @@ screen sends anything different. No code change.
 
 ### S05-5 "No longer there", and "On the property since"
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, MAP-4, MAP-16 (proposed, Q205), NFR-5, D3, D31, D38, O49 (questions 5 and 6), S04-34, D04-17, v0.4.0 observation 120 (AC8); design 6.1 ("On today's map": "Delete" still asks twice, "It's back" is its own box in every view), 6.3, 6.6, 6.11
 
 Today's map and the current year only; S05-14 does a past year and a date.
@@ -4654,6 +4654,143 @@ so that it stays on earlier years' maps with its entries and photos.
   `_delete`'s flow.
 - If S05-19 is built (step 0), the feature form's "On the property since"
   (AC4) is one more input given to its session.
+
+**Handoff (developer, 2026-12-06)**
+
+Built on `4bb56af`. Every criterion is `[unit]` or `[widget]` and has a
+test; none is `[manual]`. No package, schema, stored name or stored
+format change; `core/domain/` stays pure (only `formatting.dart` is newly
+imported by `feature_details.dart`). `map_screen.dart` isn't touched.
+
+- **What changed (`app/lib/`):**
+  - `core/domain/map/placement_checks.dart` (AC9): `dateOrderAdvice`
+    names a "not there" row passed as "the removal on Jun 2, 2025"
+    ("after" or "before"); a place still reads "the place from …". The row
+    named is the one the new date now sits next to (the last passed when
+    later, the first when earlier); of two rows on one date, the one that
+    counts is named. S05-6's "Change date" calls the same function.
+  - `core/domain/map/feature_details.dart`: `RemoveTexts` ("Remove",
+    "Remove Feeder 4?", "No longer there" and its line, "Delete" and its
+    line, "It's back", "Put Feeder 4 back on the map?", its line, "Put it
+    back", and the two messages). After "Change date" the lines read the
+    date chosen in place of "today", as "It moved"'s does.
+    `deleteFeatureTitle` and `deleteFeatureMessage` are unchanged.
+  - `features/map/remove_box.dart` (new): `RemoveFeatureDialog` ("Remove
+    Feeder 4?": "No longer there", its line, "Change date" with
+    `offerNoLongerThere`'s limits, S05-13's `entriesOtherSideAdvice`; then
+    "Delete" and its line; "Cancel") and `BackDialog` ("Put Feeder 4 back
+    on the map?": its line, "Change date" with `offerBack`'s limits, the
+    maps line from `changedDates(q, back)`, "Cancel", "Put it back"). Both
+    use S05-4's `pickChangeDate`, `ChangeBoxCancel` and 48 dp buttons, and
+    take the day picked only while the box is the route on top (D44).
+    When "No longer there" isn't offered with a reason (already removed),
+    the box shows S05-13's line and "To change that, use "Where it's
+    been"." in its place, and offers "Delete" only.
+  - `features/map/feature_sheet.dart`: the button reads "Remove"
+    (`FeatureSheetTexts.remove`) and opens `_remove`, which asks about the
+    place the view shows, taken as the box opens (D40). "Delete" then runs
+    `_delete`, today's dialog, unchanged. `_noLongerThere` writes S05-9's
+    `notThereFrom(…, view: question.view)`; `_back` writes `back`. Each
+    marks the sheet closing during its write; on success the sheet closes
+    (only while its route is current, D04-17) and the message shows in the
+    Map tab; a failure or refusal says "The change couldn't be saved."
+    over the sheet, which stays and works (AC6). "It's back" sits under the
+    place line "Removed …" when `offerBack` offers it; it is off with
+    "Remove" on a past year and on a date (`toolsOnIn`). AC8: `_addPhotos`
+    does nothing while the sheet is closing.
+  - `features/map/feature_form_screen.dart` (AC4): "On the property since",
+    last on the form, after the location or size (read-only field, the
+    picker with any day up to today, a clear button, "Leave blank if it has
+    always been there." as its helper, and the advice under it). The
+    picker's answer is used only while the form's route is current (D44:
+    `SheetAsking`'s route token, so the wait passes S05-18's scan).
+    A new feature saves through `addPlaced(since:)`. An edited feature's
+    field shows its first place's date (the first place with a shape) and,
+    only when it changed, saves through `FeatureService.update`. `_since`
+    joins `_inputs` (D31). Its check is the write's: `whenThereProblems`
+    for a new feature, `placementDateProblem` for an edited one.
+  - `core/data/feature_service.dart`: `update(featureId, fields,
+    {firstPlace, since})`: the fields and S05-9's `setDate` for the first
+    place, named with the dates the form was shown (D40), in one
+    transaction (drift nests the two writes' own), so a refused date
+    writes nothing, the name included. Without `firstPlace` (the date
+    unchanged) it is `MapFeatureRepository.update` alone, as before.
+- **Tests** (T1, T2; no test imports another test file):
+  - `test/features/map/feature_sheet_remove_test.dart` (new, 25): AC1,
+    AC2, AC3, AC5, AC6 (failed and refused, both writes; "Delete" refused;
+    the write ending after another property became current), AC7, AC8
+    ("No longer there").
+  - `test/features/map/feature_form_since_test.dart` (new, 10): AC4, AC6
+    (the form), AC9 on the form.
+  - `test/core/domain/map/placement_checks_test.dart`: AC9 (5).
+    `test/core/domain/map/feature_details_test.dart`: the texts (3).
+  - `test/support/system_bar_surfaces.dart` (AC7): rows for
+    `_FeatureSheetState._remove` and `_FeatureSheetState._back`.
+    `test/support/feature_helpers.dart`: `chooseDeleteInRemoveBox`.
+  - Changed with dated notes: QA's observation 120 test
+    (`late_answers_qa_test.dart`, AC8) now expects nothing to open and the
+    sheet to close, and loses "(as built)"; QA's round 4 test that pinned
+    "the place from Jun 2, 2025" for a "not there" row
+    (`placement_checks_qa_test.dart`, AC9) now expects "the removal on".
+    The tests that tapped the sheet's "Delete" now tap "Remove", then
+    "Delete" in its box; the dialog and its assertions are unchanged
+    (`feature_sheet_test.dart`, `feature_sheet_round11a_qa_test.dart`,
+    `failed_writes_map_test.dart`, `s04_34_map_round25_qa_test.dart`,
+    `late_answers_qa_test.dart`, `feature_photos_test.dart`,
+    `feature_photos_round12b_qa_test.dart`, `feature_gallery_copy_test.dart`,
+    `feature_photos_deleted_with_test.dart` and its round 9 and 11 QA
+    files). `map_fixes_test.dart`, `map_on_date_test.dart` and
+    `year_map_test.dart` check "Remove" off on a past year and a date.
+    QA's `late_answer_scan_qa_test.dart` (observation 2) counts the
+    feature form's three waits, not two (dated note). `save_busy_test.dart`'s
+    held feature repository holds `addPlaced`, which the form now calls
+    for a new feature (and `add` calls), instead of `add` (dated note).
+- **Probes** (each broken, its tests seen failing, then restored): AC8's
+  `_closing` check in `_addPhotos` (2 fail, QA's included); AC9's removal
+  naming (7 fail); the D04-17 check after "No longer there"'s write (2
+  fail); "It's back"'s failure shown in the Map tab instead of over the
+  sheet (2 fail); "It's back" on with tools off (1 fails); `_since` left
+  out of `_inputs` (1 fails); the form's write outside one transaction (2
+  fail); the `_back` row taken off the guard list (the S04-43 scan fails).
+- **Two findings of the first full run, fixed before the second:** the
+  field first sat above the location, where QA's 2.0x text check (S03-9
+  AC7, `add_point_round10b_qa_test.dart`) scrolled its helper half under
+  the app bar and the contrast guideline read the app bar's color; it is
+  now last on the form. And an edit that kept the date ran inside the new
+  transaction, where `save_busy_test.dart`'s held `update` blocked the
+  database and the test hung; such an edit no longer opens it.
+- **How to verify:** `flutter analyze` (no issues); the shards below. On
+  a phone: open a feeder's sheet, "Remove", "No longer there" (it leaves
+  today's map; "Feeder 4 is off the map from …"); choose this year in
+  "Filters" to see it "Removed …" with "It's back"; "Put it back".
+- **Full run (T4, committed shards `--of 3`, 2026-12-06, after the two
+  fixes below):** `flutter analyze` no issues. Shard 1: 233 files, 3,186
+  passed, 9 skipped, 25:40. Shard 2: 233 files, 3,211 passed, 1 skipped,
+  25:33 (1 and 2 together). Shard 3: 232 files, 2,894 passed, 2 skipped,
+  12:20. 9,291 passed, 12 skipped, none failed.
+- **Readings for QA and the analyst:**
+  1. After a successful "No longer there" or "It's back" the sheet
+     closes in every view, including the current year's, where the
+     feature stays on the map. Success messages go to the Map tab
+     (S04-32 AC1), which an open sheet covers; design 6.1 closes the
+     sheet only for a feature that left the view, and is silent on the
+     others.
+  2. Today's "Remove" box shows no maps line: AC1 doesn't list one, and
+     design 6.11 lists the maps line for a past year, a date, a fix from
+     "Where it's been" and "It's back" only. The gap row "Maps that
+     change: today's." names S05-5; if the analyst wants it under "No
+     longer there" on today's map, it is one line from `changedDates`.
+  3. Two cases have no line, by S05-13's offers: a place that began today
+     (moved or put back today) can't take "No longer there" (no day after
+     its date up to today), so the box offers "Delete" only; and a feature
+     removed today can't take "It's back" (no day after the "not there"
+     date), so the button doesn't show. "Where it's been" (S05-6) is the
+     way to undo either.
+  4. A new text with no row in "Texts and labels": the clear button's
+     tooltip on "On the property since", "Clear date" (for a screen
+     reader).
+  5. A sheet opened for a feature the view hasn't (from an entry, with
+     tools on) asks "Remove" about no place: the box offers "Delete" only.
 
 ### S05-20 Map tools and a change of property
 

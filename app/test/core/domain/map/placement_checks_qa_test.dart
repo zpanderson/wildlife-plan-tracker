@@ -298,8 +298,12 @@ void main() {
       expect(dateOrderAdvice(history: h, id: 'b', date: day(2021)), isNull);
     });
 
-    test('QA S05-13 AC7 (observation 22): a "not there" row passed is named '
-        '"the place from" its date', () {
+    // Changed on 2026-12-06 by S05-5 AC9 (QA observation 22): a "not
+    // there" row isn't a place, so the advice names it as the removal. Was
+    // "… a "not there" row passed is named "the place from" its date",
+    // expecting "That is after the place from Jun 2, 2025, …".
+    test('QA S05-13 AC7 (observation 22), S05-5 AC9: a "not there" row '
+        'passed is named "the removal on" its date', () {
       final h = history([
         place('a', null, spot(1)),
         place('b', day(2022, 6, 14), spot(2)),
@@ -307,7 +311,7 @@ void main() {
       ]);
       expect(
         dateOrderAdvice(history: h, id: 'b', date: day(2026))!.text,
-        'That is after the place from Jun 2, 2025, so the order of places '
+        'That is after the removal on Jun 2, 2025, so the order of places '
         'changes.',
       );
     });

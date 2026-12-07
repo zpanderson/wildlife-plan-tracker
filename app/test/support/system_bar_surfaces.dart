@@ -993,6 +993,9 @@ final barSurfaces = <BarSurface>[
     'dialog features/map/boundary_sheet.dart useBoundaryAcres',
     'dialog features/map/boundary_sheet.dart useBoundaryAcres #2',
     'dialog features/map/feature_sheet.dart _FeatureSheetState._delete',
+    // S05-5 AC7: "Remove Feeder 4?" and "Put Feeder 4 back on the map?".
+    'dialog features/map/feature_sheet.dart _FeatureSheetState._remove',
+    'dialog features/map/feature_sheet.dart _FeatureSheetState._back',
     'dialog features/map/map_screen.dart _PropertyMapState._confirmDiscard',
     'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
     // S05-4 AC9: "Edit shape"'s Save box, "Save the new shape of …?".

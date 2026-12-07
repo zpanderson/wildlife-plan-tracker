@@ -146,7 +146,8 @@ void main() {
       expect(inSheet(find.text('Not in the current plan')), findsNothing);
       expect(inSheet(find.text('By the windmill')), findsOneWidget);
       expect(inSheet(find.text('30.75102, -98.67541')), findsOneWidget);
-      for (final label in ['Log work here', 'Edit', 'Move', 'Delete']) {
+      // S05-5 AC1 (2026-12-06): "Delete" is now "Remove".
+      for (final label in ['Log work here', 'Edit', 'Move', 'Remove']) {
         expect(sheetButton(label), findsOneWidget, reason: label);
       }
       // The map draws it selected while the sheet is open.
@@ -765,7 +766,10 @@ void main() {
       await openMapTab(tester);
 
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       expect(find.text('Delete Feeder 4?'), findsOneWidget);
       expect(
         find.text(
@@ -778,7 +782,10 @@ void main() {
       expect((await map.row(feeder.id)).deletedAt, isNull);
       expect(sheet, findsOneWidget);
 
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
       await tester.pumpAndSettle();
       expect((await map.row(feeder.id)).deletedAt, isNotNull);
@@ -797,7 +804,10 @@ void main() {
       await openMapTab(tester);
 
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       expect(find.text('It will be removed from the map.'), findsOneWidget);
     });
   });

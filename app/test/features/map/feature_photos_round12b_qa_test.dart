@@ -118,7 +118,8 @@ void main() {
       await openSheet(tester, photos, feeder.id);
       await scrollToPhotos(tester);
       final add = inSheet(find.widgetWithText(OutlinedButton, 'Add photos'));
-      final delete = inSheet(find.widgetWithText(OutlinedButton, 'Delete'));
+      // S05-5 (2026-12-06): the sheet's "Delete" is now "Remove".
+      final delete = inSheet(find.widgetWithText(OutlinedButton, 'Remove'));
       expect(delete, findsOneWidget);
       expect(tester.getTopLeft(delete).dy, lessThan(tester.getTopLeft(add).dy));
     },

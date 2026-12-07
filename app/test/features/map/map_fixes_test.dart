@@ -1435,7 +1435,9 @@ void main() {
   });
 
   group('S05-10: the sheet on a past year and on a date', () {
-    testWidgets('S05-10: "Move" and "Edit shape" are on and "Delete" is off; '
+    // S05-5 (2026-12-06): the sheet's "Delete" is now "Remove", still off
+    // here until S05-14.
+    testWidgets('S05-10: "Move" and "Edit shape" are on and "Remove" is off; '
         'a feature with neither keeps "This map can\'t be changed yet."', (
       tester,
     ) async {
@@ -1456,7 +1458,7 @@ void main() {
       r.map.surface.tapFeature(r.feeder4);
       await tester.pumpAndSettle();
       expect(enabled(tester, button('Move')), isTrue);
-      expect(enabled(tester, button('Delete')), isFalse);
+      expect(enabled(tester, button('Remove')), isFalse);
       expect(find.text("This map can't be changed yet."), findsNothing);
       Navigator.of(tester.element(find.byType(FeatureSheet))).pop();
       await tester.pumpAndSettle();
@@ -1464,7 +1466,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(button('Move'), findsNothing);
       expect(button('Edit shape'), findsNothing);
-      expect(enabled(tester, button('Delete')), isFalse);
+      expect(enabled(tester, button('Remove')), isFalse);
       expect(find.text("This map can't be changed yet."), findsOneWidget);
     });
   });

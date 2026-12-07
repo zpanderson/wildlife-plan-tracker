@@ -428,7 +428,10 @@ void main() {
         ),
       ]);
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       await tester.tap(dialogButton('Delete'));
       await tester.pumpAndSettle();
 
@@ -438,9 +441,10 @@ void main() {
       expect(mapTabSnack(FeatureSheetTexts.deleteFailed), findsNothing);
       expect(find.byType(SnackBar), findsOneWidget);
       // The sheet still works under the message: "Delete" takes a tap and
-      // asks again.
-      expect(sheetButton('Delete').hitTestable(), findsOneWidget);
-      await tester.tap(sheetButton('Delete'));
+      // asks again (S05-5, 2026-12-06: the button is "Remove", and its
+      // box asks).
+      expect(sheetButton('Remove').hitTestable(), findsOneWidget);
+      await tester.tap(sheetButton('Remove'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.tap(dialogButton('Cancel'));

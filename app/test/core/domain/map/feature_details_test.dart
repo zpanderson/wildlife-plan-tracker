@@ -727,4 +727,68 @@ void main() {
       expect(advice.map((a) => a.kind).toSet(), {AdviceKind.note});
     });
   });
+
+  group('S05-5: the texts of "Remove" and "It\'s back"', () {
+    final today = DateTime.utc(2026, 12, 5);
+
+    test('S05-5 AC1: "Remove", "Remove Feeder 4?" and its answers\' lines, '
+        'as "Texts and labels" gives them', () {
+      expect(RemoveTexts.remove, 'Remove');
+      expect(RemoveTexts.title('Feeder 4'), 'Remove Feeder 4?');
+      expect(RemoveTexts.noLongerThere, 'No longer there');
+      expect(
+        RemoveTexts.noLongerThereLine(today, today: today),
+        "From today. It stays on earlier years' maps with its entries and "
+        'photos.',
+      );
+      // After "Change date", "today" reads as the date chosen.
+      expect(
+        RemoveTexts.noLongerThereLine(DateTime.utc(2026, 11, 20), today: today),
+        "From Nov 20, 2026. It stays on earlier years' maps with its entries "
+        'and photos.',
+      );
+      // A local midnight today is today (D2).
+      expect(
+        RemoveTexts.noLongerThereLine(DateTime(2026, 12, 5), today: today),
+        startsWith('From today.'),
+      );
+      expect(RemoveTexts.delete, 'Delete');
+      expect(
+        RemoveTexts.deleteLine,
+        'It was a mistake. It goes from every year.',
+      );
+      // "Delete" then opens today's dialog, unchanged (AC3).
+      expect(deleteFeatureTitle('Feeder 4'), 'Delete Feeder 4?');
+      expect(deleteFeatureMessage(0), 'It will be removed from the map.');
+    });
+
+    test('S05-5 AC5: "It\'s back" and its box', () {
+      expect(RemoveTexts.itsBack, "It's back");
+      expect(
+        RemoveTexts.backTitle('Feeder 4'),
+        'Put Feeder 4 back on the map?',
+      );
+      expect(
+        RemoveTexts.backLine(today, today: today),
+        "From today. Earlier dates don't change.",
+      );
+      expect(
+        RemoveTexts.backLine(DateTime.utc(2026, 9, 1), today: today),
+        "From Sep 1, 2026. Earlier dates don't change.",
+      );
+      expect(RemoveTexts.putItBack, 'Put it back');
+    });
+
+    test('S05-5 AC2, AC5: the messages after a change, with the date '
+        'chosen', () {
+      expect(
+        RemoveTexts.offTheMap('Feeder 4', DateTime.utc(2023)),
+        'Feeder 4 is off the map from Jan 1, 2023.',
+      );
+      expect(
+        RemoveTexts.isBack('Feeder 4', today),
+        'Feeder 4 is back from Dec 5, 2026.',
+      );
+    });
+  });
 }
