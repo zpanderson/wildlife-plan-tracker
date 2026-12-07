@@ -9,7 +9,6 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/map/boundary.dart';
-import '../../core/domain/map/boundary_changes.dart';
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_shown.dart' show MapOnDate;
@@ -66,14 +65,13 @@ abstract final class BoundaryTexts {
       'property.';
   static const ok = 'OK';
 
-  /// "Delete boundary" (S03-12 AC7): its box's title on today's map, and
-  /// the sentence under its answers (S05-8 AC2, `BoundaryDeleteDialog`).
-  static const deleteTitle = BoundaryBoxTexts.deleteTitle;
-  static const deleteMessage = BoundaryBoxTexts.totalAcresStays;
-
   /// The boundary's sheet on a date (S05-12 AC5; S05-3 AC7 until S05-8).
   static const changeOnToday = "The boundary can be changed on today's map.";
 
+  /// A failed or refused change in the boundary's boxes ("Texts and
+  /// labels", "After a change"): its Save and "Add to the 2023 map?" say
+  /// [saveFailed]; its delete answers (two on today's map, three on a past
+  /// year's) say [deleteFailed].
   static const saveFailed = "The boundary couldn't be saved.";
   static const useFailed = "Total acres couldn't be changed.";
   static const deleteFailed = "The boundary couldn't be deleted.";

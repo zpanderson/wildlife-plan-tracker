@@ -2,7 +2,8 @@
 // view shows, their dates and limits, the plain case, the dates each
 // changes, and (AC5) a seeded property test over generated histories that
 // each change alters exactly the days it names (map history design 6.3,
-// "What a change may do"; D40).
+// "What a change may do"; D40). S05-5 AC10 and S05-8 AC11 (2026-12-07):
+// "No longer there" on the day the place shown began gives its reason.
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -606,6 +607,66 @@ void main() {
       expect(changeIsPlainFix(ask(h, MapShown.on(today))), isFalse);
       final old = history([place('a', null, spot(1))]);
       expect(changeIsPlainFix(ask(old, y2023, addedOn: today)), isFalse);
+    });
+  });
+
+  group('S05-5 AC10, S05-8 AC11: "No longer there" on the day the place '
+      'shown began', () {
+    test('S05-5 AC10: on today\'s view and the current year, a place that '
+        'began today (moved, put back, or added "On the property since" '
+        'today) isn\'t offered "No longer there", with the reason that it '
+        'began today', () {
+      final moved = history([
+        place('a', null, spot(1)),
+        place('b', today, spot(2)),
+      ]);
+      final back = history([
+        place('a', null, spot(1)),
+        gone('down', day(2025, 6, 2)),
+        place('back', today, spot(1)),
+      ]);
+      final since = history([place('a', today, spot(1))]);
+      for (final h in [moved, back, since]) {
+        for (final view in [MapShown.today, const MapShown.year(2026)]) {
+          expect(
+            offerNoLongerThere(ask(h, view)),
+            because(WhyNotOfferedKind.beganToday, today),
+            reason: '$view $h',
+          );
+          expect(
+            offerFor(PlaceAnswer.noLongerThere, ask(h, view)),
+            because(WhyNotOfferedKind.beganToday, today),
+          );
+        }
+      }
+    });
+
+    test('S05-5 AC10: a feature added today with no date ("from the '
+        'beginning") is offered "No longer there" up to today; a place that '
+        'began yesterday is offered today only', () {
+      final added = history([place('a', null, spot(1))]);
+      expect(
+        offerNoLongerThere(ask(added, MapShown.today, addedOn: today)),
+        offered(today, null, today),
+      );
+      final yesterday = history([place('a', day(2026, 12, 4), spot(1))]);
+      expect(
+        offerNoLongerThere(ask(yesterday, MapShown.today)),
+        offered(today, today, today),
+      );
+    });
+
+    test('S05-5 AC10: the next day the same place is offered "No longer '
+        'there" from that day', () {
+      final h = history([
+        place('a', null, spot(1)),
+        place('b', today, spot(2)),
+      ]);
+      final tomorrow = day(2026, 12, 6);
+      expect(
+        offerNoLongerThere(ask(h, MapShown.today, on: tomorrow)),
+        offered(tomorrow, tomorrow, tomorrow),
+      );
     });
   });
 

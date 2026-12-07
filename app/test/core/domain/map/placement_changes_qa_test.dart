@@ -147,6 +147,12 @@ AnswerOffer? _expectedOffer(PlaceAnswer answer, PlaceQuestion q) {
             : dayAfter;
         return between(first, today, first);
       }
+      // Changed on 2026-12-07 by S05-5 AC10 and S05-8 AC11: a place shown
+      // that began today has no day left, and the reason says so
+      // (`WhyNotOfferedKind.beganToday`); it was a bare `NotOffered()`.
+      if (shown.firstDay == today) {
+        return NotOffered(WhyNotOffered(WhyNotOfferedKind.beganToday, today));
+      }
       return between(after(shown.firstDay), today, today);
     case PlaceAnswer.back:
       if (!shown.followedOnlyByNotThere) return const NotOffered();

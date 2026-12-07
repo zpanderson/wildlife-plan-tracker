@@ -47,6 +47,14 @@
 // there" row and on a boundary row that became replaced after its box
 // opened, a row that counts with two replaced rows, and "Add to the 2023
 // map?" on a property whose boundary was removed.
+//
+// Changed on 2026-12-07 by the fixes of D05-7 and D05-8 (S05-8 AC10, T3):
+// QA round 12's "(as built, D05-7)" test and its two "(as built, D05-8)"
+// tests went. `place_writes_test.dart`'s "S05-8 AC10" group pins the fixed
+// writes: with no live row, "Add to the 2023 map?" and a boundary drawn on
+// today's map write or restore the first row (`firstBoundaryId`) from the
+// beginning. Observation 56's "(as built)" test became a test of the line
+// S05-8 AC11 gives (`WhyNotOfferedKind.beganToday`), without "(as built)".
 import 'dart:convert';
 import 'dart:math';
 
@@ -58,6 +66,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_reposit
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/boundary_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -1874,112 +1883,6 @@ void main() {
         ShownDates.of((await boundaryHistory(id)).shownIn(view)!);
 
     test(
-      'QA S05-8 AC9, AC5 (round 12, as built, D05-7): "Add to the 2023 '
-      'map?" on a property that never had a boundary writes its first '
-      'row with a new id, not the derived one (D36), so the added date '
-      'falls back to the day the property was added and "The property '
-      'changed" is written on the day the boundary was first drawn',
-      () async {
-        // The property was added on Jan 1, 2009 (setUp); today is Dec 5, 2026.
-        data.stamps.now = _now;
-        final add = offerYearAdd(
-          await boundaryHistory(propertyId),
-          _y2023,
-          _today,
-        );
-        expect(add, const YearAdd(null), reason: 'no boundary in any year');
-        await boundary.addToYear(
-          propertyId,
-          add!,
-          year: 2023,
-          shape: outline(1),
-        );
-        final rows = await rawBoundary(propertyId);
-        expect(rows, hasLength(1));
-        expect(rows.single.createdAt, _now, reason: 'first drawn today');
-        // As built (D05-7): not `firstBoundaryId`. Expected: the derived id
-        // (D36), whose created_at is the added date (AC9).
-        expect(rows.single.id, isNot(firstBoundaryId(propertyId)));
-        expect(await data.properties.boundaryAddedOn(propertyId), day(2009));
-        // As built (D05-7): the plain case isn't kept on the day it was first
-        // drawn. Expected: refused as invalid, as for a boundary drawn on
-        // today's map (`place_writes_test.dart`, "S05-8 AC9").
-        await boundary.moved(
-          propertyId,
-          await shownOn(propertyId, MapShown.today),
-          date: _today,
-          shape: outline(2),
-        );
-        final after = await boundaryHistory(propertyId);
-        expect(after.rows, hasLength(2));
-        expect(after.today!.firstDay, _today);
-      },
-    );
-
-    test('QA S05-8 AC2, AC5 (round 12, as built, D05-8): after "No boundary '
-        'yet" dated the first row, "Remove it from every year" and a '
-        "boundary drawn again on today's map restore the first row with "
-        "that date: the new outline is off the earlier years' maps, though "
-        'no answer stated it', () async {
-      data.stamps.now = DateTime.utc(2025, 3, 3, 15);
-      await data.properties.setBoundary(propertyId, outline(1));
-      data.stamps.now = _now;
-      // "No boundary yet" on the 2023 map, Jan 1, 2024 (S05-8 AC5).
-      await boundary.setDate(
-        propertyId,
-        await shownOn(propertyId, _y2023),
-        day(2024),
-        view: _y2023,
-      );
-      expect((await boundaryHistory(propertyId)).inYear(2023), isNull);
-      // "Remove it from every year": "It was a mistake. It goes from every
-      // year." (S05-8 AC2).
-      await data.properties.clearBoundary(propertyId);
-      expect((await boundaryHistory(propertyId)).rows, isEmpty);
-      // Drawn again on today's map: as a boundary never drawn before, it
-      // would hold from the beginning.
-      await data.properties.setBoundary(propertyId, outline(2));
-      final rows = await rawBoundary(propertyId);
-      final first = rows.singleWhere((r) => r.deletedAt == null);
-      expect(first.id, firstBoundaryId(propertyId));
-      // As built (D05-8): the removed answer's date comes back. Expected:
-      // from the beginning (null), so 2023's map has the new outline.
-      expect(first.from, '2024-01-01');
-      final h = await boundaryHistory(propertyId);
-      expect(h.today!.shape, outline(2));
-      expect(h.inYear(2023), isNull);
-    });
-
-    test('QA S05-8 AC2, AC5 (round 12, as built, D05-8): "It changed later" '
-        'on the 2023 map dates the first row too (it takes Jan 1, 2024, and '
-        'the new row the beginning); after "Remove it from every year" a '
-        "boundary drawn again on today's map holds only from Jan 1, "
-        '2024', () async {
-      data.stamps.now = DateTime.utc(2025, 3, 3, 15);
-      await data.properties.setBoundary(propertyId, outline(1));
-      data.stamps.now = _now;
-      await boundary.movedLater(
-        propertyId,
-        await shownOn(propertyId, _y2023),
-        date: day(2024),
-        shape: outline(2),
-        view: _y2023,
-      );
-      final changed = await rawBoundary(propertyId);
-      expect(
-        changed.singleWhere((r) => r.id == firstBoundaryId(propertyId)).from,
-        '2024-01-01',
-      );
-      await data.properties.clearBoundary(propertyId);
-      await data.properties.setBoundary(propertyId, outline(3));
-      final h = await boundaryHistory(propertyId);
-      expect(h.rows.single.id, firstBoundaryId(propertyId));
-      // As built (D05-8). Expected: outline 3 on the 2023 map too.
-      expect(h.today!.shape, outline(3));
-      expect(h.inYear(2023), isNull);
-    });
-
-    test(
       'QA S05-8 (round 12, reading 1): through the writes, "No boundary '
       'from" Jun 1, 2026 and an outline drawn on today\'s map: the old '
       'outline holds until May 31, none from Jun 1 to yesterday, the new '
@@ -2044,10 +1947,16 @@ void main() {
       expect(h.onDate(day(2026, 12, 4)), isNull);
     });
 
-    test('QA S05-8 (round 12, as built, observation 56): on the day an '
-        "outline began (here drawn on today's map after \"No boundary "
-        'from"), today\'s delete box can offer only "Remove it from every '
-        'year", which takes the earlier outline too', () async {
+    // Changed on 2026-12-07 by S05-8 AC11 (T3): this was observation 56's
+    // "(as built)" test, which pinned "No boundary from" left out with no
+    // reason. The reason is now `WhyNotOfferedKind.beganToday`, and the
+    // box's line says it (`boundary_change_box_test.dart`, "S05-8 AC11").
+    test('QA S05-8 AC11 (round 12, observation 56): on the day an outline '
+        "began (here drawn on today's map after \"No boundary from\"), \"No "
+        "boundary from\" isn't offered, with the reason that the outline "
+        'began today, and the write refuses it; the next day it is offered. '
+        '"Remove it from every year" still takes the earlier outline '
+        'too', () async {
       data.stamps.now = DateTime.utc(2025, 3, 3, 15);
       await data.properties.setBoundary(propertyId, outline(1));
       data.stamps.now = _now;
@@ -2065,10 +1974,32 @@ void main() {
         today: _today,
         addedOn: await data.properties.boundaryAddedOn(propertyId),
       );
-      // As built (observation 56): "No boundary from" isn't offered, and
-      // the box gives no line why (reading 5).
-      expect(offerNoLongerThere(q).isOffered, isFalse);
-      // The only answer left removes Mar 2025's outline as well.
+      final offer = offerNoLongerThere(q);
+      expect(
+        offer,
+        NotOffered(WhyNotOffered(WhyNotOfferedKind.beganToday, _today)),
+      );
+      expect(boundaryWhyNotOfferedLines([offer]), [
+        'The property has had this boundary since today, so "No boundary '
+            'from" can be chosen from tomorrow.',
+      ]);
+      await expectLater(
+        boundary.notThereFrom(
+          propertyId,
+          await shownOn(propertyId, MapShown.today),
+          date: _today,
+          view: MapShown.today,
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      final tomorrow = PlaceQuestion(
+        shown: h.today!,
+        view: MapShown.today,
+        today: day(2026, 12, 6),
+      );
+      expect(offerNoLongerThere(tomorrow).isOffered, isTrue);
+      // The answer left removes Mar 2025's outline as well (a list that
+      // could end one change is "Out of scope for v0.5.0").
       await data.properties.clearBoundary(propertyId);
       expect((await boundaryHistory(propertyId)).inYear(2025), isNull);
     });

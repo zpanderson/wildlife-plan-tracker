@@ -1,7 +1,8 @@
 // S05-8: the property boundary's boxes (`core/domain/map/boundary_changes
 // .dart`): their texts as "Texts and labels" gives them (AC1, AC2, AC5),
 // the line of "Add to the 2023 map?" (AC5), and which changes alter
-// today's boundary, for the acreage offer (AC4). Today is Dec 5, 2026.
+// today's boundary, for the acreage offer (AC4); the lines that say why an
+// answer isn't offered (AC11, 2026-12-07). Today is Dec 5, 2026.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/boundary_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
@@ -267,6 +268,182 @@ void main() {
       expect(
         offerMoved(earlier),
         Offered(defaultDate: today, limits: DateLimits(null, today)),
+      );
+    });
+  });
+
+  group("S05-8 AC11: why a boundary answer isn't offered, in the "
+      "boundary's words", () {
+    /// The lines of the Save box (with [delete] false) or the delete box
+    /// on [view] about [rows]' outline shown.
+    List<String> lines(
+      List<Placement> rows,
+      MapShown view, {
+      required bool delete,
+    }) {
+      final q = question(rows, view);
+      return boundaryWhyNotOfferedLines(
+        delete
+            ? [offerNotThereYet(q), offerNoLongerThere(q)]
+            : [offerMoved(q), offerMovedLater(q)],
+      );
+    }
+
+    test("S05-8 AC11: each of S05-13's reasons has the boundary's line of "
+        '"Texts and labels"', () {
+      String line(WhyNotOfferedKind kind, DateTime date, {int? year}) =>
+          boundaryWhyNotOfferedLine(WhyNotOffered(kind, date, year: year));
+      final lines = {
+        for (final kind in WhyNotOfferedKind.values)
+          kind: switch (kind) {
+            WhyNotOfferedKind.removedSoDidNotMoveAfter => line(
+              kind,
+              day(2023, 6, 2),
+            ),
+            WhyNotOfferedKind.somewhereElseBefore => line(
+              kind,
+              day(2022, 6, 14),
+            ),
+            WhyNotOfferedKind.removedSoPutInBefore => line(
+              kind,
+              day(2023, 6, 2),
+            ),
+            WhyNotOfferedKind.movedSoStillThereAfter => line(
+              kind,
+              day(2024, 3, 3),
+              year: 2023,
+            ),
+            WhyNotOfferedKind.alreadyRemoved => line(kind, day(2025, 6, 2)),
+            WhyNotOfferedKind.lastYearBeforeMove => line(
+              kind,
+              day(2024),
+              year: 2023,
+            ),
+            WhyNotOfferedKind.beganToday => line(kind, today),
+          },
+      };
+      expect(lines, {
+        WhyNotOfferedKind.removedSoDidNotMoveAfter:
+            'The property had no boundary from Jun 2, 2023, so this '
+            "boundary didn't change after that.",
+        WhyNotOfferedKind.somewhereElseBefore:
+            "This boundary began on Jun 14, 2022, so it wasn't the "
+            "property's first.",
+        WhyNotOfferedKind.removedSoPutInBefore:
+            'The property had no boundary from Jun 2, 2023, so it had this '
+            'boundary before that.',
+        WhyNotOfferedKind.movedSoStillThereAfter:
+            'The boundary changed on Mar 3, 2024, so the property still had '
+            'one after 2023.',
+        WhyNotOfferedKind.alreadyRemoved:
+            'The property already has no boundary from Jun 2, 2025.',
+        WhyNotOfferedKind.lastYearBeforeMove:
+            'The boundary changed on Jan 1, 2024, so 2023 was its last year '
+            'with this outline.',
+        WhyNotOfferedKind.beganToday:
+            'The property has had this boundary since today, so "No '
+            'boundary from" can be chosen from tomorrow.',
+      });
+    });
+
+    test('S05-8 AC11: on a past year, "It changed later" for an outline '
+        'removed in the year, and "No boundary yet" and "No boundary from" '
+        'for one that was not the first and changed later, each have their '
+        'line; no "Where it\'s been" line follows', () {
+      final removed = [
+        boundaryRow('b', null, outline(1)),
+        boundaryRow('none', day(2023, 6, 2), null, order: 1),
+      ];
+      expect(lines(removed, _y2023, delete: false), [
+        'The property had no boundary from Jun 2, 2023, so this boundary '
+            "didn't change after that.",
+      ]);
+      expect(lines(removed, _y2023, delete: true), [
+        'The property had no boundary from Jun 2, 2023, so it had this '
+            'boundary before that.',
+        'The property already has no boundary from Jun 2, 2023.',
+      ]);
+      final middle = [
+        boundaryRow('a', null, outline(1)),
+        boundaryRow('b', day(2022, 6, 14), outline(2), order: 1),
+        boundaryRow('c', day(2024, 3, 3), outline(3), order: 2),
+      ];
+      final delete = lines(middle, _y2023, delete: true);
+      expect(delete, [
+        "This boundary began on Jun 14, 2022, so it wasn't the property's "
+            'first.',
+        'The boundary changed on Mar 3, 2024, so the property still had one '
+            'after 2023.',
+      ]);
+      expect(delete, isNot(contains(useWhereItsBeenLine)));
+      expect(
+        lines(middle, _y2023, delete: false),
+        isEmpty,
+        reason: '"It changed later" is offered',
+      );
+    });
+
+    test('S05-8 AC11: an outline that ended on Dec 31 with a change on Jan '
+        '1 after it gives its line once in each box', () {
+      final rows = [
+        boundaryRow('a', null, outline(1)),
+        boundaryRow('b', day(2024), outline(2), order: 1),
+      ];
+      const line =
+          'The boundary changed on Jan 1, 2024, so 2023 was its last year '
+          'with this outline.';
+      expect(lines(rows, _y2023, delete: false), [line]);
+      expect(lines(rows, _y2023, delete: true), [line], reason: 'once');
+    });
+
+    test("S05-8 AC11: on today's map, on the day the outline shown began, "
+        '"No boundary from" gives "The property has had this boundary since '
+        'today, …"; the day after, it is offered and nothing shows', () {
+      final rows = [
+        boundaryRow('a', null, outline(1)),
+        boundaryRow('b', today, outline(2), order: 1),
+      ];
+      for (final view in [MapShown.today, const MapShown.year(2026)]) {
+        expect(lines(rows, view, delete: true), [
+          'The property has had this boundary since today, so "No boundary '
+              'from" can be chosen from tomorrow.',
+        ], reason: '$view');
+      }
+      final yesterday = [
+        boundaryRow('a', null, outline(1)),
+        boundaryRow('b', day(2026, 12, 4), outline(2), order: 1),
+      ];
+      expect(lines(yesterday, MapShown.today, delete: true), isEmpty);
+    });
+
+    test('S05-8 AC11: an answer not offered with no reason shows no line: '
+        "today's Save box never has one, and today's delete box has none "
+        'while "No boundary from" is offered', () {
+      final plain = question(
+        [boundaryRow('b', null, outline(1))],
+        MapShown.today,
+        addedOn: today,
+      );
+      expect(offerMoved(plain), const NotOffered());
+      expect(
+        lines(
+          [boundaryRow('b', null, outline(1))],
+          MapShown.today,
+          delete: false,
+        ),
+        isEmpty,
+      );
+      expect(
+        boundaryWhyNotOfferedLines([offerMoved(plain), offerMovedLater(plain)]),
+        isEmpty,
+      );
+      expect(
+        lines(
+          [boundaryRow('b', null, outline(1))],
+          MapShown.today,
+          delete: true,
+        ),
+        isEmpty,
       );
     });
   });

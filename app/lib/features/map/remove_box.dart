@@ -48,10 +48,10 @@ final class RemoveDelete extends RemoveAnswer {
 /// [question] is about the place the view shows, taken when the box opens
 /// (D40, design 6.10); null when the view hasn't the feature, and then only
 /// "Delete" is offered. When "No longer there" isn't offered with a reason
-/// (the feature is already marked removed), the line that says so shows
-/// in its place (S05-13 AC3). [entryDates] are the start dates of the
-/// entries that name the feature. It closes with a [RemoveAnswer], or
-/// null for "Cancel".
+/// (the feature is already marked removed, or the place shown began today,
+/// S05-5 AC10), the line that says so shows in its place (S05-13 AC3).
+/// [entryDates] are the start dates of the entries that name the feature.
+/// It closes with a [RemoveAnswer], or null for "Cancel".
 class RemoveFeatureDialog extends StatefulWidget {
   const RemoveFeatureDialog({
     super.key,

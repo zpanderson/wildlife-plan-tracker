@@ -43,7 +43,9 @@ final class BoundaryDeleteAnswer {
 /// - on a past year, "Change the 2023 map?": "It changed later" when the
 ///   outline shown runs past the year, with its two lines, the maps that
 ///   change and "Change date"; then "Fix the outline" with the sentence
-///   that names its dates and the maps that change.
+///   that names its dates and the maps that change; when "It changed
+///   later" isn't offered with a reason, one line says why, after them
+///   (S05-8 AC11).
 ///
 /// It closes with the [ChangeAnswer] ("The property changed" is
 /// `ChangeAnswer.moved`), or null for "Cancel", which goes back to the
@@ -74,8 +76,12 @@ class BoundarySaveDialog extends StatelessWidget {
 ///   from" when nothing follows it, each with its two lines, the maps that
 ///   change and "Change date"; then "Remove it from every year".
 ///
-/// Under them, today's "Total acres stays as it is." It closes with the
-/// [BoundaryDeleteAnswer], or null for "Cancel".
+/// For each dated answer not offered with a reason, one line says why, in
+/// its place above "Remove it from every year", each once (S05-8 AC11):
+/// on today's map on the day the outline shown began, "The property has
+/// had this boundary since today, so "No boundary from" can be chosen
+/// from tomorrow." Under them, today's "Total acres stays as it is." It
+/// closes with the [BoundaryDeleteAnswer], or null for "Cancel".
 class BoundaryDeleteDialog extends StatelessWidget {
   const BoundaryDeleteDialog({super.key, required this.question});
 
@@ -191,15 +197,21 @@ class _BoundaryAnswersState extends State<_BoundaryAnswers>
   // -------------------------------------------------------------------------
   // Save
 
-  List<Widget> _saveAnswers() => switch (changeBoxFor(_q)) {
-    ChangeBox.movedOrFix => _changedOrFix(),
-    ChangeBox.pastYear => _pastYearSave(),
-    ChangeBox.fixOnly || ChangeBox.plain => [
-      ..._fixLines(),
-      const SizedBox(height: 16),
-      _primary('boundary-fix', BoundaryBoxTexts.fixOutline, _fix),
-    ],
-  };
+  List<Widget> _saveAnswers() {
+    final whyNot = _whyNotLines([offerMoved(_q), offerMovedLater(_q)]);
+    return [
+      ...switch (changeBoxFor(_q)) {
+        ChangeBox.movedOrFix => _changedOrFix(),
+        ChangeBox.pastYear => _pastYearSave(),
+        ChangeBox.fixOnly || ChangeBox.plain => [
+          ..._fixLines(),
+          const SizedBox(height: 16),
+          _primary('boundary-fix', BoundaryBoxTexts.fixOutline, _fix),
+        ],
+      },
+      if (whyNot.isNotEmpty) ...[const SizedBox(height: 16), ...whyNot],
+    ];
+  }
 
   void _fix() => _close(const ChangeAnswer.fix());
 
@@ -291,10 +303,14 @@ class _BoundaryAnswersState extends State<_BoundaryAnswers>
     final pastYear = _q.pastYear;
     final notYet = pastYear != null && offerNotThereYet(_q).isOffered;
     final from = offerNoLongerThere(_q).isOffered;
+    final whyNot = _whyNotLines([offerNotThereYet(_q), offerNoLongerThere(_q)]);
     return [
       if (notYet) ..._noBoundaryYet(pastYear),
       if (from)
         ...pastYear == null ? _noBoundaryFromToday() : _noBoundaryFromPast(),
+      // In place of the answers not offered, above "Remove it from every
+      // year" (S05-8 AC11).
+      if (whyNot.isNotEmpty) ...[...whyNot, const SizedBox(height: 24)],
       _secondary(
         'boundary-remove-every-year',
         BoundaryBoxTexts.removeFromEveryYear,
@@ -393,6 +409,17 @@ class _BoundaryAnswersState extends State<_BoundaryAnswers>
       const SizedBox(height: 24),
     ];
   }
+
+  // -------------------------------------------------------------------------
+  // Why an answer isn't offered
+
+  /// One line for each answer of [offers] not offered with a reason, in
+  /// the boundary's words, each once, with no "Where it's been" line after
+  /// them (S05-8 AC11, `boundaryWhyNotOfferedLines`).
+  List<Widget> _whyNotLines(List<AnswerOffer> offers) => [
+    for (final (i, line) in boundaryWhyNotOfferedLines(offers).indexed)
+      Text(line, key: ValueKey('boundary-why-not-$i')),
+  ];
 
   // -------------------------------------------------------------------------
   // Buttons
