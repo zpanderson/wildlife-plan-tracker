@@ -69,11 +69,14 @@ final class FeatureLinkOpening {
 ///   place's last day ([today] for a place that holds until today); with
 ///   [FeatureLinkOpening.notThereOn].
 ///
-/// With no [date] (a route without one, or one that reads as none), the
-/// saved view: the place it has, else where the feature last stood, as
-/// the sheet shows it (QA round 4, observation 25). A deleted feature, or
-/// another property's, opens nothing: the caller has no live feature to
-/// pass.
+/// With no [date] (a route without one, or one that reads as none: S05-12
+/// AC1), the saved view when it has the feature, as (a); else as (c), at
+/// its latest place with a shape, with no [FeatureLinkOpening.notThereOn],
+/// since there is no date to name (S05-27 AC1; QA observation 40). So a
+/// sheet only ever opens over a view that has its feature (design 6.1). A
+/// feature with no place with a shape opens in the saved view at no place
+/// (S05-12's reading 8). A deleted feature, or another property's, opens
+/// nothing: the caller has no live feature to pass.
 FeatureLinkOpening featureLinkOpens(
   MapFeatureInfo feature, {
   required DateTime? date,
@@ -82,15 +85,15 @@ FeatureLinkOpening featureLinkOpens(
 }) {
   final history = featureHistory(feature);
   final inSaved = history.shownIn(saved);
-  if (date == null) {
-    return FeatureLinkOpening(place: inSaved ?? lastStood(history));
-  }
-  final day = calendarDate(date);
-  final thatDay = history.onDate(day);
-  if (thatDay != null) {
+  final day = date == null ? null : calendarDate(date);
+  if (day == null) {
+    // (a) with no date: the saved view has it.
+    if (inSaved != null) return FeatureLinkOpening(place: inSaved);
+  } else if (history.onDate(day) case final thatDay?) {
     if (inSaved?.id == thatDay.id) return FeatureLinkOpening(place: thatDay);
     return FeatureLinkOpening(place: thatDay, visit: MapOnDate(day));
   }
+  // (c): not there on the date, or no date and not in the saved view.
   final latest = lastStood(history);
   if (latest == null || inSaved?.id == latest.id) {
     return FeatureLinkOpening(place: latest ?? inSaved, notThereOn: day);

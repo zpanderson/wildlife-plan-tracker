@@ -638,10 +638,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// Centers on the route's feature and opens its sheet, once the
   /// features and the saved view are loaded (S03-10 AC9). A feature that
   /// isn't one of this property's, or is deleted, opens nothing. Where it
-  /// opens is `featureLinkOpens`' (S05-12 AC2; design 6.1, "What an
-  /// entry's link opens"): with the route's date, in the saved view or as
-  /// a visit to a date; with none, in the saved view, any visit ended. The
-  /// camera goes to the place it opens at.
+  /// opens is `featureLinkOpens`' (S05-12 AC2, S05-27 AC1; design 6.1,
+  /// "What an entry's link opens"): in the saved view, any visit ended, or
+  /// as a visit to a date; with no date, in the saved view when it has the
+  /// feature, else where the feature last stood. The camera goes to the
+  /// place it opens at.
   void _focusOnce(MapShownFeatures features) {
     final id = _focus;
     if (id == null) return;
@@ -667,17 +668,23 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     });
   }
 
-  /// Opens what a Map route that names a feature opens ([_focusOnce]). When
-  /// it begins or ends a visit, and so changes the view shown, a tool with
-  /// unsaved work asks first (D43, S05-20 AC9): "Keep editing" drops the
-  /// route, so no visit begins, the camera stays and no sheet opens.
+  /// Opens what a Map route that names a feature opens ([_focusOnce]). Its
+  /// sheet opens only once every tool has ended (taps belong to a tool,
+  /// [_openFeature]), so a tool with unsaved work asks first, whatever view
+  /// the link opens (D43; S05-20 AC9 for a link that changes the view shown,
+  /// S05-27 AC3 for one that keeps it): "Keep editing" drops the route, so
+  /// no visit begins, the camera stays, no sheet opens and the tool goes
+  /// on. "Discard" has ended every tool, writing nothing. Another property
+  /// made current, or the view changed, while the question shows opens
+  /// nothing (D44, S05-27 AC4). A tool with nothing unsaved and the
+  /// crosshair end with no question.
   Future<void> _openLink(String featureId, FeatureLinkOpening opening) async {
-    final asking = _askBeforeView(opening.visit ?? _savedView);
-    if (asking != null) {
+    if (_unsavedToolTitle != null) {
       final asked = ask();
-      final discard = await asking;
+      final discard = await _askToDiscardTool();
       if (!asked.still || !discard || !mounted) return;
     }
+    setState(_endTools);
     // A sheet already open (another feature's) closes first.
     Navigator.of(context).popUntil((route) => route.settings is Page);
     _setVisit(opening.visit);

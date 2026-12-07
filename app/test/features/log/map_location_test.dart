@@ -4,7 +4,8 @@
 // carries it, the picker groups by it, and the advice names what wasn't on
 // the map that day (with `YearRanch`, today Nov 28, 2026: Feeder 1 moved on
 // Jun 14, 2024, Feeder 2 taken down on Mar 1, 2024, Feeder 3 put in on May
-// 1, 2025, Feeder 4 taken down on Apr 1, 2026).
+// 1, 2025, Feeder 4 taken down on Apr 1, 2026). S05-27 AC2: an entry dated
+// after this phone's today opens as a link with no date.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -998,12 +999,20 @@ void main() {
       expect(sheetName(tester), 'Feeder 1');
       expect(notThereLine, findsNothing);
     });
+  });
 
-    testWidgets('QA S05-7 AC1 (round 7, as built, observation 40): an entry '
-        'dated after this phone\'s today (synced or restored from a phone '
-        'ahead of it) opens as a route with no date: the saved view, '
-        'which hasn\'t the feature, with its sheet over it, no visit, no '
-        '"It wasn\'t on the map" line and no "Show"', (tester) async {
+  // S05-27 AC2 (2026-12-07; QA observation 40, the second triage's
+  // decision 7): replaces QA's "QA S05-7 AC1 (round 7, as built, observation
+  // 40)" test (T3), which pinned the sheet over today's map without
+  // Feeder 2, with the same arrangement: an entry dated Nov 30, 2026 naming
+  // Feeder 2 (taken down on Mar 1, 2024), then the same entry dated Nov 28.
+  group('S05-27 AC2: an entry dated after this phone\'s today', () {
+    testWidgets('S05-27 AC2: an entry dated after this phone\'s today '
+        '(synced or restored from a phone ahead of it) naming a feature '
+        'taken down earlier opens a visit to the last day of its last place, '
+        'with the card and its sheet, and no "It wasn\'t on the map" line '
+        'and no "Show"; dated today, the same entry opens case (c) with the '
+        'line', (tester) async {
       final ranch = await YearRanch.make();
       final entry = await entryNaming(ranch, DateTime.utc(2026, 11, 28), [
         ranch.f2,
@@ -1026,8 +1035,18 @@ void main() {
       await tapVisible(tester, entryLocation);
 
       expect(sheetName(tester), 'Feeder 2');
-      expect(visitCard, findsNothing);
-      expect(ranch.drawn.contains(ranch.f2), isFalse);
+      expect(
+        find.descendant(
+          of: visitCard,
+          matching: find.text('Showing the map on Feb 29, 2024'),
+        ),
+        findsOneWidget,
+      );
+      expect(ranch.drawn, contains(ranch.f2));
+      expect(
+        ranch.map.surface.camera!.moves.last,
+        CenterOn(ranch.pointOf(ranch.f2)!, pointZoom),
+      );
       expect(notThereLine, findsNothing);
       expect(inFeatureSheet(find.text('Show')), findsNothing);
       // Dated Nov 28 (today or yesterday), the same entry opens case (c):
@@ -1050,6 +1069,34 @@ void main() {
         inFeatureSheet(find.text("It wasn't on the map on Nov 28, 2026.")),
         findsOneWidget,
       );
+    });
+
+    testWidgets('S05-27 AC2: the same entry, dated after this phone\'s '
+        'today, naming a feature on today\'s map opens today\'s map, as '
+        'today: no visit, its sheet, the camera on it, no line', (
+      tester,
+    ) async {
+      final ranch = await YearRanch.make();
+      final entry = await entryNaming(ranch, DateTime.utc(2026, 11, 28), [
+        ranch.f1,
+      ]);
+      // After today in every zone, as above (QA observation 41).
+      await ranch.map.db.customStatement(
+        "UPDATE log_entries SET start_date = '2026-11-30', "
+        "end_date = '2026-11-30' WHERE id = ?",
+        [entry.id],
+      );
+      await ranch.open(tester);
+      await tapEntryLocation(tester, entry);
+
+      expect(sheetName(tester), 'Feeder 1');
+      expect(visitCard, findsNothing);
+      expect(yearCard, findsNothing);
+      expect(
+        ranch.map.surface.camera!.moves.last,
+        CenterOn(feeder1After, pointZoom),
+      );
+      expect(notThereLine, findsNothing);
     });
   });
 }

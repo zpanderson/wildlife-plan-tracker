@@ -1,6 +1,7 @@
 // S05-12: what a Map route that names a feature opens (map_links.dart): the
 // route's date (AC1) and design 6.1's "What an entry's link opens", row by
-// row (AC2). Pure Dart; today is Nov 28, 2026.
+// row (AC2). S05-27 AC1: a link with no date opens a feature the saved view
+// hasn't as case (c), with no line. Pure Dart; today is Nov 28, 2026.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -234,15 +235,151 @@ void main() {
       expect(opening.notThereOn, isNull);
     });
 
-    test('S05-12 AC2: with no date, the saved view; where it last stood when '
-        'the saved view hasn\'t it (QA round 4, observation 25)', () {
+    // Changed on 2026-12-07 by S05-27 AC1 (QA observation 40; the second
+    // triage's decision 7): a feature the saved view hasn't opens where it
+    // last stood as case (c) does, on a visit to that place's last day, so
+    // its sheet never opens over a view without it. Was: in the saved view,
+    // with no visit (S05-12's reading 5). The place and the missing line
+    // are as before.
+    test('S05-12 AC2, S05-27 AC1: with no date, the saved view; where it '
+        'last stood, on a visit to its last day, when the saved view hasn\'t '
+        'it (QA round 4, observation 25)', () {
       expect(opens(moved, null).place?.id, 'm1');
       expect(opens(moved, null).visit, isNull);
       expect(opens(moved, null, saved: MapShown.year(2023)).place?.id, 'm0');
       final gone = opens(movedThenDown, null);
       expect(gone.place?.id, 'x1');
-      expect(gone.visit, isNull);
+      expect(gone.visit, MapShown.on(day(2025, 6, 1)));
       expect(gone.notThereOn, isNull);
+    });
+  });
+
+  group('S05-27 AC1: a link with no date', () {
+    // As S05-12 AC2's group: moved on Jun 14, 2024; put in on May 1, 2025;
+    // taken down on Mar 1, 2024; moved on Jun 1, 2022 and taken down on
+    // Jun 2, 2025.
+    final moved = feeder('m', [
+      place('m0', null, spot(1)),
+      place('m1', day(2024, 6, 14), spot(2)),
+    ]);
+    final later = feeder('l', [place('l0', day(2025, 5, 1), spot(3))]);
+    final down = feeder('d', [
+      place('d0', null, spot(4)),
+      gone('d1', day(2024, 3, 1)),
+    ]);
+    final movedThenDown = feeder('x', [
+      place('x0', null, spot(5)),
+      place('x1', day(2022, 6, 1), spot(6)),
+      gone('x2', day(2025, 6, 2)),
+    ]);
+
+    test('S05-27 AC1 (a): a live feature the saved view has opens in the '
+        'saved view, at the place it has, with no visit and no line', () {
+      for (final (feature, saved, placeId) in [
+        (moved, MapShown.today, 'm1'),
+        (moved, MapShown.year(2023), 'm0'),
+        (later, MapShown.today, 'l0'),
+        (later, MapShown.year(2025), 'l0'),
+        // Taken down in 2024: the 2023 map and 2024's have it.
+        (down, MapShown.year(2023), 'd0'),
+        (down, MapShown.year(2024), 'd0'),
+        // At an earlier place than its last: that place, in that year.
+        (movedThenDown, MapShown.year(2021), 'x0'),
+        (movedThenDown, MapShown.year(2024), 'x1'),
+      ]) {
+        final opening = opens(feature, null, saved: saved);
+        final reason = '${feature.id} in $saved';
+        expect(opening.place?.id, placeId, reason: reason);
+        expect(opening.visit, isNull, reason: reason);
+        expect(opening.notThereOn, isNull, reason: reason);
+      }
+      // A feature with no row: its one place, from the beginning.
+      final legacy = opens(feeder('o', null, stored: spot(7)), null);
+      expect(legacy.place?.shape, spot(7));
+      expect(legacy.visit, isNull);
+    });
+
+    test('S05-27 AC1 (c): taken down: a visit to the last day of its latest '
+        'place with a shape, with no "It wasn\'t on the map" line', () {
+      final opening = opens(down, null);
+      expect(opening.place?.id, 'd0');
+      expect(opening.place?.shape, spot(4));
+      expect(opening.visit, MapShown.on(day(2024, 2, 29)));
+      expect(opening.notThereOn, isNull);
+      // Moved before it was taken down: its latest place, not its first.
+      final last = opens(movedThenDown, null);
+      expect(last.place?.id, 'x1');
+      expect(last.place?.shape, spot(6));
+      expect(last.visit, MapShown.on(day(2025, 6, 1)));
+      expect(last.notThereOn, isNull);
+      // A saved year after it was taken down hasn't it either.
+      expect(
+        opens(down, null, saved: MapShown.year(2025)).visit,
+        MapShown.on(day(2024, 2, 29)),
+      );
+    });
+
+    test('S05-27 AC1 (c): not there in the saved year: a visit to the last '
+        'day of its latest place, today for one that holds until today, '
+        'with no line', () {
+      // Put in in 2025: 2023's map hasn't it; it holds until today.
+      final put = opens(later, null, saved: MapShown.year(2023));
+      expect(put.place?.id, 'l0');
+      expect(put.visit, MapShown.on(today));
+      expect(put.notThereOn, isNull);
+      // Put in in 2021 and moved in 2024: 2020's map has none of it.
+      final early = feeder('e', [
+        place('e0', day(2021, 4, 1), spot(1)),
+        place('e1', day(2024, 6, 14), spot(2)),
+      ]);
+      final before = opens(early, null, saved: MapShown.year(2020));
+      expect(before.place?.id, 'e1');
+      expect(before.visit, MapShown.on(today));
+      expect(before.notThereOn, isNull);
+    });
+
+    test("S05-27 AC1: a date that isn't a real date, or one after this "
+        "phone's today, reads as none and opens as no date", () {
+      for (final text in ['2026-11-29', '2027-01-01', '2024-02-30', 'Feb 3']) {
+        final date = readMapLinkDate(text, today: today);
+        expect(date, isNull, reason: text);
+        final opening = featureLinkOpens(
+          down,
+          date: date,
+          saved: MapShown.today,
+          today: today,
+        );
+        expect(opening, opens(down, null), reason: text);
+        expect(opening.visit, MapShown.on(day(2024, 2, 29)), reason: text);
+        expect(opening.notThereOn, isNull, reason: text);
+      }
+    });
+
+    test("S05-27 AC1 (S05-12's reading 8): a feature with no place with a "
+        "shape opens in the saved view at no place, so the camera doesn't "
+        'move, with no line', () {
+      final never = feeder('v', [gone('v0', day(2020))]);
+      for (final saved in [MapShown.today, MapShown.year(2023)]) {
+        final opening = opens(never, null, saved: saved);
+        expect(opening.place, isNull, reason: '$saved');
+        expect(opening.visit, isNull, reason: '$saved');
+        expect(opening.notThereOn, isNull, reason: '$saved');
+      }
+    });
+
+    test('S05-27 AC1 (c) (D16): taken down after a place this version '
+        "can't read: a visit to that place's last day, which has no shape "
+        'to move the camera to, with no line', () {
+      final odd = feeder('u', [
+        place('u0', null, spot(1)),
+        place('u1', day(2023), null, unreadable: 'A circle'),
+        gone('u2', day(2025)),
+      ]);
+      final opening = opens(odd, null);
+      expect(opening.place?.id, 'u1');
+      expect(opening.place?.shape, isNull);
+      expect(opening.visit, MapShown.on(day(2024, 12, 31)));
+      expect(opening.notThereOn, isNull);
     });
   });
 

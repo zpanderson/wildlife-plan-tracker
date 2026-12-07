@@ -317,6 +317,22 @@ class _S {
       );
     });
 
+    test("S05-27 AC4: the check removed after S05-20's question in "
+        '_openLink', () {
+      expect(
+        _problemsAfter(
+          'map_screen.dart',
+          (source) => withoutCheckAfter(
+            source,
+            member: '_PropertyMapState._openLink',
+            index: 0,
+            waitsFor: '_askToDiscardTool',
+          ),
+        ),
+        [contains('_PropertyMapState._openLink')],
+      );
+    });
+
     test('S05-18 AC3: the check removed after the write in the feature '
         "sheet's _delete", () {
       expect(

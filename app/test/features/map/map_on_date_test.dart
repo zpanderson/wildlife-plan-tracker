@@ -2,7 +2,9 @@
 // opens what design 6.1's "What an entry's link opens" says (AC2): in the
 // saved view, or as a visit to a date with its card (AC3), which ends with
 // its button, another property and the overview (AC4), with the tools off
-// (AC5). With the fake surface; today is Nov 28, 2026, and the ranch is
+// (AC5). S05-27 AC1 and AC2: a route with no date, or one that reads as
+// none, opens a feature the saved view hasn't as case (c), with no line.
+// With the fake surface; today is Nov 28, 2026, and the ranch is
 // `YearRanch`: Feeder 1 moved on Jun 14, 2024, Feeder 2 taken down on Mar 1,
 // 2024, Feeder 3 put in on May 1, 2025, Feeder 4 taken down on Apr 1, 2026.
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +23,8 @@ import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart'
+    show MapFilterTexts;
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
@@ -289,13 +293,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets("S05-12 AC1, AC2: a route's date in the future, or one that "
-        "isn't a real date, reads as none: the map opens as today", (
+    // Changed on 2026-12-07 by S05-27 AC1 and AC2 (QA observation 40; the
+    // second triage's decision 7): a date that reads as none opens as no
+    // date, and today's map hasn't Feeder 2 (taken down on Mar 1, 2024),
+    // so it opens as case (c): a visit to the last day it stood, with no
+    // line. Was: today's map, with no card and Feeder 2's sheet over it.
+    // The sheet's name and the missing line are as before. The future date
+    // is the day after today in the local zone, as the app reads today
+    // ("Dates in tests"): it was 2026-11-29, today east of UTC+9.
+    testWidgets("S05-12 AC1, AC2, S05-27 AC2: a route's date in the future, "
+        "or one that isn't a real date, reads as none: a feature today's map "
+        "hasn't opens on a visit to the last day it stood, with no line", (
       tester,
     ) async {
       final ranch = await YearRanch.make();
+      final local = ranch.map.app.now.toLocal();
+      final tomorrow = DateTime.utc(local.year, local.month, local.day + 1);
       await ranch.open(tester);
-      for (final date in ['2026-11-29', '2024-02-30', 'Feb 3']) {
+      for (final date in [
+        tomorrow.toIso8601String().substring(0, 10),
+        '2024-02-30',
+        'Feb 3',
+      ]) {
         await goTo(
           tester,
           Uri(
@@ -307,12 +326,111 @@ void main() {
             },
           ).toString(),
         );
-        expect(visitCard, findsNothing, reason: date);
+        expect(
+          inVisitCard('Showing the map on Feb 29, 2024'),
+          findsOneWidget,
+          reason: date,
+        );
+        expect(ranch.drawn, contains(ranch.f2), reason: date);
         expect(sheetName(tester), 'Feeder 2', reason: date);
         // Where it last stood, as an undated link opens it.
         expect(notThereLine, findsNothing, reason: date);
         await closeFeatureSheet(tester);
       }
+    });
+  });
+
+  group('S05-27 AC1, AC2: a route with no date', () {
+    testWidgets('S05-27 AC2: a hand-made route with no date to a feature '
+        "today's map hasn't (taken down) opens a visit to the last day it "
+        'stood, with the card, its sheet, the camera on it and no line; '
+        'nothing is saved', (tester) async {
+      final ranch = await YearRanch.make();
+      final filter = await ranch.storedFilter();
+      await ranch.open(tester);
+      expect(ranch.drawn.contains(ranch.f2), isFalse);
+      await goTo(tester, link(ranch, ranch.f2));
+
+      expect(inVisitCard('Showing the map on Feb 29, 2024'), findsOneWidget);
+      expect(inVisitCard('Show today'), findsOneWidget);
+      expect(ranch.drawn, contains(ranch.f2));
+      expect(sheetName(tester), 'Feeder 2');
+      expect(notThereLine, findsNothing);
+      expect(inFeatureSheet(find.text('Show')), findsNothing);
+      expect(lastMove(ranch), CenterOn(gp(30.741, -98.665), pointZoom));
+      expect(routeOf(tester), AppRoutes.mapOf(ranch.property.id));
+      expect(await ranch.storedFilter(), filter);
+    });
+
+    testWidgets('S05-27 AC2: with 2023 chosen, a route with no date to a '
+        'feature put in later opens a visit to today, where it is now, with '
+        'no line; the 2023 filter stays', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await ranch.open(tester);
+      expect(ranch.drawn.contains(ranch.f3), isFalse);
+      await goTo(tester, link(ranch, ranch.f3));
+
+      // Today as the app reads it, in the local zone: the clock's Nov 28,
+      // 2026 at 15:00 UTC is Nov 29 east of UTC+9 ("Dates in tests").
+      final local = ranch.map.app.now.toLocal();
+      expect(
+        inVisitCard(
+          MapFilterTexts.showingMapOn(
+            DateTime(local.year, local.month, local.day),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inVisitCard('Show 2023'), findsOneWidget);
+      expect(ranch.drawn, contains(ranch.f3));
+      expect(sheetName(tester), 'Feeder 3');
+      expect(notThereLine, findsNothing);
+      expect(lastMove(ranch), CenterOn(ranch.pointOf(ranch.f3)!, pointZoom));
+      expect((await ranch.storedFilter()).year, 2023);
+    });
+
+    testWidgets('S05-27 AC1, AC2: a route with no date to a feature the saved '
+        'view has opens in the saved view, as today: today\'s map, or the '
+        'year chosen at the place it has there', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.open(tester);
+      await goTo(tester, link(ranch, ranch.f1));
+      expect(visitCard, findsNothing);
+      expect(yearCard, findsNothing);
+      expect(sheetName(tester), 'Feeder 1');
+      expect(notThereLine, findsNothing);
+      expect(lastMove(ranch), CenterOn(feeder1After, pointZoom));
+      await closeFeatureSheet(tester);
+
+      // 2023's map has Feeder 1 at its first place, and Feeder 2.
+      await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
+      await tester.pumpAndSettle();
+      for (final (id, at) in [
+        (ranch.f1, feeder1Before),
+        (ranch.f2, gp(30.741, -98.665)),
+      ]) {
+        await goTo(tester, link(ranch, id));
+        expect(visitCard, findsNothing, reason: id);
+        expect(yearCard, findsOneWidget, reason: id);
+        expect(ranch.pointOf(id), at, reason: id);
+        expect(lastMove(ranch), CenterOn(at, pointZoom), reason: id);
+        expect(notThereLine, findsNothing, reason: id);
+        await closeFeatureSheet(tester);
+      }
+    });
+
+    testWidgets('S05-27 AC1: a route with no date to a deleted feature opens '
+        'nothing', (tester) async {
+      final ranch = await YearRanch.make();
+      await ranch.map.features.softDelete(ranch.f2);
+      await ranch.open(tester);
+      final before = ranch.map.surface.camera!.moves.length;
+      await goTo(tester, link(ranch, ranch.f2));
+      expect(featureSheet, findsNothing);
+      expect(visitCard, findsNothing);
+      expect(ranch.map.surface.camera!.moves.length, before);
+      expect(tester.takeException(), isNull);
     });
   });
 

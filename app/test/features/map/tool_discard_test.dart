@@ -5,8 +5,10 @@
 // on, or another tab, asks nothing (AC4); a tool with nothing unsaved asks
 // nothing (AC5); the title stays off (AC6); a changed form is asked before
 // the tool (AC7); the dialog is on S04-43's list (AC8); a change of the
-// view shown asks too (AC9), a filter that keeps it doesn't (AC10). With
-// the fake surface; today is Nov 28, 2026.
+// view shown asks too (AC9), a filter that keeps it doesn't (AC10).
+// S05-27 AC3 and AC4: a Map link that keeps the view asks too, and its
+// token is checked after the question. With the fake surface; today is Nov
+// 28, 2026.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +28,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
+import 'package:wildlife_plan_tracker/core/map/map_surface.dart'
+    show CenterOn, pointZoom;
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
@@ -977,7 +981,9 @@ void main() {
       expectNoTool();
     });
 
-    testWidgets('S05-20 AC9 (S05-3, S05-12 as built): a tool with nothing '
+    // Renamed on 2026-12-07 by S05-27 (QA round 9's T3 note): "as built"
+    // quoted AC9's words, not an observation; the test is unchanged.
+    testWidgets('S05-20 AC9 (S05-3, S05-12): a tool with nothing '
         'unsaved, and the crosshair, end with the view and nothing is '
         'asked', (tester) async {
       final ranch = await YearRanch.make();
@@ -1372,23 +1378,6 @@ void main() {
       expect(await r.stored(), before);
     });
 
-    testWidgets('QA S05-20 (round 9, as built, observation 47): a link to '
-        'Feeder 4 with no date, opened from another tab during a drawing '
-        'with a point, asks nothing: the drawing goes on, the camera moves '
-        'to the feeder, and no sheet opens', (tester) async {
-      final r = await Ranch.make();
-      await r.open(tester);
-      await r.start(tester, Tool.drawing);
-      final moves = r.map.surface.camera!.moves.length;
-      await openTab(tester, 'Entries');
-      await goTo(tester, AppRoutes.mapFeature(r.home.id, r.feeder));
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(locationOf(tester), startsWith(AppRoutes.map));
-      r.expectKept(Tool.drawing);
-      expect(find.byType(FeatureSheet), findsNothing);
-      expect(r.map.surface.camera!.moves.length, greaterThan(moves));
-    });
-
     testWidgets('QA S05-20 AC1, AC8 (round 9): a 100-character property name '
         'on a 360 x 640 dp phone at 2.0x text: the question scrolls, nothing '
         'overflows, and "Keep editing" is reached and keeps the drawing', (
@@ -1436,6 +1425,182 @@ void main() {
       );
       await openMapTab(tester);
       expect(map.surface.scene.sketch!.points, hasLength(1));
+    });
+  });
+
+  // S05-27 AC3 and AC4 (2026-12-07; QA observation 47, the second triage's
+  // decision 9, D43, D44): a Map link opened while a tool runs asks S05-20's
+  // question first, also when it keeps the view shown, since its sheet
+  // opens only once the tool has ended.
+  group('S05-27 AC3: a link that keeps the view, while a tool runs', () {
+    /// Feeder 4's place on Home Ranch, from the beginning.
+    final feeder4 = gp(30.005, -97.995);
+
+    /// A Map link to Feeder 4: with no date, or on Jun 1, 2026, a day
+    /// today's map has it at the same place (S05-12 AC2's case (a)).
+    String link(Ranch r, {bool dated = false}) => AppRoutes.mapFeature(
+      r.home.id,
+      r.feeder,
+      on: dated ? DateTime.utc(2026, 6, 1) : null,
+    );
+
+    /// The open sheet's name line.
+    final feeder4Sheet = inFeatureSheet(
+      find.byKey(const ValueKey('feature-sheet-name')),
+    );
+
+    // Replaces QA's "QA S05-20 (round 9, as built, observation 47)" test
+    // (T3), with the same arrangement: it pinned the drawing going on, the
+    // camera moving and no sheet, with nothing asked.
+    testWidgets('S05-27 AC3: a link to Feeder 4 with no date, opened from '
+        'another tab during a drawing with a point, asks S05-20\'s question '
+        'first: "Keep editing" drops the link (the camera stays, no sheet, '
+        'the drawing goes on, nothing written); "Discard" ends the drawing, '
+        'writing nothing, then the camera moves to the feeder and its sheet '
+        'opens', (tester) async {
+      final r = await Ranch.make();
+      await r.open(tester);
+      await r.start(tester, Tool.drawing);
+      final before = await r.stored();
+      final moves = [...r.map.surface.camera!.moves];
+      await openTab(tester, 'Entries');
+      await goTo(tester, link(r));
+      expect(toolDiscardTitled(titleFor(Tool.drawing)), findsOneWidget);
+      expect(r.map.surface.camera!.moves, moves, reason: 'asked first');
+      await answerToolQuestion(tester, discard: false);
+      expect(locationOf(tester), startsWith(AppRoutes.map));
+      r.expectKept(Tool.drawing);
+      expect(featureSheet, findsNothing);
+      expect(r.map.surface.camera!.moves, moves);
+      expect(await r.stored(), before);
+
+      await openTab(tester, 'Entries');
+      await goTo(tester, link(r));
+      await answerToolQuestion(tester, discard: true);
+      expectNoTool();
+      expect(r.map.surface.camera!.moves.last, CenterOn(feeder4, pointZoom));
+      expect(featureSheet, findsOneWidget);
+      expect(tester.widget<Text>(feeder4Sheet).data, 'Feeder 4');
+      expect(await r.stored(), before);
+    });
+
+    for (final tool in Tool.values) {
+      testWidgets('S05-27 AC3: ${tool.name} with unsaved work: a link with a '
+          'date the view shown has Feeder 4 at (case (a)) asks with the '
+          'tool\'s title before the camera moves; "Keep editing" drops it; '
+          '"Discard" ends the tool, writing nothing, and the sheet opens', (
+        tester,
+      ) async {
+        final r = await Ranch.make();
+        await r.open(tester);
+        await r.start(tester, tool);
+        final before = await r.stored();
+        final moves = [...r.map.surface.camera!.moves];
+
+        await goTo(tester, link(r, dated: true));
+        expect(toolDiscardTitled(titleFor(tool)), findsOneWidget);
+        expect(r.map.surface.camera!.moves, moves, reason: 'asked first');
+        await answerToolQuestion(tester, discard: false);
+        r.expectKept(tool);
+        expect(featureSheet, findsNothing);
+        expect(r.map.surface.camera!.moves, moves);
+        expect(await r.stored(), before);
+
+        await goTo(tester, link(r, dated: true));
+        expect(toolDiscardTitled(titleFor(tool)), findsOneWidget);
+        await answerToolQuestion(tester, discard: true);
+        expectNoTool();
+        expect(r.map.surface.camera!.moves.last, CenterOn(feeder4, pointZoom));
+        expect(tester.widget<Text>(feeder4Sheet).data, 'Feeder 4');
+        expect(find.byKey(const ValueKey('map-visit-card')), findsNothing);
+        expect(await r.stored(), before);
+      });
+    }
+
+    for (final tool in Tool.values) {
+      testWidgets('S05-27 AC3: ${tool.name} with nothing unsaved ends with no '
+          'question, and a link with no date opens the sheet', (tester) async {
+        final r = await Ranch.make();
+        await r.open(tester);
+        await r.start(tester, tool, unsaved: false);
+        final before = await r.stored();
+
+        await goTo(tester, link(r));
+        expect(find.byType(AlertDialog), findsNothing);
+        expectNoTool();
+        expect(r.map.surface.camera!.moves.last, CenterOn(feeder4, pointZoom));
+        expect(tester.widget<Text>(feeder4Sheet).data, 'Feeder 4');
+        expect(await r.stored(), before);
+      });
+    }
+
+    testWidgets('S05-27 AC3: the crosshair ends with no question, and a link '
+        'with a date (case (a)) opens the sheet', (tester) async {
+      final r = await Ranch.make();
+      await r.open(tester);
+      await tester.tap(find.text(addLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
+      await tester.pumpAndSettle();
+      final crosshair = find.byKey(const ValueKey('map-crosshair'));
+      expect(crosshair, findsOneWidget);
+
+      await goTo(tester, link(r, dated: true));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(crosshair, findsNothing);
+      expect(tester.widget<Text>(feeder4Sheet).data, 'Feeder 4');
+    });
+  });
+
+  group("S05-27 AC4: the link's token, taken before the question", () {
+    String link(Ranch r) => AppRoutes.mapFeature(r.home.id, r.feeder);
+
+    testWidgets('S05-27 AC4 (D44): another property made current while the '
+        'question shows: "Discard" opens nothing', (tester) async {
+      final r = await Ranch.make();
+      await r.open(tester);
+      await r.start(tester, Tool.drawing);
+      final before = await r.stored();
+      await goTo(tester, link(r));
+      expect(toolDiscardTitled(titleFor(Tool.drawing)), findsOneWidget);
+
+      // Not through D25's selector, which would share this question: as a
+      // later selector or a sync would set it.
+      await r.map.app.settings.setValue(SettingKeys.lastPropertyId, r.creek.id);
+      await tester.pumpAndSettle();
+      expect(appBarText('Creek Place'), findsOneWidget);
+      final moves = [...r.map.surface.camera!.moves];
+      await answerToolQuestion(tester, discard: true);
+      expect(tester.takeException(), isNull);
+      expect(featureSheet, findsNothing);
+      expect(r.map.surface.camera!.moves, moves);
+      expect(appBarText('Creek Place'), findsOneWidget);
+      expect(await r.stored(), before);
+    });
+
+    testWidgets('S05-27 AC4 (D44): the view changed while the question '
+        'shows (2023 saved in "Filters" elsewhere): "Discard" opens nothing', (
+      tester,
+    ) async {
+      final r = await Ranch.make();
+      await r.open(tester);
+      await r.start(tester, Tool.drawing);
+      final before = await r.stored();
+      await goTo(tester, link(r));
+      expect(toolDiscardTitled(titleFor(Tool.drawing)), findsOneWidget);
+
+      // Feeder 4 is on the 2023 map too, so only the token stops the link.
+      await MapFilterStore(r.map.app.settings)
+          .save(r.home.id, MapFilter(year: 2023, onlyWithWork: false));
+      await tester.pumpAndSettle();
+      expect(yearCard, findsOneWidget);
+      final moves = [...r.map.surface.camera!.moves];
+      await answerToolQuestion(tester, discard: true);
+      expect(tester.takeException(), isNull);
+      expect(featureSheet, findsNothing);
+      expect(r.map.surface.camera!.moves, moves);
+      expect(yearCard, findsOneWidget);
+      expect(await r.stored(), before);
     });
   });
 }

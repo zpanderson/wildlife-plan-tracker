@@ -6409,7 +6409,7 @@ S05-5 and the S05-8 retest"); none is `[manual]`.
 
 ### S05-27 What a Map link opens: with no date, and while a tool runs
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-5, MAP-17 (proposed, Q205), S03-10 AC9, S05-12 AC1 and AC2, S05-20 AC1 and AC9, D43, D44; design 6.1 ("What an entry's link opens"); QA observations 40 (round 6), 42 (round 7, with S05-11 AC10) and 47 (round 9)
 
 Added on 2026-12-06 by the second triage ("Observations triaged during
@@ -6494,6 +6494,160 @@ my drawing goes, so that the link always does what it says.
 - **T3, while `tool_discard_test.dart` is open** (QA round 9, trivial):
   "S05-20 AC9 (S05-3, S05-12 as built)" quotes AC9's words, not an
   observation; it can read "S05-20 AC9 (S05-3, S05-12)".
+
+**Handoff (developer, 2026-12-07)**
+
+Built on `42bc40a` (S05-5, S05-8 and S05-11 merged), with `9572213`'s
+deletion of QA's "(as built, observation 57)" test applied, as the
+branch has it. Every criterion has tests; none is `[manual]`. No
+package, schema, stored name or stored format change; `core/domain/`
+stays pure. `feature_sheet.dart` is unchanged (with no date its
+`notThereOn` is null), and no dialog, sheet or screen is new, so S04-43's
+list gains no row.
+
+- **What changed (`app/lib/`):**
+  - `core/domain/map/map_links.dart` (AC1): `featureLinkOpens` with no
+    date returns case (a) when the saved view has the feature (the place
+    it has there); otherwise it goes on as case (c): the latest place
+    with a shape (`lastStood`), in the saved view when the view has it
+    there, else a visit to that place's last day (today for one that
+    holds until today), with `notThereOn` null, so no line. A feature
+    with no place with a shape opens in the saved view at no place
+    (reading 8 of S05-12). A date that reads as none (S05-12 AC1,
+    unchanged) is the same as none.
+  - `features/map/map_screen.dart`, two hunks:
+    1. `_focusOnce`: its doc comment only (what opens with no date).
+    2. `_openLink` (AC3, AC4): it asks whenever a tool holds unsaved work
+       (`_unsavedToolTitle != null`), whatever view the link opens,
+       through `_askToDiscardTool` (S05-20's question with the tool's
+       title), taking the token (`ask()`) before it and checking
+       `asked.still` (and `discard`, `mounted`) after it. It was
+       `_askBeforeView(opening.visit ?? _savedView)`, which asked only
+       when the view shown changed. Then `setState(_endTools)` ends what
+       is left with no question (a tool with nothing unsaved, the
+       crosshair), so `_openFeature` opens the sheet. `_openFeature`,
+       `_askBeforeView` and `_askToDiscardTool` are unchanged.
+- **Tests** (T1, T2: each in its unit's file, importing only
+  `test/support/`):
+  - `test/core/domain/map/map_links_test.dart`: group "S05-27 AC1: a link
+    with no date" (6): (a) in today's map and in years, at an earlier
+    place, a feature with no row; (c) taken down; not there in the saved
+    year (a visit to today); a bad or future date read as none; no place
+    with a shape; a last place this version can't read (D16).
+  - `test/features/map/map_on_date_test.dart`: group "S05-27 AC1, AC2: a
+    route with no date" (4): a hand-made route to Feeder 2 (taken down):
+    a visit to Feb 29, 2024, card, sheet, camera, no line, nothing saved;
+    with 2023 saved, Feeder 3 (put in later): a visit to today with "Show
+    2023"; Feeder 1 and Feeder 2 in the saved view (today's map, 2023);
+    a deleted feature opens nothing.
+  - `test/features/log/map_location_test.dart`: group "S05-27 AC2: an
+    entry dated after this phone's today" (2). The first replaces QA's
+    "QA S05-7 AC1 (round 7, as built, observation 40)" (T3), with the same
+    arrangement (Nov 30, then Nov 28): now a visit to Feb 29, 2024 with
+    the card, the sheet, the camera on Feeder 2, no line and no "Show";
+    the Nov 28 half is unchanged. The second: the same entry naming
+    Feeder 1, on today's map, opens today's map.
+  - `test/features/map/tool_discard_test.dart`: group "S05-27 AC3: a link
+    that keeps the view, while a tool runs" (10) and "S05-27 AC4: the
+    link's token, taken before the question" (2). The first AC3 test
+    replaces QA's "QA S05-20 (round 9, as built, observation 47)" (T3),
+    with the same arrangement (a drawing with a point, the Entries tab, a
+    link with no date): the question first, the camera unmoved; "Keep
+    editing" keeps the drawing, no sheet, the camera where it was,
+    nothing written; "Discard" ends it, nothing written, the camera on
+    Feeder 4 and its sheet. Then for each of the four tools with unsaved
+    work (a dated link, case (a)): the tool's title, "Keep editing" and
+    "Discard"; for each with nothing unsaved, and the crosshair: no
+    question, the tool ended, the sheet open. AC4: another property made
+    current, and 2023 saved in "Filters", while the question shows:
+    "Discard" opens nothing (no sheet, no camera move, nothing written).
+  - `test/features/map/late_answer_scan_test.dart`: "S05-27 AC4: the
+    check removed after S05-20's question in `_openLink`" (the wait's
+    probe; the scan's table has no new exemption).
+- **Tests changed, each with a dated note:**
+  - `map_links_test.dart`'s "S05-12 AC2: with no date, the saved view;
+    where it last stood …" now expects the visit for Feeder x (taken
+    down): `MapShown.on(Jun 1, 2025)`, was none; its place and its
+    missing line are kept. Renamed with "S05-27 AC1".
+  - `map_on_date_test.dart`'s "S05-12 AC1, AC2: a route's date in the
+    future, or one that isn't a real date, reads as none …" now expects
+    the visit card for Feeder 2 (Feb 29, 2024) and Feeder 2 drawn; was no
+    card. The sheet's name and the missing line are kept. Its future
+    date is now the day after today in the local zone (it was
+    `2026-11-29`, which is today east of UTC+9; "Dates in tests").
+  - `tool_discard_test.dart`'s "S05-20 AC9 (S05-3, S05-12 as built)"
+    loses "as built" (the notes' T3 item); the test is unchanged.
+  - Comments only: `show_hidden_feature_test.dart` and
+    `show_hidden_feature_round6_qa_test.dart` said a past year's map
+    "can't be added to until S05-11"; each gains a dated line (S05-11's
+    handoff): the tests still add under 2026, which checks what they did.
+- **Probes** (each made a test fail, then restored):
+  1. The old rule (no date: the saved view, else where it last stood,
+     no visit): 9 fail (5 unit, 3 in `map_on_date_test.dart`, the
+     replaced observation 40 test).
+  2. The line with no date (`notThereOn: day ?? today`): the same 9.
+  3. No date always as (c) (the (a) branch removed): 3 fail.
+  4. `_openLink` asking only on a change of view (S05-20's code): the
+     replaced observation 47 test, the four tools' AC3 tests and both AC4
+     tests fail (and the scan probe, whose wait is gone).
+  5. `setState(_endTools)` removed: the four "nothing unsaved" tests and
+     the crosshair's fail.
+  6. "Keep editing" not dropping the link: 5 AC3 tests and S05-20 AC9's
+     link test fail.
+  7. The token's check replaced by `mounted`: both AC4 tests fail, and the
+     late-answer scan's own tests fail.
+- **Sydney** (`TZ=Australia/Sydney`; the five files above): 184 passed,
+  2 failed, both fixtures written for CI's zones that this story doesn't
+  touch: `map_location_test.dart`'s "S05-7 AC3: the entry form shows the
+  advice …" (one of S05-28's thirteen) and `map_on_date_test.dart`'s
+  "S05-12 AC2 (c): it wasn't there yet and 2023 is chosen: a visit to
+  today …" (expects "Nov 28, 2026", which is Nov 29 there; not on
+  S05-28's list, for its AC3). The S05-27 tests pass in Sydney, UTC and
+  Chicago.
+- **How to verify:** `flutter analyze` (no issues); `dart format
+  --set-exit-if-changed lib test` (no change); the shards below. On a
+  phone: start a line, tap a point, go to Entries, open an entry naming a
+  feature and tap "Location on map": "Discard your drawing on …?" asks
+  first; "Keep editing" stays on the drawing.
+- **Full run (T4, committed shards `--of 3`, 2026-12-07; 1 and 2
+  together, then 3, beside QA's runs):** `flutter analyze` no issues;
+  `dart format` no change. Shard 1: 235 files, 3,068 passed, 0 skipped,
+  19:33. Shard 2: 234 files, 2,999 passed, 2 skipped, 19:08. Shard 3:
+  234 files, 3,397 passed, 10 skipped, 13:21. 9,464 passed, 12 skipped,
+  none failed; the late-answer, refusal, import and layers scans and
+  S04-43's guard among them.
+- **Readings for QA and the analyst:**
+  1. **"Asks whatever view the link opens"** (decision 9): `_openLink`
+     asks whenever a tool holds unsaved work, so a link that changes the
+     view (S05-20 AC9) and one that keeps it (AC3) ask in one place;
+     `_askBeforeView` is no longer called by it. Its doc still calls
+     itself "the one function every change of the view shown goes
+     through"; the link asks a superset of what it would. Left unchanged
+     here (outside `_focusOnce` and `_openLink`); S05-6 may reword it.
+  2. **A tool whose write runs** (`_savingBoundary`, `_savingMove`,
+     `_savingShape`) holds nothing unsaved (S05-20 AC5), so a link then
+     asks nothing and ends it, as a view change already does
+     (`_setVisit`); the write finishes, and its run's token drops what
+     follows. Not reachable by a test without a held write; noted only.
+  3. **AC4's "another property made current"** is tested by writing
+     `lastPropertyId` directly while the question shows, as a sync or a
+     later selector would: D25's selector would share this very question
+     (S05-20's `_askingTool`) and its answer, so it can't make the
+     property current before the link's check runs.
+  4. **AC1's "the saved view has it"** with no date is `shownIn(saved)`,
+     the same reading as case (a) with a date; for a past year that is
+     the year's last place (S05-2 AC4), so a feature moved inside the
+     saved year opens at its later place there, with no visit.
+  5. **No text is new.** The visit card, the sheet and the question are
+     S05-12's and S05-20's.
+- **For S05-26:** none of `MapButtons`, `_MapBody` or `MapView` changed.
+  `_openLink` now ends every tool before the camera moves; "Show
+  property" moving the camera is unrelated to it.
+- **For S05-6:** "Where it's been"'s "Show" opens the visit design 6.1
+  names; if it goes through `_openLink`/`featureLinkOpens`, a tool with
+  unsaved work asks first there too (a sheet is open, so no tool runs,
+  unless it is opened some other way). `_askBeforeView`'s doc (reading 1)
+  is in its path.
 
 ### S05-26 "Show property" (optional)
 
