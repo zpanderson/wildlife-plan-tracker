@@ -138,6 +138,11 @@ const _minStatusHeight = 120.0;
 /// its "Add a point" and a little above it.
 const _minYieldingCardHeight = 96.0;
 
+/// The least width the cards' column keeps beside the map's buttons when
+/// the center isn't kept clear: the "More" chip's pill at 2.0x text
+/// (111.5 dp), rounded up (D47, S05-31).
+const _minCardsWidth = 120.0;
+
 /// Everything drawn over the map, laid out so nothing covers the credit or
 /// another overlay at any text size (D03-111). Over the map, above the
 /// credit (measured by [MapCredit.heightFor], plus 8 dp):
@@ -156,7 +161,10 @@ const _minYieldingCardHeight = 96.0;
 ///   still anchored at its bottom, so "Close legend" stays in view.
 /// - [buttons], bottom right: the map's own buttons, in a column beside the
 ///   two above, so neither runs under them. New map buttons go in
-///   `MapButtons`.
+///   `MapButtons`. Their columns take at most, with [keepCenterClear], the
+///   width that keeps them right of the center square with 8 dp to spare,
+///   and otherwise the width that leaves the cards [_minCardsWidth];
+///   `MapButtons` shows the first of them that fit whole (D47, S05-31).
 /// - [action], along the bottom, at the end: the screen's main action (the
 ///   "Add" button), in a row of its own under everything else.
 ///
@@ -305,7 +313,28 @@ class MapOverlays extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: _overlayMargin),
-              Align(alignment: Alignment.bottomCenter, child: buttons),
+              Align(
+                alignment: Alignment.bottomCenter,
+                // The buttons' columns stop short of the center square
+                // while it is kept clear, and otherwise leave the cards
+                // their least width; `MapButtons` shows as many as fit
+                // whole (D47, S05-31).
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: math.max(
+                      0.0,
+                      keepCenterClear
+                          ? constraints.maxWidth / 2 -
+                                MapCrosshair.size / 2 -
+                                2 * _overlayMargin
+                          : constraints.maxWidth -
+                                3 * _overlayMargin -
+                                _minCardsWidth,
+                    ),
+                  ),
+                  child: buttons,
+                ),
+              ),
             ],
           ),
         ),
@@ -444,6 +473,11 @@ abstract final class MapOverlayTexts {
 /// scrolls on by what shows, less [_MoreChip.target], or to the end; the
 /// cards still scroll by dragging. It is gone when everything fits and at
 /// the end, where it would cover the last lines.
+///
+/// Whole or absent (D47, S05-31): the chip shows only in a column at least
+/// [_MoreChip.target] high and wide, so its target is never cut; in a
+/// column narrower than its pill, the pill and its label shrink to fit,
+/// inside a target still [_MoreChip.target] each way.
 class _StatusScrolling extends StatefulWidget {
   const _StatusScrolling({required this.child});
 
@@ -510,6 +544,19 @@ class _StatusScrollingState extends State<_StatusScrolling> {
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    return LayoutBuilder(
+      // When more lies below, the scroll view fills the column's room, so
+      // its constraints are the column's size.
+      builder: (context, constraints) => _stack(
+        chip:
+            _more &&
+            constraints.maxHeight >= _MoreChip.target &&
+            constraints.maxWidth >= _MoreChip.target,
+      ),
+    );
+  }
+
+  Widget _stack({required bool chip}) {
     return Stack(
       // The column's own constraints, so it is as wide as before and as
       // tall as its cards, or the room it has.
@@ -532,7 +579,7 @@ class _StatusScrollingState extends State<_StatusScrolling> {
             ),
           ),
         ),
-        if (_more)
+        if (chip)
           Positioned(
             left: 0,
             right: 0,
@@ -580,30 +627,35 @@ class _MoreChip extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             heightFactor: 1,
-            child: Container(
-              key: const ValueKey('map-status-more-pill'),
-              constraints: const BoxConstraints(minHeight: pill),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: ShapeDecoration(
-                color: colors.inverseSurface,
-                shape: const StadiumBorder(),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.arrow_downward,
-                    size: 18,
-                    color: colors.onInverseSurface,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    MapOverlayTexts.more,
-                    style: theme.textTheme.labelLarge?.copyWith(
+            // In a column narrower than the pill, the pill and its label
+            // shrink to fit, inside the target (D47, S05-31).
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Container(
+                key: const ValueKey('map-status-more-pill'),
+                constraints: const BoxConstraints(minHeight: pill),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: ShapeDecoration(
+                  color: colors.inverseSurface,
+                  shape: const StadiumBorder(),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.arrow_downward,
+                      size: 18,
                       color: colors.onInverseSurface,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Text(
+                      MapOverlayTexts.more,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.onInverseSurface,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -6,10 +6,17 @@
 //   waited hidden under the open sheet (observation 20), shows over it
 //   since S04-34 AC7 (2026-12-05).
 // - AC2: real taps on "Finish", "Cancel" and "Save" with S03-9 AC3's
-//   longest message at 320 x 568 and 2.0x text; the real "Add my position"
+//   timeout message at 320 x 568 and 2.0x text; the real "Add my position"
 //   timeout while drawing; D03-140's banner kept off the crosshair while a
-//   message shows; and the two cramped cases the developer reported,
-//   measured.
+//   message shows; and the cramped case the developer reported at 360 x
+//   640 dp, measured. The other cramped case (320 x 568 dp at 2.0x) was
+//   rewritten by S05-31 on 2026-12-07 and moved to
+//   `map_overlays_layout_test.dart` (T1).
+// Corrected on 2026-12-07 by S05-30 (D05-16): QA round 5 took the timeout
+// message for S03-9 AC3's longest, and the tests' names below still say
+// "the longest message"; it is the shortest of the three. S04-32 AC2 with
+// the longest, chosen by length, is in `map_messages_test.dart` and the
+// D47 grid in `map_overlays_layout_test.dart`.
 // Fake map surface or the real one, Roboto, no network.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,7 +53,9 @@ import 'map_overlays_layout_test.dart'
         useLargeText,
         visibleRect;
 
-/// S03-9 AC3's longest message, through the Map tab's own messenger.
+/// S03-9 AC3's timeout message, through the Map tab's own messenger: QA
+/// round 5's "longest", the shortest of the three (corrected on
+/// 2026-12-07 by S05-30).
 Future<void> showLongMessage(WidgetTester tester) async {
   ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
       .showSnackBar(const SnackBar(content: Text(locationTimeoutMessage)));
@@ -213,41 +222,6 @@ void main() {
         });
       }
     }
-
-    testWidgets('QA S04-32 AC2 (cramped case, today): at 320 x 568 and 2.0x '
-        'text, while the longest message shows, the map is shorter than '
-        '240 dp and "Zoom in" covers part of the crosshair; when it goes, '
-        'nothing does', (tester) async {
-      await useLargeText(tester, phone: const Size(320, 568), scale: 2);
-      await pumpMap(tester, Mode.feature);
-      await startDrawMode(tester, DrawMode.area);
-      await showLongMessage(tester);
-      final map = tester.getRect(find.byType(MapSurface));
-      final snackBar = tester.getRect(mapTabSnackBar);
-      final cross = crosshairRect(tester);
-      final zoomIn = tester.getRect(find.byTooltip('Zoom in'));
-      // ignore: avoid_print
-      print(
-        'QA round 5, 320 x 568 2.0x: map $map, message $snackBar, '
-        'crosshair $cross, Zoom in $zoomIn, '
-        'Zoom out ${tester.getRect(find.byTooltip('Zoom out'))}, '
-        'Go to my location ${tester.getRect(find.byTooltip('Go to my location'))}',
-      );
-      expect(map.height, lessThan(240));
-      expect(zoomIn.overlaps(cross), isTrue);
-
-      ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
-          .hideCurrentSnackBar();
-      await tester.pumpAndSettle();
-      final after = crosshairRect(tester);
-      for (final tip in ['Zoom in', 'Zoom out', 'Go to my location']) {
-        expect(
-          tester.getRect(find.byTooltip(tip)).overlaps(after),
-          isFalse,
-          reason: tip,
-        );
-      }
-    });
 
     testWidgets('QA S04-32 AC2 (cramped case, today): at 360 x 640 and 1.0x '
         'text, while the longest message shows, the drawing bar\'s "Undo", '

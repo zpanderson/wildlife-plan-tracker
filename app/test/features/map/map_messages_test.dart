@@ -26,6 +26,7 @@ import '../../support/boundary_box_helpers.dart'
     show removeFromEveryYear, tapBox;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
+import '../../support/map_body_checks.dart' show longestLocationMessage;
 import 'add_point_test.dart' show addFab, choose, typeField;
 import 'boundary_test.dart'
     show boundaryArea, dialogButton, openBoundary, setStoredBoundary, tapSheet;
@@ -322,10 +323,12 @@ void main() {
               tester.getRect(toolBarButton(label)),
           ];
 
-          // S03-9 AC3's longest message, through the Map tab's messenger.
-          ScaffoldMessenger.of(
-            tester.element(find.byType(MapSurface)),
-          ).showSnackBar(const SnackBar(content: Text(locationTimeoutMessage)));
+          // S03-9 AC3's longest message, chosen by length, through the Map
+          // tab's messenger. (Changed on 2026-12-07 by S05-30, D05-16: it
+          // was the timeout message, called the longest here, which is the
+          // shortest of the three; the longest is "Location is off for …".)
+          ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
+              .showSnackBar(SnackBar(content: Text(longestLocationMessage)));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           expect(mapTabSnackBar, findsOneWidget);
@@ -337,12 +340,24 @@ void main() {
           expect(bar.bottom, lessThanOrEqualTo(snackBar.top));
           expect(bar.top, greaterThanOrEqualTo(mapRect.bottom));
           // The room comes out of the map down to D03-140's 240 dp, then
-          // out of the bar's text down to 40% of what the message leaves.
+          // out of the bar's text down to 40% of what the message leaves,
+          // then out of the map again, down to what the message and the
+          // bar's buttons leave (changed on 2026-12-07 by S05-30, D47: the
+          // bar's cap limits its text, never its buttons). The bar's
+          // buttons' part is the bar less its scrolling text, as laid out.
           final left = snackBar.top - mapRect.top;
+          final text = tester.getRect(
+            find
+                .descendant(of: barFinder, matching: find.byType(Scrollable))
+                .first,
+          );
+          final buttonsPart = bar.height - text.height;
           expect(
             mapRect.height,
-            greaterThanOrEqualTo(math.min(240, left * 0.6) - 0.01),
-            reason: '$mapRect, $left dp above the message',
+            greaterThanOrEqualTo(
+              math.min(math.min(240, left * 0.6), left - buttonsPart) - 0.01,
+            ),
+            reason: '$mapRect, $left dp above the message, $bar',
           );
           if (mode.crosshair) {
             final cross = Rect.fromCenter(
@@ -353,15 +368,17 @@ void main() {
               height: MapCrosshair.size,
             );
             expect(cross.center, mapRect.center);
-            if (mapRect.height >= 240) {
-              // D03-140: the map's buttons stay clear of the crosshair.
-              for (final tip in ['Zoom in', 'Zoom out', 'Go to my location']) {
-                expect(
-                  tester.getRect(find.byTooltip(tip)).overlaps(cross),
-                  isFalse,
-                  reason: tip,
-                );
-              }
+            // D03-140: the map's buttons stay clear of the crosshair; those
+            // with no room step aside while the message shows (changed on
+            // 2026-12-07 by S05-31, D47: this held only for a map 240 dp
+            // tall or more).
+            for (final tip in ['Zoom in', 'Zoom out', 'Go to my location']) {
+              if (find.byTooltip(tip).evaluate().isEmpty) continue;
+              expect(
+                tester.getRect(find.byTooltip(tip)).overlaps(cross),
+                isFalse,
+                reason: tip,
+              );
             }
           }
 

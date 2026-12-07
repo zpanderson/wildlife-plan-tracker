@@ -7006,6 +7006,12 @@ to find it again by hand.
    `test/features/map/map_overlays_layout_test.dart` that list the map's
    buttons (320 x 568 and 360 x 740 dp, 1.0x to 2.0x, both themes) list
    "Show property" too, each with a dated note, and pass. [widget]
+   *Notes (2026-12-07):* S05-30 (D05-15 fixed): the crosshair half no
+   longer accepts the bar's own overflow; its two tests lost "(as built,
+   D05-15: …)" and expect none. S05-31 (D47, observation 80): a map
+   button may step aside while a message shows, where the map has no room
+   for it whole (the list's order is the order they are kept); with no
+   message all four show, where they did before.
 7. Given the rest of the map, then S04-46's, S04-50's and S05-15's tests
    pass unchanged, QA's "(as built, observation 37)" test included; the
    overview's buttons don't change; no dialog, sheet or screen is new, so
@@ -7972,7 +7978,7 @@ to the next release; nothing depends on it.
 
 ### S05-30 A tool's bar keeps its buttons whole
 
-Status: Todo
+Status: Ready for QA (AC7 is a phone check)
 Traces: D05-15 and D05-16 (fixes both); MAP-3, MAP-6, NFR-5, NFR-10; S03-9 (AC3's three location messages), S03-10, S03-11, S03-32 AC6, S04-32 AC2, S05-26 AC6; D03-111, D03-140; D47 (accepted, O60); `docs/design/map-overlays-small-screens.md` 5.1 and 6
 
 Added on 2026-12-07 from the architect's design for the map's overlays on
@@ -8125,9 +8131,138 @@ cancel what I'm doing.
 - No dialog, sheet or screen is new, so S04-43's guard list gains no row;
   nothing new waits, so S05-18's late-answer scan gains no exemption.
 
+**Handoff (developer, 2026-12-07)**
+
+Built with S05-31 in one batch, on `baa7ddb`. AC1 to AC6 have widget
+tests; AC7 is `[manual]` and **not done** (phone steps below). No schema,
+stored name, text, route or package change; nothing new needs the
+network. Fixes D05-15 and D05-16.
+
+- **What changed** (D47; the overlays design 5.1):
+  - `app/lib/features/map/map_screen.dart`, `_MapBody`: the bar is
+    bounded by the body, not by its cap. A new `ToolBarCap` around it
+    tells the bar how much of the body lies over its cap
+    (`maxBarHeight`, worked out as before on the body less the lift), and
+    the lift under a lifting bar is `Flexible`: it asks for the message's
+    height and takes what the body leaves after the bar. The comments of
+    `minMapHeight` and `maxBarHeight` say the 240 dp is what the map keeps
+    where the body allows, not a promise, and that the cap limits the
+    bar's text, never its buttons.
+  - `app/lib/features/map/crosshair.dart`: `ToolBarCap` (an inherited
+    widget) and `ToolBarText`, which gives the bar's scrolling text the
+    height its column leaves less `ToolBarCap.overCap`, never under 0.
+    `CrosshairBar` (the crosshair's and "Move"'s bar) wraps its prompt in
+    it.
+  - `app/lib/features/map/drawing/drawing_bar.dart`: `_Bar` (the drawing
+    and shape-editing bars) wraps its scrolling part in `ToolBarText`.
+  - No number for a bar's height is written in `lib/` (AC4): the bar's
+    padding, gap and buttons are measured by the layout, so "Place point"
+    and "Use my location" on two lines (80 dp) count.
+  - Observation 70: `_setVisit`'s doc comment no longer says "Its callers
+    ask first ([_askBeforeView])"; it says how each caller has ended a
+    tool with unsaved work first (`_setVisitAsking` asks;
+    `_showOpening` ends every tool, after `_openLink`'s question or for
+    "Where it's been").
+- **The checker** (AC6): `app/test/support/map_body_checks.dart`, new. It
+  imports only `lib/` and packages (T2). `expectMapBodyWhole` /
+  `mapBodyProblems` run the overlays design's seven checks
+  (`MapBodyCheck`, numbered as section 6) and fail with every problem
+  listed by moment; `overflowingFlexes` moved here from the layout test
+  file (no other file used it); `longestLocationMessage` picks the
+  longest of S03-9 AC3's three texts by length; `barButtons` finds a
+  bar's two last-row buttons (those outside its scrolling text).
+- **Tests** (`app/test/features/map/map_overlays_layout_test.dart`, the
+  layout's file, T1):
+  - The D47 grid, 97 tests (`… (D47 grid): …`): 320 x 568, 360 x 740,
+    360 x 640, 640 x 360 and 568 x 320 dp; 1.0x, 1.3x, 2.0x; no tool,
+    "Point at the center of the map", "Move", drawing an area, editing a
+    shape; offline, with a placed point; the light theme, and the dark
+    one at 320 x 568 and 568 x 320 dp at 2.0x; plus the 2023 map with its
+    count and "Clear" at 320 x 568 dp (`YearRanch` on the real surface;
+    no shape edit, the ranch has no shape). Each runs all seven checks
+    before the longest message, while it shows and after it goes, and
+    the map and its buttons are where they were afterward. The rows for
+    the four bars sideways at 1.0x and 2.0x carry "S05-30 AC1".
+  - AC2: `map_messages_test.dart`'s "S04-32 AC2: …" matrix (360 x 640 dp
+    1.0x, 320 x 568 dp 2.0x; the three drawing modes and the shape edit)
+    uses `longestLocationMessage`; "Cancel" and "Finish"/"Save" are whole,
+    above it and hit-testable, nothing throws, and everything is back
+    after.
+  - AC3: "S05-30 AC3: drawing an area on a 568 x 320 dp phone at 2.0x …":
+    nothing overflows or throws, "Cancel" and "Finish" keep 56 dp in the
+    bar, and the map, the bar, its buttons and the camera's center are
+    what they were after.
+  - AC4: "S05-30 AC4: …" (9): each of the four bars alone, 320 dp wide at
+    2.0x bold text in a 432 dp box, with no cap and with a cap that
+    leaves its text nothing (`ToolBarCap`): its two buttons whole and at
+    least 56 dp, the text 0 dp and the bar exactly its padding, gap and
+    buttons; "Place point" and "Use my location" on two lines, 80 dp. And
+    on the Map tab at 320 x 568 dp, 2.0x bold, the same two whole on two
+    lines. The `lib/` half is read in review: `git diff` adds no height
+    for a bar.
+  - AC5: S03-32 AC6's, D03-111's and D03-140's matrices and S04-32 AC2's
+    other tests pass unchanged, but for the T3 changes below.
+- **T3 ("as built") and other test changes:**
+  - Deleted (D05-15 fixed): QA's three "QA S05-26 AC6 (round 16, as
+    built, D05-15): …" (the crosshair bar and "Move"'s bar at 640 x 360
+    dp, the crosshair bar at 568 x 320 dp). The grid's landscape rows
+    replace them. With observation 80's test (S05-31), the group "QA
+    S05-26 (round 16)" is gone.
+  - Renamed and changed, with a dated note (D05-15 fixed): the two
+    crosshair halves (light, dark) of "S05-26 AC6: offline on a 640 x 360
+    dp phone at text scale 2.0 …" lost "; nothing overflows but the
+    crosshair bar's own buttons (as built, D05-15: S05-26's reading 1, …)"
+    and the overflow they accepted; both halves now end "…, and nothing
+    overflows" and expect none.
+  - Changed, with a dated note (D05-16): `map_messages_test.dart`'s
+    "S04-32 AC2: …" matrix uses the longest message, and its map height
+    bound is the least of 240 dp, 60% of what the message leaves, and
+    what the message and the bar's buttons leave (the bar less its
+    scrolling text, as laid out).
+  - Comments corrected (the timeout message is the shortest of the
+    three): in `map_messages_test.dart`, `map_overlays_layout_test.dart`
+    (S03-32 AC6's matrix) and `map_messages_round5_qa_test.dart` (its
+    header and `showLongMessage`'s doc; its test names still say "the
+    longest message", which the header now explains; the notes asked for
+    comments only).
+- **Story notes:** S04-32 AC2 (`sprint-04.md`) and S05-26 AC6 (here) gain
+  dated notes.
+- **Probes** (each made the named tests fail, then was restored; logs
+  `dev-s05-30-probe*.log` in the session's scratchpad):
+  1. The cap on the whole bar again (`maxHeight: cap` around `bar`): 27
+     fail: every "S05-30 AC1" grid row, both crosshair halves of S05-26
+     AC6, S05-30 AC3, and S04-32 AC2's four 320 x 568 dp 2.0x rows (D05-16).
+  2. The lift fixed (not `Flexible`): S05-30 AC3 and the grid's drawing
+     and editing rows at 568 x 320 dp 2.0x fail (overflow).
+  3. `ToolBarText` ignoring the cap: D03-140's matrix at 2.0x (the map
+     under 240 dp) and the four capped S05-30 AC4 bars fail.
+- **AC7, on the phone (not done):** turn the phone sideways and start
+  "Point at the center of the map" (Add, "Point at the center of the
+  map"), then a drawing (Add, "Area", tap a few points): "Cancel" and
+  "Place point" / "Finish" are whole. Then on the smallest phone at hand,
+  at Android's largest font size, with location permission off for the
+  app (Settings, Apps, Wildlife Plan Tracker, Permissions, Location,
+  Don't allow), draw an area and tap "Add my position": while "Location
+  is off for Wildlife Plan Tracker. …" shows, "Cancel" and "Finish" stay
+  above it and can be tapped.
+- **Readings for QA:**
+  1. Sideways at 2.0x with the longest message (S05-30 AC3), the map is 0
+     dp and the message (92 to 240 dp) covers the drawing bar (56 to 144
+     dp) and its buttons (76 to 132 dp) for its seconds: whole, but under
+     the message. The overlays design 5.1 accepts it ("no layout can show
+     both; the message is the one that leaves by itself").
+  2. At 320 x 568 dp, 2.0x, drawing, with the longest message, the map is
+     76 dp (the design's figure), the bar 88 dp, "Cancel" and "Finish"
+     above the message.
+  3. The rule's floor (a body shorter than a bar's buttons, a split-screen
+     window under about 250 dp) still overflows, as the design says; no
+     test reaches it.
+- **Runs** (UTC; `flutter analyze` no issues; `dart format
+  --set-exit-if-changed lib test` clean): with S05-31's, below.
+
 ### S05-31 The map's buttons and the "More" chip are whole or absent
 
-Status: Todo
+Status: Ready for QA (AC9 is a phone check)
 Traces: observation 80 (settles it), v0.4.0's observation 21, observation 37 (T3 only; Q218); MAP-1, MAP-14, NFR-5; S03-8 AC14, S05-11, S05-15 AC1 to AC3, S05-26 AC6; D03-111, D03-140; D47 (accepted, O60); `docs/design/map-overlays-small-screens.md` 5.2, 5.3 and 6
 
 Added on 2026-12-07 from the overlays design (section 9.2). Required for
@@ -8260,6 +8395,152 @@ shows, so that none covers the crosshair or is too small to tap.
 - No dialog, sheet or screen is new, so S04-43's guard list gains no row;
   nothing new waits, so S05-18's late-answer scan gains no exemption.
 
+**Handoff (developer, 2026-12-07)**
+
+Built after S05-30 in one batch, on `baa7ddb`, on its checker and grid.
+AC1 has unit tests, AC2 to AC8 widget tests; AC9 is `[manual]` and **not
+done** (phone steps below). No schema, stored name, text, route or
+package change. Settles observation 80 and v0.4.0's observation 21.
+
+- **What changed** (D47; the overlays design 5.2 and 5.3):
+  - `app/lib/features/map/map_buttons.dart`: `mapButtonsThatFit(count,
+    width:, height:)`, a pure function (no Flutter type; it stays in the
+    file the notes name rather than `core/domain/`, since it is layout,
+    not a domain rule): how many 48 dp buttons, 8 dp apart, fit whole in
+    a box, in columns filled top to bottom; none under 48 dp either way;
+    all with no limit. `MapButtons` asks it in a `LayoutBuilder` and
+    builds the first that many of its list in today's `Wrap`, so where
+    all fit nothing moves. `mapButtonSize` (48) and `mapButtonGap` (8)
+    name the numbers `mapButtonStyle` and the `Wrap` already used.
+  - `app/lib/features/map/map_overlays.dart`: `_laidOut` limits the
+    buttons' width: with `keepCenterClear` (a tool's bar, and the
+    overview), half the map less half the center square and two margins;
+    otherwise what leaves the cards' column `_minCardsWidth` (120 dp).
+    `_StatusScrolling` shows the "More" chip only in a column at least
+    48 dp high and wide; `_MoreChip`'s pill sits in a `FittedBox`
+    (`scaleDown`) inside its 48 dp target, so in a column narrower than
+    the pill the pill and its label shrink. Place, colors, texts and taps
+    as before.
+  - No file of S05-30's under `app/lib/` changed for this story.
+- **Tests:**
+  - AC1: `app/test/features/map/map_buttons_test.dart` (new, the unit's
+    file): heights 47, 48, 103, 104, 160 and widths 48, 103, 104, 120,
+    216 dp; columns times rows; none under 48 dp either way; all with no
+    limit (4 tests). Also AC2's `MapButtons` half: in seven boxes, the
+    first `mapButtonsThatFit` of five show, 48 dp, inside the box, down
+    a column then to the next, and no other `IconButton` is built (7).
+  - AC2: `map_overlays_test.dart`, "S05-31 AC2: …" (6): `MapOverlays` with
+    a stand-in card and eight stand-in buttons on a 120 dp tall screen,
+    320, 360 and 568 dp wide: with the center kept clear 2, 2 and 4
+    columns, every button right of the center square with 8 dp to spare;
+    otherwise 3, 4 and 7, the cards at least 120 dp; the first of the
+    list in order, and only they are built.
+  - AC3: `map_overlays_layout_test.dart`, "S05-31 AC3: …": no tool, 320 x
+    568 dp, 2.0x, offline, a placed point, the longest message: "Zoom
+    in", "Zoom out" and "Go to my location" in one row, 48 dp, 56 dp
+    apart; "Show property" not built; the checker passes; all four where
+    they were after.
+  - AC4: "S05-31 AC4: …" (6): drawing an area at 320 x 568 dp 1.3x and
+    2.0x and 360 x 640 dp 2.0x, with and without "Show property": no
+    button and no status card over the center square, each button that
+    shows 48 dp, the checker passes, nothing overflows; all back after.
+  - AC5: `map_overlays_test.dart`, "S05-31 AC5: …" (4): a 45 dp column
+    (cut) shows no chip and scrolls by dragging; a 48 dp one shows it
+    wholly inside; a 60 dp wide column at 1.0x and 2.0x shrinks the pill
+    and label inside a 48 dp target with no overflow, and a tap still
+    scrolls on. In the layout file (it needs `pumpMap`, T2), "S05-31
+    AC5: "Point at the center of the map" on a 640 x 360 dp phone …"
+    (1.0x, 2.0x): the cards' column is under 48 dp, no chip, and a drag
+    scrolls them.
+  - AC6: S05-30's D47 grid runs all seven checks on every row, at all
+    three moments, light, and both themes at 320 x 568 and 568 x 320 dp
+    at 2.0x (97 tests).
+  - AC7: the overview's tests (S04-46, S04-50, `overview_map_test.dart`'s
+    buttons) and S05-15 AC1 to AC3's pass unchanged (in the shards).
+  - AC8: in the grid, with no message, all four buttons show on every
+    size, laid out as D03-111's columns (`expectD03111Columns`). A probe
+    found every box (the map, the four buttons, the bars, "Add") on
+    today's matrices' sizes (320 x 568 and 360 x 740 dp, 1.0x to 2.0x,
+    the six `Mode`s and the four `DrawMode`s, no message: 60 states)
+    identical to `baa7ddb`'s (`dev-s05-31-ac8-*.txt` in the session's
+    scratchpad).
+- **T3 ("as built") and other test changes:**
+  - Deleted (observation 80 settled), each replaced by a test of the
+    opposite with the same arrangement and the longest message, chosen
+    by length (AC4's six): the developer's "S05-26 AC6 (as built,
+    observation 80: S05-26's reading 2): …" and QA's "QA S05-26 AC6
+    (round 16, as built, observation 80): …", both in
+    `map_overlays_layout_test.dart`.
+  - Rewritten and moved, with a dated note (v0.4.0's observation 21 and
+    observation 80): "QA S04-32 AC2 (cramped case, today): at 320 x 568
+    and 2.0x text, … "Zoom in" covers part of the crosshair …" left
+    `map_messages_round5_qa_test.dart` for `map_overlays_layout_test.dart`
+    (T1) as "QA S04-32 AC2 (cramped case): …, no map button covers the
+    crosshair; …". Same arrangement (QA round 5's timeout message, three
+    buttons). Its twin at 360 x 640 dp stays.
+  - `map_messages_test.dart`'s "S04-32 AC2: …" matrix: the buttons'
+    check against the crosshair lost `if (mapRect.height >= 240)`; it
+    checks each button that shows (dated note).
+  - Un-tagged (observation 37 closed "No change" for v0.5.0, Q218, O60):
+    "QA S05-15 AC3 (round 6, as built, observation 37): …" in
+    `map_overlays_test.dart` is now "QA S05-15 AC3 (round 6, observation
+    37): …", with a dated note; its 2026-12-07 note stays.
+- **Story notes:** S05-15 AC1 and S05-26 AC6 gain dated notes (the
+  chip's two guards; a button may step aside under a message).
+- **Probes** (each made the named tests fail, then was restored; logs
+  `dev-s05-31-probe5-*.log` to `probe9-*.log`, in this order):
+  4. No width limit for the buttons: S05-31 AC2 (6), AC3, AC4, the
+     cramped case, the grid's five 320 x 568 dp 2.0x rows and an S04-32
+     AC2 row fail.
+  5. `mapButtonsThatFit` returning the whole count: AC1 (2), four AC4
+     tests and three grid rows fail.
+  6. The chip in a column of any height: AC5's 45 dp test, both 640 x
+     360 dp AC5 tests and the grid's sideways rows with a bar fail (the
+     chip cut to the column).
+  7. No shrink (`BoxFit.none`): AC5's two 60 dp tests fail.
+  8. The buttons' `Wrap` aligned to the top: 15 grid rows fail
+     `expectD03111Columns` (AC8).
+- **AC9, on the phone (not done):** on the smallest phone at hand, at
+  Android's largest font size, with location permission off for the app:
+  on a property with a placed point or a boundary (so the house button
+  shows), tap "Go to my location": while "Location is off for Wildlife
+  Plan Tracker. …" shows, nothing is cut or stacked, and a button may be
+  missing; it is back when the message goes. Then draw an area and tap
+  "Add my position": the crosshair is clear of every button, nothing is
+  cut, and the buttons are back when the message goes. Also look at the
+  "More" chip (S05-15 AC4, Q218).
+- **Readings for QA:**
+  1. While the longest message shows, drawing at 320 x 568 dp: at 1.3x
+     the map is 180 dp and only "Zoom in" and "Zoom out" show; at 2.0x it
+     is 76 dp and none shows; at 360 x 640 dp and 2.0x it is 141.6 dp
+     with "Zoom in" and "Zoom out". All come back when it goes.
+  2. The chip also steps aside in a column under 48 dp wide (its target
+     couldn't be whole there); AC5 names height only. With the buttons'
+     limit no phone reaches it.
+  3. In AC5's 60 dp test the screen is 84 dp wide, so the stand-in
+     buttons' limit is 0 dp; the real `MapButtons` would show none there.
+  4. The credit can still cover part of the crosshair on a map under
+     about 180 dp at large text while a message shows (the overlays
+     design, section 11; S03-8 AC2 keeps the credit).
+  5. On the overview the limit applies too; its tests pass unchanged.
+- **Runs** (from `app/`, `TZ=UTC`, the committed shards): `flutter
+  analyze` no issues; `dart format --set-exit-if-changed lib test`
+  clean; shard 1 of 3 (237 files): 3,169 passed; shard 2 (236 files):
+  3,223 passed, 8 skipped; shard 3 (236 files): 3,416 passed, 4
+  skipped. In all 9,808 passed, 12 skipped, none failed. The S04-43
+  guard and scan, the late-answer scan, `layers_test.dart` and
+  `test_imports_test.dart` pass in them; no allow-list line was added
+  (the two new test files import only `lib/`, packages and
+  `test/support/`).
+- **Files:** `app/lib/features/map/map_buttons.dart`,
+  `app/lib/features/map/map_overlays.dart`;
+  `app/test/features/map/map_buttons_test.dart` (new),
+  `map_overlays_test.dart`, `map_overlays_layout_test.dart`,
+  `map_messages_test.dart`, `map_messages_round5_qa_test.dart`;
+  `docs/backlog/sprint-05.md`. With S05-30's: `map_screen.dart`,
+  `crosshair.dart`, `drawing/drawing_bar.dart`,
+  `test/support/map_body_checks.dart` (new), `docs/backlog/sprint-04.md`.
+
 ### S05-15 The map's status cards show they scroll (optional)
 
 Status: Done (QA Sprint 5 round 6; AC4 is a phone check for the release)
@@ -8277,6 +8558,12 @@ If it isn't `Done` when the rest is, it moves to the next release.
    down arrow and "More" in `inverseSurface` and `onInverseSurface`, in a
    touch target at least 48 dp high and wide; it doesn't show when
    everything fits or the column is at its end. [widget]
+   *Note (2026-12-07, S05-31, D47):* the chip gained two guards. It shows
+   only in a column at least 48 dp high (and wide), so its target is never
+   cut (on a phone turned sideways with a tool's bar the column is under
+   48 dp, and the cards scroll by dragging); and in a column narrower than
+   its pill, the pill and its label shrink inside a target still 48 dp
+   each way. Its place, colors, texts and what a tap does are unchanged.
 2. Given the chip, when it is tapped, then the cards scroll on by what
    shows, less 48 dp, or to the end; they still scroll by dragging; a
    screen reader reads "More messages". [widget]

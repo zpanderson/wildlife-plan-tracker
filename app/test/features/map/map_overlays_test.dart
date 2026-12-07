@@ -14,13 +14,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/map_overview.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
+import 'package:wildlife_plan_tracker/features/map/map_buttons.dart';
 import 'package:wildlife_plan_tracker/features/map/map_overlays.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/offline_banner.dart';
 
 import '../../support/feature_helpers.dart';
+import '../../support/map_body_checks.dart' show overflowingFlexes;
 import '../../support/year_map_helpers.dart';
 
 Finder get more => find.byKey(const ValueKey('map-status-more'));
@@ -512,7 +515,12 @@ void main() {
     // chip 52.8 to 211.2 and 254 to 302). Was: 1.3x on the 2023 map, the
     // year card's "Clear", `MapFilter(year: 2023)` kept and then
     // `MapFilter(year: 2023, onlyWithWork: false)`.
-    testWidgets('QA S05-15 AC3 (round 6, as built, observation 37): on a '
+    // S05-31 (2026-12-07): "(as built, observation 37)" became
+    // "(observation 37)". The owner keeps the chip over the cards for
+    // v0.5.0 (Q218, O60; the overlays design, section 4), so observation
+    // 37 is closed "No change" and the test stays: it pins what a tap on
+    // the chip does there (T3).
+    testWidgets('QA S05-15 AC3 (round 6, observation 37): on a '
         '320 x 568 dp phone at 2.0x, offline, on today\'s map, the chip '
         'covers the middle of the filter bar\'s "Clear": a tap there scrolls '
         'the cards, and "Clear" works once scrolled up', (tester) async {
@@ -662,5 +670,200 @@ void main() {
       expect(rectOf(tester, bottomKey), bottom0);
       expect(tester.getRect(find.byKey(const ValueKey('card-0'))), card0);
     });
+  });
+
+  // S05-31 AC2 (2026-12-07; D47, observation 80): the map's buttons take
+  // at most the width that keeps them right of the center square, with 8
+  // dp to spare, while it is kept clear, and otherwise the width that
+  // leaves the status cards 120 dp; `MapButtons` shows the first of its
+  // list that fit whole and builds no other.
+  group("S05-31 AC2: the map's buttons' width", () {
+    /// Eight stand-in map buttons, by tooltip, in their list's order.
+    const tips = [
+      'Zoom in',
+      'Zoom out',
+      'Button 3',
+      'Button 4',
+      'Button 5',
+      'Button 6',
+      'Button 7',
+      'Button 8',
+    ];
+
+    /// MapOverlays alone on a [width] x 120 dp screen, too short for two
+    /// buttons in a column, with a tall status card and [tips]' buttons.
+    Future<void> pumpButtons(
+      WidgetTester tester, {
+      required double width,
+      required bool keepCenterClear,
+    }) async {
+      final size = Size(width, 120);
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final controller = MapSurfaceController();
+      addTearDown(controller.dispose);
+      final snackBar = ValueNotifier<double>(0);
+      addTearDown(snackBar.dispose);
+      Widget button(String tip) => IconButton.filled(
+        style: mapButtonStyle(),
+        tooltip: tip,
+        onPressed: () {},
+        icon: const Icon(Icons.circle),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox.expand(
+              child: MapOverlays(
+                attribution: 'USGS',
+                snackBarHeight: snackBar,
+                bodyHeight: size.height,
+                keepCenterClear: keepCenterClear,
+                statusCards: [card(0, 300, [])],
+                bottomCard: null,
+                buttons: MapButtons(
+                  controller: controller,
+                  last: button(tips[2]),
+                  more: [for (final tip in tips.skip(3)) button(tip)],
+                ),
+                action: null,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final keepCenterClear in [true, false]) {
+      for (final (width, columns)
+          in keepCenterClear
+              ? const [(320.0, 2), (360.0, 2), (568.0, 4)]
+              : const [(320.0, 3), (360.0, 4), (568.0, 7)]) {
+        testWidgets('S05-31 AC2: ${width.toInt()} dp wide, '
+            '${keepCenterClear ? 'the center kept clear' : 'no center kept '
+                      'clear'}: $columns columns of one button, the first '
+            '$columns of the list in order, none other built, '
+            '${keepCenterClear ? "right of the center square with 8 dp to "
+                      'spare' : 'the cards 120 dp or more'}', (tester) async {
+          await pumpButtons(
+            tester,
+            width: width,
+            keepCenterClear: keepCenterClear,
+          );
+          expect(tester.takeException(), isNull);
+          expect(overflowingFlexes(tester), isEmpty);
+          final shown = [
+            for (final tip in tips)
+              if (find.byTooltip(tip).evaluate().isNotEmpty) tip,
+          ];
+          expect(shown, tips.take(columns));
+          expect(find.byType(IconButton), findsNWidgets(columns));
+          final rects = [
+            for (final tip in shown) tester.getRect(find.byTooltip(tip)),
+          ];
+          for (final (i, rect) in rects.indexed) {
+            expect(rect.size, const Size(48, 48));
+            expect(rect.top, rects.first.top, reason: 'one row');
+            if (i > 0) expect(rect.left - rects[i - 1].left, 56);
+          }
+          expect(rects.last.right, width - 8);
+          final cards = tester.getRect(statusScroll);
+          if (keepCenterClear) {
+            expect(
+              rects.first.left,
+              greaterThanOrEqualTo(width / 2 + MapCrosshair.size / 2 + 8),
+            );
+          } else {
+            expect(cards.width, greaterThanOrEqualTo(120));
+          }
+          expect(cards.right, lessThanOrEqualTo(rects.first.left - 8));
+        });
+      }
+    }
+  });
+
+  // S05-31 AC5 (2026-12-07; D47): the "More" chip is whole or absent. It
+  // shows only in a column at least 48 dp high, wholly inside it; in a
+  // column narrower than its pill, the pill and its label shrink, and its
+  // target is still 48 dp each way. Its place, colors, texts and taps are
+  // S05-15's (the tests above pass unchanged).
+  group('S05-31 AC5: the "More" chip whole or absent', () {
+    // With the center kept clear, the cards end 8 dp above the center
+    // square: a 170 dp tall screen leaves them 45 dp, a 176 dp one 48 dp.
+    for (final (height, column, shows) in const [
+      (170.0, 45.0, false),
+      (176.0, 48.0, true),
+    ]) {
+      testWidgets('S05-31 AC5: cut cards in a column ${column.toInt()} dp '
+          'high ${shows ? 'show the chip, wholly inside it' : 'show no '
+                    'chip, and still scroll by dragging'}', (tester) async {
+        await pumpOverlays(
+          tester,
+          cards: [300, 300],
+          size: Size(360, height),
+          keepCenterClear: true,
+        );
+        expect(tester.takeException(), isNull);
+        final scroll = tester.getRect(statusScroll);
+        expect(scroll.height, closeTo(column, 0.01));
+        expect(position(tester).maxScrollExtent, greaterThan(8));
+        if (shows) {
+          expect(more, findsOneWidget);
+          final target = tester.getRect(more);
+          expect(target.height, greaterThanOrEqualTo(48));
+          expect(target.width, greaterThanOrEqualTo(48));
+          expect(scroll.contains(target.topLeft), isTrue, reason: '$target');
+          expect(target.bottom, lessThanOrEqualTo(scroll.bottom + 0.01));
+          expect(target.right, lessThanOrEqualTo(scroll.right + 0.01));
+        } else {
+          expect(more, findsNothing);
+          await tester.drag(statusScroll, const Offset(0, -30));
+          await tester.pumpAndSettle();
+          expect(position(tester).pixels, greaterThan(0));
+          expect(more, findsNothing);
+        }
+      });
+    }
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('S05-31 AC5: in a 60 dp wide column at ${scale}x text, '
+          'narrower than its pill, the pill and its label shrink to fit, '
+          'nothing overflows, and the target is still 48 dp each way', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        // 84 dp wide: 8 dp margins either side and beside the buttons, whose
+        // width limit is then none, leave the cards 60 dp.
+        await pumpOverlays(
+          tester,
+          cards: [300, 300, 300],
+          size: const Size(84, 640),
+        );
+        expect(tester.takeException(), isNull);
+        expect(overflowingFlexes(tester), isEmpty);
+        final column = tester.getRect(statusScroll);
+        expect(column.width, closeTo(60, 0.01));
+        expect(more, findsOneWidget);
+        final target = tester.getRect(more);
+        expect(target.height, greaterThanOrEqualTo(48));
+        expect(target.width, greaterThanOrEqualTo(48));
+        expect(column.contains(target.topLeft), isTrue, reason: '$target');
+        expect(target.right, lessThanOrEqualTo(column.right + 0.01));
+        expect(target.bottom, lessThanOrEqualTo(column.bottom + 0.01));
+        final pill = tester.getRect(morePill);
+        expect(pill.width, lessThanOrEqualTo(60 + 0.01));
+        expect(pill.height, lessThan(32), reason: 'shrunk: $pill');
+        final label = tester.getRect(find.text(MapOverlayTexts.more));
+        expect(pill.contains(label.topLeft), isTrue, reason: '$label');
+        expect(label.right, lessThanOrEqualTo(pill.right + 0.01));
+        // A tap on it still scrolls on.
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        expect(position(tester).pixels, greaterThan(0));
+      });
+    }
   });
 }
