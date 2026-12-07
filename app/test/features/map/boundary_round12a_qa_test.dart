@@ -17,6 +17,8 @@ import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 
 import '../../core/data/data_test_helpers.dart';
+import '../../support/boundary_box_helpers.dart'
+    show removeFromEveryYear, tapBox;
 import '../../support/feature_helpers.dart';
 import 'add_point_test.dart' show addFab;
 import 'boundary_test.dart'
@@ -131,8 +133,10 @@ void main() {
     expect(textOf(tester, 'boundary-sheet-measure'), 'Measures <0.1 acres');
     expect(sheetButton('Use as total acres'), findsNothing);
     await tapSheet(tester, 'Delete boundary');
-    await tester.tap(dialogButton('Delete'));
-    await tester.pumpAndSettle();
+    // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+    // asks "No boundary from" or "Remove it from every year"; the old
+    // "Delete" is "Remove it from every year", which removes every row.
+    await tapBox(tester, removeFromEveryYear);
 
     await drawAndSave(tester, map, boxOf(0.0002));
     expect(find.text("Set Hilltop Ranch's total acres to 0.1?"), findsOne);
@@ -282,8 +286,10 @@ void main() {
     expect(await mapPointOf(map, property.id), point);
     await openBoundary(tester, map);
     await tapSheet(tester, 'Delete boundary');
-    await tester.tap(dialogButton('Delete'));
-    await tester.pumpAndSettle();
+    // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+    // asks "No boundary from" or "Remove it from every year"; the old
+    // "Delete" is "Remove it from every year", which removes every row.
+    await tapBox(tester, removeFromEveryYear);
     final row = await stored(map, property.id);
     expect(row.boundary, isNull);
     expect(row.mapPoint, point);
@@ -326,8 +332,10 @@ void main() {
       expect((await stored(map, property.id)).boundary, text);
       await chooseInAddSheet(tester, AddSheetTexts.editBoundary);
       await tapSheet(tester, 'Delete boundary');
-      await tester.tap(dialogButton('Delete'));
-      await tester.pumpAndSettle();
+      // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+      // asks "No boundary from" or "Remove it from every year"; the old
+      // "Delete" is "Remove it from every year", which removes every row.
+      await tapBox(tester, removeFromEveryYear);
       expect((await stored(map, property.id)).boundary, isNull);
       await tester.tap(addFab);
       await tester.pumpAndSettle();

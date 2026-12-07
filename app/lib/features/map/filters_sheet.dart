@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/year_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/formatting.dart' show formatDate;
 import '../../core/domain/map/feature_details.dart' show noActivityLabel;
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
@@ -15,6 +16,7 @@ import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
 import '../../core/map/map_symbol_icon.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'legend_card.dart';
 import 'map_data.dart' show saveMapFilter;
@@ -31,8 +33,27 @@ abstract final class MapFilterTexts {
   static const areas = 'Areas';
   static const year = 'Year';
   static const anyYear = 'Any year';
-  static const yearHelper = 'Shows only features with work logged that year.';
+
+  /// Under "Year" (S05-3 AC2; it replaced "Shows only features with work
+  /// logged that year.").
+  static const yearHelper = 'Shows where things were that year.';
+
+  /// The switch under "Year" (S05-2 AC9, S05-3 AC2).
+  static const onlyWithWork = 'Only features with work logged';
   static const showEverything = 'Show everything';
+
+  /// The past year's card over the map, with [showToday] (S05-3 AC5).
+  static String showingYearMap(int year) => 'Showing the $year map';
+  static const showToday = 'Show today';
+
+  /// The card over the map on a date (S05-12 AC3): "Showing the map on Feb
+  /// 3, 2023", with [showToday], or [showYear] when a year is chosen.
+  static String showingMapOn(DateTime date) =>
+      'Showing the map on ${formatDate(date)}';
+
+  /// The date card's button when [year] is chosen in "Filters": "Show
+  /// 2024" (S05-12 AC3).
+  static String showYear(int year) => 'Show $year';
 
   /// The bar over the map: "Showing 8 of 12 features".
   static String showing(int shown, int total) =>
@@ -69,6 +90,7 @@ Future<void> showMapFiltersSheet(
   required MapFilter filter,
   required SymbolChoices choices,
   ValueChanged<String>? onMessage,
+  Future<bool>? Function(MapFilter filter)? askBefore,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -79,6 +101,7 @@ Future<void> showMapFiltersSheet(
     initial: filter,
     choices: choices,
     onMessage: onMessage,
+    askBefore: askBefore,
   ),
 );
 
@@ -91,6 +114,7 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
     required this.initial,
     required this.choices,
     this.onMessage,
+    this.askBefore,
   });
 
   final String propertyId;
@@ -103,11 +127,19 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
   /// messenger (S04-35 AC15), else the nearest messenger.
   final ValueChanged<String>? onMessage;
 
+  /// The Map tab's question before a filter changes the view shown (D43,
+  /// S05-20 AC9): given the filter a chip would save, null when it asks
+  /// nothing (the view stays, AC10, or no tool holds unsaved work), else
+  /// true for "Discard" and false for "Keep editing", which leaves the
+  /// chips and the saved filter as they were.
+  final Future<bool>? Function(MapFilter filter)? askBefore;
+
   @override
   ConsumerState<MapFiltersSheet> createState() => _MapFiltersSheetState();
 }
 
-class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
+class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet>
+    with SheetAsking<MapFiltersSheet> {
   late MapFilter _filter = widget.initial;
 
   /// The sheet's own messenger, so a filter that can't be saved says so
@@ -144,22 +176,47 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
   /// has come since (its own save decides then), the chips go back to the
   /// filter last known to be stored, never to one that was never stored,
   /// whichever of two refused saves ends first (S04-35 AC15).
+  ///
+  /// A filter that changes the view shown asks the Map tab first
+  /// ([MapFiltersSheet.askBefore]; S05-20 AC9): it is shown and saved only
+  /// after "Discard".
   void _set(MapFilter filter) {
+    if (filter == _filter) return;
+    final asking = widget.askBefore?.call(filter);
+    if (asking == null) return _apply(filter);
+    final asked = ask();
+    unawaited(() async {
+      final discard = await asking;
+      if (!asked.still || !discard) return;
+      _apply(filter);
+    }());
+  }
+
+  /// Shows [filter] and saves it ([_set]).
+  void _apply(MapFilter filter) {
     if (filter == _filter) return;
     final tap = ++_taps;
     _lastRefused = false;
     setState(() => _filter = filter);
     final elsewhere = _elsewhere();
+    final asked = ask();
     unawaited(() async {
-      if (await saveMapFilter(ref, widget.propertyId, filter)) {
+      final saved = await saveMapFilter(ref, widget.propertyId, filter);
+      if (!asked.still) {
+        // The sheet has closed: its chips are gone, and a refusal says so
+        // in the Map tab (S04-35 AC15).
+        if (!saved) elsewhere(photoChangeFailedMessage);
+        return;
+      }
+      if (saved) {
         _stored = filter;
         // The last tap was refused: the chips follow what is stored.
-        if (_lastRefused && mounted) setState(() => _filter = _stored);
+        if (_lastRefused) setState(() => _filter = _stored);
         return;
       }
       if (tap == _taps) {
         _lastRefused = true;
-        if (mounted) setState(() => _filter = _stored);
+        setState(() => _filter = _stored);
       }
       if (!(_sheetMessenger.currentState?.show(photoChangeFailedMessage) ??
           false)) {
@@ -296,6 +353,19 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
               ),
             ),
           ),
+          // "Only features with work logged" (S05-3 AC2): on, a year shows
+          // only features with work logged in it (MAP-9); off, everything
+          // that was there that year. With "Any year" it narrows nothing,
+          // so it is disabled and shows its saved value, which is kept.
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _OnlyWithWork(
+              value: filter.onlyWithWork,
+              onChanged: filter.year == null
+                  ? null
+                  : (on) => _set(filter.withOnlyWithWork(on)),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Align(
@@ -307,6 +377,51 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Only features with work logged" and its switch (S05-3 AC2): one row,
+/// as tall as the switch's 48 dp target, turned by a tap anywhere on it;
+/// disabled (no [onChanged]) while "Any year" is chosen, showing [value].
+class _OnlyWithWork extends StatelessWidget {
+  const _OnlyWithWork({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final onChanged = this.onChanged;
+    final colors = theme.colorScheme;
+    return MergeSemantics(
+      child: InkWell(
+        key: const ValueKey('filter-only-with-work'),
+        onTap: onChanged == null ? null : () => onChanged(!value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    MapFilterTexts.onlyWithWork,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: onChanged == null
+                          ? colors.onSurface.withValues(alpha: 0.38)
+                          : colors.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Switch(value: value, onChanged: onChanged),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

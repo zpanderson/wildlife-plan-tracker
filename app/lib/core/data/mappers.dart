@@ -2,8 +2,11 @@ import '../catalog/property_location.dart';
 import '../domain/document_kind.dart';
 import '../domain/entry_rules.dart';
 import '../domain/frequency.dart';
+import '../domain/map/boundary.dart';
 import '../domain/map/geojson.dart';
+import '../domain/map/geometry.dart';
 import '../domain/map/map_feature.dart';
+import '../domain/map/placement.dart';
 import '../domain/plan_document.dart';
 import '../domain/plan_rules.dart';
 import '../domain/practice_progress.dart';
@@ -122,8 +125,11 @@ extension DocumentFileType on Document {
 /// and a type it doesn't know reads as its kind's "other" type. Never
 /// throws. With no readable shape, a type this version doesn't know reads
 /// as `otherPoint`; such a feature is listed and not drawn.
+///
+/// [placements] are the feature's live placements in date order (S05-1
+/// AC8); without them, the info holds one placement from the beginning.
 extension MapFeatureMapping on MapFeature {
-  MapFeatureInfo toInfo() {
+  MapFeatureInfo toInfo({List<Placement>? placements}) {
     final reading = readGeometry(geometry);
     final shape = reading.geometry;
     return MapFeatureInfo(
@@ -137,6 +143,44 @@ extension MapFeatureMapping on MapFeature {
       practiceKey: practiceKey,
       notes: notes,
       unreadableReason: reading.reason,
+      placements: placements,
+      addedOn: dateOnly(createdAt.toLocal()),
     );
   }
+}
+
+/// A `map_feature_placements` row as the rules see it (S05-1 AC8, D16):
+/// its date and shape read tolerantly, each kept as stored when it can't
+/// be read. Never throws.
+extension MapFeaturePlacementMapping on MapFeaturePlacement {
+  Placement toPlacement() => Placement.read(
+    id: id,
+    effectiveFromText: effectiveFrom,
+    shapeText: geometry,
+    readShape: _readFeatureShape,
+    createdAt: createdAt,
+  );
+}
+
+/// A `property_boundaries` row as the rules see it (S05-1 AC8, D16): an
+/// outline that isn't an area reads as one this version can't read, as
+/// [readBoundary] reads `properties.boundary`. Never throws.
+extension PropertyBoundaryMapping on PropertyBoundary {
+  Placement toPlacement() => Placement.read(
+    id: id,
+    effectiveFromText: effectiveFrom,
+    shapeText: boundary,
+    readShape: _readBoundaryShape,
+    createdAt: createdAt,
+  );
+}
+
+({Geometry? geometry, String? reason}) _readFeatureShape(String text) {
+  final reading = readGeometry(text);
+  return (geometry: reading.geometry, reason: reading.reason);
+}
+
+({Geometry? geometry, String? reason}) _readBoundaryShape(String text) {
+  final reading = readBoundary(text);
+  return (geometry: reading.area, reason: reading.reason);
 }

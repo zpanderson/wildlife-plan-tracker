@@ -15,6 +15,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repos
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
@@ -63,7 +64,10 @@ void main() {
       await openMapTab(tester);
 
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       expect(
         find.text('It will be removed from the map. Its 1 log entry is kept.'),
         findsOneWidget,
@@ -174,7 +178,12 @@ void main() {
       await tester.pump();
       map.surface.endMarkerDrag('f-windmill');
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, MoveTexts.move));
+      // S05-4 AC1 (2026-12-06): the raw row was added in March, so the box
+      // asks "It moved" or "Fix position"; the fix is the write this test
+      // pins.
+      await tester.ensureVisible(find.text('Fix position'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fix position'));
       await tester.pumpAndSettle();
       final after = await map.row('f-windmill');
       expect(after.geometry, '{"type":"Point","coordinates":[-98.68,30.76]}');
@@ -183,10 +192,26 @@ void main() {
       expect(after.activity, Activity.supplementalWater);
       expect(after.createdBy, before.createdBy);
       expect(after.createdAt, before.createdAt);
-      expect(after.updatedAt, isNot(before.updatedAt));
+      // S05-1 AC9 (2026-12-05): from schema 5 the move is written to the
+      // feature's placement, which is stamped and keeps the change (M10);
+      // map_features.geometry is a derived copy, written without a stamp
+      // (D7, D36). This feature was stored before its placements, so its
+      // first placement is made for the move.
+      expect(after.updatedAt, before.updatedAt);
+      final placement = await (map.db.select(
+        map.db.mapFeaturePlacements,
+      )..where((p) => p.id.equals(firstPlacementId('f-windmill')))).getSingle();
+      expect(placement.geometry, after.geometry);
+      expect(placement.updatedAt, isNot(before.updatedAt));
+      expect(
+        await (map.db.select(
+          map.db.changes,
+        )..where((c) => c.changedRowId.equals('f-windmill'))).get(),
+        isEmpty,
+      );
       final changes = await (map.db.select(
         map.db.changes,
-      )..where((c) => c.changedRowId.equals('f-windmill'))).get();
+      )..where((c) => c.changedRowId.equals(placement.id))).get();
       expect(changes.map((c) => c.field).toSet(), {'geometry'});
       expect(find.text(MoveTexts.saveFailed), findsNothing);
     });

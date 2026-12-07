@@ -6,6 +6,7 @@ import '../data/database.dart';
 import '../data/providers.dart';
 import '../data/repositories/local_settings_repository.dart';
 import '../data/watch_providers.dart';
+import 'form_guards.dart';
 import 'map_overview.dart';
 
 /// The property Home shows (USR-2): the one `lastPropertyId` points to, or
@@ -47,9 +48,14 @@ class CurrentPropertySelector {
     required this._settings,
     required this._endOverview,
     this._readBack,
+    this._tools,
   });
 
   final LocalSettingsRepository _settings;
+
+  /// The map's tools, asked before another property becomes current (D43,
+  /// S05-20); null asks nothing.
+  final ToolGuards? _tools;
 
   /// Gives what ends the Map tab's overview. [select] asks for it once,
   /// before the write, so ending the overview never goes through anything
@@ -85,12 +91,32 @@ class CurrentPropertySelector {
   /// the whole scope is disposed meanwhile (the app closing), it returns
   /// with no exception and ends nothing; a write that fails still throws
   /// its own error (S04-35 AC14, QA observation 80).
-  Future<void> select(String id) async {
+  ///
+  /// Before anything else, a map tool on another property than [id] that
+  /// holds unsaved work asks first, whoever called ([askBefore]; D43,
+  /// S05-20 AC1). "Keep editing" drops the change: nothing is written, the
+  /// overview stays as it is, and this is false, so the caller leaves the
+  /// current property, the tool and the Map tab as they were (AC2). Every
+  /// other way it is true. A save that called it has already saved what it
+  /// saved, whatever the answer (the analyst's assumption, Q213).
+  Future<bool> select(String id) async {
     final endOverview = _endOverview();
+    if (askBefore(id) case final asking? when !await asking) return false;
     await _settings.setValue(SettingKeys.lastPropertyId, id);
     await _readBack?.call(id);
     endOverview();
+    return true;
   }
+
+  /// Asks the map's tools that making [id] current would end with unsaved
+  /// work (D43, S05-20 AC1): true for "Discard", each tool having ended
+  /// with nothing written, false for "Keep editing". Null when there is
+  /// nothing to ask: no tool holds unsaved work, or the tools run on [id]
+  /// itself (AC4, AC5). [select] asks it first; a navigation that asks
+  /// other things before it changes the property (a tapped reminder's
+  /// forms, D31) asks it in its own order, and [select] then finds nothing
+  /// left to ask (AC7).
+  Future<bool>? askBefore(String id) => _tools?.askBefore(id);
 }
 
 /// Completes when `lastPropertyIdProvider` reads [id], or reads another id
@@ -144,11 +170,15 @@ final currentPropertySelectorProvider = Provider<CurrentPropertySelector>((
       if (disposed.isCompleted) return;
       await _lastPropertyIdReads(ref, id, disposed.future);
     },
+    // The registry has no dependencies, so it outlives a rebuild of this
+    // provider (D43, S05-20).
+    tools: ref.watch(toolGuardsProvider),
   );
 });
 
 /// Makes the property [id] the current one through
 /// [CurrentPropertySelector.select]: remembered across restarts, and the
-/// Map tab's overview ends (S01-7 AC5, AC7, AC8; S04-14 AC1).
-Future<void> selectCurrentProperty(WidgetRef ref, String id) =>
+/// Map tab's overview ends (S01-7 AC5, AC7, AC8; S04-14 AC1). False when
+/// a map tool's "Keep editing" dropped the change (D43, S05-20 AC2).
+Future<bool> selectCurrentProperty(WidgetRef ref, String id) =>
     ref.read(currentPropertySelectorProvider).select(id);

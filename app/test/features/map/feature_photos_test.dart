@@ -1,9 +1,12 @@
 // S03-17: photos on a map feature's sheet, with the fake map surface, a
 // fake camera and gallery, and a scripted intake.
+// S05-7 AC4: a feature's photo without a position takes the feature's place
+// on the photo's date.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -18,6 +21,7 @@ import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
+import '../../support/test_dates.dart';
 
 Finder get sheet => find.byType(FeatureSheet);
 
@@ -304,11 +308,14 @@ void main() {
           preparedPhoto(property.id),
         ], featureId: feeder.id);
         await openSheet(tester, photos, feeder.id);
-        final delete = inSheet(find.widgetWithText(OutlinedButton, 'Delete'));
+        // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box, opens
+        // today's dialog, unchanged.
+        final delete = inSheet(find.widgetWithText(OutlinedButton, 'Remove'));
         await tester.ensureVisible(delete);
         await tester.pumpAndSettle();
         await tester.tap(delete);
         await tester.pumpAndSettle();
+        await chooseDeleteInRemoveBox(tester);
         expect(
           dialogText(
             'It will be removed from the map. Its 2 photos are deleted with it. '
@@ -376,5 +383,60 @@ void main() {
         },
       );
     }
+  });
+
+  group("S05-7 AC4: a feature's photo without a position reads the feature "
+      "on the photo's date", () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 41): the photo
+    // "taken before the move" is taken at 18:00 local time on Dec 31, 2025,
+    // the day before the move in every zone; at 18:00 UTC it was Jan 1, the
+    // move's own day, east of UTC+6. The assertions are as they were.
+    testWidgets('S05-7 AC4: when it was taken, else the day it was added', (
+      tester,
+    ) async {
+      final (photos, property, feeder) = await ranchWithFeeder();
+      // Moved on Jan 1, 2026.
+      await photos.map.rawPlacement(
+        'p-moved',
+        property.id,
+        feeder.info.id,
+        from: '2026-01-01',
+        shape: toGeoJson(PointGeometry(gp(30.761024, -98.665413))),
+      );
+      // Added on Jun 1, 2025, with no time taken.
+      final today = photos.app.now;
+      photos.app.now = DateTime.utc(2025, 6, 1, 15);
+      final early = await photos.photos.addAll([
+        preparedPhoto(property.id),
+      ], featureId: feeder.info.id);
+      photos.app.now = today;
+      // Added today: one with no time taken, one taken before the move.
+      final late = await photos.photos.addAll([
+        preparedPhoto(property.id),
+        preparedPhoto(property.id, takenAt: localMoment(2025, 12, 31, 18)),
+      ], featureId: feeder.info.id);
+      await photos.pump(tester);
+      String line() =>
+          textOf(tester, find.byKey(const ValueKey('viewer-location')));
+      const from = ' · From Feeder 4, since the photo has no location';
+
+      await goTo(
+        tester,
+        '/map-features/${feeder.info.id}/photos/${early.single.id}',
+      );
+      expect(line(), '30.75102, -98.67541$from');
+      await goTo(tester, AppRoutes.mapOf(property.id));
+      await goTo(
+        tester,
+        '/map-features/${feeder.info.id}/photos/${late.first.id}',
+      );
+      expect(line(), '30.76102, -98.66541$from');
+      await goTo(tester, AppRoutes.mapOf(property.id));
+      await goTo(
+        tester,
+        '/map-features/${feeder.info.id}/photos/${late.last.id}',
+      );
+      expect(line(), '30.75102, -98.67541$from');
+    });
   });
 }

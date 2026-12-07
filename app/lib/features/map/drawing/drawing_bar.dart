@@ -188,7 +188,8 @@ class ShapeEditBar extends StatelessWidget {
 
 /// The bars' shared layout: everything but the last row scrolls when larger
 /// text makes it too tall, and "Cancel" with the bar's main button stays in
-/// view at the bottom.
+/// view at the bottom. The map screen's cap limits the scrolling part
+/// ([ToolBarText]), never the last row (D47, S05-30).
 class _Bar extends StatelessWidget {
   const _Bar({
     super.key,
@@ -242,35 +243,40 @@ class _Bar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Flexible(
-                child: SingleChildScrollView(
-                  primary: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        prompt,
-                        key: const ValueKey('drawing-prompt'),
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      if (measure != null)
+                child: ToolBarText(
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                         Text(
-                          measure,
-                          key: const ValueKey('drawing-measure'),
-                          style: theme.textTheme.titleMedium,
+                          prompt,
+                          key: const ValueKey('drawing-prompt'),
+                          style: theme.textTheme.bodyLarge,
                         ),
-                      if (accuracy != null)
-                        Text(
-                          accuracy,
-                          key: const ValueKey('drawing-accuracy'),
-                          style: secondary,
-                        ),
-                      if (warning != null) FieldWarning(warning),
-                      if (error != null) _ErrorLine(error),
-                      if (tools != null) ...[const SizedBox(height: 8), tools],
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 8, runSpacing: 8, children: actions),
-                    ],
+                        if (measure != null)
+                          Text(
+                            measure,
+                            key: const ValueKey('drawing-measure'),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        if (accuracy != null)
+                          Text(
+                            accuracy,
+                            key: const ValueKey('drawing-accuracy'),
+                            style: secondary,
+                          ),
+                        if (warning != null) FieldWarning(warning),
+                        if (error != null) _ErrorLine(error),
+                        if (tools != null) ...[
+                          const SizedBox(height: 8),
+                          tools,
+                        ],
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 8, runSpacing: 8, children: actions),
+                      ],
+                    ),
                   ),
                 ),
               ),

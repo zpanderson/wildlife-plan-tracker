@@ -62,6 +62,7 @@ import 'package:wildlife_plan_tracker/features/map/map_layers_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/not_on_map_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/places_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/property_marker_sheet.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
@@ -833,6 +834,54 @@ final barSurfaces = <BarSurface>[
       await tester.pumpAndSettle();
     },
   ),
+  // S05-6 AC8: "Where it's been", over a feature's sheet, with North
+  // feeder's place from the beginning, a move on Mar 3, 2024 and a
+  // replaced row of that date, so each kind of row and its buttons show.
+  BarSurface(
+    "A map feature's \"Where it's been\", scrolled to its end",
+    'sheet features/map/places_sheet.dart showPlacesSheet',
+    shows: find.byType(PlacesSheet),
+    open: (tester, w) async {
+      final moved = toGeoJson(PointGeometry(gp(30.76, -98.69)));
+      for (final (id, created) in [
+        ('guard-replaced', '2026-03-14T11:00:00.000Z'),
+        ('guard-moved', '2026-03-15T11:00:00.000Z'),
+      ]) {
+        await w.map.rawPlacement(
+          id,
+          w.property.id,
+          w.feature.id,
+          from: '2024-03-03',
+          shape: moved,
+          createdAt: created,
+        );
+      }
+      await w.map.features.deriveGeometry(w.feature.id);
+      await _openMap(tester, w);
+      w.map.surface.tapFeature(w.feature.id);
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('feature-sheet-where-its-been'));
+      await tester.scrollUntilVisible(
+        button,
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(FeatureSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find.byKey(const ValueKey('places-title')),
+        const Offset(0, -500),
+        2000,
+      );
+      await tester.pumpAndSettle();
+    },
+  ),
   BarSurface(
     'Filters',
     'sheet features/map/filters_sheet.dart showMapFiltersSheet',
@@ -989,16 +1038,105 @@ final barSurfaces = <BarSurface>[
         '_PracticeFormState._delete',
     'dialog features/log/entry_form_screen.dart _EntryFormState._confirmLeave',
     'dialog features/log/entry_screen.dart _EntryScreenState._delete',
-    'dialog features/map/boundary_sheet.dart confirmDeleteBoundary',
+    // S05-8 AC8 (2026-12-06): "Delete boundary"'s box, "Delete the property
+    // boundary?" on today's map and "Change the 2023 map?" on a past year
+    // (`BoundaryDeleteDialog`), replaced `confirmDeleteBoundary`.
+    'dialog features/map/boundary_sheet.dart _BoundarySheetState._delete',
     'dialog features/map/boundary_sheet.dart useBoundaryAcres',
     'dialog features/map/boundary_sheet.dart useBoundaryAcres #2',
+    // S05-11 AC9: a past year's "Add to the 2023 map?"
+    // (`FeatureYearAddDialog`), asked by the feature form's Save.
+    'dialog features/map/feature_form_screen.dart '
+        '_FeatureFormState._askYearAdd',
     'dialog features/map/feature_sheet.dart _FeatureSheetState._delete',
+    // S05-5 AC7: "Remove Feeder 4?" and "Put Feeder 4 back on the map?".
+    'dialog features/map/feature_sheet.dart _FeatureSheetState._remove',
+    'dialog features/map/feature_sheet.dart _FeatureSheetState._back',
     'dialog features/map/map_screen.dart _PropertyMapState._confirmDiscard',
     'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    // S05-4 AC9: "Edit shape"'s Save box, "Save the new shape of …?".
+    'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    // S05-8 AC8: the boundary's Save box, "Save the new property
+    // boundary?" on today's map and "Change the 2023 map?" on a past year
+    // (`BoundarySaveDialog`).
+    'dialog features/map/map_screen.dart _PropertyMapState._saveBoundaryEdit',
+    // S05-8 AC8: "Draw boundary"'s "Add to the 2023 map?" on a past year
+    // with none (`BoundaryYearAddDialog`).
+    'dialog features/map/map_screen.dart _PropertyMapState._saveBoundary',
+    // S05-20 AC8: before a map tool's unsaved work is dropped, "Discard
+    // your drawing on Home Ranch?" and the other tools' titles.
+    'dialog features/map/map_screen.dart _PropertyMapState._askDiscardTool',
     'dialog features/photos/photo_viewer_screen.dart '
         '_PhotoViewerScreenState._delete',
     'dialog features/schedule/chore_editor.dart _ChoreFormState._delete',
     'dialog features/settings/backup_screen.dart _BackupScreenState._confirm',
   ])
     BarSurface(key, key, clearBy: showDialogSafeArea),
+  // S05-10 AC9: a past year's and a date's boxes. They are shown by the
+  // same two showDialog calls as today's (`MovePointDialog`,
+  // `ShapeChangeDialog`), so they share those keys; a row each names them.
+  for (final (name, key) in [
+    (
+      '"Change the 2023 map?" after "Move" on a past year (S05-10 AC1)',
+      'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    ),
+    (
+      '"Change the 2023 map?" after "Edit shape"\'s Save on a past year '
+          '(S05-10 AC6)',
+      'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    ),
+    (
+      '"Move Feeder 4 here?" with "Fix position" alone, on a date (S05-10 '
+          'AC8)',
+      'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    ),
+    (
+      '"Save the new shape of Food plot 2?" with "Fix the outline" alone, '
+          'on a date (S05-10 AC8)',
+      'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    ),
+    // S05-14 AC7: "Remove" and "It's back" on a past year and on a date.
+    // The boxes are shown by the same two showDialog calls as today's
+    // (`RemoveFeatureDialog`, `BackDialog`), so they share those keys.
+    (
+      '"Change the 2023 map?" from "Remove" on a past year, with "It '
+          'wasn\'t there yet", "No longer there" and "Delete" (S05-14 AC1)',
+      'dialog features/map/feature_sheet.dart _FeatureSheetState._remove',
+    ),
+    (
+      '"Remove Feeder 4?" on a date, with the maps that change (S05-14 AC4)',
+      'dialog features/map/feature_sheet.dart _FeatureSheetState._remove',
+    ),
+    (
+      '"Put Feeder 4 back on the map?" on a past year and on a date '
+          '(S05-14 AC5)',
+      'dialog features/map/feature_sheet.dart _FeatureSheetState._back',
+    ),
+    // S05-6 AC8: the boxes of a "Move" or an "Edit shape" started from
+    // "Where it's been": "Fix position" (or "Fix the outline") alone, and
+    // "Add an earlier place"'s "It moved later" (or "It changed later")
+    // alone. The same two showDialog calls show them, so they share those
+    // keys. Its "Change date" is Flutter's date picker (no row).
+    (
+      '"Move Feeder 4 here?" with "Fix position" alone, started from "Where '
+          'it\'s been" (S05-6 AC4)',
+      'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    ),
+    (
+      '"Save the new shape of Food plot 2?" with "Fix the outline" alone, '
+          'started from "Where it\'s been" (S05-6 AC4)',
+      'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    ),
+    (
+      '"Move Feeder 4 here?" with "It moved later" alone, for "Add an '
+          'earlier place" (S05-6 AC2)',
+      'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    ),
+    (
+      '"Save the new shape of Food plot 2?" with "It changed later" alone, '
+          'for "Add an earlier place" (S05-6 AC2)',
+      'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    ),
+  ])
+    BarSurface(name, key, clearBy: showDialogSafeArea),
 ];

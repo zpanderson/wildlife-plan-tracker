@@ -1,8 +1,9 @@
 # Releasing a version
 
 When a sprint is done, the main session gets it ready on `main`: the app
-version in `app/pubspec.yaml` (for example `0.3.0+3`) and the release notes in
-`docs/releases/v0.3.0.md`. It then tells the owner the version to release.
+version in `app/pubspec.yaml` (for example `0.3.0+3`) and the same version in
+`appVersion` in `app/lib/core/app_version.dart` (a test fails when the two
+differ), and the release notes in `docs/releases/v0.3.0.md`. It then tells the owner the version to release.
 
 The release itself needs the owner, because this cloud session can't push
 tags. There are two ways to do it, and both run the same checks, build and

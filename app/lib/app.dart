@@ -134,15 +134,20 @@ GoRouter buildRouter({
               path: AppRoutes.map,
               redirect: (_, state) => _guardProperty(state, propertyExists),
               // With `featureId`, the tab centers on that feature with its
-              // sheet open (S03-10 AC9).
+              // sheet open (S03-10 AC9); with `date` too, where it stood
+              // that day (S05-12 AC1, AC2). The screen reads the date, as
+              // only it knows today's.
               builder: (_, state) {
-                final propertyId = state.uri.queryParameters[propertyIdParam];
+                final query = state.uri.queryParameters;
+                final propertyId = query[propertyIdParam];
                 final screen = MapScreen(
                   focusPropertyId: propertyId,
-                  focusFeatureId:
-                      state.uri.queryParameters[AppRoutes.featureIdParam],
+                  focusFeatureId: query[AppRoutes.featureIdParam],
+                  focusDate: query[AppRoutes.mapDateParam],
                 );
-                if (propertyId == null) return screen;
+                // Wrapped with or without `propertyId`, so the map keeps
+                // its state (and a tool its work) when a link with one
+                // opens over `/map` (S05-20 AC9).
                 return OpensForProperty(propertyId: propertyId, child: screen);
               },
             ),
@@ -179,15 +184,21 @@ GoRouter buildRouter({
             // A value from a hand-made link that isn't a finite number from
             // 0 to 100 km counts as no accuracy (S04-30 AC3, D04-9).
             accuracyMeters: readAccuracyMeters(query['accuracy']),
+            // The past year in view, read by the form against today; any
+            // other value opens today's form (S05-11 AC6).
+            year: query[AppRoutes.formYearParam],
           ),
         );
       },
     ),
     // The feature form for a stored feature (S03-10 AC4).
+    // From a past year, with the year in view (S05-11 AC7).
     GoRoute(
       path: '/map-features/:featureId/edit',
-      builder: (_, state) =>
-          FeatureFormScreen.edit(featureId: state.pathParameters['featureId']!),
+      builder: (_, state) => FeatureFormScreen.edit(
+        featureId: state.pathParameters['featureId']!,
+        year: state.uri.queryParameters[AppRoutes.formYearParam],
+      ),
     ),
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),

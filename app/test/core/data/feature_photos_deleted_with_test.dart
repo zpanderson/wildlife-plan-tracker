@@ -8,7 +8,9 @@ import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.da
 import 'package:wildlife_plan_tracker/core/data/write/change_sink.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_screening.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
+import '../../support/write_refusal_matchers.dart';
 import 'photo_test_helpers.dart';
 
 /// Keeps every change it is told of.
@@ -301,12 +303,14 @@ void main() {
       await features.softDelete(feature);
       final preparation = features.startPreparing(feature, 2);
 
+      // S05-21 AC2 (2026-12-06, D45): the limit refuses with a
+      // WriteRefused whose reason is limit, no longer an ArgumentError.
       await expectLater(
         features.addPhotos(feature, [
           prepared(propertyId),
           prepared(propertyId),
         ], preparation: preparation),
-        throwsA(isA<ArgumentError>()),
+        throwsRefused(WriteRefusalReason.limit),
       );
 
       expect(await data.allOn(featureId: feature), hasLength(19));

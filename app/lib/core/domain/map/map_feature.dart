@@ -4,8 +4,10 @@ library;
 
 import '../activity.dart';
 import '../advice.dart';
+import '../ids.dart';
 import '../text_input.dart';
 import 'geometry.dart';
+import 'placement.dart';
 
 /// The feature types (section 1's table, MAP-2). Stored by [name] as plain
 /// text with no list CHECK, so the list can grow (D17); a name this version
@@ -131,6 +133,9 @@ String typeNameToStore({
 /// shape, with [unreadableReason] saying why (D16); such a feature is listed
 /// but not drawn.
 final class MapFeatureInfo {
+  /// [placements] defaults to one placement from the beginning holding
+  /// [geometry] (S05-1 AC8), so code that builds a feature without its
+  /// history doesn't change.
   const MapFeatureInfo({
     required this.id,
     required this.type,
@@ -140,14 +145,34 @@ final class MapFeatureInfo {
     this.practiceKey,
     this.notes,
     this.unreadableReason,
+    this._placements,
+    this.addedOn,
   });
 
   final String id;
   final MapFeatureType type;
   final String name;
 
-  /// The shape, or null when it can't be read.
+  /// The shape on today's map, or where the feature last stood
+  /// (`map_features.geometry`, D36), or null when it can't be read.
   final Geometry? geometry;
+
+  final List<Placement>? _placements;
+
+  /// Where the feature was over time (S05-1, D35): its live placements in
+  /// date order, "from the beginning" first, as the repository hands them
+  /// out. A row with no date and no shape isn't among them. When none were
+  /// given, one placement from the beginning holding [geometry], with the
+  /// feature's first placement's id ([firstPlacementId]).
+  List<Placement> get placements =>
+      _placements ??
+      [
+        Placement(
+          id: firstPlacementId(id),
+          geometry: geometry,
+          unreadableReason: unreadableReason,
+        ),
+      ];
 
   /// One of the 7 activities, or null for "No activity" (O10).
   final Activity? activity;
@@ -159,6 +184,12 @@ final class MapFeatureInfo {
 
   /// Why [geometry] couldn't be read, or null.
   final String? unreadableReason;
+
+  /// The local calendar date the feature was added (its `created_at` on
+  /// this phone's calendar, D2), for the plain case: on that day a change
+  /// of place is a fix with nothing asked (S05-13 AC4, S05-4 AC4). Null
+  /// when not known (a feature built without its row).
+  final DateTime? addedOn;
 
   /// The kind: the geometry's, or the type's when the shape can't be read.
   GeometryKind get kind => geometry?.kind ?? type.kind;

@@ -189,8 +189,15 @@ Future<Object?> _openError(AppDatabase db) async {
 
 /// What AC1 asks of `properties.address_point` and `map_symbol_choices` in
 /// [db], fresh or upgraded.
-Future<void> _expectVersion4Shape(GeneratedDatabase db) async {
-  expect(await _userVersion(db), 4);
+///
+/// S05-1 (2026-12-05): [version] is the file's `user_version`: 5, the
+/// latest, for a database the app opens; 4 for one drift's verifier
+/// upgraded only to version 4. Version 4's shape stays in version 5.
+Future<void> _expectVersion4Shape(
+  GeneratedDatabase db, {
+  int version = 5,
+}) async {
+  expect(await _userVersion(db), version);
   final column = (await db.customSelect('PRAGMA table_info(properties)').get())
       .singleWhere((c) => c.read<String>('name') == 'address_point');
   expect(column.read<String>('type'), 'TEXT');
@@ -281,7 +288,7 @@ void main() {
       'on property_id)', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 4);
+    expect(db.schemaVersion, 5); // S05-1 (2026-12-05): the latest is 5.
     await _expectVersion4Shape(db);
   });
 
@@ -289,7 +296,7 @@ void main() {
       '4 schema as a fresh one (the committed dump), with the same column, '
       'table, CHECKs, foreign key and index', () async {
     final (_, _, _, upgraded) = await upgrade();
-    await _expectVersion4Shape(upgraded);
+    await _expectVersion4Shape(upgraded, version: 4);
     final fresh = AppDatabase(NativeDatabase.memory());
     addTearDown(fresh.close);
     final upgradedApp = AppDatabase(
@@ -301,7 +308,8 @@ void main() {
 
   test('S04-2 AC1: the committed make-migrations files cover version 4: the '
       'schema dump and the generated version 4 helper', () {
-    expect(GeneratedHelper.versions, [1, 2, 3, 4]);
+    // S05-1 (2026-12-05): and version 5.
+    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5]);
     expect(
       File('drift_schemas/app_database/drift_schema_v4.json').existsSync(),
       isTrue,
@@ -368,7 +376,8 @@ void main() {
       final retried = AppDatabase(schema.newConnection());
       addTearDown(retried.close);
       expect(await _openError(retried), isNull);
-      expect(await _userVersion(retried), 4);
+      // S05-1 (2026-12-05): the latest version is 5.
+      expect(await _userVersion(retried), 5);
       await _expectVersion4Shape(retried);
     },
   );
@@ -455,7 +464,8 @@ void main() {
 
       final service = phone.service();
       await service.restore(await service.prepareRestore(zip));
-      expect(await phone.db.storedSchemaVersion(), 4);
+      // S05-1 (2026-12-05): on to version 5.
+      expect(await phone.db.storedSchemaVersion(), 5);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       final rows = await phone.rows();
       expect(rows['map_symbol_choices'], isEmpty);

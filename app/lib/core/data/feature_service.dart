@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../domain/photos/prepared_photo.dart';
 import 'database.dart';
+import 'place_writes.dart' show ShownDates;
 import 'repositories/map_feature_repository.dart';
 import 'repositories/photo_repository.dart';
 
@@ -18,7 +19,8 @@ class FeatureService {
   final MapFeatureRepository features;
   final PhotoRepository photos;
 
-  /// Marks feature [featureId] deleted with its photos, all with the same
+  /// Marks feature [featureId] deleted with its live placements (S05-1 AC6,
+  /// `MapFeatureRepository.softDelete`) and its photos, all with the same
   /// `deleted_at`, in one transaction (S03-17 AC5, Q63, D3). Their files
   /// stay (S03-15 AC10); its links to entries stay, and entries keep their
   /// own photos. Returns the delete's time, or null when it was already
@@ -33,6 +35,29 @@ class FeatureService {
     }
     return deletedAt;
   });
+
+  /// "Edit" saved (S03-10 AC4, S05-5 AC4): feature [featureId]'s
+  /// [fields], and, with [firstPlace], "On the property since" (D35): the
+  /// first place, as the form was shown it (D40), from [since] (null: from
+  /// the beginning), through S05-9's `setDate`, with the rows it replaced.
+  /// In one transaction: a refused date (a date in the future, the place's
+  /// dates changed, the feature gone) writes nothing, fields included, and
+  /// throws as `MapFeatureRepository.update` and `PlaceWrites.setDate` do.
+  /// Without [firstPlace], it is `MapFeatureRepository.update` alone, as
+  /// before.
+  Future<StoredMapFeature> update(
+    String featureId,
+    MapFeatureFields fields, {
+    ShownDates? firstPlace,
+    DateTime? since,
+  }) {
+    if (firstPlace == null) return features.update(featureId, fields);
+    return db.transaction(() async {
+      await features.update(featureId, fields);
+      await features.places.setDate(featureId, firstPlace, since);
+      return (await features.getFeature(featureId))!;
+    });
+  }
 
   /// Stores [prepared] on feature [featureId], after its other photos
   /// (S03-17 AC2). "Include in report" is off for a feature's photos (Q68).

@@ -1,12 +1,15 @@
 /// Where a photo was taken, with its fallbacks (S03-14 AC11; PHO-2, Q67,
 /// LOG-14, M3, O9). Worked out when shown, never stored, so it follows the
-/// feature and the boundary when they change.
+/// feature and the boundary when they change. A feature's place is read on
+/// the photo's date (S05-7 AC4; D37): no clock is read here, and callers
+/// pass local dates.
 library;
 
 import '../map/feature_form.dart' show accuracyFeet, shownAccuracyMeters;
 import '../map/geo_point.dart';
 import '../map/geometry.dart';
 import '../map/logged_site.dart';
+import '../map/placements.dart';
 import 'photo_metadata.dart';
 
 /// A photo's own position: from its EXIF, or the phone's GPS when it was
@@ -22,8 +25,50 @@ final class PhotoPosition {
 }
 
 /// A map feature a photo can take its location from: its name and its
-/// shape, deleted or not. The shape is null when it can't be read (D16).
+/// shape, deleted or not. The shape is null when it can't be read (D16), or
+/// when the feature wasn't there on the photo's date ([PhotoFeature.on]).
 typedef PhotoLocationFeature = ({String name, Geometry? geometry});
+
+/// A map feature a photo falls back to, over time (S05-7 AC4): its name and
+/// where it was ([history], from `linkedFeatureHistory`, so a deleted
+/// feature or one with no rows is one place from the beginning, AC6).
+final class PhotoFeature {
+  const PhotoFeature(this.name, this.history);
+
+  /// A feature with one place from the beginning holding [geometry], or no
+  /// place when [geometry] is null.
+  PhotoFeature.always(this.name, Geometry? geometry)
+    : history = PlaceHistory([
+        if (geometry != null) Placement(id: 'always', geometry: geometry),
+      ]);
+
+  final String name;
+  final PlaceHistory history;
+
+  /// The feature as a photo of [date] reads it: its shape on that day, or
+  /// none when it wasn't there or the shape can't be read. With no [date],
+  /// its shape on today's map.
+  PhotoLocationFeature on(DateTime? date) {
+    final place = date == null ? history.today : history.onDate(date);
+    return (name: name, geometry: place?.shape);
+  }
+
+  @override
+  String toString() => 'PhotoFeature("$name", $history)';
+}
+
+/// The date a photo's feature is read on (S05-7 AC4; design 6.4): when it
+/// was taken ([takenOn]), else its entry's start date ([entryDate]), else
+/// the day it was added ([addedOn]); each a local date, as the photo shows
+/// it. Null when none is known.
+DateTime? photoDate({
+  DateTime? takenOn,
+  DateTime? entryDate,
+  DateTime? addedOn,
+}) => switch (takenOn ?? entryDate ?? addedOn) {
+  final day? => calendarDate(day),
+  null => null,
+};
 
 /// Where an entry was logged (LOG-14) and its status against the boundary
 /// (S03-6 AC15).
@@ -63,17 +108,28 @@ final class PhotoLocation {
 }
 
 /// What a photo without its own position falls back to (S03-16 AC11,
-/// S03-17 AC4): a feature, and where its entry was logged.
-typedef PhotoPlace = ({PhotoLocationFeature? feature, LoggedPosition? logged});
+/// S03-17 AC4): a feature over time, where its entry was logged, and the
+/// entry's start date ([entryDate], null for a feature's photos), which
+/// dates a photo with no time taken (S05-7 AC4).
+typedef PhotoPlace = ({
+  PhotoFeature? feature,
+  LoggedPosition? logged,
+  DateTime? entryDate,
+});
 
 /// No fallback: "No location".
-const PhotoPlace noPhotoPlace = (feature: null, logged: null);
+const PhotoPlace noPhotoPlace = (feature: null, logged: null, entryDate: null);
 
 /// The fallback of an entry's photos: the entry's one linked feature (none
-/// with several, O9), and its logged position with its status against the
-/// property's [boundary] (S03-6 AC15; worked out now, never stored, Q75).
+/// with several, O9), its logged position with its status against
+/// [boundary] (S03-6 AC15; worked out now, never stored, Q75), and its
+/// start date [entryDate] (S05-7 AC4). [boundary] is the property's
+/// boundary on [entryDate] (`loggedSiteBoundary`, S05-8 AC3), so a photo
+/// of an entry logged in a pasture later sold still falls back to where
+/// the entry was logged on site.
 PhotoPlace entryPhotoPlace({
-  required List<PhotoLocationFeature> linked,
+  required List<PhotoFeature> linked,
+  DateTime? entryDate,
   GeoPoint? loggedAt,
   double? loggedAccuracyMeters,
   AreaGeometry? boundary,
@@ -85,16 +141,29 @@ PhotoPlace entryPhotoPlace({
           position: loggedAt,
           status: loggedSiteStatus(loggedAt, loggedAccuracyMeters, boundary),
         ),
+  entryDate: entryDate,
 );
 
-/// [photo]'s location with [place]'s fallbacks.
-PhotoLocation photoLocationIn(PhotoPosition? photo, PhotoPlace place) =>
-    photoLocation(photo, feature: place.feature, loggedPosition: place.logged);
+/// [photo]'s location with [place]'s fallbacks. The feature is read on the
+/// photo's date ([photoDate]): [takenOn], else the place's entry date, else
+/// [addedOn], local dates (S05-7 AC4).
+PhotoLocation photoLocationIn(
+  PhotoPosition? photo,
+  PhotoPlace place, {
+  DateTime? takenOn,
+  DateTime? addedOn,
+}) => photoLocation(
+  photo,
+  feature: place.feature?.on(
+    photoDate(takenOn: takenOn, entryDate: place.entryDate, addedOn: addedOn),
+  ),
+  loggedPosition: place.logged,
+);
 
 /// The feature an entry's photo falls back to: the entry's map feature when
 /// it is linked to exactly one, and none when it is linked to several, since
 /// the photo could be at any of them (O9).
-PhotoLocationFeature? entryPhotoFeature(List<PhotoLocationFeature> linked) =>
+T? entryPhotoFeature<T>(List<T> linked) =>
     linked.length == 1 ? linked.single : null;
 
 /// The location of a photo with its own [photo] position, if any (S03-14

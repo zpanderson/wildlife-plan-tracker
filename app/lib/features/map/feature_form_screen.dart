@@ -5,27 +5,37 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
+import '../../core/domain/formatting.dart' show formatDate;
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/map_views.dart' show featureHistory;
+import '../../core/domain/map/placement_changes.dart'
+    show DateLimits, PastYearAdd, addedDates;
+import '../../core/domain/map/placement_checks.dart';
+import '../../core/domain/map/placement_texts.dart' show yearAddLine;
+import '../../core/domain/map/placements.dart';
 import '../../core/domain/plan_rules.dart';
-import '../../core/domain/write_refusal.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/asked.dart';
+import '../../core/widgets/change_date.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
-import '../../core/widgets/saving_notice.dart';
 import '../../core/widgets/system_bar.dart';
 import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
+import 'place_change_box.dart' show changeBoxButtonHeight;
 
 /// The feature form's texts (S03-9 AC5, AC6).
 abstract final class FeatureFormTexts {
@@ -41,6 +51,36 @@ abstract final class FeatureFormTexts {
   static const practice = 'Practice';
   static const notes = 'Notes';
   static const location = 'Location';
+
+  /// The optional date the feature was put in (S05-5 AC4; design 6.1).
+  static const since = 'On the property since';
+
+  /// Under it on today's form (design 6.11).
+  static const sinceHelp = 'Leave blank if it has always been there.';
+
+  /// The button that clears it, for a screen reader.
+  static const clearSince = 'Clear date';
+
+  /// A past year's form: its last section, its switch and the date shown
+  /// with it off (S05-11 AC1; design 6.1).
+  static const whenThere = 'When was it there?';
+  static const stillThere = 'Still there today';
+  static const takenDown = 'Taken down on';
+
+  /// "Edit" opened from a past year (S05-11 AC7; design 6.1).
+  static const sameEveryYear =
+      'Name, type, activity and notes are the same in every year.';
+
+  /// A past year's "Add": Save's box, its title and buttons (S05-11 AC3;
+  /// design 6.1, 10).
+  static String yearAddTitle(int year) => 'Add to the $year map?';
+  static const add = 'Add';
+  static const cancel = 'Cancel';
+
+  /// The map's message once a past year's "Add" is saved and the view
+  /// shows it (S05-11 AC5; design 6.11).
+  static String addedToYear(String name, int year) =>
+      '$name added to the $year map.';
 
   /// The heading of a line's length or an area's acreage (S03-11 AC2).
   static const size = 'Size';
@@ -68,9 +108,13 @@ abstract final class FeatureFormTexts {
 /// stored, so the map can say whether its filters hide it (S03-13 AC5).
 /// An edit returns the saved name.
 final class NewFeatureSaved {
-  const NewFeatureSaved(this.feature);
+  const NewFeatureSaved(this.feature, {this.year});
 
   final MapFeatureInfo feature;
+
+  /// The past year whose map it was added to (S05-11 AC5); null for
+  /// today's "Add".
+  final int? year;
 
   String get name => feature.name;
 }
@@ -100,18 +144,27 @@ const _none = '';
 ///
 /// Saving writes through `MapFeatureRepository` and closes the form with
 /// the feature's name, which the map shows as "Feeder 4 added" (AC6).
+///
+/// With [year], the route's past year in view (S05-11): "Add" asks when the
+/// feature was there and adds it to that year's map; "Edit" says what
+/// isn't kept by year. A value that isn't a past year opens today's form
+/// (`readFormYear`, AC6).
 class FeatureFormScreen extends ConsumerWidget {
   const FeatureFormScreen.add({
     super.key,
     required String this.propertyId,
     required Geometry this.geometry,
     this.accuracyMeters,
+    this.year,
   }) : featureId = null;
 
-  const FeatureFormScreen.edit({super.key, required String this.featureId})
-    : propertyId = null,
-      geometry = null,
-      accuracyMeters = null;
+  const FeatureFormScreen.edit({
+    super.key,
+    required String this.featureId,
+    this.year,
+  }) : propertyId = null,
+       geometry = null,
+       accuracyMeters = null;
 
   final String? propertyId;
   final Geometry? geometry;
@@ -120,6 +173,9 @@ class FeatureFormScreen extends ConsumerWidget {
   final double? accuracyMeters;
 
   final String? featureId;
+
+  /// The route's `year`, as text (S05-11 AC6).
+  final String? year;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -135,6 +191,7 @@ class FeatureFormScreen extends ConsumerWidget {
           accuracyMeters: accuracyMeters,
           plans: plans,
           existingNames: names,
+          year: year,
         ),
       );
     }
@@ -163,6 +220,7 @@ class FeatureFormScreen extends ConsumerWidget {
         plans: plans,
         existingNames: names,
         initial: feature,
+        year: year,
       ),
     );
   }
@@ -226,6 +284,7 @@ class _FeatureForm extends ConsumerStatefulWidget {
     required this.existingNames,
     this.accuracyMeters,
     this.initial,
+    this.year,
   });
 
   final String propertyId;
@@ -242,11 +301,16 @@ class _FeatureForm extends ConsumerStatefulWidget {
   /// The feature being edited; null for a new one.
   final StoredMapFeature? initial;
 
+  /// The route's `year`, as text; read once, as the form opens (S05-11
+  /// AC6).
+  final String? year;
+
   @override
   ConsumerState<_FeatureForm> createState() => _FeatureFormState();
 }
 
-class _FeatureFormState extends ConsumerState<_FeatureForm> {
+class _FeatureFormState extends ConsumerState<_FeatureForm>
+    with SheetAsking<_FeatureForm> {
   final _formKey = GlobalKey<FormState>();
   final _nameKey = GlobalKey<FormFieldState<String>>();
   late final TextEditingController _name;
@@ -264,16 +328,39 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   /// for the rest of this form (S04-7 AC2).
   var _showAllActivities = false;
 
-  /// From the tap on Save until its save ends, the check of the fields
-  /// included: the guard is `busy` (S04-34 AC10).
-  var _saving = false;
+  /// "On the property since" (S05-5 AC4): the first place's date, or null
+  /// for "from the beginning" (blank).
+  DateTime? _since;
+  final _sinceKey = GlobalKey<FormFieldState<String>>();
+  late final TextEditingController _sinceText;
 
-  /// "Saving… The form closes when it's saved." (S04-34 AC10).
-  final _savingNotice = SavingNotice();
+  /// The past year in view when the form opened, from its route (S05-11
+  /// AC6); null for today's form. A new feature's form then asks "When was
+  /// it there?" and Save asks "Add to the 2023 map?"; an edit's says what
+  /// isn't kept by year (AC7).
+  int? _year;
 
-  /// Set once the feature is saved: the form is closing, and Save stays
-  /// disabled, so a second tap can't add it twice.
-  var _closing = false;
+  /// "Still there today" and "Taken down on" (S05-11 AC1): a past year's
+  /// new feature only. The date counts only while the switch is off; it
+  /// keeps the day last chosen when the switch goes on and off again.
+  var _stillThere = true;
+  DateTime? _takenDown;
+  final _takenDownKey = GlobalKey<FormFieldState<String>>();
+  late final TextEditingController _takenDownText;
+
+  /// An edited feature's places, read when the form opens, and its first
+  /// place, whose date "On the property since" changes; null for a new
+  /// feature (or one with no place with a shape). The write names it with
+  /// the dates the form was shown (D40).
+  PlaceHistory? _history;
+  Place? _firstPlace;
+
+  /// The form's life: its inputs, Save and leaving (D42, S05-19). While
+  /// Save runs, Back and a tapped reminder say "Saving… The form closes
+  /// when it's saved." (S04-34 AC10); once the feature is saved, the form
+  /// is closing and Save stays disabled, so a second tap can't add it
+  /// twice.
+  late final _session = FormSession(inputs: _inputs);
 
   bool get _isNew => widget.initial == null;
 
@@ -305,12 +392,44 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     _practiceKey = info?.practiceKey;
     _nameEdited = info != null;
     _activityEdited = info != null;
+    if (info != null) {
+      final history = featureHistory(info);
+      _history = history;
+      for (final place in history.places) {
+        if (place.isNotThere) continue;
+        _firstPlace = place;
+        break;
+      }
+      _since = _firstPlace?.firstDay;
+    }
+    _year = readFormYear(widget.year, today: _today());
+    // A past year's dates, filled in before the snapshot (S05-11 AC1, AC4):
+    // Jan 1 of the year, and Jan 1 of the next once the switch goes off.
+    if (_yearAdd case final add?) {
+      _since = add.sinceDefault;
+      _takenDown = add.takenDownDefault;
+    }
+    _sinceText = TextEditingController(text: _sinceLabel(_since));
+    _takenDownText = TextEditingController(text: _sinceLabel(_takenDown));
   }
+
+  /// A past year's "Add" (S05-11): its dates' defaults and limits; null
+  /// for today's form and for an edit.
+  PastYearAdd? get _yearAdd {
+    final year = _year;
+    return _isNew && year != null ? PastYearAdd(year, _today()) : null;
+  }
+
+  static String _sinceLabel(DateTime? date) =>
+      date == null ? '' : formatDate(date);
 
   @override
   void dispose() {
+    _session.dispose();
     _name.dispose();
     _notes.dispose();
+    _sinceText.dispose();
+    _takenDownText.dispose();
     super.dispose();
   }
 
@@ -336,6 +455,116 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
           unknownFeaturePracticeTitle,
     );
   }
+
+  /// "On the property since"'s error (S05-13 AC6): no date in the future,
+  /// checked as the write checks it (D11): a new feature's by
+  /// `whenThereProblems` (`addPlaced`), an edited one's first place by
+  /// `placementDateProblem` (`setDate`).
+  String? _sinceProblem() {
+    final first = _firstPlace;
+    if (first == null) return _whenThereProblems().since;
+    return placementDateProblem(first.placement, _since, today: _today());
+  }
+
+  /// "Taken down on"'s error (S05-11 AC2): needed, not in the future, and
+  /// after "On the property since", as `addPlaced` checks it; none while
+  /// "Still there today" is on.
+  String? _takenDownProblem() => _whenThereProblems().takenDown;
+
+  /// A new feature's dates, checked as `addPlaced` checks them (D11). On
+  /// today's form "Still there today" is always on.
+  ({String? since, String? takenDown}) _whenThereProblems() =>
+      whenThereProblems(
+        since: _since,
+        stillThere: _stillThere,
+        takenDown: _takenDown,
+        today: _today(),
+      );
+
+  /// The day a new feature is taken down: "Taken down on" while "Still
+  /// there today" is off, else none.
+  DateTime? get _takenDownSaved => _stillThere ? null : _takenDown;
+
+  /// The advice when "On the property since" passes another place's date
+  /// (S05-5 AC4, AC9; S05-13 AC7): "That is after the place from Mar 3,
+  /// 2024, so the order of places changes.", or "… the removal on Jun 2,
+  /// 2025, …"; null when the order stays, and for a new feature.
+  Advice? _sinceAdvice() {
+    final history = _history;
+    final first = _firstPlace;
+    if (history == null || first == null) return null;
+    return dateOrderAdvice(history: history, id: first.id, date: _since);
+  }
+
+  /// Opens the date picker for "On the property since": any day up to
+  /// today, opened on the date set, else today (S05-13 AC6). The day
+  /// picked is used only while the form's route is current (D44): a form
+  /// a reminder's route has covered or closed meanwhile takes none.
+  ///
+  /// On a past year's form it opens on Jan 1 of the year once cleared
+  /// (S05-11 AC1).
+  Future<void> _pickSince() async {
+    final today = calendarDate(_today());
+    final asked = ask();
+    final picked = await pickChangeDate(
+      context,
+      limits: DateLimits(null, today),
+      initial: _since ?? _yearAdd?.sinceDefault ?? today,
+    );
+    if (!asked.still || picked == null) return;
+    _setSince(picked);
+  }
+
+  void _setSince(DateTime? date) {
+    setState(() {
+      _since = date;
+      _sinceText.text = _sinceLabel(date);
+    });
+    // A date picked or cleared is checked at once, as the entry form's, and
+    // so is "Taken down on", which must come after it (S05-11 AC2).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sinceKey.currentState?.validate();
+      _takenDownKey.currentState?.validate();
+    });
+  }
+
+  /// Opens the date picker for "Taken down on" (S05-11 AC1): the days after
+  /// "On the property since" (any day when it is blank) up to today
+  /// (`PastYearAdd.takenDownLimits`), opened on the date set. With no day
+  /// left (put in today), the field says why instead. The day picked is
+  /// used only while the form's route is current (D44).
+  Future<void> _pickTakenDown() async {
+    final add = _yearAdd;
+    if (add == null) return;
+    final limits = add.takenDownLimits(_since);
+    if (limits.first case final first? when first.isAfter(limits.last)) {
+      _takenDownKey.currentState?.validate();
+      return;
+    }
+    final asked = ask();
+    final picked = await pickChangeDate(
+      context,
+      limits: limits,
+      initial: _takenDown ?? add.takenDownDefault,
+    );
+    if (!asked.still || picked == null) return;
+    _setTakenDown(picked);
+  }
+
+  void _setTakenDown(DateTime date) {
+    setState(() {
+      _takenDown = date;
+      _takenDownText.text = _sinceLabel(date);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _takenDownKey.currentState?.validate();
+    });
+  }
+
+  /// "Still there today" (S05-11 AC1): off, "Taken down on" shows with the
+  /// day last chosen, Jan 1 of the next year at first (filled in as the
+  /// form opened).
+  void _setStillThere(bool on) => setState(() => _stillThere = on);
 
   MapFeatureFieldErrors _errors() => validateFeatureFields(
     type: _type,
@@ -387,21 +616,55 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     if (!kept) _practiceKey = null;
   }
 
-  Future<void> _save() async {
-    if (_saving || _closing) return;
-    setState(() => _saving = true);
-    try {
-      await _validateAndSave();
-    } finally {
-      _savingNotice.hide();
-      if (mounted && !_closing) setState(() => _saving = false);
-    }
+  /// Save. A refusal (an `ArgumentError` or a `StateError`) says so as a
+  /// failed write does (S04-34 AC9).
+  ///
+  /// On a past year's form, "Add to the 2023 map?" is asked once the fields
+  /// are checked and before the write: the session's question phase, so
+  /// the form isn't busy while the box shows (S05-11 AC3, S05-19 AC7, D42).
+  Future<void> _save() => _session.save(
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    check: () => validateAndReveal(_formKey.currentState!),
+    confirm: _yearAdd == null ? null : _askYearAdd,
+    write: _write,
+    refused: FeatureFormTexts.saveFailed,
+    done: (result) {
+      // Saved: the form is closing, so Back no longer asks and the form
+      // isn't registered (S04-22).
+      _session.leave();
+      _close(result);
+    },
+  );
+
+  /// "Add to the 2023 map?" (S05-11 AC3; design 6.1): the dates the new
+  /// feature will hold and the maps, named; true for "Add". "Cancel", Back
+  /// and a box closed from outside (a reminder's "Discard") are false, and
+  /// so is an answer that comes once the form's route isn't current (D44).
+  Future<bool> _askYearAdd() async {
+    final add = _yearAdd;
+    if (add == null) return true;
+    final today = _today();
+    final takenDown = _takenDownSaved;
+    final dates = addedDates(since: _since, takenDown: takenDown, today: today);
+    final asked = ask();
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (context) => FeatureYearAddDialog(
+        year: add.year,
+        line: yearAddLine(_name.text.trim(), dates),
+        advice: addOffYearAdvice(
+          year: add.year,
+          since: _since,
+          takenDown: takenDown,
+          today: today,
+        ),
+      ),
+    );
+    if (!asked.still) return false;
+    return answer ?? false;
   }
 
-  Future<void> _validateAndSave() async {
-    // Every error shows, and the first is brought into view (S02-7 AC7).
-    if (!await validateAndReveal(_formKey.currentState!)) return;
-    if (!mounted) return;
+  Future<Object> _write() async {
     final type = _type!;
     final name = _name.text.trim();
     final notes = _notes.text.trim();
@@ -415,33 +678,36 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       activity: _activity,
       practiceKey: _activity == null ? null : _practiceKey,
     );
-    final messenger = ScaffoldMessenger.of(context);
-    final repository = ref.read(mapFeatureRepositoryProvider);
-    final Object result;
-    try {
-      final initial = widget.initial;
-      if (initial == null) {
-        result = NewFeatureSaved(
-          (await repository.add(widget.propertyId, fields)).info,
-        );
-      } else {
-        await repository.update(initial.id, fields);
-        result = name;
-      }
-    } catch (error) {
-      // A refusal (an `ArgumentError` or a `StateError`) says so as a
-      // failed write does (S04-34 AC9).
-      if (!isWriteRefusal(error)) rethrow;
-      messenger.showSnackBar(
-        const SnackBar(content: Text(FeatureFormTexts.saveFailed)),
+    final initial = widget.initial;
+    if (initial == null) {
+      // "Add": on the map from "On the property since", or from the
+      // beginning when it is blank (S05-5 AC4); on a past year, until
+      // "Taken down on" when it isn't still there: the feature and its
+      // rows in one write (S05-11 AC3, S05-1 AC4).
+      final repository = ref.read(mapFeatureRepositoryProvider);
+      return NewFeatureSaved(
+        (await repository.addPlaced(
+          widget.propertyId,
+          fields,
+          since: _since,
+          takenDown: _takenDownSaved,
+        )).info,
+        year: _yearAdd?.year,
       );
-      return;
     }
-    if (!mounted) return;
-    // Saved: the form is closing, so Back no longer asks and the form isn't
-    // registered (S04-22).
-    setState(() => _closing = true);
-    _close(result);
+    // The first place's date changes only when "On the property since"
+    // did, so an edit of the name alone writes no place (S05-5 AC4).
+    final first = _firstPlace;
+    final sinceChanged = first != null && _since != first.firstDay;
+    await ref
+        .read(featureServiceProvider)
+        .update(
+          initial.id,
+          fields,
+          firstPlace: sinceChanged ? ShownDates.of(first) : null,
+          since: _since,
+        );
+    return name;
   }
 
   /// The form's raw inputs for "Discard changes?" (D31, S04-22 AC2): what
@@ -449,10 +715,17 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   /// activity, as Save writes none without one.
   List<Object?> _inputs() => [
     _type,
-    _name.text,
+    _name,
     _activity,
     _activity == null ? null : _practiceKey,
-    _notes.text,
+    _notes,
+    // "On the property since" (S05-5 AC4, D31).
+    _since,
+    // "Still there today" and "Taken down on", whose date counts only while
+    // it shows (S05-11 AC4). A past year's dates are filled in before the
+    // snapshot, so an untouched form isn't changed.
+    _stillThere,
+    _takenDownSaved,
   ];
 
   /// Back to the map with [result] (a [NewFeatureSaved], or an edit's
@@ -529,13 +802,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     final scheme = Theme.of(context).colorScheme;
     // Back asks before it drops a change (D31, S04-22 AC2).
     return DiscardGuard(
-      inputs: _inputs,
-      listenable: Listenable.merge([_name, _notes]),
-      leaving: _closing,
-      // While Save runs, Back and a tapped reminder say "Saving…" and the
-      // form stays (S04-34 AC10).
-      busy: _saving,
-      onBusy: () => _savingNotice.show(context),
+      session: _session,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -544,9 +811,12 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                 : FeatureFormTexts.editTitle,
           ),
           actions: [
-            TextButton(
-              onPressed: _saving ? null : _save,
-              child: const Text(FeatureFormTexts.save),
+            ListenableBuilder(
+              listenable: _session,
+              builder: (context, _) => TextButton(
+                onPressed: _session.canSave ? _save : null,
+                child: const Text(FeatureFormTexts.save),
+              ),
             ),
           ],
         ),
@@ -558,6 +828,18 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // "Edit" from a past year: what isn't kept by year (S05-11
+                // AC7). "On the property since" still changes the first
+                // place's date.
+                if (!_isNew && _year != null)
+                  _gap(
+                    Text(
+                      FeatureFormTexts.sameEveryYear,
+                      key: const ValueKey('feature-same-every-year'),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
                 _gap(
                   DropdownButtonFormField<MapFeatureType>(
                     key: const ValueKey('feature-type'),
@@ -745,11 +1027,149 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                 if (widget.geometry case final shape?
                     when shape is LineGeometry || shape is AreaGeometry)
                   _ShapeSize(_sizeLabel(shape) ?? ''),
+                // When it was put in, after where it is (S05-5 AC4). An
+                // edited feature's first place; none to change when it has
+                // no place with a shape (only rows another phone left). On
+                // a past year's new feature, "When was it there?" (S05-11
+                // AC1).
+                if (_yearAdd != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: _whenThere(),
+                  )
+                else if (_isNew || _firstPlace != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: KeyedSubtree(
+                      key: const ValueKey('feature-since'),
+                      child: _sinceField(),
+                    ),
+                  ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// "On the property since" (S05-5 AC4): optional; a tap picks the date,
+  /// the clear button makes it blank again ("from the beginning"). Under
+  /// it, "Leave blank if it has always been there." (on today's form only,
+  /// [help]) and the advice when the date passes another place's.
+  Widget _sinceField({bool help = true}) {
+    final advice = _sinceAdvice();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          key: _sinceKey,
+          controller: _sinceText,
+          readOnly: true,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          decoration: _decoration(FeatureFormTexts.since).copyWith(
+            helperText: help ? FeatureFormTexts.sinceHelp : null,
+            helperMaxLines: 3,
+            suffixIcon: _since == null
+                ? const Icon(Icons.calendar_today_outlined)
+                : IconButton(
+                    key: const ValueKey('feature-since-clear'),
+                    tooltip: FeatureFormTexts.clearSince,
+                    onPressed: () => _setSince(null),
+                    icon: const Icon(Icons.clear),
+                  ),
+          ),
+          validator: (_) => _sinceProblem(),
+          onTap: _pickSince,
+        ),
+        if (advice != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: AdviceView(
+              advice,
+              key: const ValueKey('feature-since-advice'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// A past year's "When was it there?" (S05-11 AC1; design 6.1, 6.11):
+  /// "On the property since" (Jan 1 of the year, which can be cleared),
+  /// "Still there today" (on), and with it off "Taken down on" (Jan 1 of
+  /// the next year). Under them, the box's sentence without the name, and
+  /// the advice when the dates keep the feature off the year shown. Both
+  /// wait for valid dates: the fields' errors say what is wrong first.
+  Widget _whenThere() {
+    final add = _yearAdd!;
+    final theme = Theme.of(context);
+    final problems = _whenThereProblems();
+    final valid = problems.since == null && problems.takenDown == null;
+    final today = _today();
+    final takenDown = _takenDownSaved;
+    final advice = valid
+        ? addOffYearAdvice(
+            year: add.year,
+            since: _since,
+            takenDown: takenDown,
+            today: today,
+          )
+        : null;
+    return Column(
+      key: const ValueKey('feature-when-there'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            FeatureFormTexts.whenThere,
+            style: theme.textTheme.titleSmall,
+          ),
+        ),
+        const SizedBox(height: 12),
+        KeyedSubtree(
+          key: const ValueKey('feature-since'),
+          child: _sinceField(help: false),
+        ),
+        SwitchListTile(
+          key: const ValueKey('feature-still-there'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text(FeatureFormTexts.stillThere),
+          value: _stillThere,
+          onChanged: _setStillThere,
+        ),
+        if (!_stillThere)
+          TextFormField(
+            key: _takenDownKey,
+            controller: _takenDownText,
+            readOnly: true,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            decoration: _decoration(
+              FeatureFormTexts.takenDown,
+            ).copyWith(suffixIcon: const Icon(Icons.calendar_today_outlined)),
+            validator: (_) => _takenDownProblem(),
+            onTap: _pickTakenDown,
+          ),
+        if (valid) ...[
+          const SizedBox(height: 12),
+          Text(
+            yearAddLine(
+              'It',
+              addedDates(since: _since, takenDown: takenDown, today: today),
+            ),
+            key: const ValueKey('feature-when-there-line'),
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
+        if (advice != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: AdviceView(
+              advice,
+              key: const ValueKey('feature-when-there-advice'),
+            ),
+          ),
+      ],
     );
   }
 
@@ -761,6 +1181,61 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+/// A past year's "Add to the 2023 map?" (S05-11 AC3, AC9; design 6.1): the
+/// [line] that names the dates the new feature will hold and the maps
+/// (`yearAddLine`), the [advice] when they keep it off the year shown,
+/// "Cancel" and "Add", each at least 48 dp. True for "Add".
+class FeatureYearAddDialog extends StatelessWidget {
+  const FeatureYearAddDialog({
+    super.key,
+    required this.year,
+    required this.line,
+    this.advice,
+  });
+
+  final int year;
+  final String line;
+  final Advice? advice;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextButton.styleFrom(
+      minimumSize: const Size(64, changeBoxButtonHeight),
+    );
+    final advice = this.advice;
+    return AlertDialog(
+      key: const ValueKey('feature-year-add-box'),
+      scrollable: true,
+      title: Text(FeatureFormTexts.yearAddTitle(year)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(line, key: const ValueKey('feature-year-add-line')),
+          if (advice != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: AdviceView(advice),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          style: style,
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text(FeatureFormTexts.cancel),
+        ),
+        TextButton(
+          key: const ValueKey('feature-year-add'),
+          style: style,
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text(FeatureFormTexts.add),
+        ),
+      ],
+    );
+  }
 }
 
 /// A point's coordinates and, for a GPS point, its accuracy and the

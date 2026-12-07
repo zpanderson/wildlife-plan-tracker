@@ -1,5 +1,6 @@
 /// The feature form's rules (S03-9): a GPS point's accuracy line and its
-/// warning, and the practices the form's "Practice" field offers.
+/// warning, the practices the form's "Practice" field offers, and the past
+/// year its route names (S05-11).
 library;
 
 import '../activity.dart';
@@ -40,6 +41,21 @@ double? shownAccuracyMeters(double? meters) =>
 /// accuracy is (S03-9's choice 3).
 double? readAccuracyMeters(String? text) =>
     shownAccuracyMeters(double.tryParse(text ?? ''));
+
+/// The feature form routes' `year` (S05-11 AC6; design 6.10): the past
+/// year in view when "Add" or "Edit" opened the form. Only a past year the
+/// Map tab can show counts: four digits, as a saved filter's year reads
+/// (`MapFilter.fromJson`), before [today]'s year. Anything else (none,
+/// text, a sign, a fraction, the current year or a later one, from a
+/// hand-made link) is null, and the form is today's, as S04-30 reads a bad
+/// `accuracy`.
+int? readFormYear(String? text, {required DateTime today}) {
+  if (text == null || !_fourDigits.hasMatch(text)) return null;
+  final year = int.parse(text);
+  return year >= 1000 && year < today.year ? year : null;
+}
+
+final _fourDigits = RegExp(r'^[0-9]{4}$');
 
 /// [meters] in whole feet with the number format: 8 gives "26". Only for an
 /// accuracy [shownAccuracyMeters] keeps: the texts below, Move's warning,

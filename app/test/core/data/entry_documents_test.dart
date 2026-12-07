@@ -15,8 +15,10 @@ import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 
+import '../../support/write_refusal_matchers.dart';
 import 'photo_test_helpers.dart';
 
 PreparedDocument doc(
@@ -247,13 +249,15 @@ void main() {
         propertyId: propertyId,
         entryId: entryId,
       );
+      // S05-21 AC2 (2026-12-06, D45): the limit refuses with a
+      // WriteRefused whose reason is limit, no longer an ArgumentError.
       await expectLater(
         documents.addAttached(
           [doc(propertyId)],
           propertyId: propertyId,
           entryId: entryId,
         ),
-        throwsArgumentError,
+        throwsRefused(WriteRefusalReason.limit),
       );
       await documents.addAttached([
         for (var i = 0; i < 100; i++)
@@ -261,9 +265,46 @@ void main() {
       ], propertyId: propertyId);
       await expectLater(
         documents.addAttached([doc(propertyId)], propertyId: propertyId),
-        throwsArgumentError,
+        throwsRefused(WriteRefusalReason.limit),
       );
+      // Nothing was written by either refusal.
+      expect(await documents.watchForEntry(entryId).first, hasLength(10));
     });
+
+    test(
+      'S05-21 AC2: a document over the limit is a WriteRefused with the '
+      'reason limit, and a refusal that isn\'t the limit is not one',
+      () async {
+        final documents = data.data.documents;
+        await documents.addAttached([
+          for (var i = 0; i < 100; i++)
+            doc(propertyId, kind: DocumentKind.letter),
+        ], propertyId: propertyId);
+        Object? limit;
+        try {
+          await documents.addAttached([
+            doc(propertyId),
+          ], propertyId: propertyId);
+        } catch (error) {
+          limit = error;
+        }
+        expect(limit, isA<Exception>());
+        expect(refusalReason(limit!), WriteRefusalReason.limit);
+        expect(isWriteRefusal(limit), isTrue);
+
+        // Another property's document: a caller's mistake, still an
+        // ArgumentError until the existing throws convert (review L2).
+        final other = await data.property('Other Ranch');
+        Object? mistake;
+        try {
+          await documents.addAttached([doc(other)], propertyId: propertyId);
+        } catch (error) {
+          mistake = error;
+        }
+        expect(mistake, isArgumentError);
+        expect(refusalReason(mistake!), isNull);
+      },
+    );
 
     test("S03-18 AC11: S02-5's release never touches a receipt or a property document", () async {
       final documents = data.data.documents;

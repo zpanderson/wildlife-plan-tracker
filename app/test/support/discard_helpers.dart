@@ -1,6 +1,8 @@
 // S04-19: "Discard changes?" (D31), for tests that leave a changed form.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
 import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 
@@ -40,3 +42,36 @@ Future<void> discardShapeChanges(WidgetTester tester) async {
   await tester.tap(dialogButton(DiscardTexts.discard));
   await tester.pumpAndSettle();
 }
+
+/// S05-20's question, before a map tool's unsaved work is dropped by a
+/// change of property or of view ("Discard your drawing on Home Ranch?").
+Finder get toolDiscardDialog =>
+    find.byKey(const ValueKey('tool-discard-dialog'));
+
+/// S05-20's question with [title] showing.
+Finder toolDiscardTitled(String title) =>
+    find.descendant(of: toolDiscardDialog, matching: find.text(title));
+
+/// Answers S05-20's question: "Discard" when [discard], else "Keep
+/// editing".
+Future<void> answerToolQuestion(
+  WidgetTester tester, {
+  required bool discard,
+}) async {
+  expect(toolDiscardDialog, findsOneWidget);
+  await tester.tap(
+    find.descendant(
+      of: toolDiscardDialog,
+      matching: find.widgetWithText(
+        TextButton,
+        discard ? DiscardTexts.discard : DiscardTexts.keepEditing,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// The map's tools as the registry knows them (D43, S05-20).
+ToolGuards toolGuardsOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+        .read(toolGuardsProvider);

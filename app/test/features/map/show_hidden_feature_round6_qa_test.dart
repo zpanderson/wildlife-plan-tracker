@@ -20,11 +20,14 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
+import 'package:wildlife_plan_tracker/features/map/map_data.dart'
+    show entryYearsByFeatureProvider, showHiddenFeature;
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart'
     show MapScreen;
 
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
+import '../../support/widget_ref_scope.dart';
 import 'feature_sheet_test.dart' show inSheet, ranch, sheet;
 import 'map_filters_test.dart' show drawn, storedFilter;
 import 'show_hidden_feature_test.dart'
@@ -262,6 +265,12 @@ void main() {
       expect(await storedFilter(map, property.id), hiding);
     });
 
+    // S05-3 (2026-12-06): a past year's map can't be added to until S05-11
+    // (S05-3 AC7), so the feeder is added under the current year, 2026, in
+    // place of 2025. Comment changed on 2026-12-07 by S05-27 (S05-11's
+    // handoff): since S05-11 a past year's map can be added to too, with
+    // its own form and box; this test still adds under 2026, which checks
+    // what it did.
     testWidgets('QA S04-31 AC1 (reading 5), S04-34 AC6: the snack bar\'s '
         '"Show" with a save that fails: "The change couldn\'t be saved." in '
         'the Map tab, nothing thrown, the new feeder stays hidden', (
@@ -270,7 +279,7 @@ void main() {
       final map = FeatureTestApp();
       final property = await map.property('Hilltop Ranch');
       await MapFilterStore(map.app.settings)
-          .save(property.id, MapFilter(year: 2025));
+          .save(property.id, MapFilter(year: 2026));
       final store = _FailingStore(map.app.settings);
       await _pumpWithStore(tester, map, store);
       await openMapTab(tester);
@@ -292,7 +301,7 @@ void main() {
         findsOneWidget,
       );
       expect(drawn(map), isEmpty);
-      expect(await storedFilter(map, property.id), MapFilter(year: 2025));
+      expect(await storedFilter(map, property.id), MapFilter(year: 2026));
     });
   });
 
@@ -398,8 +407,12 @@ void main() {
       expect(selectedPoint(map), gate.id);
     });
 
-    testWidgets('QA S04-31 AC3: a feature hidden only by the year: the line '
-        'and "Show", which sets "Any year" and keeps the rest', (tester) async {
+    // S05-3 AC8 (2026-12-06): Feeder 1 is on the 2026 map with work logged
+    // only in 2025, so "Show" turns "Only features with work logged" off
+    // and keeps 2026 (design 6.3's table), where S04-31 set "Any year".
+    testWidgets('QA S04-31 AC3, S05-3 AC8: a feature hidden only by the '
+        'year: the line and "Show", which turns "Only features with work '
+        'logged" off, keeps the year and keeps the rest', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final gate = await map.add(
@@ -426,7 +439,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         await storedFilter(map, property.id),
-        MapFilter(hideNoActivity: true),
+        MapFilter(hideNoActivity: true, year: 2026, onlyWithWork: false),
       );
       expect(drawn(map), {feeder.id});
       expect(drawn(map).contains(gate.id), isFalse);
@@ -464,9 +477,13 @@ void main() {
       expect(sheet, findsOneWidget);
     });
 
-    testWidgets('QA S04-31 AC3: the only 2026 entry deleted while the sheet '
-        'is open under 2026: the line comes, and its "Show" brings the '
-        'feeder back', (tester) async {
+    // S05-3 AC8 (2026-12-06): with its only 2026 entry deleted, the feeder
+    // is on the 2026 map with no work logged, so "Show" turns "Only
+    // features with work logged" off and keeps 2026, where S04-31 set "Any
+    // year".
+    testWidgets('QA S04-31 AC3, S05-3 AC8: the only 2026 entry deleted '
+        'while the sheet is open under 2026: the line comes, and its "Show" '
+        'brings the feeder back', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final entry = await map.app.logWork(
@@ -495,13 +512,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(hiddenLine, findsNothing);
       expect(drawn(map), {feeder.id});
-      expect(await storedFilter(map, property.id), MapFilter.none());
+      expect(
+        await storedFilter(map, property.id),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
     });
   });
 
+  // S05-25 AC1 (2026-12-06): rewritten against `showHiddenFeature`, as
+  // `MapFilterStore.showFeature` (S04-38's rule) went; no test of
+  // `showHiddenFeature` or `showingInView` had its arrangement ("No
+  // activity" with the stored text). The gate is on the 2026 map with no
+  // work in it, so 2026 now stays and "Only features with work logged"
+  // goes off (S05-3 AC8), where S04-38 set "Any year".
   group('QA S04-31 (D6): the saved filter\'s key and names', () {
-    test('QA S04-31 AC4 (D6): "Show" writes under map.filters.<id> with '
-        'the same JSON names, "No activity" included', () async {
+    testWidgets('QA S04-31 AC4 (D6): "Show" writes under map.filters.<id> '
+        'with the same JSON names, "No activity" included', (tester) async {
       final map = FeatureTestApp();
       final settings = map.app.settings;
       final store = MapFilterStore(settings);
@@ -516,7 +542,14 @@ void main() {
           year: 2026,
         ),
       );
-      await store.showFeature(
+      final ref = await pumpRefScope(tester, [
+        ...map.app.overrides,
+        entryYearsByFeatureProvider.overrideWith(
+          (ref, _) => Stream.value(const {}),
+        ),
+      ], watch: (ref) => ref.watch(entryYearsByFeatureProvider('p-1')));
+      final saved = await showHiddenFeature(
+        ref,
         'p-1',
         MapFeatureInfo(
           id: 'gate-1',
@@ -525,10 +558,13 @@ void main() {
           geometry: PointGeometry(gp(30.70, -98.60)),
         ),
       );
+      expect(saved, isTrue);
+      // S05-2 AC9 (2026-12-05): the text gains `onlyWithWork` after the
+      // four keys, which keep their names and values (D6).
       expect(
         await settings.getValue('map.filters.p-1'),
         '{"hiddenActivities":["census"],"hideNoActivity":false,'
-        '"hiddenTypes":["feeder"],"year":null}',
+        '"hiddenTypes":["feeder"],"year":2026,"onlyWithWork":false}',
       );
       await map.app.db.close();
     });

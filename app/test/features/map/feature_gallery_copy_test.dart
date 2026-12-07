@@ -68,11 +68,14 @@ void main() {
       'and a gallery photo: no gallery sentence',
       (tester) async {
         await feederWithPhotos(tester);
-        final delete = _inSheet(find.widgetWithText(OutlinedButton, 'Delete'));
+        // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box, opens
+        // today's dialog, unchanged.
+        final delete = _inSheet(find.widgetWithText(OutlinedButton, 'Remove'));
         await tester.ensureVisible(delete);
         await tester.pumpAndSettle();
         await tester.tap(delete);
         await tester.pumpAndSettle();
+        await chooseDeleteInRemoveBox(tester);
         expect(
           _inDialog(
             'It will be removed from the map. Its 2 photos are deleted with '

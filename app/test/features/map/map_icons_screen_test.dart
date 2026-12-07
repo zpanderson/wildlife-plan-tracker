@@ -1,6 +1,9 @@
 // S04-9 AC5 to AC8 and AC10: a property's own map icons, everywhere a
 // symbol is drawn, and the "Map icons" screen with its picker (O31, D26,
 // D27, Q175; design 4.6). With the fake map surface.
+// S05-21 AC3 (D45): the picker's Save uses the one rule.
+import 'dart:async';
+
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_icons.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/map/feature_badge.dart';
 import 'package:wildlife_plan_tracker/core/map/map_symbol_icon.dart';
 import 'package:wildlife_plan_tracker/features/log/map_location_picker.dart';
@@ -252,7 +256,91 @@ class FailingChoices extends MapSymbolChoiceRepository {
   ) async => throw StateError('disk full');
 }
 
+/// Throws [error] from every write (S05-21 AC3).
+class _ThrowingChoices extends MapSymbolChoiceRepository {
+  _ThrowingChoices(super.db, {required super.clock, required this.error})
+    : super(currentUserId: () async => 'local:test-user');
+
+  final Object error;
+  var writes = 0;
+
+  @override
+  Future<void> setPicture(
+    String propertyId,
+    MapSymbol symbol,
+    String? pictureId,
+  ) async {
+    writes++;
+    throw error;
+  }
+}
+
 void main() {
+  group("S05-21 AC3: the picker's Save uses the one rule", () {
+    for (final (name, error) in <(String, Object Function())>[
+      ('a WriteRefused', () => const WriteRefused(WriteRefusalReason.gone)),
+      ('an Exception', () => Exception('disk full')),
+      ('an ArgumentError', () => ArgumentError('refused')),
+    ]) {
+      testWidgets('S05-21 AC3: a Save refused with $name says "The icon '
+          'couldn\'t be saved. Try again." as before and stays on the '
+          'picker', (tester) async {
+        final (f, a, _) = await twoRanches();
+        final before = await storedPictures(f, a.property.id);
+        final choices = _ThrowingChoices(
+          f.app.db,
+          clock: f.app.clock,
+          error: error(),
+        );
+        await pumpApp(
+          tester,
+          f,
+          extra: [mapSymbolChoiceRepositoryProvider.overrideWithValue(choices)],
+        );
+        await openMapIcons(tester, a.property.id);
+        await openPicker(tester, MapSymbol.feeder);
+        await tester.tap(pictureTile(silo));
+        await tester.pumpAndSettle();
+
+        expect(choices.writes, 1);
+        expect(tester.takeException(), isNull);
+        expect(find.text(MapIconsTexts.saveFailed), findsOneWidget);
+        expect(find.byType(MapIconPickerScreen), findsOneWidget);
+        expect(tester.widget<ListTile>(pictureTile(silo)).enabled, isTrue);
+        expect(await storedPictures(f, a.property.id), before);
+      });
+    }
+
+    testWidgets('S05-21 AC3: a Save that fails with an error that isn\'t a '
+        'refusal (an UnsupportedError) surfaces, and says nothing', (
+      tester,
+    ) async {
+      final (f, a, _) = await twoRanches();
+      final choices = _ThrowingChoices(
+        f.app.db,
+        clock: f.app.clock,
+        error: UnsupportedError('a bug'),
+      );
+      await pumpApp(
+        tester,
+        f,
+        extra: [mapSymbolChoiceRepositoryProvider.overrideWithValue(choices)],
+      );
+      await openMapIcons(tester, a.property.id);
+      await openPicker(tester, MapSymbol.feeder);
+      final errors = <Object>[];
+      await runZonedGuarded(() async {
+        await tester.tap(pictureTile(silo));
+        await tester.pumpAndSettle();
+      }, (error, _) => errors.add(error));
+      await tester.pumpAndSettle();
+
+      expect(choices.writes, 1);
+      expect(errors, [isUnsupportedError]);
+      expect(find.text(MapIconsTexts.saveFailed), findsNothing);
+    });
+  });
+
   group('S04-9 AC5: every place that draws a symbol follows the property', () {
     for (final onA in [true, false]) {
       final who = onA
@@ -341,6 +429,7 @@ void main() {
             builder: (_) => MapLocationPickerScreen(
               propertyId: here.property.id,
               activity: Activity.supplementalFood,
+              date: DateTime.utc(2026, 3, 14),
               chosen: const {},
             ),
           ),

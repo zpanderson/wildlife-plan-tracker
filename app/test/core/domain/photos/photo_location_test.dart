@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_location.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_metadata.dart';
 
@@ -254,6 +255,224 @@ void main() {
       ]);
       expect(areaAcres(AreaGeometry([bowTie])), isNull);
       expect(partSquareMeters(bowTie), greaterThanOrEqualTo(0));
+    });
+  });
+
+  group('S05-7 AC4: a photo without a position reads its feature on its '
+      'date', () {
+    final before = PointGeometry(p(30.751, -98.675));
+    final after = PointGeometry(p(30.761, -98.665));
+
+    /// Feeder 4: at [before] from the beginning, moved to [after] on Jun
+    /// 14, 2024, taken down on Mar 1, 2026.
+    final feeder = PhotoFeature(
+      'Feeder 4',
+      PlaceHistory([
+        Placement(id: 'a', geometry: before),
+        Placement(
+          id: 'b',
+          effectiveFrom: DateTime.utc(2024, 6, 14),
+          geometry: after,
+        ),
+        Placement(id: 'c', effectiveFrom: DateTime.utc(2026, 3, 1)),
+      ]),
+    );
+    PhotoPlace entryOn(DateTime? date) =>
+        entryPhotoPlace(linked: [feeder], entryDate: date);
+    const fromFeeder = 'From Feeder 4, since the photo has no location';
+
+    test("S05-7 AC4: the date is when it was taken, else the entry's start "
+        'date, else the day it was added', () {
+      final taken = DateTime(2024, 1, 2, 23, 30);
+      final entry = DateTime.utc(2024, 7, 1);
+      final added = DateTime(2025, 2, 3, 0, 15);
+      expect(
+        photoDate(takenOn: taken, entryDate: entry, addedOn: added),
+        DateTime.utc(2024, 1, 2),
+      );
+      expect(
+        photoDate(entryDate: entry, addedOn: added),
+        DateTime.utc(2024, 7, 1),
+      );
+      expect(photoDate(addedOn: added), DateTime.utc(2025, 2, 3));
+      expect(photoDate(), isNull);
+    });
+
+    test('S05-7 AC4: taken before the move, the old place; from its day, the '
+        "new one, whatever the entry's date", () {
+      final place = entryOn(DateTime.utc(2025, 1, 1));
+      final old = photoLocationIn(
+        null,
+        place,
+        takenOn: DateTime(2024, 6, 13, 23, 59),
+      );
+      expect(old.point, before.point);
+      expect(old.source, fromFeeder);
+      expect(
+        photoLocationIn(null, place, takenOn: DateTime(2024, 6, 14)).point,
+        after.point,
+      );
+    });
+
+    test("S05-7 AC4: with no time taken, the entry's start date, before the "
+        'day it was added', () {
+      expect(
+        photoLocationIn(null, entryOn(DateTime.utc(2023, 7, 1))).point,
+        before.point,
+      );
+      expect(
+        photoLocationIn(
+          null,
+          entryOn(DateTime.utc(2024, 7, 1)),
+          addedOn: DateTime(2023, 1, 1),
+        ).point,
+        after.point,
+      );
+    });
+
+    test("S05-7 AC4: with neither (a feature's photo), the day it was "
+        'added', () {
+      final PhotoPlace place = (feature: feeder, logged: null, entryDate: null);
+      expect(
+        photoLocationIn(null, place, addedOn: DateTime(2023, 5, 5)).point,
+        before.point,
+      );
+      expect(
+        photoLocationIn(null, place, addedOn: DateTime(2025, 5, 5)).point,
+        after.point,
+      );
+    });
+
+    test("S05-7 AC4: on a date the feature wasn't there, no place from it: "
+        'the position logged on site, else "No location"', () {
+      final gone = entryPhotoPlace(
+        linked: [feeder],
+        entryDate: DateTime.utc(2026, 4, 1),
+        loggedAt: p(30.5, -98.5),
+        loggedAccuracyMeters: 8,
+        boundary: AreaGeometry([AreaPart(box(30, 31, -99, -98))]),
+      );
+      expect(photoLocationIn(null, gone).kind, PhotoLocationKind.loggedOnSite);
+      expect(
+        photoLocationIn(null, entryOn(DateTime.utc(2026, 4, 1))).label,
+        'No location',
+      );
+      // Put in later: not there before its first date.
+      final later = PhotoFeature(
+        'Feeder 5',
+        PlaceHistory([
+          Placement(
+            id: 'd',
+            effectiveFrom: DateTime.utc(2025, 5, 1),
+            geometry: after,
+          ),
+        ]),
+      );
+      final place = entryPhotoPlace(linked: [later]);
+      expect(
+        photoLocationIn(null, place, takenOn: DateTime(2025, 4, 30)).label,
+        'No location',
+      );
+      expect(
+        photoLocationIn(null, place, takenOn: DateTime(2025, 5, 1)).kind,
+        PhotoLocationKind.feature,
+      );
+    });
+
+    test('S05-7 AC4: a photo with its own position keeps it on any date', () {
+      final own = PhotoPosition(p(30.1, -98.1), PhotoValueSource.exif);
+      for (final date in [DateTime(2023), DateTime(2026, 4, 1)]) {
+        expect(
+          photoLocationIn(
+            own,
+            entryOn(DateTime.utc(2026, 4, 1)),
+            takenOn: date,
+          ).label,
+          '30.10000, -98.10000 · From the photo',
+        );
+      }
+    });
+
+    test("S05-7 AC4: with no date at all, the feature as today's map has "
+        'it; PhotoFeature.always is one place from the beginning', () {
+      expect(feeder.on(null).geometry, isNull);
+      final always = PhotoFeature.always('Feeder 1', before);
+      expect(always.on(null).geometry, before);
+      expect(always.on(DateTime.utc(1990)).geometry, before);
+      expect(PhotoFeature.always('Imported', null).on(null).geometry, isNull);
+    });
+  });
+
+  group('QA S05-7 AC4 (round 7): the photo\'s own date first', () {
+    final here = PointGeometry(p(30.751, -98.675));
+    final ranch = AreaGeometry([AreaPart(box(30, 31, -99, -98))]);
+
+    /// Feeder 6: put in on May 1, 2025, taken down on Mar 1, 2026.
+    final feeder = PhotoFeature(
+      'Feeder 6',
+      PlaceHistory([
+        Placement(
+          id: 'a',
+          effectiveFrom: DateTime.utc(2025, 5, 1),
+          geometry: here,
+        ),
+        Placement(id: 'b', effectiveFrom: DateTime.utc(2026, 3, 1)),
+      ]),
+    );
+
+    test('QA S05-7 AC4 (round 7): a photo taken on a day its feature wasn\'t '
+        'there gets no place from it, though the entry\'s date had it: the '
+        'position logged on site, else "No location"', () {
+      final logged = entryPhotoPlace(
+        linked: [feeder],
+        entryDate: DateTime.utc(2025, 7, 1),
+        loggedAt: p(30.5, -98.5),
+        loggedAccuracyMeters: 8,
+        boundary: ranch,
+      );
+      expect(photoLocationIn(null, logged).kind, PhotoLocationKind.feature);
+      for (final taken in [DateTime(2025, 4, 30, 23, 59), DateTime(2026, 3)]) {
+        expect(
+          photoLocationIn(null, logged, takenOn: taken).kind,
+          PhotoLocationKind.loggedOnSite,
+          reason: '$taken',
+        );
+      }
+      // Logged outside the boundary: not on site, so no location.
+      final outside = entryPhotoPlace(
+        linked: [feeder],
+        entryDate: DateTime.utc(2025, 7, 1),
+        loggedAt: p(32.5, -96.5),
+        loggedAccuracyMeters: 8,
+        boundary: ranch,
+      );
+      expect(
+        photoLocationIn(null, outside, takenOn: DateTime(2026, 3)).label,
+        'No location',
+      );
+      // The day it was added doesn't stand in for a date taken.
+      expect(
+        photoLocationIn(
+          null,
+          outside,
+          takenOn: DateTime(2026, 3),
+          addedOn: DateTime(2025, 7, 1),
+        ).label,
+        'No location',
+      );
+    });
+
+    test('QA S05-7 AC4 (round 7): with two features named, none is used on '
+        'any date (O9)', () {
+      final two = entryPhotoPlace(
+        linked: [feeder, PhotoFeature.always('Gate', here)],
+        entryDate: DateTime.utc(2025, 7, 1),
+      );
+      expect(two.feature, isNull);
+      expect(
+        photoLocationIn(null, two, takenOn: DateTime(2025, 7, 1)).label,
+        'No location',
+      );
     });
   });
 }

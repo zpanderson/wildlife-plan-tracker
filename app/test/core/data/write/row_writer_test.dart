@@ -620,6 +620,27 @@ void main() {
         ),
         stamp,
       );
+      // S05-1 (2026-12-05): the schema 5 shared tables.
+      await data.writer.insert(
+        data.db.mapFeaturePlacements,
+        MapFeaturePlacementsCompanion(
+          propertyId: Value(property.id),
+          mapFeatureId: Value(feature.id),
+          effectiveFrom: const Value('2026-03-01'),
+          geometry: const Value(
+            '{"type":"Point","coordinates":[-98.67,30.75]}',
+          ),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.propertyBoundaries,
+        PropertyBoundariesCompanion(
+          propertyId: Value(property.id),
+          effectiveFrom: const Value('2026-03-01'),
+        ),
+        stamp,
+      );
       await ReminderRepository(
         data.db,
         clock: data.stamps.clock,
@@ -646,8 +667,9 @@ void main() {
       ];
       // 8 tables in schema 2; S03-7 adds map_features, entry_features,
       // photos, property_owners and appraisal_accounts; S04-2
-      // map_symbol_choices.
-      expect(tables, hasLength(14));
+      // map_symbol_choices; S05-1 (2026-12-05) map_feature_placements and
+      // property_boundaries.
+      expect(tables, hasLength(16));
       for (final table in tables) {
         final rows = await data.db.select(table).get();
         expect(rows, isNotEmpty, reason: table.actualTableName);

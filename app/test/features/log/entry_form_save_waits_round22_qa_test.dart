@@ -557,22 +557,11 @@ void main() {
       expect((await storedEntries(app)).single.notes, 'Burned');
     });
 
-    testWidgets('QA S04-25 AC6 (observation 85, as built): a Home tap that '
-        'comes after the Save tap but before the next frame finds the '
-        'unchanged form not yet registered, so it replaces the form and '
-        'the entry is never saved', (tester) async {
-      final (app, home, creek, location) = await _ranches();
-      await app.pump(tester);
-      await openLogForm(tester, app, home);
-      await tester.tap(_save);
-      expect(guardsOf(tester).count, 0, reason: 'registered at the build');
-      app.notifications.tap(payloadFor('/home?propertyId=${creek.id}'));
-      await tester.pumpAndSettle();
-      expect(_logForm, findsNothing);
-      expect(appBarText('Creek Place'), findsOneWidget);
-      location.answers.single.complete(null);
-      await tester.pumpAndSettle();
-      expect(await storedEntries(app), isEmpty);
-    });
+    // Deleted on 2026-12-05 by S05-19 (D42, T3): "QA S04-25 AC6
+    // (observation 85, as built): a Home tap that comes after the Save tap
+    // but before the next frame finds the unchanged form not yet
+    // registered, so it replaces the form and the entry is never saved".
+    // Registration now follows the session, busy from the tap; the test
+    // that pins it is in `entry_form_save_waits_test.dart`.
   });
 }

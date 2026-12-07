@@ -11,6 +11,15 @@ QA round 31 was merged while this was written (`d83d44e`): S04-50 is
 `Done`, and S04-35 failed on D04-19, a minor defect. `app/lib` is the
 same at `d83d44e` as at `d829025`.
 
+**Corrected on 2026-12-07, at `sprint-05` commit `70cda13`,** in three
+places, for QA's observations 52 and 53 of Sprint 5: when "Fix position"
+is offered (6.1 and 6.3), and the lines for an answer that isn't offered
+(6.11). Each carries a note with that date. They bring the text in line
+with what S05-25, S05-10 AC12 and S05-5 AC10 built; no code, story or
+stored value changes
+([map-overlays-small-screens.md](map-overlays-small-screens.md), section
+7).
+
 Line numbers are commit `d829025`'s, checked again one by one after
 S04-35 merged. S04-35 formatted 41 files and moved `document_files.dart`
 and the location service's provider into `core/data/`; this design
@@ -463,7 +472,13 @@ map?") and whose answers each name the dates they change.
 Which answers are offered is worked out, never guessed. Let "the place
 shown" be the placement the 2023 map draws for the feature:
 
-- **"Fix position"** (or "Fix the outline") is always offered.
+- **"Fix position"** (or "Fix the outline") is offered for every place a
+  view draws, which is a place with a shape this version can read.
+  *(Corrected 2026-12-07, observation 52; was "is always offered". Since
+  S05-25 a "not there" row and a shape this version can't read (D16)
+  have nothing to fix and are offered none, as "Where it's been" below
+  already gives those rows no "Fix position"; the write refuses one
+  too.)*
 - **"It moved later"** (or "It changed later") is offered when the place
   shown runs past Dec 31 of the year shown. Its date is from Jan 1 of the
   next year up to the place's last day, or today. A move inside the year
@@ -733,7 +748,7 @@ feature's placements, the place shown, the view and today):
 | Question | Offered when | Its date | What it changes |
 | --- | --- | --- | --- |
 | "It moved" / "It changed" | The view is today's and nothing comes after the place shown | After the place's own date, up to today; today by default | From that date on |
-| "Fix position" / "Fix the outline" | Always | None | The place's first day to its last |
+| "Fix position" / "Fix the outline" | The place shown has a shape this version can read, in any view. Every place a view draws has one; a "not there" row and a shape it can't read (D16) don't *(corrected 2026-12-07, observation 52; was "Always", before S05-25)* | None | The place's first day to its last |
 | "It moved later" / "It changed later" | The view is a past year and the place shown runs past Dec 31 of it | Jan 1 of the next year to the place's last day or today; Jan 1 of the next year by default | The place's first day to the day before the date |
 | "It wasn't there yet" | The view is a past year, the place shown is the first and runs past Dec 31 of it | As the row above | Everything before the date |
 | "No longer there" | Nothing comes after the place shown | After the place's own date, up to today. By default today; on a past year, Jan 1 of that year or the first day allowed, if later | From that date on |
@@ -1137,15 +1152,34 @@ plain "Move" and "Edit shape" boxes, which stay as short as they are.
 
 **When an answer isn't offered,** one line says why. One closing line
 follows them, once: "To change that, use "Where it's been"." For a line
-or an area, "moved" reads "changed".
+or an area, "moved" reads "changed". A reason that holds for several
+answers shows its line once.
 
 | Not offered | Because | Line |
 | --- | --- | --- |
-| "It moved later", "It changed later" | The place shown ended in the year shown, which only happens when the feature was removed that year (section 2) | "Feeder 4 was removed on Jun 2, 2023, so it didn't move after that." |
+| "It moved later", "It changed later" | The place shown doesn't run past Dec 31 of the year shown, because the feature was removed: in that year, or on Jan 1 after it | "Feeder 4 was removed on Jun 2, 2023, so it didn't move after that." |
 | "It wasn't there yet" | The place shown isn't the feature's first | "Feeder 4 was somewhere else before Jun 14, 2022, so it was already on the map." |
-| "It wasn't there yet" | It is the first, and the feature was removed in the year shown | "Feeder 4 was removed on Jun 2, 2023, so it was put in before that." |
-| "No longer there" | The feature moved after the place shown | "Feeder 4 moved on Mar 3, 2024, so it was still there after 2023." |
+| "It wasn't there yet" | It is the first, and the feature was removed in the year shown, or on Jan 1 after it | "Feeder 4 was removed on Jun 2, 2023, so it was put in before that." |
+| "No longer there" | The feature moved after the place shown, later than Jan 1 after the year shown | "Feeder 4 moved on Mar 3, 2024, so it was still there after 2023." |
 | "No longer there" | The feature is already marked removed | "Feeder 4 is already marked removed from Jun 2, 2025." |
+| "It moved later", "It wasn't there yet" and "No longer there" (S05-10 AC12, S05-14 AC1) | The place shown ends on Dec 31 of the year shown, because the feature moved on Jan 1 after it | "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here."; for a line or an area, "Food plot 2 changed on Jan 1, 2024, so 2023 was its last year with this shape." |
+| "No longer there", on today's map (S05-5 AC10) | The place shown began today, so no later day is left to choose | "Feeder 4 has been here since today, so "No longer there" can be chosen from tomorrow."; for a line or an area, "Food plot 2 has had this shape since today, …" |
+
+*(Corrected 2026-12-07, observation 53.)* What changed in this table:
+
+- The first row said the place shown ends in the year shown "only …
+  when the feature was removed that year". "Only" was too strong. A
+  place the year's map draws can stop short of the next year in three
+  ways: the feature was removed in the year; it was removed on Jan 1
+  after it, which keeps the removal's lines (the first and third rows
+  now say so); or it moved on Jan 1 after it, which had no line.
+- The sixth row is that third case, with the line S05-10 AC12 gave it
+  (QA observation 24). The fourth row's "because" now leaves that case
+  to it.
+- The seventh row is S05-5 AC10's, which this table also lacked.
+- The words of both lines are those of `docs/backlog/sprint-05.md`'s
+  "Texts and labels" (2026-12-06 and 2026-12-07), which also holds the
+  boundary's forms of every line here (S05-8 AC11); they aren't repeated.
 
 **The sheet, the list and the filters.**
 

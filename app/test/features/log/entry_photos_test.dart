@@ -1,8 +1,10 @@
 // S03-16: photos on the entry form, the Entry screen and the photo viewer,
 // with a fake camera and gallery and a scripted intake.
+// S05-7 AC4 and AC6: a photo without a position takes its feature's place
+// on the photo's date, in the entry's viewer and the form's.
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -11,6 +13,8 @@ import 'package:wildlife_plan_tracker/core/data/photo_intake.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/core/widgets/photo_section.dart';
@@ -20,6 +24,7 @@ import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 
 /// "Home Ranch", current, with a plan from 2025 of feeders.
 Future<(PhotoTestApp, Property, String)> ranch() async {
@@ -726,6 +731,10 @@ void main() {
   });
 
   group('S03-16 AC14: checks', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 41): the photo is
+    // taken at 18:00 local time on Mar 14, 2026, so the label reads Mar 14
+    // in every zone; at 18:00 UTC it was Mar 15 east of UTC+6. The
+    // assertions are as they were.
     testWidgets('S03-16 AC14: each thumbnail\'s semantics label', (
       tester,
     ) async {
@@ -735,7 +744,7 @@ void main() {
         preparedPhoto(
           property.id,
           origin: PhotoOrigin.camera,
-          takenAt: DateTime.utc(2026, 3, 14, 18),
+          takenAt: localMoment(2026, 3, 14, 18),
         ),
         preparedPhoto(property.id),
       ]);
@@ -825,6 +834,183 @@ void main() {
         }
       },
     );
+  });
+
+  group('S05-7 AC4: a photo without a position reads its feature on the '
+      "photo's date", () {
+    /// Feeder 4 at its old place from the beginning, moved on [movedOn]
+    /// (rows written as another phone could leave them); an entry on Mar
+    /// 14, 2026 naming it. Today is Nov 28, 2026.
+    final oldPlace = gp(30.751024, -98.675413);
+    final newPlace = gp(30.761024, -98.665413);
+    const fromFeeder = ' · From Feeder 4, since the photo has no location';
+
+    Future<(PhotoTestApp, Property, LogEntry, String)> movedFeeder({
+      String movedOn = '2026-01-01',
+    }) async {
+      final (photos, property, _) = await ranch();
+      final feeder = await photos.map.feeder(
+        property.id,
+        'Feeder 4',
+        at: oldPlace,
+      );
+      await photos.map.rawPlacement(
+        'p-moved',
+        property.id,
+        feeder.info.id,
+        from: movedOn,
+        shape: toGeoJson(PointGeometry(newPlace)),
+      );
+      final entry = await photos.entry(property.id);
+      await photos.map.links.setFeatures(entry.id, {feeder.info.id});
+      return (photos, property, entry, feeder.info.id);
+    }
+
+    String line(WidgetTester tester) =>
+        textOf(tester, find.byKey(const ValueKey('viewer-location')));
+
+    testWidgets("S05-7 AC4: in the entry's viewer: with no time taken, the "
+        "entry's start date (before a move on Jun 1, 2026: the old place, "
+        "not today's); taken after the move, the new place", (tester) async {
+      final (photos, property, entry, _) = await movedFeeder(
+        movedOn: '2026-06-01',
+      );
+      final rows = await photos.onEntry(property.id, entry.id, [
+        preparedPhoto(property.id),
+        preparedPhoto(property.id, takenAt: DateTime.utc(2026, 7, 1, 18)),
+      ]);
+      await photos.pump(tester);
+      await openEntryScreen(tester, entry.id);
+      await openThumbnail(tester, rows[0].id);
+      expect(line(tester), '30.75102, -98.67541$fromFeeder');
+
+      await tester.fling(find.byType(PageView), const Offset(-600, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(line(tester), '30.76102, -98.66541$fromFeeder');
+    });
+
+    testWidgets("S05-7 AC4: in the entry's viewer, taken before a move on "
+        "Jan 1, 2026, the old place, though the entry's date has the new "
+        'one', (tester) async {
+      final (photos, property, entry, _) = await movedFeeder();
+      final rows = await photos.onEntry(property.id, entry.id, [
+        preparedPhoto(property.id),
+        preparedPhoto(property.id, takenAt: DateTime.utc(2025, 12, 1, 18)),
+      ]);
+      await photos.pump(tester);
+      await openEntryScreen(tester, entry.id);
+      await openThumbnail(tester, rows[0].id);
+      expect(line(tester), '30.76102, -98.66541$fromFeeder');
+
+      await tester.fling(find.byType(PageView), const Offset(-600, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(line(tester), '30.75102, -98.67541$fromFeeder');
+    });
+
+    testWidgets("S05-7 AC4: in the form's viewer, the entry's start date as "
+        'the form has it', (tester) async {
+      final (photos, property, entry, _) = await movedFeeder();
+      final rows = await photos.onEntry(property.id, entry.id, [
+        preparedPhoto(property.id),
+      ]);
+      await photos.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      await openThumbnail(tester, rows[0].id);
+      expect(line(tester), '30.76102, -98.66541$fromFeeder');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Dec 15, 2025: before the move.
+      Finder inPicker(Finder finder) =>
+          find.descendant(of: find.byType(DatePickerDialog), matching: finder);
+      await tapVisible(tester, find.byKey(const ValueKey('date-Date')));
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(inPicker(find.byTooltip('Previous month')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(inPicker(find.text('15')));
+      await tester.pumpAndSettle();
+      await tester.tap(inPicker(find.text('OK')));
+      await tester.pumpAndSettle();
+      await openThumbnail(tester, rows[0].id);
+      expect(line(tester), '30.75102, -98.67541$fromFeeder');
+    });
+
+    testWidgets("S05-7 AC4: on a date the feature wasn't there, no place "
+        'from it: "No location"', (tester) async {
+      final (photos, property, entry, feeder) = await movedFeeder();
+      // Taken down on Mar 1, 2026, before the entry.
+      await photos.map.rawPlacement(
+        'p-gone',
+        property.id,
+        feeder,
+        from: '2026-03-01',
+      );
+      final rows = await photos.onEntry(property.id, entry.id, [
+        preparedPhoto(property.id),
+        preparedPhoto(property.id, takenAt: DateTime.utc(2026, 2, 1, 18)),
+      ]);
+      await photos.pump(tester);
+      await openEntryScreen(tester, entry.id);
+      await openThumbnail(tester, rows[0].id);
+      expect(line(tester), 'No location');
+      await tester.fling(find.byType(PageView), const Offset(-600, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(line(tester), '30.76102, -98.66541$fromFeeder');
+    });
+
+    testWidgets('S05-7 AC6: a deleted feature is one place from the beginning '
+        'holding its stored shape, whatever rows it has', (tester) async {
+      final (photos, property, entry, feeder) = await movedFeeder();
+      // Put in on Jun 1, 2026, after the entry: live, not there that day.
+      await photos.db.customStatement(
+        "UPDATE map_feature_placements SET effective_from = '2026-06-01' "
+        "WHERE map_feature_id = ? AND id <> 'p-moved'",
+        [feeder],
+      );
+      await photos.db.customStatement(
+        "UPDATE map_feature_placements SET effective_from = '2026-07-01' "
+        "WHERE id = 'p-moved'",
+      );
+      final rows = await photos.onEntry(property.id, entry.id, [
+        preparedPhoto(property.id),
+      ]);
+      await photos.pump(tester);
+      await openEntryScreen(tester, entry.id);
+      await openThumbnail(tester, rows[0].id);
+      expect(line(tester), 'No location');
+
+      // Deleted, with its rows left live: its stored shape
+      // (map_features.geometry, the old place, which the raw rows didn't
+      // touch), as if from the beginning.
+      await photos.map.features.softDelete(feeder);
+      await photos.db.customUpdate(
+        'UPDATE map_feature_placements SET deleted_at = NULL '
+        'WHERE map_feature_id = ?',
+        variables: [Variable(feeder)],
+        updates: {photos.db.mapFeaturePlacements},
+      );
+      await tester.pumpAndSettle();
+      expect(line(tester), '30.75102, -98.67541$fromFeeder');
+    });
+
+    testWidgets('S05-7 AC6: a live feature with no placement rows is one '
+        'place from the beginning holding its stored shape', (tester) async {
+      final (photos, property, entry, feeder) = await movedFeeder();
+      await photos.db.customStatement(
+        'DELETE FROM map_feature_placements WHERE map_feature_id = ?',
+        [feeder],
+      );
+      final rows = await photos.onEntry(property.id, entry.id, [
+        preparedPhoto(property.id, takenAt: DateTime.utc(2019, 1, 1, 18)),
+      ]);
+      await photos.pump(tester);
+      await openEntryScreen(tester, entry.id);
+      await openThumbnail(tester, rows[0].id);
+      // The stored shape: the old place (map_features.geometry, which the
+      // raw rows didn't touch).
+      expect(line(tester), '30.75102, -98.67541$fromFeeder');
+    });
   });
 }
 

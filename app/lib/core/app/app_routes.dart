@@ -1,6 +1,7 @@
 import '../domain/activity.dart';
 import '../domain/agenda.dart';
 import '../domain/map/map_symbol.dart';
+import '../domain/map/placements.dart' show workDateText;
 import 'import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
@@ -23,32 +24,66 @@ abstract final class AppRoutes {
   static const featureIdParam = 'featureId';
   static const mapFeatureIdParam = 'mapFeatureId';
 
+  /// The query parameter of [mapFeature]'s date, `YYYY-MM-DD` (S05-12
+  /// AC1).
+  static const mapDateParam = 'date';
+
   /// The Map tab for [propertyId], centered on feature [featureId] with its
   /// sheet open (S03-10 AC9). Opening it makes the property current first
   /// (F10).
-  static String mapFeature(String propertyId, String featureId) => Uri(
+  ///
+  /// With [on], an entry's date (S05-12 AC1): the feature opens where it
+  /// stood that day, as design 6.1's "What an entry's link opens" says
+  /// (`featureLinkOpens`). Only its calendar date is kept; a date the Map
+  /// tab can't read, or one in the future, reads as none
+  /// (`readMapLinkDate`).
+  static String mapFeature(
+    String propertyId,
+    String featureId, {
+    DateTime? on,
+  }) => Uri(
     path: map,
-    queryParameters: {'propertyId': propertyId, featureIdParam: featureId},
+    queryParameters: {
+      'propertyId': propertyId,
+      featureIdParam: featureId,
+      if (on != null) mapDateParam: workDateText(on),
+    },
   ).toString();
 
   /// The feature form for the stored feature [featureId] (S03-10 AC4).
-  static String editMapFeature(String featureId) =>
-      '/map-features/$featureId/edit';
+  /// With [year], the past year in view: the form says what isn't kept by
+  /// year (S05-11 AC7).
+  static String editMapFeature(String featureId, {int? year}) {
+    final path = '/map-features/$featureId/edit';
+    if (year == null) return path;
+    return Uri(
+      path: path,
+      queryParameters: {formYearParam: '$year'},
+    ).toString();
+  }
+
+  /// The feature form routes' query parameter for the past year in view
+  /// (S05-11 AC6, AC7), read by `readFormYear`.
+  static const formYearParam = 'year';
 
   /// The feature form for a new feature of [propertyId] (S03-9 AC5),
   /// outside the shell. [geometry] is the shape as GeoJSON text (D15);
   /// [accuracyMeters] is a GPS point's accuracy. Opening it makes the
-  /// property current first (F10).
+  /// property current first (F10). With [year], the past year in view: the
+  /// form asks when the feature was there, and Save adds it to that year's
+  /// map (S05-11 AC1, AC6).
   static String newMapFeature(
     String propertyId, {
     required String geometry,
     double? accuracyMeters,
+    int? year,
   }) => Uri(
     path: newMapFeaturePath,
     queryParameters: {
       'propertyId': propertyId,
       'geometry': geometry,
       'accuracy': ?accuracyMeters?.toString(),
+      formYearParam: ?year?.toString(),
     },
   ).toString();
 

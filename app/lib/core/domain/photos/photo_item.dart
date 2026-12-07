@@ -22,6 +22,7 @@ final class PhotoItem {
     this.caption,
     this.includeInReport = true,
     this.takenAt,
+    this.addedAt,
     this.position,
     this.galleryCopy,
     this.contentHash,
@@ -38,6 +39,7 @@ final class PhotoItem {
       caption = null,
       includeInReport = true,
       takenAt = null,
+      addedAt = null,
       position = null,
       galleryCopy = null,
       contentHash = null,
@@ -84,6 +86,11 @@ final class PhotoItem {
 
   /// When it was taken (UTC), or null.
   final DateTime? takenAt;
+
+  /// When it was added (UTC): a saved photo's `created_at`; null for one
+  /// on a form, not saved yet. A photo with no time taken and no entry is
+  /// dated by it (S05-7 AC4).
+  final DateTime? addedAt;
 
   /// Its own position, or null.
   final PhotoPosition? position;
@@ -137,6 +144,7 @@ final class PhotoItem {
         caption: caption == null ? this.caption : caption(),
         includeInReport: includeInReport ?? this.includeInReport,
         takenAt: takenAt,
+        addedAt: addedAt,
         position: position,
         galleryCopy: galleryCopy,
         contentHash: contentHash,

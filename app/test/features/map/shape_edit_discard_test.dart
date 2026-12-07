@@ -1,7 +1,9 @@
 // S04-33 AC1, AC3 and AC4 on the Map tab, with the fake surface: the full
 // shape check when a drag ends, "Discard changes to this shape?" on Cancel
 // and Back, and a tapped reminder's Home route asking first (D31, S04-19
-// AC5). The edit registers with S04-19's registry while it is changed.
+// AC5). Since S05-20 (D43, 2026-12-06) the edit is one of the map's tools,
+// asked with S05-20's question only when another property is about to
+// become current, after the forms.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -261,27 +263,42 @@ void main() {
     });
   });
 
+  // Changed on 2026-12-06 by S05-20 (D43; S05-20 AC4 says S04-33 AC4's
+  // tests change). The edit left the forms' registry: it is one of the
+  // map's tools, asked when another property is about to become current,
+  // with S05-20's question ("Discard changes to the shape of Plot on
+  // Rocking R?"), after the forms (D31's stack order, S05-20 AC7). A
+  // reminder for the same property asks nothing about it. Each test below
+  // says what it was.
   group('S04-33 AC4: the edit in the registry, and a tapped reminder', () {
-    testWidgets('S04-33 AC4: the edit is registered only while its points '
-        'differ from those when it began', (tester) async {
-      final (map, id, _) = await editingPlot(tester);
-      expect(guardsOf(tester).hasChanges, isFalse, reason: 'just begun');
+    // Was "the edit is registered only while …", read from the forms'
+    // registry (`guardsOf(tester)`).
+    testWidgets('S04-33 AC4, S05-20 AC5: the edit counts for the tools\' '
+        'registry only while its points differ from those when it began, '
+        'and never in the forms\' registry', (tester) async {
+      final (map, id, creek) = await editingPlot(tester);
+      final tools = toolGuardsOf(tester);
+      expect(tools.asksFor(creek.id), isFalse, reason: 'just begun');
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
-      expect(guardsOf(tester).count, 1);
+      expect(tools.asksFor(creek.id), isTrue);
+      expect(guardsOf(tester).hasChanges, isFalse, reason: 'not a form');
       await tapBar(tester, 'Undo');
-      expect(guardsOf(tester).hasChanges, isFalse, reason: 'put back');
+      expect(tools.asksFor(creek.id), isFalse, reason: 'put back');
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
-      expect(guardsOf(tester).count, 1);
+      expect(tools.asksFor(creek.id), isTrue);
       await tapBar(tester, 'Cancel');
       await discardShapeChanges(tester);
-      expect(guardsOf(tester).hasChanges, isFalse, reason: 'ended');
+      expect(tools.asksFor(creek.id), isFalse, reason: 'ended');
     });
 
-    testWidgets('S04-33 AC4: with a change, a reminder\'s Home route asks '
-        'first; "Keep editing" stays in the edit with the moves, on the Map '
-        'tab, with the same property, and nothing is saved', (tester) async {
+    // Was the same with "Discard changes to this shape?" as the question,
+    // and the edit counted in the forms' registry at the end.
+    testWidgets('S04-33 AC4, S05-20 AC2: with a change, a reminder\'s Home '
+        'route for another property asks S05-20\'s question first; "Keep '
+        'editing" stays in the edit with the moves, on the Map tab, with the '
+        'same property, and nothing is saved', (tester) async {
       final (map, id, creek) = await editingPlot(tester);
       final before = await map.row(id);
       final current = await map.app.settings.getValue(
@@ -293,12 +310,15 @@ void main() {
 
       map.app.notifications.tap(payloadFor(homeOf(creek)));
       await tester.pumpAndSettle();
-      expect(discardShapeDialog, findsOneWidget);
+      expect(
+        toolDiscardTitled('Discard changes to the shape of Plot on Rocking R?'),
+        findsOneWidget,
+      );
+      expect(discardShapeDialog, findsNothing);
       expect(editBar, findsOneWidget, reason: 'nothing moves under it');
       expect(locationOf(tester), contains('/map'));
 
-      await tester.tap(dialogButton(DiscardTexts.keepEditing));
-      await tester.pumpAndSettle();
+      await answerToolQuestion(tester, discard: false);
       expect(tester.takeException(), isNull);
       expect(find.byType(AlertDialog), findsNothing);
       expect(editBar, findsOneWidget);
@@ -310,11 +330,12 @@ void main() {
         current,
       );
       expect((await map.row(id)).updatedAt, before.updatedAt);
-      expect(guardsOf(tester).count, 1);
+      expect(toolGuardsOf(tester).asksFor(creek.id), isTrue);
     });
 
-    testWidgets('S04-33 AC4: "Discard" goes on to Home with B current, and '
-        'the shape is put back, unsaved', (tester) async {
+    // Was the same with "Discard changes to this shape?" as the question.
+    testWidgets('S04-33 AC4, S05-20 AC3: "Discard" goes on to Home with B '
+        'current, and the shape is put back, unsaved', (tester) async {
       final (map, id, creek) = await editingPlot(tester);
       final before = await map.row(id);
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
@@ -322,7 +343,7 @@ void main() {
 
       map.app.notifications.tap(payloadFor(homeOf(creek)));
       await tester.pumpAndSettle();
-      await discardShapeChanges(tester);
+      await answerToolQuestion(tester, discard: true);
       expect(tester.takeException(), isNull);
       expect(find.byType(AlertDialog), findsNothing);
       expect(locationOf(tester), AppRoutes.home);
@@ -334,9 +355,31 @@ void main() {
       final after = await map.row(id);
       expect(after.geometry, before.geometry);
       expect(after.updatedAt, before.updatedAt);
-      expect(guardsOf(tester).hasChanges, isFalse);
+      expect(toolGuardsOf(tester).asksFor(creek.id), isFalse);
       await openMapTab(tester);
       expect(editBar, findsNothing);
+    });
+
+    // Added on 2026-12-06 by S05-20 (AC4).
+    testWidgets('S04-33 AC4, S05-20 AC4: with a change, a reminder\'s Home '
+        'route for the same property asks nothing: Home shows, and on return '
+        'the edit is there with its moves, unsaved', (tester) async {
+      final (map, id, _) = await editingPlot(tester);
+      final before = await map.row(id);
+      final home = await map.app.settings.getValue(SettingKeys.lastPropertyId);
+      map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
+      await tester.pump();
+      final moved = handlesOf(map);
+
+      map.app.notifications.tap(payloadFor('/home?propertyId=$home'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(locationOf(tester), AppRoutes.home);
+      expect(appBarText('Rocking R'), findsOneWidget);
+      await openMapTab(tester);
+      expect(editBar, findsOneWidget);
+      expect(handlesOf(map), moved);
+      expect((await map.row(id)).updatedAt, before.updatedAt);
     });
 
     testWidgets('S04-33 AC4: with no change, the reminder goes on at once', (
@@ -350,9 +393,10 @@ void main() {
       expect(appBarText('Creek Place'), findsOneWidget);
     });
 
-    testWidgets('S04-33 AC4: a reminder that comes while Cancel\'s question '
-        'shows shares it: one dialog, and "Discard" goes on to Home with B '
-        'current', (tester) async {
+    // Was the same, the registry read being the forms'.
+    testWidgets('S04-33 AC4, S05-20: a reminder for another property that '
+        'comes while Cancel\'s question shows shares it: one dialog, and '
+        '"Discard" goes on to Home with B current', (tester) async {
       final (map, id, creek) = await editingPlot(tester);
       final before = await map.row(id);
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
@@ -370,11 +414,12 @@ void main() {
       expect(locationOf(tester), AppRoutes.home);
       expect(appBarText('Creek Place'), findsOneWidget);
       expect((await map.row(id)).updatedAt, before.updatedAt);
-      expect(guardsOf(tester).hasChanges, isFalse);
+      expect(toolGuardsOf(tester).asksFor(creek.id), isFalse);
+      expect(toolDiscardDialog, findsNothing);
     });
 
-    testWidgets('S04-33 AC4: "Keep editing" on a shared question keeps the '
-        'edit and drops the reminder', (tester) async {
+    testWidgets('S04-33 AC4, S05-20: "Keep editing" on a shared question '
+        'keeps the edit and drops the reminder', (tester) async {
       final (map, id, creek) = await editingPlot(tester);
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
@@ -392,65 +437,136 @@ void main() {
       expect(locationOf(tester), contains('/map'));
     });
 
-    testWidgets('S04-33 AC4 (observation 70): when a form asked after the '
-        'edit throws, the edit is kept with its moves and stays registered, '
-        'and the navigation is dropped', (tester) async {
-      final (map, id, _) = await editingPlot(tester);
+    // Was "S04-33 AC4 (observation 70): when a form asked after the edit
+    // throws, the edit is kept with its moves and stays registered, and the
+    // navigation is dropped", with the edit asked first (its "Discard"
+    // tapped) as the form registered last. The forms are asked first now
+    // (S05-20 AC7), so the tool isn't asked at all.
+    testWidgets('S04-33 AC4 (observation 70), S05-20 AC7: when a form\'s '
+        'question throws, the edit isn\'t asked, is kept with its moves, and '
+        'the navigation is dropped', (tester) async {
+      final (map, id, creek) = await editingPlot(tester);
       final guards = guardsOf(tester);
-      // A form under the edit (registered first, so asked after it).
-      final lower = Object();
-      var lowerKept = 0;
+      final tools = toolGuardsOf(tester);
+      final form = Object();
+      var formKept = 0;
       guards.register(
-        lower,
+        form,
         FormGuard(
           ask: () async => throw StateError('a question that throws'),
-          kept: () => lowerKept++,
+          kept: () => formKept++,
         ),
       );
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
       final moved = handlesOf(map);
-      expect(guards.count, 2);
 
       // Expected at once, so the error is never left unhandled.
-      final asking = expectLater(guards.mayReplaceStack(), throwsStateError);
-      await tester.pumpAndSettle();
-      expect(discardShapeDialog, findsOneWidget);
-      await tester.tap(dialogButton(DiscardTexts.discard));
+      final asking = expectLater(
+        guards.mayReplaceStack(then: () => tools.askBefore(creek.id)),
+        throwsStateError,
+      );
       await tester.pumpAndSettle();
       await asking;
-      await tester.pumpAndSettle();
-      expect(lowerKept, 1);
+      expect(toolDiscardDialog, findsNothing);
+      expect(formKept, 1);
       expect(editBar, findsOneWidget);
       expect(handlesOf(map), moved);
-      expect(guards.count, 2);
-      guards.unregister(lower);
+      expect(tools.asksFor(creek.id), isTrue);
+      guards.unregister(form);
     });
 
-    testWidgets('S04-33 AC4: the edit asked first by the registry, then '
-        '"Keep editing" from a form under it: nothing is dropped, and the '
-        'edit stays', (tester) async {
-      final (map, id, _) = await editingPlot(tester);
+    // Was "S04-33 AC4: the edit asked first by the registry, then "Keep
+    // editing" from a form under it: nothing is dropped, and the edit
+    // stays". The form is asked first now (S05-20 AC7).
+    testWidgets('S04-33 AC4, S05-20 AC7: "Keep editing" from a form: the '
+        'edit isn\'t asked, nothing is dropped, and the edit stays', (
+      tester,
+    ) async {
+      final (map, id, creek) = await editingPlot(tester);
       final guards = guardsOf(tester);
-      final lower = Object();
-      var lowerDiscarded = false;
+      final tools = toolGuardsOf(tester);
+      final form = Object();
+      var formDiscarded = false;
       guards.register(
-        lower,
+        form,
         FormGuard(
           ask: () async => false,
-          discard: () async => lowerDiscarded = true,
+          discard: () async => formDiscarded = true,
         ),
       );
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
-      final asking = guards.mayReplaceStack();
+      final asking = guards.mayReplaceStack(
+        then: () => tools.askBefore(creek.id),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(dialogButton(DiscardTexts.discard));
-      await tester.pumpAndSettle();
+      expect(toolDiscardDialog, findsNothing);
       expect(await asking, isFalse);
-      expect(lowerDiscarded, isFalse);
+      expect(formDiscarded, isFalse);
       expect(editBar, findsOneWidget);
-      expect(guards.isRegistered(lower), isTrue);
+      expect(guards.isRegistered(form), isTrue);
+      guards.unregister(form);
+    });
+
+    // Added on 2026-12-05 by S05-19 AC3 (D42, which reverses S04-35 AC13).
+    // It replaces `shape_edit_discard_throws_test.dart`'s "S04-35 AC13: the
+    // shape edit discarded before a form whose discard throws stays ended,
+    // its shape back and nothing written, and is neither asked nor
+    // registered again", which expected the error to reach the caller and
+    // the form under the edit to be told it was kept.
+    //
+    // Changed on 2026-12-06 by S05-20 (AC7): the form is asked first, then
+    // the edit with S05-20's question, and then the form's discard runs.
+    // Was the edit asked first, by the forms' registry.
+    testWidgets('S05-19 AC3, S05-20 AC7: the shape edit discarded after a '
+        'form\'s "Discard" and before its discard throws stays ended, its '
+        'shape back and nothing written; the navigation goes on, no form is '
+        'told it was kept, and the error is reported once', (tester) async {
+      final (map, id, creek) = await editingPlot(tester);
+      final before = await map.row(id);
+      final guards = guardsOf(tester);
+      final tools = toolGuardsOf(tester);
+      final lower = Object();
+      final log = <String>[];
+      guards.register(
+        lower,
+        FormGuard(
+          ask: () async {
+            log.add('ask form');
+            return true;
+          },
+          discard: () async {
+            log.add('discard form');
+            throw StateError('a discard that throws');
+          },
+          kept: () => log.add('kept form'),
+        ),
+      );
+      map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
+      await tester.pump();
+      expect(guards.count, 1);
+
+      final answer = guards.mayReplaceStack(
+        then: () {
+          log.add('ask tool');
+          return tools.askBefore(creek.id);
+        },
+      );
+      await tester.pumpAndSettle();
+      await answerToolQuestion(tester, discard: true);
+      expect(await answer, isTrue);
+      expect(log, ['ask form', 'ask tool', 'discard form']);
+      expect(tester.takeException(), isA<StateError>());
+      expect(tester.takeException(), isNull, reason: 'reported once');
+
+      // Ended, with its shape back and nothing written; nothing to ask.
+      expect(editBar, findsNothing);
+      expect(map.surface.scene.handles, isEmpty);
+      final after = await map.row(id);
+      expect(after.geometry, before.geometry);
+      expect(after.updatedAt, before.updatedAt);
+      expect(tools.asksFor(creek.id), isFalse);
       guards.unregister(lower);
     });
   });

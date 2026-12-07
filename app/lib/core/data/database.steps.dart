@@ -3487,10 +3487,739 @@ i1.GeneratedColumn<String> _column_140(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NULL',
     );
+
+final class Schema5 extends i0.VersionedSchema {
+  Schema5({required super.database}) : super(version: 5);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    properties,
+    planVersions,
+    logEntries,
+    documents,
+    plannedPractices,
+    practiceCompletions,
+    localSettings,
+    planDocuments,
+    changes,
+    reminders,
+    mapFeatures,
+    entryFeatures,
+    photos,
+    fileStates,
+    propertyOwners,
+    appraisalAccounts,
+    mapSymbolChoices,
+    mapFeaturePlacements,
+    propertyBoundaries,
+    logEntriesPropertyStart,
+    planDocumentsVersionPosition,
+    changesTableRow,
+    changesDeviceSeq,
+    mapFeaturesProperty,
+    entryFeaturesEntry,
+    entryFeaturesFeature,
+    photosEntryPosition,
+    photosFeaturePosition,
+    photosProperty,
+    propertyOwnersProperty,
+    appraisalAccountsProperty,
+    mapSymbolChoicesProperty,
+    mapFeaturePlacementsProperty,
+    mapFeaturePlacementsFeature,
+    propertyBoundariesProperty,
+  ];
+  late final Shape20 properties = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'properties',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(county_fips GLOB \'48[0-9][0-9][0-9]\')',
+        'CHECK((report_due_month IS NULL)=(report_due_day IS NULL))',
+        'CHECK(report_due_month IS NULL OR(report_due_month BETWEEN 1 AND 12 AND report_due_day >= 1 AND report_due_day <= CASE report_due_month WHEN 2 THEN 29 WHEN 4 THEN 30 WHEN 6 THEN 30 WHEN 9 THEN 30 WHEN 11 THEN 30 ELSE 31 END))',
+        'CHECK(boundary IS NULL OR json_valid(boundary))',
+        'CHECK(map_point IS NULL OR json_valid(map_point))',
+        'CHECK(address_point IS NULL OR json_valid(address_point))',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_85,
+        _column_86,
+        _column_87,
+        _column_88,
+        _column_89,
+        _column_90,
+        _column_91,
+        _column_92,
+        _column_93,
+        _column_94,
+        _column_95,
+        _column_138,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 planVersions = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'plan_versions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(NOT prepared_by_owner OR preparer IS NULL)',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 logEntries = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'log_entries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(end_date >= start_date)',
+        'CHECK(substr(end_date, 1, 4) = substr(start_date, 1, 4))',
+        'CHECK(start_date GLOB \'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\')',
+        'CHECK(end_date GLOB \'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\')',
+        'CHECK((logged_latitude IS NULL)=(logged_longitude IS NULL)AND(logged_latitude IS NULL)=(logged_accuracy_m IS NULL))',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_57,
+        _column_45,
+        _column_58,
+        _column_59,
+        _column_60,
+        _column_61,
+        _column_62,
+        _column_63,
+        _column_64,
+        _column_65,
+        _column_66,
+        _column_67,
+        _column_96,
+        _column_97,
+        _column_98,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 documents = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'documents',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_99,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_100,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 plannedPractices = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'planned_practices',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK((frequency_kind = \'times\' AND frequency_count IS NOT NULL AND frequency_count BETWEEN 2 AND 99)OR(frequency_kind <> \'times\' AND frequency_count IS NULL))',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_49,
+        _column_50,
+        _column_51,
+        _column_52,
+        _column_53,
+        _column_54,
+        _column_55,
+        _column_56,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 practiceCompletions = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'practice_completions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_44,
+        _column_68,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 localSettings = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'local_settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_69,
+        _column_70,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 planDocuments = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'plan_documents',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_43,
+        _column_71,
+        _column_72,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 changes = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'changes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_73,
+        _column_74,
+        _column_75,
+        _column_76,
+        _column_77,
+        _column_101,
+        _column_102,
+        _column_103,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 reminders = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'reminders',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(practice_key IS NOT NULL OR title IS NOT NULL)',
+        'CHECK(rule_kind <> \'weekly\' OR weekdays <> \'[]\')',
+        'CHECK((rule_kind = \'monthly\')=(day_of_month IS NOT NULL))',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_78,
+        _column_57,
+        _column_79,
+        _column_80,
+        _column_81,
+        _column_82,
+        _column_83,
+        _column_84,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 mapFeatures = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'map_features',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(length(trim(type)) > 0)',
+        'CHECK(length(trim(name)) > 0)',
+        'CHECK(json_valid(geometry))',
+        'CHECK(practice_key IS NULL OR activity IS NOT NULL)',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_104,
+        _column_105,
+        _column_6,
+        _column_67,
+        _column_106,
+        _column_57,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape15 entryFeatures = Shape15(
+    source: i0.VersionedTable(
+      entityName: 'entry_features',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_107,
+        _column_108,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 photos = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'photos',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK((log_entry_id IS NULL)!=(map_feature_id IS NULL))',
+        'CHECK((latitude IS NULL)=(longitude IS NULL))',
+        'CHECK((location_source IS NULL)=(latitude IS NULL))',
+        'CHECK(location_accuracy_m IS NULL OR location_source IS \'device\')',
+        'CHECK((taken_at IS NULL)=(taken_at_source IS NULL))',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_99,
+        _column_109,
+        _column_72,
+        _column_110,
+        _column_25,
+        _column_111,
+        _column_112,
+        _column_113,
+        _column_114,
+        _column_115,
+        _column_116,
+        _column_117,
+        _column_118,
+        _column_119,
+        _column_120,
+        _column_121,
+        _column_122,
+        _column_123,
+        _column_124,
+        _column_29,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape17 fileStates = Shape17(
+    source: i0.VersionedTable(
+      entityName: 'file_states',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK((has_display = 0 AND display_size_bytes IS NULL)OR(has_display = 1 AND display_size_bytes IS NOT NULL AND display_size_bytes > 0))',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_125,
+        _column_126,
+        _column_127,
+        _column_128,
+        _column_129,
+        _column_130,
+        _column_131,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape18 propertyOwners = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'property_owners',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)', 'CHECK(length(trim(name)) > 0)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_72,
+        _column_6,
+        _column_132,
+        _column_133,
+        _column_134,
+        _column_135,
+        _column_136,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape19 appraisalAccounts = Shape19(
+    source: i0.VersionedTable(
+      entityName: 'appraisal_accounts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(length(trim(account_number)) > 0)',
+        'CHECK(county_fips IS NULL OR county_fips GLOB \'48[0-9][0-9][0-9]\')',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_72,
+        _column_137,
+        _column_8,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape21 mapSymbolChoices = Shape21(
+    source: i0.VersionedTable(
+      entityName: 'map_symbol_choices',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(length(trim(symbol)) > 0)',
+        'CHECK(picture IS NULL OR length(trim(picture)) > 0)',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_139,
+        _column_140,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape22 mapFeaturePlacements = Shape22(
+    source: i0.VersionedTable(
+      entityName: 'map_feature_placements',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(effective_from IS NULL OR effective_from GLOB \'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\')',
+        'CHECK(geometry IS NULL OR json_valid(geometry))',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_108,
+        _column_32,
+        _column_141,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape23 propertyBoundaries = Shape23(
+    source: i0.VersionedTable(
+      entityName: 'property_boundaries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(effective_from IS NULL OR effective_from GLOB \'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\')',
+        'CHECK(boundary IS NULL OR json_valid(boundary))',
+      ],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_22,
+        _column_32,
+        _column_85,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index logEntriesPropertyStart = i1.Index(
+    'log_entries_property_start',
+    'CREATE INDEX log_entries_property_start ON log_entries (property_id, start_date)',
+  );
+  final i1.Index planDocumentsVersionPosition = i1.Index(
+    'plan_documents_version_position',
+    'CREATE INDEX plan_documents_version_position ON plan_documents (plan_version_id, position)',
+  );
+  final i1.Index changesTableRow = i1.Index(
+    'changes_table_row',
+    'CREATE INDEX changes_table_row ON changes (table_name, row_id)',
+  );
+  final i1.Index changesDeviceSeq = i1.Index(
+    'changes_device_seq',
+    'CREATE INDEX changes_device_seq ON changes (device_id, seq)',
+  );
+  final i1.Index mapFeaturesProperty = i1.Index(
+    'map_features_property',
+    'CREATE INDEX map_features_property ON map_features (property_id)',
+  );
+  final i1.Index entryFeaturesEntry = i1.Index(
+    'entry_features_entry',
+    'CREATE INDEX entry_features_entry ON entry_features (log_entry_id)',
+  );
+  final i1.Index entryFeaturesFeature = i1.Index(
+    'entry_features_feature',
+    'CREATE INDEX entry_features_feature ON entry_features (map_feature_id)',
+  );
+  final i1.Index photosEntryPosition = i1.Index(
+    'photos_entry_position',
+    'CREATE INDEX photos_entry_position ON photos (log_entry_id, position)',
+  );
+  final i1.Index photosFeaturePosition = i1.Index(
+    'photos_feature_position',
+    'CREATE INDEX photos_feature_position ON photos (map_feature_id, position)',
+  );
+  final i1.Index photosProperty = i1.Index(
+    'photos_property',
+    'CREATE INDEX photos_property ON photos (property_id)',
+  );
+  final i1.Index propertyOwnersProperty = i1.Index(
+    'property_owners_property',
+    'CREATE INDEX property_owners_property ON property_owners (property_id)',
+  );
+  final i1.Index appraisalAccountsProperty = i1.Index(
+    'appraisal_accounts_property',
+    'CREATE INDEX appraisal_accounts_property ON appraisal_accounts (property_id)',
+  );
+  final i1.Index mapSymbolChoicesProperty = i1.Index(
+    'map_symbol_choices_property',
+    'CREATE INDEX map_symbol_choices_property ON map_symbol_choices (property_id)',
+  );
+  final i1.Index mapFeaturePlacementsProperty = i1.Index(
+    'map_feature_placements_property',
+    'CREATE INDEX map_feature_placements_property ON map_feature_placements (property_id)',
+  );
+  final i1.Index mapFeaturePlacementsFeature = i1.Index(
+    'map_feature_placements_feature',
+    'CREATE INDEX map_feature_placements_feature ON map_feature_placements (map_feature_id)',
+  );
+  final i1.Index propertyBoundariesProperty = i1.Index(
+    'property_boundaries_property',
+    'CREATE INDEX property_boundaries_property ON property_boundaries (property_id)',
+  );
+}
+
+class Shape22 extends i0.VersionedTable {
+  Shape22({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get createdBy =>
+      columnsByName['created_by']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get updatedBy =>
+      columnsByName['updated_by']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get deletedAt =>
+      columnsByName['deleted_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get propertyId =>
+      columnsByName['property_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get mapFeatureId =>
+      columnsByName['map_feature_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get effectiveFrom =>
+      columnsByName['effective_from']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get geometry =>
+      columnsByName['geometry']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<String> _column_141(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'geometry',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+
+class Shape23 extends i0.VersionedTable {
+  Shape23({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get createdBy =>
+      columnsByName['created_by']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get updatedBy =>
+      columnsByName['updated_by']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get deletedAt =>
+      columnsByName['deleted_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get propertyId =>
+      columnsByName['property_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get effectiveFrom =>
+      columnsByName['effective_from']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get boundary =>
+      columnsByName['boundary']! as i1.GeneratedColumn<String>;
+}
+
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
+  required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -3509,6 +4238,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from3To4(migrator, schema);
         return 4;
+      case 4:
+        final schema = Schema5(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from4To5(migrator, schema);
+        return 5;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -3519,10 +4253,12 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
+  required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
     from2To3: from2To3,
     from3To4: from3To4,
+    from4To5: from4To5,
   ),
 );

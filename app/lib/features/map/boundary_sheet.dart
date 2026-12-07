@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/today.dart';
 import '../../core/data/database.dart';
+import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/advice.dart';
@@ -9,9 +11,13 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/geometry.dart';
+import '../../core/domain/map/map_shown.dart' show MapOnDate;
+import '../../core/domain/map/placement_changes.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/sheet_messenger.dart';
+import 'boundary_change_box.dart';
 import 'map_data.dart';
 
 /// The property boundary's texts (S03-12).
@@ -59,11 +65,13 @@ abstract final class BoundaryTexts {
       'property.';
   static const ok = 'OK';
 
-  /// "Delete boundary" (S03-12 AC7).
-  static const deleteTitle = 'Delete the property boundary?';
-  static const deleteMessage = 'Total acres stays as it is.';
-  static const deleteConfirm = 'Delete';
+  /// The boundary's sheet on a date (S05-12 AC5; S05-3 AC7 until S05-8).
+  static const changeOnToday = "The boundary can be changed on today's map.";
 
+  /// A failed or refused change in the boundary's boxes ("Texts and
+  /// labels", "After a change"): its Save and "Add to the 2023 map?" say
+  /// [saveFailed]; its delete answers (two on today's map, three on a past
+  /// year's) say [deleteFailed].
   static const saveFailed = "The boundary couldn't be saved.";
   static const useFailed = "Total acres couldn't be changed.";
   static const deleteFailed = "The boundary couldn't be deleted.";
@@ -149,17 +157,31 @@ enum BoundarySheetResult {
 /// boundary" is chosen. "Use as total acres" and "Delete boundary" are done
 /// from the sheet. Its messages show through [onMessage], the Map tab's
 /// messenger (S04-32 AC1).
+///
+/// It shows the boundary the map's view draws and its acreage (S05-3 AC4,
+/// S05-8 AC4), or on [visit] that day's (S05-12). On a past year its
+/// tools ask about the dates they change (S05-8 AC5). Without
+/// [changeable] (a date: S05-12 AC5), "Edit shape", "Use as total acres"
+/// and "Delete boundary" are off and it says "The boundary can be changed
+/// on today's map." "Use as total acres" shows only while the outline
+/// shown is today's (S05-8 AC4).
 Future<BoundarySheetResult?> showBoundarySheet(
   BuildContext context, {
   required String propertyId,
+  MapOnDate? visit,
+  bool changeable = true,
   ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<BoundarySheetResult>(
   context: context,
   showDragHandle: true,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (context) =>
-      BoundarySheet(propertyId: propertyId, onMessage: onMessage),
+  builder: (context) => BoundarySheet(
+    propertyId: propertyId,
+    visit: visit,
+    changeable: changeable,
+    onMessage: onMessage,
+  ),
 );
 
 /// [onMessage], else a message in the nearest messenger of [context]. Read
@@ -178,9 +200,23 @@ ValueChanged<String> _messages(
 /// shape" (one part with no holes, Q103), "Use as total acres" (when the
 /// acreage differs, AC3) and "Delete boundary".
 class BoundarySheet extends ConsumerStatefulWidget {
-  const BoundarySheet({super.key, required this.propertyId, this.onMessage});
+  const BoundarySheet({
+    super.key,
+    required this.propertyId,
+    this.visit,
+    this.changeable = true,
+    this.onMessage,
+  });
 
   final String propertyId;
+
+  /// The date the map visits (S05-12): the sheet shows that day's
+  /// boundary. Null for the view the saved filter chooses.
+  final MapOnDate? visit;
+
+  /// Whether the boundary shown can be changed here: false on a date
+  /// (S05-12 AC5; on a past year until S05-8, S05-3 AC7).
+  final bool changeable;
 
   /// Shows the sheet's messages (a failed delete, total acres not changed)
   /// in the Map tab's own messenger, so the map's overlays lift over them
@@ -191,7 +227,8 @@ class BoundarySheet extends ConsumerStatefulWidget {
   ConsumerState<BoundarySheet> createState() => _BoundarySheetState();
 }
 
-class _BoundarySheetState extends ConsumerState<BoundarySheet> {
+class _BoundarySheetState extends ConsumerState<BoundarySheet>
+    with SheetAsking<BoundarySheet> {
   var _busy = false;
 
   /// The sheet's own messenger, for a failure while the sheet stays open
@@ -223,6 +260,7 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
     await useBoundaryAcres(
       context,
       ref,
+      asked: ask(),
       property: property,
       boundaryAcres: acres,
       ask: false,
@@ -230,27 +268,78 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
     );
   });
 
+  /// "Delete boundary" (S05-8 AC2, AC5): its box asks about the outline the
+  /// view shows, taken as the box opens (D40, design 6.10), and the answer
+  /// is written for the property the sheet shows. "Remove it from every
+  /// year" removes every row; "No boundary from" and, on a past year, "No
+  /// boundary yet" change the dates the box named.
   Future<void> _delete() => _run(() async {
-    final confirmed = await confirmDeleteBoundary(context);
-    if (confirmed != true || !mounted) return;
-    final show = _failures();
-    // A refusal (an `ArgumentError`, or a `StateError` for a property
-    // that is gone) says so as a failed write does (S04-34 AC4).
-    final deleted = await writeSucceeded(
-      () =>
-          ref.read(propertyRepositoryProvider).clearBoundary(widget.propertyId),
+    final asked = ask();
+    final navigator = Navigator.of(context);
+    final question = ref
+        .read(
+          mapBoundaryInViewProvider((
+            propertyId: widget.propertyId,
+            visit: widget.visit,
+          )),
+        )
+        .value
+        ?.question(ref.read(todayProvider));
+    if (question == null) return;
+    final answer = await showDialog<BoundaryDeleteAnswer>(
+      context: context,
+      builder: (context) => BoundaryDeleteDialog(question: question),
     );
+    if (!asked.still || answer == null) return;
+    final show = _failures();
+    // A refusal (a `WriteRefused`, an `ArgumentError`, or a `StateError`
+    // for a property that is gone) says so as a failed write does (S04-34
+    // AC4), in the words of every delete answer.
+    final deleted = await writeSucceeded(
+      () => _writeDelete(widget.propertyId, question, answer),
+    );
+    if (!asked.still) {
+      // The Map tab has popped the sheet meanwhile (another property
+      // became current): it stays mounted for its exit animation, and a
+      // pop would pop the Map tab's page (D04-17). A failure still says
+      // so.
+      if (!deleted) show(BoundaryTexts.deleteFailed);
+      return;
+    }
     if (!deleted) {
       show(BoundaryTexts.deleteFailed);
       return;
     }
-    // Only while the sheet's route is current (D04-17): once the Map tab
-    // has popped it (another property became current), it stays mounted
-    // for its exit animation, and a pop would pop the Map tab's page.
-    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(context).pop(BoundarySheetResult.deleted);
-    }
+    navigator.pop(BoundarySheetResult.deleted);
   });
+
+  /// The write for [answer] about [question]'s outline of property
+  /// [propertyId]: each names the outline shown with the dates the box
+  /// showed (D40), on the view it asked about.
+  Future<Object> _writeDelete(
+    String propertyId,
+    PlaceQuestion question,
+    BoundaryDeleteAnswer answer,
+  ) {
+    final repository = ref.read(propertyRepositoryProvider);
+    final places = repository.boundaryPlaces;
+    final shown = ShownDates.of(question.shown);
+    return switch ((answer.answer, answer.date)) {
+      (PlaceAnswer.noLongerThere, final date?) => places.notThereFrom(
+        propertyId,
+        shown,
+        date: date,
+        view: question.view,
+      ),
+      (PlaceAnswer.notThereYet, final date?) => places.setDate(
+        propertyId,
+        shown,
+        date,
+        view: question.view,
+      ),
+      _ => repository.clearBoundary(propertyId),
+    };
+  }
 
   @override
   Widget build(BuildContext context) =>
@@ -258,22 +347,43 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
 
   Widget _content(BuildContext context) {
     final property = ref.watch(propertyProvider(widget.propertyId));
-    final boundary = ref.watch(mapBoundaryProvider(widget.propertyId));
+    // The boundary the map's view draws: today's, the year's (S05-3 AC4),
+    // or that day's on a visit (S05-12).
+    final boundary = ref.watch(
+      mapShownBoundaryProvider((
+        propertyId: widget.propertyId,
+        visit: widget.visit,
+      )),
+    );
+    // Where the boundary was over time, for whether the outline shown is
+    // today's (S05-8 AC4).
+    final inView = ref.watch(
+      mapBoundaryInViewProvider((
+        propertyId: widget.propertyId,
+        visit: widget.visit,
+      )),
+    );
     final theme = Theme.of(context);
-    if (property.hasError || boundary.hasError) {
+    if (property.hasError || boundary.hasError || inView.hasError) {
       return const _Padded(Text("The boundary couldn't be loaded."));
     }
-    if (!property.hasValue || !boundary.hasValue) {
+    if (!property.hasValue || !boundary.hasValue || !inView.hasValue) {
       return const _Padded(Center(child: CircularProgressIndicator()));
     }
     final row = property.requireValue;
     final reading = boundary.requireValue;
-    if (row == null || row.boundary == null) {
-      // Deleted, here or elsewhere: the sheet closes.
+    final changeable = widget.changeable;
+    // The acreage offered is today's boundary's only (S05-8 AC4): on
+    // today's map, and on a past year whose outline is today's.
+    final todays = inView.requireValue.showsTodays;
+    // The view draws no outline any more (deleted here or elsewhere, or
+    // taken off the year shown).
+    if (row == null || (reading.area == null && !reading.isUnreadable)) {
+      // Deleted, here or elsewhere: the sheet closes, after the frame and
+      // only while its route is current (D04-17).
+      final asked = ask();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-          Navigator.of(context).pop();
-        }
+        if (asked.still) Navigator.of(context).pop();
       });
       return const SizedBox(height: 120);
     }
@@ -317,6 +427,27 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
             style: theme.textTheme.bodyLarge,
           ),
           const SizedBox(height: 16),
+          // The boundary can't be changed on a date (S05-12 AC5; design
+          // 6.5).
+          if (!changeable) ...[
+            Row(
+              key: const ValueKey('boundary-sheet-cant-be-changed'),
+              children: [
+                Icon(
+                  Icons.lock_outline,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    BoundaryTexts.changeOnToday,
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -324,7 +455,7 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
               if (canEditShape(area))
                 OutlinedButton.icon(
                   style: outlined,
-                  onPressed: _busy
+                  onPressed: _busy || !changeable
                       ? null
                       : () =>
                             Navigator.of(context)
@@ -332,7 +463,8 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text(BoundaryTexts.editShape),
                 ),
-              if (offer is! NoAcresOffer)
+              // The acreage offered is today's boundary's only (S05-8 AC4).
+              if (offer is! NoAcresOffer && changeable && todays)
                 OutlinedButton.icon(
                   style: outlined,
                   onPressed: _busy ? null : () => _use(row, acres),
@@ -341,7 +473,7 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
                 ),
               OutlinedButton.icon(
                 style: outlined,
-                onPressed: _busy ? null : _delete,
+                onPressed: _busy || !changeable ? null : _delete,
                 icon: const Icon(Icons.delete_outline),
                 label: const Text(BoundaryTexts.delete),
               ),
@@ -363,25 +495,6 @@ class _Padded extends StatelessWidget {
       Padding(padding: const EdgeInsets.all(24), child: child);
 }
 
-/// "Delete the property boundary?" (S03-12 AC7); true for "Delete".
-Future<bool?> confirmDeleteBoundary(BuildContext context) => showDialog<bool>(
-  context: context,
-  builder: (context) => AlertDialog(
-    title: const Text(BoundaryTexts.deleteTitle),
-    content: const Text(BoundaryTexts.deleteMessage),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(false),
-        child: const Text(BoundaryTexts.cancel),
-      ),
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(true),
-        child: const Text(BoundaryTexts.deleteConfirm),
-      ),
-    ],
-  ),
-);
-
 /// Offers, or with [ask] false applies, the boundary's acreage as
 /// [property]'s total acres (S03-12 AC3 to AC5):
 /// - nothing when they already agree (within 0.05 acre) or the boundary
@@ -395,9 +508,13 @@ Future<bool?> confirmDeleteBoundary(BuildContext context) => showDialog<bool>(
 /// Total acres change only through "Use" (NFR-15: advice, never a block).
 /// A failed write says so through [onMessage], the Map tab's messenger
 /// (S04-32 AC1), else in the nearest messenger of [context].
+///
+/// [asked] is the caller's token (D44): after the question, total acres
+/// are written only while what it was asked for is still current.
 Future<void> useBoundaryAcres(
   BuildContext context,
   WidgetRef ref, {
+  required Asked asked,
   required Property property,
   required double? boundaryAcres,
   bool ask = true,
@@ -408,10 +525,13 @@ Future<void> useBoundaryAcres(
     totalAcres: property.totalAcres,
     wildlifeAcres: property.wildlifeAcres,
   );
+  // Read before a wait, as a messenger is.
+  final show = _messages(context, onMessage);
   switch (offer) {
     case NoAcresOffer():
       return;
     case WildlifeAcresTooHigh(:final acres, :final wildlifeAcres):
+      // It ends the offer: nothing follows the dialog.
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -457,10 +577,10 @@ Future<void> useBoundaryAcres(
             ],
           ),
         );
-        if (use != true) return;
+        if (!asked.still || use != true) return;
       }
-      if (!context.mounted) return;
-      final show = _messages(context, onMessage);
+      // No check: only a failure is said, in a messenger read before the
+      // write (S04-32 AC1), whatever shows by then.
       final used = await writeSucceeded(
         () => ref
             .read(propertyRepositoryProvider)

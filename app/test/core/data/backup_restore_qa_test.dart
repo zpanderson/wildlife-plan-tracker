@@ -395,7 +395,8 @@ void main() {
         'createdAt is UTC', () async {
       final manifest = _manifestOf(backup);
       expect(manifest['format'], 1);
-      expect(manifest['schemaVersion'], 4); // S04-2: schema 4.
+      // S04-2: schema 4. S05-1 (2026-12-05): schema 5.
+      expect(manifest['schemaVersion'], 5);
       expect(manifest['createdAt'], '2026-03-14T20:42:00.000Z');
       final files = (manifest['files']! as List).cast<Map<String, Object?>>();
       expect(files.first['path'], databaseEntryName);
@@ -656,7 +657,8 @@ void main() {
       final version = await phone.db
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data.values.single, 4); // S04-2: on to schema 4.
+      // S04-2: on to schema 4. S05-1 (2026-12-05): on to schema 5.
+      expect(version.data.values.single, 5);
       final rows = await phone.rows();
       expect(rows['properties']!.single['name'], 'Old Ranch');
       expect(rows['log_entries'], hasLength(2));

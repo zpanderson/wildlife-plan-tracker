@@ -21,6 +21,7 @@ import 'tables/entry_features.dart';
 import 'tables/file_states.dart';
 import 'tables/local_settings.dart';
 import 'tables/log_entries.dart';
+import 'tables/map_feature_placements.dart';
 import 'tables/map_features.dart';
 import 'tables/map_symbol_choices.dart';
 import 'tables/photos.dart';
@@ -29,6 +30,7 @@ import 'tables/plan_versions.dart';
 import 'tables/planned_practices.dart';
 import 'tables/practice_completions.dart';
 import 'tables/properties.dart';
+import 'tables/property_boundaries.dart';
 import 'tables/property_owners.dart';
 import 'tables/reminders.dart';
 
@@ -55,6 +57,8 @@ part 'database.g.dart';
     PropertyOwners,
     AppraisalAccounts,
     MapSymbolChoices,
+    MapFeaturePlacements,
+    PropertyBoundaries,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -63,7 +67,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -233,6 +237,7 @@ class AppDatabase extends _$AppDatabase {
         from1To2: _from1To2,
         from2To3: _from2To3,
         from3To4: _from3To4,
+        from4To5: _from4To5,
       )(m, from, to);
       final problems = await customSelect('PRAGMA foreign_key_check').get();
       if (problems.isNotEmpty) {
@@ -395,6 +400,76 @@ class AppDatabase extends _$AppDatabase {
     await m.alterTable(
       TableMigration(properties, newColumns: [properties.addressPoint]),
     );
+  }
+
+  /// Version 5 (S05-1): where features and the boundary were (D35, D36;
+  /// map history design 6.7). `map_feature_placements` and
+  /// `property_boundaries`, with their indexes, and one row "from the
+  /// beginning" for every existing shape, so every year's map reads as
+  /// today's did.
+  ///
+  /// - Every `map_features` row, deleted ones included, gets one placement
+  ///   with the id [firstPlacementId]: the feature's `property_id`, stamps
+  ///   and `deleted_at` copied as stored, no date, and its `geometry` text
+  ///   copied unread (D16).
+  /// - Every `properties` row with a boundary gets one row the same way,
+  ///   with the id [firstBoundaryId].
+  ///
+  /// No existing table is rebuilt and no existing value changes. Only SQL
+  /// and [schema]'s objects, with every id derived, so the step makes the
+  /// same rows on every phone and from every backup (D9).
+  Future<void> _from4To5(Migrator m, Schema5 schema) async {
+    await m.createTable(schema.mapFeaturePlacements);
+    await m.createIndex(schema.mapFeaturePlacementsProperty);
+    await m.createIndex(schema.mapFeaturePlacementsFeature);
+    await m.createTable(schema.propertyBoundaries);
+    await m.createIndex(schema.propertyBoundariesProperty);
+
+    const stamps = 'created_at, created_by, updated_at, updated_by, deleted_at';
+    final features = await customSelect(
+      'SELECT id, property_id, geometry, created_at, created_by, updated_at, '
+      'updated_by, deleted_at FROM map_features ORDER BY id',
+    ).get();
+    for (final row in features) {
+      final feature = row.data;
+      await customStatement(
+        'INSERT INTO map_feature_placements (id, $stamps, property_id, '
+        'map_feature_id, effective_from, geometry) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)',
+        [
+          firstPlacementId(feature['id']! as String),
+          feature['created_at'],
+          feature['created_by'],
+          feature['updated_at'],
+          feature['updated_by'],
+          feature['deleted_at'],
+          feature['property_id'],
+          feature['id'],
+          feature['geometry'],
+        ],
+      );
+    }
+    final properties = await customSelect(
+      'SELECT id, boundary, created_at, created_by, updated_at, updated_by, '
+      'deleted_at FROM properties WHERE boundary IS NOT NULL ORDER BY id',
+    ).get();
+    for (final row in properties) {
+      final property = row.data;
+      await customStatement(
+        'INSERT INTO property_boundaries (id, $stamps, property_id, '
+        'effective_from, boundary) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)',
+        [
+          firstBoundaryId(property['id']! as String),
+          property['created_at'],
+          property['created_by'],
+          property['updated_at'],
+          property['updated_by'],
+          property['deleted_at'],
+          property['id'],
+          property['boundary'],
+        ],
+      );
+    }
   }
 
   /// One `property_owners` row per name in each property's `owners`, and

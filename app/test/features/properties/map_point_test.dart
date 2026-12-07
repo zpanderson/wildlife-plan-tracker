@@ -1,19 +1,30 @@
 // S03-29 AC19 to AC21: the property's map point on Property details, "Place
 // on map" and "Use my current location".
+// S05-21 AC3 (D45): the point's three writes ("Place on map"'s Save, "Use
+// my current location" and "Remove") use the one rule: a refusal shows
+// the message as before, and any other error surfaces.
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart'
+    show propertyRepositoryProvider;
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import 'package:wildlife_plan_tracker/core/widgets/form_validation.dart';
 import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
+import 'package:wildlife_plan_tracker/features/properties/property_texts.dart'
+    show mapPointSaveFailedMessage;
 
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
@@ -75,7 +86,288 @@ class RecordingLocationService implements LocationService {
   Future<bool> hasPermission() async => result is LocationFound;
 }
 
+/// Properties whose map point writes throw [error] (S05-21 AC3).
+class _ThrowingPoints extends PropertyRepository {
+  _ThrowingPoints(super.db, {required super.clock, required this.error})
+    : super(currentUserId: () async => 'local:test-user');
+
+  final Object error;
+  final writes = <String>[];
+
+  @override
+  Future<Property> setMapPoint(String propertyId, GeoPoint point) async {
+    writes.add('set');
+    throw error;
+  }
+
+  @override
+  Future<Property> clearMapPoint(String propertyId) async {
+    writes.add('clear');
+    throw error;
+  }
+
+  @override
+  Future<Property> clearAddressPoint(String propertyId) async {
+    writes.add('clear address');
+    throw error;
+  }
+}
+
+/// [f] pumped with [properties] as the property repository, on Property
+/// details' map point row.
+Future<void> _openWith(
+  WidgetTester tester,
+  FeatureTestApp f,
+  PropertyRepository properties,
+) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...f.app.overrides,
+        ...mapOverrides(
+          tiles: f.tiles,
+          surface: f.surface,
+          location: f.location,
+        ),
+        propertyRepositoryProvider.overrideWithValue(properties),
+      ],
+      child: const WildlifePlanTrackerApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tapHomeMenu(tester, 'Property details');
+  expect(find.byType(PropertyDetailsScreen), findsOneWidget);
+  await tester.ensureVisible(row());
+  await tester.pumpAndSettle();
+}
+
+/// A fix for "Use my current location" (S05-21 AC3).
+const _fix = LocationFound(
+  latitude: 30.600001,
+  longitude: -98.400004,
+  accuracyMeters: 8,
+);
+
+/// The errors a refused or failed write gives (S05-21 AC3).
+final _refusals = <(String, Object Function())>[
+  ('a WriteRefused', () => const WriteRefused(WriteRefusalReason.gone)),
+  ('an Exception', () => Exception('disk full')),
+  ('an ArgumentError', () => ArgumentError('refused')),
+  ('a StateError', () => StateError('gone')),
+];
+
 void main() {
+  group('S05-21 AC3: the map point\'s writes use the one rule', () {
+    /// The three writes, each from Property details with a placed point.
+    final writes = <(String, String, Future<void> Function(WidgetTester))>[
+      (
+        '"Place on map"\'s Save',
+        'set',
+        (tester) async {
+          await tapVisible(tester, placeButton());
+          await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+          await tester.pumpAndSettle();
+        },
+      ),
+      (
+        '"Use my current location"',
+        'set',
+        (tester) async {
+          await tapVisible(tester, locationButton());
+        },
+      ),
+      (
+        '"Remove"',
+        'clear',
+        (tester) async {
+          await tapVisible(tester, removeButton());
+        },
+      ),
+    ];
+
+    for (final (what, write, tap) in writes) {
+      for (final (name, error) in _refusals) {
+        testWidgets('S05-21 AC3: $what refused with $name says "Couldn\'t '
+            'save the point. Try again." as before; the point stays', (
+          tester,
+        ) async {
+          final (f, property) = await setUpApp(tester);
+          await f.app.properties.setMapPoint(property.id, placed);
+          f.location.result = _fix;
+          final properties = _ThrowingPoints(
+            f.app.db,
+            clock: f.app.clock,
+            error: error(),
+          );
+          await _openWith(tester, f, properties);
+          await tap(tester);
+
+          expect(properties.writes, [write]);
+          expect(tester.takeException(), isNull);
+          expect(
+            find.widgetWithText(SnackBar, mapPointSaveFailedMessage),
+            findsOneWidget,
+          );
+          expect(
+            await storedPoint(f, property.id),
+            '{"type":"Point","coordinates":[-98.67541,30.75102]}',
+          );
+          if (write == 'set' && what.startsWith('"Place')) {
+            // The screen stays, and its Save can be tapped again.
+            expect(find.byType(PlaceOnMapScreen), findsOneWidget);
+            expect(
+              tester
+                  .widget<FilledButton>(
+                    find.widgetWithText(FilledButton, 'Save'),
+                  )
+                  .onPressed,
+              isNotNull,
+            );
+          } else {
+            expect(rowValue(tester), '30.75102, -98.67541');
+          }
+        });
+      }
+
+      testWidgets('S05-21 AC3: $what failing with an error that isn\'t a '
+          'refusal (an UnsupportedError) surfaces, and says nothing', (
+        tester,
+      ) async {
+        final (f, property) = await setUpApp(tester);
+        await f.app.properties.setMapPoint(property.id, placed);
+        f.location.result = _fix;
+        final properties = _ThrowingPoints(
+          f.app.db,
+          clock: f.app.clock,
+          error: UnsupportedError('a bug'),
+        );
+        await _openWith(tester, f, properties);
+        final errors = <Object>[];
+        await runZonedGuarded(
+          () => tap(tester),
+          (error, _) => errors.add(error),
+        );
+        await tester.pumpAndSettle();
+
+        expect(properties.writes, [write]);
+        expect(errors, [isUnsupportedError]);
+        expect(find.text(mapPointSaveFailedMessage), findsNothing);
+      });
+    }
+
+    testWidgets('S05-21 AC3: "Remove" of an address\'s point refused with a '
+        'WriteRefused says the message too', (tester) async {
+      final (f, created) = await setUpApp(tester);
+      await f.app.properties.update(
+        created.id,
+        PropertyFields.of(created).copyWith(
+          addressStreet: '1234 County Road 102',
+          addressCity: 'Llano',
+          addressState: 'TX',
+          addressZip: '78643',
+          addressPoint: placed,
+        ),
+      );
+      final properties = _ThrowingPoints(
+        f.app.db,
+        clock: f.app.clock,
+        error: const WriteRefused(WriteRefusalReason.changed),
+      );
+      await _openWith(tester, f, properties);
+      await tapVisible(tester, removeButton());
+
+      expect(properties.writes, ['clear address']);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.widgetWithText(SnackBar, mapPointSaveFailedMessage),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('QA S05-21 (round 8): a bug in a write leaves the screen busy', () {
+    // The developer's reading 2: an error that isn't a refusal surfaces
+    // before `_locating` or `_saving` is reset. QA round 8 checked whether
+    // the screen is then stuck: the row's buttons stay off until Property
+    // details is opened again, and "Place on map" keeps Save off but its
+    // "Cancel" still leaves (observation 44).
+    testWidgets('QA S05-21 AC3 (round 8, as built, observation 44): after an '
+        'UnsupportedError in "Use my current location", the row stays on '
+        '"Finding your position…" with its buttons off until Property '
+        'details opens again', (tester) async {
+      final (f, property) = await setUpApp(tester);
+      await f.app.properties.setMapPoint(property.id, placed);
+      f.location.result = _fix;
+      final properties = _ThrowingPoints(
+        f.app.db,
+        clock: f.app.clock,
+        error: UnsupportedError('a bug'),
+      );
+      await _openWith(tester, f, properties);
+      final errors = <Object>[];
+      await runZonedGuarded(
+        () => tapVisible(tester, locationButton()),
+        (error, _) => errors.add(error),
+      );
+      await tester.pumpAndSettle();
+      expect(errors, [isUnsupportedError]);
+
+      ButtonStyleButton button(Finder finder) =>
+          tester.widget<ButtonStyleButton>(finder);
+      expect(inRow(find.text('Finding your position…')), findsOneWidget);
+      expect(button(locationButton()).onPressed, isNull);
+      expect(button(placeButton()).onPressed, isNull);
+      expect(button(removeButton()).onPressed, isNull);
+
+      // Back to Home and into Property details again: a new row, not busy.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tapHomeMenu(tester, 'Property details');
+      await tester.ensureVisible(row());
+      await tester.pumpAndSettle();
+      expect(inRow(find.text('Use my current location')), findsOneWidget);
+      expect(button(locationButton()).onPressed, isNotNull);
+      expect(button(removeButton()).onPressed, isNotNull);
+    });
+
+    testWidgets('QA S05-21 AC3 (round 8, as built, observation 44): after an '
+        'UnsupportedError in "Place on map"\'s Save, Save stays off, and '
+        '"Cancel" still goes back to Property details', (tester) async {
+      final (f, property) = await setUpApp(tester);
+      await f.app.properties.setMapPoint(property.id, placed);
+      final properties = _ThrowingPoints(
+        f.app.db,
+        clock: f.app.clock,
+        error: UnsupportedError('a bug'),
+      );
+      await _openWith(tester, f, properties);
+      await tapVisible(tester, placeButton());
+      final errors = <Object>[];
+      await runZonedGuarded(() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pumpAndSettle();
+      }, (error, _) => errors.add(error));
+      await tester.pumpAndSettle();
+      expect(errors, [isUnsupportedError]);
+      expect(find.byType(PlaceOnMapScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlaceOnMapScreen), findsNothing);
+      expect(find.byType(PropertyDetailsScreen), findsOneWidget);
+      expect(
+        await storedPoint(f, property.id),
+        '{"type":"Point","coordinates":[-98.67541,30.75102]}',
+      );
+    });
+  });
+
   group('S03-29 AC19: the "Place on map" row', () {
     testWidgets('S03-29 AC19: with neither a boundary nor a placed point: '
         '"Not placed", with "Place on map" and "Use my current location"', (

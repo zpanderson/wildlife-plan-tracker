@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/drawing.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
@@ -848,7 +849,13 @@ void main() {
       expect(barText(tester, 'drawing-measure'), '396.4 acres');
 
       final recorder = ChangeRecorder(map.db);
-      final before = await recorder.changesFor('map_features', id);
+      // S05-1 AC9 (2026-12-05): from schema 5 a shape's history is kept on
+      // the feature's placement (M10), not on map_features.geometry, which
+      // is derived (D36).
+      final before = await recorder.changesFor(
+        'map_feature_placements',
+        firstPlacementId(id),
+      );
       await tapBar(tester, 'Save');
       expect(editBar, findsNothing);
       final stored = await map.row(id);
@@ -863,7 +870,10 @@ void main() {
           ]),
         ),
       );
-      final after = await recorder.changesFor('map_features', id);
+      final after = await recorder.changesFor(
+        'map_feature_placements',
+        firstPlacementId(id),
+      );
       expect(after.length - before.length, 1, reason: 'one save, one change');
       expect(map.surface.scene.areas.map((a) => a.featureId), contains(id));
     });
@@ -1052,6 +1062,13 @@ void main() {
       expect(barText(tester, 'drawing-error'), isNull);
       expect(barText(tester, 'drawing-measure'), '264.3 acres');
       await tapBar(tester, 'Save');
+      // S05-4 AC3 (2026-12-06): the raw row was added in March, so Save asks
+      // "It changed" or "Fix the outline"; the fix is the write this test
+      // pins.
+      await tester.ensureVisible(find.text('Fix the outline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fix the outline'));
+      await tester.pumpAndSettle();
       expect(editBar, findsNothing);
       expect(
         (await map.row('bow-tie')).geometry,

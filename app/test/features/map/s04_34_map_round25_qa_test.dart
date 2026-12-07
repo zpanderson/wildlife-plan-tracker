@@ -20,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/place_writes.dart'
+    show PlaceChange, ShownDates;
 import 'package:wildlife_plan_tracker/core/data/document_providers.dart'
     show attachmentServiceProvider;
 import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
@@ -33,14 +35,19 @@ import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart'
+    show Placement;
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_screening.dart'
     show PhotoTarget, overLimitMessage;
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 
+import '../../support/boundary_box_helpers.dart'
+    show GatedBoundaryPlaces, boundaryDeleteBox, removeFromEveryYear, tapBox;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
@@ -80,11 +87,37 @@ class _HeldRefusingStore extends MapFilterStore {
   }
 }
 
+/// The boundary's place writes, arming [_HeldReads]' next `getById` once
+/// each has written, as its `setBoundary` does. Added on 2026-12-06 by
+/// S05-8: the boundary's "Edit shape" saves through them
+/// (`boundaryPlaces.fix`), not `setBoundary`.
+class _ArmingPlaces extends GatedBoundaryPlaces {
+  _ArmingPlaces(this.reads) : super(reads);
+
+  final _HeldReads reads;
+
+  @override
+  Future<List<Placement>> change(
+    String parentId,
+    ShownDates? shown,
+    List<Placement> Function(PlaceChange c) rowsAfter,
+  ) async {
+    final rows = await super.change(parentId, shown, rowsAfter);
+    reads._holdNextGetById = true;
+    return rows;
+  }
+}
+
 /// A property repository whose next `getById` (armed by the boundary's
 /// write) or next `getBoundary` (armed by [holdBoundaryRead]) waits for
 /// its gate.
 class _HeldReads extends GatedProperties {
   _HeldReads(super.db, {required super.clock});
+
+  late final _arming = _ArmingPlaces(this);
+
+  @override
+  _ArmingPlaces get boundaryPlaces => _arming;
 
   Completer<void>? readGate;
   var _holdNextGetById = false;
@@ -249,7 +282,13 @@ void main() {
       final gate = properties.boundaryReadGate!;
       await tapSheet(tester, 'Edit shape');
       expect(find.byType(BoundarySheet), findsNothing);
-      expect(properties.boundaryReadGate, isNull, reason: 'the read waits');
+      // Changed on 2026-12-06 by S05-8: "Edit shape" starts from the outline
+      // the view draws (a past year's included), read with no wait, so
+      // there is no read to hold: the edit starts at once, and Creek Place
+      // becoming current right after it ends it (D25). Was "the read
+      // waits", with the gate taken.
+      expect(properties.boundaryReadGate, isNotNull, reason: 'no read');
+      expect(editBar, findsOneWidget, reason: 'the edit starts at once');
       await map.app.setLastProperty(creek.id);
       await frames(tester);
       expect(appBarText('Creek Place'), findsOneWidget);
@@ -407,14 +446,18 @@ void main() {
         featureServiceProvider.overrideWithValue(service),
       ]);
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       await tester.tap(dialogButton('Delete'));
       await tester.pumpAndSettle();
       final message = sheetSnackBar(sheet);
       expect(message, findsOneWidget);
       // "Delete" was scrolled into view, so the sheet's list is scrolled: a
-      // drag down that starts on the message scrolls it back.
-      final delete = find.descendant(of: sheet, matching: find.text('Delete'));
+      // drag down that starts on the message scrolls it back. (S05-5,
+      // 2026-12-06: the sheet's button is now "Remove".)
+      final delete = find.descendant(of: sheet, matching: find.text('Remove'));
       final before = tester.getTopLeft(delete).dy;
       await tester.dragFrom(tester.getCenter(message), const Offset(0, 80));
       await tester.pumpAndSettle();
@@ -445,8 +488,10 @@ void main() {
       final map = await _refusingHilltop(tester);
       await openBoundary(tester, map);
       await tapSheet(tester, BoundaryTexts.delete);
-      await tester.tap(dialogButton(BoundaryTexts.deleteConfirm));
-      await tester.pumpAndSettle();
+      // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+      // asks "No boundary from" or "Remove it from every year"; the old
+      // "Delete" is "Remove it from every year", which removes every row.
+      await tapBox(tester, removeFromEveryYear);
       expect(sheetSnackBar(find.byType(BoundarySheet)), findsOneWidget);
       expect(mapTabSnackBar, findsNothing);
 
@@ -479,8 +524,10 @@ void main() {
       final map = await _refusingHilltop(tester);
       await openBoundary(tester, map);
       await tapSheet(tester, BoundaryTexts.delete);
-      await tester.tap(dialogButton(BoundaryTexts.deleteConfirm));
-      await tester.pumpAndSettle();
+      // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+      // asks "No boundary from" or "Remove it from every year"; the old
+      // "Delete" is "Remove it from every year", which removes every row.
+      await tapBox(tester, removeFromEveryYear);
       final message = tester.getRect(sheetSnackBar(find.byType(BoundarySheet)));
       final delete = tester.getRect(sheetButton(BoundaryTexts.delete));
       expect(delete.overlaps(message), isTrue, reason: '$delete $message');
@@ -490,26 +537,26 @@ void main() {
       );
       await tester.tapAt(delete.intersect(message).center);
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text(BoundaryTexts.deleteConfirm),
-        ),
-        findsOneWidget,
-      );
+      // Changed on 2026-12-06 by S05-8 AC2: it asks again with the box,
+      // whose "Remove it from every year" was the dialog's "Delete".
+      expect(boundaryDeleteBox, findsOneWidget);
+      expect(removeFromEveryYear, findsOneWidget);
     });
   });
 
   group('QA S04-34 AC8: a refusal by the limit', () {
-    testWidgets('QA S04-34 AC8: a pick of two refused by the limit (an '
-        'ArgumentError) keeps the limit\'s message, not "The photos '
-        'couldn\'t be added."', (tester) async {
+    testWidgets('QA S04-34 AC8: a pick of two refused by the limit (a '
+        'WriteRefused with the reason limit since S05-21) keeps the limit\'s '
+        'message, not "The photos couldn\'t be added."', (tester) async {
       final photos = PhotoTestApp();
       final property = await photos.map.property('Home Ranch');
       final feeder = await photos.map.feeder(property.id, 'Feeder 4');
+      // S05-21 AC2 (2026-12-06, D45): the limit's refusal is a WriteRefused
+      // with the reason limit, and the sheet reads the reason; an
+      // ArgumentError (as here before) now says "couldn't be added".
       final service = _RefusingPhotos(
         photos.map,
-        error: ArgumentError('over the limit'),
+        error: const WriteRefused(WriteRefusalReason.limit, 'over the limit'),
       );
       await _pump(tester, photos.map, [
         photoSourceProvider.overrideWithValue(photos.source),

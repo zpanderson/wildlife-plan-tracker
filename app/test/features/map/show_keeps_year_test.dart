@@ -3,7 +3,10 @@
 // comes back with the year kept, so features without work that year stay
 // hidden (AC1); with no work that year, "Show" also sets "Any year", and the
 // snack bar's "Show" for a new feature is unchanged (AC2). The years are
-// the ones at the tap (AC3). With the fake surface.
+// the ones at the tap (AC3). With the fake surface. S05-3 AC8 (2026-12-06):
+// a feature on the year's map with no work logged in it now keeps the year
+// and turns "Only features with work logged" off; AC2's and AC3's tests
+// for it changed with a dated note.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
@@ -140,10 +143,14 @@ void main() {
     });
   });
 
-  group('S04-38 AC2: a year the feature has no work in is cleared', () {
-    testWidgets('S04-38 AC2: a feeder with only 2025 work hidden by its '
-        'activity under 2026: "Show" also sets "Any year", as S04-31 AC3 '
-        'says', (tester) async {
+  // S05-3 AC8 (2026-12-06): a feature on the year's map with no work
+  // logged in it now keeps the year, and "Show" turns "Only features with
+  // work logged" off (design 6.3's table), where S04-38 AC2 set "Any
+  // year": the switch, not the year, is what hides it.
+  group('S04-38 AC2, S05-3 AC8: a year the feature has no work in', () {
+    testWidgets('S04-38 AC2, S05-3 AC8: a feeder with only 2025 work hidden '
+        'by its activity under 2026: "Show" also turns "Only features with '
+        'work logged" off and keeps 2026', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final gate = await map.add(
@@ -169,15 +176,20 @@ void main() {
       await openFromEntry(tester, entry.id, 'Feeder 1');
       await tester.tap(hiddenShow);
       await tester.pumpAndSettle();
-      expect(await storedFilter(map, property.id), MapFilter.none());
+      expect(
+        await storedFilter(map, property.id),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
       expect(drawn(map), {feeder.id, gate.id});
       expect(selectedPoint(map), feeder.id);
       expect(hiddenLine, findsNothing);
     });
 
-    testWidgets('S04-38 AC2: the snack bar\'s "Show" for a new feeder under '
-        '2026 sets "Any year", even with another feeder with 2026 work on '
-        'the map', (tester) async {
+    testWidgets('S04-38 AC2, S05-3 AC8: the snack bar\'s "Show" for a new '
+        'feeder under 2026 turns "Only features with work logged" off and '
+        'keeps 2026, even with another feeder with 2026 work on the map', (
+      tester,
+    ) async {
       final (map, property, practices) = await ranch();
       final worked = await map.feeder(
         property.id,
@@ -212,7 +224,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         await storedFilter(map, property.id),
-        MapFilter(hiddenActivities: [Activity.census]),
+        MapFilter(
+          hiddenActivities: [Activity.census],
+          year: 2026,
+          onlyWithWork: false,
+        ),
       );
       expect(drawn(map), hasLength(3));
       expect(drawn(map).containsAll({worked.id, idle.id}), isTrue);
@@ -220,8 +236,12 @@ void main() {
   });
 
   group('S04-38 AC3: the years at the tap', () {
-    testWidgets('S04-38 AC3: the feeder\'s only 2026 entry deleted while its '
-        'sheet is open: "Show" then sets "Any year"', (tester) async {
+    // S05-3 AC8 (2026-12-06): with no 2026 work left, "Show" turns "Only
+    // features with work logged" off and keeps 2026, where S04-38 set "Any
+    // year".
+    testWidgets('S04-38 AC3, S05-3 AC8: the feeder\'s only 2026 entry '
+        'deleted while its sheet is open: "Show" then turns "Only features '
+        'with work logged" off and keeps 2026', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final older = await map.app.logWork(
@@ -250,7 +270,10 @@ void main() {
       expect(hiddenLine, findsOneWidget);
       await tester.tap(hiddenShow);
       await tester.pumpAndSettle();
-      expect(await storedFilter(map, property.id), MapFilter.none());
+      expect(
+        await storedFilter(map, property.id),
+        MapFilter(year: 2026, onlyWithWork: false),
+      );
       expect(drawn(map), {feeder.id});
     });
 

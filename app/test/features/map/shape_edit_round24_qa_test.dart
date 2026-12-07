@@ -15,7 +15,6 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
@@ -23,9 +22,11 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 
 import '../../core/app/notification_discard_test.dart' show homeOf, payloadFor;
+import '../../support/boundary_box_helpers.dart' show GatedBoundaryPlaces;
 import '../../support/discard_helpers.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
+import '../../support/place_write_fakes.dart';
 import '../../support/schedule_helpers.dart' show locationOf;
 import '../../support/test_app.dart' show appBarText;
 import 'boundary_test.dart'
@@ -39,7 +40,16 @@ class GatedProperties extends PropertyRepository {
   GatedProperties(super.db, {required super.clock})
     : super(currentUserId: () async => 'local:test-user');
 
-  Completer<void>? gate;
+  /// Changed on 2026-12-06 by S05-8: the boundary's "Edit shape" saves
+  /// through its place writes (`boundaryPlaces.fix`, `boundaryPlaces
+  /// .moved`), not `setBoundary`, so those wait too, for the same gate.
+  late final _places = GatedBoundaryPlaces(this);
+
+  @override
+  GatedBoundaryPlaces get boundaryPlaces => _places;
+
+  Completer<void>? get gate => _places.gate;
+  set gate(Completer<void>? value) => _places.gate = value;
 
   @override
   Future<Property> setBoundary(String propertyId, AreaGeometry area) async {
@@ -50,18 +60,15 @@ class GatedProperties extends PropertyRepository {
 }
 
 /// A feature repository whose shape writes wait for [gate].
-class GatedFeatures extends MapFeatureRepository {
-  GatedFeatures(super.db, {required super.clock})
-    : super(currentUserId: () async => 'local:test-user');
+///
+/// Changed on 2026-12-06 by S05-4: "Edit shape" saves through the place
+/// writes (`places.fix`, `places.moved`), not `setGeometry`, so those are
+/// what wait.
+class GatedFeatures extends GatedPlacesFeatures {
+  GatedFeatures(super.db, {required super.clock});
 
-  Completer<void>? gate;
-
-  @override
-  Future<StoredMapFeature> setGeometry(String id, String geometry) async {
-    final wait = gate;
-    if (wait != null) await wait.future;
-    return super.setGeometry(id, geometry);
-  }
+  Completer<void>? get gate => places.gate;
+  set gate(Completer<void>? value) => places.gate = value;
 }
 
 /// "Hilltop Ranch" (264.3 total acres, S03-6 AC5's rectangle as its
@@ -249,79 +256,111 @@ void main() {
 
   group('QA S04-33 AC4: the registry and a form whose discard throws '
       '(observation 77)', () {
-    testWidgets('QA S04-33 AC4 (as built): the edit asked first, then a form '
-        'under it whose discard throws: the edit has already ended, its '
-        'shape put back and nothing written; the error reaches the caller', (
-      tester,
-    ) async {
-      final (map, id, _) = await editingPlot(tester);
+    // Renamed on 2026-12-05 by S05-19 AC3 (D42; T3: observation 77 is
+    // closed by it). Was "QA S04-33 AC4 (as built): … the error reaches the
+    // caller".
+    // Changed on 2026-12-06 by S05-20 (D43, AC7; S05-20 AC4 says S04-33
+    // AC4's tests change): the edit isn't in the forms' registry any more.
+    // The forms are asked first, then the edit with S05-20's question (the
+    // navigation's `then`), then the forms' discards run. Was "QA S04-33
+    // AC4, S05-19 AC3: the edit asked first, then a form under it whose
+    // discard throws: …", the edit being asked first as the form
+    // registered last.
+    testWidgets('QA S04-33 AC4, S05-19 AC3, S05-20 AC7: a form whose discard '
+        'throws, asked before the edit: the edit has ended on its '
+        '"Discard", its shape put back and nothing written; the navigation '
+        'goes on, the error is reported, and the form isn\'t told it was '
+        'kept', (tester) async {
+      final (map, id, creek) = await editingPlot(tester);
       final before = await map.row(id);
       final guards = guardsOf(tester);
-      final lower = Object();
-      var lowerKept = 0;
+      final tools = toolGuardsOf(tester);
+      final form = Object();
+      var formKept = 0;
       guards.register(
-        lower,
+        form,
         FormGuard(
           ask: () async => true,
           discard: () async => throw StateError('a discard that throws'),
-          kept: () => lowerKept++,
+          kept: () => formKept++,
         ),
       );
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
-      expect(guards.count, 2);
+      expect(guards.count, 1, reason: 'the form only');
 
-      final asking = expectLater(guards.mayReplaceStack(), throwsStateError);
+      final answer = guards.mayReplaceStack(
+        then: () => tools.askBefore(creek.id),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(dialogButton(DiscardTexts.discard));
-      await tester.pumpAndSettle();
-      await asking;
+      await answerToolQuestion(tester, discard: true);
+      expect(await answer, isTrue);
+      expect(tester.takeException(), isA<StateError>());
       await tester.pumpAndSettle();
       expect(editBar, findsNothing);
       expect(map.surface.scene.handles, isEmpty);
-      expect(guards.isRegistered(lower), isTrue);
-      expect(guards.count, 1, reason: 'the edit left the registry');
-      // Changed on 2026-12-05 by S04-35 AC13 (v0.4.0 observation 95): the
-      // form under the edit is told it was kept, once (it expected none
-      // while AC13 wasn't built). The edit stays ended: it has no `kept`.
-      expect(lowerKept, 1);
+      expect(guards.isRegistered(form), isTrue);
+      expect(tools.asksFor(creek.id), isFalse, reason: 'the edit ended');
+      expect(formKept, 0);
       final after = await map.row(id);
       expect(after.geometry, before.geometry);
       expect(after.updatedAt, before.updatedAt);
-      guards.unregister(lower);
+      guards.unregister(form);
     });
 
-    testWidgets('QA S04-33 AC4: a form registered after the edit (asked and '
-        'discarded first) whose discard throws: the edit is never '
-        'discarded and stays with its moves, registered', (tester) async {
-      final (map, id, _) = await editingPlot(tester);
+    // Changed on 2026-12-05 by S05-19 AC3 (D42, which reverses S04-35
+    // AC13): a discard that throws no longer stops the others, so the edit
+    // is discarded too and ends, and the navigation goes on with the error
+    // reported. Was "QA S04-33 AC4: a form registered after the edit (asked
+    // and discarded first) whose discard throws: the edit is never
+    // discarded and stays with its moves, registered" (and Cancel still
+    // asked).
+    //
+    // Changed on 2026-12-06 by S05-20 (D43, AC7): which form registered
+    // last no longer matters to the edit, which is asked after every form;
+    // this one keeps its other half: "Keep editing" on the edit's question
+    // after a form's "Discard" leaves the form as it was (told it was
+    // kept, never discarded) and the edit with its moves. Was "QA S04-33
+    // AC4, S05-19 AC3: a form registered after the edit (asked and
+    // discarded first) whose discard throws: the edit is discarded all the
+    // same and ends, its shape back".
+    testWidgets('QA S04-33 AC4, S05-20 AC7: a form whose discard would '
+        'throw answers "Discard", then "Keep editing" on the edit\'s '
+        'question: the form is told it was kept and never discarded, the '
+        'edit stays with its moves, and the navigation is dropped', (
+      tester,
+    ) async {
+      final (map, id, creek) = await editingPlot(tester);
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
       final moved = handlesOf(map);
       final guards = guardsOf(tester);
+      final tools = toolGuardsOf(tester);
       final upper = Object();
+      var upperKept = 0;
       guards.register(
         upper,
         FormGuard(
           ask: () async => true,
           discard: () async => throw StateError('a discard that throws'),
+          kept: () => upperKept++,
         ),
       );
-      final asking = expectLater(guards.mayReplaceStack(), throwsStateError);
+      final answer = guards.mayReplaceStack(
+        then: () => tools.askBefore(creek.id),
+      );
       await tester.pumpAndSettle();
-      expect(discardShapeDialog, findsOneWidget);
-      await tester.tap(dialogButton(DiscardTexts.discard));
-      await tester.pumpAndSettle();
-      await asking;
-      await tester.pumpAndSettle();
+      expect(discardShapeDialog, findsNothing);
+      await answerToolQuestion(tester, discard: false);
+      expect(await answer, isFalse);
+      expect(tester.takeException(), isNull);
+      expect(upperKept, 1);
       expect(editBar, findsOneWidget);
       expect(handlesOf(map), moved);
+      expect(tools.asksFor(creek.id), isTrue);
       guards.unregister(upper);
       await tester.pump();
-      expect(guards.count, 1);
-      // Cancel still asks.
-      await tapBar(tester, 'Cancel');
-      expect(discardShapeDialog, findsOneWidget);
+      expect(guards.count, 0);
     });
   });
 
@@ -359,9 +398,12 @@ void main() {
       expect(properties.gate, isNull);
     });
 
-    testWidgets('QA S04-33 AC4 (as built, S04-47\'s note): a Home reminder '
-        'while a feature\'s write is in flight goes on at once with no '
-        'question, and the write lands', (tester) async {
+    // Renamed on 2026-12-06 by QA round 9 (T3): S05-20 AC5 asks for this
+    // (a shape edit whose write runs holds nothing unsaved), so it is no
+    // longer "as built". Was "QA S04-33 AC4 (as built, S04-47's note): …".
+    testWidgets('QA S04-33 AC4, S05-20 AC5: a Home reminder for another '
+        'property while a feature\'s write is in flight goes on at once with '
+        'no question, and the write lands', (tester) async {
       final (map, hilltop, creek, _, features) = await gatedHilltop(tester);
       final id = (await map.add(hilltop.id, 'Plot', rectangle)).id;
       await tester.pumpAndSettle();

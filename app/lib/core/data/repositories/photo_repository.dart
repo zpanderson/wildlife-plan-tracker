@@ -7,6 +7,7 @@ import '../../domain/photos/photo_screening.dart';
 import '../../domain/photos/photo_type.dart';
 import '../../domain/photos/prepared_photo.dart';
 import '../../domain/stored_files.dart';
+import '../../domain/write_refusal.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
@@ -49,6 +50,7 @@ PhotoItem photoItemOf(Photo photo, FileState? state) => PhotoItem(
   caption: photo.caption,
   includeInReport: photo.includeInReport,
   takenAt: photo.takenAt,
+  addedAt: photo.createdAt,
   position: photoPositionOf(
     photo.latitude,
     photo.longitude,
@@ -131,10 +133,11 @@ class PhotoRepository extends StampedRepository {
   /// [PreparedPhoto.galleryCopy] (`failed` when unknown); a gallery
   /// photo's is null.
   ///
-  /// Throws an [ArgumentError], writing nothing, when neither or both
-  /// targets are given, the target doesn't exist, a photo was prepared for
-  /// another property, or the target would pass [maxPhotosPerTarget]
-  /// photos that aren't deleted. A deleted target is written to as given
+  /// Throws, writing nothing, a [WriteRefused] with the reason `limit`
+  /// when the target would pass [maxPhotosPerTarget] photos that aren't
+  /// deleted (S05-21 AC2), and an [ArgumentError] when neither or both
+  /// targets are given, the target doesn't exist or a photo was prepared
+  /// for another property. A deleted target is written to as given
   /// (LOG-10, O18, Q110).
   ///
   /// [captions] and [includeInReport], by photo id, give a photo the
@@ -200,11 +203,10 @@ class PhotoRepository extends StampedRepository {
               deletedWith: deletedAt,
             ).get();
       if (live.length + prepared.length > maxPhotosPerTarget) {
-        throw ArgumentError.value(
-          prepared.length,
-          'prepared',
-          'The target has ${live.length} photos and takes at most '
-              '$maxPhotosPerTarget',
+        throw WriteRefused(
+          WriteRefusalReason.limit,
+          '${prepared.length} photos: the target has ${live.length} and '
+          'takes at most $maxPhotosPerTarget',
         );
       }
       var position = live.isEmpty ? 0 : live.last.position;

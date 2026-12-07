@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/app/current_property.dart';
+import '../../core/app/property_route.dart' show leaveDroppedRoute;
 import '../../core/app/today.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/agenda.dart';
@@ -44,9 +47,18 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
         _goHome();
       } else if (!_madeCurrent) {
         _madeCurrent = true;
-        selectCurrentProperty(ref, id);
+        unawaited(_select(id));
       }
     }, fireImmediately: true);
+  }
+
+  /// Makes property [id] current. A map tool's "Keep editing" keeps the
+  /// property that was current, and the route is dropped (D43, S05-20
+  /// AC2): the Agenda closes. A tapped reminder asks before it opens the
+  /// route, so this is for the routes opened another way.
+  Future<void> _select(String id) async {
+    if (await selectCurrentProperty(ref, id) || !mounted) return;
+    leaveDroppedRoute(context);
   }
 
   /// Leaves for Home once this frame is built: a listener or a build may

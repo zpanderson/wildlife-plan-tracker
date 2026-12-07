@@ -22,7 +22,6 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/report_requirement.dart';
-import '../../core/domain/write_refusal.dart';
 import '../../core/platform/address_lookup.dart';
 import '../../core/widgets/acreage_notice.dart';
 import '../../core/widgets/advice_view.dart';
@@ -31,7 +30,6 @@ import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/district_section.dart';
 import '../../core/widgets/ecoregion_field.dart';
 import '../../core/widgets/form_validation.dart';
-import '../../core/widgets/saving_notice.dart';
 import '../../core/widgets/system_bar.dart';
 import 'account_rows.dart';
 import 'additional_counties_field.dart';
@@ -212,16 +210,11 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   final _totalKey = GlobalKey<FormFieldState<String>>();
   final _wildlifeKey = GlobalKey<FormFieldState<String>>();
 
-  /// From the tap on Save until its save ends, the check of the fields
-  /// included: the guard is `busy` (S04-34 AC10).
-  var _saving = false;
-
-  /// "Saving… The form closes when it's saved." (S04-34 AC10).
-  final _savingNotice = SavingNotice();
-
-  /// Set once Save has written the property: the form is closing, and
-  /// "Discard changes?" doesn't ask (S04-22).
-  var _closing = false;
+  /// The form's life: its inputs, Save and leaving (D42, S05-19). While
+  /// Save runs, Back and a tapped reminder say "Saving… The form closes
+  /// when it's saved." (S04-34 AC10); once it has saved, "Discard
+  /// changes?" doesn't ask (S04-22). "Discard" stops the lookups.
+  late final _session = FormSession(inputs: _inputs, discard: _stopLookups);
 
   bool get _hasAddress {
     final stored = _stored;
@@ -296,6 +289,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   @override
   void dispose() {
+    _session.dispose();
     _addressSuggester.dispose();
     _physical.dispose();
     for (final controller in [
@@ -323,22 +317,44 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   /// Save: one at a time, and none once the form is closing. Busy from
   /// the tap until the save ends, so Back and a tapped reminder say
-  /// "Saving…" instead of asking (S04-34 AC10).
-  Future<void> _save() async {
-    if (_saving || _closing) return;
-    setState(() => _saving = true);
-    try {
-      await _validateAndSave();
-    } finally {
-      _savingNotice.hide();
-      if (mounted && !_closing) setState(() => _saving = false);
-    }
+  /// "Saving…" instead of asking (S04-34 AC10). Only the write is caught:
+  /// the form stays open with its values, and Save can be tapped again
+  /// (S04-34 AC9). What follows a saved write is as before.
+  Future<void> _save() {
+    final router = GoRouter.of(context);
+    return _session.save(
+      // Every error shows, and the first is brought into view (S02-7 AC7).
+      check: () => validateAndReveal(_formKey.currentState!),
+      write: _write,
+      refused: propertySaveFailedMessage,
+      onRefused: _resumeLookups,
+      done: (property) async {
+        if (!_isEdit) {
+          // The save goes on until Home shows the new property: until then
+          // the form stays busy and registered, so a tapped reminder whose
+          // route is pushed is dropped rather than replaced by the `go`
+          // (S04-47 AC2, observation 103). If it throws, the form has left
+          // all the same (S04-22).
+          await selectCurrentProperty(ref, property.id);
+          _session.leave();
+          router.go(AppRoutes.home);
+          return;
+        }
+        // Saved: Back no longer asks, and the form isn't registered
+        // (S04-22).
+        _session.leave();
+        if (router.canPop()) {
+          // Back to where Edit was opened: Home or Property details (S03-1
+          // AC6).
+          router.pop();
+        } else {
+          router.go(AppRoutes.home);
+        }
+      },
+    );
   }
 
-  Future<void> _validateAndSave() async {
-    // Every error shows, and the first is brought into view (S02-7 AC7).
-    if (!await validateAndReveal(_formKey.currentState!)) return;
-    if (!mounted) return;
+  Future<Property> _write() async {
     // Save never waits on a lookup, and an answer arriving afterwards
     // changes nothing (S04-3 AC6).
     for (final suggester in _suggesters) {
@@ -381,56 +397,17 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       highFenceNote: cleanMultiline(_highFenceNote.text),
     );
     final counties = _accountCounties;
-    final router = GoRouter.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    // Only the write is caught: the form stays open with its values, and
-    // Save can be tapped again (S04-34 AC9). What follows a saved write is
-    // as before.
-    final Property property;
-    try {
-      property = await ref
-          .read(propertyServiceProvider)
-          .save(
-            propertyId: widget.initial?.id,
-            fields: fields,
-            owners: [for (final owner in _owners) ?owner.toFields()],
-            accounts: [
-              for (final account in _accounts)
-                ?accountFieldsOf(account, counties),
-            ],
-          );
-    } catch (error) {
-      if (!isWriteRefusal(error)) rethrow;
-      messenger.showSnackBar(
-        const SnackBar(content: Text(propertySaveFailedMessage)),
-      );
-      return;
-    }
-    if (!mounted) return;
-    if (!_isEdit) {
-      // The save goes on until Home shows the new property: until then the
-      // form stays busy and registered, so a tapped reminder whose route
-      // is pushed is dropped rather than replaced by the `go` (S04-47 AC2,
-      // observation 103).
-      try {
-        await selectCurrentProperty(ref, property.id);
-      } finally {
-        // Saved: Back no longer asks, and the form isn't registered
-        // (S04-22).
-        if (mounted) setState(() => _closing = true);
-      }
-      router.go(AppRoutes.home);
-      return;
-    }
-    // Saved: Back no longer asks, and the form isn't registered (S04-22).
-    setState(() => _closing = true);
-    if (router.canPop()) {
-      // Back to where Edit was opened: Home or Property details (S03-1
-      // AC6).
-      router.pop();
-    } else {
-      router.go(AppRoutes.home);
-    }
+    return ref
+        .read(propertyServiceProvider)
+        .save(
+          propertyId: widget.initial?.id,
+          fields: fields,
+          owners: [for (final owner in _owners) ?owner.toFields()],
+          accounts: [
+            for (final account in _accounts)
+              ?accountFieldsOf(account, counties),
+          ],
+        );
   }
 
   /// The point saved with [address], the physical address as cleaned
@@ -454,68 +431,62 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   /// The form's raw inputs for "Discard changes?" (D31, S04-22 AC1): what
   /// Save writes, each text as typed. The address's point is the one Save
-  /// would write, so a picked suggestion that moves it is a change. A
-  /// blank owner card or account row, which Save drops, isn't listed.
+  /// would write, so a picked suggestion that moves it is a change (the
+  /// suggestions are listened to). A blank owner card or account row,
+  /// which Save drops, isn't listed, but its fields are listened to.
   ///
   /// Each part is one entry, so a later input is one more entry here; an
   /// owner card's are in [OwnerDraft.inputs].
   List<Object?> _inputs() {
     final counties = _accountCounties;
     return [
-      _name.text,
+      _name,
       _location == _matchedOpened ? _openedLocation : _location,
       _additionalCounties,
       _reportRequired,
       _dueMonth,
       _dueDay,
-      _totalAcres.text,
-      _wildlifeAcres.text,
-      _street.text,
-      _city.text,
-      _state.text,
-      _zip.text,
-      _addressPoint(
-        cleanAddress(
-          street: _street.text,
-          city: _city.text,
-          state: _state.text,
-          zip: _zip.text,
+      _totalAcres,
+      _wildlifeAcres,
+      _street,
+      _city,
+      _state,
+      _zip,
+      FormInput(
+        _addressPoint(
+          cleanAddress(
+            street: _street.text,
+            city: _city.text,
+            state: _state.text,
+            zip: _zip.text,
+          ),
         ),
+        listenables: [_addressSuggester],
       ),
-      _locationText.text,
-      _legal.text,
+      _locationText,
+      _legal,
       _highFence,
-      _highFenceNote.text,
-      [
-        for (final account in _accounts)
-          if (accountFieldsOf(account, counties) != null)
-            (
-              id: account.id,
-              number: account.number.text,
-              county: effectiveCounty(account, counties),
-            ),
-      ],
-      [for (final owner in _owners) ?owner.inputs()],
+      _highFenceNote,
+      FormInput(
+        [
+          for (final account in _accounts)
+            if (accountFieldsOf(account, counties) != null)
+              (
+                id: account.id,
+                number: account.number.text,
+                county: effectiveCounty(account, counties),
+              ),
+        ],
+        listenables: [for (final account in _accounts) account.number],
+      ),
+      FormInput(
+        [for (final owner in _owners) ?owner.inputs()],
+        listenables: [
+          for (final owner in _owners) ...[...owner.texts, owner.atProperty],
+        ],
+      ),
     ];
   }
-
-  /// What "Discard changes?" listens to for typing (S04-22): every text
-  /// field and the address suggestions (a pick sets the point).
-  Listenable get _typing => Listenable.merge([
-    _name,
-    _totalAcres,
-    _wildlifeAcres,
-    _street,
-    _city,
-    _state,
-    _zip,
-    _addressSuggester,
-    _locationText,
-    _legal,
-    _highFenceNote,
-    for (final account in _accounts) account.number,
-    for (final owner in _owners) ...[...owner.texts, owner.atProperty],
-  ]);
 
   /// "Discard" was chosen, from Back or a notification: the form is
   /// leaving, so no lookup is asked from now on, as after Save (S04-3 AC6).
@@ -525,12 +496,15 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     }
   }
 
-  /// The tapped reminder whose "Discard" ran [_stopLookups] was dropped
-  /// after all (a form under this one whose discard threw; S04-35 AC13,
-  /// observation 129): the form is open with its values, so the addresses
-  /// suggest again, with the lookup if it became available meanwhile, and
-  /// each owner card following the property's address still asks nothing.
+  /// Save's write was refused (S05-24, S04-34 AC9): the form stays open
+  /// with its values, so its address suggestions work again. Each
+  /// suggester reopens before it is given the lookup and whether it is
+  /// held, since both setters do nothing while it is closed: the next edit
+  /// of an address asks after the pause as before Save (S04-3), an owner
+  /// card whose box is checked asks nothing (S04-44), and a lookup Save
+  /// cut short is asked once more (v0.4.0 observation 139).
   void _resumeLookups() {
+    if (!mounted) return;
     _addressSuggester
       ..reopen()
       ..lookup = _lookup;
@@ -590,15 +564,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     final fenceAdvice = highFenceAdvice(_highFence, _highFenceNote.text);
     // Back asks before it drops a change (D31, S04-22 AC1).
     return DiscardGuard(
-      inputs: _inputs,
-      listenable: _typing,
-      leaving: _closing,
-      // While Save runs, Back and a tapped reminder say "Saving…" and the
-      // form stays (S04-34 AC10).
-      busy: _saving,
-      onBusy: () => _savingNotice.show(context),
-      discard: _stopLookups,
-      onKept: _resumeLookups,
+      session: _session,
       child: Scaffold(
         appBar: AppBar(
           title: Text(title),

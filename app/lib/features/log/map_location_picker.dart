@@ -25,6 +25,10 @@ abstract final class LocationOnMapTexts {
   /// The picker (AC8).
   static const pickerTitle = 'Choose locations on the map';
   static const otherFeatures = 'Other features';
+
+  /// The group of features not on the map on the entry's date (S05-7
+  /// AC2).
+  static const notThere = 'Not there on that date';
   static const deleted = 'Deleted';
   static const clearAll = 'Clear all';
   static const done = 'Done';
@@ -37,33 +41,39 @@ abstract final class LocationOnMapTexts {
 }
 
 /// Opens "Choose locations on the map" for an entry of property
-/// [propertyId] under [activity], with [chosen] checked (S03-10 AC8).
-/// Returns the new choice on "Done", or null when it was closed without.
+/// [propertyId] under [activity] dated [date], with [chosen] checked
+/// (S03-10 AC8, S05-7 AC2). Returns the new choice on "Done", or null when
+/// it was closed without.
 ///
 /// The form keeps the choice in memory and writes it only on Save.
 Future<Set<String>?> chooseMapLocations(
   BuildContext context, {
   required String propertyId,
   required Activity activity,
+  required DateTime date,
   required Set<String> chosen,
 }) => Navigator.of(context).push<Set<String>>(
   MaterialPageRoute(
     builder: (_) => MapLocationPickerScreen(
       propertyId: propertyId,
       activity: activity,
+      date: date,
       chosen: chosen,
     ),
   ),
 );
 
-/// "Choose locations on the map" (S03-10 AC8, O9): the property's features
-/// under the entry's activity, then "Other features", then the deleted
-/// features the entry is linked to under "Deleted", each a checkbox.
+/// "Choose locations on the map" (S03-10 AC8, O9, S05-7 AC2): the
+/// property's features there on the entry's date, under the entry's
+/// activity, then "Other features"; then those not there that day under
+/// "Not there on that date", still choosable; then the deleted features the
+/// entry is linked to under "Deleted". Each is a checkbox.
 class MapLocationPickerScreen extends ConsumerStatefulWidget {
   const MapLocationPickerScreen({
     super.key,
     required this.propertyId,
     required this.activity,
+    required this.date,
     required this.chosen,
   });
 
@@ -71,6 +81,9 @@ class MapLocationPickerScreen extends ConsumerStatefulWidget {
 
   /// The entry's activity: its features are listed first.
   final Activity activity;
+
+  /// The entry's start date: the features there that day come first.
+  final DateTime date;
 
   /// The features checked when it opens.
   final Set<String> chosen;
@@ -126,6 +139,7 @@ class _MapLocationPickerScreenState
     // stays listed when unchecked, until "Done".
     final groups = pickerGroups(
       activity: widget.activity,
+      date: widget.date,
       live: [
         for (final f in features)
           if (f.deletedAt == null) f.info,
@@ -137,6 +151,7 @@ class _MapLocationPickerScreenState
     );
     if (groups.under.isEmpty &&
         groups.other.isEmpty &&
+        groups.notThere.isEmpty &&
         groups.deleted.isEmpty) {
       return const _Centered(LocationOnMapTexts.empty);
     }
@@ -145,6 +160,7 @@ class _MapLocationPickerScreenState
       children: [
         ..._group('under', widget.activity.label, groups.under),
         ..._group('other', LocationOnMapTexts.otherFeatures, groups.other),
+        ..._group('not-there', LocationOnMapTexts.notThere, groups.notThere),
         ..._group(
           'deleted',
           LocationOnMapTexts.deleted,

@@ -23,12 +23,10 @@ import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
-import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/learn_more.dart';
-import '../../core/widgets/saving_notice.dart';
 import '../../core/widgets/system_bar.dart';
 import 'wizard_draft.dart';
 
@@ -199,16 +197,11 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   /// today and the saved years (S02-15 AC1, AC2).
   late final List<int> _yearChoices;
 
-  /// From the tap on Save until its save ends, the check of the fields
-  /// included: the guard is `busy` (S04-34 AC10).
-  var _saving = false;
-
-  /// "Saving… The form closes when it's saved." (S04-34 AC10).
-  final _savingNotice = SavingNotice();
-
-  /// Set once Save has written the practice, or "Delete" was chosen: the
-  /// editor is closing, and "Discard changes?" doesn't ask (S04-22).
-  var _closing = false;
+  /// The editor's life: its inputs, Save and leaving (D42, S05-19). While
+  /// Save runs, Back and a tapped reminder say "Saving… The form closes
+  /// when it's saved." (S04-34 AC10); once it has saved, or "Delete" was
+  /// chosen, "Discard changes?" doesn't ask (S04-22).
+  late final _session = FormSession(inputs: _inputs);
 
   @override
   void initState() {
@@ -255,20 +248,21 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   /// "Set number of times", and the years only with "Every plan year" off,
   /// as Save writes nothing else.
   List<Object?> _inputs() => [
-    _description.text,
-    _target.text,
+    _description,
+    _target,
     _unit,
-    _location.text,
+    _location,
     _startMonth,
     _endMonth,
     _frequency,
-    _frequency == FrequencyKind.times ? _times.text : null,
+    _frequency == FrequencyKind.times ? _times : null,
     _everyYear,
     _savedYears,
   ];
 
   @override
   void dispose() {
+    _session.dispose();
     _description.dispose();
     _target.dispose();
     _location.dispose();
@@ -278,22 +272,26 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
 
   /// Save: one at a time, and none once the editor is closing. Busy from
   /// the tap until the save ends, so Back and a tapped reminder say
-  /// "Saving…" instead of asking (S04-34 AC10).
-  Future<void> _save() async {
-    if (_saving || _closing) return;
-    setState(() => _saving = true);
-    try {
-      await _validateAndSave();
-    } finally {
-      _savingNotice.hide();
-      if (mounted && !_closing) setState(() => _saving = false);
-    }
+  /// "Saving…" instead of asking (S04-34 AC10). Only the write is caught:
+  /// the editor stays open with its values, and Save can be tapped again
+  /// (S04-34 AC9).
+  Future<void> _save() {
+    final router = GoRouter.of(context);
+    return _session.save(
+      // Every error shows, and the first is brought into view (S02-7 AC7).
+      check: () => validateAndReveal(_formKey.currentState!),
+      write: _write,
+      refused: practiceSaveFailedMessage,
+      done: (_) {
+        // Saved: Back no longer asks, and the form isn't registered
+        // (S04-22).
+        _session.leave();
+        router.pop();
+      },
+    );
   }
 
-  Future<void> _validateAndSave() async {
-    // Every error shows, and the first is brought into view (S02-7 AC7).
-    if (!await validateAndReveal(_formKey.currentState!)) return;
-    if (!mounted) return;
+  Future<void> _write() async {
     final existing = widget.existing;
     final fields = PracticeFields(
       activity: widget.activity,
@@ -311,27 +309,11 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
           : Frequency.of(_frequency),
     );
     final plans = ref.read(planRepositoryProvider);
-    final router = GoRouter.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    // Only the write is caught: the editor stays open with its values, and
-    // Save can be tapped again (S04-34 AC9).
-    try {
-      if (existing == null) {
-        await plans.addPractice(widget.draftId, fields);
-      } else {
-        await plans.updatePractice(existing.id, fields);
-      }
-    } catch (error) {
-      if (!isWriteRefusal(error)) rethrow;
-      messenger.showSnackBar(
-        const SnackBar(content: Text(practiceSaveFailedMessage)),
-      );
-      return;
+    if (existing == null) {
+      await plans.addPractice(widget.draftId, fields);
+    } else {
+      await plans.updatePractice(existing.id, fields);
     }
-    if (!mounted) return;
-    // Saved: Back no longer asks, and the form isn't registered (S04-22).
-    setState(() => _closing = true);
-    router.pop();
   }
 
   /// "Delete this practice?" (S01-9 AC9), which also says the practice's
@@ -361,7 +343,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     );
     if (delete != true || !mounted) return;
     final plans = ref.read(planRepositoryProvider);
-    setState(() => _closing = true);
+    _session.leave();
     // Leave first, so this screen never shows the practice as missing.
     GoRouter.of(context).pop();
     await plans.deletePractice(practice.id);
@@ -387,20 +369,17 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     // Back asks before it drops a change (D31, S04-22 AC4); the wizard's
     // own prompts are on its screens, under this one.
     return DiscardGuard(
-      inputs: _inputs,
-      listenable: Listenable.merge([_description, _target, _location, _times]),
-      leaving: _closing,
-      // While Save runs, Back and a tapped reminder say "Saving…" and the
-      // editor stays (S04-34 AC10).
-      busy: _saving,
-      onBusy: () => _savingNotice.show(context),
+      session: _session,
       child: Scaffold(
         appBar: AppBar(
           title: Text(existing == null ? 'Add practice' : 'Edit practice'),
           actions: [
-            TextButton(
-              onPressed: _saving ? null : _save,
-              child: const Text('Save'),
+            ListenableBuilder(
+              listenable: _session,
+              builder: (context, _) => TextButton(
+                onPressed: _session.canSave ? _save : null,
+                child: const Text('Save'),
+              ),
             ),
           ],
         ),

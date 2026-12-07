@@ -7,6 +7,8 @@
 //   saved.
 // - AC7: a feature sheet's failed "Delete" shows over the open sheet.
 // - AC8: a failed save of prepared photos: plural for two or more.
+// S05-21 AC2 (D45): "Add photos" chooses the limit's message by the
+// refusal's reason (`WriteRefused`, `limit`), never by the error's class.
 // With the fake map surface and fake repositories that throw.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,16 +34,22 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_screening.dart'
+    show PhotoTarget, overLimitMessage;
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
+import '../../support/boundary_box_helpers.dart'
+    show removeFromEveryYear, tapBox;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
+import '../../support/place_write_fakes.dart';
 import 'boundary_test.dart'
     show boundaryArea, dialogButton, openBoundary, setStoredBoundary, tapSheet;
 import 'feature_sheet_test.dart'
@@ -67,18 +75,16 @@ final _refusals = <(String, Object Function())>[
 ];
 
 /// A feature repository whose shape writes throw [error].
-class _RefusingFeatures extends MapFeatureRepository {
-  _RefusingFeatures(super.db, {required super.clock, required this.error})
-    : super(currentUserId: () async => 'local:test-user');
-
-  final Object error;
-  var writes = 0;
-
-  @override
-  Future<StoredMapFeature> setGeometry(String id, String geometry) async {
-    writes++;
-    throw error;
+///
+/// Changed on 2026-12-06 by S05-4: "Move" saves through the place writes
+/// (`places.fix`, `places.moved`), not `setGeometry`, so those are what
+/// throw and are counted.
+class _RefusingFeatures extends GatedPlacesFeatures {
+  _RefusingFeatures(super.db, {required super.clock, required Object error}) {
+    places.error = error;
   }
+
+  int get writes => places.writes;
 }
 
 /// A property repository whose boundary delete throws [error].
@@ -137,6 +143,46 @@ class _RefusingFeatureService extends FeatureService {
   }
 }
 
+/// A feature service whose photo save first fills the feature to 20 with
+/// photos stored meanwhile (another writer), then saves as the app does,
+/// so the repository's own limit refuses it (S05-21 AC2).
+class _FilledMeanwhile extends FeatureService {
+  _FilledMeanwhile(FeatureTestApp map)
+    : super(
+        db: map.db,
+        features: map.features,
+        photos: PhotoRepository(
+          map.db,
+          clock: map.app.clock,
+          currentUserId: () async => 'local:test-user',
+        ),
+      );
+
+  Object? refusal;
+
+  @override
+  Future<List<Photo>> addPhotos(
+    String featureId,
+    List<PreparedPhoto> prepared, {
+    PhotoPreparation? preparation,
+  }) async {
+    final feature = (await features.getFeature(featureId))!;
+    await photos.addAll([
+      for (var i = 0; i < 20; i++) preparedPhoto(feature.propertyId),
+    ], featureId: featureId);
+    try {
+      return await super.addPhotos(
+        featureId,
+        prepared,
+        preparation: preparation,
+      );
+    } catch (error) {
+      refusal = error;
+      rethrow;
+    }
+  }
+}
+
 /// [map] pumped with [extra] overrides, on the Map tab.
 Future<void> _pump(
   WidgetTester tester,
@@ -167,7 +213,9 @@ Finder get _mapTabChangeFailed => mapTabSnack(photoChangeFailedMessage);
 void main() {
   group('S04-34 AC2: the Move save refused', () {
     for (final (name, error) in _refusals) {
-      testWidgets('S04-34 AC2: when setGeometry refuses with $name, "The '
+      // Renamed on 2026-12-06 by S05-4: the write is the place write
+      // ("Move" on the day a feature was added is a fix), not setGeometry.
+      testWidgets('S04-34 AC2: when the Move write refuses with $name, "The '
           'point couldn\'t be moved." shows, nothing is thrown, and the point '
           'stays where it was stored', (tester) async {
         final (map, property, _) = await ranch();
@@ -226,8 +274,10 @@ void main() {
         ]);
         await openBoundary(tester, map);
         await tapSheet(tester, BoundaryTexts.delete);
-        await tester.tap(dialogButton(BoundaryTexts.deleteConfirm));
-        await tester.pumpAndSettle();
+        // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+        // asks "No boundary from" or "Remove it from every year"; the old
+        // "Delete" is "Remove it from every year", which removes every row.
+        await tapBox(tester, removeFromEveryYear);
 
         expect(tester.takeException(), isNull);
         expect(find.byType(BoundarySheet), findsOneWidget);
@@ -382,7 +432,10 @@ void main() {
         ),
       ]);
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       await tester.tap(dialogButton('Delete'));
       await tester.pumpAndSettle();
 
@@ -392,9 +445,10 @@ void main() {
       expect(mapTabSnack(FeatureSheetTexts.deleteFailed), findsNothing);
       expect(find.byType(SnackBar), findsOneWidget);
       // The sheet still works under the message: "Delete" takes a tap and
-      // asks again.
-      expect(sheetButton('Delete').hitTestable(), findsOneWidget);
-      await tester.tap(sheetButton('Delete'));
+      // asks again (S05-5, 2026-12-06: the button is "Remove", and its
+      // box asks).
+      expect(sheetButton('Remove').hitTestable(), findsOneWidget);
+      await tester.tap(sheetButton('Remove'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.tap(dialogButton('Cancel'));
@@ -499,5 +553,128 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('S05-21 AC2: "Add photos" chooses the limit\'s message by the '
+      'reason', () {
+    Future<void> pick(
+      WidgetTester tester,
+      PhotoTestApp photos,
+      List<String> names,
+    ) async {
+      photos.galleryGives(names);
+      final add = inSheet(find.widgetWithText(OutlinedButton, 'Add photos'));
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(chooseFromGalleryLabel));
+      await tester.pumpAndSettle();
+    }
+
+    Future<(PhotoTestApp, _RefusingFeatureService)> open(
+      WidgetTester tester,
+      Object error,
+    ) async {
+      final photos = PhotoTestApp();
+      final property = await photos.map.property('Home Ranch');
+      final feeder = await photos.map.feeder(property.id, 'Feeder 4');
+      final service = _RefusingFeatureService(photos.map, error: error);
+      await _pump(tester, photos.map, [
+        photoSourceProvider.overrideWithValue(photos.source),
+        photoIntakeProvider.overrideWithValue(photos.intake),
+        attachmentServiceProvider.overrideWithValue(photos.attachments),
+        featureServiceProvider.overrideWithValue(service),
+      ]);
+      await openFeature(tester, photos.map, feeder.id);
+      return (photos, service);
+    }
+
+    testWidgets('S05-21 AC2: a pick of two the repository refuses by its '
+        'limit (the feature filled meanwhile) says the limit\'s message; '
+        'nothing is stored and the files are discarded', (tester) async {
+      final photos = PhotoTestApp();
+      final property = await photos.map.property('Home Ranch');
+      final feeder = await photos.map.feeder(property.id, 'Feeder 4');
+      final service = _FilledMeanwhile(photos.map);
+      await _pump(tester, photos.map, [
+        photoSourceProvider.overrideWithValue(photos.source),
+        photoIntakeProvider.overrideWithValue(photos.intake),
+        attachmentServiceProvider.overrideWithValue(photos.attachments),
+        featureServiceProvider.overrideWithValue(service),
+      ]);
+      await openFeature(tester, photos.map, feeder.id);
+      await pick(tester, photos, ['a.jpg', 'b.jpg']);
+
+      expect(
+        service.refusal,
+        isA<WriteRefused>().having(
+          (e) => e.reason,
+          'reason',
+          WriteRefusalReason.limit,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(overLimitMessage(PhotoTarget.feature, 2)),
+        findsOneWidget,
+      );
+      expect(find.text(photosFailedMessage), findsNothing);
+      expect(photos.intake.discarded.map((p) => p.fileName), [
+        'a.jpg',
+        'b.jpg',
+      ]);
+      final stored = await (photos.db.select(
+        photos.db.photos,
+      )..where((p) => p.mapFeatureId.equals(feeder.id))).get();
+      expect(stored, hasLength(20), reason: "the other writer's only");
+      expect(service.photosPreparing(feeder.id), 0);
+    });
+
+    testWidgets('S05-21 AC2: a WriteRefused with the reason limit says the '
+        'limit\'s message', (tester) async {
+      final (photos, service) = await open(
+        tester,
+        const WriteRefused(WriteRefusalReason.limit),
+      );
+      await pick(tester, photos, ['a.jpg', 'b.jpg']);
+
+      expect(service.saved, [2]);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(overLimitMessage(PhotoTarget.feature, 2)),
+        findsOneWidget,
+      );
+      expect(find.text(photosFailedMessage), findsNothing);
+      expect(photos.intake.discarded, hasLength(2));
+    });
+
+    for (final (name, error) in <(String, Object Function())>[
+      (
+        'a WriteRefused with another reason (invalid)',
+        () => const WriteRefused(WriteRefusalReason.invalid),
+      ),
+      (
+        "an ArgumentError (a caption too long, as the repository's caption "
+            'check throws it)',
+        () => ArgumentError.value('a' * 201, 'captions', 'Too long'),
+      ),
+    ]) {
+      testWidgets('S05-21 AC2: a refusal that isn\'t the limit, $name, says '
+          '"The photos couldn\'t be added. Try again.", not the limit\'s '
+          'message', (tester) async {
+        final (photos, service) = await open(tester, error());
+        await pick(tester, photos, ['a.jpg', 'b.jpg']);
+
+        expect(service.saved, [2]);
+        expect(tester.takeException(), isNull);
+        expect(mapTabSnack(photosFailedMessage), findsOneWidget);
+        expect(
+          find.text(overLimitMessage(PhotoTarget.feature, 2)),
+          findsNothing,
+        );
+        expect(photos.intake.discarded, hasLength(2));
+      });
+    }
   });
 }

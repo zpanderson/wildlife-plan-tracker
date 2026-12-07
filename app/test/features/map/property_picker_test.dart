@@ -22,6 +22,8 @@ import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
+import '../../support/discard_helpers.dart'
+    show answerToolQuestion, toolDiscardDialog, toolDiscardTitled;
 import '../../support/feature_helpers.dart';
 import '../../support/import_rules.dart';
 import '../../support/test_app.dart';
@@ -356,8 +358,21 @@ void main() {
             await goTo(tester, '/home?propertyId=${b.id}');
           } else {
             await openHomeTab(tester);
-            await chooseProperty(tester, 'Bar B');
+            await tester.tap(title);
+            await tester.pumpAndSettle();
+            await tester.tap(sheetRow('Bar B'));
+            await tester.pumpAndSettle();
           }
+          // Changed on 2026-12-06 by S05-20 (D43, which amends D25's "a
+          // change of property ends any tool in progress" to "…after
+          // asking, when the tool holds unsaved work"): a drawing with a
+          // point, a dragged "Move" and a changed shape edit ask S05-20's
+          // question first, and "Discard" goes on as before. Was: every
+          // tool ended with no question.
+          final asks = {Tool.drawing, Tool.move, Tool.shapeEdit}.contains(tool);
+          expect(toolDiscardDialog, asks ? findsOneWidget : findsNothing);
+          if (asks) await answerToolQuestion(tester, discard: true);
+          expect(switcherHeading, findsNothing);
           expect(appBarText('Bar B'), findsOneWidget);
           expect(await lastPropertyId(f.app), b.id);
 
@@ -396,6 +411,14 @@ void main() {
       expect(dialog, findsOneWidget);
 
       await goTo(tester, '/home?propertyId=${b.id}');
+      // Changed on 2026-12-06 by S05-20 (D43): the moved point is unsaved
+      // work, so S05-20's question asks first, over the box; "Discard"
+      // goes on as before. Was: no question.
+      expect(
+        toolDiscardTitled('Discard the move of Feeder 4 on Home Ranch?'),
+        findsOneWidget,
+      );
+      await answerToolQuestion(tester, discard: true);
       // The dialog is the app's (root navigator), so it is still up; its
       // "Move" now closes it and saves nothing.
       expect(dialog, findsOneWidget);

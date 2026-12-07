@@ -3,6 +3,11 @@
 // (S04-3 AC6); when the write is refused (S04-34 AC9) the form stays open
 // with its values, but its suggesters stay closed, as observation 129's
 // were before D04-19's `reopen()` (observation 137).
+//
+// 2026-12-05 (developer, S05-24 AC1): the test changes to expect the fix,
+// as AC1 asks, and loses "(as built)" (T3). A refused Save now reopens the
+// suggesters through the session's refusal hook (`save(onRefused:)`), so
+// the next edit of the address asks after the pause, as before Save.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/address_lookup.dart';
@@ -23,9 +28,9 @@ Future<void> _streetAndPause(WidgetTester tester, String text) async {
 }
 
 void main() {
-  testWidgets('QA observation 137 (as built): after a refused Save, Edit '
-      'property stays open with its values, but an edit of its address asks '
-      'no lookup until the form is opened again', (tester) async {
+  testWidgets('QA observation 137 (S05-24 AC1): after a refused Save, Edit '
+      'property stays open with its values, and the next edit of its '
+      'address asks a lookup after the pause, once', (tester) async {
     final app = TestApp()..addressLookup.available = true;
     final property = await fullProperty(app);
     await openFullEdit(tester, app, property);
@@ -44,7 +49,11 @@ void main() {
 
     await _streetAndPause(tester, '1234 County Road 104');
     await tester.pump(lookupPause * 3);
-    expect(app.addressLookup.requests, hasLength(1), reason: 'closed');
+    expect(app.addressLookup.requests, hasLength(2), reason: 'reopened');
+    expect(
+      app.addressLookup.requests.last.query,
+      startsWith('1234 County Road 104'),
+    );
     expect(tester.takeException(), isNull);
   });
 }

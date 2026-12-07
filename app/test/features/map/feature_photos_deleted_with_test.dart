@@ -103,15 +103,19 @@ Future<void> _tapDelete(WidgetTester tester) async {
   final scrollable = _inSheet(find.byType(Scrollable)).first;
   tester.state<ScrollableState>(scrollable).position.jumpTo(0);
   await _frames(tester);
+  // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box, opens
+  // today's dialog, unchanged.
   final delete = _inSheet(
     find.ancestor(
-      of: find.text('Delete'),
+      of: find.text('Remove'),
       matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
     ),
   );
   await tester.scrollUntilVisible(delete, 100, scrollable: scrollable);
   await _frames(tester);
   await tester.tap(delete);
+  await _frames(tester);
+  await tester.tap(find.byKey(const ValueKey('remove-delete')));
   await _frames(tester);
 }
 

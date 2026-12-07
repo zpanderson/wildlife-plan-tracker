@@ -24,6 +24,7 @@ import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 
 Finder get sheet => find.byType(FeatureSheet);
 
@@ -146,7 +147,8 @@ void main() {
       expect(inSheet(find.text('Not in the current plan')), findsNothing);
       expect(inSheet(find.text('By the windmill')), findsOneWidget);
       expect(inSheet(find.text('30.75102, -98.67541')), findsOneWidget);
-      for (final label in ['Log work here', 'Edit', 'Move', 'Delete']) {
+      // S05-5 AC1 (2026-12-06): "Delete" is now "Remove".
+      for (final label in ['Log work here', 'Edit', 'Move', 'Remove']) {
         expect(sheetButton(label), findsOneWidget, reason: label);
       }
       // The map draws it selected while the sheet is open.
@@ -765,7 +767,10 @@ void main() {
       await openMapTab(tester);
 
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       expect(find.text('Delete Feeder 4?'), findsOneWidget);
       expect(
         find.text(
@@ -778,7 +783,10 @@ void main() {
       expect((await map.row(feeder.id)).deletedAt, isNull);
       expect(sheet, findsOneWidget);
 
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
       await tester.pumpAndSettle();
       expect((await map.row(feeder.id)).deletedAt, isNotNull);
@@ -797,12 +805,19 @@ void main() {
       await openMapTab(tester);
 
       await openFeature(tester, map, feeder.id);
-      await tapSheetButton(tester, 'Delete');
+      // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
+      // opens today's dialog, unchanged.
+      await tapSheetButton(tester, 'Remove');
+      await chooseDeleteInRemoveBox(tester);
       expect(find.text('It will be removed from the map.'), findsOneWidget);
     });
   });
 
   group('S03-10 AC7: "Log work here"', () {
+    // Changed on 2026-12-07 by S05-28 AC3: today, the form's date and the
+    // entry's, is read from the clock in the zone the test runs in (D2),
+    // where it was Nov 28, 2026, which is Nov 29 east of UTC+9. The clock
+    // and the assertions are as they were.
     testWidgets('S03-10 AC7: a practice in the plan for today\'s year opens '
         'its form, dated today, with "Location on map" set to the feature; '
         'saving links the entry, which the sheet lists', (tester) async {
@@ -819,7 +834,7 @@ void main() {
       await tapSheetButton(tester, 'Log work here');
       expect(appBarText('Log work'), findsOneWidget);
       expect(find.text('Fill feeders'), findsOneWidget);
-      expect(find.text('Nov 28, 2026'), findsOneWidget);
+      expect(find.text(localDateText(map.app.now)), findsOneWidget);
       final field = find.byKey(const ValueKey('location-on-map'));
       await tester.ensureVisible(field);
       expect(
@@ -831,7 +846,7 @@ void main() {
 
       final entry = (await map.db.select(map.db.logEntries).get()).single;
       expect(entry.practiceKey, practices.first.practiceKey);
-      expect(entry.startDate, DateTime.utc(2026, 11, 28));
+      expect(entry.startDate, localDate(map.app.now));
       expect(await map.linked(entry.id), {feeder.id});
       expect(sheet, findsOneWidget);
       await scrollSheetTo(tester, find.byKey(ValueKey('entry-${entry.id}')));

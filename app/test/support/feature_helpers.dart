@@ -157,6 +157,59 @@ class FeatureTestApp {
     ],
   );
 
+  /// A placement of feature [featureId] written by SQL (S05-3): from [from]
+  /// (`YYYY-MM-DD`; null from the beginning), holding [shape] (GeoJSON
+  /// text; null for "not there"), made at [createdAt]. The derived
+  /// `map_features.geometry` isn't touched.
+  Future<void> rawPlacement(
+    String id,
+    String propertyId,
+    String featureId, {
+    String? from,
+    String? shape,
+    String createdAt = '2026-03-14T11:00:00.000Z',
+  }) => db.customStatement(
+    'INSERT INTO map_feature_placements (id, created_at, created_by, '
+    'updated_at, updated_by, deleted_at, property_id, map_feature_id, '
+    'effective_from, geometry) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)',
+    [
+      id,
+      createdAt,
+      'other-user',
+      createdAt,
+      'other-user',
+      propertyId,
+      featureId,
+      from,
+      shape,
+    ],
+  );
+
+  /// A boundary row of property [propertyId] written by SQL (S05-3): from
+  /// [from] (null from the beginning), holding [outline] (GeoJSON text;
+  /// null for no boundary). `properties.boundary` isn't touched.
+  Future<void> rawBoundaryRow(
+    String id,
+    String propertyId, {
+    String? from,
+    String? outline,
+    String createdAt = '2026-03-14T11:00:00.000Z',
+  }) => db.customStatement(
+    'INSERT INTO property_boundaries (id, created_at, created_by, '
+    'updated_at, updated_by, deleted_at, property_id, effective_from, '
+    'boundary) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+    [
+      id,
+      createdAt,
+      'other-user',
+      createdAt,
+      'other-user',
+      propertyId,
+      from,
+      outline,
+    ],
+  );
+
   /// The stored row of feature [id].
   Future<MapFeature> row(String id) =>
       (db.select(db.mapFeatures)..where((f) => f.id.equals(id))).getSingle();
@@ -185,5 +238,32 @@ Future<void> pushTo(WidgetTester tester, String location) async {
   unawaited(
     GoRouter.of(tester.element(find.byType(Navigator).first)).push(location),
   );
+  await tester.pumpAndSettle();
+}
+
+/// In the open date picker, enters [date] by typing it, and taps OK
+/// (S05-11's form; the picker's "Switch to input").
+Future<void> enterPickerDate(WidgetTester tester, DateTime date) async {
+  await tester.tap(find.byTooltip('Switch to input'));
+  await tester.pumpAndSettle();
+  final mm = date.month.toString().padLeft(2, '0');
+  final dd = date.day.toString().padLeft(2, '0');
+  await tester.enterText(
+    find.descendant(
+      of: find.byType(DatePickerDialog),
+      matching: find.byType(TextField),
+    ),
+    '$mm/$dd/${date.year}',
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
+/// S05-5 AC3: "Delete" in "Remove Feeder 4?", the box the feature sheet's
+/// "Remove" opens: the box closes and today's "Delete Feeder 4?" dialog
+/// shows.
+Future<void> chooseDeleteInRemoveBox(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('remove-delete')));
   await tester.pumpAndSettle();
 }

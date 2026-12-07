@@ -20,6 +20,8 @@ import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
+import '../../support/boundary_box_helpers.dart'
+    show removeFromEveryYear, tapBox;
 import '../../support/discard_helpers.dart' show discardShapeChanges;
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
@@ -616,8 +618,12 @@ void main() {
       expect((await stored(map, property.id)).boundary, isNotNull);
     });
 
-    testWidgets('S03-12 AC7: "Delete" clears the boundary, keeps total acres, '
-        'and the camera fits the features instead', (tester) async {
+    // Changed on 2026-12-06 by S05-8 AC2: "Delete the property boundary?"
+    // asks "No boundary from" or "Remove it from every year"; the old
+    // "Delete" is "Remove it from every year", which removes every row.
+    testWidgets('S03-12 AC7: "Delete" ("Remove it from every year" since '
+        'S05-8) clears the boundary, keeps total acres, and the camera fits '
+        'the features instead', (tester) async {
       final (map, property) = await hilltop(
         tester,
         totalAcres: 264.3,
@@ -625,8 +631,7 @@ void main() {
       );
       await openBoundary(tester, map);
       await tapSheet(tester, 'Delete boundary');
-      await tester.tap(dialogButton('Delete'));
-      await tester.pumpAndSettle();
+      await tapBox(tester, removeFromEveryYear);
       expect(find.byType(BoundarySheet), findsNothing);
       final row = await stored(map, property.id);
       expect(row.boundary, isNull);

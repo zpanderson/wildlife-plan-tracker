@@ -5,7 +5,9 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
+import '../../support/write_refusal_matchers.dart';
 import 'photo_test_helpers.dart';
 
 void main() {
@@ -101,12 +103,14 @@ void main() {
         for (var i = 0; i < 19; i++) prepared(propertyId),
       ]);
       final preparation = features.startPreparing(feature, 2);
+      // S05-21 AC2 (2026-12-06, D45): the limit refuses with a
+      // WriteRefused whose reason is limit, no longer an ArgumentError.
       await expectLater(
         features.addPhotos(feature, [
           prepared(propertyId),
           prepared(propertyId),
         ], preparation: preparation),
-        throwsArgumentError,
+        throwsRefused(WriteRefusalReason.limit),
       );
       expect(await data.allOn(featureId: feature), hasLength(19));
       expect(features.photosPreparing(feature), 0);

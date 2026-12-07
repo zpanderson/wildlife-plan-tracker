@@ -6,6 +6,12 @@
 // fake repositories. S04-47 AC2 (added 2026-12-05): a reminder whose route
 // is pushed is dropped the same way, Add property's included until it has
 // gone Home.
+//
+// Since S05-19 (2026-12-05) each form's session (D42) is busy instead of
+// the form passing `busy`; these tests are unchanged. S05-19 AC9 adds Log
+// work for another property, and QA round 27's
+// `s04_47_add_property_round27_qa_test.dart` is merged here (review R6,
+// merge on touch) as the group "QA S04-47 AC2 (round 27)".
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,9 +31,12 @@ import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dar
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
+import 'package:wildlife_plan_tracker/core/widgets/entry_texts.dart';
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
+import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_texts.dart'
@@ -41,7 +50,8 @@ import '../../support/plan_edit_helpers.dart';
 import '../../support/property_helpers.dart'
     as property
     show textIn, typeIn, tapHomeMenu, useScreenSize;
-import '../../support/schedule_helpers.dart' show routerOf;
+import '../../support/schedule_helpers.dart'
+    show routerOf, scheduleApp, windowed;
 import '../../support/test_app.dart';
 import '../import/practice_editor_discard_test.dart'
     as practice
@@ -152,13 +162,23 @@ class _HeldFeatures extends MapFeatureRepository with _Hold {
         currentUserId: app.settings.currentUserId,
       );
 
+  // S05-5 (2026-12-06): the form adds through `addPlaced` (with "On the
+  // property since"), which `add` calls too; the hold is there. Was an
+  // override of `add`.
   @override
-  Future<StoredMapFeature> add(
+  Future<StoredMapFeature> addPlaced(
     String propertyId,
-    MapFeatureFields fields,
-  ) async {
+    MapFeatureFields fields, {
+    DateTime? since,
+    DateTime? takenDown,
+  }) async {
     await hold();
-    return super.add(propertyId, fields);
+    return super.addPlaced(
+      propertyId,
+      fields,
+      since: since,
+      takenDown: takenDown,
+    );
   }
 
   @override
@@ -398,6 +418,62 @@ Future<void> _saveHeld(WidgetTester tester, _Open open) async {
 Future<List<Object>> _tapSave(WidgetTester tester) =>
     tapCatchingErrors(tester, _save);
 
+/// QA round 27: whether the held selection ends with an error.
+var _r27SelectionFails = false;
+
+String _r27Payload(String route) =>
+    notificationPayload(route: route, fireAt: DateTime.utc(2026, 12, 10, 8));
+
+/// QA round 27: Home Ranch, current, and the app pumped with the new
+/// property's selection held until [selecting] completes. Returns Home
+/// Ranch and the number of selections made so far.
+Future<(TestApp, String, int Function())> _r27App(
+  WidgetTester tester,
+  Completer<void> selecting,
+) async {
+  final app = TestApp();
+  final home = await app.propertyService.save(
+    fields: const PropertyFields(name: 'Home Ranch', totalAcres: 1250),
+  );
+  await app.setLastProperty(home.id);
+  var reads = 0;
+  property.useScreenSize(tester, height: 3000);
+  await _pump(tester, app, [
+    currentPropertySelectorProvider.overrideWith(
+      (ref) => CurrentPropertySelector(
+        settings: app.settings,
+        endOverview: () => () {},
+        readBack: (_) {
+          reads++;
+          // Made here, in the zone that selects, so that an error it
+          // completes with reaches that zone (a test's guarded tap).
+          final held = Completer<void>();
+          unawaited(
+            selecting.future.then((_) {
+              if (_r27SelectionFails) {
+                held.completeError(StateError('QA: selection failed'));
+              } else {
+                held.complete();
+              }
+            }),
+          );
+          return held.future;
+        },
+      ),
+    ),
+  ]);
+  return (app, home.id, () => reads);
+}
+
+/// QA round 27: opens Add property and types the name.
+Future<void> _r27OpenAdd(WidgetTester tester) async {
+  unawaited(routerOf(tester).push<Object?>(AppRoutes.newProperty));
+  await tester.pumpAndSettle();
+  await property.typeIn(tester, 'Name', 'Creek Place');
+  await tester.ensureVisible(_save);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   for (final form in _forms) {
     group('S04-34 on ${form.name}', () {
@@ -635,6 +711,175 @@ void main() {
       expect(find.byType(PropertyFormScreen), findsNothing);
       expect(appBarText('Creek Place'), findsOneWidget, reason: 'Home');
       expect(_registered(tester), isFalse);
+      final creek = (await app.properties.getAll()).singleWhere(
+        (p) => p.name == 'Creek Place',
+      );
+      expect(await app.settings.getValue(SettingKeys.lastPropertyId), creek.id);
+    });
+  });
+
+  group('S05-19 AC9: a form that saved goes Home after a wait', () {
+    testWidgets('S05-19 AC9 (observation 103): Log work for another property, '
+        'opened on its own, stays busy after its write until it has gone '
+        'Home: a reminder\'s pushed route while its property is made '
+        'current is dropped with "Saving…", and Home then shows that '
+        'property', (tester) async {
+      final (app, home, _) = await scheduleApp();
+      final creek = await app.addProperty('Creek Place');
+      final (_, [fence]) = await app.addPlan(
+        creek.id,
+        practices: [windowed('Fence repair', Activity.habitatControl, 1, 12)],
+      );
+      Completer<void>? selecting;
+      var reads = 0;
+      await _pump(tester, app, [
+        currentPropertySelectorProvider.overrideWith(
+          (ref) => CurrentPropertySelector(
+            settings: app.settings,
+            endOverview: () => () {},
+            readBack: (_) {
+              reads++;
+              return selecting?.future ?? Future<void>.value();
+            },
+          ),
+        ),
+      ]);
+      routerOf(tester)
+          .go(AppRoutes.logPractice(fence.practiceKey, propertyId: creek.id));
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryFormScreen), findsOneWidget);
+      expect(routerOf(tester).canPop(), isFalse, reason: 'opened on its own');
+      final before = reads;
+
+      selecting = Completer<void>();
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(reads, before + 1, reason: 'written; Creek Place is selected');
+      expect(find.byType(EntryFormScreen), findsOneWidget);
+      expect(_registered(tester), isTrue, reason: 'still busy');
+
+      app.notifications.tap(_r27Payload(AppRoutes.propertyDetails(home.id)));
+      await tester.pumpAndSettle();
+      expect(find.text(EntryTexts.savingWait), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(EntryFormScreen), findsOneWidget);
+      expect(appBarText('Home Ranch'), findsNothing, reason: 'not pushed');
+
+      selecting.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(EntryFormScreen), findsNothing);
+      expect(appBarText('Creek Place'), findsOneWidget, reason: 'Home');
+      expect(_registered(tester), isFalse);
+      expect(await app.settings.getValue(SettingKeys.lastPropertyId), creek.id);
+      expect(await app.db.select(app.db.logEntries).get(), hasLength(1));
+    });
+  });
+
+  // Merged from QA round 27's `s04_47_add_property_round27_qa_test.dart` on
+  // 2026-12-05 by S05-19 (merge on touch). "Add property after its write,
+  // while the new property is made current (`selectCurrentProperty` held by
+  // a fake read-back). The developer's test covers a pushed route; these
+  // cover Home's route, the selection failing, and the form disposed while
+  // it runs."
+  group('QA S04-47 AC2 (round 27): Add property until it has gone Home', () {
+    setUp(() => _r27SelectionFails = false);
+
+    testWidgets('QA S04-47 AC2: a Home route reminder while the new property '
+        'is made current shows "Saving…" with no dialog and is dropped; '
+        'Home then shows the new property', (tester) async {
+      final selecting = Completer<void>();
+      final (app, homeId, reads) = await _r27App(tester, selecting);
+      await _r27OpenAdd(tester);
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(reads(), 1);
+      expect(formGuardsOf(tester).hasChanges, isTrue, reason: 'still busy');
+
+      for (var tap = 0; tap < 2; tap++) {
+        app.notifications.tap(_r27Payload('/home?propertyId=$homeId'));
+        await tester.pumpAndSettle();
+        expect(_saving, findsOneWidget);
+        expect(find.byType(SnackBar), findsOneWidget, reason: 'once');
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(PropertyFormScreen), findsOneWidget);
+      }
+
+      selecting.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PropertyFormScreen), findsNothing);
+      expect(appBarText('Creek Place'), findsOneWidget);
+      expect(formGuardsOf(tester).hasChanges, isFalse);
+      final creek = (await app.properties.getAll()).singleWhere(
+        (p) => p.name == 'Creek Place',
+      );
+      expect(await app.settings.getValue(SettingKeys.lastPropertyId), creek.id);
+    });
+
+    // Changed on 2026-12-05 by S05-19 AC2 (D42): `refusesPush()` is gone;
+    // the same check is the pure query `mayPush` (true here).
+    testWidgets('QA S04-47 AC2: when making the new property current throws, '
+        'the error goes on as before (no `go`); the form is unregistered, '
+        'so a pushed reminder then opens, and Back leaves with no question; '
+        'the property is saved once', (tester) async {
+      final selecting = Completer<void>();
+      final (app, homeId, reads) = await _r27App(tester, selecting);
+      await _r27OpenAdd(tester);
+      // Only the app's work runs in the guarded zone; a failed expect
+      // there would never reach the test.
+      final errors = <Object>[];
+      await runZonedGuarded(() async {
+        await tester.tap(_save);
+        await tester.pumpAndSettle();
+      }, (error, _) => errors.add(error));
+      expect(reads(), 1);
+      expect(formGuardsOf(tester).hasChanges, isTrue, reason: 'still busy');
+
+      _r27SelectionFails = true;
+      selecting.complete();
+      await tester.pumpAndSettle();
+      expect(errors, [isA<StateError>()], reason: 'as before');
+      expect(find.byType(PropertyFormScreen), findsOneWidget, reason: 'no go');
+      expect(formGuardsOf(tester).hasChanges, isFalse, reason: 'left');
+      expect(formGuardsOf(tester).mayPush, isTrue);
+
+      app.notifications.tap(_r27Payload(AppRoutes.propertyDetails(homeId)));
+      await tester.pumpAndSettle();
+      expect(_saving, findsNothing);
+      expect(appBarText('Home Ranch'), findsWidgets, reason: 'pushed');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(PropertyFormScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(PropertyFormScreen), findsNothing);
+      expect(
+        (await app.properties.getAll()).where((p) => p.name == 'Creek Place'),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('QA S04-47 AC2: the form disposed while the new property is '
+        'made current (the stack replaced directly): no exception, and Home '
+        'then shows the new property', (tester) async {
+      final selecting = Completer<void>();
+      final (app, _, reads) = await _r27App(tester, selecting);
+      await _r27OpenAdd(tester);
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(reads(), 1);
+
+      routerOf(tester).go(AppRoutes.home);
+      await tester.pumpAndSettle();
+      expect(find.byType(PropertyFormScreen), findsNothing);
+      expect(formGuardsOf(tester).hasChanges, isFalse, reason: 'disposed');
+
+      selecting.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(appBarText('Creek Place'), findsOneWidget);
       final creek = (await app.properties.getAll()).singleWhere(
         (p) => p.name == 'Creek Place',
       );

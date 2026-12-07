@@ -9,6 +9,7 @@ import '../../core/data/providers.dart';
 import '../../core/domain/attachments.dart';
 import '../../core/domain/document_kind.dart';
 import '../../core/domain/photos/photo_messages.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/failed_write.dart';
@@ -65,12 +66,16 @@ class PropertyDocumentsSection extends ConsumerWidget {
     try {
       await documents.addAttached(added, propertyId: propertyId);
     } on Object catch (error) {
-      if (error is! Exception && error is! ArgumentError) rethrow;
+      // A refusal or a failed save; anything else is a bug and surfaces
+      // (S05-21 AC3, v0.4.0 observation 130).
+      if (!isWriteRefusal(error)) rethrow;
       await service.discard(added);
+      // The limit's message is chosen by the refusal's reason, never by
+      // the error's class (S05-21 AC2, D45).
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            error is ArgumentError
+            refusalReason(error) == WriteRefusalReason.limit
                 ? tooManyPropertyDocumentsMessage
                 : "The document couldn't be saved.",
           ),

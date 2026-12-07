@@ -113,8 +113,9 @@ class EntryFeatureRepository extends StampedRepository {
 
   /// The features entry [entryId] is linked to by live links, deleted
   /// features included (they show as "Feeder 4 (deleted)", Q110), in the
-  /// order they were linked (S03-10 AC8, AC9). Emitted again when a link or
-  /// one of the features changes.
+  /// order they were linked (S03-10 AC8, AC9), each with its live
+  /// placements (S05-1 AC8). Emitted again when a link, one of the features
+  /// or one of their placements changes.
   Stream<List<StoredMapFeature>> watchFeaturesForEntry(String entryId) {
     final query =
         db.select(db.entryFeatures).join([
@@ -122,6 +123,7 @@ class EntryFeatureRepository extends StampedRepository {
               db.mapFeatures,
               db.mapFeatures.id.equalsExp(db.entryFeatures.mapFeatureId),
             ),
+            livePlacementsJoin(db),
           ])
           ..where(
             db.entryFeatures.logEntryId.equals(entryId) &
@@ -130,12 +132,9 @@ class EntryFeatureRepository extends StampedRepository {
           ..orderBy([
             OrderingTerm.asc(db.entryFeatures.createdAt),
             OrderingTerm.asc(db.entryFeatures.id),
+            ...livePlacementsOrder(db),
           ]);
-    return query.watch().map(
-      (rows) => [
-        for (final row in rows) StoredMapFeature(row.readTable(db.mapFeatures)),
-      ],
-    );
+    return query.watch().map((rows) => storedFeatures(db, rows));
   }
 
   /// The entries linked to feature [featureId] by live links, leaving out

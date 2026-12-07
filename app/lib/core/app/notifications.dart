@@ -13,7 +13,9 @@ import '../domain/reminders/notification_requests.dart';
 import '../platform/notification_scheduler.dart';
 import '../widgets/schedule_widgets.dart' show entrySavedMessage;
 import 'app_routes.dart';
+import 'current_property.dart' show currentPropertySelectorProvider;
 import 'form_guards.dart';
+import 'property_route.dart' show propertyIdParam;
 import 'screen_notice.dart';
 
 /// The phone's notifications (S03-5). Widget tests override it with a
@@ -200,22 +202,45 @@ final notificationsEnabledProvider = FutureProvider.autoDispose<bool?>((
 /// navigator closes (triage R3.2, AC6), so none is left over Home.
 ///
 /// Before any other route is pushed, nothing asks, but while a form's Save
-/// runs ([FormGuards.refusesPush]) the tap is dropped and the form says
-/// "Saving…" (S04-47): the form closes by popping the top route when its
-/// save ends, which would otherwise close the pushed screen instead.
+/// runs, or a form closes itself after "Discard" ([FormGuards.mayPush]),
+/// the tap is dropped and a form whose Save runs says "Saving…"
+/// ([FormGuards.tellSaving]; S04-47): the form closes by popping the top
+/// route when its save ends, which would otherwise close the pushed screen
+/// instead.
+///
+/// A route that names another property than the one the map's tools run
+/// on ([askBeforeProperty], `CurrentPropertySelector.askBefore`) asks the
+/// tools that hold unsaved work before it opens (D43, S05-20): Home's
+/// after the forms have answered "Discard" and before any is dropped, so
+/// "Keep editing" on either leaves both as they were (AC7); any other
+/// before it is pushed. "Keep editing" drops the tap. A route for the
+/// property the tools run on asks them nothing (AC4).
 Future<void> openNotificationRoute(
   GoRouter router,
   String route, {
   void Function()? onSavedOnHome,
   FormGuards? guards,
+  Future<bool>? Function(String propertyId)? askBeforeProperty,
 }) async {
-  if (Uri.parse(route).path == AppRoutes.home) {
-    if (guards != null && !await guards.mayReplaceStack()) return;
+  final uri = Uri.parse(route);
+  final propertyId = uri.queryParameters[propertyIdParam];
+  Future<bool>? askTools() =>
+      propertyId == null ? null : askBeforeProperty?.call(propertyId);
+  if (uri.path == AppRoutes.home) {
+    if (guards != null) {
+      if (!await guards.mayReplaceStack(then: askTools)) return;
+    } else if (askTools() case final asking? when !await asking) {
+      return;
+    }
     closeRootPopups(router);
     router.go(route);
     return;
   }
-  if (guards != null && guards.refusesPush()) return;
+  if (guards != null && !guards.mayPush) {
+    guards.tellSaving();
+    return;
+  }
+  if (askTools() case final asking? when !await asking) return;
   final result = await router.push<Object?>(route);
   if (result == true && _showsHome(router)) onSavedOnHome?.call();
 }
@@ -283,6 +308,8 @@ class _NotificationTapsState extends ConsumerState<NotificationTaps> {
         widget.router,
         route,
         guards: ref.read(formGuardsProvider),
+        // D25's one function asks the map's tools (D43, S05-20 AC7).
+        askBeforeProperty: ref.read(currentPropertySelectorProvider).askBefore,
         onSavedOnHome: () {
           if (mounted) {
             ref.read(homeNoticeProvider.notifier).post(entrySavedMessage);

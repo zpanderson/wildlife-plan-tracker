@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -122,6 +123,11 @@ class _RenderMeasureSlot extends RenderProxyBox {
 /// The space between the map's edges, the credit and the overlays.
 const _overlayMargin = 8.0;
 
+/// The action's height: the property map's "Add", a
+/// `FloatingActionButton.extended`, which is 56 dp at any text size. Below
+/// that and its 8 dp margin the action steps aside (S05-11).
+const _actionHeight = 56.0;
+
 /// The least height the status cards keep above the empty map card: the
 /// banner's icon and first lines, the rest a scroll away (D03-111).
 const _minStatusHeight = 120.0;
@@ -131,6 +137,11 @@ const _minStatusHeight = 120.0;
 /// map card keeps it too when a snack bar leaves little room (S03-32 AC6):
 /// its "Add a point" and a little above it.
 const _minYieldingCardHeight = 96.0;
+
+/// The least width the cards' column keeps beside the map's buttons when
+/// the center isn't kept clear: the "More" chip's pill at 2.0x text
+/// (111.5 dp), rounded up (D47, S05-31).
+const _minCardsWidth = 120.0;
 
 /// Everything drawn over the map, laid out so nothing covers the credit or
 /// another overlay at any text size (D03-111). Over the map, above the
@@ -150,7 +161,10 @@ const _minYieldingCardHeight = 96.0;
 ///   still anchored at its bottom, so "Close legend" stays in view.
 /// - [buttons], bottom right: the map's own buttons, in a column beside the
 ///   two above, so neither runs under them. New map buttons go in
-///   `MapButtons`.
+///   `MapButtons`. Their columns take at most, with [keepCenterClear], the
+///   width that keeps them right of the center square with 8 dp to spare,
+///   and otherwise the width that leaves the cards [_minCardsWidth];
+///   `MapButtons` shows the first of them that fit whole (D47, S05-31).
 /// - [action], along the bottom, at the end: the screen's main action (the
 ///   "Add" button), in a row of its own under everything else.
 ///
@@ -245,18 +259,33 @@ class MapOverlays extends StatelessWidget {
   Widget _layout(
     BuildContext context,
     BoxConstraints constraints,
-    Widget? action, {
+    Widget? shownAction, {
     required double covered,
+  }) {
+    final bottom =
+        math.max(
+          MapCredit.heightFor(context, attribution, constraints.maxWidth),
+          covered,
+        ) +
+        _overlayMargin;
+    // The action steps aside while a snack bar leaves it no room, as the
+    // Scaffold's own button would be lifted off the top (S05-11; QA's S05-10
+    // AC11 test at 2.0x text): it is back when the snack bar goes.
+    final room = constraints.maxHeight - _overlayMargin - bottom;
+    final action = room >= _actionHeight + _overlayMargin ? shownAction : null;
+    return _laidOut(constraints, action, bottom: bottom);
+  }
+
+  Widget _laidOut(
+    BoxConstraints constraints,
+    Widget? action, {
+    required double bottom,
   }) => Padding(
     padding: EdgeInsets.fromLTRB(
       _overlayMargin,
       _overlayMargin,
       _overlayMargin,
-      math.max(
-            MapCredit.heightFor(context, attribution, constraints.maxWidth),
-            covered,
-          ) +
-          _overlayMargin,
+      bottom,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -284,7 +313,28 @@ class MapOverlays extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: _overlayMargin),
-              Align(alignment: Alignment.bottomCenter, child: buttons),
+              Align(
+                alignment: Alignment.bottomCenter,
+                // The buttons' columns stop short of the center square
+                // while it is kept clear, and otherwise leave the cards
+                // their least width; `MapButtons` shows as many as fit
+                // whole (D47, S05-31).
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: math.max(
+                      0.0,
+                      keepCenterClear
+                          ? constraints.maxWidth / 2 -
+                                MapCrosshair.size / 2 -
+                                2 * _overlayMargin
+                          : constraints.maxWidth -
+                                3 * _overlayMargin -
+                                _minCardsWidth,
+                    ),
+                  ),
+                  child: buttons,
+                ),
+              ),
             ],
           ),
         ),
@@ -328,7 +378,7 @@ class _CardsColumn extends StatelessWidget {
     final measure = this.measure;
     // The status cards' scrolling column, measured for the overview's fit.
     Widget status() {
-      final column = _Scrolling(
+      final column = _StatusScrolling(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -401,6 +451,216 @@ class _CardsColumn extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The texts of [MapOverlays] (S05-15; design 6.11, 11).
+abstract final class MapOverlayTexts {
+  /// The sign that the status cards scroll, with a down arrow.
+  static const more = 'More';
+
+  /// What a screen reader reads for it.
+  static const moreMessages = 'More messages';
+}
+
+/// The status cards' column (S05-15): [child] at its own height, scrolling
+/// when there isn't room for it, and while more of it lies below, a "More"
+/// chip centered on its bottom edge, over the cards and inside the column
+/// (design 11, "The form of S05-15's sign"). So no more of the map is
+/// covered than before, and the column's size, which
+/// [MapStatusCardsMeasure] reports, is the scroll view's. A tap on the chip
+/// scrolls on by what shows, less [_MoreChip.target], or to the end; the
+/// cards still scroll by dragging. It is gone when everything fits and at
+/// the end, where it would cover the last lines.
+///
+/// Whole or absent (D47, S05-31): the chip shows only in a column at least
+/// [_MoreChip.target] high and wide, so its target is never cut; in a
+/// column narrower than its pill, the pill and its label shrink to fit,
+/// inside a target still [_MoreChip.target] each way.
+class _StatusScrolling extends StatefulWidget {
+  const _StatusScrolling({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_StatusScrolling> createState() => _StatusScrollingState();
+}
+
+class _StatusScrollingState extends State<_StatusScrolling> {
+  final _controller = ScrollController();
+
+  /// Whether more of the column lies below what shows.
+  var _more = false;
+
+  /// Less than this left below counts as the end: no more than the last
+  /// card's own margin is cut, so there is nothing more to show, and the
+  /// chip would only cover that card's last line (its "Clear" at large
+  /// text, S03-13 AC2).
+  static const _end = _overlayMargin;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _follow(ScrollMetrics metrics) {
+    final more = metrics.extentAfter > _end;
+    if (more != _more && mounted) setState(() => _more = more);
+  }
+
+  /// After each layout, as the cards come and go or the text grows: the
+  /// scroll view's metrics, whether or not they changed.
+  void _check() {
+    if (!mounted || !_controller.hasClients) return;
+    final position = _controller.position;
+    if (position.hasContentDimensions && position.hasViewportDimension) {
+      _follow(position);
+    }
+  }
+
+  /// "More": on by what shows, less the chip's 48 dp, or to the end if
+  /// that is nearer.
+  void _scrollOn() {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    final shows = position.viewportDimension;
+    final step = math.max(shows - _MoreChip.target, shows / 2);
+    final to = math.min(position.pixels + step, position.maxScrollExtent);
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.jumpTo(to);
+    } else {
+      unawaited(
+        _controller.animateTo(
+          to,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    return LayoutBuilder(
+      // When more lies below, the scroll view fills the column's room, so
+      // its constraints are the column's size.
+      builder: (context, constraints) => _stack(
+        chip:
+            _more &&
+            constraints.maxHeight >= _MoreChip.target &&
+            constraints.maxWidth >= _MoreChip.target,
+      ),
+    );
+  }
+
+  Widget _stack({required bool chip}) {
+    return Stack(
+      // The column's own constraints, so it is as wide as before and as
+      // tall as its cards, or the room it has.
+      fit: StackFit.passthrough,
+      children: [
+        NotificationListener<ScrollMetricsNotification>(
+          onNotification: (notification) {
+            _follow(notification.metrics);
+            return false;
+          },
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0) _follow(notification.metrics);
+              return false;
+            },
+            child: SingleChildScrollView(
+              controller: _controller,
+              primary: false,
+              child: widget.child,
+            ),
+          ),
+        ),
+        if (chip)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Center(heightFactor: 1, child: _MoreChip(onTap: _scrollOn)),
+          ),
+      ],
+    );
+  }
+}
+
+/// S05-15's sign: a pill with a down arrow and "More", in the theme's
+/// `inverseSurface` and `onInverseSurface` (a snack bar's colors), 32 dp
+/// high inside a touch target at least [target] high and wide (NFR-5). A
+/// screen reader reads "More messages".
+class _MoreChip extends StatelessWidget {
+  const _MoreChip({required this.onTap});
+
+  final VoidCallback onTap;
+
+  /// The touch target's least height and width.
+  static const target = 48.0;
+
+  /// The pill's height.
+  static const pill = 32.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Semantics(
+      button: true,
+      label: MapOverlayTexts.moreMessages,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('map-status-more'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: target,
+            minHeight: target,
+          ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            // In a column narrower than the pill, the pill and its label
+            // shrink to fit, inside the target (D47, S05-31).
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Container(
+                key: const ValueKey('map-status-more-pill'),
+                constraints: const BoxConstraints(minHeight: pill),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: ShapeDecoration(
+                  color: colors.inverseSurface,
+                  shape: const StadiumBorder(),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.arrow_downward,
+                      size: 18,
+                      color: colors.onInverseSurface,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      MapOverlayTexts.more,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.onInverseSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
