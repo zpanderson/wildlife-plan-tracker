@@ -7978,7 +7978,7 @@ to the next release; nothing depends on it.
 
 ### S05-30 A tool's bar keeps its buttons whole
 
-Status: Ready for QA (AC7 is a phone check)
+Status: Done (QA Sprint 5 round 18; AC7 is a phone check for the release)
 Traces: D05-15 and D05-16 (fixes both); MAP-3, MAP-6, NFR-5, NFR-10; S03-9 (AC3's three location messages), S03-10, S03-11, S03-32 AC6, S04-32 AC2, S05-26 AC6; D03-111, D03-140; D47 (accepted, O60); `docs/design/map-overlays-small-screens.md` 5.1 and 6
 
 Added on 2026-12-07 from the architect's design for the map's overlays on
@@ -8260,9 +8260,38 @@ network. Fixes D05-15 and D05-16.
 - **Runs** (UTC; `flutter analyze` no issues; `dart format
   --set-exit-if-changed lib test` clean): with S05-31's, below.
 
+**QA (round 18, 2026-12-07, on `50f1b90`)**
+
+Done. AC1 to AC6 pass; AC7 is the owner's phone check, with the steps
+above, which QA read and found right (`docs/qa/sprint-05-report.md`,
+"Round 18: S05-30 and S05-31").
+
+- **D05-15 and D05-16 are fixed.** On the four bars sideways, at 1.0x and
+  2.0x, nothing overflows and "Cancel" and the main button are whole in
+  the bar; with the longest message (chosen by length) at 320 x 568 dp
+  and 2.0x, "Cancel" and "Finish" are whole above it and can be tapped.
+  The same checker, run by QA on `c70cae0` (before the fix), finds both
+  defects in every state they were reported in.
+- **No height for a bar is in `lib/`** (AC4, read in the diff): a bar is
+  its padding, gap and buttons as laid out (116 dp for the crosshair's
+  bar with "Place point" on two lines, 88 dp for the drawing bars).
+- **Nothing moved where a bar had room** (AC5): QA's box probe of 300
+  states found every box on 320 x 568, 360 x 740 and 360 x 640 dp, 1.0x
+  to 2.0x, every mode, the same as at `c70cae0`; sideways, only the bars
+  (now whole), the map beside them and the chip (S05-31) changed.
+- **The checker** runs the design's seven checks. QA tightened check 5 to
+  "starts at the map's bottom edge" (it checked only "not over the
+  map"), and check 1 now leaves an exception for the test when it isn't
+  run (observation 86; test code only).
+- **Readings agreed:** the message covers the drawing bar sideways at
+  2.0x for its seconds (design 5.1); the floor is unreachable on a phone
+  (QA's probe: no overflow in windows down to 250 dp tall at 2.0x and
+  240 dp at 1.0x; shorter, "Add" steps aside before a tool can start).
+  Observation 70's `_setVisit` doc comment is reworded and right.
+
 ### S05-31 The map's buttons and the "More" chip are whole or absent
 
-Status: Ready for QA (AC9 is a phone check)
+Status: Done (QA Sprint 5 round 18; AC9 is a phone check for the release)
 Traces: observation 80 (settles it), v0.4.0's observation 21, observation 37 (T3 only; Q218); MAP-1, MAP-14, NFR-5; S03-8 AC14, S05-11, S05-15 AC1 to AC3, S05-26 AC6; D03-111, D03-140; D47 (accepted, O60); `docs/design/map-overlays-small-screens.md` 5.2, 5.3 and 6
 
 Added on 2026-12-07 from the overlays design (section 9.2). Required for
@@ -8540,6 +8569,34 @@ package change. Settles observation 80 and v0.4.0's observation 21.
   `docs/backlog/sprint-05.md`. With S05-30's: `map_screen.dart`,
   `crosshair.dart`, `drawing/drawing_bar.dart`,
   `test/support/map_body_checks.dart` (new), `docs/backlog/sprint-04.md`.
+
+**QA (round 18, 2026-12-07, on `50f1b90`)**
+
+Done. AC1 to AC8 pass; AC9 is the owner's phone check, with the steps
+above, which QA read and found right (`docs/qa/sprint-05-report.md`,
+"Round 18: S05-30 and S05-31").
+
+- **Observation 80 and v0.4.0's observation 21 are settled.** While the
+  longest message shows, the map's buttons that fit whole show, in the
+  list's order, right of the center square while it is kept clear, and
+  the rest step aside until it goes: drawing at 320 x 568 dp, "Zoom in"
+  and "Zoom out" at 1.3x and none at 2.0x; with no tool, three in a row.
+- **With no message nothing moved** (AC8): every box on today's
+  matrices' sizes is the same as at `c70cae0` (QA's probe of 180 upright
+  states), and QA's test pins where the buttons end (8 dp from the right
+  edge, 8 dp above "Add" or the credit's band), which D03-111's column
+  check doesn't.
+- **The chip** shows only in a column at least 48 dp high and wide, and
+  its pill shrinks in a narrower one. Sideways with no tool (the empty
+  map's card, the legend) it no longer shows either: before, it hung
+  above its column (observation 87). QA's tests pin both, the width
+  boundary (47 and 48 dp) and the chip's return when a message goes.
+- **The overview** gets the same limit; QA's test finds all its buttons
+  whole and right of its center square on every size and text size of
+  the grid, with no message.
+- **QA added 57 tests**, including the grid's other no-tool screens (the
+  empty map's card, the legend: 30). Observations 86 to 89, no defect.
+  Observation 37's test is un-tagged and stays (Q218).
 
 ### S05-15 The map's status cards show they scroll (optional)
 

@@ -866,4 +866,103 @@ void main() {
       });
     }
   });
+
+  // QA round 18 (2026-12-07; S05-31 AC5, D47). The developer's reading 2:
+  // the chip also steps aside in a column under 48 dp wide, where its
+  // target couldn't be whole (AC5 names only the height). And the chip is
+  // back once the column has room again, as a snack bar goes.
+  group('QA S05-31 (round 18): the "More" chip whole or absent', () {
+    // 8 dp margins either side and beside the buttons, whose width limit
+    // is then none (the screen less 144 dp), leave the cards the screen
+    // less 24 dp.
+    for (final (width, column, shows) in const [
+      (64.0, 40.0, false),
+      (71.0, 47.0, false),
+      (72.0, 48.0, true),
+    ]) {
+      testWidgets('QA S05-31 AC5 (round 18, reading 2): cut cards in a '
+          'column ${column.toInt()} dp wide '
+          '${shows ? 'show the chip, its target 48 dp each way and wholly '
+                    'inside the column' : 'show no chip, and still scroll by '
+                    'dragging'}', (tester) async {
+        await pumpOverlays(
+          tester,
+          cards: [300, 300, 300],
+          size: Size(width, 640),
+        );
+        expect(tester.takeException(), isNull);
+        expect(overflowingFlexes(tester), isEmpty);
+        final scroll = tester.getRect(statusScroll);
+        expect(scroll.width, closeTo(column, 0.01));
+        expect(position(tester).maxScrollExtent, greaterThan(8));
+        if (shows) {
+          expect(more, findsOneWidget);
+          final target = tester.getRect(more);
+          expect(target.width, greaterThanOrEqualTo(48));
+          expect(target.height, greaterThanOrEqualTo(48));
+          expect(scroll.contains(target.topLeft), isTrue, reason: '$target');
+          expect(target.right, lessThanOrEqualTo(scroll.right + 0.01));
+          expect(target.bottom, lessThanOrEqualTo(scroll.bottom + 0.01));
+          expect(tester.getRect(morePill).width, lessThanOrEqualTo(48.01));
+        } else {
+          expect(more, findsNothing);
+          await tester.drag(statusScroll, const Offset(0, -30));
+          await tester.pumpAndSettle();
+          expect(position(tester).pixels, greaterThan(0));
+          expect(more, findsNothing);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('QA S05-31 AC5 (round 18): a snack bar that leaves the cut '
+        'cards under 48 dp takes the chip away; when it goes, the chip is '
+        'back, whole, in the same place', (tester) async {
+      const size = Size(360, 220);
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final snackBar = ValueNotifier<double>(0);
+      addTearDown(snackBar.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox.expand(
+              child: MapOverlays(
+                attribution: 'USGS',
+                snackBarHeight: snackBar,
+                bodyHeight: size.height,
+                statusCards: [card(0, 300, []), card(1, 300, [])],
+                bottomCard: null,
+                buttons: const SizedBox(width: 48, height: 48),
+                action: null,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(more, findsOneWidget);
+      final before = tester.getRect(more);
+      final columnBefore = tester.getRect(statusScroll);
+      expect(columnBefore.height, greaterThanOrEqualTo(48));
+      expect(columnBefore.contains(before.topLeft), isTrue);
+
+      // The snack bar lifts the cards' bottom edge to 8 dp above it, so
+      // the column is 220 dp less the top margin, 174 and 8: 30 dp.
+      snackBar.value = 174;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(statusScroll).height, lessThan(48));
+      expect(more, findsNothing);
+      expect(overflowingFlexes(tester), isEmpty);
+
+      snackBar.value = 0;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(more, findsOneWidget);
+      expect(tester.getRect(more), before);
+      expect(tester.getRect(statusScroll), columnBefore);
+    });
+  });
 }

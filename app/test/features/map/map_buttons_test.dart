@@ -187,4 +187,81 @@ void main() {
       });
     }
   });
+
+  // QA round 18 (2026-12-07; S05-31 AC1, AC2): the count the function gives
+  // is what the `Wrap` lays out whole, in boxes off the 56 dp steps too
+  // (fractions of a dp either side of a step): every button built is
+  // inside the box, and none is laid past it.
+  group('QA S05-31 (round 18): the count and the Wrap agree', () {
+    testWidgets('QA S05-31 AC1 AC2 (round 18): in 81 boxes from 47.5 to 216.25 '
+        'dp each way, MapButtons builds mapButtonsThatFit of five, each whole '
+        'in the box', (tester) async {
+      const tips = ['Zoom in', 'Zoom out', 'Last', 'More 1', 'More 2'];
+      const sides = [
+        47.5,
+        48.0,
+        55.9,
+        103.9,
+        104.0,
+        111.99,
+        160.0,
+        215.5,
+        216.25,
+      ];
+      final controller = MapSurfaceController();
+      addTearDown(controller.dispose);
+      Widget button(String tip) => IconButton.filled(
+        style: mapButtonStyle(),
+        tooltip: tip,
+        onPressed: () {},
+        icon: const Icon(Icons.circle),
+      );
+      for (final width in sides) {
+        for (final height in sides) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: Align(
+                  alignment: Alignment.bottomRight,
+                  child: SizedBox(
+                    key: const ValueKey('box'),
+                    width: width,
+                    height: height,
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: MapButtons(
+                        controller: controller,
+                        last: button(tips[2]),
+                        more: [button(tips[3]), button(tips[4])],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          final count = mapButtonsThatFit(5, width: width, height: height);
+          final box = tester.getRect(find.byKey(const ValueKey('box')));
+          expect(
+            find.byType(IconButton),
+            findsNWidgets(count),
+            reason: '$width x $height',
+          );
+          for (final tip in tips.take(count)) {
+            final rect = tester.getRect(find.byTooltip(tip));
+            expect(rect.size, const Size(48, 48), reason: tip);
+            expect(
+              rect.left >= box.left - 0.01 &&
+                  rect.top >= box.top - 0.01 &&
+                  rect.right <= box.right + 0.01 &&
+                  rect.bottom <= box.bottom + 0.01,
+              isTrue,
+              reason: '$tip $rect outside $box',
+            );
+          }
+        }
+      }
+    });
+  });
 }
