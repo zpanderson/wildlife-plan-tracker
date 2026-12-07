@@ -1139,8 +1139,12 @@ void main() {
   // and the four buttons take one row; the status cards keep 80 dp, too
   // narrow for S05-15's "More" at 2.0x. For the analyst (the story's
   // notes: the button stays, the analyst decides).
+  // QA round 16 (2026-12-07): renamed to name observation 80, which QA
+  // recorded for this reading (T3); QA's own tests of its wider reach are
+  // in the "QA S05-26 (round 16)" group below.
   testWidgets(
-    "S05-26 AC6 (as built: S05-26's reading 2): drawing an area with the "
+    "S05-26 AC6 (as built, observation 80: S05-26's reading 2): drawing an "
+    'area with the '
     'longest message showing on a 320 x 568 dp phone at 2.0x text, on a '
     'property with a placed point, the map is under 240 dp and its four '
     'buttons sit in one row: "Zoom in" and "Zoom out" cover part of the '
@@ -1218,9 +1222,12 @@ void main() {
         'button is whole and at least 48 dp, none overlaps another, the '
         'status cards, the credit or '
         '${crosshair ? "the crosshair's square" : '"Add"'}, and they wrap '
+        // QA round 16 (2026-12-07): the crosshair half renamed to name
+        // D05-15, which QA recorded for S05-26's reading 1 (T3).
         'into columns${crosshair ? '; nothing overflows but the crosshair '
-                  "bar's own buttons (as built: S05-26's reading 1, the bar "
-                  'is 2.4 dp short at this size without the button too)' : ''
+                  "bar's own buttons (as built, D05-15: S05-26's reading 1, "
+                  'the bar is 2.4 dp short at this size without the button '
+                  'too)' : ''
                   ', and nothing overflows'}',
         (tester) async {
           await useLargeText(
@@ -1361,6 +1368,117 @@ void main() {
       );
     }
   }
+
+  group('QA S05-26 (round 16)', () {
+    /// The one flex that overflows, with by how much.
+    (String, double) onlyOverflow(WidgetTester tester) {
+      final flex = overflowingFlexes(tester).single;
+      return (
+        '${flex.debugCreator}',
+        _childrenExtent(flex) - _extent(flex, flex),
+      );
+    }
+
+    // D05-15 (QA round 16, 2026-12-07), as built: the bar of "Point at the
+    // center of the map" and "Move"'s bar (both `CrosshairBar`) need 92 dp
+    // (12 + 12 padding, the 12 dp gap and 56 dp buttons), more than
+    // D03-140's cap of 40% of a landscape body: 89.6 dp of 224 dp on a
+    // 360 dp tall phone, 73.6 dp of 184 dp on a 320 dp tall one. Text size
+    // doesn't change it, and neither does "Show property": these run on a
+    // property with no place, so no "Show property" (S05-26's reading 1).
+    // The fix's story deletes this test.
+    for (final (phone, mode, short) in [
+      (const Size(640, 360), Mode.placing, 2.4),
+      (const Size(640, 360), Mode.moving, 2.4),
+      (const Size(568, 320), Mode.placing, 18.4),
+    ]) {
+      testWidgets(
+        'QA S05-26 AC6 (round 16, as built, D05-15): ${mode.label} on a '
+        '${phone.width.toInt()} x ${phone.height.toInt()} dp phone at 1.0x '
+        'text, with no "Show property": the bar is ${short}dp short of its '
+        'fixed part, its only overflow',
+        (tester) async {
+          await useLargeText(tester, phone: phone, scale: 1);
+          await pumpMap(tester, mode);
+          expect(find.byTooltip(showPropertyLabel), findsNothing);
+          final error = tester.takeException();
+          expect('$error', contains('A RenderFlex overflowed by'));
+          final (creator, overflow) = onlyOverflow(tester);
+          expect(creator, contains("Material-[<'crosshair-bar'>]"));
+          expect(overflow, moreOrLessEquals(short, epsilon: 0.01));
+          expect(
+            tester.getRect(find.byKey(const ValueKey('crosshair-bar'))).height,
+            moreOrLessEquals(92 - short, epsilon: 0.01),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    // Observation 80 (QA round 16, 2026-12-07), as built: S05-26's
+    // reading 2 reaches further than the developer's case. With the longest
+    // of S03-9 AC3's three messages ("Location is off for …", the denied
+    // one), a 320 x 568 dp phone at 1.3x text, the largest Android 13
+    // offers, is enough. Without "Show property" the same screen has three
+    // buttons in a row, only "Zoom in" over the crosshair, and nothing
+    // overflows, so the rest is the fourth button's. A fix deletes it.
+    testWidgets(
+      'QA S05-26 AC6 (round 16, as built, observation 80): drawing an area '
+      'on a 320 x 568 dp phone at 1.3x text with "Location is off …" '
+      'showing: with "Show property" the four buttons sit in one row, "Zoom '
+      'in" and "Zoom out" cover part of the crosshair\'s square and "More" '
+      'overflows; without it, three in a row, only "Zoom in" over the '
+      'square, and nothing overflows',
+      (tester) async {
+        Future<List<String>> overCrosshair(List<String> tips) async {
+          final mapRect = tester.getRect(find.byType(MapSurface));
+          final cross = Rect.fromCenter(
+            center: mapRect.center,
+            width: MapCrosshair.size,
+            height: MapCrosshair.size,
+          );
+          final rects = {
+            for (final tip in tips) tip: tester.getRect(find.byTooltip(tip)),
+          };
+          expect({for (final rect in rects.values) rect.top}, hasLength(1));
+          return [
+            for (final tip in tips)
+              if (overlaps(rects[tip]!, cross)) tip,
+          ];
+        }
+
+        for (final place in [true, false]) {
+          await useLargeText(tester, phone: const Size(320, 568), scale: 1.3);
+          await pumpMap(tester, Mode.feature, place: place);
+          await startDrawMode(tester, DrawMode.area);
+          ScaffoldMessenger.of(
+            tester.element(find.byType(MapSurface)),
+          ).showSnackBar(const SnackBar(content: Text(locationDeniedMessage)));
+          await tester.pumpAndSettle();
+          final tips = mapButtonTips(showProperty: place);
+          if (place) {
+            final error = tester.takeException();
+            expect('$error', contains('A RenderFlex overflowed by'));
+            final (creator, overflow) = onlyOverflow(tester);
+            expect(creator, contains("Container-[<'map-status-more-pill'>]"));
+            expect(overflow, greaterThan(0));
+            expect(await overCrosshair(tips), ['Zoom in', 'Zoom out']);
+          } else {
+            expect(tester.takeException(), isNull);
+            expect(overflowingFlexes(tester), isEmpty);
+            expect(await overCrosshair(tips), ['Zoom in']);
+          }
+          ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
+              .hideCurrentSnackBar();
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(overflowingFlexes(tester), isEmpty);
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+  });
 }
 
 /// The least map height left beside a tool's bar on these phones: the

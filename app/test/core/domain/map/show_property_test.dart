@@ -296,4 +296,81 @@ void main() {
       );
     });
   });
+
+  group('QA S05-26 (round 16): showPropertyTarget', () {
+    test('QA S05-26 AC1 (round 16, reading 4): a point from the boundary '
+        "with no boundary passed gives none, never the property's other "
+        'points', () {
+      expect(
+        showPropertyTarget(
+          viewBoundary: null,
+          todaysBoundary: null,
+          mapPoint: PropertyMapPoint.fromBoundary(GeoPoint(30.005, -98.005)),
+        ),
+        isNull,
+      );
+    });
+
+    test('QA S05-26 AC1 (round 16, reading 3): a readable boundary whose '
+        "points are all one point gets mapStart's own target for it, one "
+        'point at the zoom for one point', () {
+      // Four positions, the last closing the ring, so three are kept.
+      final dot = AreaGeometry([
+        AreaPart([for (var i = 0; i < 4; i++) GeoPoint(30.0, -98.0)]),
+      ]);
+      final target = showPropertyTarget(
+        viewBoundary: dot,
+        todaysBoundary: today,
+        mapPoint: PropertyMapPoint.placed(placed),
+      );
+      expect(target, MapStartFeaturePoint(GeoPoint(30.0, -98.0)));
+      expect(
+        target,
+        mapStart(
+          boundary: dot,
+          features: const [],
+          visible: const [],
+          mapPoint: null,
+        ),
+      );
+    });
+
+    test('QA S05-26 AC1 (round 16): a boundary in two parts is fit to both '
+        "parts' bounds", () {
+      final twoParts = AreaGeometry([
+        ...square(30.0, -98.0, 0.01).parts,
+        ...square(30.1, -98.2, 0.01).parts,
+      ]);
+      expect(
+        showPropertyTarget(
+          viewBoundary: twoParts,
+          todaysBoundary: today,
+          mapPoint: const PropertyMapPoint.none(),
+        ),
+        MapStartFit(
+          GeoBounds(
+            southWest: GeoPoint(30.0, -98.2),
+            northEast: GeoPoint(30.11, -97.99),
+          ),
+        ),
+      );
+    });
+
+    test('QA S05-26 AC1 (round 16): a placed point this version can read, '
+        "with an address's point this version can't, gets the placed "
+        'point', () {
+      expect(
+        showPropertyTarget(
+          viewBoundary: null,
+          todaysBoundary: null,
+          mapPoint: propertyMapPoint(
+            boundary: null,
+            mapPoint: pointText(placed),
+            addressPoint: unreadableShape,
+          ),
+        ),
+        MapStartPropertyPoint(placed),
+      );
+    });
+  });
 }

@@ -6930,7 +6930,7 @@ S05-11 and S05-27"); none is `[manual]`.
 
 ### S05-26 "Show property" (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 16; D05-15 and D05-16, found here, are pre-existing and not this story's)
 Traces: O59 (owner, 2026-12-07), MAP-1, MAP-6, NFR-2, NFR-5, S03-9 AC3 ("Go to my location"), S04-4 (`mapStart`; `propertyMapPoint`'s order), S04-46 AC6 (640 x 360 dp at 2.0x), D03-111, D16, D21, D37, D46, S05-3, S05-12
 
 Added on 2026-12-06 for the owner's decision O59. Optional: if it isn't
@@ -7261,6 +7261,53 @@ refusals don't apply. flutter_map types stay in `core/map/surface/`
   9. **Time zones:** none of these tests reads the clock beyond
      `YearRanch`'s fixed today. The two new files pass in Sydney (40) and
      Chicago (24, the widget file).
+
+**QA (round 16, 2026-12-07, on `842b391`)**
+
+Done. All seven criteria pass (`docs/qa/sprint-05-report.md`, "Round 16:
+S05-26"); none is `[manual]`.
+
+- **The button.** One move on the tap through `startMove` (D46): the
+  view's boundary, else today's, fit as the start fits it; else the
+  placed point, else the address's, at zoom 15. Features never count; an
+  unreadable placed point gives no button (QA's screen test too). On a
+  past year, a date and with each tool, only the camera moves and nothing
+  is asked or written; off while `busy`.
+- **Reading 1** is confirmed on an export of `e14ba5b` with no button,
+  and it is wider: every text size, "Move"'s bar too, every 360 dp tall
+  landscape phone (2.4 dp) and 18.4 dp at 320 dp tall. It is D05-15
+  (minor), a pre-existing defect of D03-140's cap, not this story's. The
+  two crosshair tests accept exactly that overflow; they now say "(as
+  built, D05-15 …)" (T3).
+- **Reading 2** is confirmed, and wider: "Location is off for …", the
+  longest of S03-9 AC3's messages, reaches it at 320 x 568 dp from 1.3x,
+  and 320 x 711 and 340 x 640 dp at 2.0x; shape editing too. With three
+  buttons nothing overflows. It is the case the notes foresaw: the
+  button stays and the analyst decides (observation 80, with fixes). The
+  test now says "(as built, observation 80 …)".
+- **D05-16** (minor, pre-existing, S04-32 AC2): with that longer message
+  at 320 x 568 dp and 2.0x, the drawing bar overflows by 20 dp and
+  "Cancel" and "Finish" run 10.4 dp under the message, with or without
+  this button.
+- **Readings 3 to 9** agreed; QA pins 3 and 4 in unit tests.
+  Observation 81: a property whose boundary ended has no button on
+  today's map (as AC1 says).
+- **QA's tests** (13, T1, T2): `core/domain/map/show_property_test.dart`
+  `group('QA S05-26 (round 16): showPropertyTarget')` (4);
+  `features/map/show_property_test.dart` `group('QA S05-26 (round 16)')`
+  (5: a boundary that ended, the year of a change, D16 for both shapes,
+  a change of property and the overview);
+  `map_overlays_layout_test.dart` `group('QA S05-26 (round 16)')` (4:
+  three for D05-15 without the button, one for observation 80 with and
+  without it).
+- **Runs:** `flutter analyze`: no issues. `dart format
+  --set-exit-if-changed lib test`: clean. Codegen up to date. The
+  committed shards (T4, `--of 3`, 1 and 2 side by side, then 3), with
+  QA's tests: shard 1, 2,878 passed, 0 skipped and 1 timing failure
+  (`map_performance_seed_round9a_qa_test.dart`, 618 ms against 500 ms
+  under load; it passed alone); shard 2, 3,298 passed and 9 skipped;
+  shard 3, 3,480 passed and 3 skipped. 9,656 passed, 12 skipped. The
+  three changed files pass in Sydney and Chicago.
 
 ### S05-6 "Where it's been"
 

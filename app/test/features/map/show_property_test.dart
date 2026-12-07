@@ -19,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
+import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
@@ -26,6 +27,8 @@ import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
 import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
+import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
 
 import '../../support/discard_helpers.dart' show toolDiscardDialog;
 import '../../support/fake_map_surface.dart';
@@ -751,6 +754,156 @@ void main() {
         tester.widget<IconButton>(mapButton(showPropertyLabel)).onPressed,
         isNotNull,
       );
+    });
+  });
+
+  group('QA S05-26 (round 16)', () {
+    /// A shape the app's readers can't read, as JSON (the columns' check
+    /// keeps them JSON).
+    const unreadable = '{"type":"GeometryCollection","geometries":[]}';
+
+    testWidgets('QA S05-26 AC1, AC3, AC4 (round 16): a boundary that ended '
+        '("No boundary from" Jan 1, 2024) with no point: no button on '
+        "today's map or on 2024's; on 2023's, that year's outline; once a "
+        "point is placed, today's map centers on it and 2023 keeps its "
+        'outline', (tester) async {
+      final ranch = await YearRanch.make();
+      final id = ranch.property.id;
+      await ranch.map.rawBoundaryRow(
+        'b-before',
+        id,
+        outline: toGeoJson(boundaryBefore),
+      );
+      await ranch.map.rawBoundaryRow('b-gone', id, from: '2024-01-01');
+      await ranch.open(tester);
+      expect(ranch.boundaryDrawn, isNull);
+      expect(find.text(emptyMapTitle), findsNothing);
+      expect(showPropertyButton, findsNothing);
+      expect(mapButtonTips(tester), [
+        'Zoom in',
+        'Zoom out',
+        'Go to my location',
+      ]);
+
+      await ranch.saveFilter(MapFilter(year: 2024));
+      await tester.pumpAndSettle();
+      expect(yearCard, findsOneWidget);
+      expect(ranch.boundaryDrawn, isNull);
+      expect(showPropertyButton, findsNothing);
+
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await tester.pumpAndSettle();
+      expect(ranch.boundaryDrawn, boundaryBefore.parts.single.outer);
+      panAway(ranch.map.surface);
+      expect(await tapShowProperty(tester, ranch.map.surface), [
+        FitToBounds(boundsOf(boundaryBefore)),
+      ]);
+
+      await ranch.map.app.properties.setMapPoint(id, placed);
+      await tester.pumpAndSettle();
+      panAway(ranch.map.surface);
+      expect(await tapShowProperty(tester, ranch.map.surface), [
+        FitToBounds(boundsOf(boundaryBefore)),
+      ]);
+
+      await ranch.saveFilter(MapFilter());
+      await tester.pumpAndSettle();
+      expect(yearCard, findsNothing);
+      panAway(ranch.map.surface);
+      expect(await tapShowProperty(tester, ranch.map.surface), [
+        CenterOn(placed, propertyZoom),
+      ]);
+    });
+
+    testWidgets('QA S05-26 AC4 (round 16): on 2024, the year the boundary '
+        "changed on Jan 1, that year's outline (today's), and on 2023 the "
+        'one before', (tester) async {
+      final ranch = await YearRanch.make(boundary: true);
+      await ranch.saveFilter(MapFilter(year: 2024));
+      await ranch.open(tester);
+      expect(ranch.boundaryDrawn, boundaryNow.parts.single.outer);
+      panAway(ranch.map.surface);
+      expect(await tapShowProperty(tester, ranch.map.surface), [
+        FitToBounds(boundsOf(boundaryNow)),
+      ]);
+
+      await ranch.saveFilter(MapFilter(year: 2023));
+      await tester.pumpAndSettle();
+      panAway(ranch.map.surface);
+      expect(await tapShowProperty(tester, ranch.map.surface), [
+        FitToBounds(boundsOf(boundaryBefore)),
+      ]);
+    });
+
+    testWidgets('QA S05-26 AC1 (round 16, D16): a placed point this version '
+        "can't read, with an address's point, shows no button and no "
+        'marker', (tester) async {
+      final (f, _) = await openMapWith(tester, (f, p) async {
+        await withAddressPoint(f, p);
+        await f.db.customStatement(
+          'UPDATE properties SET map_point = ? WHERE id = ?',
+          [unreadable, p.id],
+        );
+      });
+      expect(f.surface.scene.properties, isEmpty);
+      expect(showPropertyButton, findsNothing);
+    });
+
+    testWidgets('QA S05-26 AC1 (round 16, D16): a boundary this version '
+        "can't read, with a placed point, centers on the point", (
+      tester,
+    ) async {
+      final (f, _) = await openMapWith(tester, (f, p) async {
+        await f.app.properties.setMapPoint(p.id, placed);
+        await f.db.customStatement(
+          'UPDATE properties SET boundary = ? WHERE id = ?',
+          [unreadable, p.id],
+        );
+      });
+      expect(f.surface.scene.boundary, isEmpty);
+      panAway(f.surface);
+      expect(await tapShowProperty(tester, f.surface), [
+        CenterOn(placed, propertyZoom),
+      ]);
+    });
+
+    testWidgets('QA S05-26 AC7 (round 16): after a change of property the '
+        'button shows the new one; the overview has no "Show property"', (
+      tester,
+    ) async {
+      final placedB = gp(30.3, -98.3);
+      final (f, _) = await openMapWith(tester, (f, p) async {
+        await f.app.properties.setBoundary(p.id, rectangle);
+        final b = await f.app.addProperty('Bar B');
+        await f.app.properties.setMapPoint(b.id, placedB);
+      });
+      panAway(f.surface);
+      expect(await tapShowProperty(tester, f.surface), [
+        FitToBounds(boundsOf(rectangle)),
+      ]);
+
+      final title = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PropertyTitle),
+      );
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.ancestor(of: find.text('Bar B'), matching: find.byType(ListTile)),
+      );
+      await tester.pumpAndSettle();
+      panAway(f.surface);
+      expect(await tapShowProperty(tester, f.surface), [
+        CenterOn(placedB, propertyZoom),
+      ]);
+
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('switcher-all-properties')));
+      await tester.pumpAndSettle();
+      expect(find.byType(OverviewMap), findsOneWidget);
+      expect(showPropertyButton, findsNothing);
+      expect(find.byTooltip(OverviewTexts.showAll), findsOneWidget);
     });
   });
 }
