@@ -5794,7 +5794,7 @@ S05-11 and S05-27"); none is `[manual]`.
 
 ### S05-14 A past year's map: "Remove", and "It's back"
 
-Status: Ready for QA
+Status: Done (QA round 15, 2026-12-07)
 Traces: MAP-16 and MAP-17 (proposed, Q205), NFR-5, D3, D38, D40 (proposed; the dates shown), O50, S04-34, D04-17, Q202; design 6.1 ("On a past year's map", "On a date", "It's back" is its own box in every view), 6.3, 6.11
 
 Split from the design's S05-11 (its criteria 7, 8, 10's second half and
@@ -6060,6 +6060,28 @@ first answer and AC2 are built.
     2024, moved on Jan 1, 2024, taken down in 2023, and one place only. It
     lives in that test file (T2); a list test would copy it or move it to
     `test/support/`.
+
+**QA (round 15, 2026-12-07, on `842b391`)**
+
+Done. All eight criteria pass (`docs/qa/sprint-05-report.md`, "Round 15:
+S05-14 and S05-6"); none is `[manual]`.
+
+- **"It wasn't there yet"** is `setDate(…, view: question.view)`, checked
+  against `offerNotThereYet` on that view. Its second line names the last
+  year whose map loses the feature, which is true for every date.
+- **The gate** (`toolsOnIn`, `changeable`, `_CantBeChanged`) is gone with
+  no reader left. The features' "This map can't be changed yet." row in
+  "Texts and labels" should go (observation 68).
+- **AC6:** `_saveChange` serves the three answers: the failure over the
+  sheet, the pop only while the route is current, the view kept.
+- **Readings.** All nine agreed. Reading 9 is confirmed: in Sydney 15
+  tests of `feature_sheet_remove_test.dart` fail, the 11 of observation
+  66 and 4 of this story's, all for the fixture's UTC day. The four
+  belong on S05-28's list (observation 67).
+- **QA's tests** (3, T1, T2): `feature_sheet_remove_test.dart`,
+  `group('QA S05-14 (round 15)')`: the year's end (Jan 1, 2027 on the
+  2026 map), a place with a first day of its own, and an area's lines.
+- **Runs:** see S05-6's QA note of the same round.
 
 ### S05-8 The boundary by date
 
@@ -7242,7 +7264,7 @@ refusals don't apply. flutter_map types stay in `core/map/surface/`
 
 ### S05-6 "Where it's been"
 
-Status: Ready for QA
+Status: Done (QA round 15, 2026-12-07)
 Traces: MAP-17 (proposed, Q205), D35, D38, D40 (proposed; the dates shown), O49 (question 8); design 6.1 ("Where it's been"), 6.3 ("Advice"), 6.10, 6.11
 
 As a landowner, I want to see every place a feature has had and add the
@@ -7530,6 +7552,35 @@ without a view, `fix`, `movedLater` without a view).
      been"." now names a list that exists. A removal made today is undone
      with "Remove this change" on its "Removed" row, and a move made today
      with "Remove this change" on its row (two tests).
+
+**QA (round 15, 2026-12-07, on `842b391`)**
+
+Done. All eight criteria pass (`docs/qa/sprint-05-report.md`, "Round 15:
+S05-14 and S05-6"); none is `[manual]`.
+
+- **"Show"** opens the view on screen, else the saved view, else a visit
+  to the place's last day; the saved filter never changes (QA's tests:
+  a past year saved, a visit kept and ended, the year boundary).
+- **"Add an earlier place"** writes `movedLater` with no view, inside the
+  earliest place's limits. Its box's words are S05-10's "It moved later",
+  which design 6.1 calls the same write, and each is true here; the
+  tool's own title is right on a past year too.
+- **Readings.** All nine agreed. Reading 4 leaves observation 69 for the
+  phone check: a shape removed with "Remove this change" can't be brought
+  back exactly. Readings 2 and 6 leave words for "Texts and labels" and
+  AC7 (observation 68).
+- **Observation 61** is closed. **Observation 65** is half closed:
+  `_askBeforeView`'s doc is right, and `_setVisit`'s goes with
+  observation 70.
+- **The merge** lost nothing from either side in `map_links_test.dart`
+  or `feature_sheet_remove_test.dart`.
+- **QA's tests** (8, T1, T2): `places_sheet_test.dart`,
+  `group('QA S05-6 (round 15)')`.
+- **Runs** (with QA's 11 tests): `flutter analyze` no issues; `dart
+  format` unchanged; the committed shards (T4, `--of 3`) in UTC: shard 1,
+  236 files, 2,882 passed; shard 2, 236 files, 3,293 passed, 9 skipped;
+  shard 3, 235 files, 3,480 passed, 3 skipped. 9,655 passed, 12 skipped,
+  none failed. Logs `qa-r15-*` in the session's scratchpad.
 
 ### S05-28 Date tests that pass in any time zone (optional)
 

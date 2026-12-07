@@ -14,9 +14,11 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/formatting.dart'
     show formatDate;
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
@@ -1942,6 +1944,231 @@ void main() {
       expect(tester.getRect(add), addBefore);
       expect(tester.getRect(locate), locateBefore);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  // QA Sprint 5 round 15 (2026-12-07): S05-14 at the year's end, for an
+  // area, and for a place with a first day of its own.
+  group('QA S05-14 (round 15)', () {
+    /// Today as the app reads it, in the zone the test runs in.
+    DateTime todayOf(RemoveRanch r) {
+      final local = r.map.app.now.toLocal();
+      return DateTime(local.year, local.month, local.day);
+    }
+
+    /// A square area with its corner at [lat], -98.
+    AreaGeometry square(double lat) => AreaGeometry.ring([
+      gp(lat, -98.00),
+      gp(lat, -97.99),
+      gp(lat + 0.01, -97.99),
+      gp(lat + 0.01, -98.00),
+    ]);
+
+    /// Adds [name], an area from the beginning, changed on [changedOn].
+    Future<String> addPlot(RemoveRanch r, String name, String changedOn) async {
+      final stored = await r.map.features.addPlaced(
+        r.home.id,
+        MapFeatureFields(
+          type: MapFeatureType.foodPlot,
+          name: name,
+          geometry: toGeoJson(square(30.00)),
+          activity: Activity.supplementalFood,
+        ),
+      );
+      await r.map.rawPlacement(
+        'plot-$name',
+        r.home.id,
+        stored.id,
+        from: changedOn,
+        shape: toGeoJson(square(30.05)),
+        createdAt: '2026-05-02T15:00:00.000Z',
+      );
+      await r.map.features.deriveGeometry(stored.id);
+      return stored.id;
+    }
+
+    testWidgets('QA S05-14 AC1, AC2, AC8 (round 15, the year\'s end): on '
+        'Jan 1, 2027 the 2026 map is a past year. "Change the 2026 map?" '
+        'offers "It wasn\'t there yet" on Jan 1, 2027 alone and "No longer '
+        'there" from Jan 1, 2026; saved, "It wasn\'t there yet" takes Feeder '
+        '1 off 2026\'s map and leaves it on today\'s', (tester) async {
+      final r = await RemoveRanch.make(past: true);
+      // Noon on Jan 1, 2027 in the zone the test runs in.
+      r.map.app.now = DateTime(2027, 1, 1, 12).toUtc();
+      await r.chooseYear(2026);
+      await r.open(tester);
+      expect(find.text('Showing the 2026 map'), findsOneWidget);
+      await openRemove(tester, r, r.feeder1);
+
+      expect(inBox('Change the 2026 map?'), findsOneWidget);
+      expect(
+        textOf(tester, 'remove-not-there-yet-line'),
+        'It was put in on Jan 1, 2027.',
+      );
+      expect(
+        textOf(tester, 'remove-not-there-yet-sentence'),
+        'It comes off the 2026 map and earlier ones. From Jan 1, 2027 '
+        'nothing changes.',
+      );
+      expect(
+        textOf(tester, 'remove-not-there-yet-maps'),
+        'Maps that change: 2026 and earlier.',
+      );
+      expect(
+        adviceOf(tester, 'remove-not-there-yet-advice'),
+        '2 entries before Jan 1, 2027 name Feeder 1. They keep it.',
+      );
+      expect(
+        textOf(tester, 'remove-no-longer-there-line'),
+        'It was taken down on Jan 1, 2026.',
+      );
+      expect(
+        textOf(tester, 'remove-no-longer-there-sentence'),
+        "It comes off the 2026 map and every later one, today's included. "
+        'Earlier maps keep it.',
+      );
+      expect(
+        textOf(tester, 'remove-no-longer-there-maps'),
+        "Maps that change: 2026 to 2027, and today's.",
+      );
+
+      // "It wasn't there yet" has one day left: today.
+      await tapInBox(tester, notThereYetChangeDate);
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.firstDate, DateTime(2027));
+      expect(picker.lastDate, DateTime(2027));
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+
+      await tapInBox(tester, notThereYet);
+      expect(await r.rows(r.feeder1), [
+        ('2027-01-01', point(pastAt['Feeder 1']!)),
+      ]);
+      expect(
+        mapTabSnack('Feeder 1 is on the map from Jan 1, 2027.'),
+        findsOneWidget,
+      );
+      expect(r.drawn, isNot(contains(r.feeder1)), reason: '2026');
+      expect(await r.storedYear(), 2026, reason: 'the view stays');
+      for (final year in [2027, null]) {
+        await r.chooseYear(year);
+        await tester.pumpAndSettle();
+        expect(r.drawn, contains(r.feeder1), reason: '${year ?? 'today'}');
+      }
+    });
+
+    testWidgets('QA S05-14 AC1 (round 15): a place with a first day of its '
+        'own (Feeder 4, from Mar 1, 2025) on the 2025 map: "It wasn\'t there '
+        'yet" changes the 2025 map only; "No longer there" starts the day '
+        'after the place began, which keeps it on 2025\'s map, so its line '
+        'names 2026 (AC8)', (tester) async {
+      final r = await RemoveRanch.make(past: true);
+      await r.chooseYear(2025);
+      await r.open(tester);
+      await openRemove(tester, r, r.feeder4);
+      expect(inBox('Change the 2025 map?'), findsOneWidget);
+      expect(
+        textOf(tester, 'remove-not-there-yet-sentence'),
+        'It comes off the 2025 map and earlier ones. From Jan 1, 2026 '
+        'nothing changes.',
+      );
+      expect(
+        textOf(tester, 'remove-not-there-yet-maps'),
+        'Maps that change: 2025.',
+      );
+      expect(
+        adviceOf(tester, 'remove-not-there-yet-advice'),
+        '1 entry before Jan 1, 2026 names Feeder 4. The entry keeps it.',
+      );
+      expect(
+        textOf(tester, 'remove-no-longer-there-line'),
+        'It was taken down on Mar 2, 2025.',
+      );
+      expect(
+        textOf(tester, 'remove-no-longer-there-sentence'),
+        "It comes off the 2026 map and every later one, today's included. "
+        'Earlier maps keep it.',
+      );
+      expect(
+        textOf(tester, 'remove-no-longer-there-maps'),
+        "Maps that change: 2026, and today's.",
+      );
+
+      await tapInBox(tester, notThereYetChangeDate);
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.firstDate, DateTime(2026));
+      expect(picker.lastDate, todayOf(r));
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+
+      await tapInBox(tester, notThereYet);
+      expect(await r.rows(r.feeder4), [('2026-01-01', point(feederAt))]);
+      expect(
+        mapTabSnack('Feeder 4 is on the map from Jan 1, 2026.'),
+        findsOneWidget,
+      );
+      expect(r.drawn, isNot(contains(r.feeder4)), reason: '2025');
+      await r.chooseYear(2026);
+      await tester.pumpAndSettle();
+      expect(r.drawn, contains(r.feeder4), reason: '2026');
+      // Its entries and its photo are kept.
+      for (final entry in r.entries) {
+        expect(await r.map.linked(entry.id), {r.feeder4});
+      }
+      expect(await r.photoRows(r.feeder4), hasLength(1));
+    });
+
+    testWidgets('QA S05-14 AC1 (round 15): for an area the lines say '
+        '"changed": one changed on Jan 1, 2024 has S05-10 AC12\'s line, one '
+        'changed on Mar 3, 2024 has "… so it was still there after 2023.", '
+        'each followed once by "To change that, use "Where it\'s been"."', (
+      tester,
+    ) async {
+      final r = await RemoveRanch.make(past: true);
+      final jan = await addPlot(r, 'Food plot 1', '2024-01-01');
+      final march = await addPlot(r, 'Food plot 2', '2024-03-03');
+      await r.chooseYear(2023);
+      await r.open(tester);
+
+      await openRemove(tester, r, jan);
+      expect(inBox('Change the 2023 map?'), findsOneWidget);
+      expect(notThereYet, findsNothing);
+      expect(noLongerThere, findsNothing);
+      expect(whyNotLines(tester), [
+        'Food plot 1 changed on Jan 1, 2024, so 2023 was its last year with '
+            'this shape.',
+        'To change that, use "Where it\'s been".',
+      ]);
+      await tapInBox(tester, boxButton('Cancel'));
+      Navigator.of(tester.element(sheet)).pop();
+      await tester.pumpAndSettle();
+
+      await openRemove(tester, r, march);
+      expect(notThereYet, findsOneWidget);
+      expect(
+        textOf(tester, 'remove-not-there-yet-maps'),
+        'Maps that change: 2023 and earlier.',
+      );
+      expect(noLongerThere, findsNothing);
+      expect(whyNotLines(tester), [
+        'Food plot 2 changed on Mar 3, 2024, so it was still there after '
+            '2023.',
+        'To change that, use "Where it\'s been".',
+      ]);
+      await tapInBox(tester, notThereYet);
+      // The place shown takes the date; the later shape is untouched.
+      expect(await r.rows(march), [
+        ('2024-01-01', toGeoJson(square(30.00))),
+        ('2024-03-03', toGeoJson(square(30.05))),
+      ]);
+      expect(
+        mapTabSnack('Food plot 2 is on the map from Jan 1, 2024.'),
+        findsOneWidget,
+      );
     });
   });
 }
