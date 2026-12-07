@@ -30,6 +30,7 @@ import '../../support/feature_helpers.dart';
 import '../../support/place_write_fakes.dart';
 import '../../support/system_bar_surfaces.dart' show barSurfaces;
 import '../../support/test_app.dart' show appBarText, practiceFields;
+import '../../support/test_dates.dart';
 
 final feederAt = gp(30.751, -98.675);
 final movedTo = gp(30.761, -98.665);
@@ -46,6 +47,10 @@ AreaGeometry get plotChanged =>
 /// - Feeder 9, from Mar 1, 2025, taken down on Apr 1, 2026, added on May
 ///   1, 2026;
 /// - Feeder 1 and Food plot 1, added today, Nov 28, 2026.
+///
+/// The clock is 15:00 local time on each day, the same date in every zone
+/// (changed on 2026-12-07 by S05-28 AC2, QA observation 46; it was 15:00
+/// UTC, the next day east of UTC+9).
 class Ranch {
   Ranch._(this.map, this.home, this.creek, this.ids);
 
@@ -63,7 +68,7 @@ class Ranch {
   AppDatabase get db => map.db;
 
   static Future<Ranch> make() async {
-    final map = FeatureTestApp(now: DateTime.utc(2026, 5, 1, 15));
+    final map = FeatureTestApp(now: localMoment(2026, 5, 1));
     final home = await map.property('Home Ranch');
     final creek = await map.app.addProperty('Creek Place');
     await map.feeder(creek.id, 'Creek feeder', at: gp(30.2, -97.7));
@@ -104,7 +109,7 @@ class Ranch {
       since: march2025,
       takenDown: DateTime.utc(2026, 4, 1),
     );
-    map.app.now = DateTime.utc(2026, 11, 28, 15);
+    map.app.now = localMoment(2026, 11, 28);
     await add('Feeder 1', PointGeometry(gp(30.731, -98.655)));
     await add('Food plot 1', AreaGeometry.ring(_square(30.03)));
     for (final date in [
@@ -330,6 +335,10 @@ void main() {
       expect(find.textContaining('Maps that change'), findsNothing);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 46): the ranch's
+    // clock is 15:00 local time on Nov 28, 2026 (`Ranch.make`), so today is
+    // Nov 28 in every zone; at 15:00 UTC it was Nov 29 east of UTC+9. The
+    // assertions are as they were.
     testWidgets('S05-4 AC1: "It moved" adds a place from today; the earlier '
         'one keeps its shape; the move ends with no message', (tester) async {
       final r = await Ranch.make();
@@ -374,6 +383,10 @@ void main() {
   });
 
   group('S05-4 AC2: "Change date"', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 46): the ranch's
+    // clock is 15:00 local time on Nov 28, 2026 (`Ranch.make`), so today is
+    // Nov 28 in every zone; at 15:00 UTC it was Nov 29 east of UTC+9. The
+    // assertions are as they were.
     testWidgets('S05-4 AC2: the picker offers the days after the place '
         'began up to today, with the helper; the line names the date chosen, '
         'the advice counts the entries from it, and "It moved" adds the '
@@ -420,6 +433,10 @@ void main() {
       ]);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 46): the ranch's
+    // clock is 15:00 local time on Nov 28, 2026 (`Ranch.make`), so today is
+    // Nov 28 in every zone; at 15:00 UTC it was Nov 29 east of UTC+9. The
+    // assertions are as they were.
     testWidgets('S05-4 AC2: the picker canceled keeps today', (tester) async {
       final r = await Ranch.make();
       await r.open(tester);
@@ -437,6 +454,10 @@ void main() {
   });
 
   group('S05-4 AC3: "Edit shape"\'s Save', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 46): the ranch's
+    // clock is 15:00 local time on Nov 28, 2026 (`Ranch.make`), so today is
+    // Nov 28 in every zone; at 15:00 UTC it was Nov 29 east of UTC+9. The
+    // assertions are as they were.
     testWidgets('S05-4 AC3: a changed shape asks "Save the new shape of Food '
         'plot 2?" with "It changed" and "Fix the outline" and their lines; '
         '"It changed" adds the shape from today', (tester) async {
@@ -531,6 +552,10 @@ void main() {
       expect(await r.rows(r.feeder1), [(null, point(movedTo))]);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 46): the ranch's
+    // clock is 15:00 local time on Nov 28, 2026 (`Ranch.make`), so today is
+    // Nov 28 in every zone; at 15:00 UTC it was Nov 29 east of UTC+9. The
+    // assertions are as they were.
     testWidgets('S05-4 AC4: on the day of its latest move, another move is '
         'today\'s "Move", a fix of the new place', (tester) async {
       final r = await Ranch.make();
@@ -875,6 +900,10 @@ void main() {
   });
 
   group('S05-4 AC8: the current year chosen in "Filters"', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 46): the ranch's
+    // clock is 15:00 local time on Nov 28, 2026 (`Ranch.make`), so today is
+    // Nov 28 in every zone; at 15:00 UTC it was Nov 29 east of UTC+9. The
+    // assertions are as they were.
     testWidgets('S05-4 AC8: a feature on today\'s map gets the two answers', (
       tester,
     ) async {

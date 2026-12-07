@@ -24,6 +24,7 @@ import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 
 /// "Home Ranch", current, with a plan from 2025 of feeders.
 Future<(PhotoTestApp, Property, String)> ranch() async {
@@ -730,6 +731,10 @@ void main() {
   });
 
   group('S03-16 AC14: checks', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 41): the photo is
+    // taken at 18:00 local time on Mar 14, 2026, so the label reads Mar 14
+    // in every zone; at 18:00 UTC it was Mar 15 east of UTC+6. The
+    // assertions are as they were.
     testWidgets('S03-16 AC14: each thumbnail\'s semantics label', (
       tester,
     ) async {
@@ -739,7 +744,7 @@ void main() {
         preparedPhoto(
           property.id,
           origin: PhotoOrigin.camera,
-          takenAt: DateTime.utc(2026, 3, 14, 18),
+          takenAt: localMoment(2026, 3, 14, 18),
         ),
         preparedPhoto(property.id),
       ]);

@@ -21,6 +21,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
+import '../../support/test_dates.dart';
 import 'photo_test_helpers.dart';
 
 void main() {
@@ -190,6 +191,10 @@ void main() {
       expect(await dates(id), ['2024-06-01']);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC3: the date in the future is the
+    // day after the clock's local date, as the app reads today (D2), where
+    // it was Dec 6, 2026, which is today east of UTC+9. The clock and the
+    // assertions are as they were.
     test('QA S05-5 AC6 (round 13): a date in the future is refused and '
         'writes nothing, the name included', () async {
       final id = await feeder();
@@ -198,7 +203,7 @@ void main() {
           id,
           fields('Feeder 5'),
           firstPlace: await firstShown(id),
-          since: DateTime.utc(2026, 12, 6),
+          since: localDateAfter(data.data.stamps.now, 1),
         ),
         throwsA(anything),
       );

@@ -15,8 +15,6 @@ import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
-import 'package:wildlife_plan_tracker/core/domain/formatting.dart'
-    show formatDate;
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
@@ -29,6 +27,7 @@ import '../../support/feature_helpers.dart';
 import '../../support/remove_ranch.dart';
 import '../../support/system_bar_surfaces.dart' show barSurfaces;
 import '../../support/test_app.dart' show appBarText;
+import '../../support/test_dates.dart';
 
 Finder get sheet => find.byType(FeatureSheet);
 Finder inSheet(Finder finder) => find.descendant(of: sheet, matching: finder);
@@ -226,6 +225,10 @@ void main() {
       }
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-5 AC1: "Change date" offers the days after the current '
         'place began up to today, today by default, with the helper; the '
         'line then names the date chosen', (tester) async {
@@ -286,6 +289,10 @@ void main() {
         'chosen from tomorrow.';
     const closing = 'To change that, use "Where it\'s been".';
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     for (final year in [null, 2026]) {
       testWidgets(
         'S05-5 AC10: Feeder 4 moved today${year == null ? '' : ', '
@@ -321,6 +328,10 @@ void main() {
       );
     }
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-5 AC10: an area added with "On the property since" '
         'today reads "Food plot 2 has had this shape since today, …"', (
       tester,
@@ -366,6 +377,10 @@ void main() {
   });
 
   group('S05-5 AC2: "No longer there"', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-5 AC2: saved with today: the feature, its entries and '
         'its photos are kept; it is off today\'s map and on the maps of the '
         'years it was there; "Feeder 4 is off the map from Dec 5, 2026." '
@@ -548,6 +563,10 @@ void main() {
   });
 
   group('S05-5 AC5: "It\'s back"', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-5 AC5: with the current year chosen, a feature taken '
         'down earlier this year: "Removed Jun 2, 2026" and "It\'s back", '
         'whose box shows its line, "Change date", the maps that change, "Put '
@@ -590,6 +609,10 @@ void main() {
       expect(r.drawn, contains(r.feeder9), reason: "on today's map");
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-5 AC5: "Change date" offers the days after the "not '
         'there" date up to today; the line and the maps follow the date '
         'chosen, and "Put it back" takes it', (tester) async {
@@ -736,6 +759,10 @@ void main() {
       expect((await r.row(r.feeder4)).deletedAt, isNull);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-5 AC6 (D04-17): "No longer there" ending after another '
         'property became current: the sheet has gone, nothing more is '
         'popped, the change is stored and nothing is said on Creek Place', (
@@ -815,6 +842,10 @@ void main() {
   });
 
   group('S05-5 AC8: nothing opens over a closing sheet', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-5 AC8: "Add photos" tapped while "No longer there" '
         'writes: nothing opens, and when the write ends the sheet closes', (
       tester,
@@ -929,6 +960,10 @@ void main() {
       );
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 67): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-14 AC1, AC8: "Change date" under each answer offers its '
         'limits; the lines, the maps and the advice follow the date chosen', (
       tester,
@@ -1271,6 +1306,10 @@ void main() {
   });
 
   group('S05-14 AC4: "Remove" on a date', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 67): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-14 AC4: on the map on May 1, 2023, "Remove" opens '
         '"Remove Feeder 5?" with "No longer there" (from today, after the '
         'place shown began, with the maps that change) and "Delete"; saved, '
@@ -1357,6 +1396,10 @@ void main() {
   });
 
   group('S05-14 AC5: "It\'s back" on a past year and on a date', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 67): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-14 AC5: on the 2023 map, Feeder 6 "Removed Jun 2, 2023" '
         'offers "It\'s back" with S05-5 AC5\'s box, its own title and the '
         'maps that change; "Put it back" from Jun 3, 2023 is saved and the '
@@ -1409,6 +1452,10 @@ void main() {
       expect(r.drawn, contains(r.feeder6));
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 67): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('S05-14 AC5: on the map on Mar 1, 2023, Feeder 6 shows '
         '"Removed Jun 2, 2023" and "It\'s back"; put back from today, the '
         'visit stays', (tester) async {
@@ -1671,6 +1718,10 @@ void main() {
       ]);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('QA S05-5 (round 13, reading 3\'s second case): removed today '
         'with the current year chosen: "Removed Dec 5, 2026" and no "It\'s '
         'back" (no day after the "not there" date is left); "Remove" says '
@@ -1813,6 +1864,10 @@ void main() {
     // `map_overlays.dart` (the Add button steps aside while a snack bar
     // leaves it too little room) fixed it, so the test now checks that
     // neither name overflows (T3).
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): the
+    // ranch's clock is 15:00 local time on Dec 5, 2026 (`RemoveRanch`),
+    // so today is Dec 5 in every zone; at 15:00 UTC it was Dec 6 east of
+    // UTC+9. The assertions are as they were.
     testWidgets('QA S05-5 AC2 (round 13, observation 60): on a 360 x 640 dp '
         'phone at 2.0x text, "… is off the map from Dec 5, 2026." for a 50- '
         'or a 60-character name shows without the Map tab\'s overlays '
@@ -1850,12 +1905,11 @@ void main() {
   // QA S05-11 (round 14): observation 60's fix on the Map tab, S05-11's
   // room check in `map_overlays.dart`.
   group('QA S05-11 (round 14): observation 60 on today\'s map', () {
-    /// Today as the app reads it, in the zone the test runs in: the clock's
-    /// Dec 5, 2026 at 15:00 UTC is Dec 6 east of UTC+9.
-    String localToday(RemoveRanch r) {
-      final local = r.map.app.now.toLocal();
-      return formatDate(DateTime(local.year, local.month, local.day));
-    }
+    /// Today as the app reads it, in the zone the test runs in. Changed on
+    /// 2026-12-07 by S05-28: the shared helper (`test_dates.dart`) replaces
+    /// this group's copy, and the ranch's clock is 15:00 local time on Dec
+    /// 5, 2026, so it is Dec 5 in every zone.
+    String localToday(RemoveRanch r) => localDateText(r.map.app.now);
 
     testWidgets('QA S05-11 (round 14, observation 60): on a 360 x 640 dp '
         'phone at 2.0x text, while "… is off the map from …" for '

@@ -33,6 +33,7 @@ import '../../support/discard_helpers.dart'
     show answerToolQuestion, toolDiscardTitled;
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 import '../../support/year_map_helpers.dart';
 
 Finder get visitCard => find.byKey(const ValueKey('map-visit-card'));
@@ -254,13 +255,20 @@ void main() {
       expect(lastMove(ranch), CenterOn(ranch.pointOf(ranch.f2)!, pointZoom));
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 66): today is
+    // read from the clock in the zone the test runs in (D2), where it was
+    // Nov 28, 2026, which is Nov 29 east of UTC+9. The clock and the
+    // assertions are as they were.
     testWidgets("S05-12 AC2 (c): it wasn't there yet and 2023 is chosen: a "
         'visit to today, its place holding until today', (tester) async {
       final ranch = await YearRanch.make();
       await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
       await ranch.open(tester);
       await goTo(tester, link(ranch, ranch.f3, DateTime.utc(2021, 3, 3)));
-      expect(inVisitCard('Showing the map on Nov 28, 2026'), findsOneWidget);
+      expect(
+        inVisitCard('Showing the map on ${localDateText(ranch.map.app.now)}'),
+        findsOneWidget,
+      );
       expect(inVisitCard('Show 2023'), findsOneWidget);
       expect(sheetName(tester), 'Feeder 3');
       expect(notThereLine, findsOneWidget);

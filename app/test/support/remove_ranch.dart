@@ -1,7 +1,8 @@
 // S05-5 and S05-14's ranch for the feature sheet's "Remove", moved here
 // from `test/features/map/feature_sheet_remove_test.dart` on 2026-12-07 by
 // S05-6, whose "Where it's been" tests use it too (T2: no test imports a
-// test file). Unchanged but for its file.
+// test file). Unchanged but for its file. S05-28 (2026-12-07): today's
+// clock is a local time ([RemoveRanch]).
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,7 @@ import 'fake_map_surface.dart';
 import 'feature_helpers.dart';
 import 'photo_widget_helpers.dart' show preparedPhoto;
 import 'place_write_fakes.dart';
+import 'test_dates.dart';
 import 'test_app.dart' show practiceFields;
 
 final feederAt = gp(30.751, -98.675);
@@ -57,7 +59,9 @@ final movedAt = {
 /// - Feeder 5, moved on Jun 14, 2022;
 /// - Feeder 6, taken down on Jun 2, 2023.
 ///
-/// Today is Dec 5, 2026.
+/// Today is Dec 5, 2026: the clock is 15:00 local time that day, so today
+/// is Dec 5 in every zone (changed on 2026-12-07 by S05-28 AC2, QA
+/// observations 66 and 67; it was 15:00 UTC, Dec 6 east of UTC+9).
 class RemoveRanch {
   RemoveRanch._(
     this.map,
@@ -136,7 +140,7 @@ class RemoveRanch {
         ids[name] = stored.id;
       }
     }
-    map.app.now = DateTime.utc(2026, 12, 5, 15);
+    map.app.now = localMoment(2026, 12, 5);
     await map.rawPlacement(
       'p9-gone',
       home.id,

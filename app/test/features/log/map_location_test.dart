@@ -25,6 +25,7 @@ import 'package:wildlife_plan_tracker/features/log/map_location_picker.dart';
 
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 import '../../support/year_map_helpers.dart';
 
 Finder get locationField => find.byKey(const ValueKey('location-on-map'));
@@ -789,6 +790,10 @@ void main() {
       );
     });
 
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 41): the form
+    // opens on today, read from the clock in the zone the test runs in
+    // (D2), where it was Nov 28, 2026, which is Nov 29 east of UTC+9. The
+    // clock and the assertions are as they were.
     testWidgets('S05-7 AC3: the entry form shows the advice under "Location '
         'on map", following the date, and the entry saves with the feature', (
       tester,
@@ -796,7 +801,9 @@ void main() {
       final ranch = await YearRanch.make();
       await ranch.open(tester);
       await pushTo(tester, AppRoutes.logPractice(await fillFeedersKey(ranch)));
-      final advice = find.text(notThereAdvice('Feeder 4', 'Nov 28, 2026'));
+      final advice = find.text(
+        notThereAdvice('Feeder 4', localDateText(ranch.map.app.now)),
+      );
       expect(advice, findsNothing);
       await openPicker(tester);
       await tester.tap(pickerRow(ranch.f4));

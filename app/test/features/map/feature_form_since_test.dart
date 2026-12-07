@@ -30,6 +30,7 @@ import '../../support/feature_helpers.dart';
 import '../../support/form_discard_helpers.dart' show formGuardsOf;
 import '../../support/place_write_fakes.dart';
 import '../../support/test_app.dart' show appBarText, practiceFields;
+import '../../support/test_dates.dart';
 
 final feederAt = gp(30.751, -98.675);
 final movedTo = gp(30.761, -98.665);
@@ -269,10 +270,15 @@ void main() {
       expect(await r.rows(added.id), [(null, point(newAt))]);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC3: today, the picker's last and
+    // first-shown day, is read from the ranch's clock in the zone the test
+    // runs in (D2), where it was Dec 5, 2026, which is Dec 6 east of UTC+9.
+    // The clock and the assertions are as they were.
     testWidgets('S05-5 AC4: the picker offers any day up to today, today '
         'first; with a date, the feature is on the map from it and not on '
         'earlier years\' maps', (tester) async {
       final r = await SinceRanch.make();
+      final today = localDate(r.map.app.now);
       await r.pump(tester);
       await openNew(tester, r);
       await tapSince(tester);
@@ -280,8 +286,8 @@ void main() {
         find.byType(DatePickerDialog),
       );
       expect(picker.firstDate, DateTime(1900));
-      expect(picker.lastDate, DateTime(2026, 12, 5));
-      expect(picker.initialDate, DateTime(2026, 12, 5));
+      expect(picker.lastDate, DateTime(today.year, today.month, today.day));
+      expect(picker.initialDate, DateTime(today.year, today.month, today.day));
       await enterPickerDate(tester, DateTime(2024, 1, 1));
       expect(sinceText(tester), 'Jan 1, 2024');
       expect(sinceClear, findsOneWidget);

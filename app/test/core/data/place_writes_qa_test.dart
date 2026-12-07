@@ -77,11 +77,15 @@ import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
 import '../../support/placement_helpers.dart';
+import '../../support/test_dates.dart';
 import '../../support/write_refusal_matchers.dart';
 import 'data_test_helpers.dart';
 
-/// The clock's time: Dec 5, 2026, 3 pm UTC (9 am in US Central time).
-final _now = DateTime.utc(2026, 12, 5, 15);
+/// The clock's time: Dec 5, 2026, 3 pm local time, so today is Dec 5 in
+/// every zone. Changed on 2026-12-07 by S05-28 AC3 (a Sydney run of the
+/// shards): it was 3 pm UTC (9 am in US Central time), which is Dec 6 east
+/// of UTC+9. In UTC it is the same moment.
+final _now = localMoment(2026, 12, 5);
 final _today = day(2026, 12, 5);
 const _y2023 = MapShown.year(2023);
 
@@ -1882,6 +1886,9 @@ void main() {
     Future<ShownDates> shownOn(String id, MapShown view) async =>
         ShownDates.of((await boundaryHistory(id)).shownIn(view)!);
 
+    // Changed on 2026-12-07 by S05-28 AC3: the clock, `_now`, is 3 pm local
+    // time on Dec 5, 2026, so today is Dec 5 in every zone; at 3 pm UTC it
+    // was Dec 6 east of UTC+9. The assertions are as they were.
     test(
       'QA S05-8 (round 12, reading 1): through the writes, "No boundary '
       'from" Jun 1, 2026 and an outline drawn on today\'s map: the old '
@@ -1951,6 +1958,9 @@ void main() {
     // "(as built)" test, which pinned "No boundary from" left out with no
     // reason. The reason is now `WhyNotOfferedKind.beganToday`, and the
     // box's line says it (`boundary_change_box_test.dart`, "S05-8 AC11").
+    // Changed on 2026-12-07 by S05-28 AC3: the clock, `_now`, is 3 pm local
+    // time on Dec 5, 2026, so today is Dec 5 in every zone; at 3 pm UTC it
+    // was Dec 6 east of UTC+9. The assertions are as they were.
     test('QA S05-8 AC11 (round 12, observation 56): on the day an outline '
         "began (here drawn on today's map after \"No boundary from\"), \"No "
         "boundary from\" isn't offered, with the reason that the outline "
@@ -2010,6 +2020,10 @@ void main() {
     Future<ShownDates> shownOn(String id, MapShown view) async =>
         ShownDates.of((await boundaryHistory(id)).shownIn(view)!);
 
+    // Changed on 2026-12-07 by S05-28 AC3: the clock, `_now`, is 3 pm local
+    // time on Dec 5, 2026, and the next day's clock is 3 pm local time on
+    // Dec 6, so today is that day in every zone; at 3 pm UTC each was the
+    // next day east of UTC+9. The assertions are as they were.
     test('QA S05-8 AC9, AC10 (round 13, D05-7 retest): round 12\'s steps: '
         '"Add to the 2023 map?" on a property added in 2009 that never had '
         'a boundary writes the first row (`firstBoundaryId`) from the '
@@ -2058,7 +2072,7 @@ void main() {
       expect(after.today!.shape, outline(2));
       expect(await boundaryCopy(propertyId), toGeoJson(outline(2)));
       // The next day the edit asks, and "The property changed" is written.
-      data.stamps.now = DateTime.utc(2026, 12, 6, 15);
+      data.stamps.now = localMoment(2026, 12, 6);
       await boundary.moved(
         propertyId,
         await shownOn(propertyId, MapShown.today),
@@ -2068,6 +2082,11 @@ void main() {
       expect((await boundaryHistory(propertyId)).rows, hasLength(2));
     });
 
+    // Changed on 2026-12-07 by S05-28 AC3: the clock, `_now`, is 3 pm local
+    // time on Dec 5, 2026 (today in every zone), and the added date expected
+    // is the local date of the first row's created_at, derived as the app
+    // reads it (D2), where it was Mar 3, 2025, which is Mar 4 east of
+    // UTC+9. The clocks and the assertions are as they were.
     for (final how in ['No boundary yet', 'It changed later']) {
       test('QA S05-8 AC2, AC5, AC10 (round 13, D05-8 retest): round 12\'s '
           'steps with "$how" on the 2023 map: after "Remove it from every '
@@ -2123,7 +2142,7 @@ void main() {
         // is offered and written.
         expect(
           await data.properties.boundaryAddedOn(propertyId),
-          day(2025, 3, 3),
+          localDate(DateTime.utc(2025, 3, 3, 15)),
         );
         await boundary.moved(
           propertyId,
