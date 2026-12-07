@@ -13,6 +13,7 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
@@ -1125,5 +1126,290 @@ void main() {
         }
       },
     );
+  });
+
+  // QA Sprint 5 round 15 (2026-12-07): "Show"'s view with a past year
+  // saved and on a visit, the year boundary, "Add an earlier place" on a
+  // removed feature and at its last day, an area's failure, a late answer
+  // to its picker, a "Removed" row moved before the place, and a long name
+  // at 2.0x text.
+  group('QA S05-6 (round 15)', () {
+    final visitCardEnd = find.byKey(const ValueKey('map-visit-card-end'));
+
+    /// Closes the open feature sheet.
+    Future<void> closeSheet(WidgetTester tester) async {
+      Navigator.of(tester.element(sheet)).pop();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('QA S05-6 AC1 (round 15, reading 1): with 2023 saved, "Show" '
+        'on the current place, which 2023\'s map hasn\'t, visits today with '
+        '"Show 2023"; the saved filter never changes, and "Show 2023" goes '
+        'back to the 2023 map', (tester) async {
+      final r = await RemoveRanch.make(past: true);
+      await r.chooseYear(2023);
+      await r.open(tester);
+      await openPlaces(tester, r, r.feeder2);
+      await tapInList(tester, showButton(feeder2Moved));
+
+      expect(list, findsNothing);
+      expect(sheetName(tester), 'Feeder 2');
+      expect(
+        find.descendant(
+          of: visitCard,
+          matching: find.text('Showing the map on ${formatDate(todayOf(r))}'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: visitCardEnd, matching: find.text('Show 2023')),
+        findsOneWidget,
+      );
+      expect(pointOf(r, r.feeder2), movedAt['Feeder 2']);
+      expect(lastMove(r), CenterOn(movedAt['Feeder 2']!, pointZoom));
+      expect(await r.storedYear(), 2023);
+
+      await closeSheet(tester);
+      await tester.tap(visitCardEnd);
+      await tester.pumpAndSettle();
+      expect(visitCard, findsNothing);
+      expect(find.text('Showing the 2023 map'), findsOneWidget);
+      expect(pointOf(r, r.feeder2), pastAt['Feeder 2']);
+      expect(await r.storedYear(), 2023);
+    });
+
+    testWidgets('QA S05-6 AC1 (round 15, reading 1): on a visit from an '
+        'entry\'s link, "Show" on the place the visit has keeps the visit; '
+        '"Show" on the current place ends it for today\'s map, the saved '
+        'view, with no card', (tester) async {
+      final r = await RemoveRanch.make(past: true);
+      await r.open(tester);
+      await goTo(
+        tester,
+        AppRoutes.mapFeature(r.home.id, r.feeder2, on: DateTime.utc(2023, 5)),
+      );
+      expect(find.text('Showing the map on May 1, 2023'), findsOneWidget);
+      await showWhereItsBeen(tester);
+      await tester.tap(whereItsBeen);
+      await tester.pumpAndSettle();
+      await expandList(tester);
+      await tapInList(tester, showButton(first(r.feeder2)));
+      expect(find.text('Showing the map on May 1, 2023'), findsOneWidget);
+      expect(sheetName(tester), 'Feeder 2');
+
+      await showWhereItsBeen(tester);
+      await tester.tap(whereItsBeen);
+      await tester.pumpAndSettle();
+      await expandList(tester);
+      await tapInList(tester, showButton(feeder2Moved));
+      expect(visitCard, findsNothing);
+      expect(yearCard, findsNothing);
+      expect(sheetName(tester), 'Feeder 2');
+      expect(pointOf(r, r.feeder2), movedAt['Feeder 2']);
+      expect(lastMove(r), CenterOn(movedAt['Feeder 2']!, pointZoom));
+      expect(await r.storedYear(), isNull);
+    });
+
+    testWidgets('QA S05-6 AC1 (round 15, the year boundary): Feeder 3 moved '
+        'on Jan 1, 2024. "Show" on its first place ("Until Dec 31, 2023") '
+        'keeps 2023 when 2023 is saved, and visits Dec 31, 2023 when 2024 is '
+        'saved', (tester) async {
+      final r = await RemoveRanch.make(past: true);
+      await r.chooseYear(2023);
+      await r.open(tester);
+      await openPlaces(tester, r, r.feeder3);
+      expect(lines(tester), ['Since Jan 1, 2024', 'Until Dec 31, 2023']);
+      await tapInList(tester, showButton(first(r.feeder3)));
+      expect(visitCard, findsNothing);
+      expect(find.text('Showing the 2023 map'), findsOneWidget);
+      expect(pointOf(r, r.feeder3), pastAt['Feeder 3']);
+      await closeSheet(tester);
+
+      await r.chooseYear(2024);
+      await tester.pumpAndSettle();
+      expect(pointOf(r, r.feeder3), movedAt['Feeder 3']);
+      await openPlaces(tester, r, r.feeder3);
+      await tapInList(tester, showButton(first(r.feeder3)));
+      expect(
+        find.descendant(
+          of: visitCard,
+          matching: find.text('Showing the map on Dec 31, 2023'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: visitCardEnd, matching: find.text('Show 2024')),
+        findsOneWidget,
+      );
+      expect(pointOf(r, r.feeder3), pastAt['Feeder 3']);
+      expect(await r.storedYear(), 2024);
+    });
+
+    testWidgets('QA S05-6 AC2 (round 15): a removed feature, at the last day '
+        'allowed: Feeder 6 (taken down on Jun 2, 2023) offers "Add an '
+        'earlier place" up to Jun 1, 2023; on that day the earliest place '
+        'keeps one day, and the removal stays', (tester) async {
+      final r = await RemoveRanch.make(past: true);
+      await r.chooseYear(2023);
+      await r.open(tester);
+      await openPlaces(tester, r, r.feeder6);
+      await tapInList(tester, addEarlier);
+      expect(pickerLimits(tester), (changeDateEarliest, DateTime(2023, 6, 1)));
+      await enterPickerDate(tester, DateTime(2023, 6, 1));
+
+      // 2023's map has the place (marked "Removed"), so the year stays.
+      expect(visitCard, findsNothing);
+      expect(find.text('Showing the 2023 map'), findsOneWidget);
+      expect(find.text(MoveTexts.prompt('Feeder 6')), findsOneWidget);
+      await dragAndLetGo(tester, r, r.feeder6);
+      expect(inBox('Move Feeder 6 here?'), findsOneWidget);
+      expect(
+        textOf(tester, 'change-moved-later-sentence'),
+        'This changes where Feeder 6 was up to May 31, 2023. From Jun 1, 2023 '
+        'nothing changes.',
+      );
+      expect(
+        textOf(tester, 'change-moved-later-maps'),
+        'Maps that change: 2022 and earlier.',
+      );
+      await tapInBox(tester, find.byKey(const ValueKey('change-moved-later')));
+      expect(await r.rows(r.feeder6), [
+        (null, point(dragged)),
+        ('2023-06-01', point(pastAt['Feeder 6']!)),
+        ('2023-06-02', null),
+      ]);
+      expect(mapTabSnack('Feeder 6 was here until May 31, 2023.'), findsOne);
+      expect(await r.storedYear(), 2023);
+    });
+
+    testWidgets('QA S05-6 AC7 (round 15): "Add an earlier place" for an area '
+        'failed: "The shape couldn\'t be saved." in the Map tab, "Edit shape" '
+        'goes on, and nothing is written', (tester) async {
+      final r = await RemoveRanch.make(past: true);
+      final plot = await addFoodPlot(r);
+      final features = r.gated();
+      await r.open(tester, features: features);
+      await openPlaces(tester, r, plot);
+      await tapInList(tester, addEarlier);
+      await enterPickerDate(tester, DateTime(2022, 6, 14));
+      features.places.error = Exception('disk full');
+      await dragThirdAndSave(tester, r, plot, plotA);
+      await tapInBox(tester, find.byKey(const ValueKey('change-moved-later')));
+      expect(mapTabSnack(DrawingTexts.saveFailed), findsOneWidget);
+      expect(editBar, findsOneWidget);
+      expect(await r.rows(plot), [
+        (null, toGeoJson(plotA)),
+        ('2024-03-03', toGeoJson(plotB)),
+      ]);
+    });
+
+    testWidgets('QA S05-6 AC2 (round 15, D44): "Add an earlier place"\'s day '
+        'picked after another property became current starts nothing', (
+      tester,
+    ) async {
+      final r = await RemoveRanch.make(past: true);
+      final features = r.gated();
+      await r.open(tester, features: features);
+      await openPlaces(tester, r, r.feeder2);
+      await tapInList(tester, addEarlier);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      await r.map.app.setLastProperty(r.creek.id);
+      await tester.pumpAndSettle();
+      expect(list, findsNothing);
+      await enterPickerDate(tester, DateTime(2022, 6, 14));
+      expect(find.text(MoveTexts.prompt('Feeder 2')), findsNothing);
+      expect(visitCard, findsNothing);
+      expect(features.places.writes, 0);
+      expect(await r.rows(r.feeder2), [
+        (null, point(pastAt['Feeder 2']!)),
+        ('2024-03-03', point(movedAt['Feeder 2']!)),
+      ]);
+    });
+
+    testWidgets('QA S05-6 AC3 (round 15): "Change date" is free on a '
+        '"Removed" row too: Feeder 9\'s removal moved before its place says '
+        '"That is before the place from Mar 1, 2025, …", saves, and Feeder 9 '
+        'is on today\'s map again', (tester) async {
+      final r = await RemoveRanch.make(past: true);
+      await r.chooseYear(2026);
+      await r.open(tester);
+      await openPlaces(tester, r, r.feeder9);
+      await tapInList(tester, changeDate('p9-gone'));
+      await enterPickerDate(tester, DateTime(2024));
+      expect(
+        textOf(tester, 'places-advice'),
+        'That is before the place from Mar 1, 2025, so the order of places '
+        'changes.',
+      );
+      expect(lines(tester), ['Since Mar 1, 2025', 'Removed Jan 1, 2024']);
+      expect(snacks(tester), isEmpty);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await closeSheet(tester);
+      await r.chooseYear(null);
+      await tester.pumpAndSettle();
+      expect(pointOf(r, r.feeder9), feeder9At);
+    });
+
+    testWidgets('QA S05-6 AC1, AC8 (round 15): on a 360 x 640 dp phone at '
+        '2.0x text with a 60-character name, the list overflows nothing, '
+        'names the feature in full, and each button can be scrolled to and '
+        'hit', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const name =
+          'Feeder 2 by the big live oaks at the north end of the creeks';
+      final r = await RemoveRanch.make(past: true);
+      await r.db.customStatement(
+        'UPDATE map_features SET name = ? WHERE id = ?',
+        [name, r.feeder2],
+      );
+      await r.open(tester);
+      await openPlaces(tester, r, r.feeder2);
+      expect(tester.takeException(), isNull);
+      // The fling has scrolled the list's top away: back to its subtitle.
+      final subtitle = find.descendant(of: list, matching: find.text(name));
+      await tester.scrollUntilVisible(
+        subtitle,
+        -100,
+        scrollable: find
+            .descendant(of: list, matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(subtitle, findsOne);
+      expect(tester.takeException(), isNull);
+      for (final finder in [
+        showButton(feeder2Moved),
+        fixButton(feeder2Moved),
+        changeDate(feeder2Moved),
+        removeChange(feeder2Moved),
+        showButton(first(r.feeder2)),
+        fixButton(first(r.feeder2)),
+        changeDate(first(r.feeder2)),
+        removeChange(first(r.feeder2)),
+        addEarlier,
+      ]) {
+        await tester.scrollUntilVisible(
+          finder,
+          100,
+          scrollable: find
+              .descendant(of: list, matching: find.byType(Scrollable))
+              .first,
+        );
+        await tester.pumpAndSettle();
+        final target = finder.evaluate().single.renderObject!;
+        final path = tester.hitTestOnBinding(tester.getCenter(finder)).path;
+        expect(
+          path.any((entry) => identical(entry.target, target)),
+          isTrue,
+          reason: '$finder',
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
   });
 }
