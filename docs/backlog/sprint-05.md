@@ -152,6 +152,7 @@ which can start once S05-2 is merged, for Sprint 6 (design 11; Q212).
 | v0.5.0 QA observations 1 to 36 (rounds 1 to 5) and the developers' readings left for the analyst (added on 2026-12-06) | "Observations triaged during v0.5.0": 5 and the change of view: S05-20 AC9 and AC10. 22: S05-5 AC9. 24: S05-10 AC12. 29: S05-14 AC8. 30: S05-7 AC6. 35: S05-8 AC9. 32, 33 and S05-3's `showFeature`: S05-25 (new). 14, 15, 26, 31 and 34: later, the sync design pass. The rest: no change |
 | O59 (owner, 2026-12-07): on a property's map, a button that brings the map back to the property (added on 2026-12-06) | S05-26 (optional) |
 | v0.5.0 QA observations 37 to 52 (rounds 6 to 10; the second triage, added on 2026-12-06) | "Observations triaged during v0.5.0": 40 and 47: S05-27 (new). 42: S05-11 AC10. 41 and 46: S05-28 (new, optional), with "Dates in tests" under "Build order". 50: S05-29 (new, optional). 51: a note in S05-25. 37 and 52: the architect ("Open questions"). 43 and 45: later, with review L2. The rest: no change |
+| v0.5.0 QA observations 63 to 70, 80 and 81, D05-15 and D05-16, and the readings of rounds 14 to 16 (the fourth triage, added on 2026-12-07) | "Observations triaged during v0.5.0": 66 and 67: S05-28 AC2 (optional). 64 and 68: "Texts and labels" and S05-6 AC7, as built; S05-6's reading 1: S05-6 AC1, as built. 69 and 81: phone checks ("Release conditions"); 69 and 70: later ("Out of scope"). 37, 52, 53, 54, 63, 80, D05-15 and D05-16: the architect (`docs/design/map-overlays-small-screens.md`, to come). 65: no change |
 
 ## Build order
 
@@ -181,7 +182,7 @@ without them, the table is the order written before the review.
 | 4 | S05-4 "It moved" or "Fix position", then S05-16 (optional, one batch) | S05-7 Entries and photos; then S05-25 The writes refuse what no screen offers (added on 2026-12-06) | From here Developer 1 has `map_screen.dart` and `move_point.dart`. S05-7 is in `features/log/`, `core/data/photo_providers.dart`, `core/domain/photos/photo_location.dart` and the photo viewer; it doesn't decide what a link opens (S05-12 does). S05-25 is in `core/data/place_writes.dart`, `core/data/map_filter_store.dart` and `core/domain/map/placement_changes.dart` and their tests, which neither S05-4 nor S05-7 changes; it lands before S05-8 and S05-6, which call the writes it changes |
 | 5 | S05-20 Map tools and a change of property (Q213, Q215); then S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-20 is in `core/app/form_guards.dart`, `core/app/current_property.dart`, `notifications.dart` and the map's three tools in `map_screen.dart`, after S05-18 and S05-19, and (AC9, added on 2026-12-06) `features/map/filters_sheet.dart`, whose year asks first; S05-5 changes none of them. S05-10 builds on S05-4's dialog in `map_screen.dart` and `move_point.dart`, and (with S05-20) on its question. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
 | 6 | S05-8 The boundary by date; then S05-27 What a Map link opens (added on 2026-12-06); then S05-26 "Show property" (optional, added on 2026-12-06) | S05-11 A past year's "Add"; then S05-14 A past year's "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge; its change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's, and the second to merge takes the first. S05-14 is in `feature_sheet.dart` after S05-5 and S05-11. *(Added on 2026-12-06, the second triage and O59.)* S05-27 follows S05-8 in Developer 1's column: it changes `core/domain/map/map_links.dart` and `map_screen.dart`'s `void _focusOnce` and `_openLink`, and needs S05-11 merged (its AC10 moves two S05-3 tests off the route with no date). S05-26 (optional) changes `map_screen.dart`'s buttons (`buttons: MapButtons(` in `_MapBody`) and a new `_showProperty`, `map_data.dart`'s `MapView`, and a new `core/domain/map/show_property.dart`; if S05-11 isn't merged when S05-8 ends, S05-26 goes before S05-27. Neither changes S05-11's or S05-14's functions |
-| 7 | S05-6 "Where it's been" (whoever is free) | S05-28 Date tests that pass in any time zone (optional); then S05-29 `MapFilter.showing` goes (optional); both added on 2026-12-06, for the other developer | It needs S05-9, S05-10 and S05-12, and changes `feature_sheet.dart` after S05-5, S05-11 and S05-14, and `map_screen.dart` after S05-8 and S05-27 (and S05-26 when it is built first). S05-28 changes only test files: a helper in `test/support/` and six files of S05-1's, S05-4's, S05-7's, S05-9's and S03-16's units, after S05-10 and S05-8 have merged their changes to them. S05-29 changes `core/domain/map/map_filter.dart` and four test files of `MapFilter`. S05-6 changes none of them |
+| 7 | S05-6 "Where it's been" (whoever is free) | S05-28 Date tests that pass in any time zone (optional); then S05-29 `MapFilter.showing` goes (optional); both added on 2026-12-06, for the other developer | It needs S05-9, S05-10 and S05-12, and changes `feature_sheet.dart` after S05-5, S05-11 and S05-14, and `map_screen.dart` after S05-8 and S05-27 (and S05-26 when it is built first). S05-28 changes only test files: a helper in `test/support/` and eight files of S05-1's, S05-4's, S05-5's and S05-14's, S05-7's, S05-9's, S05-12's and S03-16's units (eight since 2026-12-07, QA observations 66 and 67), after S05-10, S05-8, S05-14 and S05-6 have merged their changes to them. S05-29 changes `core/domain/map/map_filter.dart` and four test files of `MapFilter`. S05-6 changes none of them |
 
 **What depends on what** (design 11, complete):
 
@@ -284,7 +285,8 @@ reads today (`calendarDate(now.toLocal())`, or S05-28's helper once it
 lands), or builds its clock as a local time; and the developer runs the
 story's changed date tests once in Sydney and names that run in the
 handoff. Existing fixtures move under merge on touch (above), and S05-28
-(optional) fixes the thirteen known ones. This is a note for this
+(optional) fixes the known ones (thirteen, and sixteen more since QA
+observations 66 and 67, 2026-12-07). This is a note for this
 sprint's stories, not a test rule: T1 to T4 and CI's two zones are the
 owner's (O58).
 
@@ -360,8 +362,7 @@ form**
 | The "Year" helper, replacing "Shows only features with work logged that year." (S05-3 AC2) | "Shows where things were that year." | Design 6.11 |
 | The past year's card, with its button (S05-3) | "Showing the 2023 map", "Show today" | Design 6.1 |
 | The map on a date, its card and button (S05-12) | "Showing the map on Feb 3, 2023", "Show today" or "Show 2024" | Design 6.1 |
-| While a feature's tools are off on a past year or a date, before S05-10, S05-11 and S05-14 turn them on (S05-3 AC7, S05-12 AC5) | "This map can't be changed yet." on the feature's sheet, above its buttons; the card's "Show today" is the way out | Design 6.11 |
-| The boundary's tools on a date, and on a past year until S05-8 is built (S05-3 AC7, S05-12 AC5) | "The boundary can be changed on today's map." | Design 6.11 |
+| The boundary's tools on a date (S05-12 AC5; on a past year until S05-8 turned them on, S05-3 AC7) | "The boundary can be changed on today's map." *(Updated on 2026-12-07 from observation 68: the features' row, "This map can't be changed yet.", went. No sheet shows it since S05-14 turned on the last tools it stood for, and its code and constant are deleted.)* | Design 6.11 |
 | The sheet of a feature an entry's link opens where it wasn't on the entry's date (S05-12 AC2, S05-7 AC3) | "It wasn't on the map on Mar 3, 2021." | Design 6.1 |
 
 **A past year's boxes, and the fixes on a date or from "Where it's
@@ -371,8 +372,8 @@ been"**
 | --- | --- | --- |
 | A past year's box, its title (S05-10, S05-14, S05-8) | "Change the 2023 map?" | Design 6.1 |
 | A fix on a date, or started from "Where it's been" (S05-10 AC8, S05-6 AC4) | The tool's own title, "Move Feeder 4 here?" or "Save the new shape of Food plot 2?" ("Change the 2023 map?" on a past year), with one answer, "Fix position" or "Fix the outline", its sentence and the maps that change | Design 6.1, 6.11 |
-| "It moved later" and its lines, with "Change date" (S05-10) | "It moved later": "It was here until it moved on Jan 1, 2024." "This changes where Feeder 4 was up to Dec 31, 2023. From Jan 1, 2024 nothing changes." Where the place shown has a first day, "up to Dec 31, 2023" reads "from Jun 14, 2022 to Dec 31, 2023" | Design 6.1, 6.11 |
-| "It changed later" for a line or an area, with "Change date" (S05-10) | "It had this shape until it changed on Jan 1, 2024." "This changes the shape of Food plot 2 up to Dec 31, 2023. From Jan 1, 2024 nothing changes." (with a first day, as above) | Design 6.11 |
+| "It moved later" and its lines, with "Change date" (S05-10); the same answer alone, with no "Change date", under the tool's own title, for "Add an earlier place" (S05-6 AC2) *(Updated on 2026-12-07 from observation 68)* | "It moved later": "It was here until it moved on Jan 1, 2024." "This changes where Feeder 4 was up to Dec 31, 2023. From Jan 1, 2024 nothing changes." Where the place shown has a first day, "up to Dec 31, 2023" reads "from Jun 14, 2022 to Dec 31, 2023" | Design 6.1, 6.11 |
+| "It changed later" for a line or an area, with "Change date" (S05-10); alone for "Add an earlier place", as above (S05-6 AC2) *(Updated on 2026-12-07 from observation 68)* | "It had this shape until it changed on Jan 1, 2024." "This changes the shape of Food plot 2 up to Dec 31, 2023. From Jan 1, 2024 nothing changes." (with a first day, as above) | Design 6.11 |
 | The sentence that names the dates: "This changes ⟨what⟩ ⟨when⟩." (S05-10, S05-6, S05-8; S05-13 AC8) | ⟨what⟩: "where Feeder 4 was" (a point), "the shape of Food plot 2" (a line or an area), "the property boundary". ⟨when⟩: "from Jun 14, 2022 to Mar 2, 2024"; "from Jun 14, 2022 until today", followed by "Today's map changes too."; "up to Mar 2, 2024" (from the beginning); "in every year, today's map included" (the only place). So: "This changes where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024." | Design 6.1, 6.11 |
 | The maps that change: one line under each answer on a past year, on a date, for a fix from "Where it's been" and in "It's back"; not on today's plain "Move" and "Edit shape" boxes (S05-5, S05-6, S05-8, S05-10, S05-11, S05-14; S05-13 AC5) | "Maps that change: 2023." / "Maps that change: 2022 to 2023." / "Maps that change: 2023 and earlier." / ending ", and today's." when today's map changes too: "Maps that change: 2024 to 2026, and today's." / "Maps that change: every year, and today's." / "No year's map changes." The years are those whose map draws the changed place: a place from Jun 14, 2022 to Mar 2, 2024 gives "Maps that change: 2022 to 2023." | Design 6.11 |
 | One line when an answer isn't offered (S05-10, S05-14; S05-13 AC3); for a line or an area "moved" reads "changed" | "Feeder 4 was removed on Jun 2, 2023, so it didn't move after that." ("It moved later"); "Feeder 4 was somewhere else before Jun 14, 2022, so it was already on the map." and "Feeder 4 was removed on Jun 2, 2023, so it was put in before that." ("It wasn't there yet"); "Feeder 4 moved on Mar 3, 2024, so it was still there after 2023." and "Feeder 4 is already marked removed from Jun 2, 2025." ("No longer there"). Then once: "To change that, use "Where it's been"." | Design 6.11 |
@@ -381,7 +382,7 @@ been"**
 | The form opened from a past year, its section (S05-11) | "When was it there?", "On the property since", "Still there today", "Taken down on" | Design 6.1 |
 | The line under "When was it there?"'s dates (S05-11 AC1) | The box's sentence without the name: "It will be on the map from Jan 1, 2023 until today: the maps of 2023 to 2026, and today's." | Design 6.11 |
 | A past year's "Add" box, its title, lines and buttons (S05-11) | "Add to the 2023 map?"; "Feeder 9 will be on the map from Jan 1, 2023 to Dec 31, 2023: the 2023 map only." or "Feeder 9 will be on the map from Jan 1, 2023 until today: the maps of 2023 to 2026, and today's."; "Add", "Cancel" | Design 6.1 (buttons: design 10) |
-| Advice on a past year's "Add" (S05-11, S05-13) | "With these dates it won't be on the 2023 map." | Design 6.1, 6.3 |
+| Advice on a past year's "Add" (S05-11, S05-13): under the form's dates, and in "Add to the 2023 map?" under its line *(Updated on 2026-12-07 from observation 64)* | "With these dates it won't be on the 2023 map." | Design 6.1, 6.3 |
 | "Edit" opened from a past year, one line on the form (S05-11) | "Name, type, activity and notes are the same in every year." | Design 6.1 |
 
 **After a change**
@@ -389,14 +390,14 @@ been"**
 | Where | Text | Source |
 | --- | --- | --- |
 | On today's map, "Move" and "Edit shape" (S05-4) | No message beyond today's | Design 6.11 |
-| "It moved later" / "It changed later" (S05-10) | "Feeder 4 was here until Dec 31, 2023." / "Food plot 2 had this shape until Dec 31, 2023." | Design 6.11 |
+| "It moved later" / "It changed later" (S05-10), and "Add an earlier place" (S05-6) *(Updated on 2026-12-07 from observation 68)* | "Feeder 4 was here until Dec 31, 2023." / "Food plot 2 had this shape until Dec 31, 2023." | Design 6.11 |
 | "Fix position" / "Fix the outline" on a past year, on a date or from "Where it's been" (S05-10, S05-6): "Fixed ⟨what⟩ ⟨when⟩." | "Fixed where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024." | Design 6.11 |
 | "It wasn't there yet" (S05-14) | "Feeder 4 is on the map from Jan 1, 2024." | Design 6.11 |
 | "No longer there", in any view (S05-5, S05-14) | "Feeder 4 is off the map from Jan 1, 2023." | Design 6.11 |
 | "It's back" (S05-5, S05-14) | "Feeder 4 is back from Dec 5, 2026." | Design 6.11 |
 | A past year's "Add" (S05-11) | "Feeder 9 added to the 2023 map."; when the view hides it, "Feeder 9 added. Your filters hide it." with "Show", as today | Design 6.11 |
 | "Change date", "Remove this change" in "Where it's been" (S05-6) | None: the list shows the result | Design 6.11 |
-| A failed or refused change, by tool. No new text: a validation, a feature that is gone and D40's check all show the tool's existing message, and the tool goes on (S05-4, S05-5, S05-6, S05-8, S05-10, S05-11, S05-14) | "Move"'s boxes in any view, and "Add an earlier place": "The point couldn't be moved." (`MoveTexts.saveFailed`). "Edit shape"'s boxes for a feature in any view: "The shape couldn't be saved." (`DrawingTexts.saveFailed`). The boundary's boxes: "The boundary couldn't be saved.", and for its delete answers (two on today's map, three on a past year's) "The boundary couldn't be deleted." (`BoundaryTexts`). "Delete": "The feature couldn't be deleted." (`FeatureSheetTexts.deleteFailed`). The feature form ("On the property since", a past year's "Add"): "The feature couldn't be saved." (`FeatureFormTexts.saveFailed`). "No longer there", "It wasn't there yet", "It's back", and "Change date" and "Remove this change" in "Where it's been": "The change couldn't be saved." (the words of `photoChangeFailedMessage`), over the sheet | Design 6.11 |
+| A failed or refused change, by tool. No new text: a validation, a feature that is gone and D40's check all show the tool's existing message, and the tool goes on (S05-4, S05-5, S05-6, S05-8, S05-10, S05-11, S05-14) | "Move"'s boxes in any view, and "Add an earlier place" for a point: "The point couldn't be moved." (`MoveTexts.saveFailed`). "Edit shape"'s boxes for a feature in any view, and "Add an earlier place" for a line or an area: "The shape couldn't be saved." (`DrawingTexts.saveFailed`). The boundary's boxes: "The boundary couldn't be saved.", and for its delete answers (two on today's map, three on a past year's) "The boundary couldn't be deleted." (`BoundaryTexts`). "Delete": "The feature couldn't be deleted." (`FeatureSheetTexts.deleteFailed`). The feature form ("On the property since", a past year's "Add"): "The feature couldn't be saved." (`FeatureFormTexts.saveFailed`). "No longer there", "It wasn't there yet" and "It's back": "The change couldn't be saved." (the words of `photoChangeFailedMessage`), over the sheet; "Change date" and "Remove this change" in "Where it's been": the same, over the list. "Add an earlier place" and the fixes started from "Where it's been" write from the map's tool after the list and the sheet have closed, so their messages above show in the Map tab and the tool goes on *(Updated on 2026-12-07 from observation 68)* | Design 6.11 |
 
 **Entries, "Where it's been" and the boundary**
 
@@ -453,7 +454,8 @@ cover cases those texts don't, follow their patterns, and are the
 analyst's. Nothing stored depends on them, so any one can change later.
 The first four are built (S05-13), and QA agreed with each. The rows
 dated 2026-12-07 are the third triage's (QA observations 56 and 59,
-S05-5's readings 3 and 4).
+S05-5's readings 3 and 4) and the fourth's (QA observations 64 and 68),
+each built before its row was written and agreed by QA.
 
 | Where | Text | Source |
 | --- | --- | --- |
@@ -466,6 +468,8 @@ S05-5's readings 3 and 4).
 | One line when an answer in a boundary box isn't offered, from S05-13's reasons (S05-8 AC11). No closing line follows: the boundary has no "Where it's been" | "It changed later": "The property had no boundary from Jun 2, 2023, so this boundary didn't change after that." "No boundary yet": "This boundary began on Jun 14, 2022, so it wasn't the property's first." or "The property had no boundary from Jun 2, 2023, so it had this boundary before that." "No boundary from": "The boundary changed on Mar 3, 2024, so the property still had one after 2023." or "The property already has no boundary from Jun 2, 2025." Any of the three, when the outline shown ended on Dec 31 with a change on Jan 1 after it: "The boundary changed on Jan 1, 2024, so 2023 was its last year with this outline." "No boundary from" on today's map on the day the outline shown began: "The property has had this boundary since today, so "No boundary from" can be chosen from tomorrow." | Fills a gap: 6.11 gives these lines for features only (QA observations 56 and 59, S05-8's reading 5), 2026-12-07 |
 | One line when "No longer there" isn't offered because the place shown began today (S05-5 AC10; the same in S05-14's boxes when it applies) | "Feeder 4 has been here since today, so "No longer there" can be chosen from tomorrow."; for a line or an area, "Food plot 2 has had this shape since today, so "No longer there" can be chosen from tomorrow." Then once: "To change that, use "Where it's been"." | Fills a gap: 6.11 has no line for it (S05-5's reading 3), 2026-12-07 |
 | The clear button on "On the property since": its tooltip, for a screen reader (S05-5 AC4) | "Clear date" | Follows "Clear county" (`county_field.dart`); S05-5's reading 4, 2026-12-07 |
+| "It wasn't there yet" on a past year, its second line, by date (S05-14 AC1; S05-8's "No boundary yet" uses the same function) | The year is the last whose map loses it: "It comes off the 2023 map and earlier ones. From Jan 1, 2024 nothing changes." for Jan 1, 2024 on the 2023 map; "It comes off the 2024 map and earlier ones. From Mar 3, 2025 nothing changes." for Mar 3, 2025, since the 2024 map loses it too | Design 6.1's line, its year read from the dates as "No longer there"'s is (S05-14's reading 2, QA observation 68), 2026-12-07 |
+| A past year's "Add" box, and the line under "When was it there?", for dates whose line 6.11 gives only for the boundary (S05-11 AC1, AC3) | With "On the property since" cleared: "Feeder 9 will be on the map in every year, today's included." (still there) or "Feeder 9 will be on the map up to Dec 31, 2023: the maps of 2023 and earlier." (taken down on Jan 1, 2024). From a day of this year: "Feeder 9 will be on the map from Mar 1, 2026 until today: the 2026 map, and today's." The form's line reads "It will be …" | The boundary's "Add to the 2023 map?" forms, word for word (S05-11's reading 3, QA observation 64), 2026-12-07 |
 
 **"Show property" (S05-26; added on 2026-12-06)**
 
@@ -7325,9 +7329,13 @@ time.
    2024", "Jun 14, 2022 to Jun 13, 2024", "Until Jun 13, 2022", "In every
    year" for the only place, "Removed Jun 2, 2025"), and "Show" on each
    row with a shape this version can read. "Show" shows that place: on
-   the view already on screen when it has the feature at that place (for
-   the current place, today's map, with no visit), otherwise on the map
-   on that place's last day (S05-12). [widget]
+   the view already on screen when it has the feature at that place;
+   otherwise on the saved view when that has it (so the current place,
+   shown during a visit, ends the visit: today's map, with no visit);
+   otherwise as a visit to that place's last day (S05-12), which is
+   today for a place that holds until today. The saved filter never
+   changes. *(Updated on 2026-12-07 from S05-6's reading 1, agreed in QA
+   round 15.)* [widget]
 2. Given "Add an earlier place", then the user gives the day it moved from
    there (up to today, and before the next move), then the place (a point
    is placed; a line or an area starts from the earliest shape); it is the
@@ -7359,11 +7367,15 @@ time.
 6. Given two placements with one date, then the one that doesn't count is
    shown as "Replaced: another place has the same date.", with "Remove
    this change" only. [widget]
-7. Given a failed or refused write, then it shows over the sheet (S04-34
-   AC7) with the tool's existing message: "The change couldn't be saved."
-   for "Change date" and "Remove this change", "The point couldn't be
-   moved." for "Add an earlier place", and the fix's tool message for
-   AC4. [widget]
+7. Given a failed or refused write, then it shows with the tool's
+   existing message: "Change date" and "Remove this change" show "The
+   change couldn't be saved." over the list (S04-34 AC7), which stays;
+   "Add an earlier place" and AC4's fixes write from the map's tool
+   after the list and the sheet have closed, so their message ("The
+   point couldn't be moved.", or "The shape couldn't be saved." for a
+   line or an area) shows in the Map tab and the tool goes on (design
+   6.11). *(Updated on 2026-12-07 from observation 68: as built and
+   tested, S05-6's reading 6.)* [widget]
 8. Given the list and its boxes, then they are on S04-43's guard list with
    buttons at least 48 dp. [widget]
 
@@ -7632,7 +7644,7 @@ S05-14 and S05-6"); none is `[manual]`.
 ### S05-28 Date tests that pass in any time zone (optional)
 
 Status: Todo
-Traces: D2 (dates read by their fields), O58 (CI's two zones, unchanged), T1, T2, T4; QA observations 41 (round 7) and 46 (round 8)
+Traces: D2 (dates read by their fields), O58 (CI's two zones, unchanged), T1, T2, T4; QA observations 41 (round 7), 46 (round 8), 66 (round 14) and 67 (round 15)
 
 Added on 2026-12-06 by the second triage. Test files only: no code under
 `app/lib/` and no change to CI. Optional: if it isn't `Done` when the
@@ -7646,7 +7658,7 @@ rest is, it moves to the next release; nothing depends on it.
    before or after it), then its own tests pass in UTC,
    `TZ=America/Chicago` and `TZ=Australia/Sydney` (targeted runs, named
    in the handoff), and it imports only `lib/` and packages (T2). [unit]
-2. Given the thirteen tests QA found failing in Sydney, then each derives
+2. Given the twenty-nine tests QA found failing in Sydney, then each derives
    its expected dates from its clock through the helper, or builds its
    clock as a local time, keeps every assertion and what it tests, and
    carries a dated note. They are, for observation 41:
@@ -7662,7 +7674,31 @@ rest is, it moves to the next release; nothing depends on it.
    thumbnail's semantics label". For observation 46, six in
    `test/features/map/place_change_box_test.dart`: AC1's "It moved",
    AC2's two, AC3's "It changed", AC4's "day of its latest move" and
-   AC8's two answers. The six files pass in UTC, Chicago, Sydney,
+   AC8's two answers. *(Added on 2026-12-07 from QA observations 66 and
+   67.)* For observation 66, `test/features/map/map_on_date_test.dart`'s
+   "S05-12 AC2 (c): it wasn't there yet and 2023 is chosen: a visit to
+   today, its place holding until today", and eleven in
+   `test/features/map/feature_sheet_remove_test.dart`: "S05-5 AC1:
+   'Change date' offers the days after the current place began up to
+   today, …"; S05-5 AC10's three ("Feeder 4 moved today: 'No longer
+   there' isn't offered; …", "Feeder 4 moved today, with the current
+   year chosen: …" and "an area added with 'On the property since'
+   today reads …"); "S05-5 AC2: saved with today: the feature, its
+   entries and its photos are kept; …"; S05-5 AC5's two ("with the
+   current year chosen, a feature taken down earlier this year: …" and
+   "'Change date' offers the days after the 'not there' date up to
+   today; …"); "S05-5 AC6 (D04-17): 'No longer there' ending after
+   another property became current: …"; "S05-5 AC8: 'Add photos' tapped
+   while 'No longer there' writes: …"; and QA round 13's two, "QA S05-5
+   (round 13, reading 3's second case): removed today with the current
+   year chosen: …" and "QA S05-5 AC2 (round 13, observation 60): on a
+   360 x 640 dp phone at 2.0x text, …". For observation 67, four more in
+   that file: "S05-14 AC1, AC8: 'Change date' under each answer offers
+   its limits; …", "S05-14 AC4: on the map on May 1, 2023, 'Remove'
+   opens 'Remove Feeder 5?' …", and S05-14 AC5's two ("on the 2023 map,
+   Feeder 6 'Removed Jun 2, 2023' offers 'It's back' …" and "on the map
+   on Mar 1, 2023, Feeder 6 shows 'Removed Jun 2, 2023' …"). The eight
+   files pass in UTC, Chicago, Sydney,
    `Pacific/Kiritimati` (UTC+14) and `Pacific/Pago_Pago` (UTC−11)
    (targeted runs, named in the handoff with their counts). [unit, widget]
 3. Given one full run of the committed shards (T4) with
@@ -7679,9 +7715,20 @@ rest is, it moves to the next release; nothing depends on it.
 **Notes for the developer**
 
 - **Files:** a new `test/support/test_dates.dart` (the name is a
-  suggestion) and its test, and the six test files above. Start after
+  suggestion) and its test, and the eight test files above. Start after
   S05-10 and S05-8 have merged (`place_change_box_test.dart`,
-  `place_writes_test.dart`).
+  `place_writes_test.dart`); both have, and so have S05-14 and S05-6,
+  the last stories to change `feature_sheet_remove_test.dart`.
+- *(Added on 2026-12-07 from QA observations 66 and 67.)* The fifteen in
+  `feature_sheet_remove_test.dart` share one fixture, `RemoveRanch`
+  (`test/support/remove_ranch.dart`), whose clock is Dec 5, 2026 at
+  15:00 UTC, already Dec 6 east of UTC+9. `places_sheet_test.dart` uses
+  it too and passes in Sydney and Chicago, since it reads today in the
+  local zone; a change to the fixture keeps that file passing in all
+  five zones. QA's own tests in `feature_sheet_remove_test.dart` (rounds
+  14 and 15) read today in the local zone already (`localToday`, local
+  to their group); the helper can replace that copy when the file is
+  touched.
 - A clock built as a local time (`DateTime(2026, 11, 28, 15)`) is the
   same date in every zone; one built in UTC isn't, and no UTC time is,
   since the zones span 26 hours. A test about what is stored in UTC keeps
@@ -7691,7 +7738,8 @@ rest is, it moves to the next release; nothing depends on it.
   zone would add a shard run's time to every push. Nothing here asks for
   either; if the owner wants the note under "Build order" for every
   sprint, the main session can propose it as T5.
-- The app was right in all thirteen (QA): the fixtures were written for
+- The app was right in all twenty-nine (QA rounds 7, 8, 14 and 15): the
+  fixtures were written for
   Texas and UTC. Sydney is the zone QA used, east of UTC, where D05-2
   showed.
 
@@ -8181,6 +8229,42 @@ note. The rows are at the end of the table below.
     (D40), and the map draws the result. Either can come later if the
     phone check misses it.
 
+**The fourth triage: observations 63 to 70, 80 and 81, D05-15 and
+D05-16, and the readings of rounds 14 to 16.** By the analyst on
+2026-12-07, at `sprint-05` commit `70cda13`, from
+`docs/qa/sprint-05-report.md` rounds 14 to 16, with every required story
+`Done`. The rule is the first triage's: decide only what follows accepted
+decisions (here D2, D3, D37, D40, D41, O50, O59 and design 6.1, 6.10 and
+6.11), with no schema, stored name or package change. A `Done` story keeps
+its status: a change to its text records what was built and QA agreed,
+marked "Updated on 2026-12-07"; S05-28 (`Todo`, optional) takes the new
+tests. The rows are at the end of the table below.
+
+- **With the architect, 8:** 37, 63 and 80, D05-15 and D05-16 (the map's
+  overlays and bars on small screens), and 52, 53 and 54, for
+  `docs/design/map-overlays-small-screens.md` (to come). Not decided
+  here; stories follow its answers.
+- **v0.5.0, optional, 2:** 66 and 67 (S05-28 AC2's list: 29 tests in
+  eight files).
+- **"Texts and labels" and criteria as built, 3:** 64 (two rows), 68
+  (four rows and S05-6 AC7), and S05-6's reading 1 (S05-6 AC1).
+- **Later, 2:** 69, only if the owner's phone check finds it easy to hit,
+  and 70, with the next story in each file; both in "Out of scope for
+  v0.5.0".
+- **No change, 2:** 65 (its first half closed by S05-6, its second half
+  is 70's) and 81. 69 and 81 are phone checks ("Release conditions").
+- **Owner question, 0.** Q217 stays unused: each decision follows design
+  6.1 and 6.11, D3, D37 and O59, or records what was built and QA agreed,
+  and the new rows fill gaps in texts the owner approved (Q206), as the
+  earlier triages' did. A way back from 69's tap is the owner's call at
+  the phone check, not a question now.
+- **T3:** this triage changes no "(as built)" test. D05-15's five and
+  observation 80's two stay until the fixes the architect's design leads
+  to, and 37's until the architect answers.
+- **Not in this triage:** 60 and 61 (closed by S05-11 and S05-6, QA
+  rounds 14 and 15) and 62 (the sync design pass, beside 34; S05-8's QA
+  note).
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | S05-18 AC3's late-answer scan reads names: a wrong token, a check that ends nothing, an answer used in a `return` or in the wait's own statement, and waits that aren't `await` pass it (low) | No change | None is in the code as built (QA's reading). The scan's target is honest mistakes, as v0.4.0 observation 73's scans; a stricter rule can come with the first miss it would have caught. |
@@ -8251,6 +8335,16 @@ note. The rows are at the end of the table below.
 | S05-5, reading 4 | The tooltip "Clear date" on "On the property since" has no row in "Texts and labels" | No change in the code (a row added) | It reads as the app's "Clear county" does, and is for a screen reader only. |
 | S05-5, reading 5 | A sheet opened for a feature the view doesn't have offers only "Delete" under "Remove" | No change | Only a link with no date opens such a sheet, and S05-27 AC1 closes that route (decision 7; design 6.1: a sheet only opens over a view that has its feature). With no place shown to ask about (D40), "Delete" alone is the safe answer meanwhile. |
 | S05-8, readings 4, 5, 6, 9 and 11 | The readings QA left for the analyst | 4: row 55. 5: rows 56 and 59 (S05-8 AC11). 6, 9 and 11: row 59 | As in those rows. QA agreed readings 1 to 3, 7, 8 and 10 (10 with observation 57). |
+| 37, 63, 80, D05-15, D05-16; 52, 53, 54 | The map's overlays and bars on small screens: "Add" stepping aside moves the map's buttons into its row (63); "Show property" crowds the buttons under a long location message on a 320 dp wide phone (80, S05-26's reading 2); the crosshair's and "Move"'s bars overflow on any phone turned sideways (D05-15, S05-26's reading 1); the drawing bars under "Location is off for …" (D05-16); 37's "More" chip; and 52 (design 6.3's "Always"), 53 (design 6.11's "not offered" table) and 54 (two pops outside the Map tab, D44) | **With the architect:** `docs/design/map-overlays-small-screens.md` (to come) | Not decided here. Each fix changes where design 11 and D03-140 put a button, a bar or the chip, or a design text, which is the architect's (decision 11); stories follow the design. Meanwhile as built, each "(as built)" test staying (T3). D05-15 and D05-16 are minor and pre-existing, neither S05-26's. |
+| 64 | Four texts of a past year's "Add" have no row: `yearAddLine`'s forms with "On the property since" cleared and from a day of this year, and the advice under the box's line (S05-11's readings 2 and 3) | No change in the code; "Texts and labels": a gap row, and the advice row names the box | Each follows a row already there word for word: the boundary's "Add to the 2023 map?" (6.11) and 6.3's advice, which adds no text and never blocks (NFR-15). QA agreed both readings. Nothing stored depends on them, so no question (Q206). |
+| 65 | Two doc comments S05-27 left inexact: `_askBeforeView`'s and `_setVisit`'s (S05-27's reading 1) | No change | The first was reworded by S05-6 (QA round 15); the second is part of 70. |
+| 66, 67 | Sixteen more tests assume CI's zones: `map_on_date_test.dart`'s "S05-12 AC2 (c) … 2023 is chosen …" (66), and fifteen in `feature_sheet_remove_test.dart`: eleven of S05-5's and QA round 13's (66) and four of S05-14's (67, S05-14's reading 9) | **v0.5.0, optional: S05-28 AC2** (the list, now 29 tests in eight files) | Decision 12. The app is right in each (D2), and one list keeps AC3's full run from finding them again. The fifteen share `RemoveRanch`'s clock, which S05-28's notes now name with the file that shares it. |
+| 68 | "Texts and labels" after S05-14 and S05-6 (S05-14's readings 2 and 5, S05-6's readings 2 and 6) | **As built:** the features' "This map can't be changed yet." row goes (the boundary's line stays, for a date); a gap row gives "It wasn't there yet"'s second line by date; the "It moved later" and "It changed later" rows and their message name S05-6's "Add an earlier place"; S05-6 AC7 and the failed-change row say where each failure shows | What was built and QA agreed. "Add an earlier place" is "the same write as" "It moved later" (design 6.1), so its box and message are S05-10's words, under the tool's own title, with no "Change date" (the day was just chosen). 6.11's failure row ends "and the tool goes on": a fix and "Add an earlier place" write from the map's tool after the list and the sheet have closed, so no sheet is open to show their message over; "Change date" and "Remove this change" show theirs over the list. |
+| 69 | "Remove this change" on a row with a shape is one tap and can't bring back the exact point or outline (S05-6's reading 4) | No change for v0.5.0; a phone check ("Release conditions"); later only if the owner finds it easy to hit ("Out of scope for v0.5.0") | Design 6.1 and 6.11 give it no question and no message ("the list shows the result"), the owner approved those texts (Q206), and QA agreed it for v0.5.0. Nothing is lost from the database (D3), and the write names only its row (D41). A "Removed" row or a date removed by mistake is put back with "No longer there" or "Change date"; a move is recorded again, an outline redrawn. A question before it (the analyst's words) or an "Undo" (a restore, D3: the architect first) would be a small story with no stored change. |
+| 70 | Doc comments after S05-6: `showFeatureSheet`'s doesn't name `FeatureSheetPlaces`; `_setVisit`'s "Its callers ask first ([_askBeforeView])" (65's second half); a 118-character doc line in `ShapeChangeDialog` (`place_change_box.dart`) | Later: the next story that changes each file ("Out of scope for v0.5.0") | The code is right in each. No v0.5.0 story left touches these files: S05-28 changes only tests, S05-29 only `map_filter.dart` and its tests. A story for three comments would cost a QA round; the next story in `map_screen.dart`, `feature_sheet.dart` or `place_change_box.dart` (perhaps one from the architect's layout design) rewords each, and its QA round checks it. |
+| 81 | A property whose boundary ended ("No boundary from"), with no point, has no "Show property" on today's map but has one on a past year's (S05-26 AC1, AC3) | No change; a phone check ("Release conditions") | As AC1 and O59 say: the button goes to the property's boundary, else its points, and today's map has no boundary (D37: today's map reads today). The ended outline isn't where the property is now; a past year's map draws its own, so its button fits that (decision 10). Placing a point ("Place on map" in Property details) gives today's map the button. QA's test pins it. |
+| S05-6, reading 1 | "Show" opens the view on screen when it has the feature at that place, else the saved view when that has it, else a visit to the place's last day (today for a place that holds until today); the saved filter never changes | No change in the code; S05-6 AC1 records it (updated) | Agreed in QA round 15, with QA's tests. The saved view in the middle is an entry's link's rule (S05-12, S05-27), and gives Q211's "today's map, with no visit" when "Show" is tapped on the current place during a visit, a case AC1's two branches left between them. |
+| Rounds 14 to 16, the other readings | S05-11's 1 to 7 and S05-27's 1 to 5 (round 14); S05-14's 1 to 9 and S05-6's 1 to 9 (round 15); S05-26's 3 to 9 (round 16) | Agreed as built; no change beyond the rows above | QA agreed each. Those that change a story or "Texts and labels" are in rows 64 (S05-11's 2 and 3), 65 (S05-27's 1), 66 and 67 (S05-14's 9), 68 (S05-14's 2 and 5, S05-6's 2 and 6), 69 (S05-6's 4) and S05-6's reading 1; S05-6's 9 closed observation 61, and S05-26's 1 and 2 are D05-15 and 80 (the architect's). The rest read their criteria as written: S05-14's 1 (the maps line under "No longer there" on a date) is 6.11's line under each answer on a date, already in "Texts and labels"; S05-26's 3 (a boundary of one point gets `mapStart`'s own target) is AC1's "as `mapStart` fits a boundary". |
 
 ## Out of scope for v0.5.0
 
@@ -8288,6 +8382,8 @@ What a reader might expect here, and where it goes instead.
 | Rows a merge or another phone brings, for the placement and boundary writes (v0.5.0 QA observations 14, 15, 26, 31, 34 and 35's second half; added on 2026-12-06): what a deleted feature's or property's derived copy holds when a merge re-derives it (14); a property whose stored `boundary` has no row, which `clearBoundary` and S05-9's boundary writes can't keep or change while the map reads it as one boundary from the beginning (15, 35); stamps stored without milliseconds and ids beyond ASCII, which order differently in SQL and in Dart (26: normalize stamps and require UUID ids on the way in, or order by the stored text); D40's check not seeing a row flip between counting and replaced, for "Remove this change" (31; QA suggests `ShownDates` carries whether the row counted, refused as `changed`); `storeFromAnotherPhone`'s gaps: a given row stored deleted (a restore by merge) fails on its id, the other phone's stamps aren't kept, a stored row that says nothing is never soft-deleted, and a clock behind another phone's lets an older row count over "It moved later"'s new one (34) | SYN-4, SYN-5, D7, D11, D36, D40 | The sync design pass, which takes D35 to D38 and D40 (the sign-in and sync row above). On one phone only raw rows make these states, and nothing calls `storeFromAnotherPhone` yet. S05-25 AC3 closes 31's "Change date" case now. QA's "(as built)" tests for 14, 15, 26, 31 ("Remove this change") and 34 stay until then (T3) |
 | The "More" chip over a whole "Clear" at 320 x 568 dp (v0.5.0 observation 37; added on 2026-12-06) | MAP-1, NFR-5 | The architect first: design 11 places the chip ("Open questions", "For the architect"). A small story follows the answer, in v0.5.0 if it comes in time, otherwise in the next release. Until then as built: the first tap there scrolls and the second clears; QA's "(as built, observation 37)" test stays (T3) |
 | Directions to the property in a maps app (O59; added on 2026-12-06) | — | Not planned: the owner chose a button that moves the map only (S05-26) |
+| A way back from "Remove this change" on a row with a shape: a question before it, or "Undo" on the list (v0.5.0 observation 69; added on 2026-12-07) | MAP-17 (proposed) | Later, only if the owner's phone check finds it easy to hit by mistake: a small story then, with no stored change (the words are the analyst's; an "Undo" that clears the row's `deleted_at` is a restore, D3, so the architect first). Meanwhile as design 6.1 and 6.11 give it: one tap, no question, no message; the row stays in the database (D3) |
+| Three doc comments (v0.5.0 observation 70, with observation 65's second half; added on 2026-12-07): `showFeatureSheet`'s (`feature_sheet.dart`) doesn't name `FeatureSheetPlaces`; `_setVisit`'s (`map_screen.dart`) says "Its callers ask first ([_askBeforeView])", though `_showOpening` calls it after `_openLink`'s question or with no tool running; `ShapeChangeDialog`'s (`place_change_box.dart`) has a 118-character line | — | The next story that changes each file, in v0.5.0 or later, with no criterion of its own; QA's round on that story checks it. The code is right in each |
 | A third time zone in CI, or a test rule for dates in CLAUDE.md (v0.5.0 observations 41 and 46; added on 2026-12-06) | — | Not proposed: the owner set CI's two zones and T1 to T4 (O58). "Dates in tests" (under "Build order") and S05-28 meanwhile; if the owner wants more, the main session can propose a T5 |
 | Not recommended (review section 8): deleting duplicated tests in bulk; tagging tests; dropping the Central-time run or cutting it to a tagged subset; a draft store for forms (D31); moving the overview's camera logic now; restructuring `map_screen.dart`'s tools into classes before Sprint 5 (if merges start to conflict, split the file by moving code) | — | — |
 | Not recommended (design 12): reading the map's past from `changes`; a new feature row per move; one shape per year; today's shape as the truth with past rows beside it; a copy of the whole map per year; fencing a year with rows at its ends; saving a past year's drag without naming the dates; storing an entry's place or any resolved shape; a CHECK tying a placement's date to its shape; building this after sync | — | — |
@@ -8444,6 +8540,15 @@ recorded.
 - **Manual criteria** (S05-4 AC10, S05-10 AC11, S05-15 AC4) are recorded
   when the owner or QA sends them, as in Sprint 4; they don't hold a
   story's other criteria.
+- **Phone checks from the fourth triage** (added on 2026-12-07; QA
+  observations 69 and 81): in "Where it's been", how easy "Remove this
+  change" is to tap by mistake beside "Change date"; and a property whose
+  boundary ended ("No boundary from"), with no point: no "Show property"
+  on today's map, and the old outline's on a past year. Neither is a
+  criterion and neither holds the release; what the owner finds becomes
+  a story for the next release, or nothing ("Out of scope for v0.5.0").
+  The layout checks QA named (observations 63 and 80, D05-15, D05-16)
+  wait for the architect's design.
 - **S05-22's checks on GitHub** (QA observation 11; added on 2026-12-06):
   at the v0.5.0 merge and release the main session records that a push
   to `main` while another `main` run goes on lets both finish, that a
