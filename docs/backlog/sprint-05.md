@@ -5498,7 +5498,7 @@ with the developer's steps.
 
 ### S05-11 A past year's map: "Add"
 
-Status: Ready for QA
+Status: Done (QA round 14, 2026-12-07)
 Traces: MAP-16 and MAP-17 (proposed, Q205), NFR-5, D31, D35, D40 (proposed; the dates shown), O50, S04-30, S04-47, Q203; design 6.1 ("On a past year's map"), 6.10, 6.11
 
 As a landowner, I want to add a feeder that stood only in 2023 to the 2023
@@ -5767,6 +5767,30 @@ built, so the box is the session's question phase (`FormSession.save`'s
   (`resolved.view`). **For S05-27:** S05-3 AC8's two tests in
   `year_map_test.dart` no longer use `AppRoutes.mapFeature` with no date;
   they add through `addOnPastYear` (`test/support/past_year_add_helpers.dart`).
+
+**QA (round 14, 2026-12-07, on `4350814`)**
+
+Done. All ten criteria pass (`docs/qa/sprint-05-report.md`, "Round 14:
+S05-11 and S05-27"); none is `[manual]`.
+
+- **AC3:** "Add to the 2023 map?" is `FormSession.save`'s `confirm`, the
+  question phase, so the form isn't busy while it shows (D42). **AC4:**
+  the dates are set in `initState`, before the snapshot. **AC6:**
+  `readFormYear` takes any year the Map tab can show. **AC10:** both
+  moved tests still assert the saved filter.
+- **`map_overlays.dart`:** with room, the layout is unchanged; it fixes
+  observation 60. While "Add" steps aside, the map's buttons take its row
+  (observation 63).
+- **Observation 57:** closed by QA's two tests of "Property boundary"
+  from "Add" on 2023 ("up to Dec 31, 2023" and "from Jan 1, 2023 until
+  today").
+- **Readings.** All seven agreed; 2 and 3 leave four texts for "Texts
+  and labels" (observation 64).
+- **QA's tests** (9, T1, T2): `boundary_change_box_qa_test.dart` (2),
+  `feature_form_past_year_test.dart` (4), `map_overlays_test.dart` (1)
+  and `feature_sheet_remove_test.dart` (2), each in a `group('QA S05-11
+  (round 14) …')`.
+- **Runs:** see S05-27's QA note of the same round.
 
 ### S05-14 A past year's map: "Remove", and "It's back"
 
@@ -6608,7 +6632,7 @@ S05-5 and the S05-8 retest"); none is `[manual]`.
 
 ### S05-27 What a Map link opens: with no date, and while a tool runs
 
-Status: Ready for QA
+Status: Done (QA round 14, 2026-12-07)
 Traces: MAP-5, MAP-17 (proposed, Q205), S03-10 AC9, S05-12 AC1 and AC2, S05-20 AC1 and AC9, D43, D44; design 6.1 ("What an entry's link opens"); QA observations 40 (round 6), 42 (round 7, with S05-11 AC10) and 47 (round 9)
 
 Added on 2026-12-06 by the second triage ("Observations triaged during
@@ -6847,6 +6871,40 @@ list gains no row.
   unsaved work asks first there too (a sheet is open, so no tool runs,
   unless it is opened some other way). `_askBeforeView`'s doc (reading 1)
   is in its path.
+
+**QA (round 14, 2026-12-07, on `4350814`)**
+
+Done. All four criteria pass (`docs/qa/sprint-05-report.md`, "Round 14:
+S05-11 and S05-27"); none is `[manual]`.
+
+- **`_openLink`** asks whenever a tool holds unsaved work, whatever view
+  the link opens (decision 9), takes its token before the question and
+  checks it after; "Discard" ending the tool doesn't stale it (the token
+  names the property and the view). The scan's probe fails without the
+  check.
+- **The replaced tests.** Observation 40's and observation 47's "(as
+  built)" tests are replaced with the same arrangements and the opposite
+  outcomes, each with a dated note (T3).
+- **Readings.** All five agreed. Reading 1 leaves two doc comments in
+  `map_screen.dart` inexact, for S05-6 (observation 65).
+- **Time zones.** In Sydney, both tests the handoff named fail on their
+  fixtures. The second (`map_on_date_test.dart`'s "S05-12 AC2 (c) …")
+  should join S05-28's list, with eleven in `feature_sheet_remove_test.dart`
+  that fail the same way (observation 66).
+- **QA's tests** (6, T1, T2): `map_links_test.dart`
+  `group('QA S05-27 (round 14)')` (4: the year's end, the current year, a
+  feature removed and back) and `tool_discard_test.dart`
+  `group('QA S05-27 (round 14)')` (2: case (c) during a drawing asks once;
+  a deleted feature asks nothing).
+- **Runs:** `flutter analyze`: no issues. `dart format
+  --set-exit-if-changed lib test`: clean. Codegen up to date. The
+  committed shards (T4, `dart run tool/test_shards.dart --shard k --of 3
+  --run`, 1 and 2 side by side, then 3), with QA's 15 tests of this
+  round: shard 1, 3,079 passed and 0 skipped; shard 2, 3,008 passed and 2
+  skipped; shard 3, 3,410 passed and 10 skipped. 9,497 passed, 12
+  skipped, none failed. Targeted runs of the 13 changed test files:
+  Chicago, 371 passed; Sydney, 358 passed and 13 failed, all fixtures
+  that assume CI's zones.
 
 ### S05-26 "Show property" (optional)
 

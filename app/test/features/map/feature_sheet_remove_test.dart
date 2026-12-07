@@ -16,6 +16,8 @@ import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/formatting.dart'
+    show formatDate;
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -2082,6 +2084,106 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         await r.db.close();
       }
+    });
+  });
+
+  // QA S05-11 (round 14): observation 60's fix on the Map tab, S05-11's
+  // room check in `map_overlays.dart`.
+  group('QA S05-11 (round 14): observation 60 on today\'s map', () {
+    /// Today as the app reads it, in the zone the test runs in: the clock's
+    /// Dec 5, 2026 at 15:00 UTC is Dec 6 east of UTC+9.
+    String localToday(RemoveRanch r) {
+      final local = r.map.app.now.toLocal();
+      return formatDate(DateTime(local.year, local.month, local.day));
+    }
+
+    testWidgets('QA S05-11 (round 14, observation 60): on a 360 x 640 dp '
+        'phone at 2.0x text, while "… is off the map from …" for '
+        'a 60-character name shows, "Add" steps aside and nothing '
+        'overflows; once the message goes, "Add" is back and it and the '
+        'map\'s buttons are where they were before it', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const name =
+          'Feeder 4 by the big live oaks at the north end of the creeks';
+      final r = await RemoveRanch.make();
+      await r.db.customStatement(
+        'UPDATE map_features SET name = ? WHERE id = ?',
+        [name, r.feeder4],
+      );
+      await r.open(tester);
+      final add = find.widgetWithText(FloatingActionButton, addLabel);
+      final locate = find.byTooltip('Go to my location');
+      expect(add, findsOneWidget);
+      expect(locate, findsOneWidget);
+      final addBefore = tester.getRect(add);
+      final locateBefore = tester.getRect(locate);
+
+      await openRemove(tester, r, r.feeder4);
+      await tester.ensureVisible(noLongerThere);
+      await tester.pumpAndSettle();
+      await tester.tap(noLongerThere);
+      await tester.pumpAndSettle();
+      expect(
+        mapTabSnack('$name is off the map from ${localToday(r)}.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      expect(add, findsNothing, reason: 'it steps aside');
+      expect(locate, findsOneWidget);
+
+      // The message's 4 seconds, and its exit.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(
+        mapTabSnack('$name is off the map from ${localToday(r)}.'),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      expect(add, findsOneWidget, reason: 'back once the message goes');
+      expect(tester.getRect(add), addBefore);
+      expect(tester.getRect(locate), locateBefore);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.text('Add to the map'), findsOneWidget);
+    });
+
+    testWidgets('QA S05-11 (round 14, observation 60): at 1.0x text, a '
+        'short message leaves "Add" where it is: it and the map\'s buttons '
+        'are lifted together and come back to where they were', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final r = await RemoveRanch.make();
+      await r.open(tester);
+      final add = find.widgetWithText(FloatingActionButton, addLabel);
+      final locate = find.byTooltip('Go to my location');
+      final addBefore = tester.getRect(add);
+      final locateBefore = tester.getRect(locate);
+
+      await openRemove(tester, r, r.feeder4);
+      await tester.ensureVisible(noLongerThere);
+      await tester.pumpAndSettle();
+      await tester.tap(noLongerThere);
+      await tester.pumpAndSettle();
+      expect(
+        mapTabSnack('Feeder 4 is off the map from ${localToday(r)}.'),
+        findsOneWidget,
+      );
+      expect(add, findsOneWidget, reason: 'room for it');
+      final lift = addBefore.top - tester.getRect(add).top;
+      expect(lift, greaterThan(0));
+      expect(tester.getRect(add), addBefore.shift(Offset(0, -lift)));
+      expect(tester.getRect(locate), locateBefore.shift(Offset(0, -lift)));
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(add), addBefore);
+      expect(tester.getRect(locate), locateBefore);
+      expect(tester.takeException(), isNull);
     });
   });
 }
