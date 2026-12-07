@@ -396,7 +396,7 @@ been"**
 | "It's back" (S05-5, S05-14) | "Feeder 4 is back from Dec 5, 2026." | Design 6.11 |
 | A past year's "Add" (S05-11) | "Feeder 9 added to the 2023 map."; when the view hides it, "Feeder 9 added. Your filters hide it." with "Show", as today | Design 6.11 |
 | "Change date", "Remove this change" in "Where it's been" (S05-6) | None: the list shows the result | Design 6.11 |
-| A failed or refused change, by tool. No new text: a validation, a feature that is gone and D40's check all show the tool's existing message, and the tool goes on (S05-4, S05-5, S05-6, S05-8, S05-10, S05-11, S05-14) | "Move"'s boxes in any view, and "Add an earlier place": "The point couldn't be moved." (`MoveTexts.saveFailed`). "Edit shape"'s boxes for a feature in any view: "The shape couldn't be saved." (`DrawingTexts.saveFailed`). The boundary's boxes: "The boundary couldn't be saved.", and for its two delete answers "The boundary couldn't be deleted." (`BoundaryTexts`). "Delete": "The feature couldn't be deleted." (`FeatureSheetTexts.deleteFailed`). The feature form ("On the property since", a past year's "Add"): "The feature couldn't be saved." (`FeatureFormTexts.saveFailed`). "No longer there", "It wasn't there yet", "It's back", and "Change date" and "Remove this change" in "Where it's been": "The change couldn't be saved." (the words of `photoChangeFailedMessage`), over the sheet | Design 6.11 |
+| A failed or refused change, by tool. No new text: a validation, a feature that is gone and D40's check all show the tool's existing message, and the tool goes on (S05-4, S05-5, S05-6, S05-8, S05-10, S05-11, S05-14) | "Move"'s boxes in any view, and "Add an earlier place": "The point couldn't be moved." (`MoveTexts.saveFailed`). "Edit shape"'s boxes for a feature in any view: "The shape couldn't be saved." (`DrawingTexts.saveFailed`). The boundary's boxes: "The boundary couldn't be saved.", and for its delete answers (two on today's map, three on a past year's) "The boundary couldn't be deleted." (`BoundaryTexts`). "Delete": "The feature couldn't be deleted." (`FeatureSheetTexts.deleteFailed`). The feature form ("On the property since", a past year's "Add"): "The feature couldn't be saved." (`FeatureFormTexts.saveFailed`). "No longer there", "It wasn't there yet", "It's back", and "Change date" and "Remove this change" in "Where it's been": "The change couldn't be saved." (the words of `photoChangeFailedMessage`), over the sheet | Design 6.11 |
 
 **Entries, "Where it's been" and the boundary**
 
@@ -451,16 +451,21 @@ From "Observations triaged during v0.5.0" (QA observations 21 to 24 and
 29). The owner approved the design's texts as written (Q206, O54); these
 cover cases those texts don't, follow their patterns, and are the
 analyst's. Nothing stored depends on them, so any one can change later.
-The first four are built (S05-13), and QA agreed with each.
+The first four are built (S05-13), and QA agreed with each. The rows
+dated 2026-12-07 are the third triage's (QA observations 56 and 59,
+S05-5's readings 3 and 4).
 
 | Where | Text | Source |
 | --- | --- | --- |
-| The maps line when only today's map changes: a "No longer there" or "No boundary from" dated after Jan 1 of this year, which keeps the feature on this year's map marked "Removed" (S05-5, S05-8, S05-14; S05-13 AC8) | "Maps that change: today's." | Fills a gap: 6.11 has six forms (S05-13's reading 2, QA observation 21), 2026-12-06 |
+| The maps line when only today's map changes: a "No longer there" or "No boundary from" dated after Jan 1 of this year, which keeps the feature on this year's map marked "Removed", in a past year's box or a date's (S05-8 AC5, S05-14; S05-13 AC8). Today's "Remove Feeder 4?" and "Delete the property boundary?" have no maps line (design 6.11; S05-5's reading 2, 2026-12-07) | "Maps that change: today's." | Fills a gap: 6.11 has six forms (S05-13's reading 2, QA observation 21), 2026-12-06 |
 | The advice on "On the property since" or "Change date" that moves a place later, past another (S05-5, S05-6; S05-13 AC7) | "That is after the place from Mar 3, 2024, so the order of places changes." The place named is the one the new date now follows: the last one passed when moving later, the first when moving earlier ("before") | Fills a gap: 6.11 gives only "before" (S05-13's reading 4, QA observation 22), 2026-12-06 |
 | The same advice past a "not there" row (S05-5 AC9, S05-6) | "That is after the removal on Jun 2, 2025, so the order of places changes." ("before" when moving earlier) | Fills a gap (QA observation 22's note), 2026-12-06 |
 | The advice on a date with one entry on the other side of it (S05-5, S05-14; S05-13 AC7) | "1 entry after Jan 1, 2025 names Feeder 4. The entry keeps it." ("before" for "It wasn't there yet") | Fills a gap: 6.3 gives only the plural (S05-13's reading 5, QA observation 23), 2026-12-06 |
 | One line when "It moved later", "It wasn't there yet" or "No longer there" isn't offered because the place shown ended on Dec 31 of the year shown, with a move on Jan 1 after it (S05-10 AC12, S05-14 AC1) | "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here."; for a line or an area, "Food plot 2 changed on Jan 1, 2024, so 2023 was its last year with this shape." Then once: "To change that, use "Where it's been"." | Fills a gap: 6.11 has no line for it (S05-13's reading 3, QA observation 24), 2026-12-06 |
 | "No longer there" on a past year, its second line, by date (S05-14 AC8; "No boundary from", S05-8 AC5) | The year is the first whose map changes: "It comes off the 2024 map and every later one, today's included. Earlier maps keep it." for Jun 2, 2023 on the 2023 map. When no year's map changes: "It comes off today's map. Earlier maps keep it." | Design 6.1's line, its year read from the dates; the second form fills a gap (QA observation 29), 2026-12-06 |
+| One line when an answer in a boundary box isn't offered, from S05-13's reasons (S05-8 AC11). No closing line follows: the boundary has no "Where it's been" | "It changed later": "The property had no boundary from Jun 2, 2023, so this boundary didn't change after that." "No boundary yet": "This boundary began on Jun 14, 2022, so it wasn't the property's first." or "The property had no boundary from Jun 2, 2023, so it had this boundary before that." "No boundary from": "The boundary changed on Mar 3, 2024, so the property still had one after 2023." or "The property already has no boundary from Jun 2, 2025." Any of the three, when the outline shown ended on Dec 31 with a change on Jan 1 after it: "The boundary changed on Jan 1, 2024, so 2023 was its last year with this outline." "No boundary from" on today's map on the day the outline shown began: "The property has had this boundary since today, so "No boundary from" can be chosen from tomorrow." | Fills a gap: 6.11 gives these lines for features only (QA observations 56 and 59, S05-8's reading 5), 2026-12-07 |
+| One line when "No longer there" isn't offered because the place shown began today (S05-5 AC10; the same in S05-14's boxes when it applies) | "Feeder 4 has been here since today, so "No longer there" can be chosen from tomorrow."; for a line or an area, "Food plot 2 has had this shape since today, so "No longer there" can be chosen from tomorrow." Then once: "To change that, use "Where it's been"." | Fills a gap: 6.11 has no line for it (S05-5's reading 3), 2026-12-07 |
+| The clear button on "On the property since": its tooltip, for a screen reader (S05-5 AC4) | "Clear date" | Follows "Clear county" (`county_field.dart`); S05-5's reading 4, 2026-12-07 |
 
 **"Show property" (S05-26; added on 2026-12-06)**
 
@@ -4623,6 +4628,19 @@ so that it stays on earlier years' maps with its entries and photos.
    function. QA's round 4 test that pins "the place from Jun 2, 2025" for
    a "not there" row changes with a dated note. *(Added on 2026-12-06
    from QA observation 22.)* [unit]
+10. Given "Remove Feeder 4?" on today's map (or with the current year
+    chosen in "Filters") on the day the place shown began (moved,
+    changed or put back today, or added with "On the property since"
+    today), then "No longer there" isn't offered, since no day after the
+    place's own date is left (S05-13), and in its place the box shows
+    "Feeder 4 has been here since today, so "No longer there" can be
+    chosen from tomorrow." (for a line or an area, "Food plot 2 has had
+    this shape since today, …"), then once "To change that, use "Where
+    it's been"."; "Delete" is offered as before. The reason is the new
+    `WhyNotOffered` kind that S05-8 AC11 adds to `offerNoLongerThere`.
+    *(Added on 2026-12-07 from S05-5's reading 3; built in the batch
+    that fixes D05-7 and D05-8, before QA's round on this story.)*
+    [unit, widget]
 
 **Notes for the developer**
 
@@ -5497,6 +5515,14 @@ map, so that the 2023 map and its entries read right.
   `calendarDate`, and AC2's "Choose a date after the day it was put in"
   holds in a zone ahead of UTC too. QA's D05-2 test in
   `placement_checks_qa_test.dart` pins the function.
+- *(Added on 2026-12-07, QA observation 57.)* With "Add" on for a past
+  year, "Property boundary" shows on a year whose map has no boundary
+  while another year has one (`_openAddSheet`'s `hasBoundary` reads the
+  view since S05-8), and its Save asks S05-8's "Add to the 2023 map?"
+  with the line for its dates ("… up to Dec 31, 2023: the maps of 2023
+  and earlier." or "… from Jan 1, 2023 until today: …"). Test both from
+  "Add"; they replace QA's "(as built, observation 57)" test in
+  `boundary_change_box_qa_test.dart` (T3).
 
 ### S05-14 A past year's map: "Remove", and "It's back"
 
@@ -5621,6 +5647,38 @@ sale to keep "Logged on site", so that the evidence stays true.
    nothing, and `fix` on that day is written. AC1's screen reads the same
    date from the same place, so it never asks what the write refuses.
    *(Added on 2026-12-06 from QA observation 35.)* [unit]
+10. Given a property with no live boundary row (none drawn yet, or every
+    row removed by "Remove it from every year"), when a boundary is
+    drawn on today's map (`setBoundary`) or added on a past year's map
+    ("Add to the 2023 map?", `BoundaryPlaceWrites.addToYear`), then the
+    row written is the first row, `firstBoundaryId` (D36, S05-1 AC7),
+    from the beginning: inserted when there is none, and otherwise
+    restored with the new outline and its date cleared, writing no
+    second row. So every year's map has the outline, and "Logged on
+    site" judges entries of every date against it (D40: no answer stated
+    the removed row's old date). The added date (AC9) is that row's
+    `created_at`: a boundary first drawn through "Add to the 2023 map?"
+    is the plain case on today's map that day (Save asks nothing and
+    fixes the outline; "The property changed" is refused as `invalid`).
+    A boundary drawn again after "Remove it from every year" keeps the
+    day it was first drawn (observation 55), so an edit on today's map
+    the day it is drawn again asks AC1's box. *(Added on 2026-12-07 from
+    D05-7, D05-8 and QA observation 55.)* [unit, widget]
+11. Given a boundary box ("Save the new property boundary?", "Delete the
+    property boundary?", or "Change the 2023 map?" for "Edit shape" or
+    "Delete boundary") in which an answer isn't offered and S05-13's
+    function gives a reason (`WhyNotOffered`), then one line says why, in
+    the boundary's words in "Texts and labels", each once, as the
+    features' boxes show theirs (S05-10 AC12, S05-14 AC1), with no "Where
+    it's been" line after them, since the boundary has no list. On
+    today's map on the day the outline shown began (after "The property
+    changed" today, or a boundary drawn after "No boundary from"),
+    "Delete the property boundary?" shows "The property has had this
+    boundary since today, so "No boundary from" can be chosen from
+    tomorrow." in place of "No boundary from", above "Remove it from
+    every year". An answer not offered with no reason shows no line, as
+    today. *(Added on 2026-12-07 from QA observations 56 and 59 and
+    S05-8's reading 5.)* [unit, widget]
 
 **Notes for the developer**
 
@@ -5641,8 +5699,9 @@ sale to keep "Logged on site", so that the evidence stays true.
 - On a date, the boundary's tools stay off (6.5), with "The boundary can
   be changed on today's map."
 - A failed or refused write shows the boundary's existing messages, "The
-  boundary couldn't be saved." or, for the two delete answers, "The
-  boundary couldn't be deleted." (`BoundaryTexts`), as today.
+  boundary couldn't be saved." or, for its delete answers (two on
+  today's map, three on a past year's; observation 59), "The boundary
+  couldn't be deleted." (`BoundaryTexts`), as today.
 - If S05-18 is built, AC7 is S05-18's token (`_isCurrent` is gone by
   then), with the year or date in it.
 - **The boundary's added date (AC9; added on 2026-12-06).** Its first row
@@ -5659,6 +5718,33 @@ sale to keep "Logged on site", so that the evidence stays true.
   (the first year whose map changes, or "It comes off today's map.
   Earlier maps keep it."). Whichever of S05-8 and S05-14 is built first
   adds it to `placement_texts.dart`.
+- **The first row (AC10; added on 2026-12-07, D05-7 and D05-8).**
+  `_writeFirstBoundary` clears `effective_from` when it restores the
+  first row. `BoundaryPlaceWrites.addToYear`, on a property with no live
+  row, writes `firstBoundaryId` (inserted, or restored from the
+  beginning) in place of `applyYearAdd`'s `newId`; the D40 check before
+  it is unchanged. `boundaryAddedOn` doesn't change (observation 55).
+  S05-1's handoff's "restored with the new outline when it was deleted
+  (its date kept)" no longer holds: QA round 3's "QA S05-1 AC7: a deleted
+  first row with a date is restored with its date kept" changes with a
+  dated note. QA's "(as built, D05-7)" test and two "(as built, D05-8)"
+  tests in `place_writes_qa_test.dart` are deleted, replaced by AC10's
+  tests (T3).
+- **The lines (AC11; added on 2026-12-07, observations 56 and 59).** One
+  function in `core/domain/map/boundary_changes.dart` gives the
+  boundary's line for each `WhyNotOfferedKind`; the boxes are in
+  `features/map/boundary_change_box.dart`. The new kind (for example
+  `beganToday`) is what `offerNoLongerThere` returns when the place
+  shown began today, so no day is left; `whyNotOfferedLine` gives its
+  feature text (S05-5 AC10). S05-13's tests that expect a bare
+  `NotOffered()` there change with a dated note. QA's "(as built,
+  observation 56)" test in `place_writes_qa_test.dart` is replaced by a
+  test that expects the reason, without "(as built)" (T3).
+- **Dead code (added on 2026-12-07, observation 59).**
+  `BoundaryTexts.deleteTitle` and `deleteMessage` go: nothing in `lib/`
+  or `test/` reads them. `PropertyRepository.getBoundary` stays: it is
+  today's tolerant read of the stored boundary (D37's "today"), and four
+  test files use it.
 
 **Handoff (developer, 2026-12-06)**
 
@@ -6705,6 +6791,65 @@ at the end of the table below.
     dead code that still applies S04-38's rule invites a caller to use
     the wrong "Show".
 
+**The third triage: observations 55 to 59, D05-7 and D05-8, and S05-5's
+and S05-8's readings.** By the analyst on 2026-12-07, at `sprint-05`
+commit `76c19d8`, from `docs/qa/sprint-05-report.md` round 12 and the
+readings left for the analyst in S05-5's and S05-8's handoffs. The rule
+is the first triage's: decide only what follows accepted decisions (here
+D36, D38, D40 and design 6.1, 6.3, 6.5 and 6.11), with no schema, stored
+name or package change. S05-8 (Failed QA) takes AC10 and AC11 with the
+fixes of D05-7 and D05-8; S05-5 (built, not yet verified by QA) takes
+AC10, built in the same batch before QA's round on it; S05-11 gains a
+note. The rows are at the end of the table below.
+
+- **v0.5.0:** D05-7 and D05-8 (S05-8 AC10), 56 and 59's lines
+  (S05-8 AC11), and S05-5's reading 3's first case (S05-5 AC10).
+- **No change:** 55 (pinned by S05-8 AC10), 57 (a note in S05-11), 58,
+  and 59's message, advice and `getBoundary`; S05-5's readings 1, 2, 3's
+  second case, 4 and 5; S05-8's readings 6, 9 and 11. With them, 59
+  ("its delete answers") and S05-5's readings 2 and 4 change rows of
+  "Texts and labels", and 59's two dead aliases go (S05-8's notes).
+- **Later, 1:** a list of the boundary's outlines, to end or remove one
+  change (from 56), in "Out of scope for v0.5.0".
+- **Owner question, 0.** Q217 stays unused: each decision follows D36,
+  D40 and design 6, and the new lines fill gaps in the texts the owner
+  approved (Q206), as the first triage's did.
+- **D05-7 and D05-8:** QA's expected results match the design (decision
+  14).
+- **T3:** QA's "(as built)" tests for D05-7, D05-8 (two) and observation
+  56 go with S05-8 AC10 and AC11, each replaced by a test of the fixed
+  behavior; observation 57's is replaced by S05-11's test.
+
+**The decisions the next stories rest on (third triage):**
+
+14. **The boundary's first row** (D05-7, D05-8, observation 55). With no
+    live boundary row, any drawing, on today's map or through a past
+    year's "Add to the 2023 map?", writes or restores the row with the
+    derived id (D36, S05-1 AC7) from the beginning (S05-8 AC10). "Remove
+    it from every year" says the boundary goes from every year, so the
+    old row's date is one no answer stated (D40), and a boundary drawn
+    again is drawn as a first one. QA's expected results say exactly
+    this. Its added date stays that row's `created_at` (AC9 as written):
+    no stored field says when it was restored, and the cost is one
+    question, with both answers offered, on a rare day.
+15. **Why a boundary answer is missing** (observations 56 and 59, S05-8's
+    reading 5, S05-5's reading 3). The boundary's boxes show S05-13's
+    reasons in the boundary's words, with no "Where it's been" line
+    (S05-8 AC11): design 6.1 gives a line to every answer a box leaves
+    out, and 6.5 asks the boundary the same questions from the same
+    functions. One new reason, "the place shown began today", serves
+    the boundary's and the features' boxes on today's map (S05-5 AC10).
+    Offering "No boundary from" today on that day was weighed and not
+    chosen: 6.3's limits (after the outline's own date) are validations
+    the features share, and the write would leave two rows on one date,
+    a replaced row the boundary has no list to show or remove, or turn
+    the outline's row into "no boundary", which no answer states (D40).
+16. **No message and no advice after a boundary change** (observation 59,
+    S05-8's readings 6 and 11). 6.11's lists, approved as written (Q206),
+    give the boundary none. Its boxes name the dates before the save
+    (D40), and the map draws the result. Either can come later if the
+    phone check misses it.
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | S05-18 AC3's late-answer scan reads names: a wrong token, a check that ends nothing, an answer used in a `return` or in the wait's own statement, and waits that aren't `await` pass it (low) | No change | None is in the code as built (QA's reading). The scan's target is honest mistakes, as v0.4.0 observation 73's scans; a stricter rule can come with the first miss it would have caught. |
@@ -6763,6 +6908,18 @@ at the end of the table below.
 | 51 | S05-25 AC4's words name `offerYearAdd`, but the comparison is its rows (trivial) | No change (a dated note in S05-25) | The developer's reading, which QA agreed, is the only one that keeps the year's check alive, and no screen sends anything different. S05-25 is `Done`, so it gains a note, not a criterion. |
 | 52 | "Fix position: always" in design 6.3's table and in one test's name (S05-25 AC2; trivial) | No change in the code; the design's text is the architect's ("Open questions", "For the architect") | Since S05-25, "Fix position" is offered for a place with a shape this version can read, which every place a view draws has (the first triage's decision 1). Design 6.3's "Always" should say so. `placement_changes_test.dart`'s "S05-13 AC1: "Fix position" is always offered, with no date" gains "for a place with a shape" when a story next touches that file (T1). |
 | D05-5, D05-6 | Home's "Switch property" sheet pops the app's last page; a same-property reminder loses a "Move"'s drag (S05-20, round 9) | No story | Being fixed in S05-10's batch; QA retests them with S05-20. |
+| D05-7, D05-8 | A past year's "Add to the 2023 map?" writes the boundary's first row with a new id; "Remove it from every year", then a boundary drawn again, brings back the first row's old date (S05-8, round 12) | **v0.5.0: S05-8 AC10** | Decision 14. QA's expected results match D36, D40, S05-1 AC7 and S05-8 AC9: a first drawing on a past year is the first row with the derived id, and a boundary drawn again after "Remove it from every year" holds from the beginning, as a first drawing does. Only S05-1's handoff note "(its date kept)" changes, with QA round 3's test. D05-7's plain day holds for a first drawing; after a removal the restored row keeps its `created_at` (55). |
+| 55 | After "Remove it from every year", a boundary drawn again keeps the first row's `created_at` as its added date, so an edit that day asks (S05-8's reading 4; AC9) | No change (pinned by **S05-8 AC10**) | Decision 14. D36 makes the boundary drawn again the same first row, and its `created_at` is the day the boundary was first drawn; no stored field says when it was restored. `updated_at` moves with every later fix, so reading it would make a later day the plain day and refuse an answer the box had offered; the map's past is never read from `changes` (D35); a column is a schema change. Asking is safe: both answers are offered and "Fix the outline" saves what the plain case would, as for a boundary upgraded from v0.4.0. A feature differs because its "Delete" is final and one added again is a new feature. |
+| 56 | Today's delete box on the day an outline began offers only "Remove it from every year", with no line, and that answer takes earlier outlines too (low) | **v0.5.0: S05-8 AC11** (the line); the list later ("Out of scope for v0.5.0") | Decision 15. Meanwhile "Fix the outline" on today's map redraws that day's outline with nothing asked (AC9's plain case), and "Remove it from every year" keeps its line, "It goes from every year." QA's "(as built, observation 56)" test is replaced by AC11's (T3). |
+| 57 | "Draw boundary" on a past year with none, while another year has one, can't be reached until S05-11 turns "Add" on (S05-8's reading 10) | No change (a dated note in S05-11) | `_openAddSheet`'s `hasBoundary` reads the view, so S05-11's "Add" reaches it. S05-11's note asks for a test of "Property boundary" from "Add" on such a year, which replaces QA's "(as built, observation 57)" test (T3). |
+| 58 | S05-8's handoff took the place of S05-27's heading (trivial) | No change | QA restored the heading. |
+| 59 | Texts and dead code (S05-8's readings 5, 6, 9 and 11) | The lines: **v0.5.0, S05-8 AC11**. "Texts and labels": "its delete answers". The two dead aliases go (S05-8's notes). A message after a change, advice and `getBoundary`: no change | The lines: decision 15. The message and advice: decision 16; advice never blocks (NFR-15), and working out which entries a change moves in or out of "Logged on site" is new logic with no text in the design. The failed-change row: a past year's box has three delete answers, all "The boundary couldn't be deleted." `BoundaryTexts.deleteTitle` and `deleteMessage` have no reader in `lib/` or `test/`. `PropertyRepository.getBoundary` is today's tolerant read of the stored boundary (D37's "today"), and four test files use it, so it stays. Design 6.11's "two delete answers" is the architect's to update when next touching it. |
+| S05-5, reading 1 | After "No longer there" or "It's back", the sheet closes in every view, the current year's included | No change | The message shows in the Map tab (S04-32 AC1), which an open sheet covers, and one rule serves both answers. Design 6.1 closes the sheet when the feature leaves the view and is silent on the rest; the map's view and camera stay (6.1), and the sheet opens again with a tap. |
+| S05-5, reading 2 | Today's "Remove" box has no "Maps that change: today's." line | No change (the gap row in "Texts and labels" clarified) | Design 6.11 puts the maps line under a past year's, a date's and a "Where it's been" fix's answers and in "It's back", and keeps today's boxes short; today's "Delete the property boundary?" has none either. "No longer there"'s first line already names the date chosen. The gap row named S05-5 by mistake. |
+| S05-5, reading 3 | Two cases offer nothing and say nothing: "No longer there" for a place that began today; "It's back" for a feature removed today | The first: **v0.5.0, S05-5 AC10** (with S05-8 AC11's reason). The second: no change | Decision 15: the box drops its first answer and leaves "Delete", so a line says why and points to "Where it's been", where the move or the date can change. The second is a sheet, not a box: its "Removed Dec 7, 2026" line shows the day, "Where it's been"'s "Remove this change" undoes a removal made today (S05-6 AC5), and 6.11 gives no line for a button that isn't shown. |
+| S05-5, reading 4 | The tooltip "Clear date" on "On the property since" has no row in "Texts and labels" | No change in the code (a row added) | It reads as the app's "Clear county" does, and is for a screen reader only. |
+| S05-5, reading 5 | A sheet opened for a feature the view doesn't have offers only "Delete" under "Remove" | No change | Only a link with no date opens such a sheet, and S05-27 AC1 closes that route (decision 7; design 6.1: a sheet only opens over a view that has its feature). With no place shown to ask about (D40), "Delete" alone is the safe answer meanwhile. |
+| S05-8, readings 4, 5, 6, 9 and 11 | The readings QA left for the analyst | 4: row 55. 5: rows 56 and 59 (S05-8 AC11). 6, 9 and 11: row 59 | As in those rows. QA agreed readings 1 to 3, 7, 8 and 10 (10 with observation 57). |
 
 ## Out of scope for v0.5.0
 
@@ -6788,6 +6945,7 @@ What a reader might expect here, and where it goes instead.
 | "Add" and "It moved later" on the map on a date | MAP-17 | Not planned: the visit is for one feature (design 12) |
 | "Log work here" starting on a date in the year shown | LOG-8 | Not planned: it starts at today, as built (design 12) |
 | Undo for a past year's change | MAP-17 | Not planned: "Where it's been" re-dates or removes any place (design 12) |
+| A list of the boundary's outlines, to change one's date or remove one change, as "Where it's been" does for a feature (v0.5.0 observation 56; added on 2026-12-07) | MAP-18 (proposed) | Later, if the owner meets it, with the architect first: design 6.5 gives the boundary no list. Meanwhile, on the day an outline began, "Fix the outline" on today's map redraws it with nothing asked, and S05-8 AC11's line says why "No boundary from" waits a day |
 | A message saying a place's dates changed under an open box, and a refusal type of its own | MAP-17, D40 (proposed) | The sync design pass: on one phone it can't happen outside a test, so every refusal shows its tool's existing message meanwhile (design 6.10, 6.11). *(2026-12-05: if Q214 accepts D45, the type comes now, in S05-21, with a `changed` reason (S05-9 AC2); the message still waits for the sync design pass.)* |
 | Advice on "It moved" for a photo point with photos | PHO-8 (Next) | When PHO-8 is built (design 6.8) |
 | A Save names what it started from: an edit form gives the write path the values it opened with beside the values now, a field is written only when they differ, and a list (owners, accounts, an entry's features) is saved as what was added, changed and removed (D41, proposed; review R1, L1) | SYN-4, SYN-5, D5 | Before sync's first story; the sync design pass confirms D41 first (Q214). Its criteria (review L1): for each of the 5 record updates and 3 list writes, a field changed underneath an open form survives a Save of another field, with one `changes` row for the form's field only; an item added underneath survives a Save that didn't remove it. Sprint 5 adds no edit form of that kind (the feature form's dates are placements, under D40) |
