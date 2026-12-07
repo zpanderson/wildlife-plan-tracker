@@ -112,9 +112,11 @@ List<String> mapBodyProblems(
   void bad(MapBodyCheck check, String what) =>
       problems.add('${check.index + 1}. ${check.name}: $what');
 
-  // 1. Nothing throws or overflows.
-  final error = tester.takeException();
+  // 1. Nothing throws or overflows. Without this check an exception is
+  // left for the test to fail on, not taken and dropped (QA round 18,
+  // 2026-12-07).
   if (checks.contains(MapBodyCheck.noOverflow)) {
+    final error = tester.takeException();
     if (error != null) {
       bad(MapBodyCheck.noOverflow, 'threw ${'$error'.split('\n').first}');
     }
@@ -234,8 +236,13 @@ List<String> mapBodyProblems(
     final barRect = tester.getRect(barFinder);
     final buttons = barButtons(tester, barFinder);
     if (checks.contains(MapBodyCheck.barWhole)) {
-      if (barRect.top < map.bottom - _slack) {
-        bad(MapBodyCheck.barWhole, 'the bar $barRect over the map $map');
+      // It starts at the map's bottom edge: neither over the map nor below
+      // a gap (QA round 18, 2026-12-07: this checked only "not over").
+      if ((barRect.top - map.bottom).abs() > _slack) {
+        bad(
+          MapBodyCheck.barWhole,
+          "the bar $barRect doesn't start at the map's bottom edge $map",
+        );
       }
       final nav = _rectOrNull(tester, find.byType(NavigationBar));
       if (nav != null && barRect.bottom > nav.top + _slack) {

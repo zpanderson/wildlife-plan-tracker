@@ -1120,4 +1120,83 @@ void main() {
       });
     }
   });
+
+  // QA round 18 (2026-12-07; S05-31 AC7, the developer's reading 5, D47):
+  // the overview's buttons get the width limit that keeps them right of
+  // the center square, since its center is always kept clear. With no
+  // message none steps aside: on each size and text size of D47's grid,
+  // offline, every button `MapButtons` is given shows, whole, 48 dp, on
+  // the map, clear of the center square and of each other.
+  group("QA S05-31 (round 18): the overview's buttons under D47", () {
+    for (final phone in const [
+      Size(320, 568),
+      Size(360, 740),
+      Size(360, 640),
+      Size(640, 360),
+      Size(568, 320),
+    ]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        testWidgets('QA S05-31 AC7 (round 18): the overview on a '
+            '${phone.width.toInt()} x ${phone.height.toInt()} dp phone at '
+            '${scale}x text, offline, with no message: every button shows, '
+            "whole and 48 dp, right of the map's center square", (
+          tester,
+        ) async {
+          final fonts = materialFonts();
+          if (fonts == null) fail('No material_fonts/Roboto-Regular.ttf');
+          await tester.runAsync(() => loadRoboto(fonts));
+          tester.view.physicalSize = phone * 3;
+          tester.view.devicePixelRatio = 3;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+          final (f, _, _, _) = await threeTogether();
+          f.app.network.online = false;
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                ...f.app.overrides,
+                ...mapOverrides(tiles: f.tiles, location: f.location),
+              ],
+              child: const WildlifePlanTrackerApp(),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await openMapTab(tester);
+          await enterOverview(tester);
+          expect(tester.takeException(), isNull);
+
+          final buttons = tester.widget<MapButtons>(find.byType(MapButtons));
+          final count = 3 + buttons.more.length;
+          final shown = find.descendant(
+            of: find.byType(MapButtons),
+            matching: find.byType(IconButton),
+          );
+          expect(shown, findsNWidgets(count));
+          final map = tester.getRect(find.byType(MapSurface));
+          final square = Rect.fromCenter(
+            center: map.center,
+            width: 48,
+            height: 48,
+          );
+          final rects = [
+            for (final element in shown.evaluate())
+              tester.getRect(find.byElementPredicate((e) => e == element)),
+          ];
+          for (final (i, rect) in rects.indexed) {
+            expect(rect.width, greaterThanOrEqualTo(48), reason: '$rect');
+            expect(rect.height, greaterThanOrEqualTo(48), reason: '$rect');
+            expect(map.contains(rect.topLeft), isTrue, reason: '$rect');
+            expect(map.contains(rect.bottomRight), isTrue, reason: '$rect');
+            expect(rect.left, greaterThanOrEqualTo(square.right + 8));
+            for (final other in rects.skip(i + 1)) {
+              expect(rect.overlaps(other), isFalse, reason: '$rect $other');
+            }
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
 }

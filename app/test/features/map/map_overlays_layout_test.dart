@@ -38,6 +38,7 @@ import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
 import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
+import 'package:wildlife_plan_tracker/features/map/map_overlays.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
@@ -1936,6 +1937,137 @@ void main() {
       );
     }
   }
+
+  // QA round 18 (2026-12-07; S05-30, S05-31, D47).
+  group('QA S05-30, S05-31 (round 18)', () {
+    // S05-31 AC8: with no message, on the sizes of today's matrices, the
+    // buttons are where `MapOverlays` put them before S05-31, not only in
+    // D03-111's columns (`expectD03111Columns` pins their shape and right
+    // edge, not their height on the map): at the bottom right of the row
+    // over "Add", 8 dp above "Add", or, with a tool's bar and no "Add", 8
+    // dp above the credit's band. QA's probe found every box on these
+    // sizes, 1.0x to 2.0x, in 180 states, the same as at `c70cae0`.
+    for (final phone in const [Size(320, 568), Size(360, 740)]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        testWidgets('QA S05-31 AC8 (round 18): with no message on a '
+            '${phone.width.toInt()} x ${phone.height.toInt()} dp phone at '
+            '${scale}x text, with no tool and each tool, the four buttons end '
+            '8 dp from the map\'s right edge and 8 dp above "Add", or above '
+            "the credit's band while a bar shows, as before S05-31", (
+          tester,
+        ) async {
+          for (final mode in BodyMode.values) {
+            await useLargeText(tester, phone: phone, scale: scale);
+            await pumpBodyMode(tester, mode);
+            expectMapBodyWhole(tester, bar: mode.hasBar, moment: mode.label);
+            final map = tester.getRect(find.byType(MapSurface));
+            final rects = [
+              for (final tip in mapButtonTips(showProperty: true))
+                tester.getRect(find.byTooltip(tip)),
+            ];
+            final right = rects.map((r) => r.right).reduce(math.max);
+            final bottom = rects.map((r) => r.bottom).reduce(math.max);
+            expect(right, map.right - 8, reason: mode.label);
+            final add = find.byType(FloatingActionButton);
+            if (mode.hasBar) {
+              expect(add, findsNothing, reason: mode.label);
+              final overlays = find.byType(MapOverlays);
+              final credit = MapCredit.heightFor(
+                tester.element(overlays),
+                tester.widget<MapOverlays>(overlays).attribution,
+                map.width,
+              );
+              expect(
+                bottom,
+                moreOrLessEquals(map.bottom - credit - 8, epsilon: 0.01),
+                reason: mode.label,
+              );
+            } else {
+              expect(
+                bottom,
+                moreOrLessEquals(tester.getRect(add).top - 8, epsilon: 0.01),
+                reason: mode.label,
+              );
+            }
+            await tester.pumpWidget(const SizedBox());
+            await tester.pumpAndSettle();
+          }
+        });
+      }
+    }
+
+    // D47 holds on the no-tool screens the grid leaves out: the empty map's
+    // card (a new property, three buttons) and the filter bar with the
+    // legend open, at every size and text size of the grid, before, while
+    // and after the longest location message.
+    for (final phone in const [
+      Size(320, 568),
+      Size(360, 740),
+      Size(360, 640),
+      Size(640, 360),
+      Size(568, 320),
+    ]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        for (final mode in [Mode.card, Mode.legend]) {
+          testWidgets('QA S05-31 AC6 (round 18): ${mode.label} on a '
+              '${phone.width.toInt()} x ${phone.height.toInt()} dp phone at '
+              '${scale}x text, offline: before, while and after the longest '
+              'location message, nothing is squeezed, cut or covered, and the '
+              'map and its buttons are back where they were', (tester) async {
+            await useLargeText(tester, phone: phone, scale: scale);
+            await pumpMap(tester, mode, place: true);
+            final tips = mapButtonTips(showProperty: mode.showsProperty);
+            Map<String, Rect> boxes() => {
+              'map': tester.getRect(find.byType(MapSurface)),
+              for (final tip in tips)
+                if (find.byTooltip(tip).evaluate().isNotEmpty)
+                  tip: tester.getRect(find.byTooltip(tip)),
+            };
+            expectMapBodyWhole(tester, bar: false, moment: 'before');
+            final before = boxes();
+            expect(before.keys.skip(1), tips, reason: 'all show');
+
+            await showMessage(tester, longestLocationMessage);
+            expectMapBodyWhole(tester, bar: false, moment: 'while it shows');
+
+            await hideMessage(tester);
+            expectMapBodyWhole(tester, bar: false, moment: 'after it goes');
+            expect(boxes(), before);
+          });
+        }
+      }
+    }
+
+    // S05-31 AC5 with no tool: on a 640 x 360 dp phone, a new property's
+    // card leaves the status cards' column 19 dp, where S05-15's chip hung
+    // 29 dp above it before S05-31. Now no chip shows, and the cards still
+    // scroll by dragging.
+    testWidgets('QA S05-31 AC5 (round 18): the empty map\'s card on a 640 x '
+        '360 dp phone, offline, with no tool: the cards\' column is under 48 '
+        'dp, no "More" chip shows, and the cards still scroll by dragging', (
+      tester,
+    ) async {
+      await useLargeText(tester, phone: const Size(640, 360), scale: 1);
+      await pumpMap(tester, Mode.card);
+      expectMapBodyWhole(tester, bar: false);
+      final scroll = find
+          .ancestor(
+            of: find.text(offlineBannerText),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final column = tester.getRect(scroll);
+      expect(column.height, lessThan(48));
+      final position = tester.state<ScrollableState>(scroll).position;
+      expect(position.maxScrollExtent, greaterThan(8));
+      expect(find.byKey(const ValueKey('map-status-more')), findsNothing);
+      await tester.dragFrom(column.center, const Offset(0, -20));
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThan(0));
+      expect(find.byKey(const ValueKey('map-status-more')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
 
 /// The least map height left beside a tool's bar on these phones: the
