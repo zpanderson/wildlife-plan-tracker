@@ -5469,7 +5469,7 @@ with the developer's steps.
 
 ### S05-11 A past year's map: "Add"
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-16 and MAP-17 (proposed, Q205), NFR-5, D31, D35, D40 (proposed; the dates shown), O50, S04-30, S04-47, Q203; design 6.1 ("On a past year's map"), 6.10, 6.11
 
 As a landowner, I want to add a feeder that stood only in 2023 to the 2023
@@ -5558,6 +5558,186 @@ map, so that the 2023 map and its entries read right.
   and earlier." or "… from Jan 1, 2023 until today: …"). Test both from
   "Add"; they replace QA's "(as built, observation 57)" test in
   `boundary_change_box_qa_test.dart` (T3).
+
+**Handoff (developer, 2026-12-07)**
+
+Built on `eb0fcf3` (S05-5 and S05-8 merged). Every criterion is `[unit]`
+or `[widget]` and has a test; none is `[manual]`. No package, schema,
+stored name or stored format change; `core/domain/` stays pure. S05-19 is
+built, so the box is the session's question phase (`FormSession.save`'s
+`confirm`), not a step before `_saving`.
+
+- **What changed (`app/lib/`):**
+  - `features/map/feature_form_screen.dart`: the route's year is read
+    once as the form opens (`readFormYear`). A new feature's form on a
+    past year ends with "When was it there?" (AC1): "On the property
+    since" filled with Jan 1 of the year (clearable, no "Leave blank…"
+    helper, which 6.11 puts on today's form), the "Still there today"
+    switch, and with it off "Taken down on" (Jan 1 of the next year; its
+    picker offers the days after "since" up to today, `PastYearAdd`), then
+    the line "It will be on the map …" and the advice "With these dates it
+    won't be on the 2023 map." (`addOffYearAdvice`). Both fields are
+    checked by `whenThereProblems`, as `addPlaced` checks them (AC2); a
+    new "since" re-checks "Taken down on" at once. Save's `confirm` is
+    `_askYearAdd`, "Add to the 2023 map?" (`FeatureYearAddDialog`: the line
+    with the name, the advice when the dates keep it off the year,
+    "Cancel" and "Add", 48 dp), asked after the check and before the
+    write, and the write passes `takenDown` to `addPlaced` (the feature,
+    its first place and the "not there" row in one transaction, AC3).
+    `_stillThere` and `_takenDownSaved` (the date only while the switch is
+    off) join `_inputs`; the dates are filled in before the snapshot
+    (AC4). `NewFeatureSaved` carries the year. "Edit" from a past year
+    shows "Name, type, activity and notes are the same in every year."
+    at the top of the form (AC7); its "On the property since" still
+    changes the first place's date, as built by S05-5.
+  - `core/app/app_routes.dart`, `app.dart` (AC6): `newMapFeature(…,
+    year:)` and `editMapFeature(id, {year})` carry `year`
+    (`formYearParam`); the routes pass the text to the form.
+  - `core/domain/map/feature_form.dart` (AC6): `readFormYear(text,
+    today:)`: four digits, 1000 to 9999 as a saved filter's year reads,
+    before today's year; anything else is null (today's form).
+  - `core/domain/map/placement_texts.dart` (AC1, AC3): `yearAddLine(who,
+    dates)`, the box's sentence with the name and the form's with "It".
+  - `core/domain/map/map_views.dart` (AC8): `addOnIn(view)`: "Add" is on
+    in every view but a date. `toolsOnIn` is unchanged and now documents
+    only the sheet's "Remove" and "It's back" (S05-14's).
+  - `features/map/map_screen.dart`: `_toolsOff` became `_addOff`
+    (`addOnIn`), used by `_openAddSheet` and `_onLongPress`; `_pushForm`
+    passes the past year in view (`offerPastYearAdd`); `_announceAdded`
+    says "Feeder 9 added to the 2023 map." for a past year's "Add" shown
+    by the view, and otherwise "… added. Your filters hide it." with
+    "Show", as built (6.3's table, `showingInView`). Two comments in
+    `build` and `_MapBody` follow. `features/map/map_data.dart`:
+    `MapView.changeable` is `addOnIn(shown)`.
+  - `features/map/feature_sheet.dart` (AC7): `_edit` takes the view and
+    names a past year in the route.
+  - `add_sheet.dart`, named in the notes, needed no change: the gate is
+    `_addOff` and `MapView.changeable`.
+  - `features/map/map_overlays.dart` (found by the full run): with "Add"
+    on, its button shows on a past year too, and QA's S05-10 AC11 test
+    (`map_fixes_test.dart`: 360 x 640 dp, 2.0x text, a 60-character name
+    in "It moved later"'s message) saw the overlays' column 4 dp too short
+    for it under the tall snack bar ("A RenderFlex overflowed"). The same
+    holds on today's map under any snack bar that tall. The action now
+    steps aside while the snack bar leaves it less than its 56 dp and 8 dp
+    margin (`_actionHeight`), and is back when the snack bar goes; with
+    room, the layout is unchanged.
+- **Tests** (T1, T2; no test imports another test file):
+  - `test/features/map/feature_form_past_year_test.dart` (new, 27): AC1
+    (5), AC2 (5: "since" and "Taken down on" in the future, "Taken down
+    on" not after "since", the write failed and refused), AC3 (6: the box
+    and one write still there and taken down, "Cancel", not busy with
+    Save off and Back closing the box, a pushed reminder not dropped, a
+    Home reminder's "Discard"), AC4 (2), AC6 (5 hand-made years), AC7
+    (2), AC9 (2).
+  - `test/features/map/year_map_test.dart`: AC5 (3, a line drawn on 2023
+    included), AC8 (1); AC10, S05-3 AC8's two tests moved onto a past
+    year's "Add" (dated notes, filter assertions kept); S05-3 AC7's "Add
+    is off" test now expects "Add" on and the past year's form (dated
+    note).
+  - Unit: `test/core/domain/map/feature_form_test.dart` (AC6, 3),
+    `test/core/app/app_routes_test.dart` (new; AC6, AC7, 2),
+    `test/core/domain/map/placement_texts_test.dart` (AC1, AC3, 3),
+    `test/core/domain/map/map_views_test.dart` (AC8, 1).
+  - `test/support/past_year_add_helpers.dart` (new): the form's finders
+    and steps, and `addOnPastYear`. `test/support/feature_helpers.dart`:
+    `enterPickerDate`. `test/support/year_map_helpers.dart`:
+    `YearRanch.open(features:)`. `test/support/system_bar_surfaces.dart`
+    (AC9): the row `_FeatureFormState._askYearAdd`.
+  - `test/features/map/map_overlays_test.dart`: the group "S05-11: the
+    action under a tall snack bar" (2): the first failed before the
+    `map_overlays.dart` fix ("overflowed by 4.0 pixels"), as QA's S05-10
+    AC11 test did; `pumpOverlays` takes an `action` and a snack bar
+    height.
+  - Changed with a dated note: QA's `late_answer_scan_qa_test.dart`
+    (observation 2) counts the feature form's five waits, not three.
+    QA's "(as built, observation 37)" test in `map_overlays_test.dart`
+    moves to QA's other measured case (today's filter bar at 2.0x, 320 x
+    568 dp, offline): with "Add" on, the 2023 map shows its button, the
+    cards' column ends above it (302 dp, was 366), and the 2023 card's
+    "Clear" at 1.3x is cut below the column's end, so no longer whole
+    under the chip (reading 7). Its name keeps "(as built, observation
+    37)"; the observation is still open.
+- **Probes** (each broken, its tests seen failing, then restored): the
+  box asked inside the write instead of the question phase (3 fail: not
+  busy, pushed reminder, Home reminder); `_stillThere` and
+  `_takenDownSaved` out of `_inputs` (1); `takenDown` not passed to
+  `addPlaced` (2, AC10's included); `readFormYear` taking the current
+  year (3); `_announceAdded` without the year's message (2); `addOnIn`
+  on a date (3, S05-12's included); `_edit` without the year (1); the
+  guard-list row removed (the S04-43 scan fails and names it);
+  `_pushForm` without the year (7); "the 2023 map only" lost from
+  `yearAddLine` (3); the overlays' room check absent (before the fix:
+  the new overlay test and QA's S05-10 AC11 test fail with the 4 dp
+  overflow). One probe found nothing: removing `asked.still`
+  after the box passes the scan, because the next statement is a
+  `return` (QA S05-18 observation 1's case); the session's own
+  `current()` check drops a late answer anyway.
+- **Sydney:** the changed date tests (`feature_form_past_year_test.dart`,
+  `year_map_test.dart`, `feature_form_test.dart`,
+  `placement_texts_test.dart`, `map_views_test.dart`,
+  `app_routes_test.dart`) pass with `TZ=Australia/Sydney` (129 tests);
+  the form's tests read today from the clock in the local zone.
+- **How to verify:** `flutter analyze` (no issues); the shards below. On
+  a phone: choose 2023 in "Filters", long-press the map: the form ends
+  with "When was it there?"; turn "Still there today" off, Save: "Add to
+  the 2023 map?"; "Add": "Feeder 9 added to the 2023 map." (or "… Your
+  filters hide it." with "Show").
+- **Full run (T4, committed shards `--of 3`, 2026-12-07, after the two
+  fixes below):** `flutter analyze` no issues; `dart format` unchanged.
+  Shard 1: 234 files, 3,029 passed, 0 skipped, 21:58. Shard 2: 234
+  files, 2,914 passed, 3 skipped, 21:53 (1 and 2 together, beside
+  another worktree's run). Shard 3: 234 files, 3,463 passed, 9 skipped,
+  14:45. 9,406 passed, 12 skipped, none failed.
+- **Two findings of the first full run, fixed before the second:** QA's
+  "(as built, observation 37)" test (shard 1), whose layout the "Add"
+  button on a past year changes (moved, above); and QA's S05-10 AC11
+  test (shard 3), the overlays' overflow under a tall snack bar
+  (`map_overlays.dart`, above).
+- **Readings for QA and the analyst:**
+  1. AC6's "a past year the app offers" is read as a past year the Map
+     tab can show: four digits, as a saved filter's year reads, before
+     today's year. Not only the years "Filters" lists today: a year saved
+     earlier that the list no longer offers still shows, with its chip,
+     and "Add" on it must open its form.
+  2. The box shows, under its line, the same advice the form shows when
+     the dates keep the feature off the year ("With these dates it won't
+     be on the 2023 map."): AC3 names the dates and the maps; the advice
+     is 6.3's and adds no text.
+  3. Texts the story doesn't give, all following the boundary's
+     `boundaryYearAddLine`: with "On the property since" cleared, "… up
+     to Dec 31, 2022: the maps of 2022 and earlier." and "… in every
+     year, today's included."; a feature from a day of the current year,
+     "… the 2026 map, and today's.". `yearAddLine` and
+     `boundaryYearAddLine` now share a pattern; S05-8's function is left
+     as it is while QA verifies it, and could call `yearAddLine("The
+     boundary", …)` later.
+  4. "Taken down on" has no clear button (it is needed while the switch
+     is off). When no day is left after "since" (put in today), a tap
+     shows "Choose a date after the day it was put in" instead of a
+     picker with no day. The date keeps the day last chosen when the
+     switch goes on and off again; while on, it is neither in the
+     snapshot nor written.
+  5. AC7's line is the form's first line, above Type. "Edit" from a date
+     (S05-12) has no line: AC7 and design 6.1 name a past year.
+  6. AC10's second test was `MapFilter(year: 2024)` (Feeder 2 had work in
+     2024); a new feature has none, so "Show" also turns the switch off
+     (6.3, under the table): `MapFilter(year: 2024, onlyWithWork:
+     false)`.
+  7. For observation 37 (the architect's): "Add" on a past year puts its
+     button on the 2023 map, and the status cards' column ends above it,
+     as on today's map. Of QA's two measured cases, the first (the 2023
+     card's "Clear" at 1.3x) no longer has a whole "Clear" under the
+     chip; the second (today's filter bar at 2.0x) is unchanged. Measured
+     at 320 x 568 dp from 1.0x to 2.0x on the 2023 card, the chip now
+     covers the center of a cut "Clear" at 1.15x (and at 360 x 640 dp,
+     1.5x); a tap there scrolls, as S05-15 AC2 builds.
+- **For S05-14:** `toolsOnIn` now governs only the sheet's "Remove" and
+  "It's back" (`feature_sheet.dart`'s `changeable`); S05-14 turns them on.
+  "Add" has its own `addOnIn`. The sheet's `_edit` takes the view
+  (`resolved.view`). **For S05-27:** S05-3 AC8's two tests in
+  `year_map_test.dart` no longer use `AppRoutes.mapFeature` with no date;
+  they add through `addOnPastYear` (`test/support/past_year_add_helpers.dart`).
 
 ### S05-14 A past year's map: "Remove", and "It's back"
 

@@ -202,7 +202,10 @@ void main() {
       // Changed on 2026-12-06 by S05-5 AC4: "On the property since"'s
       // picker is a third wait, followed by the check (`asked.still`, the
       // form's route). Was `expect(form.waits, 2)`.
-      expect(form.waits, 3);
+      // Changed on 2026-12-07 by S05-11 (AC1, AC3): "Taken down on"'s picker
+      // and "Add to the 2023 map?" are a fourth and a fifth wait, each
+      // followed by the check. Was `expect(form.waits, 3)`.
+      expect(form.waits, 5);
       expect(form.problems, isEmpty);
       final icons = scanLateAnswerSource(
         'map_icons_screen.dart',

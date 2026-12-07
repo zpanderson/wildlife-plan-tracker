@@ -51,23 +51,39 @@ abstract final class AppRoutes {
   ).toString();
 
   /// The feature form for the stored feature [featureId] (S03-10 AC4).
-  static String editMapFeature(String featureId) =>
-      '/map-features/$featureId/edit';
+  /// With [year], the past year in view: the form says what isn't kept by
+  /// year (S05-11 AC7).
+  static String editMapFeature(String featureId, {int? year}) {
+    final path = '/map-features/$featureId/edit';
+    if (year == null) return path;
+    return Uri(
+      path: path,
+      queryParameters: {formYearParam: '$year'},
+    ).toString();
+  }
+
+  /// The feature form routes' query parameter for the past year in view
+  /// (S05-11 AC6, AC7), read by `readFormYear`.
+  static const formYearParam = 'year';
 
   /// The feature form for a new feature of [propertyId] (S03-9 AC5),
   /// outside the shell. [geometry] is the shape as GeoJSON text (D15);
   /// [accuracyMeters] is a GPS point's accuracy. Opening it makes the
-  /// property current first (F10).
+  /// property current first (F10). With [year], the past year in view: the
+  /// form asks when the feature was there, and Save adds it to that year's
+  /// map (S05-11 AC1, AC6).
   static String newMapFeature(
     String propertyId, {
     required String geometry,
     double? accuracyMeters,
+    int? year,
   }) => Uri(
     path: newMapFeaturePath,
     queryParameters: {
       'propertyId': propertyId,
       'geometry': geometry,
       'accuracy': ?accuracyMeters?.toString(),
+      formYearParam: ?year?.toString(),
     },
   ).toString();
 

@@ -21,7 +21,7 @@ import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
-import '../../core/domain/map/map_shown.dart' show MapOnDate;
+import '../../core/domain/map/map_shown.dart' show MapOnDate, MapShown, YearMap;
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/map_views.dart';
 import '../../core/domain/map/placement_changes.dart';
@@ -312,9 +312,21 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
   }
 
   /// "Edit" (AC4): the feature form with the saved values. The sheet stays
-  /// open and shows the saved changes.
-  Future<void> _edit(MapFeatureInfo feature) =>
-      _run(() => context.push<String>(AppRoutes.editMapFeature(feature.id)));
+  /// open and shows the saved changes. From a past year's [view], the route
+  /// names the year, and the form says what isn't kept by year (S05-11
+  /// AC7).
+  Future<void> _edit(MapFeatureInfo feature, MapShown view) {
+    final year = switch (view) {
+      YearMap(:final year) when isPastYear(view, ref.read(todayProvider)) =>
+        year,
+      _ => null,
+    };
+    return _run(
+      () => context.push<String>(
+        AppRoutes.editMapFeature(feature.id, year: year),
+      ),
+    );
+  }
 
   /// Photos being prepared for this feature, from this sheet or one closed
   /// meanwhile: shown as placeholders until they are saved (S03-17 AC2),
@@ -745,7 +757,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             // "Edit shape" work there (S05-10).
             changeable: changeable,
             onLogWork: () => _logWorkHere(feature!, plans.requireValue),
-            onEdit: () => _edit(feature!),
+            onEdit: () => _edit(feature!, resolved.view),
             onMove: () => _close(FeatureSheetResult.move),
             onEditShape: () => _close(FeatureSheetResult.editShape),
             onRemove: () =>

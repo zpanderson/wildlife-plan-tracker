@@ -184,15 +184,21 @@ GoRouter buildRouter({
             // A value from a hand-made link that isn't a finite number from
             // 0 to 100 km counts as no accuracy (S04-30 AC3, D04-9).
             accuracyMeters: readAccuracyMeters(query['accuracy']),
+            // The past year in view, read by the form against today; any
+            // other value opens today's form (S05-11 AC6).
+            year: query[AppRoutes.formYearParam],
           ),
         );
       },
     ),
     // The feature form for a stored feature (S03-10 AC4).
+    // From a past year, with the year in view (S05-11 AC7).
     GoRoute(
       path: '/map-features/:featureId/edit',
-      builder: (_, state) =>
-          FeatureFormScreen.edit(featureId: state.pathParameters['featureId']!),
+      builder: (_, state) => FeatureFormScreen.edit(
+        featureId: state.pathParameters['featureId']!,
+        year: state.uri.queryParameters[AppRoutes.formYearParam],
+      ),
     ),
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),

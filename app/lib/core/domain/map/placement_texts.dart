@@ -134,6 +134,40 @@ String noLongerThereSecondLine(MapYears maps) {
       'included. Earlier maps keep it.';
 }
 
+/// The line of a past year's "Add to the 2023 map?" for a new feature
+/// (S05-11 AC1, AC3; design 6.1, 6.11), from the [dates] it will hold
+/// (`addedDates`), with [who] as its subject: the feature's name in the
+/// box, "It" under the form's "When was it there?". "Feeder 9 will be on
+/// the map from Jan 1, 2023 to Dec 31, 2023: the 2023 map only."; "Feeder
+/// 9 will be on the map from Jan 1, 2023 until today: the maps of 2023 to
+/// 2026, and today's." The forms design 6.11 doesn't give for a feature
+/// ("On the property since" cleared) follow the boundary's line
+/// (`boundaryYearAddLine`): "… up to Dec 31, 2022: the maps of 2022 and
+/// earlier." and "… in every year, today's included."
+String yearAddLine(String who, ChangedDates dates) {
+  final first = dates.first;
+  final last = dates.last;
+  if (first == null && last == null) {
+    return "$who will be on the map in every year, today's included.";
+  }
+  final when = first == null
+      ? 'up to ${formatDate(last!)}'
+      : last == null
+      ? 'from ${formatDate(first)} until today'
+      : 'from ${formatDate(first)} to ${formatDate(last)}';
+  final maps = dates.maps;
+  final firstYear = maps.first;
+  final lastYear = maps.last;
+  if (lastYear == null) return '$who will be on the map $when.';
+  final which = firstYear == null
+      ? 'the maps of $lastYear and earlier'
+      : firstYear == lastYear
+      ? (maps.today ? 'the $lastYear map' : 'the $lastYear map only')
+      : 'the maps of $firstYear to $lastYear';
+  final today = maps.today ? ", and today's" : '';
+  return '$who will be on the map $when: $which$today.';
+}
+
 /// The one line that says why an answer isn't offered (S05-13 AC3, and
 /// S05-10 AC12's "Feeder 4 moved on Jan 1, 2024, so 2023 was its last year
 /// here."; S05-5 AC10's "Feeder 4 has been here since today, so "No longer

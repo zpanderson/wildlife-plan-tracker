@@ -156,4 +156,44 @@ void main() {
       );
     });
   });
+
+  group('S05-11 AC6: the route\'s year', () {
+    final today = DateTime.utc(2026, 11, 28);
+
+    test('S05-11 AC6: a past year reads as itself', () {
+      expect(readFormYear('2023', today: today), 2023);
+      expect(readFormYear('2025', today: today), 2025);
+      expect(readFormYear('1000', today: today), 1000);
+    });
+
+    test('S05-11 AC6: a value that isn\'t a past year the map can show '
+        'reads as none: today\'s form', () {
+      for (final text in [
+        null,
+        '',
+        '2026', // the current year is today's map for every change
+        '2027',
+        '9999',
+        '0999',
+        '999',
+        '20233',
+        '-2023',
+        '+2023',
+        '2023.0',
+        ' 2023',
+        '2023 ',
+        '٢٠٢٣', // digits of another script
+        'year',
+        '0x7E7',
+      ]) {
+        expect(readFormYear(text, today: today), isNull, reason: '$text');
+      }
+    });
+
+    test('S05-11 AC6: the year is read against today\'s: on Jan 1 last '
+        'year is past', () {
+      expect(readFormYear('2026', today: DateTime.utc(2027)), 2026);
+      expect(readFormYear('2026', today: DateTime.utc(2026, 12, 31)), isNull);
+    });
+  });
 }
