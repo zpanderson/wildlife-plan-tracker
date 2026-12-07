@@ -6982,7 +6982,7 @@ to find it again by hand.
 
 ### S05-6 "Where it's been"
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-17 (proposed, Q205), D35, D38, D40 (proposed; the dates shown), O49 (question 8); design 6.1 ("Where it's been"), 6.3 ("Advice"), 6.10, 6.11
 
 As a landowner, I want to see every place a feature has had and add the
@@ -7061,6 +7061,215 @@ time.
   (S05-25 AC2 and AC3), so AC5 and AC6 stand. This story needs S05-25.
 - "Remove this change" on a "Removed" row says the feature was never
   taken down; "It's back" on the sheet says it went up again later.
+
+**Handoff (developer, 2026-12-07)**
+
+Built on `b13db86` (S05-14 merged; S05-11 and S05-27 in QA). Every
+criterion is `[widget]` or `[unit]` and has tests; none is `[manual]`. No
+package, schema, stored name or stored format change; `core/domain/` stays
+pure. S05-25's refusals are what the list offers against, and nothing in
+`core/data/` changed: every write is S05-9's (`setDate` and `remove`
+without a view, `fix`, `movedLater` without a view).
+
+- **What changed (`app/lib/`):**
+  - `core/domain/map/place_list.dart` (new, pure): `PlaceListTexts` (the
+    list's texts), `placeRows(history)` (every live row that says
+    something, newest first by `comparePlacements`, each with its line and
+    which of "Show", "Fix position" / "Fix the outline", "Change date" and
+    "Remove this change" it has), `placeDatesLine(place)`, and
+    `offerEarlierPlace(history, today)` ("Add an earlier place": the
+    earliest place and the limits of the day it moved from there).
+    - "Show" and "Fix": a place that counts, with a shape this version can
+      read (S05-25 AC2's `offerFix`); "Fix" also needs a shape the map can
+      move (a point, or `canEditShape`).
+    - "Change date": a row that counts (S05-25 AC3).
+    - "Remove this change": where `removePlacementProblem` allows it, the
+      write's own rule (AC5).
+    - A replaced row reads "Replaced: another place has the same date." with
+      "Remove this change" only (AC6); a "not there" row reads "Removed Jun
+      2, 2025"; a shape this version can't read adds "Shape can't be shown
+      in this version" (`unreadableShapeLabel`).
+  - `core/domain/map/map_links.dart`: `placeShowOpens(place, onScreen:,
+    saved:, today:)` (AC1): the view on screen when it has the feature at
+    that place (a visit kept), else the saved view (a visit ended), else a
+    visit to the place's last day (today for a place that holds until
+    today). Returns S05-12's `FeatureLinkOpening`.
+  - `features/map/places_sheet.dart` (new): `showPlacesSheet` and
+    `PlacesSheet`, a modal sheet over the feature's sheet (in the Map tab's
+    navigator, `useSafeArea`), following the feature's rows
+    (`mapFeaturesProvider`), so after a change the list shows the result.
+    - "Change date" (AC3): Flutter's date picker through S05-4's
+      `pickChangeDate` (any day from Jan 1, 1900 to today, the helper "Not
+      sure of the day? Use Jan 1 of that year."), then `places.setDate`
+      named with the row's `ShownDates` taken as the picker opens (D40).
+      Saved, S05-5 AC9's `dateOrderAdvice` (computed on the rows before the
+      save) shows under the title until the next change.
+    - "Remove this change" (AC3, AC5, AC6): `places.remove`, at once.
+    - Neither shows a message; a failure or refusal says "The change
+      couldn't be saved." (`photoChangeFailedMessage`) over the list, which
+      stays (AC7, S04-34 AC7, `writeSucceeded`).
+    - Each wait is followed by the list's route token (`SheetAsking`,
+      D44): a day picked after the list has gone is dropped.
+    - "Show", "Fix position" / "Fix the outline" and "Add an earlier place"
+      (after its date picker) close the list with a `PlaceListAction`
+      (`PlaceListShow`, `PlaceListFix`, `PlaceListAddEarlier`).
+  - `features/map/feature_sheet.dart`: "Where it's been", an outlined
+    button (icon `Icons.timeline`) after "Remove" in the sheet's buttons,
+    in every view (S05-14 left no gate). `_openPlaces` opens the list and,
+    with its action, closes the sheet with it (only while the sheet's route
+    is current, D04-17). `FeatureSheetResult` is now a sealed class:
+    `FeatureSheetResult.move` and `.editShape` are kept as constants
+    (`FeatureSheetMove`, `FeatureSheetEditShape`), and
+    `FeatureSheetPlaces(action)` is new.
+  - `features/map/place_change_box.dart`, `features/map/move_point.dart`:
+    `earlierOn` on `ChangeAnswers`, `MovePointDialog` and
+    `ShapeChangeDialog` ("Add an earlier place", AC2): "It moved later" (or
+    "It changed later") alone, on the day chosen, with S05-10's line, the
+    sentence that names the dates the new place holds, the maps that change
+    and S05-13's advice; no "Change date"; the tool's own title in every
+    view; asked even in today's plain case. `fixOnly` (built by S05-10 for
+    this story) is now passed by the map.
+  - `features/map/map_screen.dart`: the hunks below.
+- **`map_screen.dart` hunks** (S05-26's `MapButtons` and `_showProperty`
+  are untouched):
+  1. Imports: `places_sheet.dart`.
+  2. State fields: `_moveFrom` (after `_moveRun`) and `_editFrom` (after
+     `_editFeature`), each a `_FromPlaces?`.
+  3. `_askBeforeView`'s doc comment reworded (S05-27's reading 1): the
+     filter's and the cards' question; a link asks in `_openLink`.
+  4. `_openLink`: its tail (end the tools, close a sheet, set the visit,
+     move the camera) moved, unchanged, into a new `_showOpening(opening)`;
+     `_openLink` asks as before and then calls it. New `_fromPlaces(id,
+     action)` after it: reads the row's place as stored now, works out
+     `placeShowOpens` with the view on screen and the saved view, and then
+     for "Show" calls `_openLink` (so a tool with unsaved work would ask
+     first, though none runs while a sheet is open), and for "Fix" and "Add
+     an earlier place" calls `_showOpening` and starts "Move" (a point) or
+     "Edit shape" from the place's shape, marked `_FromPlaces.fix()` or
+     `_FromPlaces.earlier(date)`.
+  5. `_openFeature`: a `FeatureSheetPlaces` result goes to `_fromPlaces`;
+     the switch is on the sealed types; the move's start is the new
+     `_startMove(feature, {from})`.
+  6. `_startEdit` takes `from`; `_endEdit` and `_endMove` clear it.
+  7. `_saveEdit` and `_confirmMove`: with `from`, the box always asks (the
+     plain case included) and gets `fixOnly` / `earlierOn`; the write gets
+     `from`; the message gets `fixOnly`.
+  8. `_announceChange` takes `fixOnly` (to `changeSavedMessage`, so
+     today's fix from the list says "Fixed where Feeder 2 was …");
+     `_writePlace` takes `from`: "Add an earlier place" is `movedLater`
+     with no view (S05-9's "Add an earlier place").
+  9. A private `_FromPlaces` class before `_MapBody`.
+- **Tests** (T1, T2: each in its unit's file; no test imports a test file):
+  - `test/core/domain/map/place_list_test.dart` (new, 18): AC1's lines and
+    buttons ("Since …", "… to …", "Until …", "In every year", "Removed
+    …", "Fix the outline", an area of two parts); AC5 (a "Removed" row, an
+    unreadable shape, the only shape, and "Remove this change" exactly
+    where `removePlacementProblem` allows it over every history of up to
+    four rows); AC6; AC2's offer and limits.
+  - `test/core/domain/map/map_links_test.dart`: group "S05-6 AC1" (7):
+    `placeShowOpens` in each case, Q211's current place, a past year saved,
+    the first of two places in one year.
+  - `test/features/map/places_sheet_test.dart` (new, 34): AC1 (5), AC2 (7:
+    a visit, the 2023 map, today's map, an area, a point added today,
+    "Cancel"s), AC3 (4), AC4 (4: today's map, a visit, 2023, an area added
+    today), AC3/AC5 for observation 61 (2: a removal made today, a move
+    made today), AC5 (2), AC6 (1), AC7 (8: failed and refused for "Change
+    date" and "Remove this change", "Add an earlier place" refused, "Fix
+    position" and "Fix the outline" failed, D44 for the picker), AC8 (2).
+  - `test/support/remove_ranch.dart` (new): S05-14's `RemoveRanch`, its
+    feeders' places and `point`, moved unchanged from
+    `feature_sheet_remove_test.dart` (T2), which now imports it (dated
+    note in its header; its unused imports went).
+  - `test/support/system_bar_surfaces.dart` (AC8): a row that opens the
+    list (with a move and a replaced row, scrolled to its end), and four
+    named rows for the boxes a tool from the list shows (the `_confirmMove`
+    and `_saveEdit` keys).
+  - No existing test changed its expectation; no "(as built)" test pins
+    what this story changes.
+- **Probes** (each broken alone, its tests run, then restored; logs
+  `dev-s05-6-probe-*.log`, script `dev-s05-6-probe.py`):
+  - a replaced row given "Change date": 2 fail;
+  - a "Removed" row given "Show"/"Fix": 6 fail;
+  - "Remove this change" on every row: 6 fail;
+  - `placeShowOpens` ignoring the view on screen: 1 fails (the visit
+    kept); ignoring the saved view: 1 fails (the visit ended);
+  - "Add an earlier place" up to today instead of the earliest place's last
+    day: 4 fail;
+  - "Fix" started without `fixOnly`: 6 fail;
+  - "Add an earlier place" written with the view (`movedLater(view:)`): 4
+    fail (the write refuses it on a visit or today's map);
+  - `_saveEdit` without the box in the plain case: 2 fail; `MovePointDialog`
+    likewise: 1 fails;
+  - the list's check after its write removed: the late-answer scan fails;
+    after its picker: 2 fail (the scan and the D44 test);
+  - the list's failure said in the Map tab instead: 4 fail;
+  - no advice after "Change date": 2 fail;
+  - no "Fixed …" message for a fix from the list on today's map: 2 fail;
+  - the guard row's key renamed: 19 fail (the scan, and the guard).
+- **Runs:** `flutter analyze`: no issues. `dart format
+  --set-exit-if-changed lib test`: no change. No generated code touched.
+  The committed shards (T4; `dart run tool/test_shards.dart --shard k
+  --of 3 --run`, 705 files; 1 and 2 together, then 3, beside QA's runs),
+  in UTC: shard 1 (235 files), 3,343 passed, 7 skipped, 25:45; shard 2
+  (235 files), 3,093 passed, 2 skipped, 25:10; shard 3 (235 files), 3,148
+  passed, 3 skipped, 15:34. In all 9,584 passed, 12 skipped (the host's),
+  none failed; the late-answer, refusal, import and layers scans and
+  S04-43's guard (with the new rows) among them. Logs
+  `dev-s05-6-shard-{1,2,3}.log` in the session's scratchpad.
+  The changed date tests (`places_sheet_test.dart`, `place_list_test.dart`,
+  `map_links_test.dart`, 85) pass with `TZ=Australia/Sydney` and
+  `TZ=America/Chicago`: `places_sheet_test.dart` reads today from the
+  clock in the local zone where it names it.
+- **How to verify:** on a phone, open a feeder that moved ("Where it's
+  been" on its sheet): its places newest first; "Show" on an older one
+  visits its last day; "Fix position" there drags and asks "Fix position"
+  alone; "Change date" past another place shows the advice; "Remove this
+  change" on a "Removed" row puts it back; "Add an earlier place" asks a
+  day, then the point is dragged and "It moved later" asked.
+- **Readings for QA and the analyst:**
+  1. *"Show" and the view* (AC1, design 6.1). The view on screen when it
+     has the feature at that place; else the saved view (so a visit ends
+     for the current place on today's map, Q211's "today's map, with no
+     visit"); else a visit to the place's last day. With a past year saved,
+     the current place, which that year's map doesn't have, opens as a
+     visit to today with "Show 2023", as S05-27 reads a link's case (c):
+     the saved filter is never changed.
+  2. *"Add an earlier place"* (AC2). The day is asked first, in the list,
+     with the limits of S05-9's `movedLater` without a view; the picker
+     opens on the last day allowed. Then the earliest place shows as for
+     "Show" and "Move" (or "Edit shape") starts from it. No text is new:
+     the box after the drag or the Save is the tool's own title with "It
+     moved later" ("It changed later") alone, S05-10's line ("It was here
+     until it moved on Jun 14, 2022."), sentence ("This changes where
+     Feeder 2 was up to Jun 13, 2022. From Jun 14, 2022 nothing
+     changes.") and maps line, so the box names the dates it changes
+     (D40). It has no "Change date" (the day was just chosen), and keeps
+     the tool's own title on a past year too, since the year shown may not
+     be among the maps that change. Saved, S05-10's message shows ("Feeder
+     2 was here until Jun 13, 2022."); 6.11 gives none for this answer.
+     The button is hidden when the map has nothing to start from (a "not
+     there" row first, an unreadable shape, an area of several parts) or
+     no day is left (the earliest place began today).
+  3. *The advice after "Change date"* (AC3) shows in the list, under its
+     title, after the save, until the next change: there is no box between
+     the picker and the save, and the list shows the result.
+  4. *"Remove this change" asks nothing*: no text was given for a
+     question, and "Change date" or another "Add" puts a row back.
+  5. *"Remove this change" on a row with a shape* (AC5) follows the write
+     (`removePlacementProblem`): "another row has a shape" counts rows that
+     count, so a shaped row replaced under a "not there" row doesn't let
+     the last place go (S05-9's reading 4).
+  6. *AC7's "over the sheet"*: "Change date" and "Remove this change" say
+     it over the list. "Fix" and "Add an earlier place" write from the
+     map's tool, after the list and the sheet have closed, so their
+     message shows in the Map tab and the tool goes on, as the tools do.
+  7. *"Fix the outline" on an area of several parts* isn't offered, as the
+     sheet offers no "Edit shape" for one (S03-11 AC6); its row has "Show".
+  8. *The list's subtitle* is the feature's name, under "Where it's been".
+  9. *Observation 61*: the closing line "To change that, use "Where it's
+     been"." now names a list that exists. A removal made today is undone
+     with "Remove this change" on its "Removed" row, and a move made today
+     with "Remove this change" on its row (two tests).
 
 ### S05-28 Date tests that pass in any time zone (optional)
 

@@ -58,6 +58,11 @@ const changeBoxButtonHeight = 48.0;
 ///   "Change date"; then "Fix position" with its sentence and maps; and,
 ///   when "It moved later" isn't offered, the line that says why, then "To
 ///   change that, use "Where it's been"." once.
+/// - for "Add an earlier place" ([earlierOn], S05-6 AC2), in every view,
+///   "It moved later" alone, on the day chosen in "Where it's been", with
+///   its line, the sentence that names the dates the new place holds and
+///   says later dates don't, and the maps that change: the same write as
+///   "It moved later", about the place that was earliest.
 ///
 /// Under each answer, the advice of how many entries from its dates will
 /// show the feature at the new place (S05-13 AC7). An answer closes the
@@ -70,6 +75,7 @@ class ChangeAnswers extends ConsumerStatefulWidget {
     required this.name,
     required this.kind,
     this.fixOnly = false,
+    this.earlierOn,
   });
 
   final PlaceQuestion question;
@@ -80,6 +86,11 @@ class ChangeAnswers extends ConsumerStatefulWidget {
   /// The tool was started for a fix, from "Where it's been" (S05-6 AC4,
   /// S05-10 AC8): "Fix position" alone, in every view.
   final bool fixOnly;
+
+  /// The tool was started for "Add an earlier place" (S05-6 AC2), with the
+  /// day the feature moved from the earlier place: "It moved later" alone,
+  /// on that day, about [question]'s place, the earliest.
+  final DateTime? earlierOn;
 
   @override
   ConsumerState<ChangeAnswers> createState() => _ChangeAnswersState();
@@ -147,6 +158,13 @@ class _ChangeAnswersState extends ConsumerState<ChangeAnswers>
     final entryDates = entries == null
         ? null
         : [for (final entry in entries) entry.startDate];
+    if (widget.earlierOn case final date?) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _earlier(date, entryDates),
+      );
+    }
     final box = _box;
     final fixAdvice = _advice(PlaceAnswer.fix, entryDates);
     return Column(
@@ -282,6 +300,57 @@ class _ChangeAnswersState extends ConsumerState<ChangeAnswers>
     ];
   }
 
+  /// "Add an earlier place" (S05-6 AC2): "It moved later" (or "It changed
+  /// later") alone on [date], the day chosen in "Where it's been", with
+  /// "It was here until it moved on Jun 14, 2022.", "This changes where
+  /// Feeder 4 was up to Jun 13, 2022. From Jun 14, 2022 nothing changes.",
+  /// the maps that change and the advice, as S05-10's past year words them.
+  /// The day was chosen in the list, so there is no "Change date".
+  List<Widget> _earlier(DateTime date, List<DateTime>? entryDates) {
+    final kind = widget.kind;
+    final dates = changedDates(
+      widget.question,
+      PlaceAnswer.movedLater,
+      date: date,
+    );
+    final advice = entryDates == null
+        ? null
+        : entriesFollowAdvice(
+            featureName: widget.name,
+            kind: kind,
+            dates: dates,
+            entryDates: entryDates,
+          );
+    return [
+      FilledButton(
+        key: const ValueKey('change-moved-later'),
+        style: FilledButton.styleFrom(minimumSize: _tall),
+        onPressed: () => _answer(ChangeAnswer.movedLater(date)),
+        child: Text(ChangeBoxTexts.movedLater(kind)),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        ChangeBoxTexts.movedLaterLine(date, kind: kind),
+        key: const ValueKey('change-moved-later-line'),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        laterUnchangedSentence(_subject, dates, from: date),
+        key: const ValueKey('change-moved-later-sentence'),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        mapsThatChangeLine(dates.maps),
+        key: const ValueKey('change-moved-later-maps'),
+      ),
+      if (advice != null)
+        AdviceView(
+          advice,
+          textKey: const ValueKey('change-moved-later-advice'),
+        ),
+    ];
+  }
+
   /// The sentence that names the dates of the place shown, "This changes
   /// where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024.", and the maps
   /// that change (S05-13 AC8).
@@ -362,9 +431,9 @@ class ChangeBoxCancel extends StatelessWidget {
   );
 }
 
-/// "Edit shape"'s Save box (S05-4 AC3, AC9; S05-10 AC6, AC8; design
-/// 6.11): "Save the new shape of Food plot 2?" ("Change the 2023 map?" on
-/// a past year) with the answers of [ChangeAnswers] and "Cancel", which
+/// "Edit shape"'s Save box (S05-4 AC3, AC9; S05-10 AC6, AC8; S05-6 AC2,
+/// AC4; design 6.11): "Save the new shape of Food plot 2?" ("Change the
+/// 2023 map?" on a past year, but for "Add an earlier place") with the answers of [ChangeAnswers] and "Cancel", which
 /// goes back to the edit with its moves (S05-4 AC7). It closes with the
 /// [ChangeAnswer], or null.
 class ShapeChangeDialog extends StatelessWidget {
@@ -375,6 +444,7 @@ class ShapeChangeDialog extends StatelessWidget {
     required this.kind,
     required this.question,
     this.fixOnly = false,
+    this.earlierOn,
   });
 
   final String name;
@@ -385,16 +455,27 @@ class ShapeChangeDialog extends StatelessWidget {
   /// The edit was started for a fix, from "Where it's been" (S05-6 AC4).
   final bool fixOnly;
 
+  /// The edit was started for "Add an earlier place", with the day it
+  /// changed from the earlier shape (S05-6 AC2): the tool's own title in
+  /// every view, since the year shown may not be among the maps that
+  /// change, and "It changed later" alone.
+  final DateTime? earlierOn;
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text(changeBoxTitle(question, saveShapeTitle(name))),
+    title: Text(
+      earlierOn == null
+          ? changeBoxTitle(question, saveShapeTitle(name))
+          : saveShapeTitle(name),
+    ),
     content: ChangeAnswers(
       question: question,
       featureId: featureId,
       name: name,
       kind: kind,
       fixOnly: fixOnly,
+      earlierOn: earlierOn,
     ),
     actions: const [ChangeBoxCancel()],
   );

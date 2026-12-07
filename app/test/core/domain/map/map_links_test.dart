@@ -508,4 +508,82 @@ void main() {
       expect(opening.notThereOn, day(2026, 1, 1));
     });
   });
+
+  group('S05-6 AC1: "Show" on a row of "Where it\'s been"', () {
+    // From the beginning, moved on Jun 14, 2022 and on Mar 3, 2024
+    // (today's).
+    final h = history([
+      place('a', null, spot(1)),
+      place('b', day(2022, 6, 14), spot(2), order: 1),
+      place('c', day(2024, 3, 3), spot(3), order: 2),
+    ]);
+    final current = h.placeWithId('c')!;
+    final middle = h.placeWithId('b')!;
+    final first = h.placeWithId('a')!;
+    FeatureLinkOpening show(
+      Place place, {
+      MapShown onScreen = MapShown.today,
+      MapShown saved = MapShown.today,
+    }) => placeShowOpens(place, onScreen: onScreen, saved: saved, today: today);
+
+    test("S05-6 AC1 (Q211): the current place on today's map: today's map, "
+        'no visit', () {
+      final opening = show(current);
+      expect(opening.place, current);
+      expect(opening.visit, isNull);
+      expect(opening.notThereOn, isNull);
+    });
+
+    test('S05-6 AC1: a place the year on screen has: that year, no visit', () {
+      const y2023 = MapShown.year(2023);
+      final opening = show(middle, onScreen: y2023, saved: y2023);
+      expect(opening.place, middle);
+      expect(opening.visit, isNull);
+    });
+
+    test('S05-6 AC1: a place the visit on screen has: the visit stays', () {
+      final visit = MapShown.on(day(2023, 2, 3));
+      expect(show(middle, onScreen: visit).visit, visit);
+    });
+
+    test('S05-6 AC1: on a visit, a place the saved view has: the visit ends '
+        "(the current place, today's map)", () {
+      final opening = show(current, onScreen: MapShown.on(day(2023, 2, 3)));
+      expect(opening.place, current);
+      expect(opening.visit, isNull);
+    });
+
+    test('S05-6 AC1: a place neither view has: a visit to its last day', () {
+      expect(show(middle).visit, MapShown.on(day(2024, 3, 2)));
+      expect(show(first).visit, MapShown.on(day(2022, 6, 13)));
+      const y2023 = MapShown.year(2023);
+      expect(
+        show(first, onScreen: y2023, saved: y2023).visit,
+        MapShown.on(day(2022, 6, 13)),
+      );
+    });
+
+    test('S05-6 AC1: the current place with a past year saved: a visit to '
+        'today, its last day', () {
+      const y2023 = MapShown.year(2023);
+      expect(
+        show(current, onScreen: y2023, saved: y2023).visit,
+        MapShown.on(today),
+      );
+    });
+
+    test("S05-6 AC1: the first of two places in one year, which no year's "
+        'map shows: a visit to its last day', () {
+      final two = history([
+        place('x', null, spot(5)),
+        place('y', day(2023, 3, 3), spot(6), order: 1),
+        place('z', day(2023, 9, 1), spot(7), order: 2),
+      ]);
+      const y2023 = MapShown.year(2023);
+      expect(
+        show(two.placeWithId('y')!, onScreen: y2023, saved: y2023).visit,
+        MapShown.on(day(2023, 8, 31)),
+      );
+    });
+  });
 }

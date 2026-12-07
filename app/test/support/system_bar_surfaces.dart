@@ -62,6 +62,7 @@ import 'package:wildlife_plan_tracker/features/map/map_layers_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/not_on_map_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/places_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/property_marker_sheet.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
@@ -833,6 +834,54 @@ final barSurfaces = <BarSurface>[
       await tester.pumpAndSettle();
     },
   ),
+  // S05-6 AC8: "Where it's been", over a feature's sheet, with North
+  // feeder's place from the beginning, a move on Mar 3, 2024 and a
+  // replaced row of that date, so each kind of row and its buttons show.
+  BarSurface(
+    "A map feature's \"Where it's been\", scrolled to its end",
+    'sheet features/map/places_sheet.dart showPlacesSheet',
+    shows: find.byType(PlacesSheet),
+    open: (tester, w) async {
+      final moved = toGeoJson(PointGeometry(gp(30.76, -98.69)));
+      for (final (id, created) in [
+        ('guard-replaced', '2026-03-14T11:00:00.000Z'),
+        ('guard-moved', '2026-03-15T11:00:00.000Z'),
+      ]) {
+        await w.map.rawPlacement(
+          id,
+          w.property.id,
+          w.feature.id,
+          from: '2024-03-03',
+          shape: moved,
+          createdAt: created,
+        );
+      }
+      await w.map.features.deriveGeometry(w.feature.id);
+      await _openMap(tester, w);
+      w.map.surface.tapFeature(w.feature.id);
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('feature-sheet-where-its-been'));
+      await tester.scrollUntilVisible(
+        button,
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(FeatureSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find.byKey(const ValueKey('places-title')),
+        const Offset(0, -500),
+        2000,
+      );
+      await tester.pumpAndSettle();
+    },
+  ),
   BarSurface(
     'Filters',
     'sheet features/map/filters_sheet.dart showMapFiltersSheet',
@@ -1062,6 +1111,31 @@ final barSurfaces = <BarSurface>[
       '"Put Feeder 4 back on the map?" on a past year and on a date '
           '(S05-14 AC5)',
       'dialog features/map/feature_sheet.dart _FeatureSheetState._back',
+    ),
+    // S05-6 AC8: the boxes of a "Move" or an "Edit shape" started from
+    // "Where it's been": "Fix position" (or "Fix the outline") alone, and
+    // "Add an earlier place"'s "It moved later" (or "It changed later")
+    // alone. The same two showDialog calls show them, so they share those
+    // keys. Its "Change date" is Flutter's date picker (no row).
+    (
+      '"Move Feeder 4 here?" with "Fix position" alone, started from "Where '
+          'it\'s been" (S05-6 AC4)',
+      'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    ),
+    (
+      '"Save the new shape of Food plot 2?" with "Fix the outline" alone, '
+          'started from "Where it\'s been" (S05-6 AC4)',
+      'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
+    ),
+    (
+      '"Move Feeder 4 here?" with "It moved later" alone, for "Add an '
+          'earlier place" (S05-6 AC2)',
+      'dialog features/map/map_screen.dart _PropertyMapState._confirmMove',
+    ),
+    (
+      '"Save the new shape of Food plot 2?" with "It changed later" alone, '
+          'for "Add an earlier place" (S05-6 AC2)',
+      'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
     ),
   ])
     BarSurface(name, key, clearBy: showDialogSafeArea),

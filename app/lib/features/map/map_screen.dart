@@ -62,6 +62,7 @@ import 'map_buttons.dart';
 import 'map_overlays.dart';
 import 'move_point.dart';
 import 'place_change_box.dart';
+import 'places_sheet.dart';
 import 'network_watch.dart';
 import 'offline_banner.dart';
 import 'overview_map.dart';
@@ -257,6 +258,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// canceled, or another property becomes current.
   ToolRun? _moveRun;
 
+  /// "Move" was started from "Where it's been" (S05-6): for a fix, or for
+  /// "Add an earlier place". Null for the sheet's "Move".
+  _FromPlaces? _moveFrom;
+
   /// The route's feature, waiting for the features to load (S03-10 AC9),
   /// and its date as given (S05-12 AC1).
   String? _focus;
@@ -285,6 +290,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   ShapeEdit? _edit;
   String? _editId;
   MapFeatureInfo? _editFeature;
+
+  /// The shape edit was started from "Where it's been" (S05-6), as
+  /// [_moveFrom].
+  _FromPlaces? _editFrom;
   var _handleHeld = false;
   var _savingShape = false;
 
@@ -546,15 +555,17 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// date stays (S05-12 AC3), else the view the filter chooses.
   MapShown _shownWith(MapFilter saved) => _visit ?? mapShownBy(saved);
 
-  /// The one function every change of the view shown goes through before
-  /// it saves the filter or sets the visit (D43, S05-20 AC9): when [next]
-  /// isn't the view shown and a tool holds unsaved work, S05-20's question
-  /// ([_askToDiscardTool]): true for "Discard" (every tool has ended), false
-  /// for "Keep editing" (the caller changes nothing). Null when nothing is
-  /// asked, so the caller goes on at once: a filter that keeps the view
-  /// (AC10), or no tool with unsaved work (a tool with nothing unsaved and
-  /// the crosshair then end with the view, as S05-3 and S05-12 built
-  /// them).
+  /// The question the filter's and the cards' changes of the view shown go
+  /// through before they save the filter or set the visit (D43, S05-20
+  /// AC9). A Map link asks in [_openLink] instead, whatever view it opens
+  /// (S05-27 AC3), and "Where it's been" opens only from a sheet, while no
+  /// tool runs (S05-6). When [next] isn't the view shown and a tool holds
+  /// unsaved work, S05-20's question ([_askToDiscardTool]): true for
+  /// "Discard" (every tool has ended), false for "Keep editing" (the caller
+  /// changes nothing). Null when nothing is asked, so the caller goes on at
+  /// once: a filter that keeps the view (AC10), or no tool with unsaved
+  /// work (a tool with nothing unsaved and the crosshair then end with the
+  /// view, as S05-3 and S05-12 built them).
   Future<bool>? _askBeforeView(MapShown next) {
     if (next == shownView || _unsavedToolTitle == null) return null;
     return _askToDiscardTool();
@@ -684,6 +695,15 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       final discard = await _askToDiscardTool();
       if (!asked.still || !discard || !mounted) return;
     }
+    _showOpening(opening);
+    await _openFeature(featureId, notThereOn: opening.notThereOn);
+  }
+
+  /// Shows what [opening] names, with no question (a link's, once
+  /// [_openLink] has asked; "Where it's been"'s, S05-6): every tool ends, a
+  /// sheet already open closes, the visit begins or ends, and the camera
+  /// goes to the place.
+  void _showOpening(FeatureLinkOpening opening) {
     setState(_endTools);
     // A sheet already open (another feature's) closes first.
     Navigator.of(context).popUntil((route) => route.settings is Page);
@@ -695,7 +715,57 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         _ => FitToBounds(boundsOf(shape)),
       });
     }
-    await _openFeature(featureId, notThereOn: opening.notThereOn);
+  }
+
+  /// What "Where it's been" chose for feature [featureId] (S05-6), once the
+  /// list and the sheet have closed, about the row's place as stored now
+  /// (D40; a place gone or with no shape meanwhile starts nothing). The
+  /// place shows as `placeShowOpens` says: in the view on screen when it
+  /// has the feature there, else the saved view, else a visit to the
+  /// place's last day, with the camera on it.
+  /// - "Show" (AC1): the feature's sheet opens over it, as a link's does.
+  /// - "Fix position" / "Fix the outline" (AC4): "Move" or "Edit shape"
+  ///   starts for a fix, whose box offers that one answer with the row's
+  ///   dates in every view.
+  /// - "Add an earlier place" (AC2): "Move" or "Edit shape" starts from the
+  ///   place that was earliest, whose box offers "It moved later" alone on
+  ///   the day chosen.
+  Future<void> _fromPlaces(String featureId, PlaceListAction action) async {
+    final stored = ref
+        .read(
+          mapShownFeaturesProvider((
+            propertyId: widget.property.id,
+            visit: _visit,
+          )),
+        )
+        .value
+        ?.stored(featureId);
+    if (stored == null) return;
+    final place = featureHistory(stored).placeWithId(action.placeId);
+    if (place == null || !place.isDrawn) return;
+    final opening = placeShowOpens(
+      place,
+      onScreen: shownView,
+      saved: _savedView,
+      today: ref.read(todayProvider),
+    );
+    final from = switch (action) {
+      PlaceListShow() => null,
+      PlaceListFix() => const _FromPlaces.fix(),
+      PlaceListAddEarlier(:final date) => _FromPlaces.earlier(date),
+    };
+    if (from == null) {
+      await _openLink(featureId, opening);
+      return;
+    }
+    _showOpening(opening);
+    final feature = featureAt(stored, place);
+    switch (feature.geometry) {
+      case PointGeometry():
+        setState(() => _startMove(feature, from: from));
+      case final shape:
+        _startEdit(feature.id, shape, feature: feature, from: from);
+    }
   }
 
   /// A feature tapped on the map: its sheet (S03-10 AC1). Opened from a
@@ -730,6 +800,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // "Move" and "Edit shape" are on in every view (S05-10): on a past year
     // and on a date, their boxes name the dates they change.
     if (result == null) return;
+    // "Where it's been"'s choice names its place (S05-6).
+    if (result case FeatureSheetPlaces(:final action)) {
+      await _fromPlaces(featureId, action);
+      return;
+    }
     // The feature as the view draws it: "Move" and "Edit shape" start from
     // that shape (S05-3 AC6). One the view hasn't starts nothing.
     final feature = ref
@@ -744,18 +819,26 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         ?.item;
     if (feature == null) return;
     switch (result) {
-      case FeatureSheetResult.move:
+      case FeatureSheetMove():
         if (feature.geometry is PointGeometry) {
-          setState(() {
-            _moving = feature;
-            _movedTo = null;
-            _moveRun?.end();
-            _moveRun = ToolRun();
-          });
+          setState(() => _startMove(feature));
         }
-      case FeatureSheetResult.editShape:
+      case FeatureSheetEditShape():
         _startEdit(feature.id, feature.geometry, feature: feature);
+      case FeatureSheetPlaces():
+        return;
     }
+  }
+
+  /// "Move" for the point [feature] as the view draws it (S03-10 AC5), in
+  /// a new run (D44); [from] when "Where it's been" started it (S05-6).
+  /// Call inside `setState`.
+  void _startMove(MapFeatureInfo feature, {_FromPlaces? from}) {
+    _moving = feature;
+    _movedTo = null;
+    _moveFrom = from;
+    _moveRun?.end();
+    _moveRun = ToolRun();
   }
 
   // -------------------------------------------------------------------------
@@ -1074,8 +1157,14 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   // Moving a shape's points (S03-11 AC6, S03-12 AC6)
 
   /// "Edit shape" on a line or an area of one part, a feature's (with
-  /// [feature]) or the boundary's ([boundaryId]).
-  void _startEdit(String id, Geometry? shape, {MapFeatureInfo? feature}) {
+  /// [feature]) or the boundary's ([boundaryId]); [from] when "Where it's
+  /// been" started it (S05-6).
+  void _startEdit(
+    String id,
+    Geometry? shape, {
+    MapFeatureInfo? feature,
+    _FromPlaces? from,
+  }) {
     if (!canEditShape(shape)) return;
     setState(() {
       _edit = switch (shape) {
@@ -1085,6 +1174,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       };
       _editId = id;
       _editFeature = feature;
+      _editFrom = from;
       _handleHeld = false;
       _editRun?.end();
       _editRun = ToolRun();
@@ -1095,6 +1185,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     _edit = null;
     _editId = null;
     _editFeature = null;
+    _editFrom = null;
     _handleHeld = false;
     _savingShape = false;
     _editRun?.end();
@@ -1194,10 +1285,16 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // later" or "Fix the outline" on a past year (S05-10 AC6), "Fix the
     // outline" alone on a date (AC8); today's plain case asks nothing and
     // is a fix (S05-4 AC4). The boundary's is [_saveBoundaryEdit] (S05-8).
+    // Started from "Where it's been" (S05-6), the view shows the row's
+    // place (`placeShowOpens`), and the box asks about it in every view:
+    // "Fix the outline" alone (AC4), or "It changed later" alone for "Add
+    // an earlier place" (AC2), the plain case included.
+    final from = _editFrom;
     final question = _questionFor(id);
     final feature = _editFeature;
     var answer = const ChangeAnswer.fix();
-    if (question != null && changeBoxFor(question) != ChangeBox.plain) {
+    if (question != null &&
+        (from != null || changeBoxFor(question) != ChangeBox.plain)) {
       // One box at a time. While it shows, the edit still counts as
       // changed, so a tapped reminder asks "Discard changes to this
       // shape?" (S04-33 AC4, S05-4 AC7).
@@ -1212,6 +1309,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
             featureId: id,
             kind: geometry.kind,
             question: question,
+            fixOnly: from?.isFix ?? false,
+            earlierOn: from?.earlierOn,
           ),
         );
       } finally {
@@ -1225,7 +1324,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
     // Save is disabled only while the write runs (S04-33 AC3).
     setState(() => _savingShape = true);
-    final written = await _written(_writePlace(id, question, answer, geometry));
+    final written = await _written(
+      _writePlace(id, question, answer, geometry, from: from),
+    );
     if (!asked.still) {
       // Another property became current meanwhile: the edit ended with it,
       // another property's tools are untouched, and nothing is offered to
@@ -1239,9 +1340,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     setState(_endEdit);
-    // The view stays and the camera doesn't move; off today's map a message
-    // repeats the dates the box named (S05-10 AC7).
-    if (feature != null) _announceChange(question, answer, feature);
+    // The view stays and the camera doesn't move; off today's map, and for
+    // a change started from "Where it's been", a message repeats the dates
+    // the box named (S05-10 AC7, S05-6 AC4).
+    if (feature != null) {
+      _announceChange(question, answer, feature, fixOnly: from?.isFix ?? false);
+    }
   }
 
   /// The boundary's Save (S05-8 AC1, AC5, AC9), after the full check: about
@@ -1464,7 +1568,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     final feature = _moving;
     if (feature == null) return;
     // The place shown, read from the view as the box opens: what the box
-    // asks about and the write names (D40, design 6.10).
+    // asks about and the write names (D40, design 6.10). Started from
+    // "Where it's been", the view shows the row's place (S05-6 AC2, AC4).
+    final from = _moveFrom;
     final question = _questionFor(feature.id);
     final asked = ask(run: _moveRun);
     final closed = await showDialog<Object?>(
@@ -1475,6 +1581,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         accuracyMeters: accuracyMeters,
         featureId: feature.id,
         question: question,
+        fixOnly: from?.isFix ?? false,
+        earlierOn: from?.earlierOn,
       ),
     );
     // Another property became current while the dialog (or its date
@@ -1495,7 +1603,13 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // goes on with the drag kept.
     // While it writes, the move holds nothing unsaved (S05-20 AC5).
     _savingMove = true;
-    final write = _writePlace(feature.id, question, answer, PointGeometry(to));
+    final write = _writePlace(
+      feature.id,
+      question,
+      answer,
+      PointGeometry(to),
+      from: from,
+    );
     final written = await _written(write);
     if (!asked.still) {
       // This move ended meanwhile (another property became current): a
@@ -1510,9 +1624,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     _cancelMove();
-    // The view stays and the camera doesn't move; off today's map a message
-    // repeats the dates the box named (S05-10 AC7).
-    _announceChange(question, answer, feature);
+    // The view stays and the camera doesn't move; off today's map, and for
+    // a change started from "Where it's been", a message repeats the dates
+    // the box named (S05-10 AC7, S05-6 AC4).
+    _announceChange(question, answer, feature, fixOnly: from?.isFix ?? false);
   }
 
   /// The message after [answer] about [question]'s place of [feature] is
@@ -1523,8 +1638,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   void _announceChange(
     PlaceQuestion? question,
     ChangeAnswer answer,
-    MapFeatureInfo feature,
-  ) {
+    MapFeatureInfo feature, {
+    bool fixOnly = false,
+  }) {
     final kind = feature.geometry?.kind;
     if (question == null || kind == null) return;
     final message = changeSavedMessage(
@@ -1532,6 +1648,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       answer.answer,
       date: answer.date,
       subject: FeatureSubject(feature.name, kind),
+      fixOnly: fixOnly,
     );
     if (message != null) _showMessage(message);
   }
@@ -1566,13 +1683,16 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// "It changed later" gives the place shown the shape up to the day
   /// before its date, on the view the box asked about. Each names the
   /// place shown with the dates the box showed (D40). With no place shown,
-  /// a refusal.
+  /// a refusal. For "Add an earlier place" ([from], S05-6 AC2), "It moved
+  /// later" is S05-9's `movedLater` with no view: the day is inside the
+  /// earliest place's own limits, whatever the view.
   Future<Object> _writePlace(
     String featureId,
     PlaceQuestion? question,
     ChangeAnswer answer,
-    Geometry shape,
-  ) async {
+    Geometry shape, {
+    _FromPlaces? from,
+  }) async {
     if (question == null) {
       throw StateError('Feature $featureId is not in the view');
     }
@@ -1590,7 +1710,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
         shown,
         date: date,
         shape: shape,
-        view: question.view,
+        view: from?.earlierOn == null ? question.view : null,
       ),
       _ => places.fix(featureId, shown, shape),
     };
@@ -1601,6 +1721,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   void _endMove() {
     _moving = null;
     _movedTo = null;
+    _moveFrom = null;
     _savingMove = false;
     _moveRun?.end();
     _moveRun = null;
@@ -2154,6 +2275,21 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       ),
     );
   }
+}
+
+/// A "Move" or "Edit shape" started from "Where it's been" (S05-6), on a
+/// view that shows the row's place: for a fix (AC4), or for "Add an
+/// earlier place" with [earlierOn], the day the feature moved from the
+/// earlier place (AC2).
+final class _FromPlaces {
+  const _FromPlaces.fix() : earlierOn = null;
+  const _FromPlaces.earlier(DateTime this.earlierOn);
+
+  final DateTime? earlierOn;
+
+  /// Whether it is a fix: its box offers "Fix position" (or "Fix the
+  /// outline") alone.
+  bool get isFix => earlierOn == null;
 }
 
 class _MapBody extends StatelessWidget {

@@ -24,6 +24,7 @@ import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_shown.dart' show MapOnDate, MapShown, YearMap;
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/map_views.dart';
+import '../../core/domain/map/place_list.dart' show PlaceListTexts;
 import '../../core/domain/map/placement_changes.dart';
 import '../../core/domain/map/placements.dart' show Place;
 import '../../core/domain/map/symbol_library.dart';
@@ -43,6 +44,7 @@ import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'filters_sheet.dart' show MapFilterTexts;
 import 'map_data.dart';
+import 'places_sheet.dart';
 import 'remove_box.dart';
 
 /// The feature sheet's texts (S03-10 AC1, AC2, AC6, AC7).
@@ -75,12 +77,36 @@ abstract final class FeatureSheetTexts {
 }
 
 /// What the sheet asks the map to do once it has closed.
-enum FeatureSheetResult {
+sealed class FeatureSheetResult {
+  const FeatureSheetResult();
+
   /// "Move": let the point be dragged (S03-10 AC5).
-  move,
+  static const move = FeatureSheetMove();
 
   /// "Edit shape": move a line's or an area's points (S03-11 AC6).
-  editShape,
+  static const editShape = FeatureSheetEditShape();
+}
+
+/// [FeatureSheetResult.move].
+final class FeatureSheetMove extends FeatureSheetResult {
+  const FeatureSheetMove();
+}
+
+/// [FeatureSheetResult.editShape].
+final class FeatureSheetEditShape extends FeatureSheetResult {
+  const FeatureSheetEditShape();
+}
+
+/// What "Where it's been" chose (S05-6): "Show", "Fix position" (or "Fix
+/// the outline") or "Add an earlier place", for the map to do once the list
+/// and the sheet have closed.
+final class FeatureSheetPlaces extends FeatureSheetResult {
+  const FeatureSheetPlaces(this.action);
+
+  final PlaceListAction action;
+
+  @override
+  String toString() => 'FeatureSheetPlaces($action)';
 }
 
 /// Opens feature [featureId]'s sheet over the map (S03-10 AC1). It returns
@@ -635,6 +661,31 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     navigator.pop();
   }
 
+  /// "Where it's been" (S05-6 AC1): the list of the feature's places, over
+  /// the sheet, in every view. Its "Change date" and "Remove this change"
+  /// write from the list, which stays open; "Show", "Fix position" (or "Fix
+  /// the outline") and "Add an earlier place" close it, and then the sheet,
+  /// with the list's choice, which the map carries out (D04-17: only while
+  /// the sheet's route is current).
+  Future<void> _openPlaces() async {
+    final asked = ask();
+    final action = await _run(
+      () => showPlacesSheet(
+        context,
+        propertyId: widget.propertyId,
+        featureId: widget.featureId,
+      ),
+    );
+    if (!asked.still) return;
+    if (action == null) {
+      // Built again, so a feature deleted while the list showed closes the
+      // sheet now that its route is current.
+      setState(() {});
+      return;
+    }
+    _close(FeatureSheetPlaces(action));
+  }
+
   Future<T?> _run<T>(Future<T?> Function() action) async {
     if (_busy || _closing) return null;
     _busy = true;
@@ -760,6 +811,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             onEditShape: () => _close(FeatureSheetResult.editShape),
             onRemove: () =>
                 _remove(feature!, question, rows.value?.length ?? 0),
+            // In every view: the sheet has no gate left (S05-14).
+            onPlaces: _openPlaces,
           ),
           // S03-17 AC1: below the notes; after S03-10's buttons, so they
           // stay in the sheet's first view.
@@ -1013,8 +1066,9 @@ class _Line extends StatelessWidget {
 
 /// "Log work here", "Edit", "Move" (a point with a shape this version can
 /// read), "Edit shape" (a line, or an area of one part with no holes,
-/// S03-11 AC6, Q103) and "Remove" (AC1; S05-5 AC1), each at least 48 dp
-/// high, and on in every view (S05-10, S05-14).
+/// S03-11 AC6, Q103), "Remove" (AC1; S05-5 AC1) and "Where it's been"
+/// (S05-6 AC1), each at least 48 dp high, and on in every view (S05-10,
+/// S05-14).
 class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.feature,
@@ -1023,6 +1077,7 @@ class _Buttons extends StatelessWidget {
     required this.onMove,
     required this.onEditShape,
     required this.onRemove,
+    required this.onPlaces,
   });
 
   final MapFeatureInfo feature;
@@ -1031,6 +1086,7 @@ class _Buttons extends StatelessWidget {
   final VoidCallback onMove;
   final VoidCallback onEditShape;
   final VoidCallback onRemove;
+  final VoidCallback onPlaces;
 
   @override
   Widget build(BuildContext context) {
@@ -1073,6 +1129,13 @@ class _Buttons extends StatelessWidget {
             onPressed: onRemove,
             icon: const Icon(Icons.delete_outline),
             label: const Text(FeatureSheetTexts.remove),
+          ),
+          OutlinedButton.icon(
+            key: const ValueKey('feature-sheet-where-its-been'),
+            style: outlined,
+            onPressed: onPlaces,
+            icon: const Icon(Icons.timeline),
+            label: const Text(PlaceListTexts.title),
           ),
         ],
       ),

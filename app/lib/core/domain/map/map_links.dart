@@ -104,3 +104,41 @@ FeatureLinkOpening featureLinkOpens(
     notThereOn: day,
   );
 }
+
+/// What "Show" on a row of "Where it's been" opens for [place] (S05-6 AC1;
+/// design 6.1, "Where it's been"): the same step as a link (S05-12), with
+/// the place named. [onScreen] is the view the Map tab shows now (a visit
+/// included), [saved] the view it shows with no visit, [today] today's
+/// calendar date. [place] is one with a shape (a row with "Show").
+///
+/// - The view on screen has the feature at [place]: that view, a visit
+///   kept, so nothing else changes.
+/// - Else the saved view has it there: the saved view, a visit ended. For
+///   the current place on today's map that is today's map, with no visit
+///   and no card (Q211).
+/// - Else a visit to [place]'s last day ([today] for a place that holds
+///   until today, when the saved year is a past one).
+///
+/// "Fix position", "Fix the outline" (AC4) and "Add an earlier place"
+/// (AC2) show their place the same way before their tool starts.
+FeatureLinkOpening placeShowOpens(
+  Place place, {
+  required MapShown onScreen,
+  required MapShown saved,
+  required DateTime today,
+}) {
+  final history = place.history;
+  if (history.shownIn(onScreen)?.id == place.id) {
+    return FeatureLinkOpening(
+      place: place,
+      visit: onScreen is MapOnDate ? onScreen : null,
+    );
+  }
+  if (history.shownIn(saved)?.id == place.id) {
+    return FeatureLinkOpening(place: place);
+  }
+  return FeatureLinkOpening(
+    place: place,
+    visit: MapOnDate(place.lastDay ?? calendarDate(today)),
+  );
+}
