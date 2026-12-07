@@ -7932,7 +7932,7 @@ reading.
 
 ### S05-29 `MapFilter.showing` goes (optional)
 
-Status: Todo
+Status: Todo (moved to the next release on 2026-12-07, O61: not `Done` when the rest was)
 Traces: MAP-9, S03-13 AC5, S04-31, S04-38, D21; design 6.3; QA observations 39 (round 6) and 50 (round 10); S05-25 AC1
 
 Added on 2026-12-06 by the second triage. Plumbing in
@@ -8790,7 +8790,7 @@ S05-21, S05-4, S05-16 and D05-4").
 
 ### S05-17 A feature opened from an entry is centered above its sheet (optional)
 
-Status: Todo
+Status: Todo (moved to the next release on 2026-12-07, O61: not `Done` when the rest was)
 Traces: MAP-5, S03-10 AC9, Sprint 4's out of scope row (v0.4.0 observation 27)
 
 Optional; built with S05-12, which changes `_focusOnce`. If it isn't
