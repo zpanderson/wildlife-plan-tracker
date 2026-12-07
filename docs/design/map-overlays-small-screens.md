@@ -42,7 +42,7 @@ over a column of any width or height. So under pressure things are
 squeezed, cut or laid over each other instead of giving way. The rule is:
 **nothing on the map's body is squeezed; what has no room for its least
 size steps aside until there is, in a fixed order, and only text gives up
-height.** "Add" already does this (S05-11). Three small changes, in three
+height.** "Add" already does this (S05-11). Three small changes, in five
 files, apply it to the bars, the buttons and the chip. A throwaway build
 of them (section 2) removed every failure QA reported and every one a
 wider sweep found, and changed no existing test but the eight that pin
@@ -52,9 +52,9 @@ The five items are wider than reported. Observation 80 needs no tool: a
 tap on "Go to my location" with location off is enough. D05-15 also
 reaches the drawing and editing bars. And in landscape the "More" chip's
 touch target is cut to about 27 dp. All are minor and most last four
-seconds, but two are regressions of this release (S05-26's fourth button,
-S05-15's chip), and each later bar, button or language would repeat them,
-so the rule is cheapest now.
+seconds, but two come from this release's own stories (S05-26's fourth
+button, S05-15's chip), and each later bar, button or language would
+repeat them, so the rule is cheapest now.
 
 Observation 63 is the rule working, and needs no change. Observation 37
 (the chip over "Clear") stays as built for v0.5.0, with the owner's phone
@@ -80,8 +80,8 @@ today; D44 should be widened before the first sync story, not in v0.5.0.
 - **Measured, as built.** A probe in a scratch copy of `70cda13` (a git
   worktree in the session's scratchpad, since removed), on the real map
   surface with Roboto, offline, on a property with a placed point, so
-  all four buttons show. It confirmed each of QA's numbers and found the
-  wider cases in section 4.
+  all four buttons show. It reproduced each of QA's cases and found the
+  wider ones in section 4.
 - **A sweep.** One checker (section 6) run over 8 sizes (320 x 568, 340
   x 640, 360 x 640, 360 x 740, 412 x 915, 568 x 320, 640 x 360 and 740 x
   360 dp), 3 text sizes (1.0x, 1.3x, 2.0x), 5 modes (no tool, "Point at
@@ -91,11 +91,13 @@ today; D44 should be widened before the first sync story, not in v0.5.0.
   - As built: 104 states break at least one check (449 breaks).
   - With the throwaway build: none.
 - **A throwaway build of the rule,** in the same scratch copy
-  (`app/lib` in the repository is untouched): about 160 changed lines in
-  five files. With it, all of `test/features/map` ran: PROTO3_RESULT.
-  The eight that fail are the seven "(as built)" tests for D05-15 and
-  observation 80, and v0.4.0's "cramped case, today" test, each of which
-  pins a failure the rule removes. S03-32 AC6's, S04-32 AC2's, D03-111's
+  (`app/lib` in the repository is untouched): 178 lines added and 71
+  removed in five files, much of it one widget indented a level deeper.
+  With it, all of `test/features/map` ran: 2,213 passed, 1 skipped and 8
+  failed. The eight that fail are the seven "(as built)" tests for
+  D05-15 and observation 80, and v0.4.0's "cramped case, today" test,
+  each of which pins a failure the rule removes. The rest of the suite
+  wasn't run: nothing outside `features/map/` uses the five files. S03-32 AC6's, S04-32 AC2's, D03-111's
   and D03-140's matrices, the overview's fit tests (S04-46, S04-50),
   S05-15's and S05-26's pass unchanged.
 - **The button rows of the bars,** as laid out: "Cancel", "Finish" and
@@ -105,7 +107,8 @@ today; D44 should be widened before the first sync story, not in v0.5.0.
 - **D44's scan run over the rest of the app** (a throwaway test): of 108
   waits in the screens outside `features/map/`, it flags 109 places; of
   65 in `core/widgets/`, 55.
-- **Logs** are in the session's scratchpad, under `arch/`: `probe1.log`
+- **Logs** are in the session's scratchpad, under `arch/` (a temporary
+  folder, so they may not outlast the session): `probe1.log`
   (as built), `probe1-proto3.log`, `probe2.log` (the bars' buttons),
   `sweep-asbuilt.log`, `sweep-proto3.log`, `proto3-maptests.log`, the
   probes themselves in `arch/probes/`, and the throwaway build as
@@ -223,7 +226,7 @@ later map button, tool bar and language.
     longest message. Its tests pass only because they use the timeout
     message, which they call "S03-9 AC3's longest". It is the shortest of
     the three (`locationDeniedMessage`, `locationOffMessage` and
-    `locationTimeoutMessage` in `map_screen.dart`: 113, 87 and 74
+    `locationTimeoutMessage` in `map_screen.dart`: about 113, 87 and 74
     characters).
   - NFR-10 (layouts that hold at 200% text) and NFR-13 (Spanish) both
     lengthen labels.
@@ -242,9 +245,10 @@ later map button, tool bar and language.
   - In a column shorter than 48 dp the chip hangs out of the column's top
     and is clipped to it. With any tool's bar on a phone turned sideways
     the column is 27 dp high (640 x 360 dp) or 15 dp (568 x 320 dp), so
-    the chip's touch target is that high. The sweep counts 101 such
-    states. S05-15's tests measure the chip's own box, which is 48 dp, not
-    what is left of it.
+    the chip's touch target is that high. The sweep counts 101 states
+    where the chip isn't whole, 95 of them on a phone turned sideways.
+    S05-15's tests measure the chip's own box, which is 48 dp, not what
+    is left of it.
 - **Why it matters.** NFR-5's 48 dp, and S05-15 AC1's "a touch target at
   least 48 dp high and wide".
 - **Cost.** Two conditions, now or later (5.3). They are in the same
@@ -292,7 +296,7 @@ later map button, tool bar and language.
   | Choice | What it gives | What it costs |
   | --- | --- | --- |
   | As built | Design 11's sign, covering no more of the map | The first tap on a "Clear" or "Show today" under the chip scrolls instead. Two of QA's twelve measured cases; nothing is lost |
-  | The chip in a strip of its own, under the cards' viewport | The chip never covers a control | 48 dp less of the cards whenever they are cut. At the map's least height beside a bar (240 dp) the cards' column is 80 dp high (measured, 320 x 568 dp, drawing, offline, at 1.0x too). A strip would leave 32 dp, less than one line of a card, where today the year's card shows its first line whole |
+  | The chip in a strip of its own, under the cards' viewport | The chip never covers a control | 48 dp less of the cards whenever they are cut. At the map's least height beside a bar (240 dp) the cards' column is 80 dp high (measured, 320 x 568 dp, drawing, offline, at 1.0x too). A strip would leave 32 dp of cards there, against 80 dp today with the chip over the middle of the lower 48 dp. That is arithmetic from the measured column; the strip wasn't built |
   | The scroll view's end padded by 48 dp (QA's first) | Nothing at rest: the chip already goes at the end of the cards | — |
   | The touch target on the 32 dp pill only (QA's second) | A smaller overlap, still over the label | A target under 48 dp (NFR-5): the 8 dp below the pill is outside the column, where a tap doesn't reach it |
 
@@ -408,7 +412,7 @@ What follows (throwaway build, four buttons):
 | 320 x 568 dp, 1.3x, drawing, the same message | Two buttons over the crosshair, the pill overflows | "Zoom in" and "Zoom out" in a row, clear of the square; the cards 192 dp wide |
 | 360 x 640 dp, 2.0x, drawing, the same message | Two buttons over the crosshair | "Zoom in" and "Zoom out", clear of the square |
 | 320 x 568 dp, 2.0x, drawing, the same message | Buttons 12.4 dp high | None for the message's four seconds (the map is 76 dp) |
-| Every state with no message, on all 8 sizes | Four buttons | Four buttons, where they are today |
+| Every state with no message, on all 8 sizes | Four buttons | Four buttons. They move only where 5.1 changes a bar's height (2.4 dp at 640 x 360 dp) |
 
 - A button steps aside only while a message shows, in the sizes swept,
   and comes back when it goes.
@@ -459,10 +463,13 @@ after it goes; afterward the map's box is what it was):
   can't leave the tests on a shorter one.
 - **Offline,** so the banner is in the cards. One more row with a past
   year and a filter (the year's card with "Clear") at 320 x 568 dp.
-- **Themes.** No size in these five files reads the theme (they read it
-  for colors only), so the grid runs in the light theme, and in both at
-  its two extremes (320 x 568 and 568 x 320 dp at 2.0x). The existing
-  matrices keep both themes. S05-15's contrast test keeps both.
+- **Themes.** No size in the layout reads the theme: a search for a
+  brightness read in `map_overlays.dart`, `map_buttons.dart`,
+  `crosshair.dart`, `drawing/drawing_bar.dart`, `offline_banner.dart`
+  and `map_screen.dart` finds none, and the theme gives them colors
+  only. So the grid runs in the light theme, and in both at its two
+  extremes (320 x 568 and 568 x 320 dp at 2.0x). The existing matrices
+  keep both themes. S05-15's contrast test keeps both.
 
 That is 225 states in 75 tests; the throwaway sweep's 120 tests ran in a
 minute.
@@ -547,9 +554,9 @@ the list the developers build from. No code or story changes.
 - **Why not now.**
   - Nobody can reach it. Both waits are local writes of a few
     milliseconds, and each confirmation is answered on top before the
-    wait starts. The only thing that can change the routes meanwhile is a
-    tapped reminder, which replaces the stack (D31) and so unmounts the
-    screen.
+    wait starts. The only thing that can change the routes meanwhile
+    today is a reminder tapped inside those milliseconds. QA read the
+    code and didn't run it, and neither did this review.
   - D44's scan can't simply be pointed at the rest of the app. It asks
     for `.still` after every wait. Run over the other screens it flags
     109 places, and in `core/widgets/` 55. Most are right as they are:
@@ -573,8 +580,7 @@ the list the developers build from. No code or story changes.
 
 **Proposed by the architect on 2026-12-07; not yet accepted.** For
 `decisions.md` when the owner agrees (section 10, question 1). Neither
-replaces a decision. D47 adds to D21's "screens draw a pure scene" only
-what lies over the scene. D48 adds to D44 and replaces none of it.
+replaces a decision: D47 is new ground, and D48 adds to D44.
 
 | # | Decision | Consequences |
 | --- | --- | --- |
@@ -688,8 +694,9 @@ function), `features/map/map_overlays.dart` (`_laidOut`,
    extremes. [widget]
 7. The overview's tests (S04-46, S04-50, its buttons) and S05-15 AC1 to
    AC3's pass unchanged. [widget]
-8. With no message, on every size of the grid, the four buttons are
-   where they are today. [widget]
+8. With no message, on every size of the grid, all four buttons show;
+   on the sizes of today's matrices they are where they are today.
+   [widget]
 9. On the smallest phone at hand, at the largest text, with location
    off: tap "Go to my location", then draw an area and tap "Add my
    position". Nothing is cut or stacked while the message shows, the
