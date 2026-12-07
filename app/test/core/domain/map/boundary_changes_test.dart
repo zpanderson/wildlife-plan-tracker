@@ -270,6 +270,44 @@ void main() {
       );
     });
   });
+
+  group('QA S05-8 (round 12): "No boundary yet"\'s second line, by date', () {
+    // The box builds it as `noBoundaryYetSecondLine(maps.last ?? year,
+    // date)` (`boundary_change_box.dart`), with `changedDates` for
+    // `PlaceAnswer.notThereYet` on the 2023 map.
+    final q = question([boundaryRow('b', null, outline(1))], _y2023);
+    MapYears maps(DateTime date) =>
+        changedDates(q, PlaceAnswer.notThereYet, date: date).maps;
+
+    test('QA S05-8 AC5 (round 12, reading 8): Jan 1, 2024 names 2023; Jun '
+        '2, 2024 names 2023 too (2024\'s map keeps the outline from Jun 2); '
+        'Jan 1, 2025 names 2024; none of them changes today\'s map', () {
+      expect(maps(day(2024)), const MapYears(last: 2023, today: false));
+      expect(maps(day(2024, 6, 2)), const MapYears(last: 2023, today: false));
+      expect(maps(day(2025)), const MapYears(last: 2024, today: false));
+      expect(
+        BoundaryBoxTexts.noBoundaryYetSecondLine(
+          maps(day(2024, 6, 2)).last!,
+          day(2024, 6, 2),
+        ),
+        'It comes off the 2023 map and earlier ones. From Jun 2, 2024 '
+        'nothing changes.',
+      );
+      expect(
+        mapsThatChangeLine(maps(day(2025))),
+        'Maps that change: 2024 and earlier.',
+      );
+    });
+
+    test('QA S05-8 AC5 (round 12): its date runs from Jan 1, 2024 to today, '
+        'Jan 1, 2024 by default; "It changed later" has the same limits', () {
+      expect(
+        offerNotThereYet(q),
+        Offered(defaultDate: day(2024), limits: DateLimits(day(2024), today)),
+      );
+      expect(offerMovedLater(q), offerNotThereYet(q));
+    });
+  });
 }
 
 const _y2023 = MapShown.year(2023);

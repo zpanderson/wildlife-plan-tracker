@@ -5433,7 +5433,7 @@ it wasn't there yet, so that it comes off 2023 and stays on today's map.
 
 ### S05-8 The boundary by date
 
-Status: Ready for QA
+Status: Failed QA (QA Sprint 5 round 12; D05-7, D05-8)
 Traces: MAP-6, MAP-18 (proposed, Q205), LOG-14 (changed wording proposed), D36, D37, D40 (proposed; the dates shown), O49 (question 7), O50; design 6.5, 6.10, 6.11; H3
 
 It can slip one release with no schema change (design 11): S05-3 AC7 then
@@ -5721,6 +5721,59 @@ is in the repository). S05-18 is built, so AC7 is its token (`ask()`,
   by side, then 3: shard 1, 2,907 passed and 3 skipped (17.7 min); shard
   2, 3,420 passed and 7 skipped (17.8 min); shard 3, 2,994 passed and 2
   skipped (16.0 min). 9,321 passed, 12 skipped, none failed.
+
+**QA (round 12, 2026-12-07, on `991dfe6`)**
+
+Failed QA on one major defect, D05-8, and one minor defect, D05-7
+(`docs/qa/sprint-05-report.md`, "Round 12: S05-8"). AC3 to AC8 pass. AC1
+and AC9 fail on D05-7's path only; AC2 fails on D05-8.
+
+- **D05-7 (minor; AC1, AC9; D36).** A past year's "Add to the 2023
+  map?" on a property with no boundary row writes the boundary's first
+  row with a new id (`applyYearAdd`'s `newId`), not `firstBoundaryId`.
+  `boundaryAddedOn` then finds no first row and reads the property's
+  `created_at`. On the day the boundary was first drawn, "Edit shape" on
+  today's map asks "Save the new property boundary?", and "The property
+  changed" is written instead of refused.
+  - Fix: write that row with `firstBoundaryId` (restored, as a fix of
+    D05-8 would restore it, when it was deleted).
+  - QA's "(as built, D05-7)" test in `place_writes_qa_test.dart` pins
+    it; the fixing story deletes it (T3).
+- **D05-8 (major; AC2, AC5; D40).** "Remove it from every year" doesn't
+  remove the first row's date. "No boundary yet" or "It changed later"
+  on a past year dates the first row (Jan 1, 2024 on the 2023 map). After
+  "Remove it from every year", a boundary drawn again on today's map
+  restores that row with its date (`_writeFirstBoundary`), so the new
+  outline is off 2023 and earlier. "Logged on site" for entries before
+  that date reads "no boundary". No answer stated that date, and the
+  box said "It goes from every year."
+  - Fix: restore the first row from the beginning when no live row is
+    left. QA round 3's "QA S05-1 AC7: a deleted first row with a date is
+    restored with its date kept" then changes with a dated note.
+  - QA's two "(as built, D05-8)" tests pin it; the fixing story deletes
+    them (T3).
+- **Readings.** 1, 2, 3, 5 to 9 and 11 agreed. 4 is observation 55, a
+  question for the analyst. 10 agreed for now; observation 57 asks
+  S05-11's QA to retest it.
+- **Observations 55 to 59** (not defects): 55, the added date after
+  "Remove it from every year"; 56, today's delete box on the day an
+  outline began offers only "Remove it from every year"; 57, "Draw
+  boundary" on a past year when another year has a boundary is out of
+  reach until S05-11; 58, this file's S05-27 heading, lost in S05-8's
+  handoff edit, restored by QA; 59, texts the analyst may want (readings
+  5, 6, 9 and 11).
+- **QA's tests** (12, T1, T2): `place_writes_qa_test.dart`
+  `group('QA S05-8 (round 12)')` (6); `boundary_changes_test.dart`
+  `group('QA S05-8 (round 12)')` (2); `boundary_change_box_qa_test.dart`
+  (new, 4).
+- **Runs:** `flutter analyze`: no issues. `dart format
+  --set-exit-if-changed lib test`: clean. Codegen up to date. The
+  committed shards (T4, `dart run tool/test_shards.dart --shard k --of 3
+  --run`, 1 and 2 side by side, then 3), with QA's tests: shard 1, 2,956
+  passed and 2 skipped; shard 2, 3,354 passed and 8 skipped; shard 3,
+  3,023 passed and 2 skipped. 9,333 passed, 12 skipped, none failed.
+
+### S05-27 What a Map link opens: with no date, and while a tool runs
 
 Status: Todo
 Traces: MAP-5, MAP-17 (proposed, Q205), S03-10 AC9, S05-12 AC1 and AC2, S05-20 AC1 and AC9, D43, D44; design 6.1 ("What an entry's link opens"); QA observations 40 (round 6), 42 (round 7, with S05-11 AC10) and 47 (round 9)
