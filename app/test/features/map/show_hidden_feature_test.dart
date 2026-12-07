@@ -127,7 +127,10 @@ void main() {
     // (S05-3 AC7), so the feeder is added under the current year, 2026, in
     // place of 2025; it is on that map with no work logged, so "Show" turns
     // "Only features with work logged" off and keeps the year (AC8), where
-    // S04-31 set "Any year".
+    // S04-31 set "Any year". Comment changed on 2026-12-07 by S05-27 (S05-11's
+    // handoff): since S05-11 a past year's map can be added to too, with
+    // its own form and box; this test still adds under 2026, which checks
+    // what it did.
     testWidgets('S04-31 AC1, S05-3 AC8: with only a year set, "Show" turns '
         '"Only features with work logged" off, keeps the year, and the new '
         'feature shows', (tester) async {

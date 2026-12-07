@@ -267,7 +267,10 @@ void main() {
 
     // S05-3 (2026-12-06): a past year's map can't be added to until S05-11
     // (S05-3 AC7), so the feeder is added under the current year, 2026, in
-    // place of 2025.
+    // place of 2025. Comment changed on 2026-12-07 by S05-27 (S05-11's
+    // handoff): since S05-11 a past year's map can be added to too, with
+    // its own form and box; this test still adds under 2026, which checks
+    // what it did.
     testWidgets('QA S04-31 AC1 (reading 5), S04-34 AC6: the snack bar\'s '
         '"Show" with a save that fails: "The change couldn\'t be saved." in '
         'the Map tab, nothing thrown, the new feeder stays hidden', (
