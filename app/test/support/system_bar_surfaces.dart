@@ -1046,6 +1046,23 @@ final barSurfaces = <BarSurface>[
           'on a date (S05-10 AC8)',
       'dialog features/map/map_screen.dart _PropertyMapState._saveEdit',
     ),
+    // S05-14 AC7: "Remove" and "It's back" on a past year and on a date.
+    // The boxes are shown by the same two showDialog calls as today's
+    // (`RemoveFeatureDialog`, `BackDialog`), so they share those keys.
+    (
+      '"Change the 2023 map?" from "Remove" on a past year, with "It '
+          'wasn\'t there yet", "No longer there" and "Delete" (S05-14 AC1)',
+      'dialog features/map/feature_sheet.dart _FeatureSheetState._remove',
+    ),
+    (
+      '"Remove Feeder 4?" on a date, with the maps that change (S05-14 AC4)',
+      'dialog features/map/feature_sheet.dart _FeatureSheetState._remove',
+    ),
+    (
+      '"Put Feeder 4 back on the map?" on a past year and on a date '
+          '(S05-14 AC5)',
+      'dialog features/map/feature_sheet.dart _FeatureSheetState._back',
+    ),
   ])
     BarSurface(name, key, clearBy: showDialogSafeArea),
 ];

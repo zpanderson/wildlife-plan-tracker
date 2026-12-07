@@ -656,6 +656,24 @@ void main() {
       );
     });
 
+    test('S05-14 AC4 (S05-5 AC10): on the map on today\'s date, a place '
+        'that began today has the same reason; on an earlier date the place '
+        'shown then is offered from the day after it began, up to today', () {
+      final since = history([place('a', today, spot(1))]);
+      expect(
+        offerNoLongerThere(ask(since, MapShown.on(today))),
+        because(WhyNotOfferedKind.beganToday, today),
+      );
+      final moved = history([
+        place('a', null, spot(1)),
+        place('b', day(2022, 6, 14), spot(2)),
+      ]);
+      expect(
+        offerNoLongerThere(ask(moved, MapShown.on(day(2023, 5, 1)))),
+        offered(today, day(2022, 6, 15), today),
+      );
+    });
+
     test('S05-5 AC10: the next day the same place is offered "No longer '
         'there" from that day', () {
       final h = history([

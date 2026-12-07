@@ -7,6 +7,7 @@ library;
 import '../formatting.dart';
 import 'geometry.dart';
 import 'placement_changes.dart';
+import 'placements.dart' show calendarDate;
 
 /// What a change is to: a feature, by its name and kind, or the property
 /// boundary.
@@ -133,6 +134,17 @@ String noLongerThereSecondLine(MapYears maps) {
   return "It comes off the $first map and every later one, today's "
       'included. Earlier maps keep it.';
 }
+
+/// The second line under "It wasn't there yet" on a past year (S05-14
+/// AC1), and under the boundary's "No boundary yet" there (S05-8 AC5): "It
+/// comes off the 2023 map and earlier ones. From Jan 1, 2024 nothing
+/// changes." [year] is the last year whose map loses the place (the last
+/// of `changedDates`' maps for `PlaceAnswer.notThereYet`): the year shown
+/// for Jan 1 after it, a later one for a later date; [from] is the day it
+/// begins.
+String notThereYetSecondLine(int year, DateTime from) =>
+    'It comes off the $year map and earlier ones. From '
+    '${formatDate(calendarDate(from))} nothing changes.';
 
 /// The line of a past year's "Add to the 2023 map?" for a new feature
 /// (S05-11 AC1, AC3; design 6.1, 6.11), from the [dates] it will hold

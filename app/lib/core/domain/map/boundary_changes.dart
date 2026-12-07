@@ -10,6 +10,7 @@ library;
 
 import '../formatting.dart';
 import 'placement_changes.dart';
+import 'placement_texts.dart' show notThereYetSecondLine;
 import 'placements.dart' show calendarDate;
 
 /// The texts of the boundary's boxes (design 6.11).
@@ -68,9 +69,10 @@ abstract final class BoundaryBoxTexts {
   /// Its second line: "It comes off the 2023 map and earlier ones. From
   /// Jan 1, 2024 nothing changes." [year] is the last year whose map
   /// changes; [date] the day the boundary begins.
+  /// The features' "It wasn't there yet" has the same line (S05-14), from
+  /// one function.
   static String noBoundaryYetSecondLine(int year, DateTime date) =>
-      'It comes off the $year map and earlier ones. From '
-      '${formatDate(calendarDate(date))} nothing changes.';
+      notThereYetSecondLine(year, date);
 
   /// "No boundary from" on a past year, its first line: "The property had
   /// no boundary from Jan 1, 2023." Its second is

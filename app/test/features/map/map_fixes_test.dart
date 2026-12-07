@@ -1442,10 +1442,15 @@ void main() {
   group('S05-10: the sheet on a past year and on a date', () {
     // S05-5 (2026-12-06): the sheet's "Delete" is now "Remove", still off
     // here until S05-14.
-    testWidgets('S05-10: "Move" and "Edit shape" are on and "Remove" is off; '
-        'a feature with neither keeps "This map can\'t be changed yet."', (
-      tester,
-    ) async {
+    // Changed on 2026-12-07 by S05-14, which turns "Remove" on on a past
+    // year, so no feature's sheet there has every tool off and "This map
+    // can't be changed yet." is gone. Was "S05-10: "Move" and "Edit shape"
+    // are on and "Remove" is off; a feature with neither keeps "This map
+    // can't be changed yet."", expecting "Remove" off for both features
+    // and the line for the area of two parts.
+    testWidgets('S05-10, S05-14: "Move", "Edit shape" and "Remove" are on; a '
+        'feature with neither "Move" nor "Edit shape" has "Remove" on, and '
+        'no sheet says "This map can\'t be changed yet."', (tester) async {
       final r = await FixRanch.make();
       final twoParts = await r.map.add(
         r.home.id,
@@ -1463,7 +1468,7 @@ void main() {
       r.map.surface.tapFeature(r.feeder4);
       await tester.pumpAndSettle();
       expect(enabled(tester, button('Move')), isTrue);
-      expect(enabled(tester, button('Remove')), isFalse);
+      expect(enabled(tester, button('Remove')), isTrue);
       expect(find.text("This map can't be changed yet."), findsNothing);
       Navigator.of(tester.element(find.byType(FeatureSheet))).pop();
       await tester.pumpAndSettle();
@@ -1471,8 +1476,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(button('Move'), findsNothing);
       expect(button('Edit shape'), findsNothing);
-      expect(enabled(tester, button('Remove')), isFalse);
-      expect(find.text("This map can't be changed yet."), findsOneWidget);
+      expect(enabled(tester, button('Remove')), isTrue);
+      expect(find.text("This map can't be changed yet."), findsNothing);
     });
   });
 

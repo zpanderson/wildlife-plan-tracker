@@ -29,20 +29,14 @@ MapShown mapShownBy(MapFilter filter) => switch (filter.year) {
   final year => MapShown.year(year),
 };
 
-/// Whether [view] is a year before [today]'s (S05-3 AC5, AC7): the map's
-/// card says so, and "Remove" and "It's back" are off until S05-14
-/// ("Move" and "Edit shape" are on since S05-10, the boundary's tools
-/// since S05-8, and "Add" since S05-11). The current year counts as today
-/// for every change (design 6.1), and a later year reads as today's map.
+/// Whether [view] is a year before [today]'s (S05-3 AC5): the map's card
+/// says so, and every change there asks about that year's map ("Move" and
+/// "Edit shape" since S05-10, the boundary's tools since S05-8, "Add"
+/// since S05-11, "Remove" and "It's back" since S05-14, which took off the
+/// last of S05-3 AC7's gates). The current year counts as today for every
+/// change (design 6.1), and a later year reads as today's map.
 bool isPastYear(MapShown view, DateTime today) =>
     view is YearMap && view.year < today.year;
-
-/// Whether the feature sheet's "Remove" and "It's back" are on in [view]
-/// (S05-3 AC7, S05-12 AC5, S05-5 AC5): not on a past year nor on the map on
-/// a date until S05-14. "Move" and "Edit shape" are on in every view since
-/// S05-10, whose boxes name the dates they change; "Add" follows [addOnIn].
-bool toolsOnIn(MapShown view, DateTime today) =>
-    view is! MapOnDate && !isPastYear(view, today);
 
 /// Whether "Add" is on in [view] (S05-11 AC8, S05-12 AC5): on today's map
 /// and on a year's, where on a past year the form asks when the feature

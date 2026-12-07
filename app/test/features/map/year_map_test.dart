@@ -478,9 +478,12 @@ void main() {
     // buttons, and "Move" off.
     // S05-5 (2026-12-06): the sheet's "Delete" is now "Remove", still off
     // here until S05-14.
-    testWidgets('S05-3 AC7, S05-10: on a past year "Remove" is off and "Log '
-        'work here" works; "Move" is on (S05-10), so the sheet doesn\'t say '
-        '"This map can\'t be changed yet."', (tester) async {
+    // Changed on 2026-12-07 by S05-14, which turns "Remove" on on a past
+    // year (its box asks "Change the 2023 map?"). Was "S05-3 AC7, S05-10: on
+    // a past year "Remove" is off and …", expecting "Remove" off.
+    testWidgets('S05-3 AC7, S05-10, S05-14: on a past year "Remove", "Move", '
+        '"Log work here" and "Edit" are on, and the sheet doesn\'t say "This '
+        'map can\'t be changed yet."', (tester) async {
       final ranch = await YearRanch.make();
       await ranch.saveFilter(MapFilter(year: 2023, onlyWithWork: false));
       await ranch.open(tester);
@@ -495,7 +498,7 @@ void main() {
       );
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.remove)),
-        isFalse,
+        isTrue,
       );
       expect(enabled(tester, logWork), isTrue);
       expect(

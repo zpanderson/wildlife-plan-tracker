@@ -779,6 +779,31 @@ void main() {
       expect(RemoveTexts.putItBack, 'Put it back');
     });
 
+    test('S05-14 AC1: a past year\'s answers and lines, as "Texts and '
+        'labels" gives them, with the date chosen', () {
+      expect(RemoveTexts.notThereYet, "It wasn't there yet");
+      expect(
+        RemoveTexts.notThereYetLine(DateTime.utc(2024)),
+        'It was put in on Jan 1, 2024.',
+      );
+      expect(
+        RemoveTexts.takenDownLine(DateTime.utc(2023)),
+        'It was taken down on Jan 1, 2023.',
+      );
+      // A local midnight is that day (D2).
+      expect(
+        RemoveTexts.takenDownLine(DateTime(2023, 6, 2)),
+        'It was taken down on Jun 2, 2023.',
+      );
+    });
+
+    test('S05-14 AC2: the message after "It wasn\'t there yet"', () {
+      expect(
+        RemoveTexts.onTheMapFrom('Feeder 4', DateTime.utc(2024)),
+        'Feeder 4 is on the map from Jan 1, 2024.',
+      );
+    });
+
     test('S05-5 AC2, AC5: the messages after a change, with the date '
         'chosen', () {
       expect(
