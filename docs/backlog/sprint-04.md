@@ -8920,6 +8920,15 @@ Traces: MAP-3, MAP-5, MAP-6, NFR-5, S03-10, S03-11, S03-12, S03-32 AC6; carried-
    added", or any other), then the bar's "Cancel" and "Finish" (or "Save")
    lift over it and can be tapped. This holds at 360 x 640 dp with 1.0x
    text and at 320 dp with 2.0x text. [widget]
+   *Note (2026-12-07, S05-30, D05-16):* "any other" message includes the
+   longest of S03-9 AC3's three location messages, chosen by length
+   (today `locationDeniedMessage`, "Location is off for …"); this story's
+   tests used the timeout message, which is the shortest. S05-30 builds
+   D47 so it holds with the longest too, and its tests (`map_messages_test.dart`,
+   "S04-32 AC2: …") now use it. Where the body can't hold the message and
+   the bar's buttons (a phone turned sideways at 2.0x text, S05-30 AC3),
+   the buttons keep their height and the message covers the bar for its
+   seconds.
 3. Given the overlay tests of S03-32 AC6, D03-111 and D03-140, then they
    pass unchanged. [widget]
 4. Given QA's device checklist item 112 (the Q142 check), then it is run

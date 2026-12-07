@@ -609,8 +609,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// When that changes the view shown, every running tool ends with
   /// nothing saved, as a change of the saved view does (S05-3), and the
   /// tokens taken for the last view are stale (D44). Nothing is saved.
-  /// Its callers ask first ([_askBeforeView]), so a tool with unsaved
-  /// work has ended by then.
+  /// It asks nothing itself; a tool with unsaved work has ended before it
+  /// runs. The visit card's button calls it through [_setVisitAsking],
+  /// once [_askBeforeView] has allowed it; [_showOpening] ends every tool
+  /// before it, after [_openLink]'s question or for "Where it's been",
+  /// which opens only from a sheet, while no tool runs (S05-6).
   void _setVisit(MapOnDate? visit) {
     if (visit == _visit || !mounted) return;
     final before = shownView;
@@ -2447,19 +2450,25 @@ class _MapBody extends StatelessWidget {
   /// keep their place under a message (S03-32 AC6's checks).
   final bool liftToolBar;
 
-  /// The map's height that a tool's bar leaves at least, when the body has
-  /// room for it: the credit at its largest, the margins and the three map
-  /// buttons in one column at the right edge, clear of the crosshair
-  /// (D03-140).
+  /// The map's height that a tool's bar leaves, where the body allows it:
+  /// the credit at its largest, the margins and the three map buttons in
+  /// one column at the right edge, clear of the crosshair (D03-140). It is
+  /// what the bar's cap ([maxBarHeight]) aims at, not a promise: a bar's
+  /// buttons keep their height first, so on a short body (a phone turned
+  /// sideways, or a lifting bar over a long message) the map has less, down
+  /// to nothing (D47, S05-30).
   static const minMapHeight = 240.0;
 
-  /// The least share of the body a bar may take, on a body too short for
-  /// [minMapHeight] (landscape).
+  /// The least share of the body a bar's cap allows, on a body too short
+  /// for [minMapHeight] (landscape).
   static const minBarShare = 0.4;
 
-  /// The most height a tool's bar takes in a body [bodyHeight] tall: what
-  /// leaves the map [minMapHeight], but at least [minBarShare] of the body.
-  /// Past it, the bar scrolls its text and keeps its buttons whole.
+  /// The cap on a tool's bar in a body [bodyHeight] tall: what leaves the
+  /// map [minMapHeight], but at least [minBarShare] of the body. It caps
+  /// the bar's text, never its buttons (D47; D05-15, D05-16): past it, the
+  /// text scrolls ([ToolBarText]), down to none, and the buttons keep the
+  /// height their layout gives them, so a bar whose padding, gap and
+  /// buttons need more than the cap is that tall.
   static double maxBarHeight(double bodyHeight) =>
       math.max(bodyHeight * minBarShare, bodyHeight - minMapHeight);
 
@@ -2626,33 +2635,48 @@ class _MapBody extends StatelessWidget {
           // shape) its bar sits under the map, not over it: the map, with
           // its credit along its bottom, ends above the bar, and the
           // crosshair stays at the map's center (D03-111). Every bar scrolls
-          // its own text, so it is capped at [maxBarHeight] and the map
-          // keeps room for its buttons beside the crosshair (D03-140).
+          // its own text, which is capped to keep the bar within
+          // [maxBarHeight], so the map keeps room for its buttons beside the
+          // crosshair where the body allows (D03-140).
           // A bar that lifts sits above the snack bar showing, and is capped
           // in the body less the snack bar, so the map keeps that room too
           // (S04-32 AC2).
+          // D47 (S05-30): the body is shared in a fixed order. The bar is
+          // bounded by the body, not by its cap, so its buttons get their
+          // height first, as laid out; the cap limits only its text
+          // ([ToolBarCap], [ToolBarText]). The lift under a lifting bar asks
+          // for the message's height and takes what the body leaves after
+          // the bar, so the buttons stay whole, and above the message
+          // whenever both fit; past that, the message covers the bar until
+          // it goes. The map takes the rest, down to nothing.
           if (bar != null)
             ValueListenableBuilder<double>(
               valueListenable: snackBarHeight,
               builder: (context, snackBar, _) {
-                final lift = liftToolBar
-                    ? math.min(snackBar, constraints.maxHeight)
-                    : 0.0;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: maxBarHeight(constraints.maxHeight - lift),
+                final body = constraints.maxHeight;
+                final lift = liftToolBar ? math.min(snackBar, body) : 0.0;
+                final cap = maxBarHeight(body - lift);
+                return ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: body),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ToolBarCap(
+                        overCap: math.max(0.0, body - cap),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: body),
+                          child: bar,
+                        ),
                       ),
-                      child: bar,
-                    ),
-                    SizedBox(
-                      key: const ValueKey('tool-bar-lift'),
-                      height: lift,
-                    ),
-                  ],
+                      Flexible(
+                        child: SizedBox(
+                          key: const ValueKey('tool-bar-lift'),
+                          height: lift,
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               },
             ),

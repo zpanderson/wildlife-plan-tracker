@@ -8,9 +8,16 @@
 // and the legend, which takes the bottom card's place.
 // S05-26 (2026-12-07) adds "Show property" under "Go to my location" where
 // the property has a place, and a short landscape phone (AC6).
+// S05-30 and S05-31 (2026-12-07) add D47's grid: the checker in
+// `test/support/map_body_checks.dart` over five sizes, three text sizes,
+// no tool and the four tool bars, before, while and after the longest
+// location message; a tool's bar keeps its buttons whole (S05-30), and
+// the map's buttons and the "More" chip are whole or absent (S05-31).
 // The real surface draws the credit, with a fake tile source (no network)
 // and Roboto, so text has real widths.
-import 'package:flutter/rendering.dart' show RenderFlex;
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +25,7 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/drawing.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -34,6 +42,9 @@ import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
 import '../../support/fake_map_surface.dart';
+import '../../support/map_body_checks.dart';
+import '../../support/year_map_helpers.dart'
+    show YearRanch, yearCard, yearCardClear;
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
 import 'add_point_test.dart' show PendingLocationService, addFab, openSheet;
 import 'map_screen_test.dart' show MapTestApp, openMap;
@@ -216,28 +227,6 @@ Future<void> pumpBoundaryMap(WidgetTester tester) async {
   await openMap(tester);
 }
 
-/// Every `RenderFlex` on screen whose children are longer than it along
-/// its axis: those that overflow (S05-26 AC6).
-List<RenderFlex> overflowingFlexes(WidgetTester tester) => [
-  for (final flex in tester.allRenderObjects.whereType<RenderFlex>())
-    if (_childrenExtent(flex) > _extent(flex, flex) + 0.01) flex,
-];
-
-double _extent(RenderFlex flex, RenderBox box) =>
-    flex.direction == Axis.vertical ? box.size.height : box.size.width;
-
-double _childrenExtent(RenderFlex flex) {
-  var total = 0.0;
-  for (
-    var child = flex.firstChild;
-    child != null;
-    child = flex.childAfter(child)
-  ) {
-    total += _extent(flex, child);
-  }
-  return total;
-}
-
 /// The placed point of [pumpMap]'s property, beside its features (S05-26).
 final showPropertyPoint = GeoPoint(30.743, -98.686);
 
@@ -275,8 +264,12 @@ Future<void> addFiltered(MapTestApp map, String propertyId) async {
 
 /// Opens [feeder]'s sheet, as a tap on it does, and taps "Move" (S03-10
 /// AC5).
-Future<void> startMoving(WidgetTester tester, StoredMapFeature feeder) async {
-  tester.widget<MapSurface>(find.byType(MapSurface)).onFeatureTap!(feeder.id);
+Future<void> startMoving(WidgetTester tester, StoredMapFeature feeder) =>
+    startMovingFeature(tester, feeder.id);
+
+/// Opens feature [id]'s sheet, as a tap on it does, and taps "Move".
+Future<void> startMovingFeature(WidgetTester tester, String id) async {
+  tester.widget<MapSurface>(find.byType(MapSurface)).onFeatureTap!(id);
   await tester.pumpAndSettle();
   final move = find.descendant(
     of: find.byType(FeatureSheet),
@@ -387,6 +380,152 @@ Future<void> startDrawMode(WidgetTester tester, DrawMode mode) async {
       await tester.tap(edit);
       await tester.pumpAndSettle();
   }
+}
+
+/// Shows [text] in the Map tab's own messenger, as a location message
+/// does, and lets it settle.
+Future<void> showMessage(WidgetTester tester, String text) async {
+  ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
+      .showSnackBar(SnackBar(content: Text(text)));
+  await tester.pumpAndSettle();
+}
+
+/// Hides the Map tab's message, and lets it go.
+Future<void> hideMessage(WidgetTester tester) async {
+  ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
+      .hideCurrentSnackBar();
+  await tester.pumpAndSettle();
+  expect(find.byType(SnackBar), findsNothing);
+}
+
+/// What runs on the Map tab in the D47 grid (S05-30 AC6, S05-31 AC6):
+/// nothing, or each of the four tool bars.
+enum BodyMode {
+  none('no tool'),
+  placing('"Point at the center of the map"'),
+  moving('"Move"'),
+  area('drawing an area'),
+  editing('editing a shape');
+
+  const BodyMode(this.label);
+  final String label;
+
+  /// Whether a tool's bar shows under the map.
+  bool get hasBar => this != none;
+}
+
+/// The lines [paragraph] lays [text] out on (S05-30 AC4).
+int lineCount(RenderParagraph paragraph, String text) => {
+  for (final box in paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: text.length),
+  ))
+    box.top.round(),
+}.length;
+
+/// [mode] running on [pumpMap]'s Map tab, offline, on a property with a
+/// placed point (so "Show property" shows).
+Future<void> pumpBodyMode(WidgetTester tester, BodyMode mode) async {
+  switch (mode) {
+    case BodyMode.none:
+      await pumpMap(tester, Mode.feature, place: true);
+    case BodyMode.placing:
+      await pumpMap(tester, Mode.placing, place: true);
+    case BodyMode.moving:
+      await pumpMap(tester, Mode.moving, place: true);
+    case BodyMode.area:
+      await pumpMap(tester, Mode.feature, place: true);
+      await startDrawMode(tester, DrawMode.area);
+    case BodyMode.editing:
+      await pumpMap(tester, Mode.feature, place: true);
+      await startDrawMode(tester, DrawMode.editing);
+  }
+}
+
+/// [mode] running on the 2023 map of `YearRanch` (S05-3), offline, with the
+/// real surface and a placed point: the year's card shows its count and
+/// "Clear", over the offline banner. "Move" moves Feeder 1, which has work
+/// logged in 2023. Not [BodyMode.editing]: the ranch has no line or area.
+Future<void> pumpPastYear(WidgetTester tester, BodyMode mode) async {
+  assert(mode != BodyMode.editing, 'YearRanch has no shape to edit');
+  final ranch = await YearRanch.make();
+  final map = ranch.map;
+  map.app.network.online = false;
+  await map.app.properties.setMapPoint(ranch.property.id, showPropertyPoint);
+  await ranch.saveFilter(MapFilter(year: 2023));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...map.app.overrides,
+        ...mapOverrides(tiles: map.tiles, location: PendingLocationService()),
+      ],
+      child: const WildlifePlanTrackerApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await openMap(tester);
+  switch (mode) {
+    case BodyMode.none || BodyMode.editing:
+      break;
+    case BodyMode.placing:
+      await openSheet(tester);
+      await tester.ensureVisible(find.text(AddSheetTexts.pointAtCenter));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
+      await tester.pumpAndSettle();
+    case BodyMode.moving:
+      await startMovingFeature(tester, ranch.ids['Feeder 1']!);
+    case BodyMode.area:
+      await startDrawMode(tester, DrawMode.area);
+  }
+}
+
+/// The map's buttons [rects], in their list's order, are where D03-111's
+/// columns put them, as before S05-31 (S05-31 AC8): down a column 8 dp
+/// apart, then on into the next column 56 dp to its right, every column
+/// ending at the same bottom edge and the last at the map's right edge less
+/// 8 dp. (A probe on 2026-12-07 found every box of the map, its buttons,
+/// the bars and "Add" identical to `baa7ddb`'s with no message, in 60
+/// states of today's matrices.)
+void expectD03111Columns(WidgetTester tester, List<Rect> rects) {
+  final map = tester.getRect(find.byType(MapSurface));
+  for (var i = 1; i < rects.length; i++) {
+    final (before, rect) = (rects[i - 1], rects[i]);
+    final down = rect.left == before.left && rect.top == before.bottom + 8;
+    final across = rect.left == before.left + 56;
+    expect(down || across, isTrue, reason: '$before then $rect');
+  }
+  final bottoms = <double, double>{};
+  for (final rect in rects) {
+    bottoms[rect.left] = math.max(bottoms[rect.left] ?? 0, rect.bottom);
+  }
+  expect(bottoms.values.toSet(), hasLength(1), reason: '$rects');
+  expect(rects.map((r) => r.right).reduce(math.max), map.right - 8);
+}
+
+/// One row of the D47 grid on the Map tab as it is, with [mode] running:
+/// the checker before the longest location message, while it shows and
+/// after it goes; with no message all four buttons show (S05-31 AC8); and
+/// afterward the map and its buttons are where they were.
+Future<void> expectGridRow(WidgetTester tester, BodyMode mode) async {
+  final tips = mapButtonTips(showProperty: true);
+  Map<String, Rect> boxes() => {
+    'map': tester.getRect(find.byType(MapSurface)),
+    for (final tip in tips)
+      if (find.byTooltip(tip).evaluate().isNotEmpty)
+        tip: tester.getRect(find.byTooltip(tip)),
+  };
+  expectMapBodyWhole(tester, bar: mode.hasBar, moment: 'before the message');
+  final before = boxes();
+  expect(before.keys.skip(1), tips, reason: 'all four buttons show');
+  expectD03111Columns(tester, [for (final tip in tips) before[tip]!]);
+
+  await showMessage(tester, longestLocationMessage);
+  expect(find.text(longestLocationMessage), findsOneWidget);
+  expectMapBodyWhole(tester, bar: mode.hasBar, moment: 'while it shows');
+
+  await hideMessage(tester);
+  expectMapBodyWhole(tester, bar: mode.hasBar, moment: 'after it goes');
+  expect(boxes(), before);
 }
 
 void main() {
@@ -1053,7 +1192,10 @@ void main() {
               final before = lifted();
               final credit = tester.getRect(find.byType(MapCredit));
 
-              // S03-9 AC3's longest message, through the map's messenger.
+              // S03-9 AC3's timeout message, through the map's messenger.
+              // (Corrected on 2026-12-07 by S05-30: this said "longest",
+              // but it is the shortest of the three; the D47 grid below
+              // uses the longest, chosen by length.)
               ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
                   .showSnackBar(
                     const SnackBar(content: Text(locationTimeoutMessage)),
@@ -1134,80 +1276,179 @@ void main() {
     }
   }
 
-  // S05-26's reading 2 (2026-12-07), as built: S04-32 AC2's cramped case
-  // (QA round 5) with "Show property". The map is too short for one column
-  // and the four buttons take one row; the status cards keep 80 dp, too
-  // narrow for S05-15's "More" at 2.0x. For the analyst (the story's
-  // notes: the button stays, the analyst decides).
-  // QA round 16 (2026-12-07): renamed to name observation 80, which QA
-  // recorded for this reading (T3); QA's own tests of its wider reach are
-  // in the "QA S05-26 (round 16)" group below.
+  // S05-31 AC3 (2026-12-07; observation 80, settled): with no tool, on a
+  // 320 x 568 dp phone at 2.0x text, offline, on a property with a placed
+  // point, while the longest location message shows, the cards keep their
+  // least width, so three buttons fit in a row and "Show property" steps
+  // aside (D47); all four are back where they were when the message goes.
   testWidgets(
-    "S05-26 AC6 (as built, observation 80: S05-26's reading 2): drawing an "
-    'area with the '
-    'longest message showing on a 320 x 568 dp phone at 2.0x text, on a '
-    'property with a placed point, the map is under 240 dp and its four '
-    'buttons sit in one row: "Zoom in" and "Zoom out" cover part of the '
-    "crosshair's square, and the status cards' \"More\" overflows its "
-    'column; when the message goes, nothing does',
+    'S05-31 AC3: no tool on a 320 x 568 dp phone at 2.0x text, offline, '
+    'with a placed point: while the longest location message shows, "Zoom '
+    'in", "Zoom out" and "Go to my location" show whole in a row, "Show '
+    'property" isn\'t built, and nothing overflows; when it goes, all four '
+    'are where they were',
     (tester) async {
       await useLargeText(tester, phone: const Size(320, 568), scale: 2);
       await pumpMap(tester, Mode.feature, place: true);
-      await startDrawMode(tester, DrawMode.area);
-      ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
-          .showSnackBar(const SnackBar(content: Text(locationTimeoutMessage)));
-      await tester.pumpAndSettle();
-      final error = tester.takeException();
-      expect(
-        '$error',
-        contains('A RenderFlex overflowed by 31 pixels on the right'),
-      );
-      expect(overflowingFlexes(tester), [
-        isA<RenderFlex>().having(
-          (flex) => '${flex.debugCreator}',
-          'creator',
-          contains("Container-[<'map-status-more-pill'>]"),
-        ),
-      ]);
-      final mapRect = tester.getRect(find.byType(MapSurface));
-      expect(mapRect.height, lessThan(240));
-      final cross = Rect.fromCenter(
-        center: mapRect.center,
-        width: MapCrosshair.size,
-        height: MapCrosshair.size,
-      );
       final tips = mapButtonTips(showProperty: true);
-      final rects = {
+      final before = {
         for (final tip in tips) tip: tester.getRect(find.byTooltip(tip)),
       };
-      expect({for (final rect in rects.values) rect.top}, hasLength(1));
-      expect(
-        [
-          for (final tip in tips)
-            if (overlaps(rects[tip]!, cross)) tip,
-        ],
-        ['Zoom in', 'Zoom out'],
-      );
+      expectMapBodyWhole(tester, bar: false, moment: 'before');
 
-      ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
-          .hideCurrentSnackBar();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(overflowingFlexes(tester), isEmpty);
-      final after = Rect.fromCenter(
-        center: tester.getRect(find.byType(MapSurface)).center,
-        width: MapCrosshair.size,
-        height: MapCrosshair.size,
-      );
-      for (final tip in tips) {
-        expect(
-          overlaps(tester.getRect(find.byTooltip(tip)), after),
-          isFalse,
-          reason: tip,
-        );
+      await showMessage(tester, longestLocationMessage);
+      expectMapBodyWhole(tester, bar: false, moment: 'while it shows');
+      expect(find.byTooltip(showPropertyLabel), findsNothing);
+      final row = [
+        for (final tip in tips.take(3)) tester.getRect(find.byTooltip(tip)),
+      ];
+      for (final rect in row) {
+        expect(rect.size, const Size(48, 48));
+        expect(rect.top, row.first.top, reason: 'one row: $row');
       }
+      expect(row[1].left - row[0].left, 56);
+      expect(row[2].left - row[1].left, 56);
+      expect(overflowingFlexes(tester), isEmpty);
+
+      await hideMessage(tester);
+      expectMapBodyWhole(tester, bar: false, moment: 'after');
+      expect({
+        for (final tip in tips) tip: tester.getRect(find.byTooltip(tip)),
+      }, before);
     },
   );
+
+  // S05-31 AC4 (2026-12-07; observation 80 and v0.4.0's observation 21,
+  // settled). They replace, each by a test of the opposite with the same
+  // arrangement and the longest message chosen by length (T3):
+  // - the developer's "S05-26 AC6 (as built, observation 80: S05-26's
+  //   reading 2): drawing an area with the longest message showing on a
+  //   320 x 568 dp phone at 2.0x text, …: "Zoom in" and "Zoom out" cover
+  //   part of the crosshair's square, and the status cards' "More"
+  //   overflows its column; …";
+  // - QA's "QA S05-26 AC6 (round 16, as built, observation 80): drawing an
+  //   area on a 320 x 568 dp phone at 1.3x text with "Location is off …"
+  //   showing: with "Show property" the four buttons sit in one row, …;
+  //   without it, three in a row, only "Zoom in" over the square, …".
+  // With D47 the buttons' columns stop short of the center square, and
+  // those that don't fit step aside while the message shows.
+  for (final (phone, scale) in const [
+    (Size(320, 568), 1.3),
+    (Size(320, 568), 2.0),
+    (Size(360, 640), 2.0),
+  ]) {
+    for (final place in [true, false]) {
+      testWidgets('S05-31 AC4: drawing an area on a ${phone.width.toInt()} x '
+          '${phone.height.toInt()} dp phone at ${scale}x text, offline, '
+          '${place ? 'with' : 'without'} "Show property", while the longest '
+          'location message shows: no map button and no status card overlaps '
+          "the map's center square, each button that shows is 48 dp and whole, "
+          'nothing overflows; when it goes, every button is back, clear of the '
+          'square', (tester) async {
+        await useLargeText(tester, phone: phone, scale: scale);
+        await pumpMap(tester, Mode.feature, place: place);
+        await startDrawMode(tester, DrawMode.area);
+        final tips = mapButtonTips(showProperty: place);
+        final before = {
+          for (final tip in tips) tip: tester.getRect(find.byTooltip(tip)),
+        };
+
+        await showMessage(tester, longestLocationMessage);
+        expectMapBodyWhole(tester, bar: true, moment: 'while it shows');
+        final mapRect = tester.getRect(find.byType(MapSurface));
+        final cross = Rect.fromCenter(
+          center: mapRect.center,
+          width: MapCrosshair.size,
+          height: MapCrosshair.size,
+        );
+        final shown = [
+          for (final tip in tips)
+            if (find.byTooltip(tip).evaluate().isNotEmpty) tip,
+        ];
+        expect(shown, tips.take(shown.length), reason: '$shown');
+        for (final tip in shown) {
+          final rect = tester.getRect(find.byTooltip(tip));
+          expect(rect.size, const Size(48, 48), reason: tip);
+          expect(overlaps(rect, cross), isFalse, reason: '$tip $rect');
+        }
+        final cards = tester.getRect(
+          find
+              .ancestor(
+                of: find.text(offlineBannerText),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(overlaps(cards, cross), isFalse, reason: '$cards');
+        expect(overflowingFlexes(tester), isEmpty);
+        debugPrint(
+          'S05-31 AC4 ${phone.width.toInt()}x${phone.height.toInt()} '
+          '@${scale}x place $place: map ${mapRect.height}dp, shown $shown',
+        );
+
+        await hideMessage(tester);
+        expectMapBodyWhole(tester, bar: true, moment: 'after');
+        expect({
+          for (final tip in tips) tip: tester.getRect(find.byTooltip(tip)),
+        }, before);
+      });
+    }
+  }
+
+  // Rewritten on 2026-12-07 by S05-31 (v0.4.0's observation 21 and
+  // observation 80, settled), and moved here from
+  // `map_messages_round5_qa_test.dart`, since it tests the overlays' layout
+  // (T1). Was "QA S04-32 AC2 (cramped case, today): at 320 x 568 and 2.0x
+  // text, while the longest message shows, the map is shorter than 240 dp
+  // and "Zoom in" covers part of the crosshair; when it goes, nothing
+  // does". Its message is QA round 5's, the timeout message (the shortest
+  // of S03-9 AC3's three, not the longest, S05-30); D47 keeps every button
+  // that shows right of the center square. Its twin at 360 x 640 dp and
+  // 1.0x (the drawing bar's tools a scroll away) stays in that file.
+  testWidgets('QA S04-32 AC2 (cramped case): at 320 x 568 and 2.0x text, '
+      "while QA round 5's timeout message shows, the map is shorter than 240 "
+      'dp and no map button covers the crosshair; when it goes, all three '
+      'are back, clear of it', (tester) async {
+    await useLargeText(tester, phone: const Size(320, 568), scale: 2);
+    await pumpMap(tester, Mode.feature);
+    await startDrawMode(tester, DrawMode.area);
+    await showMessage(tester, locationTimeoutMessage);
+    final map = tester.getRect(find.byType(MapSurface));
+    final cross = Rect.fromCenter(
+      center: tester.getCenter(find.byKey(const ValueKey('map-crosshair'))),
+      width: MapCrosshair.size,
+      height: MapCrosshair.size,
+    );
+    expect(map.height, lessThan(240));
+    final tips = mapButtonTips(showProperty: false);
+    final shown = [
+      for (final tip in tips)
+        if (find.byTooltip(tip).evaluate().isNotEmpty) tip,
+    ];
+    expect(shown, isNotEmpty);
+    for (final tip in shown) {
+      expect(
+        overlaps(tester.getRect(find.byTooltip(tip)), cross),
+        isFalse,
+        reason: tip,
+      );
+    }
+    expect(tester.takeException(), isNull);
+
+    await hideMessage(tester);
+    final after = Rect.fromCenter(
+      center: tester.getCenter(find.byKey(const ValueKey('map-crosshair'))),
+      width: MapCrosshair.size,
+      height: MapCrosshair.size,
+    );
+    for (final tip in tips) {
+      expect(
+        overlaps(tester.getRect(find.byTooltip(tip)), after),
+        isFalse,
+        reason: tip,
+      );
+    }
+  });
 
   // S05-26 AC6 (added on 2026-12-07): on a short landscape phone at the
   // largest text, offline, on a property with a boundary, the four map
@@ -1224,11 +1465,12 @@ void main() {
         '${crosshair ? "the crosshair's square" : '"Add"'}, and they wrap '
         // QA round 16 (2026-12-07): the crosshair half renamed to name
         // D05-15, which QA recorded for S05-26's reading 1 (T3).
-        'into columns${crosshair ? '; nothing overflows but the crosshair '
-                  "bar's own buttons (as built, D05-15: S05-26's reading 1, "
-                  'the bar is 2.4 dp short at this size without the button '
-                  'too)' : ''
-                  ', and nothing overflows'}',
+        // S05-30 (2026-12-07): the crosshair half lost "nothing overflows
+        // but the crosshair bar's own buttons (as built, D05-15: S05-26's
+        // reading 1, …)" and the one overflow it accepted. D05-15 is fixed
+        // (a bar's cap limits its text, never its buttons; D47), so both
+        // halves expect none (T3).
+        'into columns, and nothing overflows',
         (tester) async {
           await useLargeText(
             tester,
@@ -1244,26 +1486,9 @@ void main() {
             await tester.tap(find.text(AddSheetTexts.pointAtCenter));
             await tester.pumpAndSettle();
             expect(find.byType(CrosshairBar), findsOneWidget);
-            // As built (S05-26's reading 1, 2026-12-07): the crosshair
-            // bar, capped at 40% of a 224 dp body (D03-140), is 2.4 dp
-            // short of its prompt's gap and its 56 dp buttons, at e14ba5b
-            // too, before "Show property". The only overflow is the bar's;
-            // the map's buttons are checked below.
-            final error = tester.takeException();
-            expect(
-              '$error',
-              contains('A RenderFlex overflowed by 2.4 pixels on the bottom'),
-            );
-            expect(overflowingFlexes(tester), [
-              isA<RenderFlex>().having(
-                (flex) => '${flex.debugCreator}',
-                'creator',
-                contains("Material-[<'crosshair-bar'>]"),
-              ),
-            ]);
           }
           expect(tester.takeException(), isNull);
-          if (!crosshair) expect(overflowingFlexes(tester), isEmpty);
+          expect(overflowingFlexes(tester), isEmpty);
           expect(find.text(offlineBannerText), findsOneWidget);
 
           final mapRect = tester.getRect(find.byType(MapSurface));
@@ -1369,116 +1594,348 @@ void main() {
     }
   }
 
-  group('QA S05-26 (round 16)', () {
-    /// The one flex that overflows, with by how much.
-    (String, double) onlyOverflow(WidgetTester tester) {
-      final flex = overflowingFlexes(tester).single;
-      return (
-        '${flex.debugCreator}',
-        _childrenExtent(flex) - _extent(flex, flex),
+  // S05-30 AC3 (2026-12-07; D05-16): the state the body can't hold. On a
+  // 568 x 320 dp phone at 2.0x text, drawing an area, the longest location
+  // message is taller than the body less the bar's buttons, so the lift
+  // gives way: the bar keeps its buttons whole and the message covers part
+  // of it for its seconds (D47; the overlays design 5.1). Nothing overflows
+  // or throws, and once it goes every box and the camera are as before.
+  testWidgets('S05-30 AC3: drawing an area on a 568 x 320 dp phone at 2.0x '
+      'text with the longest location message: nothing overflows or throws, '
+      "the bar's buttons keep their full height, and when the message goes "
+      "the map, the bar, its buttons and the camera's center are what they "
+      'were', (tester) async {
+    await useLargeText(tester, phone: const Size(568, 320), scale: 2);
+    await pumpMap(tester, Mode.feature, place: true);
+    await startDrawMode(tester, DrawMode.area);
+    expect(tester.takeException(), isNull);
+    final bar = find.byKey(const ValueKey('drawing-bar'));
+    final controller = tester
+        .widget<MapSurface>(find.byType(MapSurface))
+        .controller;
+    final center = controller.center;
+    Map<String, Rect> boxes() => {
+      'map': tester.getRect(find.byType(MapSurface)),
+      'bar': tester.getRect(bar),
+      for (final (label, rect) in barButtons(tester, bar)) label: rect,
+    };
+    final before = boxes();
+
+    await showMessage(tester, longestLocationMessage);
+    expect(tester.takeException(), isNull);
+    expect(overflowingFlexes(tester), isEmpty);
+    final message = tester.getRect(find.byType(SnackBar));
+    final barRect = tester.getRect(bar);
+    // The body can't hold both: the message covers part of the bar.
+    expect(message.top, lessThan(barRect.bottom));
+    final buttons = barButtons(tester, bar);
+    expect(
+      [for (final (label, _) in buttons) label],
+      [DrawingTexts.cancel, DrawingTexts.finish],
+    );
+    for (final (label, rect) in buttons) {
+      expect(rect.height, greaterThanOrEqualTo(56), reason: label);
+      expect(barRect.contains(rect.topLeft), isTrue, reason: label);
+      expect(
+        rect.bottom,
+        lessThanOrEqualTo(barRect.bottom + 0.01),
+        reason: label,
       );
     }
+    debugPrint(
+      'S05-30 AC3: map ${tester.getRect(find.byType(MapSurface))}, bar '
+      '$barRect, message $message, buttons $buttons',
+    );
 
-    // D05-15 (QA round 16, 2026-12-07), as built: the bar of "Point at the
-    // center of the map" and "Move"'s bar (both `CrosshairBar`) need 92 dp
-    // (12 + 12 padding, the 12 dp gap and 56 dp buttons), more than
-    // D03-140's cap of 40% of a landscape body: 89.6 dp of 224 dp on a
-    // 360 dp tall phone, 73.6 dp of 184 dp on a 320 dp tall one. Text size
-    // doesn't change it, and neither does "Show property": these run on a
-    // property with no place, so no "Show property" (S05-26's reading 1).
-    // The fix's story deletes this test.
-    for (final (phone, mode, short) in [
-      (const Size(640, 360), Mode.placing, 2.4),
-      (const Size(640, 360), Mode.moving, 2.4),
-      (const Size(568, 320), Mode.placing, 18.4),
+    await hideMessage(tester);
+    expect(tester.takeException(), isNull);
+    expect(overflowingFlexes(tester), isEmpty);
+    expect(boxes(), before);
+    expect(controller.center, center);
+  });
+
+  // S05-30 AC4 (2026-12-07; D05-15): a bar's height comes from its
+  // layout. Each bar on its own, 320 dp wide at 2.0x text with bold text,
+  // in a box as tall as a body, with a cap that leaves its text nothing
+  // ([ToolBarCap]): its buttons are whole, and the crosshair's "Place
+  // point" and "Move"'s "Use my location" wrap onto two lines (about 80
+  // dp) and stay whole. No height for a bar is written in `lib/`.
+  group('S05-30 AC4: a bar alone keeps its buttons whole', () {
+    final ring = [
+      GeoPoint(30.741, -98.689),
+      GeoPoint(30.741, -98.686),
+      GeoPoint(30.744, -98.686),
+      GeoPoint(30.744, -98.689),
+    ];
+    final bars = <(String, Widget, String, String)>[
+      (
+        'the crosshair bar',
+        CrosshairBar(
+          actionLabel: CrosshairTexts.placePoint,
+          onCancel: () {},
+          onAction: () {},
+        ),
+        CrosshairTexts.cancel,
+        CrosshairTexts.placePoint,
+      ),
+      (
+        '"Move"\'s bar',
+        CrosshairBar(
+          prompt: MoveTexts.prompt('Feeder 4'),
+          actionLabel: MoveTexts.useMyLocation,
+          onCancel: () {},
+          onAction: () {},
+        ),
+        MoveTexts.cancel,
+        MoveTexts.useMyLocation,
+      ),
+      (
+        'the drawing bar',
+        DrawingBar(
+          drawing: Drawing(DrawingTarget.area, points: ring),
+          onUndo: () {},
+          onCancel: () {},
+          onFinish: () {},
+          onAddPoint: () {},
+          onAddMyPosition: () {},
+          onTool: (_) {},
+        ),
+        DrawingTexts.cancel,
+        DrawingTexts.finish,
+      ),
+      (
+        'the shape-editing bar',
+        ShapeEditBar(
+          edit: ShapeEdit.area(AreaGeometry([AreaPart(ring)])),
+          onUndo: () {},
+          onCancel: () {},
+          onSave: () {},
+        ),
+        DrawingTexts.cancel,
+        DrawingTexts.save,
+      ),
+    ];
+    for (final (name, widget, cancel, main) in bars) {
+      for (final overCap in [0.0, 1000.0]) {
+        testWidgets(
+          'S05-30 AC4: $name, 320 dp wide at 2.0x bold text, in a 432 dp box '
+          '${overCap == 0 ? 'with no cap' : 'with a cap that leaves its text '
+                    'nothing'}: "$cancel" and "$main" are whole and at least '
+          '56 dp high; the bar is its padding, gap and buttons as laid out',
+          (tester) async {
+            await useLargeText(tester, phone: const Size(320, 568), scale: 2);
+            tester.platformDispatcher.accessibilityFeaturesTestValue =
+                const FakeAccessibilityFeatures(boldText: true);
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      height: 432,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Expanded(child: SizedBox()),
+                          ToolBarCap(
+                            overCap: overCap,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 432),
+                              child: widget,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(overflowingFlexes(tester), isEmpty);
+            final bar = find.byWidget(widget);
+            final barRect = tester.getRect(bar);
+            final buttons = barButtons(tester, bar);
+            expect([for (final (label, _) in buttons) label], [cancel, main]);
+            for (final (label, rect) in buttons) {
+              expect(rect.height, greaterThanOrEqualTo(56), reason: label);
+              expect(barRect.contains(rect.topLeft), isTrue, reason: label);
+              expect(rect.bottom, lessThanOrEqualTo(barRect.bottom + 0.01));
+              final text = find.descendant(of: bar, matching: find.text(label));
+              final textRect = tester.getRect(text);
+              expect(rect.contains(textRect.topLeft), isTrue, reason: label);
+              expect(
+                rect.contains(textRect.bottomRight - const Offset(0.01, 0.01)),
+                isTrue,
+                reason: '$label $textRect in $rect',
+              );
+            }
+            final row = buttons.last.$2;
+            if (overCap > 0) {
+              // Its text gets nothing: the bar is 12 dp of padding above
+              // and below, its gap and its buttons, as laid out.
+              final scroll = find.descendant(
+                of: bar,
+                matching: find.byType(Scrollable),
+              );
+              expect(tester.getSize(scroll.first).height, 0);
+              expect(barRect.bottom - row.bottom, closeTo(12, 0.01));
+            }
+            if (main == CrosshairTexts.placePoint ||
+                main == MoveTexts.useMyLocation) {
+              // Two lines, whole: about 80 dp, more than the 56 dp least.
+              final paragraph = tester.renderObject<RenderParagraph>(
+                find.descendant(of: bar, matching: find.text(main)),
+              );
+              expect(lineCount(paragraph, main), 2);
+              expect(paragraph.didExceedMaxLines, isFalse);
+              expect(row.height, greaterThan(56));
+              expect(row.height, moreOrLessEquals(80, epsilon: 8));
+            }
+            debugPrint(
+              'S05-30 AC4 $name overCap $overCap: bar ${barRect.height}dp, '
+              'buttons $buttons',
+            );
+          },
+        );
+      }
+    }
+
+    testWidgets('S05-30 AC4: on the Map tab of a 320 x 568 dp phone at 2.0x '
+        'bold text, "Place point" and "Use my location" are whole on their '
+        'two lines under the map', (tester) async {
+      for (final mode in [Mode.placing, Mode.moving]) {
+        await useLargeText(tester, phone: const Size(320, 568), scale: 2);
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(boldText: true);
+        await pumpMap(tester, mode, place: true);
+        expectMapBodyWhole(tester, bar: true, moment: mode.label);
+        final bar = find.byType(CrosshairBar);
+        final main = mode == Mode.placing
+            ? CrosshairTexts.placePoint
+            : MoveTexts.useMyLocation;
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: bar, matching: find.text(main)),
+        );
+        expect(lineCount(paragraph, main), 2);
+        final (_, row) = barButtons(tester, bar).last;
+        expect(row.height, moreOrLessEquals(80, epsilon: 8));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
+  // S05-31 AC5 (2026-12-07): on a phone turned sideways with a tool's bar,
+  // offline, the status cards' column above the center square is under 48
+  // dp, so no "More" chip shows, and the cards still scroll by dragging.
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('S05-31 AC5: "Point at the center of the map" on a 640 x 360 '
+        'dp phone at ${scale}x text, offline: the cards\' column is under 48 '
+        'dp, no "More" chip shows, and the cards still scroll by '
+        'dragging', (tester) async {
+      await useLargeText(tester, phone: const Size(640, 360), scale: scale);
+      await pumpMap(tester, Mode.placing, place: true);
+      expectMapBodyWhole(tester, bar: true);
+      final scroll = find
+          .ancestor(
+            of: find.text(offlineBannerText),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final column = tester.getRect(scroll);
+      expect(column.height, lessThan(48));
+      final position = tester.state<ScrollableState>(scroll).position;
+      expect(position.maxScrollExtent, greaterThan(8));
+      expect(find.byKey(const ValueKey('map-status-more')), findsNothing);
+      await tester.dragFrom(column.center, const Offset(0, -20));
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThan(0));
+      expect(find.byKey(const ValueKey('map-status-more')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // The D47 grid (S05-30 AC6, S05-31 AC6 and AC8; the overlays design,
+  // section 6): every size, text size and mode below holds to the
+  // checker's seven checks (`test/support/map_body_checks.dart`) before
+  // the longest location message, while it shows and after it goes; with
+  // no message all four buttons show; and afterward the map and its
+  // buttons are where they were. Offline, so the banner is in the cards,
+  // on a property with a placed point, so "Show property" shows. The light
+  // theme, and both at the two extremes (no size reads the theme; the
+  // overlays design, section 6).
+  const gridPhones = [
+    Size(320, 568),
+    Size(360, 740),
+    Size(360, 640),
+    Size(640, 360),
+    Size(568, 320),
+  ];
+  for (final phone in gridPhones) {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      final extreme =
+          scale == 2.0 &&
+          (phone == const Size(320, 568) || phone == const Size(568, 320));
+      for (final brightness in [
+        Brightness.light,
+        if (extreme) Brightness.dark,
+      ]) {
+        for (final mode in BodyMode.values) {
+          final landscape = phone.width > phone.height;
+          final tags = [
+            if (landscape && scale != 1.3 && mode != BodyMode.none)
+              'S05-30 AC1',
+            'S05-30 AC6',
+            'S05-31 AC6 AC8',
+          ].join(', ');
+          testWidgets(
+            '$tags (D47 grid): ${mode.label} on a ${phone.width.toInt()} x '
+            '${phone.height.toInt()} dp phone at ${scale}x text '
+            '(${brightness.name}), offline, with a placed point: before, while '
+            'and after the longest location message, nothing is squeezed, cut '
+            'or covered',
+            (tester) async {
+              await useLargeText(
+                tester,
+                phone: phone,
+                scale: scale,
+                brightness: brightness,
+              );
+              await pumpBodyMode(tester, mode);
+              await expectGridRow(tester, mode);
+            },
+          );
+        }
+      }
+    }
+  }
+
+  // The grid's row with a past year and a filter (the 2023 map's card with
+  // its count and "Clear"), at 320 x 568 dp.
+  for (final scale in [1.0, 1.3, 2.0]) {
+    for (final mode in [
+      BodyMode.none,
+      BodyMode.placing,
+      BodyMode.moving,
+      BodyMode.area,
     ]) {
       testWidgets(
-        'QA S05-26 AC6 (round 16, as built, D05-15): ${mode.label} on a '
-        '${phone.width.toInt()} x ${phone.height.toInt()} dp phone at 1.0x '
-        'text, with no "Show property": the bar is ${short}dp short of its '
-        'fixed part, its only overflow',
+        'S05-30 AC6, S05-31 AC6 AC8 (D47 grid): ${mode.label} on the 2023 '
+        'map with its count and "Clear", on a 320 x 568 dp phone at ${scale}x '
+        'text, offline, with a placed point: before, while and after the '
+        'longest location message, nothing is squeezed, cut or covered',
         (tester) async {
-          await useLargeText(tester, phone: phone, scale: 1);
-          await pumpMap(tester, mode);
-          expect(find.byTooltip(showPropertyLabel), findsNothing);
-          final error = tester.takeException();
-          expect('$error', contains('A RenderFlex overflowed by'));
-          final (creator, overflow) = onlyOverflow(tester);
-          expect(creator, contains("Material-[<'crosshair-bar'>]"));
-          expect(overflow, moreOrLessEquals(short, epsilon: 0.01));
-          expect(
-            tester.getRect(find.byKey(const ValueKey('crosshair-bar'))).height,
-            moreOrLessEquals(92 - short, epsilon: 0.01),
-          );
-          expect(tester.takeException(), isNull);
+          await useLargeText(tester, phone: const Size(320, 568), scale: scale);
+          await pumpPastYear(tester, mode);
+          expect(yearCard, findsOneWidget);
+          expect(yearCardClear, findsOneWidget);
+          await expectGridRow(tester, mode);
         },
       );
     }
-
-    // Observation 80 (QA round 16, 2026-12-07), as built: S05-26's
-    // reading 2 reaches further than the developer's case. With the longest
-    // of S03-9 AC3's three messages ("Location is off for …", the denied
-    // one), a 320 x 568 dp phone at 1.3x text, the largest Android 13
-    // offers, is enough. Without "Show property" the same screen has three
-    // buttons in a row, only "Zoom in" over the crosshair, and nothing
-    // overflows, so the rest is the fourth button's. A fix deletes it.
-    testWidgets(
-      'QA S05-26 AC6 (round 16, as built, observation 80): drawing an area '
-      'on a 320 x 568 dp phone at 1.3x text with "Location is off …" '
-      'showing: with "Show property" the four buttons sit in one row, "Zoom '
-      'in" and "Zoom out" cover part of the crosshair\'s square and "More" '
-      'overflows; without it, three in a row, only "Zoom in" over the '
-      'square, and nothing overflows',
-      (tester) async {
-        Future<List<String>> overCrosshair(List<String> tips) async {
-          final mapRect = tester.getRect(find.byType(MapSurface));
-          final cross = Rect.fromCenter(
-            center: mapRect.center,
-            width: MapCrosshair.size,
-            height: MapCrosshair.size,
-          );
-          final rects = {
-            for (final tip in tips) tip: tester.getRect(find.byTooltip(tip)),
-          };
-          expect({for (final rect in rects.values) rect.top}, hasLength(1));
-          return [
-            for (final tip in tips)
-              if (overlaps(rects[tip]!, cross)) tip,
-          ];
-        }
-
-        for (final place in [true, false]) {
-          await useLargeText(tester, phone: const Size(320, 568), scale: 1.3);
-          await pumpMap(tester, Mode.feature, place: place);
-          await startDrawMode(tester, DrawMode.area);
-          ScaffoldMessenger.of(
-            tester.element(find.byType(MapSurface)),
-          ).showSnackBar(const SnackBar(content: Text(locationDeniedMessage)));
-          await tester.pumpAndSettle();
-          final tips = mapButtonTips(showProperty: place);
-          if (place) {
-            final error = tester.takeException();
-            expect('$error', contains('A RenderFlex overflowed by'));
-            final (creator, overflow) = onlyOverflow(tester);
-            expect(creator, contains("Container-[<'map-status-more-pill'>]"));
-            expect(overflow, greaterThan(0));
-            expect(await overCrosshair(tips), ['Zoom in', 'Zoom out']);
-          } else {
-            expect(tester.takeException(), isNull);
-            expect(overflowingFlexes(tester), isEmpty);
-            expect(await overCrosshair(tips), ['Zoom in']);
-          }
-          ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
-              .hideCurrentSnackBar();
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          expect(overflowingFlexes(tester), isEmpty);
-          await tester.pumpWidget(const SizedBox());
-          await tester.pumpAndSettle();
-        }
-      },
-    );
-  });
+  }
 }
 
 /// The least map height left beside a tool's bar on these phones: the
