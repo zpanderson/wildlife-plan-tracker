@@ -4566,7 +4566,7 @@ screen sends anything different. No code change.
 
 ### S05-5 "No longer there", and "On the property since"
 
-Status: Ready for QA
+Status: Done (QA round 13, 2026-12-07)
 Traces: MAP-3, MAP-4, MAP-16 (proposed, Q205), NFR-5, D3, D31, D38, O49 (questions 5 and 6), S04-34, D04-17, v0.4.0 observation 120 (AC8); design 6.1 ("On today's map": "Delete" still asks twice, "It's back" is its own box in every view), 6.3, 6.6, 6.11
 
 Today's map and the current year only; S05-14 does a past year and a date.
@@ -4844,6 +4844,35 @@ same day has the files, probes and runs). Status stays `Ready for QA`.
   shows no "It's back") stays as the triage decided.
 - **Runs:** S05-8's handoff of 2026-12-07: analyze clean, format clean,
   the three shards 9,400 passed, 12 skipped, none failed.
+
+**QA (round 13, 2026-12-07, on `51eac7f`)**
+
+Done. All ten criteria pass (`docs/qa/sprint-05-report.md`, "Round 13:
+S05-5 and the S05-8 retest"); none is `[manual]`.
+
+- **The form's one write.** `FeatureService.update` writes the fields and
+  the first place's date in one transaction when the date changed, and
+  the repository's update alone when it didn't. A refusal (`changed`,
+  `gone`, a future date) or a field error writes neither. Nothing in the
+  transaction waits on work outside it, so it can't hang on a phone;
+  `save_busy_test.dart`'s hang was its own held write inside the
+  transaction. "On the property since" is in the form's snapshot (D31,
+  D42).
+- **Observation 120's test** lost "(as built)" with a dated note and
+  checks what AC8 asks.
+- **Readings.** All five agreed (2 and 4 as the triage changed the
+  texts; 3's first case is AC10, its second pinned by QA's test), and
+  AC10's handoff reading agreed.
+- **Observations** (not defects): 60, a 4 dp overflow of the Map tab's
+  overlays while "… is off the map from …" shows for a 60-character name
+  at 2.0x text on a 360 x 640 dp phone (`map_overlays.dart`, for the
+  analyst); 61, the lines that name "Where it's been" while S05-6 may
+  slip.
+- **QA's tests** (13, T1, T2): `feature_service_test.dart`
+  `group('QA S05-5 (round 13): …')` (6); `feature_form_since_test.dart`
+  `group('QA S05-5 (round 13): …')` (2); `feature_sheet_remove_test.dart`
+  `group('QA S05-5 (round 13)')` (5, one "(as built, observation 60)").
+- **Runs:** see S05-8's QA note of the same round.
 
 ### S05-20 Map tools and a change of property
 
@@ -5811,7 +5840,7 @@ it wasn't there yet, so that it comes off 2023 and stays on today's map.
 
 ### S05-8 The boundary by date
 
-Status: Ready for QA (D05-7 and D05-8 fixed; AC10 and AC11 built, 2026-12-07)
+Status: Done (QA round 13, 2026-12-07; D05-7 and D05-8 fixed)
 Traces: MAP-6, MAP-18 (proposed, Q205), LOG-14 (changed wording proposed), D36, D37, D40 (proposed; the dates shown), O49 (question 7), O50; design 6.5, 6.10, 6.11; H3
 
 It can slip one release with no schema change (design 11): S05-3 AC7 then
@@ -6348,6 +6377,35 @@ write-refusal scan and S04-43's guard list are unchanged and pass.
   9,400 passed, 12 skipped, none failed. Logs:
   `dev-fix-s05-8-shard1.log` to `dev-fix-s05-8-shard3.log` in the
   session's scratchpad.
+
+**QA (round 13, 2026-12-07, on `51eac7f`)**
+
+Done. All eleven criteria pass (`docs/qa/sprint-05-report.md`, "Round 13:
+S05-5 and the S05-8 retest"); none is `[manual]`.
+
+- **D05-7: fixed.** Round 12's steps, rerun: "Add to the 2023 map?" on a
+  property with no boundary row writes `firstBoundaryId` from the
+  beginning; that day "The property changed" is refused and "Fix the
+  outline" written.
+- **D05-8: fixed.** Round 12's steps, both ways ("No boundary yet" and
+  "It changed later"): after "Remove it from every year", a boundary
+  drawn again is the first row from the beginning, on 2023's map and
+  earlier, with no second row.
+- **AC10 and AC11 pass**; AC1, AC2, AC5 and AC9 pass on retest. The
+  tests the fix changed (QA rounds 3, 4 and 12) are still right.
+- **Readings.** 1 is safe for v0.5.0 (nothing calls
+  `storeFromAnotherPhone` until sync) and a question for the sync design
+  pass (observation 62, beside observation 34). 2, 3 and 4 agreed.
+- **QA's tests** (5, T1, T2): `place_writes_qa_test.dart`
+  `group('QA S05-8 (round 13): D05-7 and D05-8 retest, AC10')`, one of
+  them naming observation 34 "(as built)".
+- **Runs:** `flutter analyze`: no issues. `dart format
+  --set-exit-if-changed lib test`: clean. Codegen up to date. The
+  committed shards (T4, `dart run tool/test_shards.dart --shard k --of 3
+  --run`, 1 and 2 side by side, then 3), with QA's 18 tests of this
+  round: shard 1, 2,943 passed and 3 skipped; shard 2, 3,476 passed and
+  7 skipped; shard 3, 2,999 passed and 2 skipped. 9,418 passed, 12
+  skipped, none failed.
 
 ### S05-27 What a Map link opens: with no date, and while a tool runs
 

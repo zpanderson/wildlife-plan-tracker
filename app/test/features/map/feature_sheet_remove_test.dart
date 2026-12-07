@@ -980,4 +980,215 @@ void main() {
       expect(find.byType(AddPhotosSheet), findsOneWidget);
     });
   });
+
+  group('QA S05-5 (round 13)', () {
+    testWidgets('QA S05-5 AC6 (round 13, D40): Feeder 4 moved by another '
+        'write while "Remove Feeder 4?" is open: "No longer there" is '
+        'refused as the rows changed, "The change couldn\'t be saved." shows '
+        'over the sheet, which stays, and nothing more is written', (
+      tester,
+    ) async {
+      final r = await RemoveRanch.make();
+      await r.open(tester);
+      await openRemove(tester, r, r.feeder4);
+      await r.map.rawPlacement(
+        'p4-moved',
+        r.home.id,
+        r.feeder4,
+        from: '2026-12-01',
+        shape: point(feeder9At),
+      );
+      await r.map.features.deriveGeometry(r.feeder4);
+      await tester.pumpAndSettle();
+      expect(inBox('Remove Feeder 4?'), findsOneWidget);
+      await tapInBox(tester, noLongerThere);
+      expect(tester.takeException(), isNull);
+      expect(sheet, findsOneWidget);
+      expect(sheetSnack("The change couldn't be saved."), findsOneWidget);
+      expect(await r.rows(r.feeder4), [
+        ('2025-03-01', point(feederAt)),
+        ('2026-12-01', point(feeder9At)),
+      ]);
+    });
+
+    testWidgets('QA S05-5 (round 13, reading 3\'s second case): removed today '
+        'with the current year chosen: "Removed Dec 5, 2026" and no "It\'s '
+        'back" (no day after the "not there" date is left); "Remove" says '
+        'it is already marked removed and offers "Delete"', (tester) async {
+      final r = await RemoveRanch.make();
+      await r.chooseYear(2026);
+      await r.open(tester);
+      await openRemove(tester, r, r.feeder4);
+      await tapInBox(tester, noLongerThere);
+      expect(
+        mapTabSnack('Feeder 4 is off the map from Dec 5, 2026.'),
+        findsOneWidget,
+      );
+      expect(r.drawn, contains(r.feeder4), reason: "on 2026's map");
+      await openSheet(tester, r, r.feeder4);
+      expect(inSheet(find.text('Removed Dec 5, 2026')), findsOneWidget);
+      expect(itsBack, findsNothing);
+      await tapInSheet(tester, sheetButton('Remove'));
+      expect(noLongerThere, findsNothing);
+      expect(
+        textOf(tester, 'remove-why-not-0'),
+        'Feeder 4 is already marked removed from Dec 5, 2026.',
+      );
+      expect(removeDelete, findsOneWidget);
+      await tapInBox(tester, boxButton('Cancel'));
+      Navigator.of(tester.element(sheet)).pop();
+      await tester.pumpAndSettle();
+      await r.chooseYear(null);
+      await tester.pumpAndSettle();
+      expect(r.drawn, isNot(contains(r.feeder4)), reason: "today's map");
+    });
+
+    testWidgets('QA S05-5 AC2 (round 13, the year boundary): with 2026 '
+        'chosen, "No longer there" from Jan 1, 2026: the advice counts the '
+        'two entries of 2026; saved, Feeder 4 leaves 2026\'s map and stays on '
+        '2025\'s, where its sheet reads "Removed Jan 1, 2026" with "It\'s '
+        'back" off (a past year)', (tester) async {
+      final r = await RemoveRanch.make();
+      await r.chooseYear(2026);
+      await r.open(tester);
+      await openRemove(tester, r, r.feeder4);
+      await tapInBox(tester, removeChangeDate);
+      await enterPickerDate(tester, DateTime(2026, 1, 1));
+      expect(
+        textOf(tester, 'remove-no-longer-there-line'),
+        "From Jan 1, 2026. It stays on earlier years' maps with its entries "
+        'and photos.',
+      );
+      expect(
+        adviceOf(tester, 'remove-no-longer-there-advice'),
+        '2 entries after Jan 1, 2026 name Feeder 4. They keep it.',
+      );
+      await tapInBox(tester, noLongerThere);
+      expect(sheet, findsNothing);
+      expect(
+        mapTabSnack('Feeder 4 is off the map from Jan 1, 2026.'),
+        findsOneWidget,
+      );
+      expect(await r.rows(r.feeder4), [
+        ('2025-03-01', point(feederAt)),
+        ('2026-01-01', null),
+      ]);
+      expect(r.drawn, isNot(contains(r.feeder4)), reason: "2026's map");
+
+      await r.chooseYear(2025);
+      await tester.pumpAndSettle();
+      expect(r.drawn, contains(r.feeder4), reason: "2025's map");
+      await openSheet(tester, r, r.feeder4);
+      expect(inSheet(find.text('Removed Jan 1, 2026')), findsOneWidget);
+      expect(itsBack, findsOneWidget);
+      expect(enabled(tester, itsBack), isFalse);
+    });
+
+    testWidgets('QA S05-5 AC1, AC5, AC7 (round 13): on a 360 x 640 dp phone '
+        'at 2.0x text, with a 60-character name, "Remove …?" and "Put … back '
+        'on the map?" scroll, nothing overflows, and each button can be '
+        'scrolled to and hit', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final r = await RemoveRanch.make();
+      const name =
+          'Feeder 4 by the big live oaks at the north end of the creeks';
+      expect(name.length, 60);
+      for (final id in [r.feeder4, r.feeder9]) {
+        await r.db.customStatement(
+          'UPDATE map_features SET name = ? WHERE id = ?',
+          [name, id],
+        );
+      }
+      await r.chooseYear(2026);
+      await r.open(tester);
+
+      Future<void> reach(Finder finder, String label) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        final target = finder.evaluate().single.renderObject!;
+        final path = tester.hitTestOnBinding(tester.getCenter(finder)).path;
+        expect(
+          path.any((entry) => identical(entry.target, target)),
+          isTrue,
+          reason: label,
+        );
+      }
+
+      await openRemove(tester, r, r.feeder4);
+      expect(inBox('Remove $name?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await reach(noLongerThere, 'No longer there');
+      await reach(removeChangeDate, 'Change date');
+      await reach(removeDelete, 'Delete');
+      await reach(boxButton('Cancel'), 'Cancel');
+      await tester.tap(boxButton('Cancel'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      Navigator.of(tester.element(sheet)).pop();
+      await tester.pumpAndSettle();
+
+      await openSheet(tester, r, r.feeder9);
+      await tapInSheet(tester, itsBack);
+      expect(inBox('Put $name back on the map?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await reach(backChangeDate, 'Change date');
+      await reach(boxButton('Cancel'), 'Cancel');
+      await reach(putItBack, 'Put it back');
+      await tester.tap(boxButton('Cancel'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(await r.rows(r.feeder9), hasLength(2));
+    });
+
+    testWidgets('QA S05-5 AC2 (round 13, as built, observation 60): on a 360 '
+        'x 640 dp phone at 2.0x text, with a 60-character name, "… is off '
+        'the map from Dec 5, 2026." lifts the Map tab\'s overlays until their '
+        'column overflows by 4 dp while it shows; with a 50-character name '
+        'nothing overflows', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const long =
+          'Feeder 4 by the big live oaks at the north end of the creeks';
+      for (final name in [long.substring(0, 50), long]) {
+        final r = await RemoveRanch.make();
+        await r.db.customStatement(
+          'UPDATE map_features SET name = ? WHERE id = ?',
+          [name, r.feeder4],
+        );
+        await r.open(tester);
+        await openRemove(tester, r, r.feeder4);
+        await tester.ensureVisible(noLongerThere);
+        await tester.pumpAndSettle();
+        await tester.tap(noLongerThere);
+        await tester.pumpAndSettle();
+        expect(
+          mapTabSnack('$name is off the map from Dec 5, 2026.'),
+          findsOneWidget,
+        );
+        final error = tester.takeException();
+        if (name == long) {
+          // As built (observation 60): `MapOverlays`' column.
+          expect(
+            error,
+            isA<FlutterError>().having(
+              (e) => e.message,
+              'message',
+              contains('A RenderFlex overflowed by 4.0 pixels'),
+            ),
+          );
+        } else {
+          expect(error, isNull, reason: '50 characters');
+        }
+        await tester.pumpWidget(const SizedBox());
+        await r.db.close();
+      }
+    });
+  });
 }
