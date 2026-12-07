@@ -6,16 +6,18 @@
 //   box too;
 // - reading 9: a refused "No boundary yet" says "The boundary couldn't be
 //   deleted." over the sheet;
-// - reading 10 (observation 57): "Draw boundary" on a past year with no
-//   boundary, while an earlier year has one, is out of reach until S05-11.
+//
+// 2026-12-07 (main session, merging S05-11): the "(as built, observation
+// 57)" test is deleted (T3). S05-11 turned "Add" on for a past year, so
+// "Property boundary" from "Add" now reaches "Add to the 2023 map?"; S05-11's
+// QA round adds the test of that path in its place (S05-11's note on
+// observation 57).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
-import 'package:wildlife_plan_tracker/features/map/map_screen.dart'
-    show addLabel, drawBoundaryLabel;
 
 import '../../support/boundary_box_helpers.dart';
 import '../../support/feature_helpers.dart';
@@ -150,35 +152,6 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         await map.db.close();
       }
-    });
-  });
-
-  group('QA S05-8 (round 12): "Draw boundary" on a past year', () {
-    testWidgets('QA S05-8 AC5 (round 12, as built, observation 57): on 2023, '
-        'with the boundary removed from Jun 1, 2022 (none on the 2023 map) '
-        'and nothing else, neither the empty card\'s "Draw boundary" nor '
-        '"Add" reaches "Add to the 2023 map?" until S05-11 turns "Add" on '
-        '(reading 10)', (tester) async {
-      final map = FeatureTestApp();
-      final property = await map.app.addProperty('Hilltop Ranch');
-      await map.app.setLastProperty(property.id);
-      await boundaryDrawnOn(map, property.id);
-      await map.rawBoundaryRow('b-none', property.id, from: '2022-06-01');
-      await map.app.properties.deriveBoundary(property.id);
-      await MapFilterStore(map.app.settings)
-          .save(property.id, MapFilter(year: 2023, onlyWithWork: false));
-      await _open(tester, map);
-      expect(map.surface.scene.boundary, isEmpty, reason: 'none in 2023');
-      // As built (observation 57): an earlier year has a boundary, so the
-      // property isn't empty and the card doesn't show.
-      expect(find.text(drawBoundaryLabel), findsNothing);
-      final add = find.widgetWithText(FloatingActionButton, addLabel);
-      if (add.evaluate().isNotEmpty) {
-        await tester.tap(add);
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('Property boundary'), findsNothing);
-      expect(boundaryYearAddBox, findsNothing);
     });
   });
 }
