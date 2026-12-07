@@ -24,20 +24,24 @@ import 'package:wildlife_plan_tracker/features/map/map_screen.dart'
 import '../../support/boundary_box_helpers.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/test_app.dart' show appBarText;
+import '../../support/test_dates.dart';
 import '../../support/year_map_helpers.dart' show yearCard, yearCardShowToday;
 
 final _today = DateTime.utc(2026, 11, 28);
 
 /// "Hilltop Ranch", current, with [totalAcres], a feeder, and its boundary
 /// first drawn on Mar 14, 2026 ([ranchOutline], from the beginning), or
-/// on [drawnOn]; with [year], the map shows that year.
+/// on [drawnOn]; with [year], the map shows that year. Today is Nov 28,
+/// 2026: the clock is 3 pm local time that day, so it is Nov 28 in every
+/// zone (changed on 2026-12-07 by S05-28 AC3; it was `TestApp`'s 3 pm UTC,
+/// Nov 29 east of UTC+9).
 Future<(FeatureTestApp, Property)> ranch({
   double? totalAcres = 264.3,
   String drawnOn = '2026-03-14T15:00:00.000Z',
   int? year,
   bool boundary = true,
 }) async {
-  final map = FeatureTestApp();
+  final map = FeatureTestApp(now: localMoment(2026, 11, 28));
   final property = await map.app.addProperty(
     'Hilltop Ranch',
     totalAcres: totalAcres,
@@ -129,6 +133,9 @@ void main() {
       expectTallButtons(tester, boundarySaveBox);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC3: `ranch`'s clock is 3 pm local
+    // time on Nov 28, 2026, so today is Nov 28 in every zone; at 3 pm UTC it
+    // was Nov 29 east of UTC+9. The assertions are as they were.
     testWidgets('S05-8 AC1: "The property changed" adds an outline from '
         "today; earlier dates keep the old one, and today's boundary is "
         'the new one', (tester) async {
@@ -198,10 +205,16 @@ void main() {
       expect(await storedBoundaryOf(map, property.id), toGeoJson(ranchOutline));
     });
 
+    // Changed on 2026-12-07 by S05-28 AC3: the first row is made at the
+    // clock's moment, 3 pm local time on Nov 28, 2026 (`ranch`), today in
+    // every zone; it was 3 pm UTC, the clock's moment before. In UTC it is
+    // the same text. The assertions are as they were.
     testWidgets('S05-8 AC1, AC9: on the day the boundary was first drawn '
         '(its first row made today), Save asks nothing and fixes the '
         'outline: the plain case the write keeps too', (tester) async {
-      final (map, property) = await ranch(drawnOn: '2026-11-28T15:00:00.000Z');
+      final (map, property) = await ranch(
+        drawnOn: localMoment(2026, 11, 28).toIso8601String(),
+      );
       final properties = await open(tester, map);
       await editBoundaryAndSave(tester, map);
       expect(boundarySaveBox, findsNothing, reason: 'the plain case');
@@ -237,6 +250,9 @@ void main() {
       );
     });
 
+    // Changed on 2026-12-07 by S05-28 AC3: `ranch`'s clock is 3 pm local
+    // time on Nov 28, 2026, so today is Nov 28 in every zone; at 3 pm UTC it
+    // was Nov 29 east of UTC+9. The assertions are as they were.
     testWidgets('S05-8 AC1: on the day the outline shown began, Save asks '
         'nothing', (tester) async {
       final (map, property) = await ranch();
@@ -318,6 +334,9 @@ void main() {
       expectTallButtons(tester, boundaryDeleteBox);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC3: `ranch`'s clock is 3 pm local
+    // time on Nov 28, 2026, so today is Nov 28 in every zone; at 3 pm UTC it
+    // was Nov 29 east of UTC+9. The assertions are as they were.
     testWidgets('S05-8 AC2: "No boundary from" ends the boundary today: off '
         "today's map, kept on earlier dates, total acres as it was; the "
         'sheet closes', (tester) async {
@@ -748,6 +767,9 @@ void main() {
         boxText(tester, 'boundary-why-not-$i'),
     ];
 
+    // Changed on 2026-12-07 by S05-28 AC3: `ranch`'s clock is 3 pm local
+    // time on Nov 28, 2026, so today is Nov 28 in every zone; at 3 pm UTC it
+    // was Nov 29 east of UTC+9. The assertions are as they were.
     testWidgets('S05-8 AC11: on the day the outline shown began, "Delete the '
         'property boundary?" shows "$beganToday" in place of "No boundary '
         'from", above "Remove it from every year", with no "Where it\'s '

@@ -21,6 +21,7 @@ import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
+import '../../support/test_dates.dart';
 
 Finder get sheet => find.byType(FeatureSheet);
 
@@ -386,6 +387,10 @@ void main() {
 
   group("S05-7 AC4: a feature's photo without a position reads the feature "
       "on the photo's date", () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 41): the photo
+    // "taken before the move" is taken at 18:00 local time on Dec 31, 2025,
+    // the day before the move in every zone; at 18:00 UTC it was Jan 1, the
+    // move's own day, east of UTC+6. The assertions are as they were.
     testWidgets('S05-7 AC4: when it was taken, else the day it was added', (
       tester,
     ) async {
@@ -408,7 +413,7 @@ void main() {
       // Added today: one with no time taken, one taken before the move.
       final late = await photos.photos.addAll([
         preparedPhoto(property.id),
-        preparedPhoto(property.id, takenAt: DateTime.utc(2025, 12, 31, 18)),
+        preparedPhoto(property.id, takenAt: localMoment(2025, 12, 31, 18)),
       ], featureId: feeder.info.id);
       await photos.pump(tester);
       String line() =>

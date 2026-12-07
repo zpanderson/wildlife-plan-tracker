@@ -40,11 +40,16 @@ import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
 import '../../support/placement_helpers.dart';
+import '../../support/test_dates.dart';
 import '../../support/write_refusal_matchers.dart';
 import 'data_test_helpers.dart';
 
-/// The clock's time: Dec 5, 2026 in UTC and in US Central time alike.
-final _now = DateTime.utc(2026, 12, 5, 15);
+/// The clock's time: Dec 5, 2026 at 15:00 local time, so today is Dec 5,
+/// 2026 in every zone. Changed on 2026-12-07 by S05-28 AC2 (QA
+/// observation 41, and the S05-8 AC9 and AC10 tests a Sydney run found,
+/// S05-28 AC3): it was 15:00 UTC, which is Dec 6 east of UTC+9. In UTC it
+/// is the same moment.
+final _now = localMoment(2026, 12, 5);
 final _today = day(2026, 12, 5);
 const _y2023 = MapShown.year(2023);
 
@@ -725,6 +730,10 @@ void main() {
   });
 
   group('S05-9 AC4 (D11): S05-13\'s validations run before writing', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 41): the clock,
+    // `_now`, is 15:00 local time on Dec 5, 2026, so Dec 6 ("in the
+    // future") is tomorrow in every zone; at 15:00 UTC it was today east of
+    // UTC+9. The cases and the assertions are as they were.
     test(
       'S05-9 AC4: each change refuses what S05-13 refuses, as invalid, '
       'and writes nothing; isWriteRefusal is true for every refusal',
@@ -1627,8 +1636,9 @@ void main() {
         'changed" is refused as invalid, writing nothing, and "Fix the '
         'outline" is written; the next day "The property changed" is '
         'written', () async {
-      // Drawn today, Dec 5, 2026, at 15:00 UTC: its first row's
-      // created_at.
+      // Drawn today, Dec 5, 2026, at 15:00 local time: its first row's
+      // created_at. (Changed on 2026-12-07 by S05-28 AC3: the clock, `_now`,
+      // is a local time; it was 15:00 UTC.)
       data.stamps.now = _now;
       await data.properties.setBoundary(propertyId, outline(1));
       expect(await data.properties.boundaryAddedOn(propertyId), _today);
@@ -1694,13 +1704,22 @@ void main() {
       'created_at, the row with the derived id, deleted or not; with no '
       'such row, the day the property was added; none for no property',
       () async {
+        // Changed on 2026-12-07 by S05-28 AC3: each added date expected is
+        // the local date of the UTC moment it was written at, derived as
+        // the app reads it (D2), where it was the UTC date (Jan 1, 2009
+        // and Mar 3, 2025), which is the next day east of UTC+12 and UTC+9.
+        // The clocks and the assertions are as they were.
         // The property was added on Jan 1, 2009 (setUp).
-        expect(await data.properties.boundaryAddedOn(propertyId), day(2009));
-        data.stamps.now = DateTime.utc(2025, 3, 3, 15);
+        expect(
+          await data.properties.boundaryAddedOn(propertyId),
+          localDate(DateTime.utc(2009, 1, 1, 12)),
+        );
+        final drawn = DateTime.utc(2025, 3, 3, 15);
+        data.stamps.now = drawn;
         await data.properties.setBoundary(propertyId, outline(1));
         expect(
           await data.properties.boundaryAddedOn(propertyId),
-          day(2025, 3, 3),
+          localDate(drawn),
         );
         // "Remove it from every year", then drawn again today: the first row
         // is restored, with its created_at.
@@ -1708,12 +1727,12 @@ void main() {
         await data.properties.clearBoundary(propertyId);
         expect(
           await data.properties.boundaryAddedOn(propertyId),
-          day(2025, 3, 3),
+          localDate(drawn),
         );
         await data.properties.setBoundary(propertyId, outline(2));
         expect(
           await data.properties.boundaryAddedOn(propertyId),
-          day(2025, 3, 3),
+          localDate(drawn),
         );
         expect(
           await data.properties.boundaryAddedOn('no-such-property'),
@@ -1725,7 +1744,9 @@ void main() {
     test('S05-8 AC9: the write reads its added date from the same function '
         'the screen does: a first row created today in this zone makes '
         'today plain', () async {
-      // Created at 15:00 UTC, which is today in UTC and in US time zones.
+      // Created at 15:00 local time, which is today in every zone. (Changed
+      // on 2026-12-07 by S05-28 AC3: the clock, `_now`, is a local time; it
+      // was 15:00 UTC, today only in UTC and west of it.)
       data.stamps.now = _now;
       await data.writer.insert(
         data.db.propertyBoundaries,
@@ -1795,6 +1816,8 @@ void main() {
         'property changed" on today\'s map is refused as invalid and "Fix '
         'the outline" is written to the same row', () async {
       // The property was added on Jan 1, 2009 (setUp); today is Dec 5, 2026.
+      // (Changed on 2026-12-07 by S05-28 AC3: the clock, `_now`, is a local
+      // time, so today is Dec 5 in every zone.)
       data.stamps.now = _now;
       final add = offerYearAdd(
         await boundaryHistory(propertyId),
@@ -1858,7 +1881,13 @@ void main() {
         "with no second row: every year's map has the new outline, and the "
         'added date stays the day it was first drawn, so "The property '
         'changed" that day is written', () async {
-      data.stamps.now = DateTime.utc(2025, 3, 3, 15);
+      // Changed on 2026-12-07 by S05-28 AC3: the added date expected is the
+      // local date of the first row's created_at, derived as the app reads
+      // it (D2), where it was Mar 3, 2025, which is Mar 4 east of UTC+9;
+      // and today is Dec 5 in every zone (`_now`). The clock and the
+      // assertions are as they were.
+      final drawn = DateTime.utc(2025, 3, 3, 15);
+      data.stamps.now = drawn;
       await data.properties.setBoundary(propertyId, outline(1));
       data.stamps.now = _now;
       // "No boundary yet" on the 2023 map, Jan 1, 2024 (S05-8 AC5).
@@ -1883,7 +1912,7 @@ void main() {
       expect(first.deletedAt, isNull);
       expect(first.effectiveFrom, isNull, reason: 'from the beginning');
       expect(first.boundary, toGeoJson(outline(2)));
-      expect(first.createdAt, DateTime.utc(2025, 3, 3, 15));
+      expect(first.createdAt, drawn);
       final h = await boundaryHistory(propertyId);
       expect(h.inYear(2023)!.shape, outline(2));
       expect(h.inYear(2010)!.shape, outline(2));
@@ -1893,7 +1922,7 @@ void main() {
       // Observation 55: the added date is the first row's created_at.
       expect(
         await data.properties.boundaryAddedOn(propertyId),
-        day(2025, 3, 3),
+        localDate(drawn),
       );
       await boundary.moved(
         propertyId,
@@ -1945,7 +1974,13 @@ void main() {
         '"Add to the 2023 map?" restores the first row from the beginning '
         'with the new outline, keeping its created_at, and writes no second '
         'row', () async {
-      data.stamps.now = DateTime.utc(2025, 3, 3, 15);
+      // Changed on 2026-12-07 by S05-28 AC3: the added date expected is the
+      // local date of the first row's created_at, derived as the app reads
+      // it (D2), where it was Mar 3, 2025, which is Mar 4 east of UTC+9;
+      // and today is Dec 5 in every zone (`_now`). The clock and the
+      // assertions are as they were.
+      final drawn = DateTime.utc(2025, 3, 3, 15);
+      data.stamps.now = drawn;
       await data.properties.setBoundary(propertyId, outline(1));
       data.stamps.now = _now;
       await boundary.setDate(
@@ -1968,14 +2003,14 @@ void main() {
       expect(first.deletedAt, isNull);
       expect(first.effectiveFrom, isNull);
       expect(first.boundary, toGeoJson(outline(2)));
-      expect(first.createdAt, DateTime.utc(2025, 3, 3, 15));
+      expect(first.createdAt, drawn);
       final h = await boundaryHistory(propertyId);
       expect(h.inYear(2023)!.shape, outline(2));
       expect(h.today!.shape, outline(2));
       expect(await derived(), toGeoJson(outline(2)));
       expect(
         await data.properties.boundaryAddedOn(propertyId),
-        day(2025, 3, 3),
+        localDate(drawn),
       );
     });
   });
@@ -2064,6 +2099,11 @@ void main() {
 
   group('S05-9 AC6: rows stored in the database change on exactly the days '
       'changedDates names (seeded)', () {
+    // Changed on 2026-12-07 by S05-28 AC2 (QA observation 41): each seeded
+    // today's clock is 15:00 local time on that day (`_StoredProperty.run`),
+    // so the app reads the same today in every zone; at 15:00 UTC it was
+    // the next day east of UTC+9. The seeds and the assertions are as they
+    // were.
     test('S05-9 AC6: over seeded histories of a feature\'s placements, some '
         'with two or three rows on one date, each offered answer, applied '
         'by its write to the stored rows, changes the place on exactly the '
@@ -2175,7 +2215,9 @@ final class _StoredProperty {
   Future<_StoredProperty> run({required int histories}) async {
     for (var n = 0; n < histories; n++) {
       final today = _todays[random.nextInt(_todays.length)];
-      final now = today.add(const Duration(hours: 15));
+      // 15:00 local time on [today] (S05-28 AC2, 2026-12-07; it was 15:00
+      // UTC).
+      final now = localMoment(today.year, today.month, today.day);
       final id = await seedRows(_history(today), 'h$n-', now);
       final h = await history(id);
       if (h.replaced.isNotEmpty) withReplaced++;

@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/placement.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
+import '../../support/test_dates.dart';
 import '../../support/write_refusal_matchers.dart';
 import 'data_test_helpers.dart';
 
@@ -569,13 +570,18 @@ void main() {
       // where S05-1's placeholder checks threw an ArgumentError. A year
       // before 0, which reached the CHECK as a SqliteException (QA round 3,
       // observation 18), is one of them.
+      // Changed on 2026-12-07 by S05-28 AC2 (QA observation 41): "a date
+      // after today" is the day after the clock's local date, as the app
+      // reads today (D2), where it was Jun 2, 2026, which is today east of
+      // UTC+9. The clock and the assertions are as they were.
       test('S05-1 AC4, S05-9 AC4: a date after today, a date with a time of '
           'day, a year before 0, or a "not there" date that isn\'t after the '
           'first refuses the add as invalid and writes nothing', () async {
         data.stamps.now = DateTime.utc(2026, 6, 1, 15);
+        final tomorrow = localDateAfter(data.stamps.now, 1);
         for (final (since, takenDown) in [
-          (DateTime.utc(2026, 6, 2), null),
-          (null, DateTime.utc(2026, 6, 2)),
+          (tomorrow, null),
+          (null, tomorrow),
           (DateTime.utc(2024, 1, 1, 12), null),
           (DateTime.utc(2024, 6, 1), DateTime.utc(2024, 6, 1)),
           (DateTime.utc(2024, 6, 1), DateTime.utc(2024, 5, 31)),

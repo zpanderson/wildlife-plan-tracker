@@ -39,6 +39,7 @@ import '../../support/feature_helpers.dart';
 import '../../support/place_write_fakes.dart';
 import '../../support/system_bar_surfaces.dart' show barSurfaces;
 import '../../support/test_app.dart' show TestApp, appBarText, practiceFields;
+import '../../support/test_dates.dart';
 
 // Feeder 4: from the beginning at [f4a], from Jun 14, 2022 at [f4b], from
 // Mar 3, 2024 at [f4c] (today's). The 2023 map shows [f4b].
@@ -559,9 +560,14 @@ void main() {
       ]);
     });
 
+    // Changed on 2026-12-07 by S05-28 AC3: today, the picker's last day, is
+    // read from the ranch's clock in the zone the test runs in (D2), where
+    // it was Nov 28, 2026, which is Nov 29 east of UTC+9. The clock and the
+    // assertions are as they were.
     testWidgets('S05-10 AC2: for a place until today, "Change date" runs to '
         'today', (tester) async {
       final r = await FixRanch.make();
+      final today = localDate(r.map.app.now);
       await r.open(tester);
       await moveTo(tester, r, r.id('Feeder 5'));
       expect(
@@ -574,7 +580,7 @@ void main() {
         find.byType(DatePickerDialog),
       );
       expect(picker.firstDate, DateTime(2024));
-      expect(picker.lastDate, DateTime(2026, 11, 28));
+      expect(picker.lastDate, DateTime(today.year, today.month, today.day));
     });
 
     testWidgets('S05-10 AC2: a place that ended inside 2023 (removed on Jun '
