@@ -4364,3 +4364,336 @@ None.
 - S05-5, S05-11, S05-14, S05-8 and S05-6: **Todo**.
 
 **Open defects:** none.
+
+## Round 12: S05-8
+
+On 2026-12-06 and 2026-12-07, in its own git worktree, with Flutter
+3.50.1 at `/opt/flutter` and no Android SDK, after `git reset --hard 991dfe6`
+("Merge S05-8 (the boundary by date) into sprint-05"). S05-8 is
+`ee1fc90`, built on `77f577b` (QA round 11's merge). QA touched no file
+under `app/lib/`: QA's probe that took a token check out of the code was
+refused by the session's permissions, so the checks were shown another
+way (AC7, below). A developer building S05-5 was running tests on this
+machine at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-8 The boundary by date | 9 | 6 | 3 (AC1, AC9: D05-7; AC2: D05-8) | 0 | Failed QA (D05-7, D05-8) |
+
+- **Most of S05-8 is right.** The boxes ask what design 6.5's table asks,
+  in the words of "Texts and labels". On a past year the boundary's tools
+  are on, and on a date they stay off. "Logged on site" judges an entry
+  against the boundary on its start date, on the Entry screen, in the
+  form's photo fallback and in the viewer. The acreage is offered only
+  for today's outline. Another property made current under a box writes
+  nothing. The overview's point, "Place on map" and saved imagery still
+  read today's boundary, and their files are unchanged.
+- **D05-7 (minor).** A past year's "Add to the 2023 map?" on a property
+  with no boundary row writes the boundary's first row with a new id,
+  not the derived one (D36). The added date (AC9) then falls back to the
+  day the property was added, so on the day the boundary was first drawn
+  an edit on today's map asks, and "The property changed" is written.
+- **D05-8 (major).** After "No boundary yet" or "It changed later" on a
+  past year, "Remove it from every year" and a boundary drawn again on
+  today's map restore the first row with the earlier date. The new
+  outline is then off the earlier years' maps, and entries logged in
+  those years lose "Logged on site". No answer stated that date (D40).
+- **The developer's readings.** 1, 2, 3, 5 to 9 and 11 are agreed. 4 is a
+  question for the analyst (observation 55). 10 is agreed for now, with
+  a retest for S05-11 (observation 57).
+- **Observations 55 to 59** are new: two questions for the analyst (55,
+  56), a retest for S05-11 (57), a sprint-file heading QA restored (58),
+  and texts and dead code (59). None needs the owner.
+
+### Results of analyze and test (round 12)
+
+Run from `app/` after `git reset --hard 991dfe6`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date (run after the shards). Afterward, only QA's two changed test files, its new one and the sprint file |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,095 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time, with QA's tests | All passed: **9,333 passed, 12 skipped, 0 failed** (699 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 233 files, 2,956 passed, 2 skipped (20:22). Shard 2: 233 files, 3,354 passed, 8 skipped (19:23, beside shard 1). Shard 3: 233 files, 3,023 passed, 2 skipped (13:33, alone). That is the handoff's 9,321 plus QA's 12 (shard 1: 2; shard 3: 10). The 12 skipped are the test host's, as in round 11. No shard hung |
+
+Logs are in the session's scratchpad:
+
+- `qa-r12-shard1.log` to `qa-r12-shard3.log`;
+- `qa-r12-focus.log`: before QA's tests, S05-8's files and the scans
+  (the late-answer, write-refusal, system-bar, test-import, spelling and
+  layers tests), 216 passed.
+
+QA added 12 tests, all run, none skipped, all formatted, filed by unit
+(T1):
+
+- `test/core/data/place_writes_qa_test.dart`, the writes' QA file, in
+  `group('QA S05-8 (round 12): the boundary\'s first row and its added
+  date')` (6):
+  - **D05-7 (as built):** "Add to the 2023 map?" on a property added in
+    2009 with no boundary: the row written was created today but its id
+    isn't `firstBoundaryId`; `boundaryAddedOn` gives Jan 1, 2009; "The
+    property changed" from today is written the same day.
+  - **D05-8 (as built), two ways:** the first row dated by "No boundary
+    yet" (Jan 1, 2024 on the 2023 map), and by "It changed later" (the
+    first row takes Jan 1, 2024, the new row the beginning). Each time,
+    "Remove it from every year", then `setBoundary` on today's map: the
+    first row comes back from Jan 1, 2024 and the 2023 map has no
+    boundary.
+  - **Reading 1 through the writes:** "No boundary from" Jun 1, 2026,
+    then an outline drawn today: the old outline until May 31, none from
+    Jun 1 to yesterday, the new one from today, and the derived copy is
+    the new one. The same day, "The property changed" is refused as
+    `invalid` and "Fix the outline" changes that row (the outline began
+    today).
+  - **Reading 1 at the year's start:** "No boundary from" Jan 1, 2026:
+    2025's map keeps the old outline; 2026's map shows the new one.
+  - **Observation 56 (as built):** on the day an outline began (drawn
+    after "No boundary from"), `offerNoLongerThere` offers nothing on
+    today's map, so the delete box has only "Remove it from every year",
+    which takes Mar 2025's outline too.
+- `test/core/domain/map/boundary_changes_test.dart`, the unit's file, in
+  `group('QA S05-8 (round 12): "No boundary yet"\'s second line, by
+  date')` (2):
+  - **Reading 8:** on the 2023 map, Jan 1, 2024 and Jun 2, 2024 both
+    name 2023 (2024's map keeps the outline from Jun 2); Jan 1, 2025
+    names 2024; none changes today's map. The line reads "It comes off
+    the 2023 map and earlier ones. From Jun 2, 2024 nothing changes."
+  - "No boundary yet"'s date runs from Jan 1, 2024 to today, Jan 1, 2024
+    by default, the same limits as "It changed later".
+- `test/features/map/boundary_change_box_qa_test.dart` (new; the box's
+  QA file) (4):
+  - **Reading 7:** "Change the 2023 map?" for "Delete boundary" shows
+    "Total acres stays as it is." under its answers; "Remove it from
+    every year" from it keeps total acres.
+  - **Reading 9:** a refused "No boundary yet" says "The boundary
+    couldn't be deleted." over the sheet, which stays open; nothing is
+    written.
+  - **AC7:** with Creek Place made current, the delete box and the Save
+    box stay open, so their answers are tapped (the developer's AC7
+    tests tap only "if the box is still there"). "No boundary from" and
+    "The property changed" then write nothing to either property, and
+    nothing is offered.
+  - **Observation 57 (as built):** on 2023, with the boundary removed
+    from Jun 1, 2022 and nothing else, there is no "Draw boundary" card
+    and "Add" opens nothing, so "Add to the 2023 map?" can't be reached.
+
+### S05-8 The boundary by date
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `boundary_change_box_test.dart` S05-8 AC1 (9): a boundary first drawn on Mar 14 asks "Save the new property boundary?" with "The property changed" (its line, "Change date") and "Fix the outline" ("It was always this shape."); each answer's rows; "Change date" up to today with the helper; "Cancel" back to the edit, nothing written; the plain case for a first row made today, a boundary drawn on the map today and an outline that began today; a refusal. `boundary_changes_test.dart` (texts; `changeIsPlainFix`). Read: `_saveBoundaryEdit` reads `boundaryAddedOn`, checks the token, takes the question from `_boundaryInView()` and asks unless `ChangeBox.plain`. **Fails on D05-7's path:** a boundary first drawn today through a past year's "Add to the 2023 map?" asks on today's map the same day | FAIL (D05-7) |
+| 2 | S05-8 AC2 (6): "Delete the property boundary?" with "No boundary from" (its line, "Change date") and "Remove it from every year" (its line), "Total acres stays as it is." under them, buttons at least 48 dp; each answer's rows, total acres kept; "Change date"; "Cancel"; both refusals over the sheet. Read: `_delete` asks about the outline the view shows as the box opens and writes `notThereFrom`, `setDate` or `clearBoundary`. **Fails (D05-8):** "Remove it from every year" leaves the first row's date to come back when a boundary is drawn again, though its line says "It goes from every year" | FAIL (D05-8) |
+| 3 | `logged_site_test.dart` S05-8 AC3 (3): before the sale on site, after it outside; no date is today's; no rows is the stored boundary; before any boundary none; an unreadable outline on that date gives no status. `logged_position_test.dart` S05-8 AC3 (3): the Entry screen, the entry viewer's fallback and the form's (following the form's start date). Read: `watchLoggedSite`, `entryPhotoPlaceProvider` and the form's `_photoPlace` read `loggedSiteBoundaryProvider` with the entry's start date; `loggedSiteBoundary` is pure and reads no clock; `MapOnDate` reads the date's own fields (D2). No other reader of `propertyBoundaryProvider` judges "Logged on site" | PASS |
+| 4 | S05-8 AC4 (6): a past year's acreage and no "Use as total acres"; today's acreage with it; a past year whose outline is today's offers it; "It changed later" offers nothing; "The property changed" and a past year's fix of an outline that holds until today offer "Use the boundary's acreage?". `boundary_changes_test.dart` `changesTodaysBoundary`. `year_map_test.dart`'s changed S05-3 AC7 test. Read: the sheet shows "Use as total acres" only with `showsTodays`; `_saveBoundaryEdit` and `_saveBoundary` offer only when today's boundary changes | PASS |
+| 5 | S05-8 AC5 (7): "Change the 2023 map?" with "It changed later" (its two lines, the maps, "Change date") and "Fix the outline" (sentence and maps); its write; the delete box's "No boundary yet", "No boundary from" and "Remove it from every year" in that order with their lines and maps; "No boundary from" Jun 2, 2023 naming 2024; "No boundary yet" written; "Add to the 2023 map?" from the empty card with its line, "Add" and "Cancel". `boundary_changes_test.dart`: the texts, the four forms of "Add to the 2023 map?"'s line, "No boundary from"'s second line. QA: reading 7 (the past year's total acres line), reading 8 (the second line by date), reading 9. The two later forms of "Add to the 2023 map?" are tested only as functions until S05-11 (observation 57) | PASS |
+| 6 | `place_writes_test.dart` "S05-8 AC6": after each answer `properties.boundary` is today's outline, the property's map point its inner point, and `readBoundary` (saved imagery, "Place on map") reads it; a past year's change leaves both. Read: `inner_point.dart`, `overview_data.dart`, `place_on_map_screen.dart` and `saved_imagery_section.dart` are not in the diff | PASS |
+| 7 | S05-8 AC7 (4): Save's box, the delete box on today's map and on a past year, and "Add to the 2023 map?", each answered after Creek Place became current: nothing written to either property, no offer. `late_answer_scan_test.dart`'s new checks (the boundary's Save: added date, box, write; "Add to the 2023 map?" and its write; "Change date" in the box) and `late_answer_scan_qa_test.dart`'s changed one. QA: both boxes stay open after the change, so the answers are really tapped. Read: every new wait is followed by `asked.still` (or the box's route check in `_changeDate`) | PASS |
+| 8 | `system_bar_surfaces.dart`: rows for `_BoundarySheetState._delete`, `_PropertyMapState._saveBoundaryEdit` and `_PropertyMapState._saveBoundary`; `confirmDeleteBoundary`'s went. `system_bar_scan_test.dart` and the guard pass in the shards. `expectTallButtons` on today's Save and delete boxes, the past year's Save and delete boxes and "Add to the 2023 map?". Read: `_primary`, `_secondary`, "Change date" and the year-add buttons use `changeBoxButtonHeight` | PASS |
+| 9 | `place_writes_test.dart` "S05-8 AC9" (5): the plain day refused and fixed, the next day written; the outline's own first day; the added date's rules (first row deleted or not, the property's `created_at` with no first row); `parent` and `boundaryAddedOn` agree; a stored boundary with no row is fixed. The seeded AC6 tests' properties added on Jan 1, 2009. QA: reading 1 through the writes (the outline's first day). **Fails (D05-7):** a boundary first drawn through "Add to the 2023 map?" has no `firstBoundaryId` row, so its added date is the property's, not the day it was drawn | FAIL (D05-7) |
+
+**What the brief asked to check.**
+
+- **D35 to D40.**
+  - The boxes ask S05-13's functions about the outline the view shows,
+    taken as each box opens (`_boundaryInView()`, `BoundaryInView
+    .question`), and the writes name it with `ShownDates.of(question
+    .shown)` (D40).
+  - "Edit shape" starts from the outline the view draws, so a past
+    year's edit starts from 2023's outline.
+  - "Logged on site" reads a date (D37) through one pure function.
+  - Date limits and the plain case are validations in the writes (D38,
+    NFR-15); nothing advises or blocks beyond them.
+  - D36 holds for the boundary drawn on today's map, but not for a past
+    year's add (D05-7).
+  - D40 holds for every box, but not for a boundary drawn again after
+    "Remove it from every year" (D05-8).
+- **D41 to D46.**
+  - Save's box is asked before `_savingShape` is set, so the edit is not
+    busy while it shows (D42).
+  - The boundary's edit and drawing are S05-20's registered tools (D43).
+  - Every new wait takes and checks its token (D44); the scan has a
+    check for each.
+  - The writes throw `WriteRefused`, and `_writeBoundary` refuses with
+    `gone` when the view draws no outline (D45).
+  - The camera fits through `FitToBounds` (D46).
+- **The scans.** The late-answer scan (with the new waits),
+  `write_refusal_scan_test.dart`, `system_bar_scan_test.dart` and its
+  guard, `test_imports_test.dart` (QA's new file imports only
+  `test/support/`), the spelling tests and `layers_test.dart` pass in
+  `qa-r12-focus.log` and in the shards.
+- **O34.** The new texts, names and comments are American English.
+- **The changed tests.** Each has a dated note naming S05-8 and still
+  checks its story:
+  - the box's "Delete" is now "Remove it from every year";
+  - Save holds and refuses through `boundaryPlaces`;
+  - QA round 3's S05-1 AC9 test now expects the new row (reading 1);
+  - the S05-3 AC7 boundary test expects the tools on;
+  - the seeded properties are added on Jan 1, 2009.
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. An outline drawn on today's map after "No boundary from" an earlier day is a new row from today | **Correct** (D40). Writing it into the "no boundary" row would have dated the new outline from that earlier day, changing days the user said had none. QA's two tests through the writes confirm it, and the day the outline began is then the plain case. The changed QA round 3 test has its dated note. One follow-on is observation 56 |
+| 2. With no first row, the added date is the property's `created_at` | **Correct** for a stored boundary with no rows, as S05-1 AC2's upgrade would date that row; the sync pass owns the rest. The same fallback is wrong for a boundary whose first row exists with a new id (D05-7) |
+| 3. A stored boundary with no row gets its first row before a change | **Correct**: as a feature's default placement does (`beforeChange`), and only when no live row exists |
+| 4. After "Remove it from every year", drawing again restores the first row with its `created_at`, so an edit on the redraw day asks | **Question for the analyst** (observation 55). It is what AC9 says, but it is not what a feature does: a deleted feature never comes back, and one added again is the plain case that day. The same restore also brings back the first row's date, which is a defect (D05-8) |
+| 5. No "why not offered" lines in the boundary's boxes | **Correct**: "Texts and labels" gives them for features only. Observation 59 lists the texts the analyst may want; observation 56 is the case where it matters most |
+| 6. No message after a boundary change | **Correct** as written. A feature's change off today's map repeats its dates in a message (S05-10 AC7); the boundary's doesn't (observation 59) |
+| 7. "Total acres stays as it is." under the past year's delete box too | **Correct**: it is true there, and "Remove it from every year" changes today's boundary from that box as well. QA's test |
+| 8. "No boundary yet"'s second line takes its year from the dates | **Correct**. "2024 for a later date" means a date from Jan 1, 2025: Jun 2, 2024 still names 2023, since 2024's map keeps the outline from Jun 2. QA's test |
+| 9. Every failed delete answer says "The boundary couldn't be deleted." | **Correct**. "Texts and labels" says "for its two delete answers" because today's box has two; a past year's has three (observation 59). QA's test of "No boundary yet" |
+| 10. "Draw boundary" on a past year only from the empty card until S05-11 | **Correct for now.** Two of "Add to the 2023 map?"'s three lines can't be reached on a phone until S05-11 turns "Add" on. They are tested as functions (observation 57) |
+| 11. No advice under the boundary's answers | **Correct**: no advice text exists for them |
+
+### T1 to T3 for the new and changed test files (round 12)
+
+- **T1.**
+  - `boundary_change_box_test.dart` and `boundary_changes_test.dart` are
+    new, each named for its unit.
+  - The writes' tests are groups in `place_writes_test.dart`, and AC3's
+    in `logged_site_test.dart` and `logged_position_test.dart`, the
+    units' own files.
+  - QA's tests are groups in `place_writes_qa_test.dart` and
+    `boundary_changes_test.dart`, and the new
+    `boundary_change_box_qa_test.dart` (the box's QA file), with the
+    round in each name. No file is named for a round.
+  - The changed tests in older round-named files
+    (`boundary_round12a_qa_test.dart`, `map_messages_round5_qa_test.dart`,
+    `s04_34_map_round25_qa_test.dart`, `shape_edit_round24_qa_test.dart`)
+    stay where they are: S05-8 changed lines in them but didn't rewrite
+    their units (merge on touch applies when a story rewrites the unit).
+- **T2.** No new or changed file imports a test file. The new helpers are
+  in `test/support/boundary_box_helpers.dart`, and QA's file has its own
+  `_ranch` because the developer's `ranch` can't be imported.
+  `test_imports_test.dart` passes.
+- **T3.**
+  - The developer added and removed no "(as built)" test.
+  - QA added five, each naming its defect or observation:
+    - D05-7's, in `place_writes_qa_test.dart`;
+    - D05-8's two, in `place_writes_qa_test.dart`;
+    - observation 56's, in `place_writes_qa_test.dart`;
+    - observation 57's, in `boundary_change_box_qa_test.dart`.
+  - That makes 53: round 11's 48 and these five.
+  - **Those that remain, and why:**
+    - D05-7's and D05-8's go with their fixes.
+    - Observation 56's goes with the analyst's answer.
+    - Observation 57's is replaced by S05-11's test of "Property
+      boundary" from "Add" on a past year.
+    - The rest are as in round 11: observation 31's "Remove this change"
+      half and observation 34's stay until the sync design pass, and
+      observation 47's goes with S05-27.
+
+### Defects (round 12)
+
+| ID | Story | Severity | Steps or failing test | Expected | Actual |
+| --- | --- | --- | --- | --- | --- |
+| D05-7 | S05-8 (AC1, AC9; D36) | minor | On a property added before today with nothing on its map (no boundary, feature or map point), choose 2023 in "Filters", tap "Draw boundary" on the empty card, draw and Save, "Add". Then choose "Any year", tap the boundary, "Edit shape", move a corner and Save. QA's test: "QA S05-8 AC9, AC5 (round 12, as built, D05-7)" in `place_writes_qa_test.dart` | The row "Add" writes is the boundary's first row, with `firstBoundaryId` (D36). Its `created_at` is the added date, so that day Save asks nothing and fixes the outline, and "The property changed" is refused as `invalid` (AC9) | `BoundaryPlaceWrites.addToYear` uses `applyYearAdd(…, newId: newId())`. `boundaryAddedOn` finds no `firstBoundaryId` row and reads the property's `created_at`. Save asks "Save the new property boundary?", and "The property changed" from today is written. Two phones that each draw a first boundary on a past year would make two first rows |
+| D05-8 | S05-8 (AC2, AC5; D40) | major | Draw a boundary. On the 2023 map, "Edit shape", Save, "It changed later" (or "Delete boundary", "No boundary yet"). On today's map, "Delete boundary", "Remove it from every year". Then "Draw boundary", draw and Save. QA's tests: "QA S05-8 AC2, AC5 (round 12, as built, D05-8)" (two) in `place_writes_qa_test.dart` | "Remove it from every year" ("It was a mistake. It goes from every year.") leaves nothing to bring back. A boundary drawn again holds from the beginning, as one drawn for the first time does, so 2023's map and entries logged in 2023 have it | `setBoundary` finds no live row, so `_writeFirstBoundary` restores the deleted first row with its `effective_from` kept: Jan 1, 2024. The 2023 map and earlier have no boundary, and entries logged then lose "Logged on site". Recovering needs a past year's "Add", which can't be reached on a phone until S05-11. Fix: restore it from the beginning. QA round 3's "QA S05-1 AC7: a deleted first row with a date is restored with its date kept" then changes with a dated note |
+
+### Observations (round 12; not defects)
+
+55. **The boundary's added date after "Remove it from every year"**
+    (reading 4; AC9; for the analyst).
+    - The first row is restored, so the added date stays the day the
+      boundary was first drawn. An edit on the day it is drawn again
+      asks "Save the new property boundary?" (unless the outline began
+      that day).
+    - That is AC9's wording. But "Remove it from every year" says the
+      boundary was a mistake, and a feature added again after "Delete"
+      is the plain case that day.
+    - If the analyst wants the plain case there, the added date could
+      come from the restore (for example the first row's `updated_at`
+      when it was restored with no other live row). The fix for D05-8
+      touches the same code.
+56. **Today's delete box on the day an outline began** (reading 5;
+    S05-13's `offerNoLongerThere`; for the analyst).
+    - "No boundary from" needs a date after the outline's first day, so
+      on the day an outline began (after "The property changed" today,
+      or a boundary drawn after "No boundary from"), the box offers only
+      "Remove it from every year", with no line saying why.
+    - That answer also takes every earlier outline. To end only today's,
+      the user has no answer.
+    - Features have the same rule, but "Where it's been" (S05-6) gives
+      them "Remove this change"; the boundary has no such list.
+    - Options: offer "No boundary from" today on that day (ending today's
+      row), or add a line. QA's "(as built, observation 56)" test pins
+      today's behavior.
+57. **"Draw boundary" on a past year with none while another year has
+    one** (reading 10; for S05-11's QA).
+    - The empty card shows only for a property with nothing in any year.
+      "Add" stays off on a past year until S05-11.
+    - So "Add to the 2023 map?"'s "up to Dec 31, 2023" and "from Jan 1,
+      2023 until today" lines can't be reached on a phone yet. Both are
+      tested as functions, and `_saveBoundary` takes either.
+    - S05-11's QA should draw "Property boundary" from "Add" on such a
+      year and replace QA's "(as built, observation 57)" test.
+58. **The sprint file's S05-27 heading** (trivial; fixed by QA).
+    - S05-8's handoff was inserted in place of the line "### S05-27 What
+      a Map link opens: with no date, and while a tool runs", so S05-27's
+      status and criteria read as part of S05-8.
+    - QA put the heading back, after S05-8's QA note.
+59. **Texts and dead code** (readings 5, 6, 9, 11; trivial; for the
+    analyst).
+    - "Texts and labels"' row for failed changes says "for its two
+      delete answers"; a past year's box has three, and all say "The
+      boundary couldn't be deleted." It could say "its delete answers".
+    - A boundary change off today's map shows no message, though a
+      feature's repeats the dates (S05-10 AC7). "Fixed the property
+      boundary from …" is the developer's offer.
+    - No "why not offered" lines for the boundary (observation 56 is
+      where one would help most), and no advice text.
+    - `BoundaryTexts.deleteTitle` and `deleteMessage` are kept as
+      aliases, but nothing reads them, and `PropertyRepository
+      .getBoundary` has no caller in `lib/` since `_openBoundary` stopped
+      reading it (tests still use it).
+
+### The owner's phone steps (round 12)
+
+S05-8 has no `[manual]` criterion. When it passes, the developer's
+"How to verify" steps are a good phone check: draw a boundary, and the
+next day "Edit shape" and Save (the box asks), "Delete boundary" ("No
+boundary from" or "Remove it from every year"), and with 2023 chosen in
+"Filters", "Edit shape" ("Change the 2023 map?" with "It changed
+later"). QA would add D05-8's steps once it is fixed.
+
+### Review of the code against CLAUDE.md and the decisions (round 12)
+
+| Rule | Finding |
+| --- | --- |
+| D36 | The first row drawn on today's map has `firstBoundaryId`; a past year's add on a property with no row doesn't (D05-7) |
+| D37 | "Logged on site" and a photo's fallback read the boundary on the entry's start date through `loggedSiteBoundary`, one pure function with no clock. Today's readers (the overview's point, "Place on map", saved imagery) are unchanged |
+| D40 | Every box asks about the outline the view shows as it opens, and the write names it with the dates shown; reading 1 keeps a "no boundary" row's days. A redraw after "Remove it from every year" brings back a date no answer stated (D05-8) |
+| D42, D43 | Save's box is asked before the write is busy. The boundary's edit and drawing are registered tools |
+| D44 | Every new wait checks its token, and the late-answer scan has a check for each. QA's test shows the boxes stay open under another property, so the checks are reached |
+| D45 | The boundary's writes throw `WriteRefused`. Every failure shows "The boundary couldn't be saved." or "The boundary couldn't be deleted." |
+| O49, O50 | Today's plain case asks nothing (except D05-7's path). A past year asks under "Change the 2023 map?". On a date the boundary's tools are off with "The boundary can be changed on today's map." |
+| Design 6.5, 6.11 | The boxes, their order and their lines match the table and "Texts and labels" |
+| S04-43 | Three rows for the new boxes. The scan and the guard pass |
+| `core/domain/` purity | `boundary_changes.dart`, `logged_site.dart`, `map_views.dart` and `placement_texts.dart` read no clock and import nothing from outside `core/domain/`; the added date's local conversion is in the repository (D2). `layers_test.dart` passes |
+| D10, layers | `features/log/` reads the boundary through `core/data/photo_providers.dart`, not `features/map/`. No feature imports another |
+| O34 | Texts, names and comments are in American English, and the spelling tests pass |
+| NFR-15 | Dates and the plain case are validations in the writes. Nothing advises or blocks beyond them |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | `BoundaryTexts.deleteTitle` and `deleteMessage`, and `getBoundary` in `lib/` (observation 59). `confirmDeleteBoundary` and `deleteConfirm` are gone |
+| Obvious bugs | D05-7 and D05-8 |
+
+### Sprint 5 (v0.5.0) status after round 12
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-9 and S05-7: **Done** (round 7).
+- S05-3, S05-21, S05-16: **Done** (round 8).
+- S05-4: **Done** (round 8), with AC10 a phone check.
+- S05-25: **Done** (round 10).
+- S05-20: **Done** (round 11), with D05-5 and D05-6 fixed.
+- S05-10: **Done** (round 11), with AC11 a phone check.
+- S05-8: **Failed QA** (round 12): D05-7 and D05-8.
+- S05-17: **Todo**, moved to the next release with L3.
+- S05-5, S05-11, S05-14, S05-6, S05-26 to S05-29: **Todo**.
+
+**Open defects:** D05-7 (minor) and D05-8 (major), both S05-8's.
