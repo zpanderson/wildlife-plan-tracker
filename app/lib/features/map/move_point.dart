@@ -59,7 +59,8 @@ ScenePoint movingScenePoint(
 /// or "Fix position" (S05-4), on a past year "It moved later" or "Fix
 /// position" under the title "Change the 2023 map?" (S05-10 AC1, AC2), and
 /// on a date, or for a move started for a fix ([fixOnly]), "Fix position"
-/// alone (S05-10 AC8).
+/// alone (S05-10 AC8); for "Add an earlier place" ([earlierOn]), "It moved
+/// later" alone on its day (S05-6 AC2).
 class MovePointDialog extends StatelessWidget {
   const MovePointDialog({
     super.key,
@@ -69,6 +70,7 @@ class MovePointDialog extends StatelessWidget {
     this.featureId,
     this.question,
     this.fixOnly = false,
+    this.earlierOn,
   });
 
   final String name;
@@ -85,13 +87,20 @@ class MovePointDialog extends StatelessWidget {
   /// The move was started for a fix, from "Where it's been" (S05-6 AC4).
   final bool fixOnly;
 
+  /// The move was started for "Add an earlier place", with the day it moved
+  /// from the earlier place (S05-6 AC2): "It moved later" alone on that
+  /// day, under the tool's own title in every view (the year shown may not
+  /// be among the maps that change), whatever the plain case would say.
+  final DateTime? earlierOn;
+
   @override
   Widget build(BuildContext context) {
     final question = this.question;
     final asks =
         question != null &&
         featureId != null &&
-        changeBoxFor(question, fixOnly: fixOnly) != ChangeBox.plain;
+        (earlierOn != null ||
+            changeBoxFor(question, fixOnly: fixOnly) != ChangeBox.plain);
     final title = moveFeatureTitle(name);
     // Back and a tap outside close it as "Cancel" does; only a close from
     // outside (a reminder's `closeRootPopups`) gives null (D05-6).
@@ -117,7 +126,9 @@ class MovePointDialog extends StatelessWidget {
     return AlertDialog(
       scrollable: asks,
       title: Text(
-        asks && question != null ? changeBoxTitle(question, title) : title,
+        asks && question != null && earlierOn == null
+            ? changeBoxTitle(question, title)
+            : title,
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -138,6 +149,7 @@ class MovePointDialog extends StatelessWidget {
               name: name,
               kind: GeometryKind.point,
               fixOnly: fixOnly,
+              earlierOn: earlierOn,
             ),
           ],
         ],
