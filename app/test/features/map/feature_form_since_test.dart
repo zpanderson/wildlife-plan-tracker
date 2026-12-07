@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
+import 'package:wildlife_plan_tracker/core/data/place_writes.dart'
+    show ShownDates;
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -17,6 +19,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart'
+    show PlaceHistory;
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 
@@ -454,5 +458,64 @@ void main() {
         expect(await r.rows(r.feeder4), [('2025-03-01', point(feederAt))]);
       });
     }
+  });
+
+  group('QA S05-5 (round 13): the form\'s one write', () {
+    testWidgets('QA S05-5 AC4, AC6 (round 13, D40): the first place\'s date '
+        'changed by another write while the form is open: Save with a new '
+        'name and date says "The feature couldn\'t be saved.", the form '
+        'stays and nothing is written, the name included; with the date set '
+        'back to the one shown, the name alone saves', (tester) async {
+      final r = await SinceRanch.make();
+      await r.pump(tester);
+      await openEdit(tester, r.feeder4);
+      expect(sinceText(tester), 'Mar 1, 2025');
+
+      // Another write (here the repository's own) moves the first place.
+      final places = r.map.features.places;
+      final first = PlaceHistory(
+        (await r.map.features.getFeature(r.feeder4))!.placements,
+      ).places.first;
+      await places.setDate(
+        r.feeder4,
+        ShownDates.of(first),
+        DateTime.utc(2024, 6, 1),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(nameField, 'Feeder 5');
+      await tester.pump();
+      await setSince(tester, DateTime(2024, 1, 1));
+      await save(tester);
+      expect(tester.takeException(), isNull);
+      expect(form, findsOneWidget);
+      expect(find.text("The feature couldn't be saved."), findsOneWidget);
+      expect((await r.row(r.feeder4)).name, 'Feeder 4');
+      expect(await r.rows(r.feeder4), [('2024-06-01', point(feederAt))]);
+
+      // The date the form showed, set back: no place is written, so the
+      // name saves.
+      await setSince(tester, DateTime(2025, 3, 1));
+      await save(tester);
+      expect(form, findsNothing);
+      expect((await r.row(r.feeder4)).name, 'Feeder 5');
+      expect(await r.rows(r.feeder4), [('2024-06-01', point(feederAt))]);
+    });
+
+    testWidgets('QA S05-5 AC4 (round 13): a feature taken down keeps its '
+        '"not there" row when "On the property since" is cleared: only the '
+        'first place\'s date changes', (tester) async {
+      final r = await SinceRanch.make();
+      await r.pump(tester);
+      await openEdit(tester, r.feeder9);
+      expect(sinceText(tester), 'Mar 1, 2025');
+      await clearSince(tester);
+      await save(tester);
+      expect(form, findsNothing);
+      expect(await r.rows(r.feeder9), [
+        (null, point(feederAt)),
+        ('2026-06-02', null),
+      ]);
+    });
   });
 }

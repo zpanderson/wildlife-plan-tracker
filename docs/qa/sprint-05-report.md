@@ -4697,3 +4697,423 @@ later"). QA would add D05-8's steps once it is fixed.
 - S05-5, S05-11, S05-14, S05-6, S05-26 to S05-29: **Todo**.
 
 **Open defects:** D05-7 (minor) and D05-8 (major), both S05-8's.
+
+## Round 13: S05-5 and the S05-8 retest
+
+On 2026-12-07, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard 51eac7f`
+("Merge the S05-8 fixes (D05-7, D05-8, AC11) and S05-5 AC10 into
+sprint-05"). S05-5 is `0860019`, built on `4bb56af`. The fixes of D05-7
+and D05-8, S05-8 AC10 and AC11, and S05-5 AC10 are `83155a5`, built on
+`04ea35b` (the third triage). QA touched no file under `app/lib/`. A
+developer building S05-11 was running tests on this machine at the same
+time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-5 "No longer there", and "On the property since" | 10 | 10 | 0 | 0 | Done |
+| S05-8 The boundary by date (retest) | 11 | 11 | 0 | 0 | Done |
+
+- **S05-5 passes.** The sheet's "Remove" asks "Remove Feeder 4?" with
+  "No longer there" (its line, "Change date" from the day after the place
+  shown began to today, the advice) and "Delete", which opens today's
+  dialog unchanged. "No longer there" keeps the feature, its entries and
+  its photos, and takes it off today's map from its date. "It's back"
+  puts it back from a date with the shape it last had. The form's "On the
+  property since" dates the first place. With a changed name, both are
+  written in one transaction, so a refused date writes neither. On the
+  day the place shown began, the box says why "No longer there" waits a
+  day (AC10).
+- **D05-7 is fixed.** QA reran round 12's steps through the writes. "Add
+  to the 2023 map?" on a property with no boundary row writes
+  `firstBoundaryId` from the beginning, and its added date is today. That
+  day "The property changed" is refused and "Fix the outline" is written.
+  The developer's widget test runs the same steps through the screen.
+- **D05-8 is fixed.** QA reran round 12's steps both ways ("No boundary
+  yet" and "It changed later" on the 2023 map). After "Remove it from
+  every year", a boundary drawn again is the first row from the
+  beginning, on 2023's map and every earlier one, with no second row.
+- **S05-8 AC10 and AC11 pass.** AC1, AC2, AC5 and AC9, which failed or
+  depended on the defects, now pass. S05-8 is **Done**.
+- No defect. **Observations 60 to 62** are new:
+  - 60: a 4 dp overflow of the Map tab's overlays under a long message
+    at 2.0x text;
+  - 61: "Where it's been" is named by lines while S05-6 may slip;
+  - 62: `insertRow`'s restore, for the sync design pass.
+  None needs the owner.
+
+### Results of analyze and test (round 13)
+
+Run from `app/` after `git reset --hard 51eac7f`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's four changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,098 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time, with QA's tests | All passed: **9,418 passed, 12 skipped, 0 failed** (701 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 234 files, 2,943 passed, 3 skipped (25:08). Shard 2: 234 files, 3,476 passed, 7 skipped (25:18, beside shard 1). Shard 3: 233 files, 2,999 passed, 2 skipped (19:19, started when shard 1 ended, beside the end of shard 2; the S05-11 developer's runs shared the machine). That is the handoff's 9,400 plus QA's 18 (shard 1: 11; shard 3: 7). The 12 skipped are the test host's, as in round 12. No shard hung. The shards' only warnings are drift's "database class created multiple times", from older files |
+
+Logs are in the session's scratchpad:
+
+- `qa-r13-shard1.log` to `qa-r13-shard3.log`, with
+  `qa-r13-shardk-files.txt` for each shard's file list and `.start` and
+  `.end` for its times (Unix seconds);
+- `qa-r13-setup.log` and `qa-r13-analyze.log`;
+- `qa-r13-overflow.log`: the overflow's details (observation 60).
+
+QA added 18 tests, all run, none skipped, all formatted, filed by unit
+(T1):
+
+- `test/core/data/feature_service_test.dart`, the service's own file, in
+  `group('QA S05-5 (round 13): update with "On the property since"')`
+  (6):
+  - The name and the first place's date are written together; null
+    makes the place "from the beginning".
+  - **D40:** the first place's date is changed by another write after the
+    form opened. The update is refused as `changed`, and the name isn't
+    written either.
+  - A date in the future is refused and writes nothing, the name
+    included.
+  - Fields that fail their check (another kind's type) write no date; a
+    deleted feature takes neither.
+  - Without `firstPlace` it is the repository's update alone: the name is
+    written and no place, even when the places changed meanwhile.
+  - **No hang:** the one-transaction update, a watched query, another
+    feature's `setDate`, a plain update and a read are started together
+    on the real database. All finish within a 10-second limit, each with
+    its result.
+- `test/features/map/feature_form_since_test.dart`, the form's file, in
+  `group('QA S05-5 (round 13): the form\'s one write')` (2):
+  - **D40 through the form:** another write moves Feeder 4's first place
+    to Jun 1, 2024 while the edit form is open. Save with "Feeder 5" and
+    Jan 1, 2024 says "The feature couldn't be saved.", the form stays, and
+    nothing is written, the name included. With the date set back to the
+    one the form showed, Save writes the name alone.
+  - Feeder 9 (taken down on Jun 2, 2026), "On the property since"
+    cleared: the first place is from the beginning, and the "not there"
+    row stays.
+- `test/features/map/feature_sheet_remove_test.dart`, the story's sheet
+  file, in `group('QA S05-5 (round 13)')` (5):
+  - **D40 in the box:** another write moves Feeder 4 while "Remove
+    Feeder 4?" is open. "No longer there" is refused (a real
+    `WriteRefused`, not a fake's), "The change couldn't be saved." shows
+    over the sheet, which stays, and nothing more is written.
+  - **Reading 3's second case:** removed today with 2026 chosen. The
+    sheet reads "Removed Dec 5, 2026" with no "It's back". "Remove" says
+    "Feeder 4 is already marked removed from Dec 5, 2026." and offers
+    "Delete". Today's map hasn't the feature.
+  - **The year boundary:** with 2026 chosen, "No longer there" from Jan
+    1, 2026. The line names the date, and the advice counts the two 2026
+    entries. Once it is saved, Feeder 4 leaves 2026's map and stays on
+    2025's, whose sheet reads "Removed Jan 1, 2026" with "It's back" off.
+  - **Long names:** on a 360 x 640 dp phone at 2.0x text with a
+    60-character name, "Remove …?" and "Put … back on the map?" scroll,
+    nothing overflows, and every button can be scrolled to and hit.
+  - **Observation 60 (as built):** on the same phone, "No longer there"
+    with a 60-character name. The message lifts the Map tab's overlays
+    until their column overflows by 4 dp. With 50 characters nothing
+    overflows.
+- `test/core/data/place_writes_qa_test.dart`, the writes' QA file, in
+  `group('QA S05-8 (round 13): D05-7 and D05-8 retest, AC10')` (5):
+  - **D05-7's steps:** the row is `firstBoundaryId`, from the beginning,
+    created today. The outline is on 2009's, 2023's and today's maps, and
+    `boundaryAddedOn` is today. That day "The property changed" is
+    refused as `invalid`, writing nothing, and "Fix the outline" is
+    written, with the derived copy. The next day "The property changed"
+    is written.
+  - **D05-8's steps, twice:** "No boundary yet" and "It changed later"
+    on the 2023 map, each dating the first row Jan 1, 2024. After "Remove
+    it from every year" and `setBoundary`, the only live row is the
+    first, from the beginning, with the new outline and its first
+    `created_at`. The other row stays deleted. The outline is on the maps
+    of 2009, 2023, 2024 and 2026 and on Jun 1, 2023. Observation 55, as
+    decided: the same day "The property changed" is written.
+  - After "No boundary from" (a dated "no boundary" row) and "Remove it
+    from every year", a past year's "Add to the 2023 map?" restores the
+    first row from the beginning with its `created_at`. The "no
+    boundary" row stays deleted.
+  - **Reading 1:** `storeFromAnotherPhone` restores a deleted first row
+    sent live, with the date and outline sent and its `created_at` kept.
+    A deleted row that isn't the first still fails on its key and stores
+    nothing (observation 34, as built).
+
+### S05-5 "No longer there", and "On the property since"
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `feature_sheet_remove_test.dart` S05-5 AC1 (3). The sheet's button reads "Remove" (48 dp), not "Delete". "Remove Feeder 4?" has "No longer there" with "From today. It stays on earlier years' maps with its entries and photos." and "Change date", then "Delete" with "It was a mistake. It goes from every year.", and "Cancel". "No longer there" is first, and each button is at least 48 dp. "Change date" runs from Mar 2, 2025 (the day after the place began) to today, today first, with the helper, and the line then names the date. "Cancel" writes nothing. `feature_details_test.dart`: the texts. QA: the box at 2.0x text with a 60-character name. Read: `RemoveFeatureDialog` takes `offerNoLongerThere`'s limits and default for the question the sheet built from the place the view shows | PASS |
+| 2 | S05-5 AC2 (4). Once saved, the feature, its photo and its three entries' links are kept. It is off today's map, on 2025's and 2026's, and not on 2024's. "Feeder 4 is off the map from Dec 5, 2026." shows in the Map tab. The Entry screen still names it, without "(deleted)". The advice ("1 entry after Nov 1, 2026 names Feeder 4. The entry keeps it.", "2 entries after Jun 1, 2026 …") never blocks the save, which takes the date chosen. With 2026 chosen it stays on 2026's map. QA: Jan 1, 2026 with 2026 chosen (the year boundary), and removed today (reading 3) | PASS |
+| 3 | S05-5 AC3 (2). "Delete" closes the box, and "Delete Feeder 4?" shows with its sentence and buttons unchanged; "Cancel" returns to the sheet. "Delete" there soft-deletes the feature, its placements and its photo with one `deleted_at`, and closes the sheet; the entry reads "Feeder 4 (deleted)". The older tests that tapped the sheet's "Delete" now tap "Remove", then "Delete", with the dialog's assertions unchanged (read in the diff). Read: `_remove` calls `_delete`, unchanged apart from its doc | PASS |
+| 4 | `feature_form_since_test.dart` S05-5 AC4 (7). The field is blank by default, with "Leave blank if it has always been there."; left blank, the feature is there from the beginning. The picker runs to today, today first, and a date keeps the feature off earlier years' maps. It counts for "Discard changes?" (set, cleared, and an edited feature's date set back is no change). An edited feature shows its first place's date; a new date is written, and cleared it is "from the beginning". A name alone writes no place. Past a later place it shows S05-13's advice, which doesn't block. QA (unit): the service's one write, both paths, and no hang. QA (widget): a feature taken down, its date cleared. Read: `_since` is in `_inputs` (D31, D42), set in `initState` before the session snapshots it, so the edit form opens unchanged | PASS |
+| 5 | S05-5 AC5 (5). With 2026 chosen, Feeder 9 (taken down on Jun 2, 2026) reads "Removed Jun 2, 2026" with "It's back" (48 dp). Its box has the title, "From today. Earlier dates don't change.", "Change date" (Jun 3, 2026 to today, today first, with the helper), "Maps that change: 2026, and today's.", "Put it back" and "Cancel". "Put it back" adds a row from today with the last shape, and "Feeder 9 is back from Dec 5, 2026." shows. "Change date" changes the line and the write; "Cancel" writes nothing. A feature not removed has no button. On 2025's map and on a date the button shows but is off. Read: `offersBack` is `offerBack(question).isOffered`, and `onBack` is null unless `toolsOnIn` | PASS |
+| 6 | S05-5 AC6 (7). "No longer there" and "It's back", failed and refused, say "The change couldn't be saved." over the sheet, which stays and works, and nothing is written. "Delete" refused says "The feature couldn't be deleted." "No longer there" ending after Creek Place became current pops nothing and says nothing, and a refusal then still says so (D04-17). `feature_form_since_test.dart` S05-5 AC6 (2): the form's date failed or refused gives "The feature couldn't be saved.", and the name isn't written. QA: real `changed` refusals in the box and the form (D40) | PASS |
+| 7 | S05-5 AC7 (2). `system_bar_surfaces.dart` has `_FeatureSheetState._remove` and `_back`. "Put Feeder 9 back on the map?"'s buttons are at least 48 dp (the Remove box's are in AC1). S04-43's scan and guard pass in the shards | PASS |
+| 8 | S05-5 AC8 (2). "Add photos" tapped while "No longer there" writes opens nothing, and the sheet closes when the write ends; after a failure it opens again. `late_answers_qa_test.dart`'s observation 120 test (below) covers "Delete". Read: `_addPhotos` returns while `_closing`; `_noLongerThere` and `_back` set it during the write and clear it on failure | PASS |
+| 9 | `placement_checks_test.dart` S05-5 AC9 (5): "after the removal on …" and "before the removal on …"; a place still reads "the place from …"; the row named is the one the date sits next to; and of two rows on one date, the one that counts. `feature_form_since_test.dart` S05-5 AC9: Feeder 9 on the form. QA round 4's test changed, with its dated note: "the removal on Jun 2, 2025" | PASS |
+| 10 | `feature_sheet_remove_test.dart` S05-5 AC10 (4). Feeder 4 moved today, on today's map and with 2026 chosen: no "No longer there" or "Change date"; "Feeder 4 has been here since today, so "No longer there" can be chosen from tomorrow." then once "To change that, use "Where it's been".", above "Delete", which opens today's dialog. An area added with "On the property since" today reads "Food plot 2 has had this shape since today, …". A place from yesterday is offered, with no line. `placement_changes_test.dart` "S05-5 AC10, S05-8 AC11" (3) and `placement_texts_test.dart` (1). QA round 4's generated test, changed (below), checks the reason over hundreds of histories. Read: `offerNoLongerThere` returns `beganToday` only off a past year, after the "already removed" and "something follows" cases | PASS |
+
+**What the brief asked to check.**
+
+- **`FeatureService.update`, both paths.**
+  - With the date changed, the fields (`MapFeatureRepository.update`)
+    and S05-9's `setDate` run in one `db.transaction`. Each opens its
+    own, which drift nests as savepoints. A `WriteRefused` from `setDate`
+    (`changed`, `gone`, `invalid`) or an `ArgumentError` from the fields
+    rolls both back. QA's unit tests show each case, and QA's form test
+    shows a real `changed` refusal with the name left unwritten.
+  - With the date unchanged (`firstPlace` null), it is the repository's
+    update alone, as in v0.4.0. A name edit never waits on the places
+    and is never refused by them.
+  - **Hangs.** Inside the transaction, every read and write runs in
+    drift's transaction zone. `stamp()` reads the user id in the
+    caller's zone and caches only the value (`LocalSettingsRepository`),
+    and nothing in either write awaits work started outside it. So on a
+    phone the transaction can't wait on itself; other queries wait for
+    it to end, as with every write.
+  - The hang in `save_busy_test.dart` came from the test itself: its
+    held `update` (a gate the test opens later) ran inside the
+    transaction and held the database while the test pumped. Routing an
+    unchanged date around the transaction is right on its own (D41: a
+    Save writes only what changed), not only a workaround for the test.
+    QA's no-hang test runs the transaction beside a watched query and
+    three other calls on the real database.
+  - The form decides "changed" by comparing UTC calendar dates
+    (`pickChangeDate` and `Place.firstDay` both give them). So a date set
+    back to the one shown is no change, for Save and for "Discard
+    changes?" alike.
+- **"On the property since" in the snapshot.** `_inputs` ends with
+  `_since` (D31, D42). It is set in `initState` from the first place
+  before the session takes its first snapshot, so an edit form opens
+  unchanged. The developer's D31 test and the AC4 tests check that a date
+  picked, cleared or set back changes `hasChanges` as it should.
+- **Observation 120's test** (`late_answers_qa_test.dart`, "QA D04-17
+  (reading 5), S05-5 AC8: the sheet's own "Delete" with "Add photos"
+  tapped during its write …"). It lost "(as built)", and its dated note
+  quotes the old name (T3). It now taps "Remove", then "Delete", holds
+  the delete and taps "Add photos" (nothing opens). Then it lets the
+  write end and checks that the feature is deleted, the sheet is closed,
+  no "Add photos" sheet is left and the Map tab shows. That is what AC8
+  asks.
+- **D35 to D46.**
+  - "No longer there" adds a "not there" row, and "It's back" a row with
+    the last shape. "Delete" stays the soft delete (D35, D38).
+  - The boxes and the form name the place with the dates shown, and a
+    change underneath is refused (D40; QA's tests).
+  - The form writes the date only when it changed (D41), and `_since` is
+    one of the form's inputs (D42).
+  - Every new wait takes and checks its token: `_remove`,
+    `_noLongerThere`, `_back`, the boxes' "Change date" and `_pickSince`.
+    The late-answer scan passes (D44).
+  - The new writes throw `WriteRefused`, and the screens show their
+    message for it and for an `Exception` (D45).
+- **NFR-15.** The date limits are validations, in the picker and in the
+  write. The advice under "No longer there" and under "On the property
+  since" never blocks a save (tests in AC2 and AC4).
+- **O34.** The new texts, names and comments are in American English,
+  and the spelling tests pass.
+
+**The developer's readings (S05-5).**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. After "No longer there" or "It's back" the sheet closes in every view, the current year's included | **Agreed** (triage: no change). The message goes to the Map tab, which the sheet covers, and "Delete" closes the sheet too. QA's tests with 2026 chosen see the sheet close and the feature stay on the map |
+| 2. Today's "Remove" box has no maps line | **Agreed.** Design 6.11 lists none for it, and the triage changed the "Texts and labels" row to say so |
+| 3. Two cases with no line: a place that began today, and "It's back" for a feature removed today | **First case:** built as S05-5 AC10, and it passes. **Second case: agreed** (triage: no change): no day after the "not there" date is left. QA's test pins it: the sheet reads "Removed Dec 5, 2026" with no "It's back", and "Remove" says it is already marked removed. Until S05-6 ships, such a removal can be undone only from the next day (observation 61) |
+| 4. "Clear date", the clear button's tooltip, had no row | **Agreed.** The triage added the row, and the code reads `FeatureFormTexts.clearSince` = "Clear date" |
+| 5. A sheet opened for a feature the view hasn't asks "Remove" about no place: "Delete" only | **Agreed.** There is no place in that view to end (D40). `offerNoLongerThere` isn't asked, so no line shows |
+| AC10's handoff: reading 3's second case stays as decided | **Agreed**, as above |
+
+### S05-8 The boundary by date (retest)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | As in round 12, now with D05-7's path too. `boundary_change_box_test.dart` "S05-8 AC10 (D05-7)" draws the first boundary through "Add to the 2023 map?", then "Show today", "Edit shape" and Save: no box, and a fix of the one row. QA: D05-7's steps through the writes | PASS |
+| 2 | As in round 12, now with D05-8 fixed. After "Remove it from every year", a boundary drawn again holds in every year (`place_writes_test.dart` and `boundary_change_box_test.dart` "S05-8 AC10"; QA: D05-8's steps both ways). The changed QA round 3 test (below). AC11's line in today's box (below) | PASS |
+| 3, 4, 6, 7, 8 | As in round 12. Their tests pass unchanged in the shards. The fix touched no reader of "Logged on site" and added no wait, write or surface; the late-answer, write-refusal and system-bar scans pass | PASS |
+| 5 | As in round 12. "No boundary yet" and "It changed later" followed by "Remove it from every year" no longer leave a date to come back (D05-8; QA's tests). "Add to the 2023 map?" after a removal restores the first row from the beginning (the developer's test and QA's). The past year's boxes now give AC11's lines | PASS |
+| 9 | `place_writes_test.dart` "S05-8 AC9" (5) and "S05-8 AC10" (5): the added date is the first row's `created_at` on every path, the past year's add included. QA: D05-7's steps (refused as `invalid` that day, written the next) | PASS |
+| 10 | `place_writes_test.dart` "S05-8 AC10" (5). A past year's add on a property that never had a boundary writes `firstBoundaryId` from the beginning, created today: "The property changed" is refused and "Fix the outline" written. With a live row the add is a new id. After "No boundary yet" or "It changed later", "Remove it from every year" and `setBoundary` restore the first row from the beginning, with no second row and the other row deleted. Observation 55: the added date is kept. After a removal, the add restores the row with its `created_at`. `boundary_change_box_test.dart` "S05-8 AC10" (2): D05-7's and D05-8's steps through the screen. QA (5): round 12's steps rerun, the add after a dated "no boundary" row, and reading 1. Read: `_putFirstBoundary` is the one path that writes the first row; `addToYear` uses `firstBoundaryId` when `c.before` is empty; `insertRow` sends that id to `_putFirstBoundary` | PASS |
+| 11 | `boundary_change_box_test.dart` "S05-8 AC11" (7). Today's delete box on the day the outline began shows "The property has had this boundary since today, so "No boundary from" can be chosen from tomorrow." in place of "No boundary from", above "Remove it from every year", with no "Where it's been" line and buttons of 48 dp. The next day there is no line. The past year's Save box (after "Fix the outline") and delete box have their lines. An outline that wasn't the first and changed later has two lines. The Dec 31 line shows once in each box. Today's Save box has no line. `boundary_changes_test.dart` "S05-8 AC11" (5): each kind's text, the lines for each box, the Dec 31 line once, the began-today line, and no line without a reason. QA round 12's observation 56 test, changed (below). Read: the boxes ask `offerMoved` and `offerMovedLater`, or `offerNotThereYet` and `offerNoLongerThere`, of the same question, and `boundaryWhyNotOfferedLines` drops repeats | PASS |
+
+**D05-7: fixed.** QA's round 12 steps, rerun as a test against the fix
+(above), pass. The row is `firstBoundaryId`, the added date is today, the
+plain case holds, and the next day "The property changed" is written.
+
+**D05-8: fixed.** QA's round 12 steps pass both ways. The first row is
+restored from the beginning, so 2023's map and every earlier one have
+the new outline, and entries logged then are judged against it.
+`_writeFirstBoundary` and `addToYear` both go through `_putFirstBoundary`,
+so no path restores the old date.
+
+**The tests the fix changed.**
+
+- **QA round 3's** "QA S05-1 AC7, S05-8 AC10: a deleted first row with a
+  date is restored from the beginning; …" (`property_boundary_test.dart`)
+  now expects no date. Still right: it is exactly decision 14, and the
+  rest of the test (a live row that says nothing is left as it is, and
+  the derived copy) is unchanged. Its dated note quotes the old name.
+- **QA round 4's** generated test (`placement_changes_qa_test.dart`,
+  `_expectedOffer`) now expects `beganToday` when the place shown began
+  today, off a past year. Still right: the check sits after the past
+  year's branch and after "something follows", as in the code, so the
+  oracle still checks every other case independently. Its dated note
+  says what changed.
+- **QA round 12's** observation 56 test is now "QA S05-8 AC11 (round 12,
+  observation 56)", without "(as built)". It checks the reason, the
+  boundary's line, the write's refusal that day and the offer the next.
+  Right.
+- **QA round 12's** D05-7 and D05-8 "(as built)" tests were deleted. The
+  file's header says so, and QA's round 13 group reruns their steps.
+
+**The fix batch's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. `insertRow` restores the first row whenever it is stored, so `storeFromAnotherPhone` restores a deleted first row another phone sends live | **Safe for v0.5.0; a question for the sync design pass** (observation 62). Nothing calls `storeFromAnotherPhone` until sync, so no phone can reach it. It replaces a failure on the row's key (observation 34) with the only write D36 allows (one first row per property), and keeps the row's `created_at`, so the added date stays. Whether a live row from another phone should bring back a row this phone deleted ("Remove it from every year"), and whose stamps the merge keeps, are the sync pass's to decide, as observation 34 says for every other row. QA's test pins both halves |
+| 2. The delete box's lines sit together above "Remove it from every year" | **Agreed.** The features' boxes also put their lines after the answers offered. Today's box has one dated answer, so its line is in that answer's place, as AC11 says. The one past-year case where a line follows an offered answer reads naturally |
+| 3. `beganToday` in any view but a past year, a date of today included | **Agreed.** A date's tools are off, so no screen shows it there; on a past date the place shown can't have begun today |
+| 4. "The property already has no boundary from Jun 2, 2023." in the present on a past year's box | **Agreed.** It is the row's text in "Texts and labels", and the features' "Feeder 4 is already marked removed from …" is in the present too |
+| S05-5's AC10 handoff reading: a feature removed today shows no "It's back" | **Agreed** (above) |
+
+### T1 to T3 for the new and changed test files (round 13)
+
+- **T1.**
+  - The developer's new files are named for their units:
+    `feature_sheet_remove_test.dart` (the sheet's "Remove" and "It's
+    back") and `feature_form_since_test.dart` (the form's date). The
+    domain tests are groups in their units' files.
+  - QA's tests are `group('QA …')`s in the units' files:
+    `feature_service_test.dart` (the service),
+    `feature_form_since_test.dart`, `feature_sheet_remove_test.dart` and
+    the writes' QA file `place_writes_qa_test.dart`. The round is in each
+    name; no file is named for a round.
+  - The tests S05-5 changed in older round-named files stay where they
+    are: S05-5 changed a tap in them but didn't rewrite their units.
+- **T2.** No new or changed file imports a test file. QA used each file's
+  own fixture (`RemoveRanch`, `SinceRanch`, and `PhotoData` through the
+  file's existing import) and `test/support/`. `test_imports_test.dart`
+  passes.
+- **T3.**
+  - Gone: QA's "(as built, D05-7)" test, the two "(as built, D05-8)"
+    tests and the "(as built, observation 56)" test, each replaced by a
+    test of the fixed behavior. Observation 120's test lost "(as built)".
+  - Added by QA: observation 60's, in `feature_sheet_remove_test.dart`,
+    and observation 34's second half, in the reading 1 test in
+    `place_writes_qa_test.dart`.
+  - That makes 50: round 12's 53, less the four the fixes closed and
+    observation 120's, plus QA's two.
+  - **Those that remain, and why:**
+    - Observation 60's goes with a fix of `MapOverlays`' layout, or is
+      renamed if the analyst closes it "No change".
+    - Observation 57's is replaced by S05-11's test of "Property
+      boundary" from "Add" on a past year.
+    - Observation 31's "Remove this change" half and observation 34's
+      (now two tests) stay until the sync design pass, and observation
+      47's goes with S05-27.
+    - The rest are as in rounds 11 and 12, with the v0.4.0 rounds' as
+      listed in round 6.
+
+### Defects (round 13)
+
+None. D05-7 and D05-8 are fixed.
+
+### Observations (round 13; not defects)
+
+60. **A long message overflows the Map tab's overlays at 2.0x text**
+    (S05-5 AC2, AC5; `map_overlays.dart`; minor, for the analyst).
+    - On a 360 x 640 dp phone at 2.0x text, "… is off the map from Dec 5,
+      2026." or "… is back from Dec 5, 2026." for a feature with a
+      60-character name lifts the overlays (S03-32 AC6). While the
+      message shows, `MapOverlays._layout`'s column, given 60 dp,
+      overflows by 4 dp. Seen on today's map and with 2026 chosen.
+    - Not seen at 2.0x with 20 to 55 characters or with 100 (the message
+      wraps differently), nor with 60 or 100 characters at 1.3x, nor 100
+      at 1.0x. The boxes themselves scroll and don't overflow (QA's
+      test).
+    - The cause is the overlays' layout under a tall snack bar, not
+      S05-5's code (`map_overlays.dart` is unchanged since S05-3). An
+      older Map tab message as tall, such as "Feeder 4 … added. Your
+      filters hide it." with a long name, may do the same; QA didn't
+      check them. A release build clips the 4 dp; a debug build shows
+      the stripes.
+    - QA's "(as built, observation 60)" test pins it. A small fix (clip
+      the column, or let the action give way as the bottom card does)
+      could join a map story.
+61. **"Where it's been" is named before it exists** (S05-5 AC10, S05-13
+    AC3; for the analyst and the release).
+    - "To change that, use "Where it's been"." closes the Remove box's
+      lines, and S05-10's and S05-13's. S05-6, which builds "Where it's
+      been", is `Todo` and may slip by the owner's decision.
+    - Until it ships, a feature removed today by mistake can be put back
+      only from tomorrow ("It's back"), and one that moved today can't be
+      ended today. If S05-6 slips, the closing line points to nothing.
+    - Nothing to do while S05-6 is planned for v0.5.0. If it slips, the
+      closing line should go with it.
+62. **The first boundary row's restore in a merge** (the fix batch's
+    reading 1; for the sync design pass, beside observation 34).
+    - `BoundaryPlaceWrites.insertRow` now restores the first row when it
+      is stored. So `storeFromAnotherPhone` brings back a first row this
+      phone deleted when another phone sends it live, with the date and
+      outline sent and this phone's stamp. Other deleted rows still fail
+      on their key (observation 34).
+    - Nothing calls it until sync. Delete against live, and whose stamps
+      win, are the sync pass's to decide, for the first row as for the
+      rest.
+
+### The owner's phone steps (round 13)
+
+S05-5 and S05-8 have no `[manual]` criterion. Good phone checks for the
+release:
+
+- **S05-5:** open a feeder's sheet, "Remove", "No longer there": it
+  leaves today's map, and "Feeder 4 is off the map from …" shows. Choose
+  this year in "Filters": the sheet reads "Removed …" (with "It's back"
+  from the next day on); "Put it back". Edit a feature and set "On the
+  property since", then choose an earlier year in "Filters" to see it
+  gone. At the phone's largest text, with a long name, watch the Map
+  tab's buttons while the message shows (observation 60).
+- **S05-8:** D05-8's steps. Draw a boundary. On the 2023 map, "Edit
+  shape", Save, "It changed later". On today's map, "Delete boundary",
+  "Remove it from every year". Draw it again: 2023's map has it. After
+  "The property changed" today, "Delete boundary" says "The property has
+  had this boundary since today, …".
+
+### Review of the code against CLAUDE.md and the decisions (round 13)
+
+| Rule | Finding |
+| --- | --- |
+| D35, D38 | "No longer there" is a "not there" row, and "It's back" a row with the last shape. "Delete" stays the soft delete, with the placements and photos |
+| D36 | Every path that writes the boundary's first row with no live row uses `firstBoundaryId`, through `_putFirstBoundary`; no second first row is made |
+| D40 | The Remove and Back boxes and the form name the place with the dates shown, and a change underneath is refused, writing nothing (QA's real refusals). "Remove it from every year" leaves no date to come back |
+| D41 | The form writes the first place's date only when it changed |
+| D42, D31 | "On the property since" is one of the form's inputs, snapshotted when the form opens |
+| D44 | Every new wait takes and checks its token; the late-answer scan passes |
+| D45 | The new writes throw `WriteRefused`; the screens show their messages for it and for an `Exception` |
+| S04-43 | Rows for `_remove` and `_back`; the scan and the guard pass |
+| `core/domain/` purity | `feature_details.dart` imports only `formatting.dart` from the domain. `placement_changes.dart`, `placement_texts.dart`, `placement_checks.dart` and `boundary_changes.dart` read no clock. `layers_test.dart` passes |
+| NFR-15, O18 | Date limits are validations; the advice never blocks |
+| O34 | Texts, names and comments are in American English; the spelling tests pass |
+| Offline, secrets, packages | Nothing needs the network, there are no secrets, and no package was added |
+| Dead code | `BoundaryTexts.deleteTitle` and `deleteMessage` are gone (observation 59). None found in S05-5 |
+| Obvious bugs | None. Observation 60 is a layout edge outside S05-5's files |
+
+### Sprint 5 (v0.5.0) status after round 13
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-9 and S05-7: **Done** (round 7).
+- S05-3, S05-21, S05-16: **Done** (round 8).
+- S05-4: **Done** (round 8), with AC10 a phone check.
+- S05-25: **Done** (round 10).
+- S05-20: **Done** (round 11), with D05-5 and D05-6 fixed.
+- S05-10: **Done** (round 11), with AC11 a phone check.
+- S05-5: **Done** (round 13).
+- S05-8: **Done** (round 13), with D05-7 and D05-8 fixed.
+- S05-17: **Todo**, moved to the next release with L3.
+- S05-11, S05-14, S05-6, S05-26 to S05-29: **Todo**.
+
+**Open defects:** none.

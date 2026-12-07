@@ -2004,6 +2004,218 @@ void main() {
       expect((await boundaryHistory(propertyId)).inYear(2025), isNull);
     });
   });
+
+  group('QA S05-8 (round 13): D05-7 and D05-8 retest, AC10', () {
+    /// The outline [view] shows, as a box would name it.
+    Future<ShownDates> shownOn(String id, MapShown view) async =>
+        ShownDates.of((await boundaryHistory(id)).shownIn(view)!);
+
+    test('QA S05-8 AC9, AC10 (round 13, D05-7 retest): round 12\'s steps: '
+        '"Add to the 2023 map?" on a property added in 2009 that never had '
+        'a boundary writes the first row (`firstBoundaryId`) from the '
+        'beginning, created today; the added date is today, so "The '
+        'property changed" is refused as invalid that day and "Fix the '
+        'outline" is written', () async {
+      data.stamps.now = _now;
+      final add = offerYearAdd(
+        await boundaryHistory(propertyId),
+        _y2023,
+        _today,
+      );
+      expect(add, const YearAdd(null));
+      await boundary.addToYear(propertyId, add!, year: 2023, shape: outline(1));
+      final rows = await rawBoundary(propertyId);
+      expect(rows, hasLength(1));
+      expect(rows.single.id, firstBoundaryId(propertyId));
+      expect(rows.single.from, isNull);
+      expect(rows.single.createdAt, _now);
+      expect(await data.properties.boundaryAddedOn(propertyId), _today);
+      for (final view in [_y2023, const MapShown.year(2009), MapShown.today]) {
+        expect(
+          (await boundaryHistory(propertyId)).shownIn(view)?.shape,
+          outline(1),
+          reason: '$view',
+        );
+      }
+      final before = await snapshot();
+      await expectLater(
+        boundary.moved(
+          propertyId,
+          await shownOn(propertyId, MapShown.today),
+          date: _today,
+          shape: outline(2),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await snapshot(), before);
+      await boundary.fix(
+        propertyId,
+        await shownOn(propertyId, MapShown.today),
+        outline(2),
+      );
+      final after = await boundaryHistory(propertyId);
+      expect(after.rows, hasLength(1));
+      expect(after.today!.shape, outline(2));
+      expect(await boundaryCopy(propertyId), toGeoJson(outline(2)));
+      // The next day the edit asks, and "The property changed" is written.
+      data.stamps.now = DateTime.utc(2026, 12, 6, 15);
+      await boundary.moved(
+        propertyId,
+        await shownOn(propertyId, MapShown.today),
+        date: day(2026, 12, 6),
+        shape: outline(3),
+      );
+      expect((await boundaryHistory(propertyId)).rows, hasLength(2));
+    });
+
+    for (final how in ['No boundary yet', 'It changed later']) {
+      test('QA S05-8 AC2, AC5, AC10 (round 13, D05-8 retest): round 12\'s '
+          'steps with "$how" on the 2023 map: after "Remove it from every '
+          'year", a boundary drawn again on today\'s map is the first row '
+          'from the beginning, on 2023\'s map and earlier, with no second '
+          'row; the other rows stay deleted', () async {
+        data.stamps.now = DateTime.utc(2025, 3, 3, 15);
+        await data.properties.setBoundary(propertyId, outline(1));
+        data.stamps.now = _now;
+        final shown = await shownOn(propertyId, _y2023);
+        if (how == 'No boundary yet') {
+          await boundary.setDate(propertyId, shown, day(2024), view: _y2023);
+        } else {
+          await boundary.movedLater(
+            propertyId,
+            shown,
+            date: day(2024),
+            shape: outline(2),
+            view: _y2023,
+          );
+        }
+        expect(
+          (await rawBoundary(propertyId))
+              .singleWhere((r) => r.id == firstBoundaryId(propertyId))
+              .from,
+          '2024-01-01',
+        );
+        await data.properties.clearBoundary(propertyId);
+        expect((await boundaryHistory(propertyId)).rows, isEmpty);
+        await data.properties.setBoundary(propertyId, outline(3));
+        final raw = await rawBoundary(propertyId);
+        final live = [
+          for (final r in raw)
+            if (r.deletedAt == null) r,
+        ];
+        expect(live.map((r) => r.id), [firstBoundaryId(propertyId)]);
+        expect(live.single.from, isNull);
+        expect(live.single.shape, toGeoJson(outline(3)));
+        expect(
+          live.single.createdAt,
+          DateTime.utc(2025, 3, 3, 15),
+          reason: 'its created_at kept (observation 55)',
+        );
+        expect(raw, hasLength(how == 'No boundary yet' ? 1 : 2));
+        final h = await boundaryHistory(propertyId);
+        for (final year in [2009, 2023, 2024, 2026]) {
+          expect(h.inYear(year)?.shape, outline(3), reason: '$year');
+        }
+        expect(h.onDate(day(2023, 6, 1))?.shape, outline(3));
+        expect(await boundaryCopy(propertyId), toGeoJson(outline(3)));
+        // Observation 55, as decided (decision 14): the added date is the
+        // day it was first drawn, so the same day "The property changed"
+        // is offered and written.
+        expect(
+          await data.properties.boundaryAddedOn(propertyId),
+          day(2025, 3, 3),
+        );
+        await boundary.moved(
+          propertyId,
+          await shownOn(propertyId, MapShown.today),
+          date: _today,
+          shape: outline(4),
+        );
+        expect((await boundaryHistory(propertyId)).today!.shape, outline(4));
+      });
+    }
+
+    test('QA S05-8 AC10 (round 13): after "No boundary from" dated, then '
+        '"Remove it from every year", a past year\'s "Add to the 2023 map?" '
+        'restores the first row from the beginning too, with its created_at, '
+        'and no second row', () async {
+      data.stamps.now = DateTime.utc(2025, 3, 3, 15);
+      await data.properties.setBoundary(propertyId, outline(1));
+      data.stamps.now = _now;
+      await boundary.notThereFrom(
+        propertyId,
+        await shownOn(propertyId, MapShown.today),
+        date: day(2026, 6),
+        view: MapShown.today,
+      );
+      await data.properties.clearBoundary(propertyId);
+      final add = offerYearAdd(
+        await boundaryHistory(propertyId),
+        _y2023,
+        _today,
+      );
+      expect(add, const YearAdd(null));
+      await boundary.addToYear(propertyId, add!, year: 2023, shape: outline(2));
+      final raw = await rawBoundary(propertyId);
+      final live = [
+        for (final r in raw)
+          if (r.deletedAt == null) r,
+      ];
+      expect(live.map((r) => r.id), [firstBoundaryId(propertyId)]);
+      expect(live.single.from, isNull);
+      expect(live.single.createdAt, DateTime.utc(2025, 3, 3, 15));
+      expect(raw, hasLength(2), reason: 'the "no boundary" row stays deleted');
+      expect(
+        (await boundaryHistory(propertyId)).today!.shape,
+        outline(2),
+        reason: "on today's map too",
+      );
+    });
+
+    test('QA S05-8 AC10 (round 13, reading 1): storeFromAnotherPhone '
+        'restores a deleted first row sent live, keeping its created_at, '
+        'where it used to fail on its key; a deleted row that isn\'t the '
+        'first still fails as observation 34 says (as built, observation '
+        '34)', () async {
+      data.stamps.now = DateTime.utc(2025, 3, 3, 15);
+      await data.properties.setBoundary(propertyId, outline(1));
+      data.stamps.now = _now;
+      await boundary.moved(
+        propertyId,
+        await shownOn(propertyId, MapShown.today),
+        date: day(2026, 6),
+        shape: outline(2),
+      );
+      final second = (await rawBoundary(propertyId))
+          .singleWhere((r) => r.id != firstBoundaryId(propertyId))
+          .id;
+      await data.properties.clearBoundary(propertyId);
+
+      // The other phone sends the first row live, from Jan 1, 2024.
+      final first = firstBoundaryId(propertyId);
+      await boundary.storeFromAnotherPhone(propertyId, [
+        place(first, day(2024), outline(5), order: 1),
+      ]);
+      final raw = {for (final r in await rawBoundary(propertyId)) r.id: r};
+      expect(raw[first]!.deletedAt, isNull);
+      expect(raw[first]!.from, '2024-01-01');
+      expect(raw[first]!.shape, toGeoJson(outline(5)));
+      expect(raw[first]!.createdAt, DateTime.utc(2025, 3, 3, 15));
+      expect(raw[second]!.deletedAt, isNotNull);
+
+      // A deleted row that isn't the first, sent live: the insert fails on
+      // its key and nothing is stored (observation 34).
+      final before = await snapshot();
+      await expectLater(
+        boundary.storeFromAnotherPhone(propertyId, [
+          place(first, day(2024), outline(5), order: 1),
+          place(second, day(2026, 6), outline(2), order: 2),
+        ]),
+        throwsA(anything),
+      );
+      expect(await snapshot(), before);
+    });
+  });
 }
 
 /// [text] as a `changes` value: the stored text as JSON (M10).
