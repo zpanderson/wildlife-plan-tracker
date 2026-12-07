@@ -6463,3 +6463,288 @@ analyst to schedule). Round 15 found none.
 `842b391`):* the two lines above are updated for round 15's result
 (S05-14 and S05-6 **Done**, no defects). Round 15 added and removed no
 "(as built)" test, so round 16's count of 53 stands.
+
+## Round 17: S05-28
+
+On 2026-12-07, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-05`
+and `git reset --hard baa7ddb` ("Add S05-30 and S05-31 and record D47,
+D48 (O60)"). S05-28 is `5b7c2fd`, built on `6ac5baf` and merged as
+`242c142`; `baa7ddb` adds only docs after it. QA compared every changed
+test file with `6ac5baf`, touched no file under `app/lib/`, and ran its
+probes on a copy of `app/` in the scratchpad. A developer building S05-30
+and S05-31 was running the suite on this machine at the same time.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S05-28 Date tests that pass in any time zone (optional) | 4 | 4 | 0 | 0 | Done |
+
+- **S05-28 passes.** Test files only. `test/support/test_dates.dart`
+  (new) reads a clock's date in the zone the test runs in, as the app
+  reads today, and builds a clock as a local time. AC2's 29 tests and the
+  13 more the Sydney run found now derive their dates from their clock
+  or run on a local clock. Every changed file keeps its tests and its
+  assertions (the same count of each as at `6ac5baf`), and each changed
+  test or fixture has a dated note. `ci.yml` and `tool/test_shards.dart`
+  are unchanged.
+- **The 17 files pass in all five zones**, 537 tests in each, QA's four
+  included: UTC, Chicago, Sydney, Kiritimati and Pago Pago.
+- **Nothing that tests a stored UTC moment got weaker.** At 15:00 UTC,
+  as before, and at 15:00 local time, as now, a clock's UTC and local
+  dates are the same day in both of CI's zones. So no test told a
+  `created_at` read in UTC from one read in local time there, before or
+  after. QA's probe (an app whose added dates read UTC) is caught by 5
+  of the changed tests in Sydney and 5 in Pago Pago, and in Chicago only
+  by QA's 2 new tests (observation 85).
+- **The helper's tests catch a helper that reads UTC** in every zone but
+  UTC: 2 of 8 fail in Chicago, 4 in Sydney, Kiritimati and Pago Pago.
+  They also catch one that builds its clock in UTC (2 or 3 of 8). In UTC
+  no test can tell them apart; QA's 2 new tests fail in every other zone.
+- **AC3's split holds.** Of the 43 Sydney failures, 13 are in Sprint 5
+  files and fixed; 30 are in older files and listed for merge on touch.
+  QA ran 6 of those 18 files in Sydney: the same 12 failures, and the
+  app right in each (the clock's local date, as D2 says).
+- **No defect.** Observations 82 to 85 are new: S05-29's heading, lost in
+  the handoff (QA restored it); AC3's count and where the list of 30
+  lives; `RemoveRanch`'s May 1 clock; and what a test of a stored
+  moment's local date needs to catch a UTC read in CI.
+
+### Results of analyze and test (round 17)
+
+Run from `app/` after `git reset --hard baa7ddb`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's two changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,111 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time, with QA's tests | All passed: **9,680 passed, 12 skipped, 0 failed** (708 files). Shard 1 (`dart run tool/test_shards.dart --shard 1 --of 3 --run`): 236 files, 2,897 passed (25:44). Shard 2: 236 files, 3,299 passed, 9 skipped (31:57, beside shards 1 and 3). Shard 3: 236 files, 3,484 passed, 3 skipped (25:28, started when shard 1 ended). That is the developer's 9,676 and QA's 4 (shard 1: 2; shard 2: 2). No shard hung; the S05-30/S05-31 developer's runs shared the machine |
+| The helper's test, `test_imports_test.dart`, AC2's eight files, `places_sheet_test.dart` and the six AC3 files (17 files), with QA's tests | `TZ=UTC`: 537 passed. `TZ=America/Chicago`: 537 passed. `TZ=Australia/Sydney`: 537 passed. `TZ=Pacific/Kiritimati` (UTC+14): 537 passed. `TZ=Pacific/Pago_Pago` (UTC−11): 537 passed. None failed. That is the developer's 361 and 172, and QA's 2 in each of `test_dates_test.dart` and `place_writes_qa_test.dart` |
+| Six of the 18 listed files in `TZ=Australia/Sydney` (`entry_documents_test.dart`, `backup_screen_test.dart`, `plan_edit_followups_test.dart`, `log_work_test.dart`, `notification_taps_test.dart`, `end_to_end_qa_test.dart`) | 53 passed, 12 failed: the 12 the handoff lists for these files (1, 1, 5, 3, 1, 1). Each failure is an expected date or text: "Nov 28" for "Nov 29", "Dec 10" for "Dec 11", Mar 14 for Mar 15, "Receipt 2026-03-14 0742.jpg", and the new-version advice "… no plan from Nov 28" |
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+
+- `qa-r17-shard1.log` to `qa-r17-shard3.log`, with
+  `qa-r17-shardk-files.txt` for each shard's file list and `.start` and
+  `.end` for its times (Unix seconds);
+- `qa-r17-setup.log` and `qa-r17-analyze.log`;
+- `qa-r17-tz-UTC.log`, `qa-r17-tz-America-Chicago.log`,
+  `qa-r17-tz-Australia-Sydney.log`, `qa-r17-tz-Pacific-Kiritimati.log`
+  and `qa-r17-tz-Pacific-Pago_Pago.log` (from `qa-r17-zones.sh`), and
+  `qa-r17-tz-mfr.log`: `map_feature_repository_test.dart` alone in the
+  five zones, 44 passed in each (the expanded reporter printed none of
+  its lines while 16 files ran at once; the totals include it);
+- `qa-r17-spot-sydney.log`: the six listed files in Sydney;
+- `qa-r17-probe1.log` to `qa-r17-probe5.log`: QA's probes, on a copy of
+  `app/` in `qa-r17-probe/` (never the worktree):
+  1. `localDate` without `toLocal()`;
+  2. `localMoment` built with `DateTime.utc`;
+  3. the app's two added dates (`boundaryAddedOn`, and a feature's
+     `PlaceParent.addedOn`) read without `toLocal()`, with
+     `place_writes_test.dart`, `place_writes_qa_test.dart` and
+     `map_feature_repository_test.dart`;
+  4. `RemoveRanch`'s May 1 clock built with `localMoment`;
+  5. probe 3's app with the three test files as they were at `6ac5baf`
+     (`app/lib/` is the same there): all 114 pass in UTC and in Chicago.
+
+QA added 4 tests, all run, none skipped, all formatted, filed by unit
+(T1):
+
+- `test/test_dates_test.dart`, the helper's test file, in
+  `group('QA S05-28 (round 17): the local date where the UTC date is
+  another day')` (2). Each picks, in the zone it runs in, a moment whose
+  UTC and local dates differ (Dec 5, 2026 at 23:59 UTC east of UTC, at
+  00:01 UTC west of it):
+  - `localDate`, `localDateAfter` and `localDateText` give the local
+    date (Dec 6 east, Dec 4 west), agree with the app's `localToday` and
+    with the date worked out from the offset, and differ from the UTC
+    date wherever the offset isn't zero;
+  - `localMoment(2026, 12, 5, 23, 59)` is that local time (the UTC time
+    less the offset), and it and 00:01 read as Dec 5.
+- `test/core/data/place_writes_qa_test.dart`, the place writes' QA file,
+  in `group('QA S05-28 (round 17): an added date is its created_at's
+  local date')` (2), with the same kind of moment on Mar 3, 2025:
+  - a boundary first drawn then: its row's `created_at` is that moment,
+    and `boundaryAddedOn` and the write's `parent(...).addedOn` are its
+    local date, another day than its UTC date outside UTC;
+  - a feature added then: the write's `parent(...).addedOn` is its local
+    date.
+
+### S05-28 Date tests that pass in any time zone (optional)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `test/support/test_dates.dart`, read: `localDate` is `calendarDate(moment.toLocal())`; `localDateAfter` is `addDays` of it; `localDateText` is `formatDate` of it; `localMoment` is `DateTime(y, m, d, h, min).toUtc()`, 15:00 by default. It imports only `core/domain/formatting.dart` and `core/domain/map/placements.dart` (T2); `test_imports_allowed.txt` is unchanged and `test_imports_test.dart` passes in all five zones and the shards. `test/test_dates_test.dart` (8) checks it against the app's `localToday` and against the date worked out from the offset, over six clocks including Dec 31 23:30 and Jan 1 00:30 UTC and a leap day; a date-only UTC value; Dec 5 at 15:00 UTC by zone; a day before and after across a month, a year and Feb 29; `localMoment` across both countries' daylight saving changes and the year's end. It passes in UTC, Chicago, Sydney, Kiritimati and Pago Pago (10 with QA's 2). Probe 1 (no `toLocal()`): 2 of the 8 fail in Chicago, 4 in Sydney, Kiritimati and Pago Pago, none in UTC; QA's 2 fail in each zone but UTC. Probe 2 (`localMoment` in UTC): 2 or 3 of the 8 fail outside UTC, and QA's second | PASS |
+| 2 | Each of the 29, read against `6ac5baf`: only how the clock or the expected date is built changed, and each has a dated note ("Changed on 2026-12-07 by S05-28 AC2 (QA observation …)"), on the test or on its group or loop. The shared fixtures (`_now` in `place_writes_test.dart`, `_StoredProperty.run`, `Ranch`, `RemoveRanch`) carry their own. Per file, the counts of tests and of `expect` and `expectLater` calls are the same as at `6ac5baf` (14 files; for example 61 tests and 420 expects in `feature_sheet_remove_test.dart`), and no test was renamed. The fixes: a derived date (`map_feature_repository_test.dart`'s tomorrow, the "today" texts of `map_location_test.dart` and `map_on_date_test.dart`), a local photo time (18:00 in `feature_photos_test.dart` and `entry_photos_test.dart`), or a local clock (`place_writes_test.dart`'s `_now` and seeded clocks, `Ranch`, `RemoveRanch`'s Dec 5). The eight files pass in all five zones, with `places_sheet_test.dart`, which shares `RemoveRanch`. The developer's "before" logs show the 35 failing in Sydney and in Kiritimati and none in Pago Pago | PASS |
+| 3 | The developer's three Sydney shard logs (`dev-s05-28-shard-Australia-Sydney-{1,2,3}.log`): 15 + 21 + 7 = 43 failed, 9,631 passed, 14 skipped (two more than UTC: tests gated to UTC or to Chicago). `dev-s05-28-sydney-failures-all.txt` lists the 43 by file and test. 13 are in Sprint 5 files (`feature_service_test.dart` 1, `place_writes_qa_test.dart` 5, `boundary_change_box_test.dart` 4, `feature_form_since_test.dart` 1, `feature_sheet_test.dart` 1, `map_fixes_test.dart` 1), each fixed as in AC2 with a dated note, and now passing in all five zones. The other 30 are in 18 files no Sprint 5 story changed, listed in the handoff by file and test ID (QA counted 30). From QA's spot check and the developer's failure details (`dev-s05-28-sydney-old-details.txt`), each expects the UTC date of a 15:00-or-later UTC clock, or a hard-coded date beside a local time (the receipt's name), and the app gives the local date, as D2 and those tests' own criteria say ("named for the local date", "today"). None shows the app wrong. Observation 83 on the count and where the list lives | PASS |
+| 4 | `git diff --stat 6ac5baf baa7ddb -- .github/ app/tool/ app/lib/` is empty; the last commit to `ci.yml` or `tool/test_shards.dart` is `501ecc0` (S05-22). `ci.yml` still runs UTC and `America/Chicago`, three shards each, every shard to the end (O58) | PASS |
+
+**What the brief asked to check.**
+
+- **Every changed test keeps its assertions and what it tests.** Read
+  hunk by hunk against `6ac5baf`, and counted (AC2). The only changes
+  are a clock's construction, an expected date or text derived from the
+  clock, the helper's import, and notes. Five keep their UTC clock on
+  purpose and derive the date: `place_writes_test.dart`'s S05-8 AC9
+  "the added date is the local date of the first row's created_at" and
+  AC10's two, and `place_writes_qa_test.dart`'s D05-8 retest (two, in a
+  loop). Their point
+  is a stored moment's local date, and their `createdAt` assertions are
+  unchanged. `feature_sheet_remove_test.dart`'s round 14 `localToday` now
+  calls the helper, the same computation.
+- **The fixtures made local.** `_now` (both files), `Ranch`, `ranch()`
+  and `RemoveRanch`'s Dec 5 are the same moment as before in UTC. In
+  Chicago the old clock (09:00 local) and the new one (21:00 UTC) each
+  read one date in UTC and in local time, so no test on them told a UTC
+  read from a local one in CI, before or after. What moved is where a
+  15:00 clock tells them apart: it was Sydney and Kiritimati, where the
+  old hard-coded dates failed on a correct app; now it is Pago Pago,
+  where the tests pass. Probe 3 shows it on the two added dates: an app
+  that reads them in UTC passes everything in UTC, and everything but
+  QA's 2 new tests in Chicago; it fails 5 tests in Sydney (the derived
+  ones) and 5 in Pago Pago (on the local clocks). With the tests as they
+  were at `6ac5baf` it passes all 114 in UTC and in Chicago (probe 5). So
+  none is weaker, and QA's tests add the CI case (observation 85).
+  `boundary_change_box_test.dart`'s "first drawn today" passes the
+  clock's own moment as `drawnOn`, the same text as before in UTC.
+- **`RemoveRanch`'s May 1 clock stays UTC.** The handoff says
+  `places_sheet_test.dart`'s raw rows are stamped relative to it. Probe
+  4 built it with `localMoment(2026, 5, 1)`: `places_sheet_test.dart` and
+  `feature_sheet_remove_test.dart` (110 tests) still pass in Sydney,
+  Kiritimati, Pago Pago and Chicago. No assertion reads the features'
+  added date, and the raw rows' order doesn't depend on it. Leaving it
+  UTC is harmless and the smaller change, but the stated reason isn't
+  needed (observation 84).
+- **The helper.** T2 holds (AC1). Its tests check it against the app's
+  own `localToday` and an offset computation, so a helper that read UTC
+  fails in each of the four other zones (probe 1).
+- **AC3's spot check.** See AC3 and the results table: the six files
+  fail in Sydney only on expected dates and texts built from the UTC
+  date.
+
+**The developer's readings (S05-28).**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. A shared or file-wide clock is built as a local time; a test whose point is a stored UTC moment's local date keeps its UTC clock and derives the date; in UTC each changed clock is the same moment as before | **Agreed.** As AC2 allows and the story's notes ask. Probe 3 shows the derived ones are those that catch a UTC read east of UTC |
+| 2. With the five fixtures local, every test using them runs on the local clock; only the listed tests carry a per-test note, each fixture its own | **Agreed.** None is weaker in CI's zones (above). QA's 2 tests in `place_writes_qa_test.dart` make the added dates' local read a check in Chicago too |
+| 3. The eight files and the six AC3 files also pass in Kiritimati and Pago Pago | **Confirmed**, with QA's 4 (537 in each zone) |
+| (Handoff) `RemoveRanch`'s May 1 clock stays UTC because `places_sheet_test.dart`'s raw rows are stamped relative to it | **Agreed to keep, not for that reason** (observation 84): both files pass with it local in four zones |
+| (Handoff) None of the 43 Sydney failures shows the app wrong | **Agreed** after the spot check. Each expects a UTC date where the app rightly shows the local one (D2) |
+
+### T1 to T3 for the new and changed test files (round 17)
+
+- **T1.** The helper's test is `test/test_dates_test.dart`, beside
+  `test_imports_test.dart`, the other test of a `test/support/` file;
+  there is no `lib/` unit to mirror. QA's tests are `group('QA …')`s in
+  the helper's test file and in `place_writes_qa_test.dart`, the place
+  writes' QA file, which already tests `boundaryAddedOn`. The round is in
+  each name; no file is named for a round.
+- **T2.** `test_dates.dart` imports only `lib/`; the files that use it
+  import it from `test/support/`, and no test-to-test import is new
+  (`test_imports_allowed.txt` unchanged, `test_imports_test.dart`
+  passes). QA's helpers stay in their groups.
+- **T3.**
+  - S05-28 and QA added and removed no "(as built)" test, and no changed
+    test was one. That leaves round 16's 53.
+  - **Those that remain, and why:**
+    - D05-15's five and observation 80's two stay until S05-30 and
+      S05-31 fix them; each story deletes its tests.
+    - Observation 37's stays until the architect answers (S05-31 traces
+      it for T3 only, Q218).
+    - Observation 31's "Remove this change" half and observation 34's
+      two stay until the sync design pass.
+    - The rest are as in rounds 11 to 14, with the v0.4.0 rounds' as
+      listed in round 6.
+
+### Defects (round 17)
+
+None.
+
+### Observations (round 17; not defects)
+
+82. **S05-28's handoff swallowed S05-29's heading** (trivial; docs; QA
+    restored it).
+    - In `5b7c2fd` the handoff's last line ran into the next story's
+      heading ("… which no earlier run covered. `MapFilter.showing` goes
+      (optional)"), and the `### S05-29` line was deleted, so S05-29's
+      "Status: Todo" read as part of S05-28.
+    - QA put the heading back as it was at `6ac5baf`, after a blank
+      line. Nothing else in the sprint file changed but S05-28's status
+      and QA note.
+83. **AC3's count, and where the list of 30 lives** (trivial; for the
+    analyst).
+    - The handoff says the Sydney run found "13 more in Sprint 5 files",
+      then lists 19 under that heading. The first six
+      (`place_writes_test.dart`'s S05-8 AC9 and AC10) weren't in the
+      shard run, as AC2's `_now` had already fixed them; the "before" run
+      found them (35 = 29 + 6). The fixes are right; only the count under
+      that heading is off.
+    - The 30 for merge on touch are listed only in S05-28's handoff, by
+      file and test ID; the full names are in the scratchpad, which a
+      reboot can clear. "Dates in tests" under "Build order" says
+      existing fixtures move under merge on touch but doesn't point to
+      the list. A line there naming S05-28's handoff would let the next
+      story that touches one of the 18 files find it.
+84. **`RemoveRanch`'s May 1 clock** (trivial; no change).
+    - The handoff keeps it UTC because `places_sheet_test.dart`'s raw
+      rows are stamped relative to it. QA's probe built it as a local
+      time, and both files that use it still pass in Sydney, Kiritimati,
+      Pago Pago and Chicago. No assertion reads its features' added date
+      (May 2 east of UTC+9).
+    - Keeping it UTC is fine. The fixture's note could say so plainly
+      the next time the file is touched.
+85. **A test of a stored moment's local date catches a UTC read only
+    where the moment's two dates differ** (low; for the analyst, with
+    "Dates in tests").
+    - At 15:00, UTC or local, the UTC and local dates agree in UTC and in
+      Chicago, so no test of an added date caught a UTC read in CI,
+      before S05-28 or after (probe 3). QA's two new tests choose a
+      moment near midnight, on the side that differs in the zone they run
+      in, so they catch it in Chicago and in every zone but UTC.
+    - "Dates in tests" could add that a test about a stored moment's
+      local date uses such a moment. Nothing in the app is wrong.
+
+### The owner's phone steps (round 17)
+
+None: S05-28 changes only tests.
+
+### Review of the code against CLAUDE.md and the decisions (round 17)
+
+| Rule | Finding |
+| --- | --- |
+| D2 | The helper reads a moment's date by its local fields, as `localToday` does; tests about stored moments keep them in UTC |
+| O58 | CI's two zones and the shards are unchanged (AC4); no third zone and no T5 |
+| T1, T2, T3 | As above: the helper is in `test/support/` and imports only `lib/`; no "(as built)" test added or removed |
+| T4 | The full run is the committed shards, in UTC (above); the developer's Sydney run was the shards too |
+| `app/lib/` | Unchanged since `6ac5baf` |
+| O34 | American English in the notes, names and helper |
+| Offline, secrets, packages | No package added, no secret, nothing needs the network |
+| Dead code | None. `localDateAfter`'s negative days are used only by its own tests so far; AC1 asks for a day before or after |
+| Obvious bugs | None |
+
+### Sprint 5 (v0.5.0) status after round 17
+
+- S05-18, S05-19, S05-22, S05-23, S05-24: **Done** (rounds 1 and 2).
+- S05-1: **Done** (round 3), with one phone check for the release.
+- S05-2 and S05-13: **Done** (round 4).
+- S05-15: **Done** (round 6), with AC4 a phone check.
+- S05-12: **Done** (round 6).
+- S05-9 and S05-7: **Done** (round 7).
+- S05-3, S05-21, S05-16: **Done** (round 8).
+- S05-4: **Done** (round 8), with AC10 a phone check.
+- S05-25: **Done** (round 10).
+- S05-20: **Done** (round 11), with D05-5 and D05-6 fixed.
+- S05-10: **Done** (round 11), with AC11 a phone check.
+- S05-5 and S05-8: **Done** (round 13).
+- S05-11 and S05-27: **Done** (round 14).
+- S05-14 and S05-6: **Done** (round 15).
+- S05-26: **Done** (round 16).
+- S05-28: **Done** (round 17).
+- S05-17: **Todo**, moved to the next release with L3.
+- S05-29, S05-30, S05-31: **Todo**.
+
+**Open defects:** D05-15 and D05-16 (minor, both pre-existing), which
+S05-30 fixes. Round 17 found none.

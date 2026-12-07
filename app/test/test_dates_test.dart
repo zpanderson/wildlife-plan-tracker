@@ -125,4 +125,60 @@ void main() {
       }
     });
   });
+
+  // QA S05-28 (round 17, 2026-12-07): a helper that read the clock in UTC
+  // rather than in local time agrees with the app wherever a clock's UTC
+  // and local dates are the same day. These pick, in the zone the test
+  // runs in, a moment whose two dates differ, so such a helper fails in
+  // every zone but UTC (CI's Central zone included), not only where the
+  // story's clocks happen to cross midnight.
+  group('QA S05-28 (round 17): the local date where the UTC date is '
+      'another day', () {
+    /// A moment on Dec 5, 2026 in UTC whose local date is Dec 6 east of UTC
+    /// and Dec 4 west of it (Dec 5 in UTC).
+    DateTime split() {
+      final offset = DateTime.utc(2026, 12, 5, 12).toLocal().timeZoneOffset;
+      return offset > Duration.zero
+          ? DateTime.utc(2026, 12, 5, 23, 59)
+          : DateTime.utc(2026, 12, 5, 0, 1);
+    }
+
+    test('QA S05-28 AC1 (round 17): localDate, localDateAfter and '
+        'localDateText read the local date, not the UTC one', () {
+      final clock = split();
+      final offset = clock.toLocal().timeZoneOffset;
+      final expected = offset > Duration.zero
+          ? DateTime.utc(2026, 12, 6)
+          : offset < Duration.zero
+          ? DateTime.utc(2026, 12, 4)
+          : DateTime.utc(2026, 12, 5);
+      expect(localDate(clock), expected);
+      expect(localDate(clock), localToday(() => clock));
+      expect(localDate(clock), byOffset(clock));
+      expect(
+        localDateAfter(clock, 1),
+        DateTime.utc(expected.year, expected.month, expected.day + 1),
+      );
+      expect(localDateText(clock), 'Dec ${expected.day}, 2026');
+      if (offset != Duration.zero) {
+        expect(
+          localDate(clock),
+          isNot(DateTime.utc(2026, 12, 5)),
+          reason: 'the UTC date of $clock, another day here',
+        );
+      }
+    });
+
+    test('QA S05-28 AC1 (round 17): localMoment is that local time in this '
+        'zone, not that UTC time, wherever the two differ', () {
+      final moment = localMoment(2026, 12, 5, 23, 59);
+      final offset = moment.toLocal().timeZoneOffset;
+      expect(moment, DateTime.utc(2026, 12, 5, 23, 59).subtract(offset));
+      expect(localDate(moment), DateTime.utc(2026, 12, 5));
+      expect(
+        localDate(localMoment(2026, 12, 5, 0, 1)),
+        DateTime.utc(2026, 12, 5),
+      );
+    });
+  });
 }
