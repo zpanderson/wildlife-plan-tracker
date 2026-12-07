@@ -4,10 +4,14 @@
 // message after a fix, and the maps that change. S05-5 AC10 (2026-12-07):
 // the line for a place that began today.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/boundary_changes.dart'
+    show BoundaryBoxTexts;
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placement_texts.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placements.dart'
+    show Placement;
 
 import '../../../support/placement_helpers.dart';
 
@@ -502,6 +506,157 @@ void main() {
         line('It', null, null),
         "It will be on the map in every year, today's included.",
       );
+    });
+  });
+
+  group('S05-14 AC8: "No longer there" on a past year, its second line', () {
+    // Feeder 4, from the beginning with nothing after it, shown on 2023;
+    // today is Dec 5, 2026.
+    final h = history([place('only', null, spot(1))]);
+    final q = PlaceQuestion(
+      shown: h.shownIn(const MapShown.year(2023))!,
+      view: const MapShown.year(2023),
+      today: today,
+    );
+    String second(DateTime date) => noLongerThereSecondLine(
+      changedDates(q, PlaceAnswer.noLongerThere, date: date).maps,
+    );
+
+    test('S05-14 AC8: it names the first year whose map changes, from S05-13 '
+        'AC5\'s dates: Jan 1, 2023 on the 2023 map; Jun 2, 2023, which keeps '
+        'the feature on the 2023 map; and a date after Jan 1 of this year, '
+        'which changes no year\'s map', () {
+      expect(
+        second(day(2023)),
+        "It comes off the 2023 map and every later one, today's included. "
+        'Earlier maps keep it.',
+      );
+      expect(
+        second(day(2023, 6, 2)),
+        "It comes off the 2024 map and every later one, today's included. "
+        'Earlier maps keep it.',
+      );
+      expect(
+        second(day(2024)),
+        "It comes off the 2024 map and every later one, today's included. "
+        'Earlier maps keep it.',
+      );
+      expect(
+        second(day(2026, 3, 1)),
+        "It comes off today's map. Earlier maps keep it.",
+      );
+      // Jan 1 of this year still changes this year's map.
+      expect(
+        second(day(2026)),
+        "It comes off the 2026 map and every later one, today's included. "
+        'Earlier maps keep it.',
+      );
+    });
+
+    test('S05-14 AC8: the line and the maps line read the same years', () {
+      for (final date in [
+        day(2023),
+        day(2023, 6, 2),
+        day(2025, 12, 31),
+        day(2026),
+        day(2026, 12, 5),
+      ]) {
+        final maps = changedDates(
+          q,
+          PlaceAnswer.noLongerThere,
+          date: date,
+        ).maps;
+        final first = maps.first;
+        if (first == null) {
+          expect(mapsThatChangeLine(maps), "Maps that change: today's.");
+          expect(second(date), startsWith("It comes off today's map."));
+        } else {
+          expect(
+            mapsThatChangeLine(maps),
+            startsWith('Maps that change: $first'),
+            reason: '$date',
+          );
+          expect(
+            second(date),
+            startsWith('It comes off the $first map'),
+            reason: '$date',
+          );
+        }
+      }
+    });
+  });
+
+  group('S05-14 AC1: "It wasn\'t there yet" on a past year, its second '
+      'line', () {
+    test('S05-14 AC1: it names the last year whose map loses the feature, '
+        'read from the dates: the year shown for Jan 1 after it, a later one '
+        'for a later date', () {
+      final h = history([place('only', null, spot(1))]);
+      final q = PlaceQuestion(
+        shown: h.shownIn(const MapShown.year(2023))!,
+        view: const MapShown.year(2023),
+        today: today,
+      );
+      String second(DateTime date) => notThereYetSecondLine(
+        changedDates(q, PlaceAnswer.notThereYet, date: date).maps.last!,
+        date,
+      );
+      expect(
+        second(day(2024)),
+        'It comes off the 2023 map and earlier ones. From Jan 1, 2024 '
+        'nothing changes.',
+      );
+      expect(
+        second(day(2025, 3, 3)),
+        'It comes off the 2024 map and earlier ones. From Mar 3, 2025 '
+        'nothing changes.',
+      );
+      // The boundary's "No boundary yet" says the same, from this function.
+      expect(
+        BoundaryBoxTexts.noBoundaryYetSecondLine(2023, day(2024)),
+        notThereYetSecondLine(2023, day(2024)),
+      );
+    });
+  });
+
+  group('S05-14 AC1: a past year\'s "Remove", the lines when an answer '
+      'isn\'t offered', () {
+    List<String> lines(List<Placement> rows) {
+      final h = history(rows);
+      final q = PlaceQuestion(
+        shown: h.shownIn(const MapShown.year(2023))!,
+        view: const MapShown.year(2023),
+        today: today,
+      );
+      return whyNotOfferedLines(
+        [offerNotThereYet(q), offerNoLongerThere(q)],
+        name: 'Feeder 4',
+        kind: GeometryKind.point,
+      );
+    }
+
+    test('S05-14 AC1: a move on Jan 1 after the year gives S05-10 AC12\'s '
+        'line once for both answers, then the closing line once', () {
+      expect(
+        lines([place('a', null, spot(1)), place('b', day(2024), spot(2))]),
+        [
+          'Feeder 4 moved on Jan 1, 2024, so 2023 was its last year here.',
+          'To change that, use "Where it\'s been".',
+        ],
+      );
+    });
+
+    test('S05-14 AC1: a removal in the year gives a line for each answer, '
+        'then the closing line once', () {
+      expect(lines([place('a', null, spot(1)), gone('g', day(2023, 6, 2))]), [
+        'Feeder 4 was removed on Jun 2, 2023, so it was put in before that.',
+        'Feeder 4 is already marked removed from Jun 2, 2023.',
+        'To change that, use "Where it\'s been".',
+      ]);
+    });
+
+    test('S05-14 AC1: both answers offered: no line', () {
+      expect(lines([place('a', null, spot(1))]), isEmpty);
     });
   });
 }

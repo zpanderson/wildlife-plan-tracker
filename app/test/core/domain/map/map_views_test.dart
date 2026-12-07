@@ -12,6 +12,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_views.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart'
+    show PlaceQuestion;
 import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 
 import '../../../support/placement_helpers.dart';
@@ -39,6 +41,9 @@ Map<String, Geometry?> drawnIn(List<PlaceShown<MapFeatureInfo>> shown) => {
 };
 
 final today = DateTime.utc(2026, 11, 28);
+
+/// A place from the beginning, for a question about a view.
+final _anyPlace = history([place('a0', null, spot(1))]).places.first;
 
 void main() {
   group('S05-3 AC1: the view a filter shows', () {
@@ -580,13 +585,33 @@ void main() {
       expect(none, MapFilter(year: 2024));
     });
 
-    test("S05-12 AC5: the map's tools are off on a date and on a past year, "
-        "on on today's map and the current year", () {
-      expect(toolsOnIn(visit, today), isFalse);
-      expect(toolsOnIn(MapShown.on(today), today), isFalse);
-      expect(toolsOnIn(MapShown.year(2025), today), isFalse);
-      expect(toolsOnIn(MapShown.today, today), isTrue);
-      expect(toolsOnIn(MapShown.year(2026), today), isTrue);
+    // Changed on 2026-12-07 by S05-14, which turns the sheet's "Remove"
+    // and "It's back" on on a past year and on a date, the last tools
+    // `toolsOnIn` kept off; the function went with them. The sheet's tests
+    // check both on in every view (`feature_sheet_remove_test.dart`, S05-14
+    // AC4 and AC5). Was "S05-12 AC5: the map's tools are off on a date and
+    // on a past year, on on today's map and the current year", with
+    // `toolsOnIn` false on a visit, a date and 2025, true on today's map
+    // and 2026.
+    test('S05-12 AC5, S05-14: a change asks about a date and 2025 as not '
+        "today's map, and about today's map and 2026 as today's", () {
+      for (final view in [visit, MapShown.on(today), MapShown.year(2025)]) {
+        expect(
+          PlaceQuestion(shown: _anyPlace, view: view, today: today).isTodays,
+          isFalse,
+          reason: '$view',
+        );
+      }
+      for (final view in [MapShown.today, MapShown.year(2026)]) {
+        expect(
+          PlaceQuestion(shown: _anyPlace, view: view, today: today).isTodays,
+          isTrue,
+          reason: '$view',
+        );
+      }
+      expect(isPastYear(MapShown.year(2025), today), isTrue);
+      expect(isPastYear(visit, today), isFalse);
+      expect(isPastYear(MapShown.year(2026), today), isFalse);
     });
 
     test('S05-11 AC8: "Add" is on on today\'s map and on every year\'s, a '
@@ -602,14 +627,16 @@ void main() {
   // QA Sprint 5 round 6 (2026-12-06): the year's end, a feature with no
   // row in every view, and the lines on a date.
   group('QA S05-3, S05-12 (round 6)', () {
+    // Changed on 2026-12-07 by S05-14: `toolsOnIn` is gone (the sheet's
+    // tools are on in every view), so its two lines went; `isPastYear`'s,
+    // which the year's card and every past year's box read, stay. Was also
+    // `toolsOnIn` false for 2026 and true for 2027 on both days.
     test('QA S05-3 AC5, AC7 (round 6): on Jan 1 last year is past and this '
         'year isn\'t; on Dec 31 the same, and next year reads as today', () {
       for (final day in [DateTime.utc(2027), DateTime.utc(2027, 12, 31)]) {
         expect(isPastYear(MapShown.year(2026), day), isTrue, reason: '$day');
         expect(isPastYear(MapShown.year(2027), day), isFalse, reason: '$day');
         expect(isPastYear(MapShown.year(2028), day), isFalse, reason: '$day');
-        expect(toolsOnIn(MapShown.year(2026), day), isFalse, reason: '$day');
-        expect(toolsOnIn(MapShown.year(2027), day), isTrue, reason: '$day');
       }
       // A local time late on Dec 31 is still that year.
       final lateLocal = DateTime(2026, 12, 31, 23, 59);

@@ -537,9 +537,13 @@ void main() {
     // "Move" off for both feeders.
     // S05-5 (2026-12-06): the sheet's "Delete" is now "Remove", still off
     // here until S05-14.
-    testWidgets('S05-12 AC5, S05-10: during a visit "Remove" is off and "Log '
-        'work here" and "Edit" work; "Move" is on (S05-10), so the sheet '
-        'doesn\'t say "This map can\'t be changed yet."', (tester) async {
+    // Changed on 2026-12-07 by S05-14 (AC4), which turns "Remove" on during
+    // a visit ("Remove Feeder 4?", as on today's map). Was "S05-12 AC5,
+    // S05-10: during a visit "Remove" is off and …", expecting "Remove"
+    // off for both feeders.
+    testWidgets('S05-12 AC5, S05-10, S05-14: during a visit "Remove", "Log '
+        'work here", "Edit" and "Move" are on, so the sheet doesn\'t say '
+        '"This map can\'t be changed yet."', (tester) async {
       final ranch = await YearRanch.make();
       await ranch.open(tester);
       await goTo(tester, link(ranch, ranch.f1, DateTime.utc(2024, 2, 3)));
@@ -553,7 +557,7 @@ void main() {
       );
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.remove)),
-        isFalse,
+        isTrue,
       );
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.logWorkHere)),
@@ -574,7 +578,7 @@ void main() {
       );
       expect(
         enabled(tester, featureSheetButton(FeatureSheetTexts.remove)),
-        isFalse,
+        isTrue,
       );
     });
 

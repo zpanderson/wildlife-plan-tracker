@@ -5770,7 +5770,7 @@ built, so the box is the session's question phase (`FormSession.save`'s
 
 ### S05-14 A past year's map: "Remove", and "It's back"
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-16 and MAP-17 (proposed, Q205), NFR-5, D3, D38, D40 (proposed; the dates shown), O50, S04-34, D04-17, Q202; design 6.1 ("On a past year's map", "On a date", "It's back" is its own box in every view), 6.3, 6.11
 
 Split from the design's S05-11 (its criteria 7, 8, 10's second half and
@@ -5837,6 +5837,205 @@ it wasn't there yet, so that it comes off 2023 and stays on today's map.
   among them (O50).
 - If S05-18 is built, AC6's "only while its route is current" is the
   sheet's token (S05-18 AC1).
+
+**Handoff (developer, 2026-12-07)**
+
+Built on `8bfe2ac`. Every criterion is `[unit]` or `[widget]` and has a
+test; none is `[manual]`. No package, schema, stored name or stored
+format change; `core/domain/` stays pure. `map_screen.dart` isn't
+touched (no hunk). The owner's Q202 answer (O54, yes) holds, so AC1's
+first answer and AC2 are built.
+
+- **What changed (`app/lib/`):**
+  - `features/map/remove_box.dart`: `RemoveFeatureDialog` lays out the box
+    for every view from the question the sheet takes as it opens (D40). On
+    today's map and the current year it is S05-5's box, unchanged. On a
+    date (AC4) it is the same box, "Remove Feeder 4?", with the maps that
+    change under "No longer there" (reading 1). On a past year (AC1, AC3,
+    AC8) it is titled by `changeBoxTitle` ("Change the 2023 map?") and
+    offers "It wasn't there yet" (when `offerNotThereYet` offers it: its
+    two lines, the maps, "Change date" with its limits, the advice on
+    entries before the date), "No longer there" ("It was taken down on
+    Jan 1, 2023.", `noLongerThereSecondLine`, the maps, "Change date", the
+    advice), then the lines for the answers not offered, each once, and
+    "To change that, use "Where it's been"." once (`whyNotOfferedLines`
+    over both offers, so S05-10 AC12's line shows once), then "Delete"
+    with its line. Each dated answer keeps its own date (as the
+    boundary's box, `_BoundaryAnswersState`). A new answer,
+    `RemoveNotThereYet(date)`.
+  - `features/map/feature_sheet.dart`: "Remove" and "It's back" are on in
+    every view (AC4, AC5): the sheet's `changeable` and `_CantBeChanged`
+    are gone, with `FeatureSheetTexts.cantBeChanged` ("This map can't be
+    changed yet.", reading 5). `_remove` writes "It wasn't there yet"
+    through the new `_notThereYet`: S05-9's `setDate(…, view:
+    question.view)`, so the write checks `offerNotThereYet` on the year
+    the box asked about and the dates it showed (D40). `_noLongerThere`,
+    `_notThereYet` and `_back` share one helper, `_saveChange(write,
+    message)`: the sheet is closing during the write (S05-5 AC8), the
+    check after it (S05-18), the pop only while the route is current
+    (D04-17), the message in the Map tab, and "The change couldn't be
+    saved." over the sheet on a failure or a refusal (AC6, S05-21's
+    `writeSucceeded`). The view isn't touched, so a past year or a visit
+    stays (AC5's "Afterward the view stays").
+  - `core/domain/map/feature_details.dart` (`RemoveTexts`): "It wasn't
+    there yet", "It was put in on Jan 1, 2024.", "It was taken down on Jan
+    1, 2023.", and the message "Feeder 4 is on the map from Jan 1, 2024."
+  - `core/domain/map/placement_texts.dart`: `notThereYetSecondLine(year,
+    from)` ("It comes off the 2023 map and earlier ones. From Jan 1, 2024
+    nothing changes.", reading 2), beside S05-8's `noLongerThereSecondLine`,
+    which AC8 uses as built (no second function). `boundary_changes.dart`'s
+    `BoundaryBoxTexts.noBoundaryYetSecondLine`, word for word the same,
+    now returns it, so one function builds that line too.
+  - `core/domain/map/map_views.dart`: `toolsOnIn` is gone (it was true in
+    every view once "Remove" and "It's back" are on); `isPastYear`'s doc
+    says so.
+- **Tests** (T1, T2; no test imports another test file):
+  - `test/features/map/feature_sheet_remove_test.dart` (the sheet's
+    "Remove" unit, 29 new): AC1 (9: the box, its order, lines, maps and
+    "Change date"s; the advice; the limits and the lines after a date,
+    AC8's three forms included; a feeder moved in 2024, one somewhere else
+    before, one taken down in 2023, one moved on Jan 1, 2024 (S05-10
+    AC12's line once); "Delete" to "Delete Feeder 1?" and its soft delete;
+    "Cancel"), AC2 (2), AC3 (2), AC4 (2: a visit's box, written, the
+    visit kept; a place followed by a move offers "Delete" alone), AC5 (2:
+    a past year, a date), AC6 (9: failed and refused for each of the three
+    writes on 2023; D40's refusal; D04-17 for "It wasn't there yet" stored
+    after another property became current, and "It's back" refused then),
+    AC7 (3: the guard rows, 48 dp, the box at 2.0x on 360 x 640 dp).
+    `RemoveRanch.make(past: true)` adds five feeders from the beginning
+    (moved in 2022, 2024, on Jan 1, 2024, taken down in 2023, or still
+    there) and two entries naming Feeder 1.
+  - Unit: `placement_texts_test.dart` (+6: AC8's line for a feature on
+    2023, by date, and against the maps line; "It wasn't there yet"'s
+    second line, the boundary's from the same function; the lines when an
+    answer isn't offered), `feature_details_test.dart` (+2: the texts and
+    the message), `placement_changes_test.dart` (+1: "No longer there" on
+    a date, S05-5 AC10's reason on today's date, reading 8).
+  - `test/support/system_bar_surfaces.dart` (AC7): three named rows on the
+    keys of the two `showDialog` calls that show the new boxes
+    (`_FeatureSheetState._remove`, `_FeatureSheetState._back`), as S05-10's
+    rows do.
+  - **Changed, each with a dated note** (S05-14 turns on what they pinned
+    off): `feature_sheet_remove_test.dart`'s "S05-5 AC5: on a past year
+    and on a date the button … stays off until S05-14" (now on), and QA
+    round 13's "the year boundary" test ("It's back" on); `year_map_test
+    .dart` S05-3 AC7's and `map_on_date_test.dart` S05-12 AC5's sheet
+    tests ("Remove" on); `map_fixes_test.dart`'s S05-10 sheet test
+    ("Remove" on, and no "This map can't be changed yet." for the area of
+    two parts); `map_views_test.dart`'s S05-12 AC5 unit test of
+    `toolsOnIn` (now what a change asks of each view, `isTodays`, and
+    `isPastYear`) and QA round 6's year-end test (its two `toolsOnIn`
+    lines went; its `isPastYear` lines stay). None is an "(as built)"
+    test.
+- **Probes** (each broken alone, its tests run, then restored; logs
+  `dev-s05-14-probe-*.log`, script `dev-s05-14-probe.py` in the session's
+  scratchpad):
+  - a past year's box titled "Remove Feeder 1?" (not by
+    `changeBoxTitle`): 6 fail;
+  - "It wasn't there yet" never offered: 12 fail;
+  - "It wasn't there yet" written with today's view instead of the box's
+    (`setDate(view: MapShown.today)`): 3 fail (the write refuses it, as
+    D40 asks);
+  - AC8's line fixed to the year shown instead of
+    `noLongerThereSecondLine`: 1 fails (the Jun 2, 2023 and Mar 1, 2026
+    forms);
+  - "It wasn't there yet"'s second line naming the year shown instead of
+    the maps' last year: 1 fails;
+  - "It's back" off again unless today's view: 8 fail;
+  - "Remove" doing nothing on a past year and on a date (the button on):
+    23 fail across the remove, year map, date and fixes files;
+  - `_saveChange`'s route check dropped (a pop after another property
+    became current): the D04-17 tests fail, and the first one's pop of the
+    Map tab's last page breaks the binding, so 38 of the file fail;
+  - the maps line left off the date's box: 1 fails;
+  - the lines for an answer not offered read from "No longer there"
+    alone: 2 fail;
+  - a failure said in the Map tab instead of over the sheet: 12 fail;
+  - the guard list's S05-14 AC1 row renamed: 1 fails (the scan itself
+    keys on the call, which S05-5's row already names).
+- **How to verify:** `flutter analyze`; `flutter test
+  test/features/map/feature_sheet_remove_test.dart
+  test/core/domain/map/placement_texts_test.dart`. On a phone: choose
+  2023 in "Filters", open a feeder put in later, "Remove": "Change the
+  2023 map?" with "It wasn't there yet"; save it ("Feeder 4 is on the map
+  from Jan 1, 2024.", the 2023 map stays). Open a feeder taken down
+  earlier: "Removed …" and "It's back".
+- **Full run (T4, committed shards `--of 3`, 2026-12-07, the final
+  tree):** `flutter analyze` no issues; `dart format
+  --set-exit-if-changed lib test` unchanged; no generated code touched.
+  Shard 1: 235 files, 3,074 passed, 0 skipped, 27:32. Shard 2: 234 files,
+  3,002 passed, 2 skipped, 28:32 (1 and 2 together). Shard 3: 234 files,
+  3,421 passed, 10 skipped, 20:05. 9,497 passed, 12 skipped, none failed;
+  every scan among them (the late-answer scan, the refusal scan, the
+  import scan, S04-43's guard with the three new rows). Logs:
+  `dev-s05-14-shard{1,2,3}.log` in the session's scratchpad.
+- **Readings for QA and the analyst:**
+  1. *The maps line on a date.* "Remove Feeder 4?" on a date shows "Maps
+     that change: …" under "No longer there": design 6.11 puts the line
+     under each answer on a date, and "Texts and labels"' row for "Maps
+     that change: today's." names "a date's" box. AC4's "offers what
+     today's map would" is read as the answers and the title. Today's and
+     the current year's box keep none (S05-5's reading 2).
+  2. *"It wasn't there yet"'s second line names the last year whose map
+     loses the feature*, read from the dates (`changedDates`' maps), as
+     AC8 does for "No longer there" and as S05-8's "No boundary yet"
+     already does: the year shown for the default, Jan 1 after it; a
+     later date names a later year ("It comes off the 2024 map and earlier
+     ones. From Mar 3, 2025 nothing changes."), since the 2024 map loses
+     it too. "Texts and labels" gives only the default's form.
+  3. *Where the lines for an answer not offered go:* in its place, above
+     "Delete", as in S05-5's box and the boundary's delete box (not last,
+     as in S05-10's "Move" box, which has no answer after them).
+  4. *Layout:* each dated answer is a filled button with, under it, its
+     first line, its second line, the maps, "Change date" and the advice,
+     24 dp before the next (the boundary's past-year delete box). "Delete"
+     is outlined and has no maps line: its line says "It goes from every
+     year.", and the dialog after it says what goes with it.
+  5. *"This map can't be changed yet."* no longer shows anywhere: S05-14
+     turns on the last tools it stood for, so `cantBeChanged`,
+     `_CantBeChanged` and `toolsOnIn` are deleted. Its row in "Texts and
+     labels" is no longer used.
+  6. *AC2's "entries before the date show the advice"* is read as the
+     box's advice under "It wasn't there yet" (S05-13 AC7: "1 entry before
+     Jan 1, 2024 names Feeder 1. The entry keeps it."), as S05-5 AC2 read
+     its own; once saved, those entries' forms show S05-7's advice by
+     themselves.
+  7. *After a save the sheet closes in every view* (S05-5's reading 1);
+     the year or the visit shown stays, and the camera doesn't move.
+  8. *S05-5 AC10's line on a past year* can't arise: a past year's map
+     never draws a place that began this year. On a date it holds as
+     built (`offerNoLongerThere`), for a visit to today; a unit test pins
+     it, as no link of this ranch visits today.
+  9. *Time zones.* `feature_sheet_remove_test.dart` reads today from the
+     clock in the local zone, and its ranch's clock is 15:00 UTC, so with
+     `TZ=Australia/Sydney` today is Dec 6 and the tests that name today's
+     date fail: 11 of S05-5's and QA's, whose ranch this is, and 4 of the
+     new ones; the domain tests pass there. That is S05-28's kind of test (optional, not built).
+- **For S05-6 ("Where it's been"):**
+  - The sheet has no gate left: `toolsOnIn`, the sheet's `changeable`
+    and `_CantBeChanged` are gone, so the "Where it's been" row needs none
+    in any view.
+  - `_FeatureSheetState._saveChange(write, message)` is the sheet's one
+    path for a change of place written from it (closing during the write,
+    the check after it, the pop only while the route is current, the
+    failure over the sheet). "Change date" and "Remove this change" in the
+    list show no message ("the list shows the result") and keep the list
+    open, so they want their own path; their failure text is the same,
+    `photoChangeFailedMessage`.
+  - "It wasn't there yet" is `places.setDate(…, view: question.view)`;
+    S05-6's "Change date" is the same write with no view (any day up to
+    today, `placementDateProblem`), and its advice is S05-5 AC9's
+    `dateOrderAdvice`.
+  - Every "Remove" box line that says why an answer is missing ends with
+    "To change that, use "Where it's been"." (`useWhereItsBeenLine`), now
+    on a past year too (QA observation 61): S05-6 makes it true.
+  - `RemoveAnswer` is sealed (`RemoveNoLongerThere`, `RemoveNotThereYet`,
+    `RemoveDelete`); `_remove`'s switch names each.
+  - `RemoveRanch.make(past: true)` (`feature_sheet_remove_test.dart`) has
+    a feeder for each history S05-6's list must show: moved in 2022 and in
+    2024, moved on Jan 1, 2024, taken down in 2023, and one place only. It
+    lives in that test file (T2); a list test would copy it or move it to
+    `test/support/`.
 
 ### S05-8 The boundary by date
 

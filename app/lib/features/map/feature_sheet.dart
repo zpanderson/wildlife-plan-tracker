@@ -68,12 +68,6 @@ abstract final class FeatureSheetTexts {
   /// After "Log work here" saved an entry, as "Log work" says it (S01-11).
   static const entrySaved = 'Entry saved';
 
-  /// Above the buttons while a past year or a date shows and none of the
-  /// sheet's map tools is on (S05-3 AC7, S05-12 AC5): since S05-10, only
-  /// for a feature with neither "Move" nor "Edit shape", until S05-14 turns
-  /// "Remove" and "It's back" on.
-  static const cantBeChanged = "This map can't be changed yet.";
-
   /// The sheet of a feature a link opens where it wasn't on the link's
   /// date (S05-12 AC2 (c); design 6.1).
   static String wasntOnMap(DateTime date) =>
@@ -181,8 +175,8 @@ class FeatureSheet extends ConsumerStatefulWidget {
   final String featureId;
 
   /// The date the map visits (S05-12): the sheet shows the feature as the
-  /// map on that date draws it, and its tools are off (AC5). Null for the
-  /// view the saved filter chooses.
+  /// map on that date draws it, and its tools ask about that place (S05-10
+  /// AC8, S05-14 AC4). Null for the view the saved filter chooses.
   final MapOnDate? visit;
 
   /// The date a link asked for, when the feature wasn't on the map that
@@ -338,7 +332,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
   /// outlives this sheet, so closing it meanwhile still saves them, and
   /// still counts them until then (S04-26 AC4, AC5).
   ///
-  /// While the sheet is closing ("Delete" or "No longer there" writing),
+  /// While the sheet is closing ("Delete" or a change of place writing),
   /// nothing opens: a sheet over it would keep it from closing when the
   /// write ends, and leave it open and empty until Back (S05-5 AC8,
   /// v0.4.0 observation 120).
@@ -435,12 +429,13 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     if (result == photoViewerDeletedLast) show(photoDeletedMessage);
   }
 
-  /// "Remove" (S05-5 AC1 to AC3): "Remove Feeder 4?", asked about
-  /// [question]'s place (taken from the view as the box opens, D40; null
-  /// when the view hasn't the feature, and then only "Delete" is offered).
-  /// "No longer there" writes from its date; "Delete" closes the box and
-  /// asks today's "Delete Feeder 4?" ([_delete]). The answer is used only
-  /// while the sheet's route is current (D44).
+  /// "Remove" (S05-5 AC1 to AC3; S05-14 AC1 to AC4): "Remove Feeder 4?"
+  /// (on a past year "Change the 2023 map?"), asked about [question]'s
+  /// place (taken from the view as the box opens, D40; null when the view
+  /// hasn't the feature, and then only "Delete" is offered). "No longer
+  /// there" and "It wasn't there yet" write from their date; "Delete"
+  /// closes the box and asks today's "Delete Feeder 4?" ([_delete]). The
+  /// answer is used only while the sheet's route is current (D44).
   Future<void> _remove(
     MapFeatureInfo feature,
     PlaceQuestion? question,
@@ -465,39 +460,96 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
         await _delete(feature, linkedEntries);
       case RemoveNoLongerThere(:final date) when question != null:
         await _noLongerThere(feature, question, date);
-      case RemoveNoLongerThere() || null:
+      case RemoveNotThereYet(:final date) when question != null:
+        await _notThereYet(feature, question, date);
+      case RemoveNoLongerThere() || RemoveNotThereYet() || null:
         return;
     }
   }
 
-  /// "No longer there" from [date] (S05-5 AC2): a "not there" place after
-  /// [question]'s place shown, named with the dates the box showed (D40,
-  /// S05-9's `notThereFrom`). The feature, its entries and its photos are
-  /// kept. Saved, the sheet closes (while its route is current, D04-17)
-  /// and "Feeder 4 is off the map from …" shows in the Map tab. A failed or
-  /// refused write says "The change couldn't be saved." over the sheet,
-  /// which stays open (AC6).
+  /// "No longer there" from [date] (S05-5 AC2, S05-14 AC3): a "not there"
+  /// place after [question]'s place shown, named with the dates the box
+  /// showed (D40, S05-9's `notThereFrom`), asked on the view the box asked
+  /// about. The feature, its entries and its photos are kept. Saved, "Feeder
+  /// 4 is off the map from …" shows ([_saveChange]).
   Future<void> _noLongerThere(
     MapFeatureInfo feature,
     PlaceQuestion question,
     DateTime date,
-  ) async {
+  ) {
     final places = ref.read(mapFeatureRepositoryProvider).places;
-    final show = _failures();
-    final done = _messages();
-    final navigator = Navigator.of(context);
-    final asked = ask();
-    // The sheet is closing: nothing more is done from it until the write
-    // ends (AC8).
-    _closing = true;
-    final saved = await writeSucceeded(
+    return _saveChange(
       () => places.notThereFrom(
         feature.id,
         ShownDates.of(question.shown),
         date: date,
         view: question.view,
       ),
+      RemoveTexts.offTheMap(feature.name, date),
     );
+  }
+
+  /// "It wasn't there yet" on a past year (S05-14 AC2; Q202): [question]'s
+  /// place shown, the feature's first, begins on [date], named with the
+  /// dates the box showed (D40, S05-9's `setDate` with the view). Saved,
+  /// "Feeder 4 is on the map from …" shows ([_saveChange]).
+  Future<void> _notThereYet(
+    MapFeatureInfo feature,
+    PlaceQuestion question,
+    DateTime date,
+  ) {
+    final places = ref.read(mapFeatureRepositoryProvider).places;
+    return _saveChange(
+      () => places.setDate(
+        feature.id,
+        ShownDates.of(question.shown),
+        date,
+        view: question.view,
+      ),
+      RemoveTexts.onTheMapFrom(feature.name, date),
+    );
+  }
+
+  /// "It's back" (S05-5 AC5, S05-14 AC5): "Put Feeder 4 back on the map?"
+  /// about [question]'s place, followed by "not there" and nothing else, in
+  /// any view; "Put it back" adds a place from its date with the shape the
+  /// feature last had (S05-9's `back`). Saved, "Feeder 4 is back from …"
+  /// shows ([_saveChange]); the view stays.
+  Future<void> _back(MapFeatureInfo feature, PlaceQuestion question) async {
+    final places = ref.read(mapFeatureRepositoryProvider).places;
+    final asked = ask();
+    final date = await _run(
+      () => showDialog<DateTime>(
+        context: context,
+        builder: (context) =>
+            BackDialog(name: feature.name, question: question),
+      ),
+    );
+    if (!asked.still || date == null) return;
+    await _saveChange(
+      () => places.back(feature.id, ShownDates.of(question.shown), date: date),
+      RemoveTexts.isBack(feature.name, date),
+    );
+  }
+
+  /// Runs a change of place from the sheet ("No longer there", "It wasn't
+  /// there yet", "It's back"; S05-5 AC2, AC5, AC6, AC8; S05-14 AC2, AC3,
+  /// AC5, AC6). The sheet is closing while [write] runs, so nothing more is
+  /// done from it (S05-5 AC8). Saved, the sheet closes (only while its
+  /// route is current, D04-17) and [message] shows in the Map tab, whose
+  /// view stays as it was (design 6.1, "What the map shows afterward"). A
+  /// failed or refused write says "The change couldn't be saved." over the
+  /// sheet, which stays open and works (S04-34 AC7).
+  Future<void> _saveChange(
+    Future<void> Function() write,
+    String message,
+  ) async {
+    final show = _failures();
+    final done = _messages();
+    final navigator = Navigator.of(context);
+    final asked = ask();
+    _closing = true;
+    final saved = await writeSucceeded(write);
     if (!asked.still) {
       // The Map tab has popped the sheet meanwhile: a pop would pop its
       // page (D04-17). A failure still says so.
@@ -513,48 +565,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
       return;
     }
     navigator.pop();
-    done(RemoveTexts.offTheMap(feature.name, date));
-  }
-
-  /// "It's back" (S05-5 AC5): "Put Feeder 4 back on the map?" about
-  /// [question]'s place, followed by "not there" and nothing else; "Put it
-  /// back" adds a place from its date with the shape the feature last had
-  /// (S05-9's `back`). Saved, the sheet closes (while its route is
-  /// current) and "Feeder 4 is back from …" shows in the Map tab. A failed
-  /// or refused write says "The change couldn't be saved." over the sheet,
-  /// which stays open (AC6).
-  Future<void> _back(MapFeatureInfo feature, PlaceQuestion question) async {
-    final places = ref.read(mapFeatureRepositoryProvider).places;
-    final show = _failures();
-    final done = _messages();
-    final navigator = Navigator.of(context);
-    final asked = ask();
-    final date = await _run(
-      () => showDialog<DateTime>(
-        context: context,
-        builder: (context) =>
-            BackDialog(name: feature.name, question: question),
-      ),
-    );
-    if (!asked.still || date == null) return;
-    _closing = true;
-    final saved = await writeSucceeded(
-      () => places.back(feature.id, ShownDates.of(question.shown), date: date),
-    );
-    if (!asked.still) {
-      if (!saved) {
-        _closing = false;
-        show(photoChangeFailedMessage);
-      }
-      return;
-    }
-    if (!saved) {
-      _closing = false;
-      show(photoChangeFailedMessage);
-      return;
-    }
-    navigator.pop();
-    done(RemoveTexts.isBack(feature.name, date));
+    done(message);
   }
 
   /// "Delete", from "Remove Feeder 4?" (AC6; S05-5 AC3): "Delete Feeder
@@ -692,13 +703,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
         applied != null &&
         years != null &&
         (place == null ? applied.year != null : applied.hides(feature, years));
-    // "Remove" and "It's back" are off on a past year and on a date until
-    // S05-14 (S05-3 AC7, S05-12 AC5, S05-5 AC5); "Move" and "Edit shape"
-    // are on in every view (S05-10).
+    // Every tool of the sheet is on in every view: "Move" and "Edit shape"
+    // since S05-10, "Remove" and "It's back" since S05-14, each asking
+    // about the place the view shows.
     final today = ref.watch(todayProvider);
-    final changeable = toolsOnIn(resolved.view, today);
-    final hasPlaceTools =
-        feature.geometry is PointGeometry || canEditShape(feature.geometry);
     final line = place == null ? null : placeLine(place, resolved.view);
     // The question "Remove" and "It's back" ask, about the place the view
     // shows (D40); none when the view hasn't the feature.
@@ -740,22 +748,12 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
             notThereLine: notThereOn == null
                 ? null
                 : FeatureSheetTexts.wasntOnMap(notThereOn),
-            // On a past year and on a date it stays off until S05-14 turns
-            // it on (S05-5 AC5).
+            // In every view (S05-5 AC5, S05-14 AC5).
             showBack: offersBack,
-            onBack: changeable && question != null
-                ? () => _back(feature!, question)
-                : null,
+            onBack: question == null ? null : () => _back(feature!, question),
           ),
-          // Only while none of the sheet's map tools is on: "This map can't
-          // be changed yet." would be untrue beside "Move" (S05-10).
-          if (!changeable && !hasPlaceTools) const _CantBeChanged(),
           _Buttons(
             feature: feature,
-            // "Remove" is off on a past year and on a date (S05-3 AC7,
-            // S05-12 AC5) until S05-14; "Log work here", "Edit", "Move" and
-            // "Edit shape" work there (S05-10).
-            changeable: changeable,
             onLogWork: () => _logWorkHere(feature!, plans.requireValue),
             onEdit: () => _edit(feature!, resolved.view),
             onMove: () => _close(FeatureSheetResult.move),
@@ -869,8 +867,8 @@ class _Details extends StatelessWidget {
   /// 2026" (S05-5 AC5; design 6.1: the button sits beside that line).
   final bool showBack;
 
-  /// "It's back"; null while it is off (a past year or a date, until
-  /// S05-14).
+  /// "It's back"; null when the view hasn't the feature (it then has no
+  /// place line, so the button doesn't show).
   final VoidCallback? onBack;
 
   @override
@@ -1016,7 +1014,7 @@ class _Line extends StatelessWidget {
 /// "Log work here", "Edit", "Move" (a point with a shape this version can
 /// read), "Edit shape" (a line, or an area of one part with no holes,
 /// S03-11 AC6, Q103) and "Remove" (AC1; S05-5 AC1), each at least 48 dp
-/// high.
+/// high, and on in every view (S05-10, S05-14).
 class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.feature,
@@ -1025,15 +1023,9 @@ class _Buttons extends StatelessWidget {
     required this.onMove,
     required this.onEditShape,
     required this.onRemove,
-    this.changeable = true,
   });
 
   final MapFeatureInfo feature;
-
-  /// Whether "Remove" is on: false on a past year and on a date (S05-3
-  /// AC7, S05-12 AC5) until S05-14. "Move" and "Edit shape" are on in
-  /// every view (S05-10).
-  final bool changeable;
   final VoidCallback onLogWork;
   final VoidCallback onEdit;
   final VoidCallback onMove;
@@ -1078,38 +1070,9 @@ class _Buttons extends StatelessWidget {
             ),
           OutlinedButton.icon(
             style: outlined,
-            onPressed: changeable ? onRemove : null,
+            onPressed: onRemove,
             icon: const Icon(Icons.delete_outline),
             label: const Text(FeatureSheetTexts.remove),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "This map can't be changed yet." above the buttons, while a past year
-/// or a date shows and the feature has neither "Move" nor "Edit shape"
-/// (S05-3 AC7, S05-12 AC5, S05-10): the card's "Show today" is the way
-/// out.
-class _CantBeChanged extends StatelessWidget {
-  const _CantBeChanged();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      key: const ValueKey('feature-sheet-cant-be-changed'),
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-      child: Row(
-        children: [
-          Icon(Icons.lock_outline, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              FeatureSheetTexts.cantBeChanged,
-              style: theme.textTheme.bodyLarge,
-            ),
           ),
         ],
       ),

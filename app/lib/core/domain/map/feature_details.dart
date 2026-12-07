@@ -340,11 +340,15 @@ String? moveRoughPositionWarning(double? meters) {
 /// The delete dialog's title (S03-10 AC6).
 String deleteFeatureTitle(String name) => 'Delete $name?';
 
-/// The texts of "Remove" and "It's back" on today's map (S05-5; MAP-16,
-/// D38, O49 questions 5 and 6; `sprint-05.md`, "Texts and labels"; design
-/// 6.1 and 6.11). "Delete" then opens today's "Delete Feeder 4?" dialog,
-/// [deleteFeatureTitle] and [deleteFeatureMessage], unchanged (design 6.1,
-/// "Delete" still asks twice).
+/// The texts of "Remove" and "It's back" (S05-5 on today's map, S05-14 on
+/// a past year and on a date; MAP-16, D38, O49 questions 5 and 6, Q202;
+/// `sprint-05.md`, "Texts and labels"; design 6.1 and 6.11). "Delete" then
+/// opens today's "Delete Feeder 4?" dialog, [deleteFeatureTitle] and
+/// [deleteFeatureMessage], unchanged (design 6.1, "Delete" still asks
+/// twice). A past year's box is titled "Change the 2023 map?"
+/// (`ChangeBoxTexts.pastYearTitle`); its answers' second lines are
+/// `notThereYetSecondLine` and `noLongerThereSecondLine` (S05-14 AC8),
+/// which the boundary's past year box shares.
 abstract final class RemoveTexts {
   /// The feature sheet's button, replacing "Delete" (S05-5 AC1).
   static const remove = 'Remove';
@@ -362,6 +366,21 @@ abstract final class RemoveTexts {
   static String noLongerThereLine(DateTime date, {required DateTime today}) =>
       'From ${_fromDay(date, today)}. It stays on earlier years\' maps with '
       'its entries and photos.';
+
+  /// "No longer there" on a past year, its first line (S05-14 AC1): "It
+  /// was taken down on Jan 1, 2023.", with the date chosen.
+  static String takenDownLine(DateTime date) =>
+      'It was taken down on ${formatDate(calendarDate(date))}.';
+
+  /// A past year's first answer (S05-14 AC1, Q202).
+  static const notThereYet = "It wasn't there yet";
+
+  /// Its first line: "It was put in on Jan 1, 2024.", with the date chosen.
+  static String notThereYetLine(DateTime date) =>
+      'It was put in on ${formatDate(calendarDate(date))}.';
+
+  // Its second line is `notThereYetSecondLine` (`placement_texts.dart`),
+  // the boundary's "No boundary yet"'s too.
 
   /// The box's second answer, which opens today's dialog.
   static const delete = 'Delete';
@@ -389,6 +408,11 @@ abstract final class RemoveTexts {
   /// the map from Jan 1, 2023."
   static String offTheMap(String name, DateTime date) =>
       '$name is off the map from ${formatDate(calendarDate(date))}.';
+
+  /// The message after "It wasn't there yet" (S05-14 AC2): "Feeder 4 is on
+  /// the map from Jan 1, 2024."
+  static String onTheMapFrom(String name, DateTime date) =>
+      '$name is on the map from ${formatDate(calendarDate(date))}.';
 
   /// The message after "It's back": "Feeder 4 is back from Dec 5, 2026."
   static String isBack(String name, DateTime date) =>
