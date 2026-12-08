@@ -2,7 +2,70 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/import_rules.dart';
 
+/// S06-11 AC1 (D52; design 6.5): only `core/report/pdf/` imports
+/// `package:pdf`, as only `core/map/surface/` imports flutter_map (D21).
+/// One message per directive of the file at the `lib/`-relative [path]
+/// that breaks it.
+List<String> pdfImportViolations(String path, String source) => [
+  if (!path.startsWith('core/report/pdf/'))
+    for (final uri in directiveUris(source))
+      if (uri.startsWith('package:pdf/')) '$path imports $uri',
+];
+
 void main() {
+  group('S06-11 AC1: only core/report/pdf/ imports package:pdf (D52)', () {
+    test('S06-11 AC1: no file under lib/ outside core/report/pdf/ imports '
+        'package:pdf', () {
+      final sources = libSources('');
+      expect(sources, contains('core/report/report_renderer.dart'));
+      final violations = [
+        for (final MapEntry(key: path, value: source) in sources.entries)
+          ...pdfImportViolations(path, source),
+      ];
+      expect(violations, isEmpty);
+    });
+
+    test('S06-11 AC1: the check fails on package:pdf imported or exported '
+        'outside core/report/pdf/, and allows it inside and pdfrx '
+        'anywhere', () {
+      for (final path in [
+        'core/report/report_renderer.dart',
+        'core/report/render_isolate.dart',
+        'core/domain/report/form_layout.dart',
+        'features/reports/report_screen.dart',
+        'core/report/pdfs/fake.dart',
+        'app.dart',
+      ]) {
+        expect(pdfImportViolations(path, "import 'package:pdf/pdf.dart';\n"), [
+          '$path imports package:pdf/pdf.dart',
+        ], reason: path);
+        expect(
+          pdfImportViolations(
+            path,
+            "export 'package:pdf/widgets.dart' show Document;\n",
+          ),
+          hasLength(1),
+          reason: path,
+        );
+      }
+      const inside = '''
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+''';
+      expect(
+        pdfImportViolations('core/report/pdf/pdf_form_pages.dart', inside),
+        isEmpty,
+      );
+      expect(
+        pdfImportViolations(
+          'core/platform/pdf_pages.dart',
+          "import 'package:pdfrx/pdfrx.dart';\n",
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('S03-24 AC1: a feature imports core/ and itself (D10)', () {
     test(
       'S03-24 AC1: no file under lib/features/<a>/ imports lib/features/<b>/',

@@ -56,24 +56,18 @@ void main() {
       expect([for (final p in form.parts) p.key], ['part1', 'part2']);
     });
 
-    test(
-      'QA S06-4 AC7 (round 2, D06-1): a form file with a part key used '
-      'twice is refused, as a repeated field key is, even when the two '
-      "parts' items differ",
-      () {
-        expect(
-          () => parseFormDefinition(
-            formWith([
-              ('part4.habitat', ['habitat.brush']),
-              ('part4.habitat', ['habitat.burning']),
-            ]),
-          ),
-          throwsFormatException,
-        );
-      },
-      skip:
-          'D06-1: the parser checks field keys for repeats, not part keys '
-          '(S06-4 AC7)',
-    );
+    test('QA S06-4 AC7 (round 2, D06-1): a form file with a part key used '
+        'twice is refused, as a repeated field key is, even when the two '
+        "parts' items differ", () {
+      expect(
+        () => parseFormDefinition(
+          formWith([
+            ('part4.habitat', ['habitat.brush']),
+            ('part4.habitat', ['habitat.burning']),
+          ]),
+        ),
+        throwsFormatException,
+      );
+    });
   });
 }

@@ -119,9 +119,15 @@ final class _Parser {
 
   final String form;
   final _seen = <String>{};
+  final _partKeys = <String>{};
 
   FormPart part(Map<String, Object?> json) {
     final key = _formKey(json, 'part');
+    // A part key used twice is refused, as a repeated field key is
+    // (S06-4 AC7; D06-1).
+    if (!_partKeys.add(key)) {
+      throw FormatException('Part key $key is repeated');
+    }
     final where = 'part $key';
     final activityName = json['activity'];
     if (activityName != null && activityName is! String) {

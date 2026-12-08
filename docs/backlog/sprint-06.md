@@ -1416,6 +1416,16 @@ as a repeated field key is) and drops the `skip` on QA's test; QA then
 retests AC7. Nothing else in S06-4 changes. (Updated on 2026-12-08:
 QA's round 2.)
 
+**Fixed D06-1 (Developer 2, 2026-12-08, on `619e021`):** `_Parser.part()`
+in `app/lib/core/catalog/form_file.dart` keeps the part keys it has read
+and throws `FormatException('Part key <key> is repeated')` for one used
+twice, as `field()` does for a repeated field key. QA's test `QA S06-4
+AC7 (round 2, D06-1): …` (`app/test/core/catalog/form_file_qa_test.dart`)
+has its `skip` removed; it failed with the fix reverted and passes with
+it. Item keys are not checked for repeats (AC7 asks for part keys; a
+repeated item with fields is already refused through its field keys).
+Status left for QA.
+
 ### S06-5 The year's report: the model
 
 Status: Todo (AC10 only, added on 2026-12-08 for QA's round 2, observation 12, and built with S06-7, which changes the same files; AC1 to AC9 Done, QA Sprint 6 round 2)
@@ -2368,7 +2378,7 @@ session's scratchpad (`dev2-s06-1910-shard1.log`, `shard2b.log`,
 
 ### S06-11 The PDF: the form's pages
 
-Status: Todo
+Status: In progress (blocked: `pdf` brings four packages that need the owner's approval; see the handoff, 2026-12-08)
 Traces: RPT-1, RPT-2, RPT-9, RPT-11, D10, D49, D52, D53, D55; design 6.5, 6.7, 6.8
 
 Adds `pdf` (approved; CLAUDE.md "Later sprints"). The packages it brings
@@ -2423,6 +2433,202 @@ with it are recorded in the handoff.
   New Roman; the logo only on page 1, from the form's file.
 - The PDF's creator reads "Wildlife Plan Tracker 0.6.0": `appVersion`
   without its build number.
+
+**Handoff (Developer 2, 2026-12-08, on `619e021`; In progress, blocked)**
+
+**Why it is not Ready for QA.** `flutter pub add pdf` takes `pdf` 3.13.1
+(publisher nfet.net, released 2026-09-19: maintained) and brings four
+packages that are neither published by `flutter.dev`, `dart.dev` or
+`tools.dart.dev` nor in CLAUDE.md's table. By the main session's
+instruction they were not kept: `pdf` is **not** in `pubspec.yaml` or
+`pubspec.lock`, and the renderer that needs it is held outside the
+repository until the owner answers. **For the owner:**
+
+| Package | Version | Publisher | Latest release | Why `pdf` needs it |
+| --- | --- | --- | --- | --- |
+| `barcode` | 2.2.9 | nfet.net (`pdf`'s own author) | 2.2.9, 2025-01-25 | `pdf`'s barcode widget |
+| `qr` | 3.0.3 (4.0.1 out, not allowed by `barcode`) | kevmoo.com | 4.0.1, 2026-10-29 | `barcode`'s QR codes |
+| `bidi` | 2.0.13 | pwa.ir | 2.0.13, 2025-04-03 | right-to-left text in `pdf`'s text layout |
+| `image` | 4.13.1 | taosengine.com (the publisher of `archive`, already approved) | 4.13.1, 2026-11-14 | decoding pictures (the logo's PNG; photos in S06-12) |
+
+`pdf`'s other dependencies are already in the lock or approved:
+`archive` (table), `crypto` and `meta` (dart.dev), `path_parsing` and
+`vector_math` (flutter.dev), and `xml` (lukas-renggli.ch), already in the
+lock through another package. All four new ones are pulled in by `pdf`
+whatever it is used for; none can be left out.
+
+**What is in the repository** (paths under `app/` unless they start with
+`tool/`), none of it needing `pdf`:
+
+- `lib/core/report/report_renderer.dart` (new, D52): `ReportRenderer`
+  (`render(RenderJob, path)`), `RenderJob` (`layoutForm`'s `FormPages`, the
+  five font files' bytes, the logo's bytes, the properties: plain values,
+  sent to the isolate) and `RenderedReport` (pages, bytes).
+- `lib/core/report/render_isolate.dart` (new, AC5): `RenderRun.start`
+  spawns an isolate (`Isolate.spawn`, one port for the result and the
+  exit, so they arrive in order; the entry ends with `Isolate.exit`);
+  `stop()` and the time limit kill it (`Isolate.immediate`, which also
+  stops a loop that never yields); once it has gone, the file is deleted
+  unless it finished. Outcomes: `RenderDone`, `RenderStopped`,
+  `RenderFailed(timedOut:, error:)`. `renderTimeLimit` = 3 minutes, one
+  constant, injected short in tests.
+- `lib/core/domain/report/report_properties.dart` (new, pure, AC6; not in
+  the story's file list): `reportProperties(year:, propertyName:, form:,
+  appVersion:)` gives the title, creator (= producer) and subject of
+  "Texts and labels", the form's number and revision from its file;
+  `appVersionName` drops the build number.
+- `test/core/layers_test.dart` (AC1): a separate group, "S06-11 AC1",
+  with its own small rule (`pdfImportViolations`, in the test file): no
+  file under `lib/` outside `core/report/pdf/` imports or exports
+  `package:pdf/…` (`pdfrx` allowed); and the check fails on six paths.
+- `test/core/report/render_isolate_test.dart` (AC5, 6 tests, with fake
+  renderers that finish, wait, spin or throw): runs in a spawned isolate
+  (the file holds the isolate's name), the job arrives whole (9 pages);
+  "Stop" on a waiting render and on one in a loop that never yields
+  leaves no file; the time limit (500 ms injected) is `RenderFailed`
+  with `timedOut`, no file, for both; a throw is `RenderFailed`, not
+  timed out, with its error, no file; "Stop" after the end changes
+  nothing; the constant is 3 minutes.
+- `test/core/domain/report/report_properties_test.dart` (AC6, 4 tests).
+- `test/support/forms/form_render_job.dart` (a job of the bundled form)
+  and `worst_case_form.dart` (S06-10 AC8's worst case, moved out of
+  `form_layout_test.dart` so S06-11 AC4 can share it, T2;
+  `form_layout_test.dart` now calls it, unchanged otherwise).
+- `tool/forms/read_back.py` (AC7), `tool/forms/form_fonts.py` (the
+  bundled fonts' widths and the app's mapping, standard library only) and
+  a section of `tool/forms/README.md`, "Checking the app's PDF".
+  `tool/forms/overlay.py` (AC8) and Pillow 13.0.0 in
+  `tool/forms/requirements.txt` (the overlay's drawing; Python, run by
+  hand, never in CI or the app, O65) wait with the renderer, because
+  Pillow is a new package too (reading 8; main session, 2026-12-08).
+
+**What waits for the approval** (written, run and tested here with `pdf`
+added, then taken out): kept by the main session on the branch
+`wip/s06-11-pdf-renderer` (never merged), in its folder
+`wip/s06-11-pdf-renderer/` at the same paths as in the repository. To
+apply: copy its `app/` into `app/` and its `tool/` into `tool/`, apply
+`requirements-pillow.patch`, then `flutter pub add pdf` from `app/` (its
+`pubspec.patch` is the lock as resolved on 2026-12-08).
+
+- `lib/core/report/pdf/pdf_report_renderer.dart`: `PdfReportRenderer`
+  draws the form's pages, sets the properties and writes the document
+  straight to its file with `PdfDocument.write` (3.13.1's output-stream
+  serialization) through `file_pdf_stream.dart` (64 KB pieces), so the
+  file is never whole in memory.
+- `pdf_form_pages.dart`: each `FormPage` a fixed Letter page
+  (`PdfPage` + `PdfGraphics`); text by `drawString` on its baseline,
+  rules, sides, bands and the box's four edges as filled rectangles, the
+  logo by `drawImage`. It imports `package:pdf/pdf.dart` only (no
+  widgets).
+- `exact_width_font.dart`: reading 2 below.
+- `test/core/report/pdf/pdf_report_renderer_test.dart` (11 tests, all
+  passing on this tree with `pdf` added): AC2 (9 Letter pages, the five
+  fonts by PostScript name with five font programs; the fonts are the
+  bundled files' bytes; a grown form has the layout's page count; every
+  text's `Td`, every rectangle's `re` and the logo's `Do` at the layout's
+  place, in order, read from the uncompressed drawing; the drawing file
+  imports no widgets); AC3 (sample strings in each face at 8 to 14 pt:
+  the `/W` widths the PDF holds and `stringMetrics` equal `FontMetrics`;
+  every label of the form too); AC4; AC5 (the real renderer stopped and
+  timed out at 1 ms, no file); AC6 (the properties read back from the
+  file; with an owner's name, address, account and phone on the form,
+  none is in the properties or anywhere in the file as text; a title
+  with a curly apostrophe). `test/support/pdf_bytes.dart` reads a built
+  file (Flate streams inflated, strings, media boxes, fonts).
+- `tool/write_form_pdf.dart`: writes the blank and filled PDFs and the
+  filled answers' places for the scripts.
+- Probes (each broken alone, then restored): `ExactWidthTtfFont` left to
+  `pdf`'s widths fails AC3; the producer left to `pdf` fails AC6; no
+  file deletion in `RenderRun` fails four AC5 tests.
+
+**My run of the checks** (on the PDFs from the bundle, in the
+scratchpad; QA's starting point):
+
+- **AC4:** the worst case (S06-10 AC8's values: 85 pages, 165,604
+  bytes) rendered through `RenderRun` in **296 ms** here. Blank form:
+  9 pages, 79,757 bytes; filled: 9 pages, 80,735 bytes.
+- **AC7, read back** (`python3 -I tool/forms/read_back.py … --filled …`;
+  the PDFs in the scratchpad's `dev2-s06-11-pdf/`, the log
+  `dev2-s06-11-read-back.log`): **PASS, 0 problems.** Blank: 9 pages, Letter;
+  491 lines and 1,366 words, every word found; worst label start
+  0.038 pt (limit 0.5), baseline 0.000 pt (0.25), word 0.170 pt (0.75);
+  no word that isn't the table's. Filled: "Mary O’Brien" (curly
+  apostrophe), the three X's (two Part II boxes, Part III "Yes") and
+  Part V's three lines read back with their text at their places.
+  `pdfinfo`: the four properties as "Texts and labels" give them;
+  `pdffonts`: the five Liberation fonts, embedded, CID TrueType.
+- **AC8, overlay** (`python3 -I tool/forms/overlay.py`, pictures in
+  `dev2-s06-11-overlay/`, nine pages): black where the two agree; 5 to 99
+  pixels per page strongly red or blue, of 85,000 to 154,000 inked (the
+  app's widths against TPWD's measured word starts, up to 0.17 pt). The
+  reference page is drawn from the reference table, as there is no PDF
+  of TPWD's PWD-888 until Q226.
+
+**AC9 on the owner's phone** (needs S06-13's "Build PDF" too; there is
+no way to build a PDF in the app before it): 1. Install the build with
+S06-11 and S06-13. 2. For a property and 2026, answer an owner's name
+with a curly apostrophe (O’Brien), check a Part II box and write three
+lines in Part V. 3. Before building, note memory with `adb shell dumpsys
+meminfo com.wildlifeplantracker.app` (or Developer options, Memory);
+tap "Build PDF" and time it to "done"; run `dumpsys meminfo` again
+during the build and keep the highest "TOTAL PSS". 4. Open the PDF in
+a PDF app (Drive's viewer, or another): nine pages, the logo on page 1,
+the name, the X and the lines. 5. Print it from the share sheet at
+100% (not "fit to page") and check that the borders and page numbers
+are on the paper. Record the phone, the time, the peak memory, the PDF
+app and the printer.
+
+**Q230:** drawn with the five files: the year in Liberation Serif
+regular (`fontFileFor`'s fallback); `pdffonts` lists no Serif Bold.
+No date tests changed, so no Sydney run.
+
+**Runs** (this tree, without `pdf`, with D06-1's fix): `flutter analyze`
+no issues; `dart format --set-exit-if-changed lib test tool` 0 changed;
+the committed shards from `app/`, `dart run tool/test_shards.dart --shard
+k --of 3 --run`, two at a time: shard 1, 244 files, +3188 ~8; shard 2,
+244 files, +3281; shard 3, 244 files, +3764 ~4; all passed (732 files,
+10,233 passed, 12 skipped: D06-1's skip is gone). With `pdf` added and
+the bundle in place: `flutter analyze` no issues, and the bundle's 11
+tests with the repository's S06-11 tests passed.
+
+**Readings, for the architect** (and the owner, 1):
+
+1. **The four packages** above: the owner's approval decides whether
+   S06-11, and S06-12 to S06-15 after it, can be built with `pdf`.
+2. **`pdf` writes each glyph's width cut to whole thousandths of an
+   em** (`(advanceWidth * 1000).toInt()` in its `/W` array), so a viewer
+   draws every line short of what `FontMetrics` measured: by up to
+   0.498 pt at the end of the form's longest label (Part V's, 11 pt).
+   That would break AC3 and use most of 6.7's 0.75 pt. The bundle's
+   `ExactWidthTtfFont` rewrites `/W` with the exact widths after `pdf`
+   prepares the font, which needs `PdfNum` from
+   `package:pdf/src/pdf/format/num.dart` (not exported: an
+   implementation import with `// ignore: implementation_imports`). AC3's
+   test pins it, so a `pdf` upgrade that changes it fails there. The
+   alternative is placing each word at its own `x`; say which.
+3. **The logo's "bytes are the asset's"** (6.7's table): `pdf` decodes
+   the PNG (1-bit, 669 by 669) with `image` and stores its pixels
+   Flate-compressed, so the PDF holds the asset's pixels, not its bytes.
+   Embedding the PNG's own compressed data (a PNG predictor) would keep
+   the bytes; say if that is wanted.
+4. **Lazy JPEG streams** aren't used by the form's pages (no JPEG on
+   them); S06-12's photos are where `PdfImage.jpegStream` applies. The
+   output-stream half is used.
+5. **`pdf` encodes a property's text in UTF-16 one code unit at a
+   time** and turns a surrogate into U+FFFD, so an emoji in a property's
+   name shows as "��" in the PDF's title property (nothing printed on
+   a page). Harmless, but the title is what a PDF app shows.
+6. **`pdffonts` says "sub no"**: `pdf` names its subsets without the
+   six-letter tag, though each font program is a subset of the
+   characters drawn (the blank PDF is 79,757 bytes with five fonts of
+   2,044,108). QA shouldn't read it as whole fonts.
+7. **`pdf` adds its own name to a producer it is given**; the renderer
+   sets `/Producer` to the creator's text exactly, as "Texts and labels"
+   asks.
+8. **Pillow** is a new Python package for a hand-run script
+   (`overlay.py`), beside pdfminer.six (O65 approved the scripts in
+   Python). It never ships or runs in CI; if it needs the owner's word
+   too, the overlay can be dropped to pdftoppm's pictures alone.
 
 ### S06-12 The PDF: the evidence sections
 
