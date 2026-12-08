@@ -162,6 +162,9 @@ void main() {
       'photos',
       'property_owners',
       'appraisal_accounts',
+      // S06-1 AC2 (D14): new shared tables carry property_id.
+      'report_answers',
+      'reports',
     ]) {
       expect(
         tableRegistry[name].property,
@@ -259,6 +262,8 @@ void main() {
       {
         'map_feature_placements': {'effective_from', 'geometry'},
         'property_boundaries': {'effective_from', 'boundary'},
+        // S06-1 AC2 (2026-12-08): an answer's earlier values (SYN-4).
+        'report_answers': {'value'},
       },
     );
   });
@@ -324,6 +329,11 @@ void main() {
         ],
         'appraisal_accounts': [
           {'account_number', 'county_fips'},
+        ],
+        // S06-1 AC2 (2026-12-08, D50): the answer and where it was copied
+        // from merge as one.
+        'report_answers': [
+          {'value', 'copied_from_year'},
         ],
       },
     );
@@ -488,6 +498,125 @@ void main() {
       }
     });
   });
+
+  group('S06-1 AC2: the roles of design 6.2', () {
+    test('S06-1 AC2: report_answers is shared, names its property itself, '
+        'sets id, property_id, year and field_key once, shares value and '
+        'copied_from_year in one merge group, and keeps the history of '
+        'value', () {
+      final spec = tableRegistry['report_answers'];
+      expect(spec.isShared, isTrue);
+      expect(spec.appendOnly, isFalse);
+      expect(
+        spec.property,
+        isA<OwnPropertyColumn>().having(
+          (p) => p.column,
+          'column',
+          'property_id',
+        ),
+      );
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+        'year',
+        'field_key',
+      });
+      expect(spec.columnsWith(ColumnRole.shared).toSet(), {
+        'updated_at',
+        'updated_by',
+        'deleted_at',
+        'value',
+        'copied_from_year',
+      });
+      expect(spec.columnsWith(ColumnRole.derived), isEmpty);
+      expect(spec.groups, [
+        {'value', 'copied_from_year'},
+      ]);
+      expect(spec.groupOf('copied_from_year'), {'value', 'copied_from_year'});
+      expect(spec.history, isFalse);
+      expect(spec.historyOnInsert, isFalse);
+      expect(spec.historyColumns, {'value'});
+      expect(spec.keepsHistoryOf('value'), isTrue);
+      expect(spec.keepsHistoryOf('copied_from_year'), isFalse);
+    });
+
+    test("S06-1 AC2: report_answers' rules say the id is reportAnswerId's "
+        "and that a row with a key or value this build doesn't know is "
+        'kept, read as no answer and never rewritten', () {
+      final rules = tableRegistry['report_answers'].rules;
+      final text = [for (final r in rules) r.rule].join('\n');
+      expect(text, contains('reportAnswerId'));
+      expect(text, contains('derivedId([report_answers, property_id'));
+      expect(text, contains("this build's form doesn't know"));
+      expect(text, contains('is kept, read as no answer and never rewritten'));
+      expect(
+        rules.firstWhere((r) => r.rule.contains('reportAnswerId')).columns,
+        {'id', 'property_id', 'year', 'field_key'},
+      );
+      expect(rules.firstWhere((r) => r.rule.contains('no answer')).columns, {
+        'field_key',
+        'value',
+      });
+    });
+
+    test('S06-1 AC2: reports is shared, names its property itself, sets '
+        'every build column once, shares filed_on and drive_file_id, and '
+        'has no merge group and no history columns', () {
+      final spec = tableRegistry['reports'];
+      expect(spec.isShared, isTrue);
+      expect(
+        spec.property,
+        isA<OwnPropertyColumn>().having(
+          (p) => p.column,
+          'column',
+          'property_id',
+        ),
+      );
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+        'year',
+        'plan_version_id',
+        'app_version',
+        'form_revision',
+        'sections',
+        'page_count',
+        'size_bytes',
+        'content_hash',
+      });
+      expect(spec.columnsWith(ColumnRole.shared).toSet(), {
+        'updated_at',
+        'updated_by',
+        'deleted_at',
+        'filed_on',
+        'drive_file_id',
+      });
+      expect(spec.columnsWith(ColumnRole.derived), isEmpty);
+      expect(spec.groups, isEmpty);
+      expect(spec.history, isFalse);
+      expect(spec.historyColumns, isEmpty);
+      expect(spec.hasHistory, isFalse);
+      for (final rule in spec.rules) {
+        for (final column in rule.columns) {
+          expect(spec.columns, contains(column), reason: rule.rule);
+        }
+      }
+    });
+
+    test('S06-1 AC2: the registry check passes with the two new tables, and '
+        'fails without either', () {
+      expect(registryProblems(tableRegistry, db), isEmpty);
+      for (final name in ['report_answers', 'reports']) {
+        final without = TableRegistry(
+          tableRegistry.tables.where((t) => t.name != name),
+        );
+        expect(
+          registryProblems(without, db),
+          contains('table $name is missing from the registry'),
+        );
+      }
+    });
+  });
 }
 
 /// The set-once columns S03-7 adds beyond `id`, `created_*` and
@@ -502,4 +631,17 @@ const _setOnceSinceS037 = <String, Set<String>>{
   'map_symbol_choices': {'symbol'},
   // S05-1 AC1 (2026-12-05): a placement's feature never changes.
   'map_feature_placements': {'map_feature_id'},
+  // S06-1 AC2 (2026-12-08): an answer's year and field, and everything
+  // about a build.
+  'report_answers': {'year', 'field_key'},
+  'reports': {
+    'year',
+    'plan_version_id',
+    'app_version',
+    'form_revision',
+    'sections',
+    'page_count',
+    'size_bytes',
+    'content_hash',
+  },
 };

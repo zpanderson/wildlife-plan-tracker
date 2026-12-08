@@ -330,12 +330,13 @@ void main() {
     expect(keys.read<int>('foreign_keys'), 1);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
-    expect(db.schemaVersion, 5);
+    // S06-1 (2026-12-08): the latest version is 6.
+    expect(db.schemaVersion, 6);
     expect(
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      5, // S04-2: the latest version is 4. S05-1 (2026-12-05): 5.
+      6, // S04-2: 4. S05-1 (2026-12-05): 5. S06-1 (2026-12-08): 6.
     );
   });
 
@@ -398,10 +399,9 @@ void main() {
     final version = await retried
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(
-      version.read<int>('user_version'),
-      5,
-    ); // S04-2: the latest version is 4. S05-1 (2026-12-05): it is 5.
+    // S04-2: the latest version is 4. S05-1 (2026-12-05): it is 5. S06-1
+    // (2026-12-08): it is 6.
+    expect(version.read<int>('user_version'), 6);
     expect(
       (await retried.select(retried.planDocuments).get()).single.documentId,
       'document-1',

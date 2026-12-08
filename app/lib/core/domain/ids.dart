@@ -69,3 +69,11 @@ String firstPlacementId(String featureId) =>
 /// two phones that each draw the first boundary make one row (D1, D9).
 String firstBoundaryId(String propertyId) =>
     derivedId(['property_boundaries', propertyId]);
+
+/// The id of property [propertyId]'s answer to the report field [fieldKey]
+/// for [year] (S06-1, D50; reports design 6.2): [derivedId] of
+/// `report_answers`, the property id, the year in decimal (e.g. `2026`)
+/// and the field's key. Two phones that answer the same field make the
+/// same row (D1).
+String reportAnswerId(String propertyId, int year, String fieldKey) =>
+    derivedId(['report_answers', propertyId, '$year', fieldKey]);

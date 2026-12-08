@@ -8,8 +8,11 @@ import 'package:wildlife_plan_tracker/core/data/file_sweep.dart';
 import 'package:wildlife_plan_tracker/core/data/mappers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/stored_files.dart'
+    show deletedFileRetention;
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 
+import '../../support/report_rows.dart';
 import 'data_test_helpers.dart';
 
 void main() {
@@ -218,5 +221,91 @@ void main() {
     final stray = 'documents/${property.id}/${newId()}.pdf';
     put(stray, old);
     expect(await sweep.run(), [stray]);
+  });
+
+  group('S06-1 AC7: built reports under reports/', () {
+    String reportPath(String id) => 'reports/${property.id}/$id.pdf';
+
+    test('S06-1 AC7: a file under reports/ that no row names is swept after '
+        'the grace period, and kept before it', () async {
+      final stray = reportPath(newId());
+      final fresh = reportPath(newId());
+      put(stray, old);
+      put(fresh, recent);
+      expect(await sweep.run(), [stray]);
+      expect(onDisk(stray).existsSync(), isFalse);
+      expect(onDisk(fresh).existsSync(), isTrue);
+    });
+
+    test("S06-1 AC7: a live report's file is kept however old; a "
+        "soft-deleted report's file is kept for exactly 30 days and swept "
+        'after (deletedFileRetention), and its row stays', () async {
+      final live = newId();
+      final thirty = newId();
+      final past = newId();
+      final at30 = now.subtract(deletedFileRetention);
+      final after30 = at30.subtract(const Duration(milliseconds: 1));
+      await insertReportRow(data.db, id: live, propertyId: property.id);
+      await insertReportRow(
+        data.db,
+        id: thirty,
+        propertyId: property.id,
+        deletedAt: at30.toIso8601String(),
+      );
+      await insertReportRow(
+        data.db,
+        id: past,
+        propertyId: property.id,
+        deletedAt: after30.toIso8601String(),
+      );
+      for (final id in [live, thirty, past]) {
+        put(reportPath(id), DateTime.utc(2025));
+      }
+
+      expect(await sweep.run(), [reportPath(past)]);
+      expect(onDisk(reportPath(live)).existsSync(), isTrue);
+      expect(onDisk(reportPath(thirty)).existsSync(), isTrue);
+      expect(onDisk(reportPath(past)).existsSync(), isFalse);
+      expect(
+        await data.db
+            .customSelect('SELECT id FROM reports ORDER BY id')
+            .map((r) => r.read<String>('id'))
+            .get(),
+        ([live, thirty, past]..sort()),
+      );
+    });
+
+    test("S06-1 AC7: a report's file_states row is brought in line with "
+        'the files there: an original swept or missing is no longer '
+        'claimed', () async {
+      final kept = newId();
+      final gone = newId();
+      for (final id in [kept, gone]) {
+        await insertReportRow(data.db, id: id, propertyId: property.id);
+        await data.db.customStatement(
+          'INSERT INTO file_states (id, created_at, created_by, updated_at, '
+          'updated_by, file_id, kind, has_original, has_display, '
+          "upload_state) VALUES (?, ?, 'u', ?, 'u', ?, 'report', 1, 0, "
+          "'queued')",
+          [newId(), reportRowTime, reportRowTime, id],
+        );
+      }
+      put(reportPath(kept), old);
+
+      await sweep.run();
+      final states = {
+        for (final row
+            in await data.db
+                .customSelect(
+                  'SELECT file_id, has_original, upload_state FROM file_states',
+                )
+                .get())
+          row.read<String>('file_id'): (
+            row.read<bool>('has_original'),
+            row.readNullable<String>('upload_state'),
+          ),
+      };
+      expect(states, {kept: (true, 'queued'), gone: (false, null)});
+    });
   });
 }

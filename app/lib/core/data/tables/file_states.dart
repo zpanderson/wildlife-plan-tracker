@@ -6,17 +6,20 @@ import 'package:drift/drift.dart';
 
 import 'common.dart';
 
-/// What this phone holds of a photo or document file (F3, D12; S03-7).
+/// What this phone holds of a photo, document or built report's file (F3,
+/// D12; S03-7, S06-1).
 /// Local like `local_settings`, never synced: each phone has its own. No
 /// row means this phone has nothing for that file yet.
 class FileStates extends Table with CommonColumns {
-  /// The photo's or document's id. UNIQUE, which a local table may have
-  /// (D8 is about shared tables); no foreign key, since it can name either
-  /// table.
+  /// The photo's, document's or report's id. UNIQUE, which a local table
+  /// may have (D8 is about shared tables); no foreign key, since it can
+  /// name any of those tables.
   TextColumn get fileId => text().unique()();
 
-  /// `photo` or `document`.
-  TextColumn get kind => text().check(kind.isIn(const ['photo', 'document']))();
+  /// `photo`, `document` or `report` (S06-1). From schema 6 the CHECK is
+  /// only "not blank" (spaces, tabs and line breaks alone are refused;
+  /// D17), so a later kind needs no rebuild.
+  TextColumn get kind => text()();
 
   /// Whether this phone has the original, and the display copy.
   BoolColumn get hasOriginal => boolean().withDefault(const Constant(false))();
@@ -40,6 +43,7 @@ class FileStates extends Table with CommonColumns {
   /// IS NULL or IS NOT NULL explicitly.
   @override
   List<String> get customConstraints => [
+    'CHECK (length(trim(kind, char(9, 10, 13, 32))) > 0)',
     'CHECK ((has_display = 0 AND display_size_bytes IS NULL) OR '
         '(has_display = 1 AND display_size_bytes IS NOT NULL AND '
         'display_size_bytes > 0))',

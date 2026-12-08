@@ -14,8 +14,11 @@ import 'package:wildlife_plan_tracker/core/data/file_sweep.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/restore_swap.dart';
 import 'package:wildlife_plan_tracker/core/platform/backup_archive.dart';
+import 'package:wildlife_plan_tracker/core/domain/stored_files.dart';
 import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
+import '../../support/report_rows.dart';
 import 'backup_support.dart';
 import 'data_test_helpers.dart';
 
@@ -367,7 +370,8 @@ void main() {
           backup,
           at('newer-manifest.zip'),
           // S04-2: app is 4. S05-1 (2026-12-05): app is 5, so 6 is newer.
-          manifest: (m) => {...m, 'schemaVersion': 6},
+          // S06-1 (2026-12-08): app is 6, so 7 is newer.
+          manifest: (m) => {...m, 'schemaVersion': 7},
         ),
         BackupProblem.newerVersion,
       );
@@ -379,8 +383,9 @@ void main() {
           edit: (e) {
             final i = e.indexWhere((x) => x.$1 == databaseEntryName);
             final bytes = Uint8List.fromList(e[i].$2);
-            // S04-2: app is 4. S05-1 (2026-12-05): app is 5.
-            bytes.setRange(60, 64, [0, 0, 0, 6]);
+            // S04-2: app is 4. S05-1 (2026-12-05): app is 5. S06-1
+            // (2026-12-08): app is 6.
+            bytes.setRange(60, 64, [0, 0, 0, 7]);
             e[i] = (databaseEntryName, bytes);
           },
           rehash: true,
@@ -641,6 +646,9 @@ void main() {
         'move in documents',
         'move aside photos',
         'move in photos',
+        // S06-1 (2026-12-08): built reports' folder. The phone has none yet,
+        // so nothing is moved aside.
+        'move in reports',
         'remove device_id',
         'move aside $databaseEntryName',
         'move in $databaseEntryName',
@@ -721,6 +729,48 @@ void main() {
       File(p.join(stale.path, databaseEntryName)).writeAsStringSync('x');
       await target.service().cleanUp();
       expect(stale.existsSync(), isFalse);
+    });
+  });
+
+  group('S06-1 AC7: a built report in a backup', () {
+    test("S06-1 AC7: the export holds a built report's file under "
+        'reports/ beside its row, and a restore brings both back, byte for '
+        'byte', () async {
+      final propertyId =
+          (await source.rows())['properties']!.single['id']! as String;
+      final id = newUuid();
+      await insertReportRow(source.db, id: id, propertyId: propertyId);
+      final key = FileKey(
+        kind: FileKind.report,
+        propertyId: propertyId,
+        rowId: id,
+        extension: 'pdf',
+      );
+      await source.store.save(
+        key,
+        PickedFile(
+          name: 'r.pdf',
+          openRead: () => Stream.value(utf8.encode('%PDF-1.7 report')),
+        ),
+      );
+      final path = 'reports/$propertyId/$id.pdf';
+      expect(key.relativePath, path);
+
+      final zip = await source.service().export(
+        localDate: DateTime(2026, 3, 15),
+      );
+      final names = [for (final (name, _) in zipEntries(zip)) name];
+      expect(names, contains(path));
+      expect(names.skip(2).toSet(), source.files().keys.toSet());
+      expect(source.files(), hasLength(5));
+
+      final rows = await source.rows();
+      final files = source.files();
+      final service = target.service();
+      await service.restore(await service.prepareRestore(zip));
+      expect(await target.rows(), rows);
+      expect(target.files(), files);
+      expect(target.files()[path], utf8.encode('%PDF-1.7 report'));
     });
   });
 }

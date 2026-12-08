@@ -170,7 +170,8 @@ void main() {
     test('S03-7 AC1: schemaVersion is 3, map_features and entry_features have '
         'their columns, and entry_features is indexed on both ids', () async {
       // S04-2: the latest version is 4. S05-1 (2026-12-05): the latest version is 5.
-      expect(db.schemaVersion, 5);
+      // S06-1 (2026-12-08): the latest version is 6.
+      expect(db.schemaVersion, 6);
       expect((await columnsOf('map_features')).keys.toSet(), {
         ..._common,
         'property_id',
@@ -550,11 +551,14 @@ void main() {
       await expectLater(fileState({'file_id': 'file-1'}), _throwsUnique);
     });
 
-    test('S03-7 AC12: a kind outside photo and document, upload_state sent, '
+    // S06-1 AC3 (2026-12-08): from schema 6 the kind's CHECK is "not
+    // blank" (D17), so a kind outside photo and document is stored and a
+    // blank one fails (migration_v5_to_v6_test.dart has the rest).
+    test('S03-7 AC12: a blank kind, upload_state sent, '
         'gallery_copy maybe, a display size without has_display, or '
         'has_display without a display size above 0, fails', () async {
       for (final values in <Map<String, Object?>>[
-        {'kind': 'video'},
+        {'kind': ' '},
         {'upload_state': 'sent'},
         {'gallery_copy': 'maybe'},
         {'display_size_bytes': 1000},

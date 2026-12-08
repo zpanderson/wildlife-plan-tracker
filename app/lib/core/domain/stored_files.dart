@@ -33,7 +33,10 @@ enum FileKind {
   photoOriginal,
 
   /// A photo's smaller copy for showing on the phone (S03-15).
-  photoDisplay;
+  photoDisplay,
+
+  /// A built annual report's PDF (S06-1, D51).
+  report;
 
   /// The lowercase extensions, without the dot, a file of this kind may
   /// have.
@@ -41,12 +44,13 @@ enum FileKind {
     planFile || document => _planExtensions,
     photoOriginal => const ['jpg', 'jpeg', 'png', 'heic', 'heif'],
     photoDisplay => const ['jpg'],
+    report => const ['pdf'],
   };
 }
 
 /// The folders, under the app's folder, that hold stored files. The start-up
 /// sweep looks only in these.
-const storedFileFolders = ['documents', 'photos'];
+const storedFileFolders = ['documents', 'photos', 'reports'];
 
 /// One stored file, named by checked parts. The only way to a path in the
 /// file store.
@@ -98,6 +102,11 @@ final class FileKey {
         property,
         name,
       ),
+      ['reports', final property, final name] => (
+        FileKind.report,
+        property,
+        name,
+      ),
       _ => (FileKind.planFile, '', ''),
     };
     final dot = name.lastIndexOf('.');
@@ -127,12 +136,14 @@ final class FileKey {
   /// - plan files and documents: `documents/<propertyId>/<rowId>.<ext>`
   ///   (S01-8);
   /// - photos: `photos/<propertyId>/<rowId>.<ext>`, and their display
-  ///   copies `photos/<propertyId>/display/<rowId>.jpg` (S03-15).
+  ///   copies `photos/<propertyId>/display/<rowId>.jpg` (S03-15);
+  /// - built reports: `reports/<propertyId>/<rowId>.pdf` (S06-1).
   String get relativePath => switch (kind) {
     FileKind.planFile ||
     FileKind.document => 'documents/$propertyId/$rowId.$extension',
     FileKind.photoOriginal => 'photos/$propertyId/$rowId.$extension',
     FileKind.photoDisplay => 'photos/$propertyId/display/$rowId.$extension',
+    FileKind.report => 'reports/$propertyId/$rowId.$extension',
   };
 
   @override
@@ -164,7 +175,8 @@ const unnamedFileGrace = Duration(days: 1);
 
 /// How long a deleted photo's files are kept, so restoring its entry or
 /// feature (LOG-10) can bring them back (Q63, S03-15 AC10). Files of a row
-/// deleted longer ago than this are deleted; its row stays.
+/// deleted longer ago than this are deleted; its row stays. A deleted
+/// receipt's, document's (S03-18) or built report's (S06-1) file too.
 const deletedFileRetention = Duration(days: 30);
 
 /// Whether the files of a row deleted at [deletedAt] are past
@@ -233,6 +245,12 @@ String? pathStem(String relativePath) {
 /// `photos/<propertyId>/<rowId>`, or null when the ids aren't UUIDs.
 String? photoOriginalStem(String propertyId, String rowId) =>
     isUuid(propertyId) && isUuid(rowId) ? 'photos/$propertyId/$rowId' : null;
+
+/// The stem every file of built report [rowId] of [propertyId] has,
+/// `reports/<propertyId>/<rowId>`, whatever its extension, or null when
+/// the ids aren't UUIDs (S06-1; D16, O15).
+String? reportStem(String propertyId, String rowId) =>
+    isUuid(propertyId) && isUuid(rowId) ? 'reports/$propertyId/$rowId' : null;
 
 /// The stem every file of document [rowId] of [propertyId] has,
 /// `documents/<propertyId>/<rowId>`, whatever its type, or null when the

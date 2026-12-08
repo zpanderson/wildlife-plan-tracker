@@ -33,6 +33,8 @@ import 'tables/properties.dart';
 import 'tables/property_boundaries.dart';
 import 'tables/property_owners.dart';
 import 'tables/reminders.dart';
+import 'tables/report_answers.dart';
+import 'tables/reports.dart';
 
 part 'database.g.dart';
 
@@ -59,6 +61,8 @@ part 'database.g.dart';
     MapSymbolChoices,
     MapFeaturePlacements,
     PropertyBoundaries,
+    ReportAnswers,
+    Reports,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -67,7 +71,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -238,6 +242,7 @@ class AppDatabase extends _$AppDatabase {
         from2To3: _from2To3,
         from3To4: _from3To4,
         from4To5: _from4To5,
+        from5To6: _from5To6,
       )(m, from, to);
       final problems = await customSelect('PRAGMA foreign_key_check').get();
       if (problems.isNotEmpty) {
@@ -470,6 +475,26 @@ class AppDatabase extends _$AppDatabase {
         ],
       );
     }
+  }
+
+  /// Version 6 (S06-1): a year's report answers and the built reports
+  /// (D50, D51; reports design 6.2, 6.3), and `file_states.kind` without
+  /// its list CHECK (D17), so a `report` row, or any later kind, needs no
+  /// rebuild.
+  ///
+  /// 1. `report_answers` and its index.
+  /// 2. `reports` and its index.
+  /// 3. `file_states` rebuilt with [TableMigration] for its changed CHECK,
+  ///    every row copied as stored.
+  ///
+  /// No row is created and no existing value changes, so there are no ids
+  /// to derive (D9). Only [schema]'s objects.
+  Future<void> _from5To6(Migrator m, Schema6 schema) async {
+    await m.createTable(schema.reportAnswers);
+    await m.createIndex(schema.reportAnswersPropertyYear);
+    await m.createTable(schema.reports);
+    await m.createIndex(schema.reportsPropertyYear);
+    await m.alterTable(TableMigration(schema.fileStates));
   }
 
   /// One `property_owners` row per name in each property's `owners`, and

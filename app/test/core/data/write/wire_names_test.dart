@@ -232,6 +232,29 @@ const sharedTableNames = <String, List<String>>{
     'effective_from',
     'boundary',
   ],
+  // Schema 6 (S06-1 AC2, 2026-12-08; D50, D51).
+  'report_answers': [
+    ..._common,
+    'property_id',
+    'year',
+    'field_key',
+    'value',
+    'copied_from_year',
+  ],
+  'reports': [
+    ..._common,
+    'property_id',
+    'year',
+    'plan_version_id',
+    'app_version',
+    'form_revision',
+    'sections',
+    'page_count',
+    'size_bytes',
+    'content_hash',
+    'filed_on',
+    'drive_file_id',
+  ],
 };
 
 /// Values stored as plain text in a shared column whose CHECK lists them
@@ -243,6 +266,27 @@ const checkedTextValues = <String, List<String>>{
   'photos.mime_type': ['image/jpeg', 'image/png', 'image/heic', 'image/heif'],
   'photos.taken_at_source': ['exif', 'device'],
   'photos.location_source': ['exif', 'device'],
+};
+
+/// Values stored as plain text in a shared column whose list will grow, so
+/// no CHECK lists them (D17), and no enum holds them yet (S06-1 AC2): wire
+/// names all the same (D6). The form's field keys are listed with the
+/// form's file (S06-2), not here.
+const openTextValues = <String, List<String>>{
+  // A check box's answer (D50; reports design 6.2).
+  'report_answers.value': ['yes', 'no'],
+  // The package's section keys, as a JSON list (D51, D52; design 6.5).
+  'reports.sections': [
+    'form',
+    'cover',
+    'summary',
+    'work',
+    'census',
+    'map',
+    'photos',
+    'documents',
+    'expenses',
+  ],
 };
 
 /// The enum values stored by name, by enum.
@@ -459,5 +503,38 @@ void main() {
     // The high fence values are listed with the enums (`HighFence`) and in
     // the properties CHECK.
     expect(storedEnumNames['HighFence'], ['yes', 'no', 'partial']);
+  });
+
+  test('S06-1 AC2, D6, D17: the values stored in the open-list columns are '
+      'listed, their columns are listed shared columns, and no CHECK of '
+      'their table lists them', () async {
+    expect(openTextValues.keys, ['report_answers.value', 'reports.sections']);
+    expect(openTextValues['report_answers.value'], ['yes', 'no']);
+    expect(openTextValues['reports.sections'], [
+      'form',
+      'cover',
+      'summary',
+      'work',
+      'census',
+      'map',
+      'photos',
+      'documents',
+      'expenses',
+    ]);
+    for (final MapEntry(key: column, value: values) in openTextValues.entries) {
+      final [table, name] = column.split('.');
+      expect(sharedTableNames[table], contains(name), reason: column);
+      expect(schema[table], contains(name), reason: column);
+      final row = await db
+          .customSelect(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+            variables: [Variable<String>(table)],
+          )
+          .getSingle();
+      final sql = row.read<String>('sql');
+      for (final value in values) {
+        expect(sql, isNot(contains("'$value'")), reason: '$column $value');
+      }
+    }
   });
 }
