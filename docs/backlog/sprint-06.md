@@ -1,0 +1,1684 @@
+# Sprint 06 backlog
+
+Written by the analyst on 2026-12-08, at `sprint-06` commit `f599e47`
+(v0.5.0 is released). Sprint 6 builds on Sprint 5 (`sprint-05.md`) and
+ends with v0.6.0.
+
+Sources:
+
+- the architect's reports design, `docs/design/reports.md`, as revised on
+  2026-12-08 for O62 to O64 (quoted as "design 6.7" and so on). Its
+  section 9 proposes S06-1 to S06-17 and what each one's criteria must
+  pin; section 6 is the design, section 7 the form field by field,
+  section 10 the owner's answers and section 11 the requirements
+  re-export;
+- the decisions in `docs/design/decisions.md`: D49 to D55 (accepted on
+  2026-12-08, O65), the owner's answers O62 to O66, and the earlier
+  decisions they build on: D1 to D3, D5 to D14, D16, D17, D25, D27, D28,
+  D31, D37, D39, D41 to D45, D48, O15, O18, O34;
+- `docs/requirements.md` for requirement IDs and releases: "Reports and
+  export" (RPT-1 to RPT-11), the NFRs and SYN-8;
+- `docs/backlog/sprint-05.md` for the format, the two optional stories
+  moved to this release (S05-17, S05-29), its out of scope rows and its
+  phone checks;
+- `docs/qa/sprint-05-report.md` rounds 17 and 18 for observations 82 to
+  89, which no triage had taken.
+
+**What this plan rests on.** D49 to D55 are accepted (O65), with five
+bundled font files and the form's measuring scripts in Python, run by
+hand and never in CI. The owner answered every question of the design:
+the form's pages match TPWD's page for page and grow when an answer is
+longer than its blank (O62); the wording and TPWD's logo ship with TPWD's
+credit and terms (O63); the report is signed once, on the form; Part II's
+box is ticked for work logged under the year's plan, Met or In progress;
+Liberation fonts are bundled; attached PDFs go in with `pdfrx` as the
+sprint's last story (O64). The owner will send a PDF of the blank form
+saved from Word itself (O66, Q226); the build doesn't wait for it, and
+S06-17 AC8 stays open until it arrives.
+
+**Story numbers.** S06-1 to S06-17 keep the design's numbers, so its
+cross-references hold. S06-18 is S05-29, moved from v0.5.0. S05-17 is
+not carried as a story ("Carried from Sprint 5", below, says why).
+
+**Where this plan departs from the design's section 9** (each is in
+"Gaps and readings of the design", at the end):
+
+- Developer 2 starts S06-17 on day one, as the main session asked: its
+  reader of TPWD's Word file comes first, since S06-2 AC4 numbers the
+  form's fields from it.
+- S06-7 (Export CSV, step 3) builds the report screen's route and shell,
+  so the CSV has somewhere to live before the review screen (S06-8, step
+  5). The design's S06-8 criterion 1 is S06-7 AC1 here.
+- S06-8 AC8 (pages and the page to sign) waits for S06-10's layout.
+- Two stored values the design doesn't name (a `choice` field's value;
+  the item chosen for a practice with several candidates) are Q228, with
+  an assumption meanwhile.
+
+File references name a file and a search term (a function, field or
+text), never a line number. Names of new files are proposals; the
+developer may choose others and says so in the handoff.
+
+## Goal
+
+The owner can build the year's annual report on the phone, offline: TPWD's
+form PWD-888 filled in from the plan, the year's logged work and the
+year's answers, page for page as TPWD's form looks, reviewed on a screen
+first, signed once on its last page, followed by a cover, a summary, the
+year's work, photos and supporting documents, in one PDF that is kept,
+opened and shared. This year's answers can start from last year's. The
+year's entries can be exported as a CSV file for a spreadsheet. One
+schema change (v6); two approved packages (`pdf`, then `pdfrx` with
+`pdfrx_engine` named directly); five font files and TPWD's logo as
+assets.
+
+## What this plan covers
+
+| Requirement or decision | Where |
+| --- | --- |
+| RPT-1: the annual report PDF for a chosen year, on the phone, offline | S06-5 (model), S06-10 and S06-11 (the form's pages), S06-12 (the evidence), S06-13 (the build) |
+| RPT-2: one package, form first (as O64 changes it: signed on the form, no closing signature page) | S06-5 AC8, S06-12 AC1 to AC3, S06-14 (form left out) |
+| RPT-3: the share sheet (e-mail, print) | S06-7 (CSV), S06-13 AC5 (PDF). Saving to Drive's Reports folder is the sync sprint's ("Out of scope") |
+| RPT-4: entries as CSV | S06-3, S06-7. Census counts and harvest records wait for census ("Out of scope") |
+| RPT-5: date, plan version and app version of each build | S06-1 (the `reports` table), S06-13 AC1 and AC4 |
+| RPT-9: the form filled in and reviewed before the build | S06-2, S06-6, S06-8, S06-9, S06-10, S06-17 |
+| RPT-10: start from last year's answers | S06-4 AC5, S06-9 AC4 |
+| RPT-11: every report and About say the app isn't TPWD's | S06-12 AC3 (the cover, every report), S06-14 AC1 (without the form); About already has it (S03-20) |
+| PHO-4, PHO-10: photos marked for the report, "Taken in the app" | S06-5 AC6, S06-12 AC5 |
+| PHO-5: documents in the package | S06-5 AC7, S06-12 AC6, S06-15 |
+| LOG-8, LOG-14: "Entered late", "Logged on site" | S06-3 AC2, S06-5 AC5 |
+| PLN-11: unplanned work flagged | S06-6 AC4 (Part II's hint), S06-3 ("Plan status") |
+| NFR-2: offline | Every story: nothing here needs the network |
+| NFR-5, NFR-10: 48 dp targets, 200% text | S06-8 AC9, S06-9 AC8 |
+| NFR-14: fields validate as typed | S06-9 AC1 |
+| NFR-15: rules advise, validations block | S06-4 AC2 (blocks), S06-6 AC8 and S06-8 AC1 (advice) |
+| SYN-8 (Next): the Activity Log Sheet | Not built; S06-3's column list is what it will write (D54) |
+| D49 (the form drawn by the app, to TPWD's measurements) | S06-2, S06-17, S06-10, S06-11, S06-14 |
+| D50 (a year's answers are rows) | S06-1, S06-4 |
+| D51 (worked out, never stored; each build kept) | S06-1, S06-5, S06-6, S06-13 |
+| D52 (one model, two pure layout steps, `pdf` behind an interface) | S06-5, S06-10, S06-11, S06-12 |
+| D53 (long text always crosses a page; bundled fonts; isolate and stop) | S06-10 AC8, S06-11 AC4 and AC5, S06-12 AC1 |
+| D54 (one list of columns) | S06-3 |
+| D55 (what blocks, what advises; the cover's statement; signed once) | S06-4 AC2, S06-6 AC8, S06-12 AC3 |
+| O62 (pages match TPWD's; a long answer pushes the rest down) | S06-17, S06-10 AC2 to AC7, S06-11 AC7 and AC8 |
+| O63 (wording and logo with TPWD's credit and terms) | S06-2 AC1, AC5, AC6, AC8, S06-12 AC3 |
+| O64 (signed once; Part II's rule; Liberation; `pdfrx` last) | S06-12 AC2, S06-6 AC4, S06-10, S06-15 |
+| O65 (five fonts; Python scripts by hand) | S06-10 AC1, S06-17 AC1 |
+| O66 (Word's own PDF of the form) | S06-17 AC8, open until it arrives |
+| Design 6.12's later features (map page, expenses, plan summary, census, Drive, the Sheet) | "Out of scope for v0.6.0" |
+| S05-29 (optional, moved from v0.5.0) | S06-18 (optional) |
+| S05-17 (optional, moved from v0.5.0) | Not carried: with D46 and review L3 it is a refactor of the map seam, which waits for the report's map page ("Carried from Sprint 5") |
+| v0.5.0 QA observations 82 to 89 | "Observations 82 to 89", below |
+
+## Build order
+
+At most two developers, as design 9 proposes: Developer 1 has the data,
+the rules and the screens; Developer 2 has the form's page and the PDF.
+Each column is built top to bottom.
+
+| Step | Developer 1: data, rules, screens | Developer 2: the form's page, the PDF | Why the pair can run side by side |
+| --- | --- | --- | --- |
+| 1 | S06-1 Schema v6; then S06-3 Columns and CSV text | **Day one:** S06-17 starts with its scripts: fetching TPWD's files, the hash check, and the reader of the Word file's structure, fields and logo (S06-17 AC1 and AC4). Then S06-2 The form's fields, wording and logo, written from the reader's list of the 476 fields | S06-1 is alone in `database.dart`, the tables, the registry and the repositories. S06-3 is pure Dart in `core/domain/report/`. S06-17's scripts are in `tool/forms/` and touch no app code; S06-2 is the form's file, its parser and About |
+| 2 | S06-4 Answers: writes and "Start from last year" | S06-17 goes on: the measured file, the `computed` rows and the generator (AC2, AC3, AC5 to AC7) | S06-4 needs S06-1 and S06-2. If S06-2 isn't merged when S06-3 ends, Developer 1 starts S06-5's parts that don't read the form (AC2 to AC5) and comes back to S06-4. S06-17 writes the form file's `layout` only; S06-4 reads `parts` |
+| 3 | S06-5 The year's report (model); then S06-7 Export CSV, with the report screen's route and shell | S06-10 The form's pages: layout, growth, fonts and characters | S06-5 needs S06-2 and S06-3; S06-7 needs S06-5 and is the first thing a user sees. S06-10 needs S06-17 and is pure; it is tested with values given by key, so it doesn't wait for S06-6 |
+| 4 | S06-6 Working out the form | S06-11 The PDF: the form's pages | S06-6 needs S06-5. S06-11 adds `pdf` and needs S06-10 |
+| 5 | S06-8 The report screen: review | S06-12 The PDF: the evidence sections | S06-8 needs S06-6 and S06-7, and S06-10 for AC8. S06-12 needs S06-5 and S06-11's renderer |
+| 6 | S06-9 Editing answers; then S06-13 Build, keep, open, share and delete | S06-12 goes on; then S06-16 The catalog's two missing practices (optional) | S06-9 needs S06-4 and S06-8. S06-13 needs S06-1, S06-8 and S06-11; it can start on a renderer that prints the form only and gains the evidence when S06-12 merges. S06-16 needs S06-17 `Done` (both change `pwd_888.json`) |
+| 7 | S06-14 Leave the form out; mark as filed (optional); then S06-18 `MapFilter.showing` goes (optional) | S06-15 Attached PDFs as pages (last; may slip) | S06-14 needs S06-12 and S06-13. S06-15 needs S06-12 and S06-13. Both change `report_layout.dart` in different functions (S06-14 the cover without the form; S06-15 the documents section and the index's count): the second to merge takes the first. S06-18 shares no file with any Sprint 6 story |
+
+**What depends on what** (complete):
+
+- S06-2 needs S06-17's reader (AC4's list of the Word file's fields, AC5's
+  logo). The rest of S06-17 needs S06-2's keys.
+- S06-3 needs nothing.
+- S06-4 needs S06-1 and S06-2.
+- S06-5 needs S06-2 (the form's types) and S06-3 (the entry value).
+- S06-6 needs S06-5.
+- S06-7 needs S06-3 and S06-5.
+- S06-8 needs S06-6 and S06-7; its AC8 needs S06-10.
+- S06-9 needs S06-4 and S06-8.
+- S06-10 needs S06-17 (AC2, AC6, AC7 at least: the layout and the
+  reference table).
+- S06-11 needs S06-10.
+- S06-12 needs S06-5 and S06-11.
+- S06-13 needs S06-1, S06-8 and S06-11 (and S06-12 for the cover, which
+  RPT-11 needs in every report: S06-13 isn't `Done` until S06-12 is).
+- S06-14 needs S06-12 and S06-13.
+- S06-15 needs S06-12 and S06-13.
+- S06-16 needs S06-2 and S06-17 `Done`.
+- S06-18 needs nothing.
+
+**Files each story touches** (paths under `app/` unless they start with
+`tool/` or `docs/`). Stories in different columns share no file but those
+named in the last column.
+
+| Story | Files | Shared with |
+| --- | --- | --- |
+| S06-1 | `lib/core/data/tables/report_answers.dart` and `reports.dart` (new), `tables/file_states.dart`, `database.dart` and its generated files, `drift_schemas/app_database/drift_schema_v6.json`, `write/table_registry.dart`, `repositories/report_answer_repository.dart` and `report_repository.dart` (new), `core/domain/ids.dart`, `core/domain/stored_files.dart`, `core/data/file_sweep.dart`; `test/drift/app_database/migration_v5_to_v6_test.dart` (new), `test/core/data/write/wire_names_test.dart`, the registry's test | S06-4 and S06-13 later add writes to the repositories (Developer 1) |
+| S06-2 | `assets/forms/pwd_888.json` (`parts`, source, logo entry), `assets/forms/pwd_888_logo.png`, `pubspec.yaml` (assets), `lib/core/domain/report/form_definition.dart` (new: the form's types), `lib/core/catalog/form_file.dart` (new: the parser) and a provider, `lib/core/domain/about_texts.dart`, `lib/features/settings/about_screen.dart` | `pwd_888.json` with S06-17 (`layout`) and S06-16 (`catalogKeys`), in order |
+| S06-3 | `lib/core/domain/report/entry_columns.dart`, `csv_text.dart` (new) | — |
+| S06-4 | `lib/core/domain/report/answer_rules.dart` (new: validations and the package keys), `repositories/report_answer_repository.dart`, `lib/core/data/report_service.dart` (new) | `report_service.dart` with S06-5 (same column) |
+| S06-5 | `lib/core/domain/report/report_inputs.dart`, `year_report.dart` (new), `lib/core/data/report_service.dart` (`readInputs`), `lib/core/app/report_providers.dart` (new) | — |
+| S06-6 | `lib/core/domain/report/form_values.dart`, `fill_rules.dart`, `report_advice.dart` (new) | — |
+| S06-7 | `lib/core/app/app_routes.dart`, `lib/app.dart`, `lib/features/reports/report_screen.dart` and `csv_export.dart` (new), `lib/features/home/plan_dashboard.dart` (or wherever Home's year actions sit), `lib/features/properties/property_details_screen.dart` (its Annual report section), `lib/core/domain/report/export_names.dart` (new), `test/support/surface_scan.dart` | `report_screen.dart` with S06-8, S06-9, S06-13, S06-14 (same column) |
+| S06-8 | `lib/features/reports/report_screen.dart`, `form_review.dart`, `advice_list.dart`, `package_section.dart` (new) | — |
+| S06-9 | `lib/features/reports/item_editor_screen.dart` (new), `form_review.dart`, `report_screen.dart`; `test/support/surface_scan.dart` | — |
+| S06-10 | `assets/fonts/` (five files, new), `assets/licenses/liberation-fonts-ofl-1.1.txt` (new), `pubspec.yaml`, `lib/core/domain/report/font_metrics.dart`, `form_layout.dart`, `printable_text.dart` (new), `lib/core/app/app_licenses.dart` | — |
+| S06-11 | `pubspec.yaml` and `pubspec.lock` (`pdf`), `lib/core/report/report_renderer.dart` (new: the interface), `lib/core/report/pdf/` (new), `lib/core/report/render_isolate.dart` (new), `test/core/layers_test.dart`, `tool/forms/read_back.py` (new) | — |
+| S06-12 | `lib/core/domain/report/report_layout.dart` (new), `lib/core/report/pdf/` (the sections), `lib/core/data/report_photo_copies.dart` (new) | `report_layout.dart` with S06-14 (cover) and S06-15 (documents), step 7 |
+| S06-13 | `lib/core/data/report_build_service.dart` (new), `repositories/report_repository.dart` (insert, soft delete), `lib/features/reports/built_reports.dart`, `build_progress.dart` (new), `report_screen.dart`, `lib/core/app/form_guards.dart` (a build is unsaved work, D43) | — |
+| S06-14 | `lib/features/reports/package_section.dart`, `built_reports.dart`, `lib/core/domain/report/year_report.dart`, `report_layout.dart` (the cover without the form) | `report_layout.dart` with S06-15 |
+| S06-15 | `pubspec.yaml` and `pubspec.lock` (`pdfrx`, `pdfrx_engine`), `lib/core/platform/pdf_pages.dart` (new: interface and adapter), `test/support/pdf_page_fakes.dart` (new), `lib/core/report/pdf/` (appending), `report_layout.dart` (documents, index), `report_build_service.dart` (page counts before the build), `test/core/layers_test.dart` | `report_layout.dart` with S06-14; `report_build_service.dart` after S06-13 is `Done` |
+| S06-16 | `assets/catalog/practices.json`, `assets/forms/pwd_888.json` (two items' `catalogKeys`), `docs/catalog/practices-review.md` | After S06-17 |
+| S06-17 | `tool/forms/` (new: Python scripts, README), `docs/design/data/forms/pwd-888-measured.json` (new), `tool/generate_form_layout.dart` (new, Dart, beside `generate_reference_lines.dart`), `assets/forms/pwd_888.json` (`layout`), `test/support/forms/pwd_888_reference.json` (new), the generator's test | — |
+| S06-18 | `lib/core/domain/map/map_filter.dart`, four test files in `test/core/domain/map/` (S05-29's notes) | — |
+
+**Every commit is safe.** Until S06-13 lands, the report screen offers
+"Export CSV" (S06-7) and the review (S06-8, S06-9), and no "Build PDF". A
+form file with no `layout` (S06-2 before S06-17) parses; nothing draws it
+until S06-11.
+
+**What can slip without a schema change** (design 9), only by the owner's
+decision: S06-15 (attached PDFs are then listed as "Sent separately"),
+then S06-14, then S06-12's documents (the section is then the list
+alone). **The match does not slip:** a form whose 14 computed rows are
+still unconfirmed by Q226 can ship, with that said in the release notes.
+S06-16 and S06-18 are optional.
+
+**The schema change.** S06-1, first, is Sprint 6's only schema change
+(D9), v5 to v6, through drift's `make-migrations` steps and generated
+schema tests (O15; no copy before the upgrade, no stop-at-every-statement
+tests). A year's choices about the package are answers (design 6.4), and
+`filed_on` and `drive_file_id` are in v6, so nothing else in Sprint 6
+needs a column. Anything a story finds it needs stored joins `_from5To6`
+before S06-1 is merged.
+
+**S04-43's guard list.** Every story that adds a box, a sheet or a screen
+(S06-7, S06-9, S06-13, S06-14) adds it to `test/support/surface_scan.dart`
+with a `shows` that names something only the full surface has. A story
+that first uses `showMenu` or `showSearch` adds it to the scan
+(`showMenu` likely carries S06-9's "Copy answers from 2025").
+
+**The test rules** (CLAUDE.md, T1 to T4) hold for every story: tests filed
+by unit, no test imports a test (helpers in `test/support/`), "(as built)"
+tests named, and the full local run is the committed shards, each named
+in the handoff with its count.
+
+**Dates in tests** (carried from `sprint-05.md`, with observations 83 and
+85). A test that expects a calendar date derives it from its clock in the
+local zone (`test/support/test_dates.dart`, S05-28's helper), or builds
+its clock as a local time; the developer runs the story's changed date
+tests once with `TZ=Australia/Sydney` and names that run in the handoff.
+Added for Sprint 6:
+
+- **(Observation 85.)** A test about a stored moment's local date (a
+  build's date on the list and the cover, "Logged at (UTC)" against the
+  entry's start date, `filed_on`'s default) uses a moment near midnight,
+  on the side where its UTC and local dates differ in the zone it runs
+  in; at 15:00 they agree in both of CI's zones and the test catches
+  nothing.
+- **(Observation 83.)** The 30 existing fixtures left for merge on touch
+  are listed, by file and test ID, in S05-28's handoff in `sprint-05.md`
+  (under "Handoff (developer)" of S05-28; the heading there says "13 more
+  in Sprint 5 files" and lists 19: 35 in all, of which 6 were already
+  fixed by AC2). A story that touches one of those 18 files merges its
+  fixtures then.
+
+**Main session's edits** (not this backlog's): CLAUDE.md's stack table
+moves `pdf` out of "Later sprints" when S06-11 adds it, and adds `pdfrx`
+with `pdfrx_engine` when S06-15 does (S06-15 AC7); the Liberation fonts
+and TPWD's logo get a line each as assets; the layout gains
+`core/report/`, `core/domain/report/`, `features/reports/`,
+`assets/forms/`, `assets/fonts/` and `tool/forms/`. And the release notes
+(see "Release conditions").
+
+## Texts and labels
+
+New texts used by these stories; the stories quote them exactly.
+"Design 6.1" and so on name the section that gives a text; "Analyst" marks
+the analyst's wording where the design gives none (Q227: the owner may
+change any of them; nothing stored depends on any text). "The form"
+marks TPWD's wording, which comes from `pwd_888.json` and is never
+changed. Dates are shown as "Dec 8, 2026" (`formatDate`); names, years,
+counts and sizes are examples. A sentence ends with a period; a label, a
+button or a field's error doesn't.
+
+**One rule for every text** (design 9, "Also for the analyst"): no text of
+the app calls its copy of the form "official". The app's screens, the
+cover and the release notes say "TPWD's form PWD-888, printed by the
+app" where they need to say what the pages are.
+
+**Getting there, and the report screen**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| Home's button, for the year the year selector shows (S06-7 AC1) | "Annual report" | Design 6.1 |
+| Property details' Annual report section, its row that opens the screen for the selected year (S06-7 AC1) | "2026 annual report" | Analyst |
+| The screen's title, with the property's name under it (S06-7 AC1) | "2026 annual report" | Analyst |
+| The screen's year choice (S06-7 AC1) | "Year" (the year selector's label) | Existing |
+| The screen's parts, top to bottom (S06-8 AC1 to AC6, S06-13 AC4) | "Before you build", "The form", "The package", "Built reports" | Design 6.1 |
+| The form's part headings and item titles (S06-8 AC2) | As the form's file gives them (`parts`) | The form |
+| The link beside each Part I line (S06-8 AC2) | "Edit in Property details" | Analyst |
+| A value's source (S06-8 AC3) | "From your log", "From the map", "From property details", "You wrote this", "Copied from 2025" | Design 6.1 |
+| A Part II box's reading (S06-8 AC2, S06-6 AC4) | "Met"; "In progress: 40 of 60 acres" (an activity with one practice in progress that has an amount; otherwise "In progress"); "Not started"; "Not in plan" | Design 6.1 (`ActivityState`); the "otherwise" is the analyst's |
+| Part II's hint for unplanned work, or work outside the plan's years, alone (S06-6 AC4) | "Unplanned work logged; it may not count until the plan is amended." | Design 6.6 (the period added) |
+| An activity's closed group of items with no work and no answer (S06-8 AC2) | "Not done this year (12)" | Design 6.1 |
+| A practice on a line of its own (S06-6 AC5, S06-8 AC4; also printed on the form) | "Not on TPWD's list for this activity" | Design 6.6 |
+| A candidate item for a practice with several (S06-6 AC6, S06-8 AC4) | "Your plan's "Riparian and wetland management" may belong here."; button "Put it here" | Design 6.6; the button is the analyst's |
+| The line on a past year (S06-8 AC5) | "Owner and property details are today's. Change a line here if it was different in 2024." | Design 6.6 |
+| Part V on the screen (S06-8 AC8) | "The signature and date are left blank, for you to sign in ink."; "Sign and date: page 9" | Analyst (design 6.1's sense); design 6.7 |
+| The package part (S06-8 AC6) | "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents"; "31 photos, 4 documents"; "About 12 MB" | Analyst |
+| The package's switch (S06-14 AC2) | "Leave the form pages out" | Design 6.1 |
+| The screen's buttons (S06-7, S06-13) | "Build PDF", "Export CSV" | Design 6.1 |
+
+**Editing answers (S06-9)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The item editor's title | The item's title, from the form's file | The form |
+| A field with an answer, its button (AC3) | "Use the app's value" | Design 6.1 |
+| A copied answer, its line and button (AC4) | "Copied from 2025"; "Keep" | Design 6.1 |
+| The offer when the year has no answers and an earlier year has (AC4) | Button "Start from 2025's answers", with the line "Copies what usually stays the same: Part III, practice details and Additional Information." | Design 6.1 (button); analyst (line) |
+| The screen's menu (AC4) | "Copy answers from 2025" | Design 6.1 |
+| After copying (AC4) | "Copied 37 answers from 2025." / "Copied 1 answer from 2025." / "No answers to copy from 2025." | Analyst |
+| A field over its length (AC1; S06-4 AC2) | "Use 200 characters or fewer" / "Use 2,000 characters or fewer" (`tooLongMessage`) | Existing |
+| Leaving with changes (AC2) | "Discard changes?", "What you changed here won't be saved.", "Keep editing", "Discard" (`DiscardTexts`) | Existing |
+| A refused or failed save (AC5) | "The answers couldn't be saved." | Analyst (the pattern of `photoChangeFailedMessage`) |
+
+**"Before you build": the advice (S06-6 AC8)**
+
+Each is an `Advice` (`core/domain/advice.dart`). "Sourced" cites the
+reference named; "Recommendation" shows the label and its reason; "Note"
+is the text alone.
+
+| Case | Text | Kind | Source |
+| --- | --- | --- | --- |
+| 3 of 7 isn't met for the year | "2 of 7 activities are met for 2026. At least 3 are needed." | Sourced, `threeOfSevenRule` | Analyst (design 6.10's case) |
+| Fewer than three boxes checked in Part II | "Only 2 activities are checked in Part II. At least 3 are needed." | Sourced, `threeOfSevenRule` | Analyst |
+| A checked activity isn't Met | "Erosion control is checked in Part II, but the app reads it as In progress." | Recommendation, based on `threeOfSevenRule` | Analyst |
+| No plan in effect for the year | "No plan was in effect in 2026, so the form can't be checked against one." | Recommendation | Analyst |
+| A Part I line is empty | "Part I has no owner's name." / "Part I has no account number." / "Part I has no county." Each followed by "Add it in Property details, or type it here." | Note | Analyst |
+| Owners with different mailing addresses | "The form has room for one mailing address. Pat Smith's address isn't on it." | Note | Analyst (design 7's case) |
+| A past year | "Owner and property details are today's. Change a line here if it was different in 2024." | Note | Design 6.6 |
+| Copied answers not looked at | "4 answers copied from 2025 haven't been looked at." / "1 answer copied from 2025 hasn't been looked at." | Note | Analyst |
+| A practice may belong in one of several items | "Your plan's "Riparian and wetland management" could go under more than one item. Choose one in Part IV." | Note | Analyst |
+| Photos not on this phone | "3 photos aren't on this phone. They print as a box with their caption." | Note | Analyst (design 6.7's case) |
+| Documents not on this phone, or that can't go into the PDF | "2 documents aren't on this phone and will only be listed." / "2 documents can't be put into the PDF and will be listed as "Sent separately"." | Note | Analyst |
+| Characters that won't print | "Some characters can't be printed and will show as "?": "☐" in Brush Management, Additional Information." (each character once, with where it is; "and 3 more places" after five) | Recommendation | Analyst (design 6.7's case) |
+| Over 20 MB | "The PDF will be about 26 MB. Many mail services refuse files over 20 MB." (after a build, "The PDF is 26 MB. …") | Recommendation | Analyst (design 6.7) |
+| Answers longer than their blanks change the form's length | "Three answers are longer than their blanks. The form will have 10 pages, not 9." (numbers in words up to ten, as the design's example) | Note | Design 6.10 |
+| The form's revision, always while the form is in | "These pages are the app's copy of TPWD's form PWD 888-W7000 (07/08), not TPWD's file. Check with your appraisal district that it accepts them." | Note, last in the list | Design 6.10 |
+
+**Building, the list of built reports, the CSV (S06-7, S06-13, S06-14)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| While building (S06-13 AC10) | "Building the PDF…", with "Stop" | Analyst; "Stop" design 6.1 |
+| Leaving while it builds (S06-13 AC7) | Title "Stop building the PDF?"; "The PDF isn't finished. Leaving stops it."; buttons "Keep building", "Stop and leave" | Analyst |
+| After "Stop" (S06-13 AC10) | "Stopped. No PDF was saved." | Analyst |
+| A failed build (S06-13 AC10) | "The PDF couldn't be built." | Analyst |
+| A build stopped by the time limit (S06-13 AC10) | "The PDF took too long to build and was stopped." | Analyst |
+| A finished build (S06-13 AC10) | "PDF built: 38 pages, 4.2 MB." | Analyst |
+| A built report's row (S06-13 AC4) | "Built Dec 8, 2026"; under it "Plan version 2 · App 0.6.0 · 38 pages · 4.2 MB"; with no plan, "No plan in effect · …" | Analyst |
+| Its buttons (S06-13 AC5, AC6; S06-14 AC3) | "Open", "Share", "Delete"; "Mark as filed" | Design 6.1 |
+| No report built yet (S06-13 AC4) | "No PDF built for 2026 yet." | Analyst |
+| "Delete"'s dialog (S06-13 AC6) | Title "Delete this PDF?"; "The PDF built on Dec 8, 2026 will be removed from this phone."; buttons "Delete", "Cancel" | Analyst |
+| "Open" fails (S06-13 AC5) | "This file couldn't be opened." | Existing (`documents_section.dart`) |
+| "Share" fails (S06-13 AC5) | "The PDF couldn't be shared." | Analyst |
+| The shared PDF's name (S06-13 AC5) | "2026 Annual Report - Home Ranch.pdf" | Design 6.8 |
+| The CSV's name (S06-7 AC2) | "2026 entries - Home Ranch.csv" | Design 6.9 |
+| A failed CSV (S06-7 AC5) | "The CSV file couldn't be written." | Analyst |
+| "Mark as filed"'s date (S06-14 AC3) | Date picker titled "Filed on"; today by default; the row then shows "Filed Jan 15, 2027" and a button "Not filed" that clears it | Analyst |
+
+**The PDF (S06-11, S06-12, S06-14)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The PDF's title property (S06-11 AC6) | "2026 Wildlife Management Annual Report - Home Ranch" | Design 6.8 |
+| Its creator and producer | "Wildlife Plan Tracker 0.6.0" (the version without the build number) | Design 6.8 |
+| Its subject | "TPWD form PWD 888-W7000 (07/08), filled in and printed by Wildlife Plan Tracker, with supporting records. Not a TPWD publication." With the form left out (S06-14): "Supporting records for TPWD form PWD-888, printed by Wildlife Plan Tracker. Not a TPWD publication." | Design 6.8; the second is the analyst's |
+| The cover's title (S06-12 AC2) | "2026 Wildlife Management Annual Report", with the property's name under it | Analyst |
+| The cover's facts, as labels (S06-12 AC2; S06-5 AC3) | "Property", "Majority county", "Additional counties", "Appraisal accounts", "Total acres", "Plan version" (or "Plan versions" when several were in effect), "Year", "Owners", "Built" | Analyst (RPT-2's list) |
+| The cover's RPT-11 sentences (S06-12 AC3) | `importantParagraphs`' first three, unchanged | Existing (S03-20) |
+| The cover's statement about the form (S06-12 AC3) | "Pages 1 to 9 are TPWD's form PWD 888-W7000 (07/08), filled in and printed by Wildlife Plan Tracker 0.6.0. They are not a TPWD publication." | Design 6.10 |
+| TPWD's credit lines, under it (S06-12 AC3) | "Information courtesy Texas Parks and Wildlife Department © 2008" and "Artwork courtesy Texas Parks and Wildlife Department © 2008", from the form's file | Design 6.4 (S06-2 checks the year) |
+| The cover with the form left out (S06-14 AC1) | "This package is an attachment to TPWD form PWD-888 (Wildlife Management Annual Report) for 2026. The form itself is not in this file." | Analyst |
+| The index (S06-12 AC2) | "Contents"; a line per section with its page; "Sign and date: page 9" | Analyst; design 6.7 |
+| The sections' titles and bookmarks (S06-12 AC1, AC2) | "TPWD form PWD-888", "Cover and contents", "Summary", "Work by activity", "Photos", "Supporting documents" | Analyst (RPT-2's names) |
+| "Work by activity"'s groups (S06-12 AC4) | "Counted toward the plan", "Retired practices", "Outside the plan's years", "Unplanned work" | Analyst |
+| An entry's marks (S06-12 AC4) | "Logged on site", "Entered late" | Existing (LOG-14, LOG-8) |
+| A photo's source (S06-12 AC5) | "Taken in the app", "From the gallery" | Existing (PHO-10), design 6.7 |
+| A photo this phone doesn't hold (S06-12 AC5) | "This photo wasn't on the phone that built the report." | Design 6.7 (the period added) |
+| A document not put into the PDF (S06-12 AC6, S06-15 AC2) | "Sent separately" | Design 6.7 |
+| The app's footer, from the cover on (S06-12 AC2) | "Home Ranch · 2026 · Page 12 of 38" | Design 6.7 |
+| The form's own footer | "PWD 888-W7000 (07/08)", the page number, and "." as the measured file has them | The form |
+| `workSummary`'s text on the form (S06-6 AC2) | "3 entries, 42.5 acres, Feb 3 to Mar 12, 2026. See Work by activity." With no amount: "2 entries, Feb 3 to Mar 12, 2026. See Work by activity." One entry, one day: "1 entry, 12 acres, Feb 3, 2026. See Work by activity." | Design 6.6; the other forms are the analyst's |
+| `workDates` on the form (S06-6 AC2) | Dates joined with "; ", a range as "Mar 1 to Mar 4, 2026", "and 3 more" after ten | Design 6.6; the joining is the analyst's |
+| An account number with its county (S06-6 AC1), when the property has more than one county | "R-0001 (Example County)", accounts joined with ", " | Design 7; the form "(Example County)" is the analyst's |
+| City, state and ZIP (S06-6 AC1) | "Anytown, TX 12345" | Analyst |
+| Part V's attachments box (S06-6) | "Work by activity, 46 entries; Photos, 31; Supporting documents, 4" | Design 7 |
+
+**About and Licenses**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| About's data sources, the form's row (S06-2 AC8) | "Wildlife Management Annual Report (PWD-888, 07/08) and TPWD's logo as the form prints it", then "Texas Parks and Wildlife Department", "Retrieved Dec 7, 2026" with the link, and the two credit lines | Design 6.4; the arrangement follows the existing rows |
+| When the form's file can't be loaded | "The annual report form couldn't be loaded." | Analyst (the pattern of `practiceCatalogFailedMessage`) |
+| The Licenses page (S06-10 AC10) | An entry "Liberation Fonts" with the SIL Open Font License 1.1 text, naming the five files | Design 6.7 |
+
+## Stories
+
+In build order by column: Developer 1's S06-1, S06-3, S06-4, S06-5,
+S06-7, S06-6, S06-8, S06-9, S06-13, S06-14, S06-18; Developer 2's S06-17
+(begun), S06-2, S06-17, S06-10, S06-11, S06-12, S06-16, S06-15. They are
+listed here by number.
+
+### S06-1 Schema v6: answers and built reports
+
+Status: Todo
+Traces: RPT-5, RPT-10, SYN-10, D1, D3, D5, D6, D8, D9, D12, D14, D16, D17, D50, D51, O15; design 6.2, 6.3, 6.11
+
+Plumbing; nothing a user sees changes. Sprint 6's one schema change
+(D9), built whole in one story.
+
+**Acceptance criteria**
+
+1. Given schema v6, then `report_answers` has the common columns,
+   `property_id` (TEXT NOT NULL, foreign key to `properties`), `year`
+   (INTEGER NOT NULL), `field_key` (TEXT NOT NULL, CHECK not blank once
+   trimmed, no list CHECK), `value` (TEXT NULL, no CHECK) and
+   `copied_from_year` (INTEGER NULL), with the index
+   `report_answers_property_year` on `(property_id, year)` and no UNIQUE;
+   and `reports` has the common columns, `property_id`, `year`,
+   `plan_version_id` (TEXT NULL, foreign key to `plan_versions`),
+   `app_version` (TEXT NOT NULL, CHECK not blank), `form_revision` (TEXT
+   NULL), `sections` (TEXT NOT NULL, CHECK `json_valid`, no list CHECK),
+   `page_count` and `size_bytes` (INTEGER NOT NULL, CHECK > 0),
+   `content_hash` (TEXT NOT NULL, CHECK 64 lowercase hex characters),
+   `filed_on` (TEXT NULL, CHECK the date pattern `log_entries` uses) and
+   `drive_file_id` (TEXT NULL), with the index `reports_property_year`
+   and no UNIQUE. [unit]
+2. Given the registry, then `report_answers` has `id`, `property_id`,
+   `year` and `field_key` set once, `value` and `copied_from_year` shared
+   in one merge group, history kept for `value`, and rules saying the id
+   is `reportAnswerId`'s and that a row with a key or value this build
+   doesn't know is kept, read as no answer and never rewritten; `reports`
+   has every build column set once, `filed_on` and `drive_file_id`
+   shared, no merge group and no history columns. The registry test and
+   `wire_names_test.dart` pass with both tables, their columns, the
+   values `yes` and `no` and the section keys (`form`, `cover`,
+   `summary`, `work`, `census`, `map`, `photos`, `documents`,
+   `expenses`) listed. [unit]
+3. Given `file_states`, when a row of kind `report`, or any other
+   non-blank kind, is written, then it is stored; a blank kind is refused
+   by the CHECK. [unit]
+4. Given a schema 5 database with photos, documents, their `file_states`
+   rows, placements and boundary rows, when it upgrades (`_from5To6`),
+   then every existing value is unchanged (`file_states` rebuilt with
+   `TableMigration`, every row copied as stored), both new tables are
+   empty, the foreign key check passes, and drift's generated schema test
+   for 5 to 6 passes. [unit]
+5. Given a backup made at schema 5, when it is restored into this build,
+   then it is upgraded as it is restored, with the same photos,
+   documents and file states; and given a schema 6 manifest checked by
+   `checkBackupManifest` with 5 as the newest schema it reads, then it is
+   refused as made by a newer version before any path is read. [unit]
+6. Given `reportAnswerId(propertyId, year, fieldKey)`, then it is
+   `derivedId(['report_answers', propertyId, '<year>', fieldKey])`: the
+   same for the same three on any phone, different when any one differs,
+   and pinned by one known value. [unit]
+7. Given `FileKind.report`, then its path is
+   `reports/<propertyId>/<id>.pdf`, `tryParse` round trips it and refuses
+   a segment that isn't a checked id, `storedFileFolders` includes
+   `reports`, a backup export contains a file under `reports/`, a file
+   there that no row names is swept after the grace period, and a
+   soft-deleted report's file is kept for exactly 30 days and swept
+   after (`deletedFileRetention`). [unit]
+8. Given rows with a key this build's form doesn't know, a value no
+   field can hold, or `sections` that is valid JSON but not a list of
+   strings, when the repositories read them, then nothing throws: each
+   answer is handed out as stored, each `reports` row is listed (with
+   its sections read as unknown and the text kept), and a later write
+   to another answer leaves those rows byte for byte as they were. [unit]
+9. Given the owner's phone with v0.5.0 and its data, when v0.6.0 is
+   installed over it, then the app opens with every property, plan,
+   entry, feature, photo and document as before. [manual, Needs device]
+
+**Notes for the developer**
+
+- **Steps**, as S05-1 did for v5: the tables in
+  `core/data/tables/report_answers.dart` and `reports.dart`; add them to
+  `database.dart`; change `file_states.dart`'s CHECK; raise
+  `schemaVersion` to 6; `dart run drift_dev make-migrations` (writes
+  `drift_schemas/app_database/drift_schema_v6.json`, regenerates
+  `database.steps.dart` and `test/drift/app_database/generated/`); write
+  `_from5To6` (create both tables and indexes, rebuild `file_states`)
+  and add it to `stepByStep`; the registry; `build_runner`.
+- The data test goes beside `migration_v4_to_v5_test.dart`
+  (`migration_v5_to_v6_test.dart`). No row is created, so D9's derived
+  ids have nothing to do (design 6.3).
+- `FileKind.report`: extension `pdf`, folder `reports`. The backup takes
+  every folder in `storedFileFolders` (`backup_service.dart`,
+  `restore_swap.dart`), so adding the folder should be all it needs; AC7
+  proves it.
+- The repositories only read here (and S06-4, S06-13 add the writes).
+  Interpreting an answer (unknown key, impossible value: "no answer") is
+  S06-6's, in the domain; the repository hands rows out as stored.
+- `sections` with valid JSON that isn't a list of strings can only come
+  from another phone or a newer app; the CHECK makes text that isn't JSON
+  impossible.
+- No screen, no text, no package.
+
+### S06-2 The PWD-888's fields and wording, and the logo
+
+Status: Todo
+Traces: RPT-9, RPT-11, D6, D13, D16, D39, D49, O61, O63; design 2, 5.7, 6.4, 7
+
+As a landowner, I want the app to know every line of TPWD's annual report
+form, so that what it prints asks and says exactly what TPWD's form does.
+
+Written from S06-17's reader (its list of the Word file's 476 fields in
+order, and the logo), which Developer 2 builds first.
+
+**Acceptance criteria**
+
+1. Given `app/assets/forms/pwd_888.json`, then it has `format` 1,
+   `version` 1, `form` `pwd888`, `number` "PWD 888-W7000", `revision`
+   "07/08", design 6.4's `source` block (name, address, the source file's
+   SHA-256 `9c7675…ac96`, retrieved 2026-12-07, the credit and the terms)
+   and `logo` entry (asset, SHA-256, pixels, where it came from, its
+   credit), and `parts` with every part, item and field in the form's
+   order, with section 7's keys, labels in TPWD's words, kinds, `carry`,
+   `fill` rules and `catalogKeys`. [unit]
+2. Given the parser (`core/catalog/`), when it reads the bundled file,
+   then it returns the form's domain types; given a file with `format` 2,
+   then it is refused; given a field of a kind or a `fill` rule this
+   build doesn't know, then the file is read, the field is kept as its
+   label (shown, left for the user) and the rule fills nothing; given a
+   file with no `logo` entry, or no `layout` yet, then it is read with
+   none. [unit]
+3. Given the bundled file, then every key starts `pwd888.`, uses only
+   lowercase letters, digits, `_`, `-` and dots, and is unique; every
+   `catalogKeys` entry is a key in `practices.json`; every catalog
+   practice is in some item's `catalogKeys` or in the file's list of
+   practices the form doesn't have (`forest_management`,
+   `pond_tank_improvements`); and the fields account for all 280 boxes
+   and 167 blanks, a `choice` taking one box for each option. [unit]
+4. Given each blank, box and option, then it records its place among the
+   Word file's 476 fields in document order (1 to 476, as S06-17's reader
+   lists them): no number is used twice, all 447 are used, and the 29
+   numbers left are exactly the one-point fields the reader lists. [unit]
+5. Given `app/assets/forms/pwd_888_logo.png`, then its SHA-256 is the
+   `logo` entry's (`cc5d2b…4a0b`) and it is 669 by 669 pixels: the
+   picture inside TPWD's Word file, unchanged. [unit]
+6. Given a scan of `app/lib/`, then no Dart file names the logo's asset
+   (`pwd_888_logo`); its path comes only from the form's file. [unit]
+7. Given the file and TPWD's form, when a second reader (QA) compares
+   them line by line (every part and item title, every label, in order),
+   then each difference is fixed or recorded; and the credit lines' words
+   and year are checked against TPWD's copyright policy and recorded.
+   [manual]
+8. Given About, then its data sources list "Wildlife Management Annual
+   Report (PWD-888, 07/08) and TPWD's logo as the form prints it", with
+   TPWD's name, the retrieved date, the link and both credit lines
+   ("Information courtesy …", "Artwork courtesy …"), built from the
+   form's file; when the file can't be loaded, the row shows "The annual
+   report form couldn't be loaded." [widget]
+9. Given the repository, then no `.doc` or `.docx` file and no copy of
+   TPWD's PWD-885 PDF is in it (a scan of the checkout from the test, or,
+   if the test can't reach above `app/`, a recorded `git ls-files`
+   check). [unit]
+
+**Notes for the developer**
+
+- **Where things live.** The form's types (parts, items, fields, kinds,
+  fill rules, and later the layout's blocks) are pure domain types in
+  `core/domain/report/form_definition.dart`, because `layoutForm` (S06-10)
+  and the model (S06-5) are in the domain and the domain imports nothing
+  outside it. The parser and its provider are in `core/catalog/`, as the
+  practice catalog's are (`catalog.dart` imports domain types the same
+  way).
+- **Keys** are permanent (D6): never renamed, reused or given a new
+  meaning. Section 7 gives the item keys; field keys under them follow
+  6.4's example (`checked`, `acres`, `mechanical`, `grubber`,
+  `additional`). The handoff lists every key.
+- **Kinds and lengths:** `check`, `text` (200 user-perceived
+  characters), `longText` (2,000), `choice`. A `choice`'s options have
+  keys of their own (Q228: the stored value is the option's key, such as
+  `yes` and `no` for Part III, until the architect says otherwise).
+- **Package keys** (`package.include_form`, `package.document.<id>`)
+  are not the form's and are not in this file (S06-4).
+- **The two catalog practices with no item** are a list in the file
+  (for example `catalogNotOnForm`), so S06-6 AC9 and this story's AC3
+  read one list.
+- **About** uses the existing data-source rows (`about_screen.dart`,
+  `about_texts.dart`); the two credit lines are a D39 credit "built from
+  the file and tested with it".
+- The 29 one-point fields of the Word file print nothing and get no key.
+- `pubspec.yaml` gains `assets/forms/`.
+
+### S06-3 One list of columns, and the CSV's text
+
+Status: Todo
+Traces: RPT-4, SYN-8 (Next: the list it will write), D2, D6, D54; design 6.9
+
+Pure Dart in `core/domain/report/`.
+
+**Acceptance criteria**
+
+1. Given the entries' column list, version 1, then it has design 6.9's
+   23 columns with their headers, types and order; a test holds the
+   version 1 list as a prefix of the current one, so a column can only be
+   added at the end and a rename, move or removal fails. [unit]
+2. Given entries, then each column's value is right for: a one-day entry
+   (end date equals the start) and a ranged one; each plan status
+   ("Planned", "Retired", "Outside plan years", "Unplanned"); no amount
+   (amount and unit blank); cost in cents (12345 is "123.45", 5 is
+   "0.05", none is blank); several features (names joined with "; ", in
+   name order); "Logged on site" yes, no and not recorded (blank); a late
+   entry ("Yes"); no plan version (blank); and instants in UTC with
+   milliseconds and `Z`. [unit]
+3. Given rows, when the CSV text is written, then it starts with the
+   UTF-8 byte order mark, ends lines with CRLF, quotes a cell holding a
+   comma, a quote, a line break or a leading or trailing space and
+   doubles its quotes, writes numbers with "." and no thousands separator
+   and no unit, dates as `YYYY-MM-DD` and yes or no as "Yes" or "No";
+   given no rows, it is the byte order mark, the header and CRLF. [unit]
+4. Given a text cell starting with `=`, `+`, `-`, `@`, a tab or a
+   carriage return, then it gets an apostrophe in front; given a negative
+   longitude, a date or an instant, then it doesn't. [unit]
+5. Given entries in any order, then the rows are ordered by start date,
+   then when logged (`created_at`), then id. [unit]
+
+**Notes for the developer**
+
+- **The input** is one plain value per entry (for example
+  `ExportedEntry`) holding what the columns need: dates, activity,
+  practice text, plan status, amount and unit, hours, cost in cents,
+  performed by, feature names, logged on site (yes, no or unknown), the
+  logged position and accuracy, notes, photo and document counts, late,
+  plan version number, created and updated instants, id. S06-5 builds
+  these from rows; this story needs no other story.
+- **Numbers:** an amount or hours in its shortest form ("12.5", not
+  "12.50"); cost always two decimals.
+- **The guard is the CSV writer's alone** (D54); the column list holds
+  raw values, so the Sheet (SYN-8) can write them as they are.
+- "Who logged it" is not a column yet (added at the end with USR-4).
+
+### S06-4 Answers: writing them, and starting from last year
+
+Status: Todo
+Traces: RPT-9, RPT-10, NFR-14, NFR-15, D5, D11, D27, D41, D45, D50, D55; design 6.2, 6.4, 6.6, 6.10
+
+**Acceptance criteria**
+
+1. Given a field with no row, when an answer is written, then a row with
+   `reportAnswerId`'s id is made through the write path (D5); when the
+   same value is written again, then nothing changes (no new
+   `updated_at`, no `changes` row); when "Use the app's value" is
+   written, then `value` becomes null and the row stays. [unit]
+2. Given the answer validations (one domain function, called by the
+   editor and by the repository, D11), then a `text` answer over 200 and
+   a `longText` answer over 2,000 user-perceived characters (an emoji
+   counts one), a `check` value other than `yes` or `no`, a `choice`
+   value that isn't one of its options, a key that isn't well formed and
+   a year after today's are each refused as `WriteRefused` with the
+   reason `invalid`, writing nothing; an empty `text` or `longText` (blank
+   on purpose) is accepted; `package.include_form` and
+   `package.document.<id>` take `yes` or `no`. [unit]
+3. Given an editor's save of several fields, then only the fields whose
+   values differ from what the editor opened with are written (D41); a
+   field another write changed meanwhile and the editor didn't touch
+   keeps that write's value. [unit]
+4. Given an answer with `copied_from_year`, when it is edited, or kept
+   ("Keep"), then `copied_from_year` becomes null in the same write.
+   [unit]
+5. Given earlier years with answers, when "Start from last year" runs
+   for a year, then it takes the latest earlier year with any live,
+   non-null answer; copies only fields this build knows that are marked
+   `carry` (and the package's choices), with non-null values, into
+   fields that have no row or a null value (an empty answer is kept);
+   marks each copy with the year it came from; runs in one transaction;
+   copies nothing of Part I, Part II, an item's own box, amounts or
+   dates; and run twice, or on two databases from the same rows, gives
+   the same rows. An answer with a key this build doesn't know is neither
+   copied nor changed. [unit]
+6. Given an answer whose `value` changes, then the change is kept in
+   `changes` with the earlier value (history on `value`). [unit]
+
+**Notes for the developer**
+
+- **Files:** `core/domain/report/answer_rules.dart` (the validations,
+  well-formed keys, and the package keys with their values and `carry`:
+  both carry, design 6.6), `repositories/report_answer_repository.dart`
+  (writes), `core/data/report_service.dart` (`startFromYear`: the copy).
+- "The latest earlier year" means the latest year before this one with
+  an answer to copy; the screen's text names it (S06-9: "Start from
+  2025's answers").
+- A year earlier than any plan is never offered by the screen; the
+  repository only refuses a future year.
+- **Q228** decides what a `choice` stores and how the chosen item of a
+  practice with several candidates is stored. Meanwhile: the option's
+  key, and an answer `pwd888.item_for.<catalogKey>` whose value is the
+  chosen item's key (for example `habitat.riparian_management`), marked
+  `carry`. Both are validated here.
+- Changes that arrive from another phone skip validations (D11).
+
+### S06-5 The year's report: the model
+
+Status: Todo
+Traces: RPT-1, RPT-2 (as O64 changes it), RPT-5, LOG-8, LOG-14, PHO-4, PHO-5, PHO-10, D2, D7, D12, D37, D51, D52; design 6.5, 6.7
+
+Pure Dart in `core/domain/report/`, and one read in `ReportService`.
+
+**Acceptance criteria**
+
+1. Given `buildYearReport(inputs, year:, today:)`, then it reads no
+   clock or time zone (the domain's import test covers
+   `core/domain/report/`), and the same inputs give an equal report.
+   [unit]
+2. Given a property's rows, when `ReportService` reads `ReportInputs`
+   for a year, then it reads in one transaction the property, its live
+   owners and accounts, its counties' names, the saved plan versions and
+   practices, the year's live entries with their features, photos and
+   documents, the done marks, the year's features and boundary (D37), the
+   year's answers, the form and the catalog. [unit]
+3. Given inputs, then the cover's facts are the property's name, its
+   majority and additional counties, its accounts (each with its county),
+   total acres, owners, the year, the plan version that counts for the
+   year (`versionForYear`) and every version in effect during the year,
+   and the date built (today, passed in). [unit]
+4. Given inputs, then the summary equals `buildYearDashboard` for the
+   same inputs: the 3-of-7 result, each activity's practices planned
+   against done, and retired practices as Home shows them. [unit]
+5. Given entries, then "Work by activity" has each live entry of the year
+   once, under counted, retired, outside the plan's years or unplanned
+   (`classifyEntries`), with its features, "Logged on site" read from the
+   boundary on the entry's date, "Entered late" (`isLate`) and its photos;
+   and the CSV's values (S06-3) are built from the same entries, so the
+   PDF and the CSV agree. [unit]
+6. Given photos, then the appendix has exactly those with "Include in
+   report" on that belong to the year (an entry's by the entry's year, a
+   feature's by the year it was taken), and a photo this phone doesn't
+   hold is marked missing. [unit]
+7. Given documents, then an entry's documents are in unless answered `no`
+   for the year, the property's own documents are out unless answered
+   `yes` (`package.document.<id>`), and each is marked as a page (an
+   image), listed as "Sent separately" (a PDF, until S06-15; a Word, ODT,
+   RTF or text file) or missing (not on this phone). [unit]
+8. Given inputs, then the sections are in design 6.7's order (`form`,
+   `cover`, `summary`, `work`, `photos`, `documents`), `census`, `map`
+   and `expenses` are absent, a section with nothing behind it is absent
+   (no photos, no `photos`; no documents, no `documents`; no entries, no
+   `work`; no plan in effect, no `summary`), and the report's `sections`
+   list holds only what is there; with no plan in effect the report
+   still builds. [unit]
+9. Given a past year, then the report reads that year's plan versions
+   (`forYear`), features and boundary (`featuresIn`, `boundaryIn`), and
+   today's owner and tract details. [unit]
+
+**Notes for the developer**
+
+- **Reuse** `buildYearDashboard`, `classifyEntries`, `PropertyPlans.forYear`,
+  `featuresIn` and `boundaryIn`, and the existing "Logged on site" and
+  `isLate` functions; nothing here works out a rule again.
+- **"Missing" photos and documents:** this phone holds a file when its
+  `file_states` row says so (D12); the service passes that as a plain
+  flag.
+- **The form section** is in the model whenever `package.include_form`
+  isn't `no` (S06-14 builds the switch; until then it is always in).
+  Filling it in is S06-6's.
+- `core/app/report_providers.dart` exposes the report for the current
+  property and a year, rebuilt when rows change (S06-8 AC7 relies on
+  it).
+
+### S06-6 Working out the form
+
+Status: Todo
+Traces: RPT-9, RPT-10, LOG-7, PLN-11, NFR-15, D11, D16, D49, D50, D51, D55, O18, O64 (Q223); design 6.6, 6.10, 7
+
+Pure Dart in `core/domain/report/`.
+
+**Acceptance criteria**
+
+1. Given rows, then Part I is section 7's: several owners joined as
+   `joinWithAnd` does; several accounts in one county joined with ", ",
+   and across two counties each with its county ("R-0001 (Example
+   County)"); no owner (the owner's lines blank); additional counties'
+   names joined with ", "; the first owner's street, "City, TX ZIP" and
+   phone; the tract's name; the majority county; and the year. [unit]
+2. Given entries that are counted, retired, unplanned and outside the
+   plan's years, and a done mark, then each fill rule of design 6.6
+   gives its value: `workLogged` (checked by counted or retired work, or
+   a done mark; not by unplanned or outside work), `loggedAmount` (the
+   year's total in the unit, as Home shows it), `workDates` (in order,
+   each once, ranges kept, "and 3 more" after ten), `workDate` (the nth),
+   `featureCount` (features of the type on the year's map) and
+   `workSummary` (Texts and labels). [unit]
+3. Given an answer, then it wins over the app's value; a null answer
+   doesn't; an empty answer prints blank; and each field in the model
+   carries its value, its source, the app's value when an answer
+   overrides it, and the year it was copied from. An answer with a key
+   the form doesn't know, or a value its field can't hold, is read as no
+   answer (D16). [unit]
+4. Given Part IV, then each Part II box is checked when anything under
+   its activity is checked, by the app or by the user, a practice on a
+   line of its own included, and can itself be overridden by an answer;
+   an activity whose planned work was logged is checked whether its state
+   is Met or In progress (O64, Q223); unplanned work alone, and work
+   outside the plan's years, check nothing and give the hint "Unplanned
+   work logged; it may not count until the plan is amended."; each box
+   carries the app's reading (`ActivityState`). [unit]
+5. Given a plan practice with no item on the form (`forest_management`,
+   `pond_tank_improvements`, or a practice in the plan's own words with
+   no `catalogKey`), then it is on a line of its own under its activity,
+   after the form's items, with its box, its description as the plan has
+   it, its amount and dates, and "Not on TPWD's list for this activity",
+   and it counts toward Part II. [unit]
+6. Given a practice whose catalog key is in several items' `catalogKeys`
+   (design 7's gaps), then it checks none of them, is on a line of its
+   own, and each candidate item is marked with it; given the answer that
+   chooses one item (Q228's assumption), then that item is filled from
+   the practice's work and its own line goes. [unit]
+7. Given two practices in one item (the two food plot practices, the
+   three watering practices), then the item is checked when either has
+   work, amounts are summed where the units match and shown per unit
+   where they don't, and each food plot practice also checks its own box
+   ("Warm season annual crops", "Cool season annual crops"). [unit]
+8. Given the cases of design 6.10's advice list, then one domain function
+   returns one `Advice` for each (Texts and labels, "Before you build"),
+   with its source, or "Recommendation" and its reason, or as a note; one
+   test per case; and none of them blocks anything. The characters that
+   won't print, the form's page count and the answers longer than their
+   blanks, and the PDF's estimated size are plain inputs to it. [unit]
+9. Given the bundled form and catalog, then every catalog practice lands
+   in an item, a candidate list or a line of its own. [unit]
+
+**Notes for the developer**
+
+- **Inputs from S06-10:** the advice function takes "characters that
+  won't print, with where", "form pages" and "answers longer than their
+  blanks" as values, so this story doesn't wait for S06-10. S06-8 AC8
+  wires them.
+- **"In progress: 40 of 60 acres"** is the reading for an activity with
+  one practice in progress that has an amount; otherwise "In progress".
+- **Section 7's "The app proposes"** column is the list of `fill` rules
+  S06-2 puts in the file; this story implements the rules, not the list.
+  Nest boxes: a hint only, no fill (design 7).
+- **Several candidates** (Q228): the "Put it here" button (S06-9 AC7)
+  writes the answer; the user can still check any other item by hand.
+- Unplanned work never checks anything by itself (PLN-11); the "Not in
+  plan" reading is for an activity with no practice in the year's plan.
+
+### S06-7 Export CSV, and the report screen's route
+
+Status: Todo
+Traces: RPT-4, RPT-3, D10, D25, D28, D44, D48, D54; design 6.1, 6.9
+
+As a landowner, I want to export the year's entries as a spreadsheet
+file, so that I can keep or check them outside the app.
+
+This story also builds the report screen's route and an empty screen
+with "Export CSV", which S06-8 fills (the design's S06-8 criterion 1 is
+AC1 here).
+
+**Acceptance criteria**
+
+1. Given Home with a year shown, when "Annual report" is tapped, and
+   given Property details, when its Annual report section's "2026 annual
+   report" is tapped, then the report screen opens for that property and
+   year, titled "2026 annual report" with the property's name, and the
+   property is selected through `selectCurrentProperty` (D25, D28); its
+   year choice offers `selectableYears` (the current year included, no
+   future year); a route naming a year not on that list opens the latest
+   year on it. [widget]
+2. Given a year's entries, when "Export CSV" is tapped, then S06-3's text
+   for that year's live entries is written to the cache folder as "2026
+   entries - Home Ranch.csv" and the share sheet opens with it as
+   `text/csv`. [widget]
+3. Given a property name with characters a file name can't hold (`/ \ :
+   * ? " < > |` and control characters), leading or trailing dots or
+   spaces, an empty result, or a name long enough to pass 255 bytes in
+   UTF-8, then the name is made safe (each such character replaced by
+   "-", the ends trimmed, "Property" when empty, the name cut to fit);
+   the PDF's share name (S06-13 AC5) uses the same function. [unit]
+4. Given an earlier export in the cache folder, when "Export CSV" runs,
+   then the earlier CSV export is deleted first, and nothing else in the
+   folder is (a backup zip, a PDF copy). [unit]
+5. Given the file can't be written, when "Export CSV" is tapped, then
+   "The CSV file couldn't be written." shows and nothing is shared.
+   [widget]
+6. Given the export finishes after the screen was left, then nothing is
+   shown or shared (D48: the screen's route is the token). [widget]
+7. Given the exported file on the owner's phone, when it is opened in a
+   spreadsheet app, then accented names read correctly and a note that
+   starts with "=" shows as text. [manual, Needs device]
+
+**Notes for the developer**
+
+- **Files:** `core/app/app_routes.dart` (a route naming the property and
+  the year), `app.dart`, `features/reports/report_screen.dart` and
+  `csv_export.dart`, Home's year actions (`plan_dashboard.dart` or
+  `home_screen.dart`), `property_details_screen.dart`'s Annual report
+  section (`annual_report_fields.dart` holds that section's fields),
+  `core/domain/report/export_names.dart` (the safe name), and
+  `test/support/surface_scan.dart` (the screen).
+- **The CSV's rows** come from S06-5's model for the year, so the CSV and
+  the PDF can't disagree.
+- **Earlier exports:** delete by the export's own name pattern ("<year>
+  entries - *.csv"), as backup exports delete earlier zips
+  (`isBackupFileName`).
+- The screen reaches 48 dp targets and no overflow at 320 dp and 200%
+  text (S06-8 AC9 tests the whole screen).
+
+### S06-8 The report screen: reviewing the year's form
+
+Status: Todo
+Traces: RPT-9, RPT-11, NFR-5, NFR-10, NFR-15, D25, D52, D55, O64; design 6.1, 6.10
+
+As a landowner, I want to see the year's form as the PDF will print it,
+with where each value came from and what to check, so that I can review it
+before I build and sign it.
+
+**Acceptance criteria**
+
+1. Given the year's advice (S06-6 AC8), then "Before you build" lists it,
+   each item with its source or "Recommendation", and nothing on the
+   screen is disabled because of it. [widget]
+2. Given the year's form, then the screen shows it by part: Part I's
+   lines, each with "Edit in Property details"; Part II's seven boxes in
+   the form's order, each with the app's reading beside it; Part III;
+   Part IV by activity, items with work this year or an answer first and
+   open, the rest under "Not done this year (n)", closed, each of which
+   opens; and Part V. [widget]
+3. Given values from the log, the map, property details, an answer and a
+   copied answer, then each shows its source: "From your log", "From the
+   map", "From property details", "You wrote this", "Copied from 2025".
+   [widget]
+4. Given a practice on a line of its own and a practice with candidate
+   items, then the line shows "Not on TPWD's list for this activity" and
+   each candidate shows "Your plan's "…" may belong here." [widget]
+5. Given a past year, then the screen shows "Owner and property details
+   are today's. Change a line here if it was different in 2024." [widget]
+6. Given the year's report, then "The package" lists its sections, how
+   many photos and documents, and about how big the PDF will be. [widget]
+7. Given the screen is open, when an entry, an answer or a property
+   detail changes, then the screen shows the change. [widget]
+8. Given S06-10's layout of the year's form, then Part V says "The
+   signature and date are left blank, for you to sign in ink." and names
+   the page to sign ("Sign and date: page 9"); when answers make the form
+   longer than nine pages, the advice says how many pages it will have
+   and how many answers are longer than their blanks; and the characters
+   that won't print are listed. *Waits for S06-10.* [widget]
+9. Given a 320 dp wide screen at 200% text, then nothing overflows and
+   every target is at least 48 dp. [widget]
+
+**Notes for the developer**
+
+- **Files:** `features/reports/report_screen.dart`, and new
+  `form_review.dart`, `advice_list.dart`, `package_section.dart`.
+- **"About how big":** the photo count times a per-photo size, plus a
+  base; the analyst's assumption is 250 KB a photo and 150 KB for the
+  rest, as one constant to correct after S06-12 AC7's device check.
+- The 20 MB advice reads the estimate before a build and the real size
+  after one (S06-13).
+- The screen reads S06-5's provider; it builds nothing itself (D52).
+- Until S06-13, no "Build PDF"; until S06-14, no "Leave the form pages
+  out".
+
+### S06-9 Editing answers, and "Start from last year"
+
+Status: Todo
+Traces: RPT-9, RPT-10, NFR-5, NFR-14, NFR-15, D31, D41, D42, D45, D48, D50; design 6.1, 6.6
+
+As a landowner, I want to fill in the parts of the form only I know, and
+start from last year's answers, so that each year I change only what
+changed.
+
+**Acceptance criteria**
+
+1. Given an item, when it is tapped, then its editor shows its fields by
+   kind (a box for `check`, one choice among options for `choice`, a line
+   for `text`, a box of several lines with a counter for `longText`, and
+   a field of a kind this build doesn't know as its label only), with the
+   app's value where there is no answer, and validates as the user types,
+   with the error under the field ("Use 200 characters or fewer"). [widget]
+2. Given changes, when Save is tapped, then only the changed fields are
+   written (S06-4 AC3) and the editor closes; when the user leaves with
+   changes, then "Discard changes?" asks first, through the form session
+   (D42, D31). [widget]
+3. Given a field with an answer, when "Use the app's value" is tapped,
+   then the field shows the app's value, and Save writes null. [widget]
+4. Given a year with no answers and an earlier year with answers, then
+   "Start from 2025's answers" shows (2025 being the latest earlier year
+   with answers), and only then; when it is tapped, then the answers are
+   copied, "Copied 37 answers from 2025." shows, each copied answer shows
+   "Copied from 2025" until it is edited or "Keep" is tapped, and the
+   advice counts those left; the menu's "Copy answers from 2025" fills
+   only fields still unanswered. [widget]
+5. Given a refused write, when Save is tapped, then its message shows
+   and the editor stays open with what was typed (D45). [widget]
+6. Given a save or a copy that finishes after the screen was left, then
+   it changes nothing on screen and shows nothing (D48). [widget]
+7. Given a candidate item for a practice with several, when "Put it here"
+   is tapped, then the choice is written as an answer and the item shows
+   the practice's work. [widget]
+8. Given the editor at 320 dp wide and 200% text, then nothing overflows
+   and every target is at least 48 dp; the editor is on the guard list.
+   [widget]
+
+**Notes for the developer**
+
+- **Files:** `features/reports/item_editor_screen.dart` (new; a form
+  with a session, D42), `form_review.dart` ("Keep", "Put it here", the
+  offer), `report_screen.dart` (the menu), `surface_scan.dart`.
+- Part I's lines are edited here too: an answer holds for this year only.
+- Save passes what the editor opened with beside what it has now (D41).
+
+### S06-10 The form's pages: layout, growth, fonts and characters
+
+Status: Todo
+Traces: RPT-1, RPT-2, RPT-9, D49, D52, D53, O62, O64, O65; design 5.7, 6.5, 6.7
+
+Pure Dart in `core/domain/report/`, and five font assets. Needs S06-17.
+
+**Acceptance criteria**
+
+1. Given the five bundled font files (Liberation Sans regular, bold,
+   italic and bold italic, and Liberation Serif regular, version 2.1.5,
+   each with its SHA-256 recorded and checked), when `FontMetrics` reads
+   one, then it gives which characters the file has and each one's width,
+   from the file's own tables (`cmap`, `hmtx`, `head`); known widths of
+   sample strings in each of the five are pinned. [unit]
+2. Given the bundled form with no answers, when `layoutForm` lays it out,
+   then it gives nine pages, and against S06-17's reference table each
+   row of design 6.7's "what matches means" holds, one test each: each
+   block on its page; each label's start within 0.5 pt, its baseline
+   within 0.25 pt and each of its words within 0.75 pt, in the same face
+   and size; each rule, side border and band within 0.5 pt, its thickness
+   within 0.1 pt and the same gray; each box's corners within 0.5 pt and
+   its size within 0.25 pt; the logo's box within 0.5 pt; TPWD's footer
+   on every page. [unit]
+3. Given the blank form's layout, then what it places is the reference
+   table's list, item for item, with nothing added. [unit]
+4. Given each blank in turn with a one-character answer, then every other
+   item stays where the blank form has it; given each box checked, then
+   an X in 8 pt is centered in it and nothing moves. [unit]
+5. Given an answer one word longer than its blank, then its row grows by
+   exactly one line's pitch (12.65 pt for 11 pt type), what holds to the
+   row's bottom moves down by it, what holds to its top stays, the side
+   borders reach the new bottom, every later block moves down by the same
+   amount and no earlier block moves; shown for a blank in a table row,
+   for Part I's account number, and for Part V's box, which grows only
+   past the lines it already holds. [unit]
+6. Given answers, then lines break at spaces, a word wider than its blank
+   breaks between letters, a typed line break starts a line, and no line
+   is wider than its blank. [unit]
+7. Given design 6.7's five rules for where a page ends, then: the four
+   section rows ("2. Erosion control", "3. Predator control", "6.
+   Providing supplemental shelter", "7. Census") start a page whatever
+   the answers; a block that doesn't fit moves whole, and a heading moves
+   with the block it stays with; a block that may split, and one taller
+   than a page, divide between lines with their borders on both parts;
+   every page has the footer and the numbers run on; and a long answer
+   under habitat control gives ten pages, pages 4 on unchanged but for
+   their numbers. [unit]
+8. Given the longest allowed value in every field, with a typed line break
+   after every character in one `longText`, then the layout finishes
+   within 5 seconds in CI, every character of every answer is on the
+   pages in order, and nothing but the footer is placed outside the text
+   area (72 to 720 pt). [unit]
+9. Given text, then the printable-text function replaces each character
+   the fonts lack with "?", returns what it replaced and where, and
+   leaves the rest unchanged, taking its coverage from `FontMetrics`.
+   [unit]
+10. Given the Licenses page, then it has an entry for the Liberation
+    fonts with the SIL Open Font License 1.1, naming the five files.
+    [widget]
+11. Given `core/domain/report/`, then `layoutForm`, `FontMetrics` and the
+    printable-text function import nothing outside the domain (the layers
+    test). [unit]
+
+**Notes for the developer**
+
+- **The fonts** come from the Liberation fonts' 2.1.5 release (Red Hat,
+  SIL OFL 1.1); record the download's address and each file's SHA-256 in
+  the handoff and beside the license text. About 2.0 MB for the five
+  (O65). They are assets, not packages.
+- `layoutForm(form, values, fonts)` takes the form's file, each field's
+  value by key and the fonts' widths as plain values (design 6.5); it
+  doesn't wait for S06-6.
+- Measured with `FontMetrics`, so what is laid out is what S06-11 draws
+  (S06-11 AC3 holds the two equal).
+- The "stated time" of AC8 is the analyst's: 5 s in CI, where the spike
+  laid out 26,552 characters in 240 ms. The handoff records the time
+  measured.
+- Name the 14 `computed` rows in the handoff (S06-17 AC3): the match on
+  them is to the rule, not to Word.
+
+### S06-11 The PDF: the form's pages
+
+Status: Todo
+Traces: RPT-1, RPT-2, RPT-9, RPT-11, D10, D49, D52, D53, D55; design 6.5, 6.7, 6.8
+
+Adds `pdf` (approved; CLAUDE.md "Later sprints"). The packages it brings
+with it are recorded in the handoff.
+
+**Acceptance criteria**
+
+1. Given `app/lib/`, then no file outside `core/report/pdf/` imports
+   `package:pdf` (a rule in the layers test). [unit]
+2. Given `layoutForm`'s result, when the renderer draws the form's pages,
+   then it draws them item by item on fixed Letter pages with `pdf`'s
+   plain canvas calls and none of its rows, columns, tables or page
+   lists; the PDF has as many form pages as the layout, and its embedded
+   fonts are the bundled files. [unit]
+3. Given sample strings in each of the five faces, then the width `pdf`
+   draws equals `FontMetrics`' width. [unit]
+4. Given S06-10's worst-case form, then it renders within 20 seconds in
+   CI. [unit]
+5. Given a render, then it runs in a spawned isolate; "Stop" ends it and
+   leaves no file; a time limit ends it as a failed build and leaves no
+   file. [unit]
+6. Given a built PDF, then its properties are design 6.8's (title, the
+   app and its version, the subject saying the pages are the app's print
+   of TPWD's form), and they hold no owner's name, address or account
+   number. [unit]
+7. Given the built blank form, when QA reads it with `pdftotext -bbox`
+   and a script kept in `tool/forms/`, then every word is within design
+   6.7's tolerances of the reference table, and the result is in the QA
+   report; given a filled form, then an owner's name with a curly
+   apostrophe, an X in a checked box and a three-line answer read back
+   right. [manual] (recorded; S06-15 AC5 makes it a test if PDFium loads
+   in tests)
+8. Given the script's nine overlay pictures (the app's blank page over
+   the reference page, in two colors), then they are in the QA report,
+   and the owner compares page 1 and one practice page with TPWD's form.
+   [manual]
+9. Given the owner's phone, when a filled form is built, then it opens in
+   a PDF app and prints; the time and peak memory are recorded.
+   [manual, Needs device]
+
+**Notes for the developer**
+
+- **Files:** `core/report/report_renderer.dart` (the interface, D52),
+  `core/report/pdf/` (its implementation), `core/report/render_isolate.dart`
+  (spawn, stop, time limit), `test/core/layers_test.dart`,
+  `tool/forms/read_back.py` and the overlay script (QA runs them).
+- **Bounded memory:** use `pdf` 3.13.1's output-stream serialization and
+  lazy JPEG streams (design 6.8); AC9 measures the result.
+- **The time limit** is the analyst's: 3 minutes by default, one constant,
+  injected short in tests; S06-12 AC7's device check may change it.
+- The page numbers print in Liberation Serif, as TPWD sets them in Times
+  New Roman; the logo only on page 1, from the form's file.
+- The PDF's creator reads "Wildlife Plan Tracker 0.6.0": `appVersion`
+  without its build number.
+
+### S06-12 The PDF: the evidence sections
+
+Status: Todo
+Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D53, D55, O64; design 6.7, 6.10
+
+**Acceptance criteria**
+
+1. Given a report, when `layoutReport` lays out its sections, then the
+   blocks are in design 6.7's order (cover and index, summary, work by
+   activity, photos, supporting documents); every text a person can make
+   long (notes, captions, descriptions) is a block of its own, one per
+   paragraph; a test walks the blocks of a worst-case report (the longest
+   value in every field, the most owners and accounts the forms allow,
+   500 entries) and fails on a row, column or cell holding more than 200
+   characters; the layout finishes within 5 seconds in CI; and every
+   `MultiPage` sets `maxPages`. [unit]
+2. Given a built PDF, then the cover and index follow the form, the index
+   gives each section's first page and names the page to sign ("Sign and
+   date: page 9"), the sections are bookmarks, the form's pages have
+   TPWD's footer only, every page from the cover on has the app's footer
+   ("Home Ranch · 2026 · Page 12 of 38"), and there is no signature page
+   after the evidence (O64). [unit]
+3. Given the cover, then it prints `importantParagraphs`' first three
+   sentences, then "Pages 1 to 9 are TPWD's form PWD 888-W7000 (07/08),
+   filled in and printed by Wildlife Plan Tracker 0.6.0. They are not a
+   TPWD publication." (with the form's real page range), then TPWD's two
+   credit lines from the form's file; and a scan of `app/lib/` finds no
+   text that calls the form "official". [unit]
+4. Given S06-5's model, then the summary and "Work by activity" say what
+   the model says: each entry as a line (dates, practice, amount, map
+   features, "Logged on site", "Entered late") with its notes as
+   paragraphs under it and its thumbnails after, under its group's
+   heading. [unit]
+5. Given photos, then report copies of 1,280 px (quality 75) and 320 px
+   are made with `DisplayCopyMaker` in the cache folder and deleted after
+   the build, the originals and display copies untouched; each photo
+   prints with its caption, date, coordinates and "Taken in the app" or
+   "From the gallery"; a missing photo prints a box with its caption and
+   "This photo wasn't on the phone that built the report."; and the PDF's
+   size is within 5% of the copies' total plus the photo-free PDF. [unit]
+6. Given documents, then the section starts with the list (name, kind,
+   date, the entry it belongs to); an image becomes a page through the
+   copy maker; a PDF, a Word, ODT, RTF or text file is listed as "Sent
+   separately". [unit]
+7. Given a year with 500 entries and 60 photos on the owner's phone, when
+   the PDF is built, then it finishes, and the time, peak memory and size
+   are recorded. [manual, Needs device]
+
+**Notes for the developer**
+
+- **Files:** `core/domain/report/report_layout.dart` (pure), the sections
+  in `core/report/pdf/`, `core/data/report_photo_copies.dart` (the copies,
+  made on the main isolate before the render, design 6.8 step 2; S06-13
+  calls it).
+- **The index** is laid out after the sections it lists and inserted
+  after the form (`Document.addPage(index:)`, the spike's way).
+- `importantParagraphs` takes `maxImageryBytes` and has seven
+  paragraphs; the cover takes the first three only. A small named
+  function for those three keeps About and the cover from drifting.
+- "Logged on site" and "Entered late" are the app's existing words.
+- Fake the copy maker in tests (`test/support/`); the size check (AC5)
+  uses the fake's bytes.
+
+### S06-13 Build, keep, open, share and delete
+
+Status: Todo
+Traces: RPT-1, RPT-3, RPT-5, D3, D5, D12, D43, D44, D48, D51; design 6.8
+
+As a landowner, I want to build the year's PDF, keep each one I build and
+share it, so that I can file it and still open what I filed.
+
+**Acceptance criteria**
+
+1. Given "Build PDF", when the build succeeds, then it has run design
+   6.8's steps (inputs in one transaction; photo copies on the main
+   isolate; render in a spawned isolate to a temporary file; hash; move
+   into the file store), and there is one new `reports` row with the
+   year, the plan version that counts (null with none), `appVersion`, the
+   form's revision, the sections, pages, size and hash, a `file_states`
+   row of kind `report`, and the file at `reports/<propertyId>/<id>.pdf`,
+   the two rows written in one transaction. [unit]
+2. Given a build that is stopped, fails or reaches the time limit, then no
+   row is written and no file is left, the temporary file included.
+   [unit]
+3. Given a second build of the same year, then a second row and file are
+   added and the first row and file are unchanged. [unit]
+4. Given built reports, then "Built reports" lists each with its date,
+   plan version, app version, pages and size, newest first (RPT-5), and
+   "No PDF built for 2026 yet." when there is none. [widget]
+5. Given a built report, when "Open" is tapped, then the file goes to
+   `DocumentOpener`; when "Share" is tapped, then a copy named "2026
+   Annual Report - Home Ranch.pdf" (S06-7 AC3's safe name) is made in the
+   cache folder, earlier copies there deleted first, and the share sheet
+   opens with `application/pdf`; a failure shows its message. [widget]
+6. Given "Delete", then "Delete this PDF?" asks; when confirmed, the row
+   is soft-deleted and the file is left for the sweep. [widget]
+7. Given a build running, when the user leaves the screen or a
+   notification's route replaces the stack, then "Stop building the
+   PDF?" asks first (D43); given a build that finishes after the screen
+   was left, then nothing is shown there (D48). [widget]
+8. Given a backup made after a build, when it is restored, then the
+   `reports` row and its file come back. [unit]
+9. Given the owner's real year, when the owner builds it, signs it on the
+   form's last page and shows it to their appraisal district beside
+   TPWD's blank form, then what the district says is recorded (Q220's
+   safeguard, O62). [manual, Needs device]
+10. Given "Build PDF" tapped, then "Building the PDF…" shows with "Stop";
+    "Stop" shows "Stopped. No PDF was saved."; a failure shows "The PDF
+    couldn't be built."; the time limit shows "The PDF took too long to
+    build and was stopped."; success shows "PDF built: 38 pages, 4.2 MB."
+    and the new report at the top of the list. [widget]
+
+**Notes for the developer**
+
+- **Files:** `core/data/report_build_service.dart` (the steps; it is
+  `ReportService`'s "recording a build"), `report_repository.dart`
+  (insert, soft delete), `features/reports/built_reports.dart`,
+  `build_progress.dart`, `report_screen.dart`, `core/app/form_guards.dart`
+  (a build in progress registers as unsaved work, D43).
+- **Can start before S06-12 merges,** on a renderer that prints the form
+  only, but isn't `Done` until the cover is in (RPT-11: every report).
+- The `reports` row's id is a UUID v4 made before the file is moved
+  under it, as photos do.
+- Recording the build is a step of its own after the render (design
+  6.11: a Viewer's build will skip it once roles exist).
+- "Share" deletes earlier report copies by their own name pattern only.
+
+### S06-14 Leave the form out; mark as filed (optional)
+
+Status: Todo (optional; may slip after S06-15, design 9; Q229)
+Traces: RPT-2, RPT-3, RPT-11, D49, D51, D55; design 6.1, 6.4, 6.8, 6.10
+
+As a landowner whose district wants TPWD's own Word form, I want a PDF of
+the evidence alone, so that I can attach it to the form I filled in by
+hand.
+
+**Acceptance criteria**
+
+1. Given the year's answer `package.include_form` = `no`, when the PDF is
+   built, then it starts at the cover, which is page 1 and says "This
+   package is an attachment to TPWD form PWD-888 (Wildlife Management
+   Annual Report) for 2026. The form itself is not in this file.", still
+   prints RPT-11's three sentences, and prints no TPWD credit lines; the
+   index names no page to sign; the PDF's subject is the one for the
+   evidence alone; the row's `form_revision` is null and its `sections`
+   has no `form`. [unit]
+2. Given "The package", when "Leave the form pages out" is switched on,
+   then it is written as the year's answer, copies forward with "Start
+   from last year", and the screen's form part says the form won't be
+   printed. [widget]
+3. Given a built report, when "Mark as filed" is tapped, then a date
+   picker titled "Filed on" offers today by default and no future day;
+   the row then shows "Filed Jan 15, 2027", and "Not filed" clears it;
+   only `filed_on` changes. [widget]
+
+**Notes for the developer**
+
+- **Files:** `features/reports/package_section.dart`, `built_reports.dart`,
+  `core/domain/report/year_report.dart` (the form section out),
+  `report_layout.dart` (the cover's other statement), with S06-15 in
+  the same file (different functions).
+- `filed_on` is a work date (D2); "Mark as filed" names one field (D41).
+- Optional as the design marks it; Q229 asks the owner whether it should
+  be.
+
+### S06-15 Attached PDFs as pages (Sprint 6's last story)
+
+Status: Todo (planned last; may slip to the next release, O64)
+Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7
+
+Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
+publisher), directly, as O29 did for the address lookup. Both sit behind
+an interface in `core/platform/` (D10). If it slips, attached PDFs stay
+listed as "Sent separately".
+
+**Acceptance criteria**
+
+1. Given an attached PDF, then its pages follow the documents list,
+   unchanged, and the index and "Page n of N" count them (page counts
+   read before the build, design 6.8 step 2). [unit]
+2. Given a PDF that is damaged or needs a password, then it is listed as
+   "Sent separately" and the build goes on. [unit]
+3. Given an attached file, then it is read as untrusted input: its path
+   is built from ids (D12), never read from a row; a file over the size
+   limit is listed, not opened; and no failure in reading it ends the
+   build (F7). [unit]
+4. Given `app/lib/`, then only the adapter in `core/platform/` imports
+   `pdfrx` or `pdfrx_engine` (the layers test). [unit]
+5. Given `flutter test` on the cloud machine and in CI, then whether
+   PDFium loads is found out first and recorded; if it does, S06-11 AC7's
+   read-back becomes a test (the built blank form's words, read with
+   PDFium, within design 6.7's tolerances of the reference table); if it
+   doesn't, the read-back stays QA's recorded check and the handoff says
+   why. [unit] or recorded
+6. Given the release APK, then its size before and after is recorded in
+   the handoff and in the release notes. [manual]
+7. Given CLAUDE.md's stack table, then it names `pdfrx` and `pdfrx_engine`
+   (the main session's edit). [manual]
+
+**Notes for the developer**
+
+- **Files:** `core/platform/pdf_pages.dart` (interface and adapter),
+  `test/support/pdf_page_fakes.dart`, `core/report/pdf/` (appending the
+  pages), `report_layout.dart` (the documents section, the index's
+  count), `report_build_service.dart` (page counts before the build),
+  `pubspec.yaml`, `test/core/layers_test.dart`.
+- **The size limit** is the analyst's: 50 MB per attached PDF, one
+  constant.
+- The handoff records both packages' versions and what else they bring.
+
+### S06-16 The catalog: the form's two missing practices (data, optional)
+
+Status: Todo (optional)
+Traces: IMP-3, PLN-1, D6, D13; design 7 ("The gaps"), 6.12
+
+As a landowner whose plan includes fence modification or the transition
+of a tame grass monoculture, I want to pick them from the catalog, so that
+they land on the form's own lines.
+
+**Acceptance criteria**
+
+1. Given `practices.json` version 5, then it adds fence modification
+   (habitat control) and transition management of tame grass
+   monocultures (supplemental food), each with a new permanent key, its
+   name, default unit, window and frequency, and its TPWD reference;
+   every existing key and entry is unchanged and `format` is unchanged.
+   [unit]
+2. Given the catalog's checks (`data_file_checks.dart`), then they pass,
+   and both references resolve in `references.json`. [unit]
+3. Given the form's file, then `habitat.fence_modification` and
+   `food.transition_management` name the two keys in `catalogKeys`;
+   S06-2 AC3 and S06-6 AC9 still pass; and a plan practice with either
+   key fills its item. [unit]
+4. Given TPWD's guidelines, then each practice's defaults are checked
+   against them and recorded in a dated section of
+   `docs/catalog/practices-review.md`, as that review did. [manual]
+
+**Notes for the developer**
+
+- **Keys** are the developer's proposal (for example `fence_modification`
+  and `tame_grass_transition`), named in the handoff; once released they
+  never change (D6).
+- Changes only `parts` in `pwd_888.json`, after S06-17 is `Done`. The
+  form file stays at `version` 1 while nothing has shipped.
+
+### S06-17 The form's page, measured
+
+Status: Todo
+Traces: RPT-9, D13, D39, D49, O61, O62, O65, O66 (Q226); design 2, 5.7, 6.4, 6.7
+
+Scripts and data; no app code. Starts on day one (its reader first; S06-2
+is written from it). Goes ahead without Q226 and marks what Q226 would
+settle.
+
+**Acceptance criteria**
+
+1. Given `tool/forms/`, then it holds the measuring scripts (Python, run
+   by hand, never in CI, O65) and a README: they fetch TPWD's PWD-888
+   Word file, PWD-885 Word file and PWD-885 PDF by address, refuse a file
+   whose SHA-256 isn't design section 2's, and write the measured file;
+   TPWD's files are not committed (O61). Running them from a clean
+   checkout gives the committed file. [manual] (recorded)
+2. Given `docs/design/data/forms/pwd-888-measured.json`, then it lists the
+   form from top to bottom: every table row (288) and every paragraph
+   outside a table as a block, with its height, whether it starts a page
+   (four rows), may split or stays with the next, and what is drawn in
+   it with its place, face, size, thickness or gray, and what it holds to
+   (design 6.4); every one of the 280 boxes and 167 blanks is drawn
+   once, tied to its key by its place among the Word file's fields
+   (S06-2 AC4). [unit]
+3. Given each block, then it says where its numbers came from:
+   `measured` (TPWD's PDF of the PWD-885, for a row the two Word files
+   share, shown by comparing their tables) or `computed` (design 5.7's
+   height rule); the handoff lists every `computed` block, which the
+   design expects to be Part II's nine rows, Part III's four, Part V's
+   box, the title's two lines and the paragraphs between them. [manual]
+4. Given the Word file's bytes (not a conversion), then a test of the
+   measured file pins the six page-break characters in four rows, the
+   13 tables and 288 rows, the 476 fields (280 boxes, 167 blanks, 29
+   one-point fields) and the logo's hash. [unit]
+5. Given LibreOffice's PDF of the PWD-888, then where each label starts
+   across the page agrees within 0.5 pt on every line with no box before
+   the label; each difference is explained in the handoff; LibreOffice's
+   PDF is the source of no number. [manual]
+6. Given the measured file and S06-2's fields, when the generator
+   (`tool/generate_form_layout.dart`, Dart) runs, then it writes the
+   form file's `layout` and `test/support/forms/pwd_888_reference.json`;
+   a test fails when the committed files differ from what it gives.
+   [unit]
+7. Given the blocks flowed by design 6.7's rules, then the form has nine
+   pages, the count Word stored in TPWD's file; the handoff lists each
+   page's first and last row and how far page 1's content runs (the
+   number Q226 checks). [unit] and handoff
+8. **When Q226's PDF arrives** (O66): its SHA-256 is recorded; the 14
+   computed rows are measured from it; the reference table's pages 1 to
+   3 and 9 come from it; and any of the other 274 rows that differs by
+   more than 0.5 pt is reported to the architect before anything is
+   changed. Until then this criterion is open and the release notes say
+   so. [manual]
+
+**Notes for the developer**
+
+- **Order:** first the fetch, the hash check and the Word reader (AC1,
+  AC4), with its list of the 476 fields in order and the logo's bytes,
+  for S06-2; then S06-2; then the PWD-885 comparison, the measured file
+  and the generator (AC2, AC3, AC5 to AC7).
+- **The spike's scripts** (design 5.7, under `rpt-rev/src/` in the
+  session's scratchpad; the main session has their paths) are the start:
+  the Word reader, the PDF reader (pdfminer) and the comparison. The
+  README pins the Python version and the packages' versions.
+- **Where the generator lives:** the design says "in `tool/`" and "Dart,
+  like the map's"; the map's generators are in `app/tool/`
+  (`generate_reference_lines.dart`), so the generator is
+  `app/tool/generate_form_layout.dart`, and the Python scripts are in the
+  root `tool/forms/`, beside `tool/catalog/` and `tool/counties/`.
+- Design 5.7 says the spike missed some shapes on pages 3, 5 and 10 of
+  the PWD-885 (1.2%, 1.3%, 7.9% of dark pixels); find which, and say so
+  in the handoff.
+- A pushed file under `docs/design/data/` starts a CI run (S05-22), as
+  intended.
+
+### S06-18 `MapFilter.showing` goes (optional)
+
+Status: Todo (optional; S05-29, moved from v0.5.0 on 2026-12-07, O61)
+Traces: MAP-9, S03-13 AC5, S04-31, S04-38, D21; map-history design 6.3; v0.5.0 QA observations 39 and 50; S05-25 AC1
+
+S05-29 as written in `sprint-05.md`, renumbered; its criteria and notes
+are unchanged and are not repeated here, except in short:
+
+**Acceptance criteria**
+
+1. Given `core/domain/map/map_filter.dart`, then `MapFilter.showing` is
+   gone; `hidesByYear` and `MapFilterTexts.showing` stay. [unit]
+2. Given `MapFilter.showing`'s tests in the four files S05-29 names, then
+   each is removed only when a test of `showingInView`,
+   `showingOverTime` or `showingOnDate` has the same arrangement and
+   asserts at least as much, and is otherwise rewritten against
+   `showingInView`, with a dated note; a file left with no test is
+   deleted (T1); the handoff lists each old test with its twin or
+   rewrite. [unit]
+3. Given the rewritten tests, when `showingInView` is broken to leave the
+   feature's activity hidden (a probe), then a test fails; the handoff
+   names the probe. [unit]
+
+**Notes for the developer**
+
+- `sprint-05.md`, "S05-29", has the full notes. It shares no file with
+  any Sprint 6 story; whoever is free takes it.
+
+## Carried from Sprint 5
+
+- **S05-29 → S06-18** (optional). Small, plumbing, no shared file.
+- **S05-17 is not carried as a story.** Its developer note (2026-12-06)
+  found that with D46 accepted (O56), review L3 joins it: the map seam's
+  camera insets, who moved the camera, the overview's camera logic
+  rewritten (about 80 tests), and the fake surface starting where the
+  real one does. That is a refactor of `core/map/surface/` and the
+  overview, not an optional story of a few hours, and Sprint 6 touches
+  no map file. Design 6.12 puts review L4 (the fit as a pure function)
+  with the report's map page (RPT-6, Next), which needs L3 too. So S05-17
+  stays `Todo` in `sprint-05.md` and goes with L3 and L4 to the sprint
+  that builds the map page ("Out of scope for v0.6.0").
+- **D48's story** (one check after a wait on every screen, with a scan)
+  is for the sprint that starts sync (O60), not Sprint 6. Sprint 6's
+  screens follow D48 by hand (S06-7 AC6, S06-9 AC6, S06-13 AC7).
+- **The out of scope rows of v0.5.0** stay where that table puts them;
+  the ones a reader of this sprint might expect are repeated below.
+
+## Observations 82 to 89
+
+From `docs/qa/sprint-05-report.md` rounds 17 and 18, numbered as there.
+None changes what is stored, a decision or a package.
+
+| # | What | Decision |
+| --- | --- | --- |
+| 82 | S05-28's handoff swallowed S05-29's heading | No change: QA restored it in round 17 |
+| 83 | S05-28's count ("13 more" over a list of 19) and where the list of 30 fixtures for merge on touch lives | "Dates in tests" (Build order) now points to S05-28's handoff for the list and states the count; no code |
+| 84 | `RemoveRanch`'s May 1 clock stays UTC, for a reason that isn't needed | No change. The fixture's note may say plainly that UTC is fine the next time `test/support/remove_ranch.dart` is touched; no Sprint 6 story touches it |
+| 85 | A test of a stored moment's local date catches a UTC read only where the moment's two dates differ | "Dates in tests" gains the rule (Build order); Sprint 6's date tests follow it |
+| 86 | The checker's check 5 didn't check a bar starts at the map's bottom edge | No change: QA fixed it in round 18 |
+| 87 | Sideways with no tool, the "More" chip steps aside too | No change: as D47 says; no sideways layout is planned (Q219, O60). A sideways layout, if ever planned, starts here |
+| 88 | Four test names in `map_messages_round5_qa_test.dart` still say "the longest message" | Renamed on next touch (merge on touch), or moved to `longestLocationMessage`; no Sprint 6 story touches the file ("Out of scope") |
+| 89 | The map's credit lies over the crosshair while a long message shows on a 320 dp phone at the largest text | No change for v0.6.0: the owner's phone check of S05-31 AC9 ("Phone checks carried from Sprint 5") is where it is judged; a story follows only if the owner finds it a problem |
+
+**T3:** none of 82 to 89 has an "(as built)" test.
+
+## Out of scope for v0.6.0
+
+What a reader might expect here, and where it goes instead.
+
+| Item | Requirement IDs | When |
+| --- | --- | --- |
+| The report's map page: an aerial image with the year's work, drawn by the renderer from the scene and the tile store (design 6.12), with review L3 (camera insets) and L4 (the fit as a pure function), and S05-17 | RPT-6 (Next), MAP-5, D21, D46 | The sprint that builds RPT-6. The `map` section key is reserved |
+| Expenses by activity | RPT-7 (Next) | Later; the `expenses` section key and the CSV's cost column are ready |
+| The plan summary PDF | RPT-8 (Next) | Later; same blocks and renderer, not a `reports` row (design 6.12) |
+| Census: surveys, counts, herd figures, the report's census section, better fill rules for Part IV's census items, and the census counts and harvest records CSVs | RPT-2 section 5, RPT-4 (the rest), CEN-* | The census design (schema v7). Census work logged as entries is in the entries CSV today |
+| Saving reports to the property's Reports folder in Drive; the Activity Log Sheet | RPT-3 (Drive half), SYN-7, SYN-8 (Next) | The sync sprint: `drive_file_id`, `filed_on` and D54's column list are ready |
+| Sign-in, Drive sync, members, roles; D41's check (review L1); `WriteRefused` everywhere (review L2); D48's story; the rows a merge brings (v0.5.0 observations 14, 15, 26, 31, 34, 35) | USR-*, SYN-*, D41, D45, D48 | The sync design pass and the sprint that starts sync (`sprint-05.md`'s rows) |
+| Who logged each entry, in the CSV and the PDF | USR-4 | With members; a column added at the end (D54) |
+| A "Print" button, a signature drawn on the phone, PDF/A, a tagged PDF for screen readers | RPT-3, NFR-10 | Later (design 12). Printing goes through the share sheet |
+| Saying whether a built report is out of date | RPT-5 | Later (design 12) |
+| The owner's and tract's details by year | — | Not planned: a year's answers override Part I (D51, design 12) |
+| A practice in the plan's own words placed under a form item for good | PLN-* | Later (design 12): a year's answer that copies forward meanwhile |
+| A limit on an answer's length for a narrow blank | RPT-9 | Later, if asked (design 12): the form grows, and the advice says so |
+| Sharing the report together with files that couldn't go in it | RPT-3 | Later (design 12) |
+| Stopping the report reminders once a year is filed | SCH-7 | Later (design 12); `filed_on` is there for it |
+| A full-quality photo option for the report | PHO-3 | Later (design 12) |
+| The PWD-885 as a second form file; reading a filled-in plan | IMP-6 (Next) | Later (design 12); most of its page is measured by S06-17 |
+| PHO-7's date and position stamp on report copies | PHO-7 (Next) | Later |
+| Spanish | NFR-13 (Later) | Later: the app's own section titles are translated, TPWD's wording never |
+| Observation 88's four test names | — | The next story that changes `map_messages_round5_qa_test.dart` |
+| v0.5.0's three doc comments (observation 70) | — | The next story that changes each file, as `sprint-05.md` says |
+| Everything else in `sprint-05.md`'s out of scope table (the "More" chip's strip, a sideways layout, an undo for "Remove this change", the flutter_map upgrade, "Ready for v1.0", MAP-7, restoring a deleted feature, the map rows marked "later") | see `sprint-05.md` | As that table says |
+| Not recommended (design 12): answers drawn over pictures of TPWD's pages; LibreOffice's PDF as the page to match; the form built from `pdf`'s rows, columns and tables; shipping Arial or Times New Roman; a logo from TPWD's website; a second signature page; calling the copy official; answers as JSON in one row or a column per field; storing the worked-out form; building a past year over its old file; one wide table with a notes column; `pdf`'s built-in fonts; a screenshot as the PDF; fillable fields; machine names as CSV headers; blocking a build until 3 of 7 is met | — | — |
+
+## Open questions
+
+Numbered from Q227. None changes what is stored except Q228, which must
+be answered before v0.6.0 ships, because its two values become a wire
+format (D6). Each has the assumption the developer uses meanwhile.
+
+| # | For | Question | Recommended | Assumption meanwhile |
+| --- | --- | --- | --- | --- |
+| Q227 | The owner | Use the texts in "Texts and labels" as written: the design's, and the analyst's where the design gives none (the screen's title, the advice's wording, the build's messages, the cover without the form)? Any one can change later. | **Yes** | As written. Each is one text in the code and its tests; nothing stored depends on any |
+| Q228 | The architect | Two stored values the design doesn't name. (a) What does a `choice` field's `value` hold? Design 6.2 says a box holds `yes` or `no` and "anything else is the text". (b) Where is the item chosen for a practice with several candidate items stored? Design 6.6 says the choice "is an answer that copies forward", but an item's own box doesn't copy forward, and no key is given. | (a) The option's key from the form's file (`yes`, `no` for Part III), permanent like a field key. (b) Its own answer, `pwd888.item_for.<catalogKey>`, whose value is the chosen item's key (such as `habitat.riparian_management`), marked `carry` | As recommended: S06-2's notes, S06-4 AC2 and AC5, S06-6 AC6, S06-9 AC7. If the architect chooses otherwise before S06-4 is `Done`, only those change; after v0.6.0 ships, a change needs a migration of answers |
+| Q229 | The owner | "Leave the form pages out" (S06-14) is the fallback D49 keeps and one of the two safeguards you kept with O62, for a district that wants TPWD's own Word form. The design marks S06-14 optional and second to slip. Keep it optional? | **Keep it optional**, as the design does: S06-13 AC9 (showing the first report to your district) comes first, and if your district refuses the app's copy before v0.6.0 ships, S06-14 becomes required | Optional. If it slips, the release notes say the form can't yet be left out |
+
+## Phone checks carried from Sprint 5
+
+Recorded when the owner sends them, as `sprint-05.md` says; none holds a
+v0.6.0 story:
+
+- From v0.5.0, `[manual, Needs device]`: upgrading v0.4.0's real database
+  (S05-1), S05-4 AC10, S05-10 AC11, S05-15 AC4 (where the owner judges
+  the "More" chip over "Clear", Q218; sideways the chip doesn't show,
+  observation 87), S05-30 AC7 and S05-31 AC9 (with observation 89: on a
+  320 dp phone at the largest text the credit lies over the crosshair
+  while a long message shows).
+- From the fourth triage of v0.5.0: how easy "Remove this change" is to
+  tap by mistake (observation 69); a property whose boundary ended, with
+  no point (observation 81).
+- S05-22's checks on GitHub at the v0.6.0 merge and release, if not yet
+  recorded (S05-22 AC3, AC4, AC6).
+- Everything in `sprint-05.md`'s "Phone checks carried from Sprint 4".
+
+## For the next requirements re-export
+
+From design section 11 (as revised for O62 to O64). The main session
+updates `docs/requirements.md` from this list; the wording is the
+design's.
+
+1. **Domain background and Sources:** the PWD-888 link is the Word
+   document; the `.pdf` address returns 404.
+2. **Reports and export:** replace "Whether TPWD's current PWD-888 PDF has
+   fillable fields is still to be checked" with: TPWD publishes the
+   PWD-888 only as a Word document (checked 2026-12-07). The app prints
+   its own copy, whose pages match TPWD's and grow when an answer is
+   longer than its blank (O62). It carries the form's wording and TPWD's
+   logo with TPWD's credit (O63).
+3. **The package's order:** item 10 ("Signature and certification")
+   goes (O64). Item 1 becomes: "TPWD form PWD-888: filled in from the
+   plan, the year's logged work and the year's answers, reviewed by the
+   user before the PDF is built, and signed on its last page."
+4. **RPT-2:** "The PDF is one submission package in the order above: the
+   filled-in PWD-888 first, signed where the form has its certification,
+   then the cover and index, the evidence sections and the supporting
+   documents."
+5. **RPT-9:** "filled in from the plan, the year's logged work and the
+   year's answers", and: "The form's pages match TPWD's, page for page;
+   an answer longer than its blank makes its row taller and moves the
+   rest down."
+6. **RPT-11:** no change.
+7. **RPT-4:** the census counts and harvest records files arrive with
+   census.
+8. **IMP-6:** TPWD's PWD-885 PDF has no fillable fields (checked
+   2026-12-07); its Part VIII is the PWD-888's Part IV, row for row
+   (2026-12-08).
+9. **Data model:** "Report" becomes `reports` (year, built at, plan
+   version, app version, form revision, sections, pages, size, hash,
+   filed on, Drive file), and "ReportAnswer" (`report_answers`: year,
+   field key, value, copied from year) is added.
+
+## Release conditions
+
+v0.6.0 ships when S06-1 to S06-13 and S06-17 are `Done` with no defect
+open, S06-17 AC8 excepted (open until Q226's PDF arrives), and Q228 is
+answered or its assumption accepted.
+
+- **Planned, may slip to the next release** (O64): S06-15. Attached PDFs
+  are then listed as "Sent separately", and the release notes say so.
+- **Optional:** S06-14 (Q229), S06-16 and S06-18. Any not `Done` when the
+  rest is moves to the next release; nothing depends on them.
+- **What may slip, only by the owner's decision, in this order:**
+  S06-15, then S06-14, then S06-12's documents (the section is then the
+  list alone). The match with TPWD's page does not slip.
+- **Manual criteria recorded before the release** (QA's, in the cloud):
+  S06-2 AC7 (the second reader), S06-11 AC7 (the read-back) and AC8 (the
+  nine overlay pictures), S06-17 AC1, AC3 and AC5.
+- **Manual criteria recorded when the owner sends them** (they don't hold
+  a story's other criteria or the release): S06-1 AC9 (upgrading v0.5.0
+  on the phone), S06-7 AC7, S06-11 AC8 (the owner's comparison) and AC9,
+  S06-12 AC7, S06-13 AC9 (the district's answer), S06-15 AC6 (the APK's
+  size, from CI's build).
+- **The release notes** (the main session's) say, a sentence each, what
+  design 6.7 lists under "Where 'identical' does not hold": the
+  typeface (Liberation, with Arial's widths), half a point rather than
+  exactly, a checked box keeps its size, long answers may break a word
+  differently from Word, the 14 computed rows and the breaks of pages 1
+  to 3 until Word's own page arrives (Q226), and the PDF isn't tagged
+  for screen readers. They call the pages "TPWD's form PWD-888, printed
+  by the app", never official, and tell the owner to check with their
+  appraisal district that it accepts them. They give the APK's growth
+  if S06-15 is in.
+- The main session bumps the version to 0.6.0 in `app/pubspec.yaml`,
+  writes `docs/releases/v0.6.0.md`, merges `sprint-06` to `main` and runs
+  the release (CLAUDE.md).
+
+## Gaps and readings of the design
+
+Where the design leaves something undecided or reads two ways, and what
+this backlog does. Q228 and Q229 are the ones that need an answer.
+
+1. **S06-2 needs S06-17's reader.** S06-2's criterion 4 numbers the
+   fields 1 to 476 as the Word file has them and its criterion 5 checks
+   the logo from it, but design 9 puts S06-2 first and says it "needs
+   nothing". Here Developer 2 builds S06-17's reader first (day one),
+   then S06-2, then the rest of S06-17.
+2. **S06-7 has no screen before S06-8.** Design 9 puts Export CSV at step
+   3 and the report screen, with its route, at step 5. Here S06-7 builds
+   the route and the screen's shell (the design's S06-8 criterion 1 is
+   S06-7 AC1).
+3. **S06-8's page count and the characters' advice need S06-10.** The
+   design's S06-8 criterion 7 takes the count from S06-10's layout, and
+   the "characters that won't print" advice (S06-6) needs `FontMetrics`,
+   but design 9 has S06-8 wait only for S06-6. Here the advice takes them
+   as plain inputs, and S06-8 AC8 waits for S06-10.
+4. **A `choice` field's stored value** is not given (6.2). Q228 (a).
+5. **The item chosen for a practice with several candidates** is "an
+   answer that copies forward" (6.6), but an item's own box doesn't copy
+   forward (6.6, "What doesn't") and no key is named. Q228 (b).
+6. **"Before you build" is never empty while the form is in:** 6.1 says
+   it is "empty when there is nothing to say", and 6.10's revision advice
+   always applies. Read: the revision note always shows, last.
+7. **The package keys' `carry` and values** (`package.include_form`,
+   `package.document.<id>`) aren't in the form's file and 6.4 doesn't
+   say where they are defined. Read: a constant in
+   `core/domain/report/answer_rules.dart` (S06-4).
+8. **The summary with no plan in effect:** 6.5 says a section with
+   nothing behind it is absent, and S06-5's criterion 7 says the report
+   still builds. Read: no `summary` section with no plan in effect;
+   the advice says no plan was in effect (S06-5 AC8).
+9. **`app_version`** is `appVersion` ("0.5.0+6" today, with the build
+   number), while the cover and the PDF's properties print "0.6.0". Read:
+   stored as `appVersion`, shown without "+" and the build number.
+10. **"A stated time" and the build's time limit** aren't given (6.7,
+    6.8, S06-10 criterion 8, S06-11 criteria 4 and 5). The analyst's: 5 s
+    in CI for each worst-case layout, 20 s for the worst-case render, a
+    3-minute build limit, 50 MB per attached PDF, and 250 KB a photo for
+    the size estimate; each one constant, corrected after the device
+    checks.
+11. **Where the generator lives:** "a generator in `tool/`" and "Dart,
+    like the map's", whose generators are in `app/tool/`. Read:
+    `app/tool/generate_form_layout.dart`, with the Python scripts in the
+    root `tool/forms/`.
+12. **D49's "a build can leave the form pages out"** is delivered by an
+    optional story (S06-14). Q229.
+13. **Section 8's heading** says D49 to D55 were accepted (O65), while its
+    text still says "None is accepted yet" and labels each "proposed".
+    `decisions.md` is the record; nothing here depends on it.
