@@ -25,6 +25,11 @@ It builds on [decisions.md](decisions.md) (D1 to D48, O1 to O64), the
 [map-history.md](map-history.md). D49 to D55 are proposed, as revised
 here, until the owner accepts them.
 
+*Note of 2026-12-08 (main session):* the owner dropped "Leave the form pages
+out" (O68): every report prints the form, and `package.include_form` and the
+cover's "attachment" statement go. Where this document still offers them,
+O68 and `docs/backlog/sprint-06.md` are the record.
+
 References name a file and what to search for, not line numbers. The
 document quotes TPWD's form only as far as it must to name a field; the
 form's full wording enters the repository with S06-2, with TPWD's credit
