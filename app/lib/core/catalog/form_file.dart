@@ -5,7 +5,9 @@ import 'dart:convert';
 
 import '../domain/activity.dart';
 import '../domain/report/form_definition.dart';
+import '../domain/report/form_page_spec.dart';
 import 'data_file_checks.dart';
+import 'form_page_file.dart';
 
 export '../domain/report/form_definition.dart' show isWellFormedFormKey;
 
@@ -22,8 +24,9 @@ final _sha256 = RegExp(r'^[0-9a-f]{64}$');
 /// or item key reserved for the answers (`item_for`, S06-4). What
 /// this build doesn't know is read, not refused (D16): a field of an
 /// unknown kind is kept as its label, an unknown fill rule fills nothing,
-/// and entries it doesn't read (such as `layout`, until the layout's types
-/// exist) are left alone. A file with no `logo` entry has no logo.
+/// and entries it doesn't read are left alone. A file with no `logo` entry
+/// has no logo, and one with no `layout` has none; a `layout` is read with
+/// design 6.4's tolerance (`form_page_file.dart`).
 FormDefinition parseFormDefinition(String json) {
   final Object? decoded;
   try {
@@ -64,8 +67,14 @@ FormDefinition parseFormDefinition(String json) {
       for (final (i, part) in parts.indexed)
         parser.part(_asMap(part, 'part $i')),
     ],
+    layout: _layout(decoded),
   );
 }
+
+/// The file's `layout` (S06-10 AC14), read by `form_page_file.dart`; null
+/// when the file has none.
+FormPageSpec? _layout(Map<String, Object?> decoded) =>
+    decoded['layout'] == null ? null : parseFormPageSpec(decoded['layout']);
 
 FormSource _source(Map<String, Object?> json) {
   const where = 'source';

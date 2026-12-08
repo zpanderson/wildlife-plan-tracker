@@ -239,6 +239,17 @@ List<FlowedBlock> flowForm(List<Map<String, Object?>> blocks) {
   return out;
 }
 
+/// A layout block without its labels' `words`: where TPWD's PDF starts each
+/// word of a label is for the reference table only (S06-10 AC2), not a
+/// name of the form file.
+Map<Object?, Object?> _withoutWords(Map<Object?, Object?> block) => {
+  ...block,
+  'draw': [
+    for (final item in block['draw']! as List<Object?>)
+      {...item! as Map<Object?, Object?>}..remove('words'),
+  ],
+};
+
 String _withLayout(String formJson, Map<String, Object?> layout) {
   final text = StringBuffer()
     ..write('  "layout": {\n')
@@ -252,7 +263,7 @@ String _withLayout(String formJson, Map<String, Object?> layout) {
   text.write('    ],\n    "blocks": [\n');
   final blocks = layout['blocks']! as List<Object?>;
   for (final (i, block) in blocks.indexed) {
-    text.write('      ${jsonEncode(block)}');
+    text.write('      ${jsonEncode(_withoutWords(block! as Map))}');
     text.write(i == blocks.length - 1 ? '\n' : ',\n');
   }
   text.write('    ]\n  },\n');
@@ -278,7 +289,10 @@ String _reference(
     ..write(
       '"about":${jsonEncode('The blank PWD-888 as TPWD prints it, page by page: '
       'every label, blank, box, rule, side border, band and the logo at '
-      'its place on its page, and TPWD\'s footer (design 6.7). Written '
+      'its place on its page, and TPWD\'s footer (design 6.7). A label '
+      'of a measured block also gives where TPWD\'s PDF starts each of its '
+      'words ("words"); a blank gives its "room", and an item that '
+      'stretches with its block says so (S06-19). Written '
       'by tool/generate_form_layout.dart from '
       'docs/design/data/forms/pwd-888-measured.json; do not edit by '
       'hand. Items of a block whose basis is "computed" rest on the '
@@ -344,7 +358,9 @@ String _reference(
 }
 
 /// A layout item at its place on the page: x across the page as it was;
-/// y from the page's top.
+/// y from the page's top. A blank keeps its `room`, and an item that
+/// stretches with its block keeps `"hold": "stretch"` (S06-19); no other
+/// `hold` is kept, as the blank form doesn't grow.
 Map<String, Object?> _placed(
   Map<String, Object?> item,
   String block,
@@ -353,7 +369,7 @@ Map<String, Object?> _placed(
   double Function(num) r2,
 ) {
   final out = <String, Object?>{...item, 'block': block};
-  out.remove('hold');
+  if (out['hold'] != 'stretch') out.remove('hold');
   if (item.containsKey('side')) {
     out['y'] = [r2(top), r2(top + height)];
   } else if (item['y'] is List) {

@@ -652,6 +652,9 @@ final barSurfaces = <BarSurface>[
     shows: find.byType(LicensePage),
     open: (tester, w) async {
       addTearDown(() => rootBundle.evict(materialDesignIconsLicenseAsset));
+      // The fonts' license too (S06-10): a load cached by an earlier test
+      // never finishes in the next.
+      addTearDown(() => rootBundle.evict(liberationFontsLicenseAsset));
       // The page tap lets it pump; it doesn't settle while it gathers.
       await push((_) => AppRoutes.about)(tester, w);
       final row = find.byKey(const ValueKey('about-licenses'));

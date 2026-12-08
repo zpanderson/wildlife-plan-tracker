@@ -348,7 +348,13 @@ void main() {
               expect(item['thickness'] as num, inInclusiveRange(0.4, 2.3));
               expect(item['gray'], 0, reason: where);
             case 'vrule':
-              expect(holds, contains(item['hold']), reason: where);
+              // S06-19 AC2: an upright rule that spans its block's middle
+              // stretches with it.
+              expect(
+                item['hold'],
+                anyOf('top', 'bottom', 'stretch'),
+                reason: where,
+              );
             case 'band':
               expect(item['gray'], closeTo(0.88, 0.01), reason: where);
               expect(
@@ -560,6 +566,157 @@ void main() {
       expect(stat('labelStart')['median'] as num, lessThan(0.1));
       expect(stat('labelStart')['p95'] as num, lessThan(0.5));
       expect(stat('fieldStart')['max'] as num, lessThan(0.5));
+    });
+  });
+
+  group('S06-19: the measured file says how a row grows', () {
+    List<Map<String, Object?>> draw(Map<String, Object?> b) =>
+        (b['draw']! as List<Object?>).cast<Map<String, Object?>>();
+    // One line's pitch: the fonts' ascender less descender plus line gap,
+    // 2,355 units of 2,048 to the em (design 6.5), at the blank's size.
+    double pitch(Map<String, Object?> blank) => double.parse(
+      ((blank['size']! as num) * 2355 / 2048).toStringAsFixed(2),
+    );
+    List<(int, Map<String, Object?>)> blanks() => [
+      for (final b in blocks)
+        for (final item in draw(b))
+          if (item['blank'] != null) (b['n']! as int, item),
+    ];
+    num roomOf(int field) =>
+        blanks().firstWhere((e) => e.$2['blank'] == field).$2['room']! as num;
+
+    test('S06-19 AC1: each of the 167 blanks has a room of at least its '
+        'line\'s pitch', () {
+      expect(blanks(), hasLength(167));
+      for (final (n, blank) in blanks()) {
+        expect(blank['room'], isA<num>(), reason: 'block $n $blank');
+        expect(
+          blank['room']! as num,
+          greaterThanOrEqualTo(pitch(blank)),
+          reason: 'block $n $blank',
+        );
+      }
+    });
+
+    test('S06-19 AC1: 31 blanks have room for one line only (within half a '
+        'point of one pitch); every other blank has at least 0.75 pt more', () {
+      final one = [
+        for (final (n, blank) in blanks())
+          if ((blank['room']! as num) - pitch(blank) < 0.5) (n, blank['blank']),
+      ];
+      expect(one, hasLength(31));
+      for (final (n, blank) in blanks()) {
+        final beyond = (blank['room']! as num) - pitch(blank);
+        expect(
+          beyond < 0.05 || beyond >= 0.75,
+          isTrue,
+          reason: 'block $n $blank',
+        );
+      }
+    });
+
+    test('S06-19 AC1: Part V\'s box has 227.35 pt, the year 47.2 pt and the '
+        'account number 18.0 pt', () {
+      // Word fields 471, 1 and 2 (S06-2's wordField).
+      expect(roomOf(471), 227.35);
+      expect(roomOf(1), 47.2);
+      expect(roomOf(2), 18.0);
+      // The year holds four lines of 10 pt; Part V's box 17 of 11 pt.
+      expect((roomOf(1) / 11.5).floor(), 4);
+      expect((roomOf(471) / 12.65).floor(), 17);
+    });
+
+    test('S06-19 AC1: Part I\'s seven blanks have between 17.25 and 22.25 pt '
+        '(the model\'s numbers), each within the height rule\'s error of '
+        '1.44 pt', () {
+      final partOne = [
+        for (final (n, blank) in blanks())
+          if (n >= 6 && n <= 12) blank,
+      ];
+      expect([for (final b in partOne) b['blank']], [4, 5, 6, 7, 8, 9, 10]);
+      for (final b in partOne) {
+        expect(
+          b['room']! as num,
+          inInclusiveRange(17.25 - 1.44, 22.25 + 1.44),
+          reason: '$b',
+        );
+      }
+      // As measured: each row's height on TPWD's PDF less the model's.
+      expect(
+        [for (final b in partOne) b['room']],
+        [19.74, 17.4, 17.46, 21.06, 22.2, 22.2, 17.22],
+      );
+    });
+
+    test('S06-19 AC1: a measured row\'s room is the model\'s moved by its '
+        'measured height less the model\'s; a computed row and a floating '
+        'row keep the model\'s', () {
+      // Computed rows: the title row (the year) and Part V's box. Floating:
+      // the account number's box. Their rooms are the model's to the
+      // hundredth.
+      final byField = {for (final (n, b) in blanks()) b['blank']: n};
+      expect(blocks[byField[1]! - 1]['basis'], 'computed');
+      expect(blocks[byField[471]! - 1]['basis'], 'computed');
+      expect(blocks[byField[2]! - 1]['floating'], isNotNull);
+      // The habitat rows that state 15.75 pt and hold one 12.65 pt line
+      // have 3.1 pt beyond one line (design 6.7's table); measured, each
+      // is within the height rule's error of it.
+      final at31 = [
+        for (final (_, blank) in blanks())
+          if (((blank['room']! as num) - pitch(blank) - 3.1).abs() < 0.05)
+            blank,
+      ];
+      expect(at31.length, greaterThanOrEqualTo(40));
+    });
+
+    test('S06-19 AC2: 44 of the 53 upright rules, in 22 blocks, span their '
+        'block\'s middle and are marked stretch; the others keep top or '
+        'bottom', () {
+      var all = 0;
+      final stretching = <int>{};
+      var stretch = 0;
+      for (final b in blocks) {
+        final height = (b['height']! as num).toDouble();
+        for (final item in draw(b)) {
+          if (item['vrule'] == null) continue;
+          all++;
+          final y = (item['y']! as List<Object?>).cast<num>();
+          final spans = y[0] < height / 2 && y[1] > height / 2;
+          final where = 'block ${b['n']} $item';
+          if (spans) {
+            expect(item['hold'], 'stretch', reason: where);
+            stretch++;
+            stretching.add(b['n']! as int);
+          } else {
+            expect(item['hold'], anyOf('top', 'bottom'), reason: where);
+          }
+        }
+      }
+      expect(all, 53);
+      expect(stretch, 44);
+      expect(stretching, hasLength(22));
+      // Part I's rows that hold a blank (b8 to b12) keep their borders.
+      expect(stretching.containsAll([8, 9, 10, 11, 12]), isTrue);
+    });
+
+    test('S06-19 AC2: a band that runs its block\'s height stays stretch, and '
+        'a side carries no hold', () {
+      var bands = 0;
+      for (final b in blocks) {
+        final height = (b['height']! as num).toDouble();
+        for (final item in draw(b)) {
+          if (item['side'] != null) {
+            expect(item.containsKey('hold'), isFalse, reason: '$item');
+          }
+          if (item['band'] == null) continue;
+          final y = (item['y']! as List<Object?>).cast<num>();
+          if (y[0] <= 2.4 && y[1] >= height - 0.1) {
+            expect(item['hold'], 'stretch', reason: 'block ${b['n']} $item');
+            bands++;
+          }
+        }
+      }
+      expect(bands, greaterThan(0));
     });
   });
 }

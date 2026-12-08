@@ -287,14 +287,24 @@ void main() {
     });
 
     test('S06-2 AC2: a file with no "layout" yet is read with none, and one '
-        'with a "layout" is read too (its types come with S06-17 and '
-        'S06-10)', () {
+        'with a "layout" is read too (its types came with S06-10, whose '
+        'AC14 tests the reading)', () {
       expect(formFile(), isNot(contains('"layout"')));
-      expect(parseFormDefinition(formFile()).parts, hasLength(1));
+      final without = parseFormDefinition(formFile());
+      expect(without.parts, hasLength(1));
+      expect(without.layout, isNull);
       final withLayout = parseFormDefinition(
-        formFile((json) => json['layout'] = {'blocks': <Object?>[]}),
+        formFile(
+          (json) => json['layout'] = {
+            'page': {'width': 612, 'height': 792, 'top': 72, 'bottom': 720},
+            'footer': <Object?>[],
+            'blocks': <Object?>[],
+          },
+        ),
       );
       expect(withLayout.parts, hasLength(1));
+      expect(withLayout.layout, isNotNull);
+      expect(withLayout.layout!.blocks, isEmpty);
     });
 
     test('S06-2 AC2: no "catalogNotOnForm" reads as an empty list', () {

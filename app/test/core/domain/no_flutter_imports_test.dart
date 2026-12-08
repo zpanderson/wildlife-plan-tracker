@@ -99,4 +99,35 @@ import './timing_window.dart';
       );
     });
   });
+
+  group('S06-10 AC11: the form\'s layout is pure', () {
+    test('S06-10 AC11: layoutForm, FontMetrics and the printable-text '
+        'function, and the layout\'s types, import nothing outside the '
+        'domain, nor dart:io (their fonts and files come in as values)', () {
+      final sources = libSources('core/domain/report');
+      for (final file in const [
+        'core/domain/report/form_layout.dart',
+        'core/domain/report/font_metrics.dart',
+        'core/domain/report/printable_text.dart',
+        'core/domain/report/form_page_spec.dart',
+      ]) {
+        final source = sources[file];
+        expect(source, isNotNull, reason: file);
+        expect(domainViolations(file, source!), isEmpty, reason: file);
+        expect(
+          directiveUris(source).where((u) => u == 'dart:io'),
+          isEmpty,
+          reason: file,
+        );
+      }
+      expect(
+        sources['core/domain/report/form_layout.dart'],
+        contains('FormPages layoutForm('),
+      );
+      expect(
+        sources['core/domain/report/printable_text.dart'],
+        contains('PrintableText printableText('),
+      );
+    });
+  });
 }

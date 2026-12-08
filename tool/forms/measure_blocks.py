@@ -23,6 +23,38 @@ def _font(name):
     return 'Times New Roman' if name and 'Times' in name else 'Arial'
 
 
+def _word_starts(text, printed):
+    """Where TPWD's PDF starts each word of a label (S06-10 AC2: the test
+    holds each word of the app's label within 0.75 pt of it): the x of the
+    PDF's character that begins each of the label's words, matched by the
+    characters that print (the PDF's own spaces inside a word don't
+    count)."""
+    marks = [ch for ch in printed if ch['t'].strip()]
+    out, k = [], 0
+    for i, ch in enumerate(text):
+        if not ch.strip():
+            continue
+        if i == 0 or not text[i - 1].strip():
+            out.append(r2(marks[k]['x']))
+        k += 1
+    return out
+
+
+def measured_room(model, field, height):
+    """A blank's `room` (design 6.4 and 6.7, S06-19): the height its
+    answer may take before its row grows, by the Word model
+    (`word_model.blank_room`), moved by how much taller (or shorter) the
+    block is on TPWD's PDF than by the model when it was measured there
+    (`height`; None for a computed block and a floating row, which keep
+    the model's). Never less than one line of the blank's type."""
+    room = wm.blank_room(model, field)
+    if height is not None:
+        run = field['field']['chp']
+        pitch = wm.line_metrics(run['font'], run['size'])[1]
+        room = max(pitch, room + height - model['height'])
+    return r2(room)
+
+
 def floating_box(form, k, place):
     """A floating row's area on the page: across, from its position and
     cells; down, from its anchor's top and its offset."""
@@ -106,16 +138,20 @@ def measure_block(f888, k8, f885, k5, pages, place, floats):
             if abs(d['size'] - c['size']) > 0.05 or d['font'] != c['font']:
                 continue
             used.add(id(d))
-            printed.append(d['t'])
+            printed.append(d)
         item = dict(text=l8['text'], x=r2(c['x']), y=r2(c['y'] - top),
                     font=_font(l8['font']),
                     face=wm.face_name(l8['bold'], l8['italic']),
                     size=l8['size'], hold=l8['hold'])
         # Word's PDF writes a space of its own here and there inside a
         # word ("Majority C ounty:"): spaces don't count.
-        pdf_text = ''.join(printed).strip()
+        pdf_text = ''.join(d['t'] for d in printed).strip()
         if ''.join(pdf_text.split()) != ''.join(l8['text'].split()):
             item['pdfText'] = ' '.join(pdf_text.split())
+        else:
+            words = _word_starts(l8['text'], printed)
+            if len(words) > 1:
+                item['words'] = words
         draw.append(item)
     # Fields: boxes and blanks, in the same order in both forms.
     f5 = [f for f in m5['fields'] if 'field' in f]
@@ -167,7 +203,9 @@ def measure_block(f888, k8, f885, k5, pages, place, floats):
                          width=r2(b['cellRight'] + dx - c['x']),
                          font=_font(run['font']),
                          face=wm.face_name(run['bold'], run['italic']),
-                         size=run['size'], hold=b['hold']))
+                         size=run['size'], hold=b['hold'],
+                         room=measured_room(m8, b, None if p.get('floating')
+                                            else height)))
     for pic in read['pictures']:
         draw.append(dict(logo=[r2(pic['x0']), r2(pic['top'] - top),
                                r2(pic['x1'] - pic['x0']),
@@ -218,7 +256,8 @@ def computed_block(form, k):
                              width=r2(f['cellRight'] - f['x']),
                              font=_font(run['font']),
                              face=wm.face_name(run['bold'], run['italic']),
-                             size=run['size'], hold=f['hold']))
+                             size=run['size'], hold=f['hold'],
+                             room=measured_room(m, f, None)))
     if b['kind'] != 'row':
         return height, draw
     rf = m['format']

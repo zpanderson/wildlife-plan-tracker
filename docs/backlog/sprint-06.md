@@ -1891,7 +1891,7 @@ changed.
 
 ### S06-10 The form's pages: layout, growth, fonts and characters
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-1, RPT-2, RPT-9, D49 (as amended, Q232), D52, D53, O62, O64, O65, Q230, Q231; design 5.7, 6.4, 6.5, 6.7
 
 Pure Dart in `core/domain/report/`, and five font assets. Needs S06-17,
@@ -2043,6 +2043,267 @@ pass: AC1, AC2, AC5 and AC7 changed; AC12 to AC14 are new.)
   developer chooses how the test turns rule 7 off (for example a
   parameter used only by tests) and says which in the handoff. (Added
   on 2026-12-08.)
+
+**Handoff (developer, 2026-12-08)**
+
+Built on `448a623` with S06-19. Every criterion has its tests and they
+pass. **One open item, the fonts' source:** the release download was
+refused, and the five files are Debian's copies of Liberation 2.1.5 from
+this machine (below). The main session decides whether that is enough
+for QA or waits for the release's own files.
+
+*The fonts: where they come from*
+
+- **The download was blocked.** The release's ttf tarball,
+  `https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz`
+  (release 2.1.5 of `github.com/liberationfonts/liberation-fonts`), was
+  refused by the session's proxy: host **github.com**, HTTP 403, "This
+  GitHub API path is not available: sessions are bound to their
+  configured repositories" (`gh api` on the repository gave the same).
+  Not retried by another route.
+- **What was used instead, as a stand-in:** the five files of Debian's
+  package `fonts-liberation` 1:2.1.5-3 (`/usr/share/fonts/truetype/liberation/`
+  on this machine; Debian's changelog: "New upstream version 2.1.5"),
+  copied unchanged. Each file's own name table says "Version 2.1.5" and
+  "Licensed under the SIL Open Font License, Version 1.1"; the sizes are
+  the architect's figures exactly (the architect's figures were read from
+  these same files: `arch-s06-r1-fonts.py` reads "the Liberation files on
+  this machine"). Not shown: that they are byte for byte the release
+  tarball's (Debian may build them from the sources).
+- **Sizes and SHA-256** (recorded in `FormFontFile`, beside the license
+  text in `assets/licenses/liberation-fonts-ofl-1.1.txt`, and checked by
+  a test):
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `LiberationSans-Regular.ttf` | 410,820 | `4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144` |
+| `LiberationSans-Bold.ttf` | 414,568 | `3973aa5054fb467dd5627245d3dc82e37bf16fe075756156a570455871351582` |
+| `LiberationSans-Italic.ttf` | 415,920 | `830c5fa600505fb4c1a271b4271c53c44bae43f492b2a240d0e98a3a7a380121` |
+| `LiberationSans-BoldItalic.ttf` | 409,108 | `c80fa7f2ffa0e01d4d8dcd6a6d1e43eda665222d1b4db597dde1174c456006cf` |
+| `LiberationSerif-Regular.ttf` | 393,692 | `705903ae1382f0150f115d6f10a30f5b2f3d6ade649c474afe6366c39174fb65` |
+
+  2,044,108 bytes in all. **When github.com is reachable:** fetch the
+  tarball into a new scratch folder, compare the five files; if any
+  differs, replace the asset and its size and hash in `FormFontFile`, the
+  license file and `font_metrics_test.dart` (the widths, the pitch and
+  every layout test should not move: same version, same tables).
+- The license file holds the fonts' copyright lines (from the files' own
+  name tables), the release's address, the five files with sizes and
+  hashes, and the SIL Open Font License 1.1 unchanged (SIL's text, one
+  paragraph to a line).
+
+*What changed*
+
+- `app/assets/fonts/` (new, the five files) and
+  `app/assets/licenses/liberation-fonts-ofl-1.1.txt` (new);
+  `app/pubspec.yaml`: `assets/fonts/` (read as bytes, not a font family
+  of the screens). No package added.
+- `lib/core/domain/report/form_page_spec.dart` (new): the layout's types
+  (the page, the footer, blocks, and the eight drawn things; `FormHold`
+  with `stretch`; `FormType` as Word names it). `form_definition.dart`:
+  `FormDefinition.layout` (optional, null when the file has none).
+- `lib/core/catalog/form_page_file.dart` (new): `parseFormPageSpec`, design
+  6.4's tolerance. `lib/core/catalog/form_file.dart`: **only** two
+  imports, the doc comment's sentence on `layout`, `layout:
+  _layout(decoded)` in the constructor call and the three-line `_layout`
+  function after `parseFormDefinition`; the code that reads `parts` is
+  untouched, for Developer 1's S06-4 merge.
+- `lib/core/domain/report/font_metrics.dart` (new): `FontMetrics` (reads
+  `cmap` formats 4 and 12, `hmtx`, `hhea`, `head`, `OS/2`'s cap height,
+  `name`), `FormFontFile` (the five assets with size and SHA-256),
+  `fontFileFor` (the mapping) and `FormFonts`.
+- `lib/core/domain/report/printable_text.dart` (new): `printableText`.
+- `lib/core/domain/report/form_layout.dart` (new): `layoutForm`,
+  `wrapText`, and what they return: `FormPages` (pages, `pageOfField`,
+  `grown`, `unprintable`), `FormPage`, `PlacedBlock` and the placed items
+  (`PlacedText` with its role and font file, `PlacedBlank`, `PlacedBox`,
+  `PlacedRule`, `PlacedUpright`, `PlacedBand`, `PlacedLogo`).
+- `lib/core/app/app_licenses.dart`: a second entry, "Liberation Fonts".
+- Tests (new): `test/core/domain/report/form_layout_test.dart` (36),
+  `font_metrics_test.dart` (9), `printable_text_test.dart` (5),
+  `test/core/catalog/form_page_file_test.dart` (10),
+  `test/core/app/app_licenses_test.dart` (2), and the helper
+  `test/support/forms/form_fonts.dart`. Changed:
+  `test/core/domain/no_flutter_imports_test.dart` (AC11, 1 test);
+  `test/core/catalog/form_file_test.dart` (S06-2 AC2's "a file with a
+  layout is read too" now gives a minimal valid layout, as AC14 makes a
+  layout without its page unreadable, and checks `layout`);
+  `test/features/settings/about_symbols_test.dart` (S04-6 AC10's "one
+  entry" finds the icons' entry among two, still first, and evicts the
+  fonts' license too); `test/support/system_bar_surfaces.dart` (the
+  Licenses surface evicts the fonts' license after each test, as it does
+  the icons': without it the page's second opening in a file waited for
+  a load cached by the first and S04-43's three later Licenses cases
+  failed, found by the first shard 2 run).
+
+*How each criterion is shown*
+
+- **AC1:** sizes, hashes, the folder's contents and 2,044,108 bytes;
+  each name table's version, license and copyright; units per em and
+  `hhea` read from each file; pitch 12.65 at 11 pt in the four Sans
+  faces, 13.80 at 12 and 11.50 at 10 in Serif (1.149902 em in all five);
+  14 sample widths at 11 pt across the five files and three at 8, 10
+  and 12 pt, read independently with a
+  short Python reader of `cmap` and `hmtx` (in the session's scratchpad,
+  `dev2-s06-1910-scripts/fontcheck.py`); coverage (accented letters,
+  euro, dashes, curly quotes and the en space yes; emoji, Chinese and
+  U+FFFD no); bytes that aren't a font refused. The mapping: Arial by
+  face to the four Sans files, Times New Roman in every face to Serif
+  regular, the bundled year (Times New Roman bold) to Serif regular.
+  **Q230:** a sixth file is one more `FormFontFile` value, one line in
+  `fontFileFor` (the `(timesNewRoman, bold)` case above the fallback),
+  and its name in the license file; AC1's test would then pin the year
+  in it.
+- **AC2:** one test each: blocks on their page and top (and every page's
+  content bottom) as the reference has them; labels (start within 0.5,
+  baseline within 0.25, same face and size); **words within 0.75 of
+  where TPWD's PDF starts them**; rules, sides, upright rules and bands
+  (0.5, thickness 0.1, the same gray); boxes (corners 0.5, size 0.25);
+  the logo; the footer on every page (the number centered on 306 in
+  Serif). On the blank form every number is the reference table's, to
+  floating-point error (worst 2e-13 pt). **Words:** the reference
+  table had no word positions, so S06-19 now writes them for the 307
+  measured labels of two or more words, from TPWD's PDF of the PWD-885.
+  Measured on that PDF, Word puts each word at the label's start plus the
+  fonts' unrounded widths (787 words of regular-face labels, worst 0.20
+  pt), not at widths rounded to its 0.06 pt grid (worst 0.77 pt, on the
+  notice's 7 pt line), so the layout uses the unrounded widths. The 27
+  computed blocks have no PDF words to match: their labels are held by
+  start and baseline only.
+- **AC2 and rule 7:** page 9's blocks end at 726.88; **without rule 7
+  the blank form has ten pages**, the tenth holding only b328 and the
+  footer, pages 1 to 9 unchanged. **How the test turns rule 7 off
+  (gap 17):** `layoutForm(form, values, fonts, noEmptyLastPage: false)`,
+  a named parameter that defaults to true; only the tests pass false.
+- **AC3:** each page's items, block by block and kind by kind, are the
+  reference table's, with nothing added; the blank form has no answer
+  and no X.
+- **AC4:** 167 layouts, one per blank with "Q": the one answer line sits
+  at the blank's start and baseline on the blank's page, and every other
+  item is where the blank form has it, to the thousandth; 280 boxes
+  checked (every check, and each choice's options in turn): an 8 pt X
+  in Liberation Sans, its advance centered across and its cap height
+  centered down, and nothing moves.
+- **AC5:** the six cases, each with "every later block on the page moves
+  down by the growth, no earlier block moves": riparian management's
+  "Additional Information" (b85, room for one line: growth one pitch to
+  the room's hundredth, first line on the blank's baseline); its tree
+  species (b82, bottom-held, 15.72 pt: growth 9.58 pt, the last line as
+  far above the row's rule as the blank form's); the mailing address (b8,
+  centered: the label down by half the growth, the lines centered); the
+  account number (b4, floating, Serif 12 pt, 13.80 pt apart: b5 grows by
+  it and b6 on move down by it); the year (four lines move nothing, the
+  last on the blank's baseline; five grow b1 by 10.30 pt); Part V's box
+  (17 lines nothing, 18 grow it by 0.33 pt).
+- **AC6:** breaks at spaces with every line as full as it can be; a word
+  wider than the blank between letters (user-perceived characters); a
+  typed line break (`\n`, `\r\n`, `\r`) starts a line, an empty one
+  included; every answer line of a form with every blank filled is within
+  its blank.
+- **AC7:** the four section rows start pages whatever the answers; three
+  lines in riparian management's "Additional Information" give ten pages,
+  pages 5 to 10 equal to the blank form's 4 to 9 but for the numbers; a
+  block that doesn't fit moves whole, and Part III's first row (b29,
+  stays with the next) goes to page 2 with b30 when b30 no longer fits;
+  Part V's box with 40 lines divides between lines onto page 10, its
+  sides on both parts; b85 with 60 lines divides though it may not split
+  (taller than a page); footers and running numbers on a 12-page form;
+  floating rows (b4 with b5, b322 with b323, never divided); rule 3's
+  chain, its forced start and a chain taller than a page (small layouts);
+  rule 6 (b14's 12 pt kept on the blank form, dropped when a long mailing
+  address pushes "Part II" to the top of page 2); rule 7 (18 lines in
+  Part V's box: the notice ends 6.6 pt from 720 and the form has nine
+  pages; 19 lines and a two-line date: the notice starts page 10, the
+  form has ten, the date is still on page 9).
+- **AC8:** every `text` field 200 characters, every `longText` 2,000, one
+  `longText` (habitat's first "Additional Information" in the form's
+  order) a letter and a line break 1,000 times; checks and choices set.
+  **Measured: 85 pages, 111,614 characters, laid out in 22 to 28 ms** on
+  this machine with the file alone, and 47 and 63 ms in the two shard 2
+  runs (the limit is 5 s; the test prints its time). Every answer's characters are on the
+  pages in order; every item but the footer is inside 72 to 720 pt.
+- **AC9:** text the font has comes back unchanged; an emoji, a Chinese
+  character and U+FFFD become "?" with their index (UTF-16 code units, a
+  Dart string's) and character; 400 characters of each file's own `cmap`
+  are kept; typed line breaks are kept; `layoutForm` prints the replaced
+  text and returns it by field (`unprintable`).
+- **AC10:** the Licenses page lists "Liberation Fonts" and opens on its
+  first lines; the entry's text is the bundled file: SIL's license 1.1,
+  the two copyright lines, and each of the five files with its size and
+  SHA-256.
+- **AC11:** the four files of the layout (`form_layout.dart`,
+  `font_metrics.dart`, `printable_text.dart`, `form_page_spec.dart`)
+  break no domain rule and import no `dart:io`; the layers test passes.
+- **AC12:** Part I's six rows grown at once, and pond construction's
+  dam length row (b116, Part IV, two stretching upright rules): each
+  upright rule's top keeps its distance from its block's top and its
+  bottom from the next block's top, which is where the next row's top
+  rule is.
+- **AC13:** `pageOfField` has every key the page draws (year on page 1,
+  the date signed on page 9) and agrees with where each blank is placed;
+  `grown` gives b11 with the tract name and majority county (in that
+  order) and its growth, and b318; with the notice pushed onto page 10
+  the date signed is still on page 9.
+- **AC14:** every name of design 6.4's table read from a small layout;
+  the bundled layout (328 blocks, 280 boxes, 167 blanks all with room, 53
+  upright rules of which 44 stretch, two floating rows, six that stay
+  with the next, four page starts, b14's space before); unknown
+  properties ignored; unknown drawn things and footer items skipped;
+  unknown hold, font and face read as top, Arial and regular; a blank
+  without room reads as one pitch (its second line grows the row by one
+  pitch); 26 ways a block, the page, the footer or a known drawn thing
+  lacks its numbers, each refused, and a form file with one refused.
+
+*The 27 computed blocks* (matched to the height rule, not to Word, until
+Q226): b1 (the title row), b2, b14, b15, b16 to b24 (Part II's nine
+rows), b27, b29 to b32 (Part III's four rows), b33, b34, b35, b37, b317,
+b318 (Part V's box), b319, b320 and b325.
+
+*Runs* (2026-12-08, from `app/`): `flutter analyze` no issues; `dart
+format --set-exit-if-changed lib test tool` 0 changed; the committed
+shards, `dart run tool/test_shards.dart --shard k --of 3 --run`, one or
+two at a time beside Developer 1's: shard 1 of 3, 3,229 passed, 6
+skipped; shard 2 of 3, 3,594 passed, 1 skipped (its first run failed
+S04-43's three later Licenses cases, fixed in `system_bar_surfaces.dart`
+above, then run again whole); shard 3 of 3, 3,279 passed, 5 skipped.
+10,102 passed in all. Shards 1 and 3 ran before that one-line support
+change; the files that use it outside shard 2
+(`system_bar_scan_test.dart`, `qa_s04_43_system_bar_test.dart`,
+`system_bar_shell_keyboard_test.dart`) and the two license test files
+were run again after it, all passing. No test about a calendar date
+changed, so there was no `TZ=Australia/Sydney` run. Logs in the
+session's scratchpad (`dev2-s06-1910-shard1.log`, `shard2b.log`,
+`shard3.log`).
+
+*Readings* (for the architect, the analyst and QA)
+
+1. **TPWD's notice may split** (b327 has `canSplit`). So a push of a few
+   points divides it between its 7 pt lines by rule 4 (part on page 9,
+   the rest on page 10), and it starts a page whole only when not one of
+   its lines fits, which is what AC7's test shows. If the architect wants
+   the notice never divided, that is its `canSplit` in the layout, a data
+   change.
+2. **Where a block divides:** at the bottom of one of its lines (a label
+   or an answer line), where no other line, box, rule or logo is cut;
+   sides, upright rules and bands are cut there and drawn on both parts.
+   No level border is added at the cut (Word may draw the cell's bottom
+   border at a page end; not measured). A block none of whose lines fits
+   in what is left of a page goes to the next page whole.
+3. **A floating row's growth** is added to its next block's height, and
+   that block's own items move by their hold within it (b5's are all
+   `top`, so none moves).
+4. **The X** is centered by its advance width across and by its cap height
+   (`OS/2`) down: the capital's middle on the box's middle.
+5. **Rooms are to the hundredth**, so a one-line room of 12.66 pt lets
+   the second line grow its row by 12.638 pt, not 12.649; the tests allow
+   0.02 pt there.
+6. **What `layoutForm` doesn't do:** it doesn't refuse answers over the
+   field's length (validations are S06-4's), and prints whatever it is
+   given; it replaces characters the fonts lack itself and reports them
+   (`unprintable`), so S06-11 never meets a missing glyph.
+7. **Word's 0.06 pt grid** is not how Word's PDF places words within a
+   line (AC2's evidence above). The measuring's height rule uses it for
+   label starts in computed blocks; nothing here changes that.
 
 ### S06-11 The PDF: the form's pages
 
@@ -2853,7 +3114,7 @@ are unchanged and are not repeated here, except in short:
 
 ### S06-19 The layout says how a row grows: `room` and `stretch` (data)
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-9, D13, D49 (as amended, Q232), O62; design 5.7, 6.4, 6.7
 
 (New on 2026-12-08: design 9, "Changes proposed on 2026-12-08".)
@@ -2920,6 +3181,96 @@ table doesn't catch it.
 - `room` and `stretch` are names of the form file's format 1 (design
   6.4, "The file's names, format 1"): never renamed (D6).
 - S06-16 changes `pwd_888.json`'s `parts` after this story.
+
+**Handoff (developer, 2026-12-08)**
+
+Built on `448a623`. Every criterion holds. **The file's count of blanks
+with room for one line only is 31**, the architect's figure, so AC1's
+pin stands unchanged (below for how the file gets there).
+
+*What changed*
+
+- `tool/forms/word_model.py`: `layout_row` also returns each cell's
+  content height; new `blank_room(model, field)`: the row's inner height
+  less the blank's cell content, plus the blank's own line (one line of
+  its type, 1.15 times its size), never less than that line.
+- `tool/forms/measure_blocks.py`: each blank gets `room`; new
+  `measured_room` moves a measured block's room by its measured height
+  less the model's (a computed block and a floating row keep the
+  model's). Also new, for S06-10 AC2: each measured label of more than
+  one word gets `words`, where TPWD's PDF starts each of its words
+  (`_word_starts`).
+- `tool/forms/measure_page.py`: new `_upright_hold`: an upright rule whose
+  top end is in its block's top half and bottom end in its bottom half is
+  `stretch`; otherwise `top` or `bottom` as before (`_hold_at`). Bands
+  and sides unchanged.
+- `tool/forms/README.md`: step 3 says how `stretch` is decided, new step
+  4 how `room` is worked out, and the measured file's description names
+  `hold`, `room` and `words`.
+- `docs/design/data/forms/pwd-888-measured.json` (regenerated): `room` on
+  the 167 blanks, `stretch` on 44 upright rules, `words` on 307 labels.
+  Nothing else changed.
+- `app/tool/generate_form_layout.dart`: the reference table keeps each
+  blank's `room` and an item's `hold` when it is `stretch` (no other
+  hold); a label's `words` go into the reference table only, never into
+  the form file (`_withoutWords`), so the form file's names stay design
+  6.4's. The reference's `about` says so.
+- `app/assets/forms/pwd_888.json` (`layout` only: 167 `room`, 44 holds
+  `bottom` to `stretch`; `parts` and everything else byte for byte as
+  before) and `app/test/support/forms/pwd_888_reference.json`
+  (regenerated).
+- Tests: `app/test/tool/pwd_888_measured_test.dart` (S06-17 AC2's check
+  of upright rules now allows `stretch`; new group "S06-19", 7 tests:
+  AC1 5, AC2 2) and `app/test/tool/generate_form_layout_test.dart` (new
+  group "S06-19 AC3", 3 tests).
+
+*AC1, the file's own counts.* Room beyond one line, against design
+6.7's table (the model's):
+
+| Room beyond one line | The file | Design 6.7 (the model) |
+| --- | --- | --- |
+| None | 31 | 31 |
+| 3.1 pt | 47 | 49 |
+| 5.3 pt | 19 (and 2 at 5.4) | 23 |
+| Other amounts, 0.79 to 11.3 pt | 68 (the 2 at 5.4 among them) | 62 |
+| The year | 35.7 (47.2 pt in all) | 47.2 pt |
+| Part V's box | 214.7 (227.35 pt in all) | 227.35 pt |
+
+The model gives exactly 31 blanks with room equal to one line. In the
+file, 18 of them sit in measured rows 0.05 pt shorter on TPWD's PDF than
+the model, which would put their room 0.05 pt under one line: the floor
+of one line holds them at 12.65 pt. The other 13 are measured rows a few
+hundredths taller (12.66 pt). So "room for one line only" is pinned as
+less than half a point beyond one pitch: 31, and every other blank has at
+least 0.75 pt more. The other buckets move by the same height-rule error
+(a 15.75 pt row measured at 15.72), which is why 47 and 19 rather than
+49 and 23. Pinned: Part V's box 227.35, the year 47.2, the account
+number 18.0; Part I's seven 19.74, 17.4, 17.46, 21.06, 22.2, 22.2 and
+17.22 (the model's 17.25 to 22.25, each within the rule's 1.44 pt; the
+last is 0.03 under 17.25 as measured).
+
+*AC2:* 53 upright rules; 44 `stretch` in 22 blocks (b8 to b12 of Part I
+among them, and b303's two from 4.5 pt down); the other 9 keep `top` (8)
+or `bottom` (1). Bands that run their block's height stay `stretch`;
+sides carry no hold. All 44 were `bottom` before.
+
+*AC3:* the generator's test still finds the committed files equal to its
+output; a new test strips `room` and turns `stretch` back into `bottom`
+and shows every item of the reference table at the same place and size
+(1,865 items; only `room`, `hold: stretch` and `words` added). Checked
+once more by hand against the files at `448a623`: page blocks, content
+and drawn bottoms, every item's numbers equal.
+
+*AC4, recorded:* run on 2026-12-08 from a clean export of `448a623`
+(`git archive`) with this story's scripts and generator copied over:
+`measure_pwd888.py` on the three TPWD files (hash-checked; fetched by
+S06-17 into the session's scratchpad, not fetched again) and `dart run
+tool/generate_form_layout.dart`: the measured file, the logo, the form
+file and the reference table were byte for byte this worktree's (`cmp`).
+Python 3.13.18 with pdfminer.six 20260107; no bytecode written beside the
+scripts.
+
+*Runs:* see S06-10's handoff (one run for both stories).
 
 ### S06-20 A restore asks "newer version?" first
 
