@@ -444,6 +444,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(stopButton, findsOneWidget);
           }
+          await revealHalfHiddenRow(tester);
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));
           handle.dispose();

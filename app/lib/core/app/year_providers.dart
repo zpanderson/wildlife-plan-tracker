@@ -79,12 +79,42 @@ final selectedYearProvider = NotifierProvider<SelectedYear, int>(
 /// first (`selectableYears`, from the earliest plan start year); null while
 /// its plans load.
 final selectableYearsProvider = Provider.autoDispose<List<int>?>((ref) {
-  final today = ref.watch(todayProvider);
   final propertyId = ref.watch(currentPropertyIdProvider);
-  if (propertyId == null) return selectableYears(null, today);
+  if (propertyId == null) {
+    return selectableYears(null, ref.watch(todayProvider));
+  }
+  return ref.watch(propertyYearsProvider(propertyId));
+});
+
+/// The years the year selector offers for the property with this id,
+/// newest first (`selectableYears`), whichever property is current: the
+/// report screen's year choice (S06-7 AC1). Null while its plans load.
+final propertyYearsProvider = Provider.autoDispose.family<List<int>?, String>((
+  ref,
+  propertyId,
+) {
+  final today = ref.watch(todayProvider);
   final plans = ref.watch(propertyPlansProvider(propertyId));
   if (!plans.hasValue) return null;
   return selectableYears(plans.requireValue.oldestStartYear, today);
+});
+
+/// The year [years] offers for [wanted]: [wanted] when they offer it, else
+/// the latest they do (S06-7 AC1; the shown year's rule).
+int offeredYear(List<int> years, int wanted) =>
+    years.contains(wanted) ? wanted : years.first;
+
+/// The year the selector's choice gives for the property with this id
+/// (S06-7 AC1, Property details' "2026 annual report"): the selected year
+/// when the property's years offer it, else the latest they do. Null while
+/// its plans load.
+final propertyShownYearProvider = Provider.autoDispose.family<int?, String>((
+  ref,
+  propertyId,
+) {
+  final years = ref.watch(propertyYearsProvider(propertyId));
+  if (years == null) return null;
+  return offeredYear(years, ref.watch(selectedYearProvider));
 });
 
 /// The year Home and Entries show: the selected year, or the current year
@@ -93,8 +123,8 @@ final selectableYearsProvider = Provider.autoDispose<List<int>?>((ref) {
 final shownYearProvider = Provider.autoDispose<int>((ref) {
   final selected = ref.watch(selectedYearProvider);
   final years = ref.watch(selectableYearsProvider);
-  if (years == null || years.contains(selected)) return selected;
-  return years.first;
+  if (years == null) return selected;
+  return offeredYear(years, selected);
 });
 
 /// Home's dashboard for a property and year (S01-10): the year's plan,

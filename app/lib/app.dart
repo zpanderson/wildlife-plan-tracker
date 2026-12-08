@@ -34,6 +34,7 @@ import 'features/properties/place_on_map_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_details_screen.dart';
 import 'features/properties/property_form_screen.dart';
+import 'features/reports/report_screen.dart';
 import 'features/schedule/agenda_screen.dart';
 import 'features/schedule/chore_editor.dart';
 import 'features/schedule/chores_screen.dart';
@@ -287,6 +288,24 @@ GoRouter buildRouter({
       builder: (_, state) =>
           ImportWizardScreen(propertyId: state.pathParameters['propertyId']!),
       routes: _wizardRoutes(WizardMode.importPlan),
+    ),
+    // The report screen for a property and a year (S06-7 AC1): opening it
+    // makes the property current (D25, D28); an unknown or deleted
+    // property opens Home.
+    GoRoute(
+      path: '/properties/:propertyId/annual-report',
+      builder: (_, state) {
+        final propertyId = state.pathParameters['propertyId']!;
+        return OpensForProperty(
+          propertyId: propertyId,
+          child: ReportScreen(
+            propertyId: propertyId,
+            year: int.tryParse(
+              state.uri.queryParameters[AppRoutes.reportYearParam] ?? '',
+            ),
+          ),
+        );
+      },
     ),
     // The Plan screen and "Edit plan" (S02-13). The wizard is the screen's
     // child, so closing it opened on its own still leads to the Plan screen.

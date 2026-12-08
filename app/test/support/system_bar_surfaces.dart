@@ -70,6 +70,7 @@ import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.da
 import 'package:wildlife_plan_tracker/features/properties/properties_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
+import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 import 'package:wildlife_plan_tracker/features/schedule/agenda_screen.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chore_editor.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chores_screen.dart';
@@ -516,6 +517,14 @@ final barSurfaces = <BarSurface>[
       await w.app.setLastProperty(w.other.id);
       await push((w) => AppRoutes.importPlan(w.other.id))(tester, w);
     },
+  ),
+  // S06-7 AC1 (2026-12-08): the report screen for the year, its "Export
+  // CSV" built once the year's report is worked out.
+  BarSurface(
+    'Annual report',
+    "route '/properties/:propertyId/annual-report'",
+    shows: find.text(exportCsvLabel),
+    open: push((w) => AppRoutes.annualReport(w.property.id, 2026)),
   ),
   BarSurface(
     'Plan',

@@ -522,36 +522,6 @@ void main() {
       expect(later.cover.versionsInEffect, [v1, v2Ended, v3]);
       expect(later.cover.planVersion, v3);
     });
-
-    test("S06-5 AC3: a version whose plan years don't include the year "
-        'isn\'t in effect for it', () {
-      final early = PlanVersionInfo(
-        id: 'early',
-        versionNumber: 1,
-        status: PlanVersionStatus.superseded,
-        effectiveFrom: DateTime.utc(2020),
-        effectiveTo: DateTime.utc(2026, 3, 31),
-        startYear: 2020,
-        endYear: 2025,
-      );
-      final report = buildYearReport(
-        ReportInputs(
-          year: 2026,
-          property: const ReportProperty(id: 'p', name: 'Home Ranch'),
-          plans: PropertyPlans(
-            versions: [early, v2],
-            practicesByVersion: {
-              'early': [brush],
-              'v2': [brush],
-            },
-          ),
-          form: form,
-        ),
-        year: 2026,
-        today: today,
-      );
-      expect(report.cover.versionsInEffect, [v2]);
-    });
   });
 
   group('S06-5 AC4: the summary', () {
@@ -982,42 +952,6 @@ void main() {
       expect(current.cover.planVersion!.id, 'today');
     });
 
-    test('QA S06-5 AC3, AC5 (round 2, as built, observation 12): a version '
-        'in effect in January whose plan years ended the year before is left '
-        "off the cover's versions, while the CSV names it as the plan "
-        'version of the work logged under it', () {
-      final old = version(
-        'old',
-        1,
-        day(2020),
-        to: day(2026, 2, 28),
-        endYear: 2025,
-      );
-      final next = version(
-        'next',
-        2,
-        day(2026, 3),
-        status: PlanVersionStatus.active,
-        startYear: 2026,
-      );
-      final report = buildYearReport(
-        withPlans(
-          [old, next],
-          practices: {
-            'old': [brush],
-            'next': [census],
-          },
-          entryList: [entry('jan', day(2026, 1, 15), practiceKey: 'brush')],
-        ),
-        year: 2026,
-        today: today,
-      );
-      expect([for (final v in report.cover.versionsInEffect) v.id], ['next']);
-      final jan = report.workEntries.single;
-      expect(jan.status, ExportPlanStatus.outsidePlanYears);
-      expect(jan.exported.planVersionNumber, 1);
-    });
-
     test('QA S06-5 AC5 (round 2): "Work by activity" and the CSV hold the '
         "same entries: each of the year's live entries once, as the same "
         'ExportedEntry, whatever its practice; Jan 1 and Dec 31 are in the '
@@ -1066,34 +1000,6 @@ void main() {
       expect(rows, hasLength(live.length + 1));
     });
 
-    test('QA S06-5 AC5 (round 2, as built, observation 11): with no '
-        "boundary, or one this build can't read, work logged with a "
-        'position is "No" in the CSV; with no position it is blank', () {
-      final list = [
-        entry('at', day(2026, 3, 3), at: inPasture, accuracy: 10),
-        entry('none', day(2026, 3, 4)),
-      ];
-      for (final (boundary, status) in [
-        (const BoundaryReading.none(), LoggedSiteStatus.noBoundary),
-        (
-          const BoundaryReading.unreadable('A newer geometry'),
-          LoggedSiteStatus.unreadableBoundary,
-        ),
-      ]) {
-        final report = buildYearReport(
-          withPlans(const [], entryList: list, boundary: boundary),
-          year: 2026,
-          today: today,
-        );
-        final byId = {for (final e in report.workEntries) e.entry.id: e};
-        expect(byId['at']!.loggedSite, status);
-        expect(byId['at']!.isLoggedOnSite, isFalse);
-        expect(byId['at']!.exported.loggedOnSite, isFalse);
-        expect(byId['none']!.loggedSite, LoggedSiteStatus.notRecorded);
-        expect(byId['none']!.exported.loggedOnSite, isNull);
-      }
-    });
-
     test('QA S06-5 AC8 (round 2): each section is there only with something '
         "behind it: a feature's photo gives the photos with no work, the "
         "property's own document answered yes gives the documents, and an "
@@ -1138,6 +1044,206 @@ void main() {
       ]);
       // The entry's document still counts in the CSV (reading 6).
       expect(answeredNo.exportedEntries.single.documentCount, 1);
+    });
+  });
+  group('S06-5 AC10: the versions in effect, by their dates alone', () {
+    // Version 1 (plan years 2021 to 2025) is in effect until version 2
+    // takes effect on Mar 1, 2026 (the criterion's example).
+    final old = PlanVersionInfo(
+      id: 'old',
+      versionNumber: 1,
+      status: PlanVersionStatus.superseded,
+      effectiveFrom: DateTime.utc(2021),
+      effectiveTo: DateTime.utc(2026, 2, 28),
+      startYear: 2021,
+      endYear: 2025,
+    );
+    final next = PlanVersionInfo(
+      id: 'next',
+      versionNumber: 2,
+      status: PlanVersionStatus.active,
+      effectiveFrom: DateTime.utc(2026, 3),
+      startYear: 2026,
+    );
+    const draft = PlanVersionInfo(
+      id: 'draft',
+      versionNumber: 3,
+      status: PlanVersionStatus.draft,
+    );
+    ReportInputs plansOnly(List<ReportEntry> entryList) => ReportInputs(
+      year: 2026,
+      property: const ReportProperty(id: 'p', name: 'Home Ranch'),
+      plans: PropertyPlans(
+        versions: [old, next, draft],
+        practicesByVersion: {
+          'old': [brush],
+          'next': [census],
+          'draft': const [],
+        },
+      ),
+      entries: entryList,
+      form: form,
+    );
+
+    test('S06-5 AC10: a version in effect in January whose plan years ended '
+        'the year before is on the cover, beside the one that counts; the '
+        "CSV names it for January's work; a draft never is", () {
+      final report = buildYearReport(
+        plansOnly([entry('jan', day(2026, 1, 20), practiceKey: 'brush')]),
+        year: 2026,
+        today: today,
+      );
+      expect(report.cover.versionsInEffect, [old, next]);
+      expect(report.cover.planVersion, next, reason: 'versionForYear');
+      expect(report.exportedEntries.single.planVersionNumber, 1);
+    });
+
+    test('S06-5 AC10: every "Plan version" the CSV names for the year\'s '
+        'entries is on the cover; in the current year only up to today', () {
+      final report = buildYearReport(
+        plansOnly([
+          entry('jan', day(2026, 1, 20), practiceKey: 'brush'),
+          entry('apr', day(2026, 4, 2), practiceKey: 'census'),
+        ]),
+        year: 2026,
+        today: today,
+      );
+      final onCover = {
+        for (final v in report.cover.versionsInEffect) v.versionNumber,
+      };
+      expect(report.exportedEntries, hasLength(2));
+      for (final e in report.exportedEntries) {
+        expect(onCover, contains(e.planVersionNumber), reason: e.id);
+      }
+      // Before version 2 took effect, only version 1 is in effect so far.
+      final early = buildYearReport(
+        plansOnly(const []),
+        year: 2026,
+        today: DateTime.utc(2026, 2, 10),
+      );
+      expect(early.cover.versionsInEffect, [old]);
+      // 2025: version 1 alone; 2020, before any: none.
+      expect(
+        buildYearReport(
+          plansOnly(const []),
+          year: 2025,
+          today: today,
+        ).cover.versionsInEffect,
+        [old],
+      );
+      expect(
+        buildYearReport(
+          plansOnly(const []),
+          year: 2020,
+          today: today,
+        ).cover.versionsInEffect,
+        isEmpty,
+      );
+    });
+
+    test('S06-5 AC10: a version whose every day a higher version also covers '
+        'is never given by versionInEffectOn, so it is not on the cover', () {
+      final hidden = PlanVersionInfo(
+        id: 'hidden',
+        versionNumber: 1,
+        status: PlanVersionStatus.superseded,
+        effectiveFrom: DateTime.utc(2026, 4),
+        effectiveTo: DateTime.utc(2026, 4, 30),
+        startYear: 2026,
+      );
+      final wide = PlanVersionInfo(
+        id: 'wide',
+        versionNumber: 2,
+        status: PlanVersionStatus.active,
+        effectiveFrom: DateTime.utc(2026),
+        startYear: 2026,
+      );
+      final report = buildYearReport(
+        ReportInputs(
+          year: 2026,
+          property: const ReportProperty(id: 'p', name: 'Home Ranch'),
+          plans: PropertyPlans(
+            versions: [hidden, wide],
+            practicesByVersion: {'hidden': const [], 'wide': const []},
+          ),
+          form: form,
+        ),
+        year: 2026,
+        today: today,
+      );
+      expect(report.cover.versionsInEffect, [wide]);
+    });
+  });
+
+  group('S06-7 AC9: "Logged on site" in the CSV', () {
+    test('S06-7 AC9: on site is "Yes"; too rough and outside are "No"; no '
+        'position, no boundary on the date and a boundary this build '
+        "can't read are blank", () {
+      final list = [
+        entry('on', day(2026, 3, 3), at: inPasture, accuracy: 10),
+        entry('rough', day(2026, 3, 4), at: inPasture, accuracy: 500),
+        entry('out', day(2026, 3, 5), at: GeoPoint(31.5, -99), accuracy: 5),
+        entry('none', day(2026, 3, 6)),
+      ];
+      YearReport withBoundary(
+        BoundaryReading boundary,
+        List<ReportEntry> entryList, {
+        bool rows = true,
+      }) => buildYearReport(
+        ReportInputs(
+          year: 2026,
+          property: const ReportProperty(id: 'property-1', name: 'Home Ranch'),
+          plans: plansOf(),
+          entries: entryList,
+          boundary: boundary,
+          boundaryRows: rows
+              ? [
+                  boundaryRow('b1', null, outline(1)),
+                  boundaryRow('b2', day(2026, 6), outline(5), order: 1),
+                ]
+              : const [],
+          form: form,
+        ),
+        year: 2026,
+        today: today,
+      );
+      final seen = <LoggedSiteStatus, bool?>{};
+      void read(YearReport report) {
+        for (final e in report.workEntries) {
+          seen[e.loggedSite] = e.exported.loggedOnSite;
+          expect(e.isLoggedOnSite, e.loggedSite == LoggedSiteStatus.onSite);
+        }
+      }
+
+      read(withBoundary(BoundaryReading.readable(outline(5)), list));
+      final positioned = [list.first];
+      read(withBoundary(const BoundaryReading.none(), positioned, rows: false));
+      read(
+        withBoundary(
+          const BoundaryReading.unreadable('A newer geometry'),
+          positioned,
+          rows: false,
+        ),
+      );
+      expect(seen, {
+        LoggedSiteStatus.onSite: true,
+        LoggedSiteStatus.tooRough: false,
+        LoggedSiteStatus.outside: false,
+        LoggedSiteStatus.notRecorded: null,
+        LoggedSiteStatus.noBoundary: null,
+        LoggedSiteStatus.unreadableBoundary: null,
+      });
+      expect(seen.keys, unorderedEquals(LoggedSiteStatus.values));
+      // The CSV's cells: "Yes", "No" and blank.
+      final column = entryColumns.singleWhere(
+        (c) => c.header == 'Logged on site',
+      );
+      expect(
+        [
+          for (final v in [true, false, null]) csvCell(column, v),
+        ],
+        ['Yes', 'No', ''],
+      );
     });
   });
 }

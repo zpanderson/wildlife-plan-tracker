@@ -1,0 +1,317 @@
+/// "Before you build": the year's report's advice (S06-6 AC8; NFR-15, D55,
+/// O18; reports design 6.10; "Texts and labels" in
+/// `docs/backlog/sprint-06.md`). One function returns every piece, in the
+/// table's order, the form's revision always last. None blocks anything.
+///
+/// What only the form's pages and the PDF know comes in as plain values:
+/// the characters that won't print and where, the form's page count and
+/// how many answers are longer than their blanks (S06-10), and the PDF's
+/// estimated or built size (S06-8 wires them).
+library;
+
+import '../activity.dart';
+import '../advice.dart';
+import '../three_of_seven.dart';
+import 'form_definition.dart';
+import 'form_values.dart';
+import 'printable_text.dart';
+import 'report_inputs.dart';
+import 'year_report.dart';
+
+/// The pages of TPWD's blank form (design 6.7).
+const blankFormPages = 9;
+
+/// The size over which many mail services refuse a file (design 6.7).
+const mailSizeLimitBytes = 20 * 1000 * 1000;
+
+/// How many characters the "won't print" advice names before "and 3 more
+/// places" ("Texts and labels").
+const unprintableShown = 5;
+
+/// A character that won't print, and where it is: "Brush Management,
+/// Additional Information".
+typedef UnprintablePlace = ({String character, String where});
+
+/// The characters [unprintable] lists (`FormPages.unprintable`, by field
+/// key) with where each is on [form]: the item's title, then the field's
+/// label, each without its closing ":" or ".".
+List<UnprintablePlace> unprintablePlaces(
+  FormDefinition form,
+  Map<String, List<UnprintableCharacter>> unprintable,
+) {
+  final places = <UnprintablePlace>[];
+  for (final item in form.allItems) {
+    for (final field in _walk(item.fields)) {
+      final characters = unprintable[field.fullKey];
+      if (characters == null || characters.isEmpty) continue;
+      final where = [
+        _bare(item.title),
+        if (field.label case final label? when _bare(label).isNotEmpty)
+          _bare(label),
+      ].join(', ');
+      for (final character in characters) {
+        places.add((character: character.character, where: where));
+      }
+    }
+  }
+  return places;
+}
+
+Iterable<FormFieldDef> _walk(List<FormFieldDef> fields) sync* {
+  for (final field in fields) {
+    yield field;
+    yield* _walk(field.fields);
+  }
+}
+
+String _bare(String text) => text.trim().replaceAll(RegExp(r'[:.\s]+$'), '');
+
+/// [n] as a word up to ten ("three"), else its digits.
+String countWord(int n) => switch (n) {
+  0 => 'zero',
+  1 => 'one',
+  2 => 'two',
+  3 => 'three',
+  4 => 'four',
+  5 => 'five',
+  6 => 'six',
+  7 => 'seven',
+  8 => 'eight',
+  9 => 'nine',
+  10 => 'ten',
+  _ => '$n',
+};
+
+String _capitalized(String text) =>
+    text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
+
+/// "Part I has no owner's name." and the others' follow-up.
+const partOneAddIt = 'Add it in Property details, or type it here.';
+
+/// The advice for the year's [report] (S06-6 AC8), in the order of "Texts
+/// and labels": 3 of 7, Part II's count and readings, no plan, Part I's
+/// empty lines, owners' other addresses, a past year, copied answers,
+/// practices with several candidate items, photos and documents, the
+/// characters that won't print, the PDF's size, the form's length, and the
+/// form's revision, always last.
+///
+/// [today] is today's local calendar date. [unprintable] are the characters
+/// that won't print with where they are; [formPages] the pages the form
+/// will have and [longAnswers] how many answers are longer than their
+/// blanks (S06-10's layout); [pdfBytes] the PDF's size, estimated, or the
+/// built file's when [built].
+List<Advice> reportAdvice(
+  YearReport report, {
+  required DateTime today,
+  List<UnprintablePlace> unprintable = const [],
+  int? formPages,
+  int longAnswers = 0,
+  int? pdfBytes,
+  bool built = false,
+}) {
+  final filled = report.filledForm;
+  final year = report.year;
+  final threeOfSeven = report.summary?.threeOfSeven;
+  return [
+    if (threeOfSeven != null && !threeOfSeven.minimumMet)
+      Advice.sourced(
+        '${threeOfSeven.metCount} of ${Activity.values.length} activities '
+        '${threeOfSeven.metCount == 1 ? 'is' : 'are'} met for $year. '
+        'At least $minimumActivities are needed.',
+        referenceId: ReferenceIds.threeOfSevenRule,
+      ),
+    ?_partTwoCount(filled),
+    if (threeOfSeven != null)
+      for (final box in filled.partTwo)
+        if (box.isChecked && box.state != ActivityState.met)
+          Advice.recommendation(
+            '${box.activity.label} is checked in Part II, but the app reads '
+            'it as ${box.state.label}.',
+            referenceId: ReferenceIds.threeOfSevenRule,
+          ),
+    if (report.plan == null)
+      Advice.recommendation(
+        "No plan was in effect in $year, so the form can't be checked "
+        'against one.',
+      ),
+    ..._partOne(filled),
+    ..._otherAddresses(report),
+    if (year < today.year)
+      Advice.note(
+        "Owner and property details are today's. Change a line here if it "
+        'was different in $year.',
+      ),
+    ..._copied(filled),
+    for (final line in filled.ownLines)
+      if (line.reason == OwnLineReason.severalCandidates)
+        Advice.note(
+          'Your plan\'s "${line.practice.description}" could go under more '
+          'than one item. Choose where it goes in Part IV.',
+        ),
+    ?_photos(report),
+    ..._documents(report),
+    ?_unprintable(unprintable),
+    ?_size(pdfBytes, built: built),
+    ?_length(formPages, longAnswers),
+    Advice.note(
+      "These pages are the app's copy of TPWD's form ${report.form.number} "
+      "(${report.form.revision}), not TPWD's file. Check with your "
+      'appraisal district that it accepts them.',
+    ),
+  ];
+}
+
+Advice? _partTwoCount(FilledForm filled) {
+  final checked = filled.partTwo.where((box) => box.isChecked).length;
+  if (filled.partTwo.isEmpty || checked >= minimumActivities) return null;
+  final count = checked == 0
+      ? 'No activities are'
+      : checked == 1
+      ? 'Only 1 activity is'
+      : 'Only $checked activities are';
+  return Advice.sourced(
+    '$count checked in Part II. At least $minimumActivities are needed.',
+    referenceId: ReferenceIds.threeOfSevenRule,
+  );
+}
+
+List<Advice> _partOne(FilledForm filled) {
+  final form = filled.form;
+  bool empty(String key) =>
+      filled['${form.form}.part1.$key']?.value.trim().isEmpty ?? false;
+  return [
+    for (final (key, what) in [
+      ('owner_name', "owner's name"),
+      ('account_number', 'account number'),
+      ('majority_county', 'county'),
+    ])
+      if (empty(key)) Advice.note('Part I has no $what. $partOneAddIt'),
+  ];
+}
+
+/// One note for each owner after the first with a mailing address other
+/// than the first owner's: the form has room for one (design 7).
+List<Advice> _otherAddresses(YearReport report) {
+  final owners = report.owners;
+  if (owners.length < 2) return const [];
+  String address(ReportOwner owner) => [
+    owner.street,
+    owner.city,
+    owner.state,
+    owner.zip,
+  ].map((part) => (part ?? '').trim().toLowerCase()).join('|');
+  final first = address(owners.first);
+  return [
+    for (final owner in owners.skip(1))
+      if (address(owner).replaceAll('|', '').isNotEmpty &&
+          address(owner) != first)
+        Advice.note(
+          "The form has room for one mailing address. ${owner.name.trim()}'s "
+          "address isn't on it.",
+        ),
+  ];
+}
+
+/// Copied answers not yet looked at, one note per year they came from.
+List<Advice> _copied(FilledForm filled) {
+  final byYear = <int, int>{};
+  for (final field in filled.fields) {
+    if (field.copiedFromYear case final from?) {
+      byYear[from] = (byYear[from] ?? 0) + 1;
+    }
+  }
+  return [
+    for (final MapEntry(key: from, value: count) in byYear.entries)
+      Advice.note(
+        count == 1
+            ? "1 answer copied from $from hasn't been looked at."
+            : "$count answers copied from $from haven't been looked at.",
+      ),
+  ];
+}
+
+Advice? _photos(YearReport report) {
+  final missing = report.photos.where((photo) => photo.isMissing).length;
+  if (missing == 0) return null;
+  return Advice.note(
+    missing == 1
+        ? "1 photo isn't on this phone. It prints as a box with its caption."
+        : "$missing photos aren't on this phone. They print as a box with "
+              'their caption.',
+  );
+}
+
+List<Advice> _documents(YearReport report) {
+  int count(ReportDocumentMark mark) =>
+      report.documents.where((d) => d.mark == mark).length;
+  final missing = count(ReportDocumentMark.missing);
+  final separate = count(ReportDocumentMark.sentSeparately);
+  return [
+    if (missing > 0)
+      Advice.note(
+        missing == 1
+            ? "1 document isn't on this phone and will only be listed."
+            : "$missing documents aren't on this phone and will only be "
+                  'listed.',
+      ),
+    if (separate > 0)
+      Advice.note(
+        separate == 1
+            ? "1 document can't be put into the PDF and will be listed as "
+                  '"Sent separately".'
+            : "$separate documents can't be put into the PDF and will be "
+                  'listed as "Sent separately".',
+      ),
+  ];
+}
+
+/// "Some characters can't be printed and will show as "?": "☐" in Brush
+/// Management, Additional Information." Each character once, with the
+/// first place it is; after [unprintableShown] characters, "and 3 more
+/// places" counts the places not named.
+Advice? _unprintable(List<UnprintablePlace> places) {
+  final distinct = <UnprintablePlace>{...places}.toList();
+  if (distinct.isEmpty) return null;
+  final named = <String, String>{};
+  for (final place in distinct) {
+    named.putIfAbsent(place.character, () => place.where);
+  }
+  final shown = named.entries.take(unprintableShown).toList();
+  final more = distinct.length - shown.length;
+  final list = [
+    for (final MapEntry(key: character, value: where) in shown)
+      '"$character" in $where',
+  ].join('; ');
+  final tail = more == 0
+      ? ''
+      : more == 1
+      ? ', and 1 more place'
+      : ', and $more more places';
+  return Advice.recommendation(
+    'Some characters can\'t be printed and will show as "?": $list$tail.',
+  );
+}
+
+/// "The PDF will be about 26 MB. Many mail services refuse files over 20
+/// MB."; after a build, "The PDF is 26 MB. …".
+Advice? _size(int? bytes, {required bool built}) {
+  if (bytes == null || bytes <= mailSizeLimitBytes) return null;
+  final mb = (bytes / 1000000).round();
+  return Advice.recommendation(
+    '${built ? 'The PDF is' : 'The PDF will be about'} $mb MB. Many mail '
+    'services refuse files over 20 MB.',
+  );
+}
+
+/// "Three answers are longer than their blanks. The form will have 10
+/// pages, not 9.", when the answers make the form longer than TPWD's.
+Advice? _length(int? pages, int longAnswers) {
+  if (pages == null || pages <= blankFormPages || longAnswers < 1) return null;
+  final answers = longAnswers == 1
+      ? 'One answer is longer than its blank.'
+      : '${_capitalized(countWord(longAnswers))} answers are longer than '
+            'their blanks.';
+  return Advice.note(
+    '$answers The form will have $pages pages, not $blankFormPages.',
+  );
+}

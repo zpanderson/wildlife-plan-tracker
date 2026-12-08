@@ -181,8 +181,8 @@ void main() {
       );
     });
 
-    test('S06-3 AC2: the activity is its label, the practice its text, the '
-        'unit its stored name', () {
+    test("S06-3 AC2: the activity is its column's text, the practice its "
+        'text, the unit its stored name', () {
       final entry = _entry(unit: PracticeUnit.gallons);
       expect(_value(entry, 'Activity'), 'Habitat control');
       expect(_value(entry, 'Practice'), 'Brush management');
@@ -350,6 +350,47 @@ void main() {
         jan1b,
       ]);
       expect(sortExportedEntries(const []), isEmpty);
+    });
+  });
+
+  group('S06-7 AC8: the Activity column writes its own seven values', () {
+    // Written out once (2026-12-08) and never edited: a value is never
+    // reworded or translated, and the list only grows (D54 as amended).
+    const pinned = {
+      Activity.habitatControl: 'Habitat control',
+      Activity.erosionControl: 'Erosion control',
+      Activity.predatorControl: 'Predator control',
+      Activity.supplementalWater: 'Supplemental water',
+      Activity.supplementalFood: 'Supplemental food',
+      Activity.supplementalShelter: 'Supplemental shelter',
+      Activity.census: 'Census counts',
+    };
+
+    test('S06-7 AC8: each of the seven activities has its pinned value, '
+        'from exportActivityText, and the column writes it', () {
+      expect(pinned.keys, unorderedEquals(Activity.values));
+      for (final MapEntry(key: activity, value: text) in pinned.entries) {
+        expect(exportActivityText(activity), text, reason: activity.name);
+        final entry = ExportedEntry(
+          id: 'id',
+          startDate: DateTime.utc(2026, 3, 1),
+          endDate: DateTime.utc(2026, 3, 1),
+          activity: activity,
+          practice: null,
+          planStatus: ExportPlanStatus.planned,
+          isLate: false,
+          createdAt: DateTime.utc(2026, 3, 1),
+          updatedAt: DateTime.utc(2026, 3, 1),
+        );
+        expect(_value(entry, 'Activity'), text, reason: activity.name);
+      }
+    });
+
+    test("S06-7 AC8: the column's values are the seven distinct texts, so no "
+        'two activities read alike in a spreadsheet', () {
+      expect({
+        for (final activity in Activity.values) exportActivityText(activity),
+      }, hasLength(7));
     });
   });
 }

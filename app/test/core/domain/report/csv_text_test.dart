@@ -261,7 +261,7 @@ void main() {
   });
 
   group('QA S06-3 (round 1)', () {
-    test('QA S06-3 AC2 (round 1, as built, observation 6): the Activity '
+    test('QA S06-3 AC2 (round 1): the Activity '
         "cells are the app's seven activity labels, pinned here so a change "
         "to a label can't change the export unseen", () {
       expect(
