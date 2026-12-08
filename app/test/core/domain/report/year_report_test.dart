@@ -903,4 +903,241 @@ void main() {
       expect(past.summary!.year, 2025);
     });
   });
+
+  group('QA S06-5 (round 2)', () {
+    PlanVersionInfo version(
+      String id,
+      int number,
+      DateTime? from, {
+      DateTime? to,
+      PlanVersionStatus status = PlanVersionStatus.superseded,
+      int startYear = 2020,
+      int? endYear,
+    }) => PlanVersionInfo(
+      id: id,
+      versionNumber: number,
+      status: status,
+      effectiveFrom: from,
+      effectiveTo: to,
+      startYear: startYear,
+      endYear: endYear,
+    );
+
+    ReportInputs withPlans(
+      List<PlanVersionInfo> versions, {
+      Map<String, List<PlannedPracticeInfo>>? practices,
+      List<ReportEntry> entryList = const [],
+      BoundaryReading boundary = const BoundaryReading.none(),
+    }) => ReportInputs(
+      year: 2026,
+      property: const ReportProperty(id: 'property-1', name: 'Home Ranch'),
+      plans: PropertyPlans(
+        versions: versions,
+        practicesByVersion:
+            practices ?? {for (final v in versions) v.id: const []},
+      ),
+      entries: entryList,
+      boundary: boundary,
+      form: form,
+    );
+
+    test('QA S06-5 AC3 (round 2): the versions in effect during the year, '
+        'at its first and last days and, in the current year, up to today '
+        '(a version that ended on Dec 31 of the year before is out; one in '
+        'effect only on Jan 1 is in; a draft never is)', () {
+      final versions = [
+        version('ended', 1, day(2020), to: day(2024, 12, 31)),
+        version('one-day', 2, day(2025), to: day(2025)),
+        version('middle', 3, day(2025, 1, 2), to: day(2025, 12, 30)),
+        version('last-day', 4, day(2025, 12, 31), to: day(2025, 12, 31)),
+        version('to-yesterday', 5, day(2026), to: day(2026, 9, 14)),
+        version('today', 6, day(2026, 9, 15), to: day(2026, 9, 15)),
+        version(
+          'tomorrow',
+          7,
+          day(2026, 9, 16),
+          status: PlanVersionStatus.active,
+        ),
+        version('draft', 8, null, status: PlanVersionStatus.draft),
+      ];
+      final past = buildYearReport(
+        withPlans(versions),
+        year: 2025,
+        today: today,
+      );
+      expect(
+        [for (final v in past.cover.versionsInEffect) v.id],
+        ['one-day', 'middle', 'last-day'],
+      );
+      expect(past.cover.planVersion!.id, 'last-day');
+      final current = buildYearReport(
+        withPlans(versions),
+        year: 2026,
+        today: today,
+      );
+      expect(
+        [for (final v in current.cover.versionsInEffect) v.id],
+        ['to-yesterday', 'today'],
+      );
+      expect(current.cover.planVersion!.id, 'today');
+    });
+
+    test('QA S06-5 AC3, AC5 (round 2, as built, observation 12): a version '
+        'in effect in January whose plan years ended the year before is left '
+        "off the cover's versions, while the CSV names it as the plan "
+        'version of the work logged under it', () {
+      final old = version(
+        'old',
+        1,
+        day(2020),
+        to: day(2026, 2, 28),
+        endYear: 2025,
+      );
+      final next = version(
+        'next',
+        2,
+        day(2026, 3),
+        status: PlanVersionStatus.active,
+        startYear: 2026,
+      );
+      final report = buildYearReport(
+        withPlans(
+          [old, next],
+          practices: {
+            'old': [brush],
+            'next': [census],
+          },
+          entryList: [entry('jan', day(2026, 1, 15), practiceKey: 'brush')],
+        ),
+        year: 2026,
+        today: today,
+      );
+      expect([for (final v in report.cover.versionsInEffect) v.id], ['next']);
+      final jan = report.workEntries.single;
+      expect(jan.status, ExportPlanStatus.outsidePlanYears);
+      expect(jan.exported.planVersionNumber, 1);
+    });
+
+    test('QA S06-5 AC5 (round 2): "Work by activity" and the CSV hold the '
+        "same entries: each of the year's live entries once, as the same "
+        'ExportedEntry, whatever its practice; Jan 1 and Dec 31 are in the '
+        "year, the days either side of it aren't", () {
+      final list = [
+        ...entries,
+        entry('ghost', day(2026, 6, 6), practiceKey: 'no-such-practice'),
+        entry('dec-31', day(2026, 12, 31), practiceKey: 'census'),
+        entry('jan-1-next', day(2027), practiceKey: 'census'),
+        entry('dec-31-before', day(2025, 12, 31), practiceKey: 'census'),
+        entry('jan-1', day(2026), practiceKey: 'brush'),
+      ];
+      final report = buildYearReport(
+        inputs(entryList: list),
+        year: 2026,
+        today: DateTime.utc(2027, 1, 5),
+      );
+      final live = [
+        for (final e in list)
+          if (e.info.deletedAt == null && e.info.startDate.year == 2026) e.id,
+      ]..sort();
+      final work = [for (final e in report.workEntries) e.entry.id];
+      expect([...work]..sort(), live);
+      expect(work.toSet(), hasLength(work.length));
+      expect([for (final e in report.exportedEntries) e.id]..sort(), live);
+      for (final e in report.workEntries) {
+        expect(
+          report.exportedEntries.where((x) => identical(x, e.exported)),
+          hasLength(1),
+          reason: e.entry.id,
+        );
+        expect(e.exported.id, e.entry.id);
+        expect(e.exported.planStatus, e.status);
+        expect(e.exported.isLate, e.isLate);
+        expect(e.exported.featureNames, e.featureNames);
+      }
+      expect(
+        [for (final e in report.exportedEntries) e.id],
+        [for (final e in sortExportedEntries(report.exportedEntries)) e.id],
+      );
+      // One CSV row per entry, after the header.
+      final rows = csvText(
+        entryColumns,
+        report.exportedEntries,
+      ).split('\r\n').where((line) => line.isNotEmpty);
+      expect(rows, hasLength(live.length + 1));
+    });
+
+    test('QA S06-5 AC5 (round 2, as built, observation 11): with no '
+        "boundary, or one this build can't read, work logged with a "
+        'position is "No" in the CSV; with no position it is blank', () {
+      final list = [
+        entry('at', day(2026, 3, 3), at: inPasture, accuracy: 10),
+        entry('none', day(2026, 3, 4)),
+      ];
+      for (final (boundary, status) in [
+        (const BoundaryReading.none(), LoggedSiteStatus.noBoundary),
+        (
+          const BoundaryReading.unreadable('A newer geometry'),
+          LoggedSiteStatus.unreadableBoundary,
+        ),
+      ]) {
+        final report = buildYearReport(
+          withPlans(const [], entryList: list, boundary: boundary),
+          year: 2026,
+          today: today,
+        );
+        final byId = {for (final e in report.workEntries) e.entry.id: e};
+        expect(byId['at']!.loggedSite, status);
+        expect(byId['at']!.isLoggedOnSite, isFalse);
+        expect(byId['at']!.exported.loggedOnSite, isFalse);
+        expect(byId['none']!.loggedSite, LoggedSiteStatus.notRecorded);
+        expect(byId['none']!.exported.loggedOnSite, isNull);
+      }
+    });
+
+    test('QA S06-5 AC8 (round 2): each section is there only with something '
+        "behind it: a feature's photo gives the photos with no work, the "
+        "property's own document answered yes gives the documents, and an "
+        "entry's documents all answered no give none", () {
+      final photosOnly = build(
+        from: inputs(
+          entryList: const [],
+          photoList: [photo('p4', featureId: 'f1', takenOn: day(2026, 5, 5))],
+          documentList: [document('d6', 'deed.png', kind: DocumentKind.other)],
+          answerList: const [
+            ReportAnswerInfo(fieldKey: 'package.document.d6', value: 'yes'),
+          ],
+        ),
+      );
+      expect(photosOnly.sections, [
+        ReportSection.form,
+        ReportSection.cover,
+        ReportSection.summary,
+        ReportSection.photos,
+        ReportSection.documents,
+      ]);
+      expect(
+        [for (final d in photosOnly.documents) d.mark],
+        [ReportDocumentMark.page],
+      );
+      final answeredNo = build(
+        from: inputs(
+          entryList: [entries.first],
+          photoList: const [],
+          documentList: [document('d1', 'receipt.jpg', entryId: 'e1')],
+          answerList: const [
+            ReportAnswerInfo(fieldKey: 'package.document.d1', value: 'no'),
+          ],
+        ),
+      );
+      expect(answeredNo.documents, isEmpty);
+      expect(answeredNo.sections, [
+        ReportSection.form,
+        ReportSection.cover,
+        ReportSection.summary,
+        ReportSection.work,
+      ]);
+      // The entry's document still counts in the CSV (reading 6).
+      expect(answeredNo.exportedEntries.single.documentCount, 1);
+    });
+  });
 }
