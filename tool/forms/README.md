@@ -13,24 +13,33 @@ committed (O61). What is committed is what is taken from them:
 | --- | --- |
 | `docs/design/data/forms/pwd-888-measured.json` | `measure_pwd888.py` |
 | `app/assets/forms/pwd_888_logo.png` (TPWD's logo, byte for byte) | `measure_pwd888.py` |
+| `app/assets/forms/pwd_888.json`'s `layout` | `app/tool/generate_form_layout.dart` (Dart) |
+| `app/test/support/forms/pwd_888_reference.json` (the blank form, page by page) | `app/tool/generate_form_layout.dart` |
 
 `app/assets/forms/pwd_888.json`'s `parts` (S06-2) are hand-written from the
 measured file's list of fields; a test holds each field to its place among
-the Word file's 476 fields.
+the Word file's 476 fields, and the generator ties each box and blank the
+page draws to its key by that place.
 
 ## Requirements
 
-- Python 3.13 (3.10 or later should do; the scripts were run with 3.13).
-- The standard library only, for what is built so far: the fetch, the hash
-  check and the reader of the Word file's structure, fields and logo.
-- `requirements.txt` pins the packages the later steps use (reading
-  TPWD's PDF of the PWD-885, S06-17 AC2, AC3, AC5). Install them in a
-  virtual environment outside the repository:
+- Python 3.13 (3.10 or later should do; the scripts were run with 3.13.18).
+- `pdfminer.six` 20260107, pinned in `requirements.txt`, which reads TPWD's
+  PDF of the PWD-885 (its characters, rules, boxes and shading). Everything
+  else is the standard library. Install it in a virtual environment
+  outside the repository:
 
   ```
   python3 -m venv /tmp/forms-venv
   /tmp/forms-venv/bin/pip install -r tool/forms/requirements.txt
   ```
+
+  and run the scripts with `/tmp/forms-venv/bin/python3 -I` in place of
+  `python3 -I` below.
+- For the cross-check with LibreOffice (S06-17 AC5): LibreOffice (24.2.7
+  was used), only to make a PDF to compare with; it is the source of no
+  number.
+- For the generator: Flutter (`dart run`, from `app/`).
 
 ## Running
 
@@ -41,11 +50,25 @@ repository for TPWD's files (they are untrusted data). Run Python with `-I`
 ```
 python3 -I tool/forms/fetch_forms.py /tmp/tpwd-forms
 python3 -I tool/forms/measure_pwd888.py /tmp/tpwd-forms
-git diff --stat docs/design/data/forms app/assets/forms
+(cd app && dart run tool/generate_form_layout.dart)
+git diff --stat docs/design/data/forms app/assets/forms app/test/support/forms
 ```
 
 On an unchanged form the last command shows no change: the output depends
-only on the Word file's bytes.
+only on the three files' bytes. `measure_pwd888.py` takes about ten
+seconds.
+
+The cross-check with LibreOffice's PDF of the PWD-888 (S06-17 AC5):
+
+```
+soffice --headless -env:UserInstallation=file:///tmp/lo-profile \
+    --convert-to pdf --outdir /tmp/lo-pdf /tmp/tpwd-forms/pwd-888.doc
+python3 -I tool/forms/check_libreoffice.py /tmp/tpwd-forms /tmp/lo-pdf/pwd-888.pdf
+```
+
+It prints each label, LibreOffice's start for it and the difference, and
+exits 1 when a label with no box before it is more than 0.5 pt off; the
+differences it finds and why are in S06-17's handoff.
 
 - `fetch_forms.py` downloads the three files of `sources.py` from
   tpwd.texas.gov (redirects refused, at most 5 MB each) and keeps each only
@@ -53,8 +76,44 @@ only on the Word file's bytes.
   is refused and the script exits with status 1. A new revision of the form
   is a new measurement, decided by a person (D49): update `sources.py` only
   then.
-- `measure_pwd888.py` refuses a `pwd-888.doc` whose SHA-256 isn't the one in
-  `sources.py`, and a logo whose SHA-256 isn't `sources.LOGO_SHA256`.
+- `measure_pwd888.py` refuses any of the three files whose SHA-256 isn't
+  the one in `sources.py`, and a logo whose SHA-256 isn't
+  `sources.LOGO_SHA256`, and stops, writing nothing, if any block can't be
+  measured (a label, box or blank not found on the PDF, or something printed
+  that no label accounts for).
+
+## How the page is measured (design 5.7 and 6.4)
+
+1. **Which blocks the two forms share.** Each block (a table row, or a
+   paragraph outside a table) of each Word file gets a signature: its
+   cells' edges, padding, alignment, borders and merging, its table's
+   borders, whether it floats, its minimum height, whether it can split
+   and whether it is its table's first or last row; and each paragraph's
+   format and what it prints, character by character with font, size, bold
+   and italic, fields by kind. A PWD-888 block whose signature equals a
+   PWD-885 block's, in order, is `measured`; every other block is
+   `computed`.
+2. **Where each PWD-885 block is on TPWD's PDF.** A row of a table with a
+   side border takes its top and bottom from where the border's segments
+   meet (Word draws them row by row), chosen so each row holds its
+   characters and is nearest the height rule. Any other block is placed by
+   its characters' baselines, or by its mark, which the PDF prints as a
+   space. A block ends where the next one starts.
+3. **What each block draws**, read on the PDF inside the block: labels
+   (text from the PWD-888's Word file; start and baseline from the PDF),
+   blanks (where the first en space of the answer is), boxes (their four
+   edges), rules, side borders, shaded bands, drawn lines and the logo,
+   each with what it holds to: its cell's vertical alignment for text,
+   blanks and boxes; its place in the block for rules and bands.
+4. **The computed blocks** are laid out by the height rule
+   (`word_model.py`): Word's widths at the nominal size rounded to its
+   printer grid, lines 1.15 times the type size, rows as tall as their
+   minimum or their content plus their top border. The measured file
+   records how far the rule is from every measured block.
+5. **Two checks** are recorded in the measured file: the PWD-885's 380
+   blocks, flowed by design 6.7's rules (`flow.py`), give TPWD's ten pages
+   with every block on its page at its top; and the height rule's distance
+   from the measured blocks.
 
 ## The files
 
@@ -65,13 +124,20 @@ only on the Word file's bytes.
 | `checked_files.py` | Reads a fetched file, refusing it unless its hash matches |
 | `word_doc.py` | A reader of a Word 97-2003 `.doc` from its bytes ([MS-CFB], [MS-DOC]): the compound file, the piece table, paragraph, row and character properties (styles included, and rows whose properties are in the Data stream), the section's page, the font table, form fields and their FFData, the PNG in the Data stream and the page count Word stored |
 | `form_structure.py` | The form as blocks (each table row, each paragraph outside a table) and its fields as boxes, blanks and one-point fields |
+| `word_model.py` | Paragraph and row formats from the Word file, and the height rule for blocks no page of TPWD's shows |
+| `pdf_page.py` | A PDF's pages as characters, filled shapes, drawn lines and pictures (pdfminer.six) |
+| `measure_page.py` | Which blocks the two forms share, and where each PWD-885 block is on TPWD's PDF |
+| `measure_blocks.py` | What each PWD-888 block draws: measured, or by the height rule |
+| `flow.py` | Design 6.7's rules for where a page ends, to check them on the PWD-885 |
 | `measure_pwd888.py` | Writes the measured file and the logo |
+| `check_libreoffice.py` | The cross-check with LibreOffice's PDF (AC5) |
 
 ## The measured file
 
-`docs/design/data/forms/pwd-888-measured.json` holds, so far:
+`docs/design/data/forms/pwd-888-measured.json` holds:
 
-- `source`: the Word file's address, SHA-256, size and retrieved date;
+- `source` and `measuredOn`: the PWD-888 Word file and the two PWD-885 files,
+  with addresses, SHA-256s, sizes and retrieved dates;
 - `structure`: the page (Letter, 1-inch margins, footer half an inch from
   the foot), Word's stored page count (9), 13 tables, 288 rows, 40
   paragraphs outside tables, the 9 rows whose properties are in the Data
@@ -79,15 +145,20 @@ only on the Word file's bytes.
   280 boxes, 167 blanks, 29 one-point fields);
 - `logo`: the PNG's SHA-256, size, pixels, place in the Data stream and the
   size Word places it at (47.2 pt square);
+- `page` and `footer`: the text area (72 to 720 pt down) and TPWD's footer
+  (the form's number, the page number in Times New Roman centered on 306
+  pt, and a period);
+- `checks`: the two checks above;
 - `blocks`: the form from top to bottom, each with its text as printed
   (`[n]` a box, `{n}` a blank, `<n>` a one-point field, ` | ` a cell's end,
   `\f` a page-break character), its table, row height rule and minimum,
-  whether it can't split, keeps with the next, and its fields;
+  whether it can't split, keeps with the next, its fields, and: `basis`
+  (`measured` or `computed`), `from` (the PWD-885 block, PDF page and top
+  it was measured on), `height`, `startsPage`, `canSplit`, `floating` (a
+  row Word positions beside the paragraph after it, which takes no height),
+  `spaceBefore` (dropped at the top of a page) and `draw`, what it draws,
+  each placed from the block's top left: `text`, `blank` and `box` by the
+  Word field's number, `rule`, `side`, `vrule`, `band` and `logo`;
 - `fields`: the 476 fields in document order, numbered 1 to 476, each with
   its kind, block, font, size, bold, the printed text before and after it
   in its block, and the text Word's status bar shows for it.
-
-Still to come (S06-17 AC2, AC3, AC5 to AC7): each block's measured height
-and what is drawn in it, from TPWD's PDF of the PWD-885, the `computed`
-rows, the LibreOffice cross-check and the Dart generator of the form file's
-`layout`.

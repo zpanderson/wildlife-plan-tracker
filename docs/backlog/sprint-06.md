@@ -1788,7 +1788,7 @@ they land on the form's own lines.
 
 ### S06-17 The form's page, measured
 
-Status: In progress (AC1's fetch, hash check and Word reader, and AC4, built; AC2, AC3, AC5 to AC7 not started; AC8 waits for Q226)
+Status: Ready for QA (AC1 to AC7; AC8 waits for O66, the owner's PDF of the blank form saved from Word)
 Traces: RPT-9, D13, D39, D49, O61, O62, O65, O66 (Q226); design 2, 5.7, 6.4, 6.7
 
 Scripts and data; no app code. Starts on day one (its reader first; S06-2
@@ -1969,6 +1969,265 @@ changed (1 failing); a box marked as a blank (2 failing).
    last paragraph (TPWD's notice's one-point fields). For AC7's flow.
 7. Design 5.7's shapes missed on the PWD-885's pages 3, 5 and 10: not
    looked at yet (AC2).
+
+**Handoff (developer, 2026-12-08; second part: AC1's PDF steps and its run
+from a fresh clone, AC2, AC3, AC5 to AC7)**
+
+Built on `54ba0bb`. Every criterion but AC8 holds; **AC8 waits for O66**
+(the owner's PDF of the blank PWD-888 saved from Word), so the 27
+`computed` blocks below, and where pages 1 to 3 and 9 end, still rest on
+the height rule. One judgment for QA and the architect: **AC7's nine pages
+rest on one rule added to design 6.7's five** (reading 3): blocks at the
+form's end that draw nothing open no page. By the five rules alone the
+blank form has ten pages, the tenth holding only an empty paragraph.
+
+*What changed*
+
+- `tool/forms/` (Python, run by hand, O65): new `pdf_page.py` (a PDF's
+  characters, filled shapes, drawn lines and pictures, with pdfminer.six),
+  `word_model.py` (paragraph and row formats from the Word file, and the
+  height rule), `measure_page.py` (which blocks the two Word files share;
+  where each PWD-885 block is on TPWD's PDF), `measure_blocks.py` (what
+  each PWD-888 block draws, measured or computed), `flow.py` (6.7's rules,
+  to check them on the PWD-885) and `check_libreoffice.py` (AC5).
+  `measure_pwd888.py` now also reads `pwd-885.doc` and `pwd-885.pdf`
+  (each refused unless its SHA-256 is section 2's), writes the page part
+  of the measured file, and stops, writing nothing, if any block can't be
+  measured. `README.md` says how the page is measured and how to run all
+  of it; `requirements.txt` keeps `pdfminer.six==20260107`, now used.
+- `docs/design/data/forms/pwd-888-measured.json` (regenerated): adds
+  `measuredOn` (the PWD-885 files' addresses and hashes), `page`,
+  `footer`, `checks`, and for each block `basis`, `from` (PWD-885 block,
+  PDF page and top), `height`, `startsPage`, `canSplit`, `floating`,
+  `spaceBefore` and `draw`. Earlier keys unchanged.
+- `app/tool/generate_form_layout.dart` (new, Dart): writes the form file's
+  `layout` (inserted before `parts`; `parts` untouched) and
+  `app/test/support/forms/pwd_888_reference.json` (new, the blank form page
+  by page). Its `flowForm` is 6.7's rules for the blank form.
+- `app/assets/forms/pwd_888.json`: gains `layout` (page, footer, 328
+  blocks). The logo asset is unchanged, byte for byte.
+- Tests: `app/test/tool/pwd_888_measured_test.dart` (14 new: AC2 10, AC3
+  4) and `app/test/tool/generate_form_layout_test.dart` (new, 12: AC6 5,
+  AC7 7).
+
+*AC1, recorded (the rest of it).* From a fresh clone (`git clone` of
+`54ba0bb` into the scratchpad, this story's scripts and generator copied
+over, nothing else), following the README: a virtual environment with
+`requirements.txt` (pdfminer.six 20260107 from PyPI), `fetch_forms.py`
+into a new empty folder (all three files fetched again from
+tpwd.texas.gov, each with section 2's size and SHA-256),
+`measure_pwd888.py` (about 10 s), then `dart run
+tool/generate_form_layout.dart`: the measured file, the logo, the form
+file and the reference table were byte for byte this worktree's (`cmp`).
+Python 3.13.18. Hosts: tpwd.texas.gov and PyPI; none blocked. No bytecode
+written beside the scripts.
+
+*AC2, how it is tested:* all 328 blocks (288 rows, 40 paragraphs) have a
+height, a basis, whether they start a page and may split, and what they
+draw; only the two floating rows take no height; the four rows with
+page-break characters start a page and no other block does; each of the
+280 boxes and 167 blanks is drawn exactly once, in its own block, and no
+one-point field is; every drawn thing has its place, face, size,
+thickness or gray and what it holds to, and lies inside its block;
+Part I's labels hold to the center, Part IV's to the bottom; the year
+and account number are Times New Roman (reading 1); the habitat heading
+(reading 2); the keep-with-next blocks (reading 4); TPWD's footer and the
+text area; the logo once, measured.
+
+*AC3:* each measured block names the PWD-885 block, page and top it was
+read from, in order; the computed list is pinned; the measuring's
+recorded checks are pinned (below). **The 27 computed blocks:** rows b1
+(the title row: its cells have other widths than the PWD-885's), b16 to
+b24 (Part II's nine), b29 to b32 (Part III's four) and b318 (Part V's
+box); paragraphs b2 ("Submit this plan … Tax Appraiser"; the PWD-885 says
+"Chief Appraiser"), b14 (Part II's heading), b15, b27 (Part III's
+heading), b33, b34, b35 (Part IV's heading), b37 (Part IV's instruction:
+other words, and bold in the PWD-888's file), b317 (Part V's heading),
+b319, b320 (the certification: other words) and b325 ("Signature … Date":
+other words and tabs). b15, b33, b34 and b319 are empty paragraphs with
+no twin in the PWD-885 at their place. So: the design's list, plus the
+paragraphs around Part IV, Part V and the signature whose words differ.
+The title row's logo is the one measured item in a computed block (the
+same picture, at the same size, in the same cell corner in both files).
+Every other block, 301 (273 rows and 28 paragraphs), is `measured`.
+
+**How good the height rule is**, against the 299 measured blocks that
+take height (recorded in the file's `checks`): block heights median 0.03
+pt, 95% within 1.44, worst 2.25; label starts median 0.03, 95% within
+0.37, worst 1.09; field starts worst 0.38. The larger errors are double
+borders and the reserved inside border in Part IV's rows, which the
+computed rows don't have; on the PWD-885's Part V and VII tables, laid out
+like the PWD-888's Part II and III, the rule is within 0.05 pt in height
+and 0.03 pt in label start. **The flow rules, checked:** the PWD-885's 380
+blocks, flowed from their measured heights by 6.7's rules, give TPWD's ten
+pages with every block on its PDF page at its top (within 0.3 pt).
+
+*AC5, recorded:* LibreOffice 24.2.7.2's PDF of the PWD-888, against the
+measured file (`check_libreoffice.py`): 143 labels with no box before them
+were found in LibreOffice's PDF; 126 start within 0.5 pt (median 0.11);
+17 differ by 0.53 to 1.84 pt and 2 were not found, all for LibreOffice's
+reasons, as TPWD's own PDF shows Word's places:
+- 6 "Additional Information:" labels in erosion control (b117 to b146),
+  +1.82: the row gives cells 0 and 1 a padding of 1.45 pt
+  (sprmTCellPadding, 0xD632), which Word uses; LibreOffice sets them about
+  3.3 pt in;
+- 11 labels in cells whose padding the row sets to 0 (b162, b168, b175,
+  b183, b188, b190, b226, b265, b304, b305, b314: the supplemental water
+  rows, the food, shelter and census headings, census's last rows),
+  -0.53 to -1.56: Word keeps the text 0.33 pt or more inside the cell;
+  LibreOffice starts it at or before the cell's edge;
+- not found: b38, the habitat heading, which LibreOffice prints as "1.  1.
+  HABITAT CONTROL" (it doesn't clip the first "1.  ", reading 2), and
+  b317's second line, as LibreOffice squeezes Part V's two-line heading
+  into one line of its PDF.
+LibreOffice's PDF is the source of no number.
+
+*AC6:* the committed form file and reference table are what the
+generator writes from the committed measured file, with or without a
+`layout` already in the form file; the form file parses and keeps its 12
+parts; the layout draws each box and blank of the fields exactly once by
+key (a `choice`'s boxes by option) and nothing else with a key; the
+generator refuses a box drawn twice and a field never drawn.
+
+*AC7:* nine pages (and Word's stored count, 9); each page's first and last
+block; page 1's content bottom; the four section rows start pages 4, 5,
+7 and 8, and food starts page 6 after a full page; every page has TPWD's
+footer with its own number and nothing else below 720; and the rules on
+small cases (fit, keep with next, a dropped space before, a forced start,
+trailing empty blocks, a block taller than a page). **The pages:**
+
+| Page | First block | Last block | Blocks end at (pt) | Ink ends at (pt) |
+| --- | --- | --- | --- | --- |
+| 1 | b1, the title row (computed) | b34, an empty paragraph | 709.43 | 681.83 (Part III's box) |
+| 2 | b35, "Part IV." (computed) | b75, a habitat spacer row | 711.43 | 711.43 |
+| 3 | b76, riparian management | b112, an empty paragraph | 703.14 | 661.74 |
+| 4 | b113, "2. EROSION CONTROL" (forced) | b151 | 708.84 | 653.64 |
+| 5 | b152, "3. PREDATOR CONTROL" (forced) | b189 | 715.44 | 715.44 |
+| 6 | b190, "5. PROVIDING SUPPLEMENTAL FOOD" | b225 | 687.42 | 604.62 |
+| 7 | b226, "6. PROVIDING SUPPLEMENTAL SHELTER" (forced) | b264 | 715.14 | 687.54 |
+| 8 | b265, "7. CENSUS" (forced) | b302 | 709.26 | 709.26 |
+| 9 | b303, nongame census | b328, the notice's one-point fields | 726.88 | 713.08 (TPWD's notice) |
+
+**How far page 1's content runs (what Q226 checks): 709.43 pt**, its last
+ink at 681.83; "Part IV" (12.65 pt, staying with what follows) doesn't
+fit and heads page 2, as design 5.7 expected by the height rule (about
+713). Pages 2 to 8 are the PWD-885's pages 3 to 9, block for block, each
+block's top within 0.07 pt of TPWD's PDF (page 2's first and third
+blocks, computed, are as tall as the PWD-885's there).
+
+*Probes* (each on a scratch clone, then put back):
+1. A block's height changed by hand in the form file's `layout`: AC6's
+   two tests fail.
+2. Box 27 taken out of the measured file: AC2's "each box once" fails,
+   AC6 fails, and the generator refuses ("Fields with a key the page
+   never draws: [27]").
+3. `flowForm` without the trailing-block rule: AC7's nine pages and its
+   rule test fail (and AC6, as the reference changes).
+4. One byte of TPWD's PDF of the PWD-885 changed: `measure_pwd888.py`
+   refuses it (`HashMismatch`) and writes nothing.
+5. The cell clipping of reading 2 turned off: the measuring stops ("Not
+   measured: block 38 …") and writes nothing.
+
+*Runs* (2026-12-08, from `app/`): `flutter analyze` no issues; `dart
+format --set-exit-if-changed lib test` 0 changed (and the generator);
+the committed shards in UTC (`TZ=UTC dart run tool/test_shards.dart
+--shard k --of 3 --run`), two at a time: shard 1 of 3, 3,279 passed, 1
+skipped; shard 2 of 3, 3,165 passed, 8 skipped (holds
+`generate_form_layout_test.dart`); shard 3 of 3, 3,567 passed, 3 skipped
+(holds `pwd_888_measured_test.dart`). 10,011 passed in all. Logs in the
+session's scratchpad (`dev-s06-17b-shard1.log` to `3`).
+
+*Readings* (for QA, the architect and S06-10)
+
+1. **Reading 4, as measured:** the year blank (Word field 1, the title
+   row) is Times New Roman 10 pt bold, the account number (field 2, the
+   floating row b4) Times New Roman 12 pt; TPWD's PDF of the PWD-885
+   prints its account number in Times New Roman too. Both recorded as
+   `"font": "Times New Roman"` in the measured file and the layout; every
+   other label and blank is Arial. How they print is S06-10's and
+   S06-11's (Liberation Serif is bundled, O65).
+2. **Reading 5, settled:** the habitat heading's paragraph is indented
+   -18 pt, which puts its first "1.  " left of its cell, and Word doesn't
+   print text outside a table cell: TPWD's PDF prints the second "1." at
+   47.70 and "HABITAT CONTROL" after it, exactly where the Word file puts
+   them. So the PDF *is* the Word file's page here; the earlier guess (a
+   later edit) was wrong. The measured file and the layout draw "1.
+   HABITAT CONTROL" at 47.70, the text taken from the Word file with the
+   clipped part left out; no label anywhere differs from what TPWD's PDF
+   prints. The other section headings are not doubled.
+3. **Nine pages, and the rule I added (for the architect).** By the
+   computed heights, page 9's blocks run to 726.88 pt: TPWD's notice ends
+   at 713.08 and the last paragraph (b328, two one-point fields and a
+   12 pt mark, printing nothing) would not fit, so by 6.7's five rules it
+   would open a tenth, empty page. `flowForm` keeps blocks at the form's
+   end that draw nothing off a new page, so the form has nine. Word
+   itself would print that empty page if page 9 were this full, and
+   Word's stored count says 9, so page 9's computed blocks (Part V's
+   heading and box, the certification, the signature line) are probably
+   about 7 pt taller than Word makes them; Q226's PDF settles it. Word's
+   stored count is weak evidence on its own: the PWD-885's file stores 1
+   page for its ten, and the PWD-888's 9 was stored by the Word that saved
+   it on 2015-01-14, not the one that made the 2008 PDF. S06-10's
+   `layoutForm` needs the same rule, or the architect's replacement.
+4. **Reading 6 carried:** `keepWithNext` on b5 (Part I), b14 (Part II),
+   b29 (Part III's first row), b35 (Part IV), b226 (the shelter row) and
+   b328. Two rows float (b4, the account number's box; b322, the date
+   signed): Word positions them beside the paragraph after them, so they
+   take no height, stay with that block in the flow, and their items are
+   placed from that block's top.
+5. **Reading 8, what the spike missed** on the PWD-885's pages 3, 5 and
+   10: on pages 3 and 5 nothing was missing but order: the bold section
+   headings ("1. HABITAT CONTROL", "2. EROSION CONTROL") sit on gray
+   bands, and the spike drew in pdfminer's layout order (text first), so
+   its bands covered the text. On page 10 the same happened to the
+   PWD-885's shaded signature table, and the two signature lines are
+   stroked lines (0.75 pt), which the spike didn't draw (it drew only
+   filled shapes). The measured file lists each block's bands first (the
+   order TPWD's PDF paints them) and the signature lines as rules (b324).
+6. **Cells centered vertically:** Part I's rows (14 labels, 7 blanks)
+   hold to the `center`, as Word's cells there are centered; 6.4 and 6.7
+   speak of top and bottom only. When such a row grows, a centered item
+   moves down by half the growth: S06-10 or the architect to confirm.
+7. **Word drops a paragraph's space before it at the top of a page**
+   (TPWD's PDF of the PWD-885: "Part IV" on its page 2). The layout gives
+   `spaceBefore` (only b14, 12 pt); `flowForm` drops it at a page top. No
+   PWD-888 page starts with b14.
+8. **Boxes as drawn:** 184 are 9.84 by 10.14 pt, 90 (the bold boxes)
+   10.38 tall, six 9.78 or 9.90 wide; each recorded as measured.
+9. **What the height rule knows** (all from TPWD's PDF): Word applies a
+   row's default cell padding and then each cell range's own (0xD632);
+   reserves the table's inside border above a row whose cells take it,
+   drawn or not (the 5.7 14.88 pt row); counts a paragraph's mark only on
+   an empty line; and doesn't count cells merged down the rows.
+
+*For S06-10* (the layout and the reference table)
+
+- **Blocks** (`layout.blocks`, in order): `id` (`b1` to `b328`, the
+  measured file's block numbers), `height`, `basis`, `startsPage`,
+  `canSplit`, and when set `keepWithNext`, `spaceBefore`, `floating`
+  (height 0) and `draw`.
+- **Draw items**, x across the page, y from the block's top, in paint
+  order (bands first): `text` (y its baseline; `font` "Arial" or "Times
+  New Roman", `face` regular, bold, italic or boldItalic, `size` nominal
+  pt, `hold`); `blank` (the field's full key, as `pwd888.part1.year`;
+  answer start, baseline, `width` to its cell's right text edge, type,
+  `hold`); `box` (full key, and `option` for a `choice`; top-left corner,
+  `width`, `height`, `line` 0.48, `hold`); `rule` ([x0, x1], y its top,
+  `thickness`, `gray`, `hold`); `side` (x, `thickness`: from the block's
+  top to its bottom); `vrule` (x, y [top, bottom], `thickness`, `hold`);
+  `band` ([x0, x1], y [top, bottom], `gray` 0.88, `hold` top, bottom or
+  `stretch`); `logo` ([x, y, width, height]). `hold` is top, center or
+  bottom.
+- **The reference table** (`test/support/forms/pwd_888_reference.json`):
+  `pageCount` 9; per page the blocks (`id`, `top`, `basis`),
+  `contentBottom`, `drawnBottom` and every item placed on the page (y from
+  the page's top; a side as y [top, bottom]), each with its block's id,
+  and the footer's three items, the page number with its text. Items of
+  `computed` blocks match the rule, not Word, until AC8.
+- **The flow** for the blank form is `flowForm` in
+  `app/tool/generate_form_layout.dart`; `layoutForm` should give the same
+  page and top for every block of the blank form, and add growth and
+  splitting.
 
 ### S06-18 `MapFilter.showing` goes (optional)
 
