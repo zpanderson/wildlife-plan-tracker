@@ -184,8 +184,9 @@ String _sha(List<int> bytes) => sha256.convert(bytes).toString();
 /// by [edit].
 Uint8List _manifest(
   List<(String, List<int>)> files, {
-  // S04-2: the app's schema is 4. S05-1 (2026-12-05): it is 5.
-  int schemaVersion = 5,
+  // S04-2: the app's schema is 4. S05-1 (2026-12-05): it is 5. S06-1
+  // (2026-12-08): it is 6.
+  int schemaVersion = 6,
   Map<String, Object?> Function(Map<String, Object?> json)? edit,
 }) {
   Map<String, Object?> json = {
@@ -307,8 +308,9 @@ void main() {
     List<_Raw> entries, {
     List<(String, List<int>)>? listed,
     Map<String, Object?> Function(Map<String, Object?> json)? edit,
-    // S04-2: the app's schema is 4. S05-1 (2026-12-05): it is 5.
-    int schemaVersion = 5,
+    // S04-2: the app's schema is 4. S05-1 (2026-12-05): it is 5. S06-1
+    // (2026-12-08): it is 6.
+    int schemaVersion = 6,
   }) {
     final manifest = _manifest(
       listed ?? [for (final e in entries) (e.name, e.data)],
@@ -997,18 +999,19 @@ void main() {
 
       await expectRefused(
         // S04-2: app is 4. S05-1 (2026-12-05): app is 5, so 6 is newer.
-        hostile('m3.zip', goodEntries(), schemaVersion: 6),
+        // S06-1 (2026-12-08): app is 6, so 7 is newer.
+        hostile('m3.zip', goodEntries(), schemaVersion: 7),
         BackupProblem.newerVersion,
       );
       await expectRefused(
-        hostile('f3.zip', withDatabase(withUserVersion(6))),
+        hostile('f3.zip', withDatabase(withUserVersion(7))),
         BackupProblem.newerVersion,
       );
       await expectRefused(
         hostile(
           'both3.zip',
-          withDatabase(withUserVersion(6)),
-          schemaVersion: 6,
+          withDatabase(withUserVersion(7)),
+          schemaVersion: 7,
         ),
         BackupProblem.newerVersion,
       );

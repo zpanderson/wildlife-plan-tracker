@@ -306,6 +306,48 @@ void main() {
     });
   });
 
+  test('S06-1 AC5: a schema 6 manifest checked by an app whose newest '
+      'schema is 5 is refused as made by a newer version, before any path '
+      'is read: a reports/ file it lists, with sizes that would otherwise '
+      'be damaged, changes nothing', () {
+    final report = BackupFile(
+      path: 'reports/$_property/$_row.pdf',
+      size: 99,
+      sha256: _hash,
+    );
+    final manifest = _manifest(
+      schemaVersion: 6,
+      files: [
+        BackupFile(path: databaseEntryName, size: 4096, sha256: _hash),
+        report,
+      ],
+    );
+    expect(
+      () => checkBackupManifest(manifest, [
+        ..._minimal,
+        _file(report.path, 99),
+      ], schemaVersion: 5),
+      _refused(BackupProblem.newerVersion),
+    );
+    // The sizes and listing don't match: still "newer version", since the
+    // schema is compared first.
+    expect(
+      () => checkBackupManifest(manifest, _minimal, schemaVersion: 5),
+      _refused(BackupProblem.newerVersion),
+    );
+    expect(
+      () => checkBackupManifest(manifest, [
+        ..._minimal,
+        _file(report.path, 99),
+      ], schemaVersion: 6),
+      returnsNormally,
+    );
+    expect(
+      () => checkBackupManifest(manifest, _minimal, schemaVersion: 6),
+      _refused(BackupProblem.damaged),
+    );
+  });
+
   test('S03-26 AC3: the export is named for the local date', () {
     expect(
       backupFileName(DateTime(2026, 3, 4)),

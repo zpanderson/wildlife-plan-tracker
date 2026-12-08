@@ -133,7 +133,8 @@ void main() {
   }
 
   group('QA S03-26 AC7: a restore stopped inside each step', () {
-    test('QA S03-26 AC7: frozen before each of the 9 steps (as a kill leaves '
+    // S06-1 (2026-12-08): 10 steps, with the reports folder's move in.
+    test('QA S03-26 AC7: frozen before each of the 10 steps (as a kill leaves '
         'it), before-restore.bak holds the old data; the next start finds '
         'the old data (before the marker) or the restored data, complete, '
         'with no staging folder', () async {
@@ -231,12 +232,15 @@ void main() {
         'move in documents',
         'move aside photos',
         'move in photos',
+        // S06-1 (2026-12-08): built reports' folder. The phone has none yet,
+        // so nothing is moved aside.
+        'move in reports',
         'remove device_id',
         'move aside $databaseEntryName',
         'move in $databaseEntryName',
         'remove marker',
       ]);
-      // Nine restores on disk: well inside 2 minutes alone, but past the
+      // Ten restores on disk: well inside 2 minutes alone, but past the
       // default 30 s under other agents' load (observation 173).
     }, timeout: const Timeout(Duration(minutes: 2)));
 
@@ -395,8 +399,8 @@ void main() {
         'createdAt is UTC', () async {
       final manifest = _manifestOf(backup);
       expect(manifest['format'], 1);
-      // S04-2: schema 4. S05-1 (2026-12-05): schema 5.
-      expect(manifest['schemaVersion'], 5);
+      // S04-2: schema 4. S05-1 (2026-12-05): schema 5. S06-1 (2026-12-08): schema 6.
+      expect(manifest['schemaVersion'], 6);
       expect(manifest['createdAt'], '2026-03-14T20:42:00.000Z');
       final files = (manifest['files']! as List).cast<Map<String, Object?>>();
       expect(files.first['path'], databaseEntryName);
@@ -657,8 +661,9 @@ void main() {
       final version = await phone.db
           .customSelect('PRAGMA user_version')
           .getSingle();
-      // S04-2: on to schema 4. S05-1 (2026-12-05): on to schema 5.
-      expect(version.data.values.single, 5);
+      // S04-2: on to schema 4. S05-1 (2026-12-05): on to schema 5. S06-1
+      // (2026-12-08): on to schema 6.
+      expect(version.data.values.single, 6);
       final rows = await phone.rows();
       expect(rows['properties']!.single['name'], 'Old Ranch');
       expect(rows['log_entries'], hasLength(2));

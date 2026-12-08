@@ -294,6 +294,9 @@ void main() {
       'move in documents',
       'move aside photos',
       'move in photos',
+      // S06-1 (2026-12-08): built reports' folder. The phone has none yet,
+      // so nothing is moved aside.
+      'move in reports',
       'remove device_id',
       'move aside $databaseEntryName',
       'move in $databaseEntryName',

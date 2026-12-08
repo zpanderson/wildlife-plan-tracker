@@ -5,6 +5,7 @@ import 'mappers.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/photo_repository.dart';
 import 'repositories/plan_document_repository.dart';
+import 'repositories/report_repository.dart';
 import 'repositories/stamped_repository.dart';
 import 'store_lock.dart';
 
@@ -15,9 +16,10 @@ import 'store_lock.dart';
 /// - no row names it, deleted or not, and it is older than a day; or
 /// - it is a plan file whose `documents` row is deleted and linked by no
 ///   version, catching a copy that the after-commit delete missed; or
-/// - it is a photo's original or display copy, or a receipt's or property
-///   document's file, and its row was deleted more than 30 days ago (Q63;
-///   S03-15 AC10, S03-18 AC12). The row stays.
+/// - it is a photo's original or display copy, a receipt's or property
+///   document's file, or a built report's PDF, and its row was deleted
+///   more than 30 days ago (Q63; S03-15 AC10, S03-18 AC12, S06-1 AC7).
+///   The row stays.
 ///
 /// Nothing else is: a deleted row keeps its file (Q63), apart from those.
 ///
@@ -25,8 +27,8 @@ import 'store_lock.dart';
 /// a type this version doesn't know is kept with its row (observations 196
 /// and 231, D16, O15).
 ///
-/// After deleting, each photo's and document's `file_states` row is brought
-/// in line with the files actually there, so a database restored from
+/// After deleting, each photo's, document's and built report's
+/// `file_states` row is brought in line with the files actually there, so a database restored from
 /// another phone or a backup never claims a file this phone doesn't have
 /// (S03-15 AC10; S03-18 AC12 with observation 230).
 class FileSweep {
@@ -37,7 +39,9 @@ class FileSweep {
     required this.clock,
     this.lock,
     PhotoFileStates? photoFiles,
-  }) : photoFiles = photoFiles ?? PhotoFileStates(documents.db);
+    ReportFileStates? reportFiles,
+  }) : photoFiles = photoFiles ?? PhotoFileStates(documents.db),
+       reportFiles = reportFiles ?? ReportFileStates(documents.db);
 
   final FileStore store;
   final DocumentRepository documents;
@@ -47,6 +51,10 @@ class FileSweep {
   /// The photo rows and their `file_states` rows; by default on the
   /// documents' database.
   final PhotoFileStates photoFiles;
+
+  /// The built reports' rows and their `file_states` rows (S06-1); by
+  /// default on the documents' database.
+  final ReportFileStates reportFiles;
 
   /// Held for the whole sweep, so a restore never unpacks or swaps files
   /// while it runs (S03-26).
@@ -67,6 +75,7 @@ class FileSweep {
     });
     await _reconcilePhotoStates(kept);
     await _reconcileDocumentStates(kept);
+    await _reconcileReportStates(kept);
     return deleted;
   }
 
@@ -103,6 +112,16 @@ class FileSweep {
       // The original whatever its extension, so one of a type a newer
       // version knows is kept with its row (observation 196, D16, O15).
       final stem = photoOriginalStem(photo.propertyId, photo.id);
+      if (stem != null) (isReleased ? releasedStems : namedStems).add(stem);
+    }
+    // A built report's PDF is kept while its row is live, and for 30 days
+    // after its delete, like a photo (S06-1 AC7).
+    for (final report in await reportFiles.allIncludingDeleted()) {
+      final deletedAt = report.deletedAt;
+      final isReleased = deletedAt != null && isPastRetention(deletedAt, now);
+      final path = report.fileKey?.relativePath;
+      if (path != null) (isReleased ? released : named).add(path);
+      final stem = reportStem(report.propertyId, report.id);
       if (stem != null) (isReleased ? releasedStems : namedStems).add(stem);
     }
     return FileSweepRule(
@@ -159,6 +178,31 @@ class FileSweep {
       if (state == null) continue;
       try {
         final stem = documentStem(row.propertyId, row.id);
+        await photoFiles.reconcile(
+          state,
+          hasOriginal: stem != null && keptStems.contains(stem),
+          displaySizeBytes: null,
+          at: now,
+        );
+      } on Object {
+        // Left as it is until the next start.
+      }
+    }
+  }
+
+  /// Brings each built report's `file_states` row in line with [kept], as
+  /// [_reconcileDocumentStates] does for documents (S06-1). Reports have no
+  /// display copy.
+  Future<void> _reconcileReportStates(Set<String> kept) async {
+    final states = await reportFiles.states();
+    if (states.isEmpty) return;
+    final keptStems = {for (final path in kept) ?pathStem(path)};
+    final now = clock();
+    for (final report in await reportFiles.allIncludingDeleted()) {
+      final state = states[report.id];
+      if (state == null) continue;
+      try {
+        final stem = reportStem(report.propertyId, report.id);
         await photoFiles.reconcile(
           state,
           hasOriginal: stem != null && keptStems.contains(stem),

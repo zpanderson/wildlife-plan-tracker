@@ -41,8 +41,9 @@ void main() {
 
   test('S02-5 AC1: schemaVersion is 2, the three new tables have the common columns', () async {
     // S03-7: changes has three more columns. S04-2: the latest version is
-    // 4. S05-1 (2026-12-05): the latest version is 5.
-    expect(data.db.schemaVersion, 5);
+    // 4. S05-1 (2026-12-05): the latest version is 5. S06-1 (2026-12-08): the latest
+    // version is 6.
+    expect(data.db.schemaVersion, 6);
     expect(await columnsOf('changes'), {
       ...commonColumns,
       'table_name',

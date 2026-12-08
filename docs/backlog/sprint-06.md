@@ -374,7 +374,7 @@ listed here by number.
 
 ### S06-1 Schema v6: answers and built reports
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-5, RPT-10, SYN-10, D1, D3, D5, D6, D8, D9, D12, D14, D16, D17, D50, D51, O15; design 6.2, 6.3, 6.11
 
 Plumbing; nothing a user sees changes. Sprint 6's one schema change
@@ -468,6 +468,148 @@ Plumbing; nothing a user sees changes. Sprint 6's one schema change
   impossible.
 - No screen, no text, no package.
 
+**Handoff (developer)**
+
+Built on 2026-12-08, on `afa5e7f`. No screen, no text and no package;
+nothing a user sees changes.
+
+*What changed* (paths under `app/`)
+
+- **Schema 6.** `lib/core/data/tables/report_answers.dart` and
+  `reports.dart` (new) as design 6.2: the common columns; `property_id`
+  TEXT NOT NULL with its foreign key (and `reports.plan_version_id` to
+  `plan_versions`); CHECKs only for "key not blank", app version not
+  blank, `json_valid(sections)`, pages and size above 0, the hash 64
+  lowercase hex characters (`length = 64 AND NOT GLOB '*[^0-9a-f]*'`) and
+  `filed_on`'s date pattern (the one `log_entries` uses); indexes
+  `report_answers_property_year` and `reports_property_year` on
+  `(property_id, year)`; no UNIQUE, no list CHECK. `tables/file_states.dart`:
+  `kind`'s list CHECK becomes a table CHECK "not blank".
+  `lib/core/data/database.dart`: both tables, `schemaVersion` 6 and
+  `_from5To6` in `stepByStep` (creates both tables and indexes, then
+  `TableMigration(schema.fileStates)`; no row made, no value changed).
+- **Generated** (`build_runner`, then `dart run drift_dev make-migrations`;
+  both run again at the end and change nothing):
+  `drift_schemas/app_database/drift_schema_v6.json`, `database.g.dart`,
+  `database.steps.dart` (`Schema6`, `from5To6`),
+  `test/drift/app_database/generated/schema.dart` and `schema_v6.dart`.
+- **Ids** (`lib/core/domain/ids.dart`): `reportAnswerId(propertyId, year,
+  fieldKey)` = `derivedId(['report_answers', propertyId, '<year>',
+  fieldKey])`.
+- **Files** (`lib/core/domain/stored_files.dart`): `FileKind.report`
+  (extension `pdf`), path `reports/<propertyId>/<id>.pdf`, a `reports`
+  case in `FileKey.tryParse`, `storedFileFolders` gains `reports`, and
+  `reportStem`. The backup and the restore swap needed nothing else.
+- **The sweep** (`lib/core/data/file_sweep.dart`): `reports` rows name
+  their file (path and stem) while live and for 30 days after the delete
+  (`isPastRetention`), then release it; a report's `file_states` row is
+  reconciled with the files there, as a document's is (S06-13 writes those
+  rows). `FileSweep` takes an optional `ReportFileStates`, defaulting to
+  the documents' database, so no caller changed.
+- **The registry** (`lib/core/data/write/table_registry.dart`):
+  `report_answers` (set once: `id`, `created_*`, `property_id`, `year`,
+  `field_key`; shared: `value`, `copied_from_year` in one group; history
+  for `value`; rules: the id is `reportAnswerId`'s, and an unknown key or
+  value is kept, read as no answer and never rewritten) and `reports`
+  (every build column set once; `filed_on` and `drive_file_id` shared; no
+  group, no history; a rule on tolerant `sections`).
+- **Repositories** (read only): `repositories/report_answer_repository.dart`
+  (`getYear`, `watchYear`: live rows of a property and year, as stored, by
+  key then id) and `repositories/report_repository.dart` (`getYear`,
+  `watchYear`: live rows, latest built first, each a `StoredReport` with
+  the row as stored and `sections` read by `readReportSections`, null when
+  it isn't a JSON list of strings; `Report.fileKey`; `ReportFileStates`
+  for the sweep).
+
+*Tests* (each criterion; files under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `drift/app_database/migration_v5_to_v6_test.dart`: the fresh shape (columns, types, NOT NULL, foreign keys, the exact CHECKs and only those, the indexes' columns, no UNIQUE), and each CHECK refusing and allowing |
+| 2 | `core/data/write/table_registry_test.dart` (group "S06-1 AC2", and the shared maps of set-once columns, groups and history); `core/data/write/wire_names_test.dart` (both tables, their columns, and `openTextValues`: `yes`, `no` and the nine section keys, with a check that no CHECK lists them) |
+| 3 | `migration_v5_to_v6_test.dart` (fresh and upgraded files: `report`, `mapTiles` and other kinds stored; `''`, spaces, tabs and line breaks refused); `core/data/schema_v3_test.dart` S03-7 AC12 now expects a blank kind refused |
+| 4 | `migration_v5_to_v6_test.dart`: a v5 file with two properties, a plan, entries, a feature, its placement, a boundary row, a plan file, a receipt, two photos, three `file_states` rows, owners, an account, an icon choice, a done mark, a reminder, a change and a setting; every value compared by storage class and bytes before and after; new tables empty; `foreignKeyProblems()` 0; `migrateAndValidate(db, 6)`; upgraded shape equals fresh. The generated simple-migration tests (`migration_test.dart`) now include every pair to 6 |
+| 5 | `migration_v5_to_v6_test.dart` (a v5 zip with its four stored files restores through the same step: rows byte for byte, files byte for byte, the photos' and the receipt's `file_states`); `core/domain/backup_test.dart` (a schema 6 manifest with a `reports/` file, checked with 5, is "newer version" even when the sizes would be damaged) |
+| 6 | `core/domain/ids_test.dart` (two values worked out with Python's `uuid5` over the netstring name, same three same id, each part changes it, table name first) |
+| 7 | `core/domain/stored_files_test.dart` (path, round trip, refused segments, the folder list); `core/data/file_sweep_test.dart` (unnamed after the grace period, live kept, deleted kept at exactly 30 days and swept 1 ms after, `file_states` reconciled); `core/data/backup_service_test.dart` (an export holds `reports/<p>/<id>.pdf`, a restore brings row and file back); `core/data/report_repository_test.dart` (`fileKey`) |
+| 8 | `core/data/report_answer_repository_test.dart`, `core/data/report_repository_test.dart`: unknown key, impossible value, blank-on-purpose and odd text handed out as stored; sections as an object, numbers, a mixed list, a string, an empty list, unknown keys; a later write through the write path (`RowWriter`, as S06-4 will) leaves the odd rows byte for byte |
+| 9 | Manual, for the owner's phone: install v0.6.0 over v0.5.0 with its data and check every property, plan, entry, feature, photo and document is as before |
+
+Shared helper: `test/support/report_rows.dart` (raw `reports` and
+`report_answers` rows, and rows read back by storage class and bytes).
+`test/core/data/backup_support.dart`'s `files()` now lists
+`storedFileFolders`.
+
+*Existing tests changed* (the latest version is 6, as S05-1 did for 5;
+each change carries a dated "S06-1 (2026-12-08)" comment): the version
+pins in `drift/app_database/migration_test.dart`, `migration_qa_test.dart`,
+`migration_recheck_qa_test.dart` (also 12 ignored statements, not 10:
+one more `user_version` write and the `file_states` rebuild),
+`migration_v3_to_v4_test.dart` (default `version: 6`),
+`migration_v3_to_v4_qa_test.dart` (v6's tables and indexes left out of the
+v4 comparison, and `file_states` compared with S06-1's one change
+undone), `migration_v4_to_v5_test.dart`, `migration_v4_to_v5_qa_test.dart`,
+`core/data/database_test.dart` (twenty-one tables),
+`schema_v2_test.dart`, `schema_v3_test.dart`, `backup_map_icons_test.dart`,
+`backup_schema_v3_test.dart`, `backup_restore_qa_test.dart`,
+`backup_hostile_zip_qa_test.dart` (the app's schema 6, so 7 is newer),
+`backup_restore_recovery_test.dart`,
+`backup_service_test.dart`; the restore swap's step lists gain
+`move in reports` (`backup_service_test.dart`,
+`backup_restore_qa_test.dart`, now 10 steps, `restore_kill_round6a_qa_test.dart`:
+the phones there have no `reports/` folder, so nothing is moved aside);
+`core/data/write/row_writer_test.dart` fills both new tables (18 shared
+tables). No test was weakened or deleted.
+
+*Runs* (from `app/`, 2026-12-08): `flutter analyze` no issues;
+`dart format --set-exit-if-changed lib test` 0 changed; the committed
+shards in UTC, with S06-3 in the tree (`TZ=UTC dart run
+tool/test_shards.dart --shard k --of 3 --run`): shard 1 +3257 ~1, shard 2
++3307 ~3, shard 3 +3364 ~8, all passed. The story's new tests and
+S06-3's once with `TZ=Australia/Sydney`: +84, all passed.
+
+*Probes* (each broken alone, the named tests failed, then restored;
+checksums of `lib/`, `test/` and `drift_schemas/` matched afterwards):
+Q1 `_from5To6` without the `file_states` rebuild (8 failed: AC3, AC4 and
+drift's simple migrations to 6); Q2 without the reports index (3); Q3
+`reportAnswerId` with the key before the year (1); Q4 `storedFileFolders`
+without `reports` (6: AC7's folder, sweep and backup tests); Q5 `tryParse`
+without the reports case (2); Q6 the sweep reading no report rows (2;
+leaving out only the path while keeping the stem is still safe and
+caught nothing, as designed: the stem alone keeps the file); Q7 a deleted
+report's file going at exactly 30 days (1); Q8 sections that aren't a
+list of strings read as a list (2); Q9 `value` and `copied_from_year`
+not one group (2); Q10 `filed_on` set once (2); Q11 the manifest's sizes
+checked before its schema (1); Q12 the answers' read leaving out keys
+not starting `pwd888.` (1); Q13 the hash CHECK taking uppercase (2, with
+`build_runner`); Q14 `file_states.kind` keeping its list CHECK (2, with
+`build_runner`).
+
+*Readings for QA*
+
+- **An older app and a v6 backup (design 6.3).** AC5 holds as written:
+  `checkBackupManifest` compares the schema first. But v0.5.0's restore
+  (`backup_service.dart` on `main`) runs `checkBackupListing` before it
+  reads the manifest, and that check refuses any name
+  `FileKey.tryParse` doesn't know, so v0.5.0 calls a v0.6.0 backup that
+  holds a built report's file "damaged or unsafe", not "made by a newer
+  version". A v0.6.0 backup with no `reports/` file (before S06-13 builds
+  one) gets "newer version". v0.5.0 can't change; for later folders, a
+  story could read the manifest's schema version before the names are
+  checked. Left for the analyst; the release notes may want to say
+  "update the app before restoring a newer backup".
+- **"Blank once trimmed."** SQLite's `trim(x)` trims spaces only, so the
+  three new CHECKs use `trim(x, char(9, 10, 13, 32))`: tabs and line
+  breaks alone are refused too. The older tables' CHECKs are unchanged.
+- **Nothing holds the section keys or `yes`/`no` in code yet**: they are
+  listed in `wire_names_test.dart` (`openTextValues`); S06-4 and S06-5
+  add the code that writes them.
+- **AC8's "later write"** is made through `RowWriter`, the write path the
+  repositories use; S06-4 adds the repository's own write.
+- **Manual for the owner's phone (AC9):** install v0.6.0 over v0.5.0 with
+  its data; open each property, its plan, entries, map features (and the
+  year selector on the map), photos and documents. Nothing new shows.
+
 ### S06-2 The PWD-888's fields and wording, and the logo
 
 Status: Todo
@@ -558,7 +700,7 @@ order, and the logo), which Developer 2 builds first.
 
 ### S06-3 One list of columns, and the CSV's text
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-4, SYN-8 (Next: the list it will write), D2, D6, D54; design 6.9
 
 Pure Dart in `core/domain/report/`.
@@ -603,6 +745,62 @@ Pure Dart in `core/domain/report/`.
 - **The guard is the CSV writer's alone** (D54); the column list holds
   raw values, so the Sheet (SYN-8) can write them as they are.
 - "Who logged it" is not a column yet (added at the end with USR-4).
+
+**Handoff (developer)**
+
+Built on 2026-12-08, on `afa5e7f` with S06-1 beside it. Pure Dart in
+`lib/core/domain/report/` (new folder); no screen, no package.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/domain/report/entry_columns.dart` (new): `ColumnType` (text,
+  number, date, instant, yesNo), `ExportColumn<T>` (permanent header, type,
+  raw value function, and `fractionDigits` for a number always written
+  with fixed decimals), `ExportPlanStatus` ("Planned", "Retired",
+  "Outside plan years", "Unplanned"), `ExportedEntry` (the plain input
+  S06-5 will build), `entryColumns` (design 6.9's 23, unmodifiable),
+  `compareFeatureNameText` and `sortExportedEntries` (start date, then
+  `createdAt`, then id).
+- `lib/core/domain/report/csv_text.dart` (new): `csvText` and `csvBytes`
+  (UTF-8), `csvCell` (a raw value to its cell by type; a value of the wrong
+  type is an `ArgumentError`), `guardCsvText`, `csvField` (RFC 4180),
+  `csvNumber`, `csvDate`, `csvInstant`, and the constants
+  `csvByteOrderMark`, `csvLineEnd`, `csvFormulaStarts`.
+
+*Tests* (`app/test/core/domain/report/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `entry_columns_test.dart`: the 23 headers and types in order, cost alone with two fixed decimals; a written-out version 1 list held as a prefix of the current one, shown to pass for a column added at the end and to fail for a rename, a move, a removal, a new type and an insert; the list can't change at run time |
+| 2 | `entry_columns_test.dart`: one-day and ranged dates; each plan status; activity label, practice text, unit name; no amount (amount and unit blank); cents to dollars (12345, 5, 0, none); features joined with "; " in name order ignoring case; "Logged on site" yes, no, blank, with the position as stored; late; no plan version; instants |
+| 3 | `csv_text_test.dart`: BOM bytes `EF BB BF`, CRLF only, a whole row written out, the header alone for no rows; quoting of commas, quotes (doubled), LF, CRLF, leading and trailing spaces and a trailing tab, and no quoting for others; numbers shortest with no exponent, cost `123.45`, `0.05`, `0.00`, `1000000.00`; dates, instants (microseconds dropped, local moments in UTC), "Yes", "No", empty cells |
+| 4 | `csv_text_test.dart`: `=`, `+`, `-`, `@`, tab, carriage return each guarded (quoted where needed), in the notes, the practice, the performer and the features; a negative longitude, the dates and the instants unguarded; the raw value of a text column unguarded |
+| 5 | `entry_columns_test.dart`: five entries in three orders sort by start date, then logged, then id; the list given is unchanged |
+
+*Runs*: as S06-1's handoff (the same tree): `flutter analyze` no issues;
+format 0 changed; shards in UTC 1 +3257 ~1, 2 +3307 ~3, 3 +3364 ~8;
+`TZ=Australia/Sydney flutter test test/core/domain/report` +22.
+
+*Probes* (each broken alone, run in `TZ=Australia/Sydney`, restored):
+P1 a header renamed (5 failed); P2 no byte order mark (2); P3 LF line
+ends (4); P4 no guard (1); P5 the guard on number cells (2); P6 edge
+spaces not quoted (2); P7 rows by id before when logged (1); P8 a unit
+kept with no amount (2); P9 the cost in shortest form (2); P10 quotes not
+doubled (2); P11 an instant written in local time (1); P12 a column
+removed (7).
+
+*Readings for QA*
+
+- The cost's raw value is dollars as a `double` (cents / 100), written
+  with two decimals; exact for any cost the app can store.
+- A cell is quoted for a tab at either end as well as a space; quoting
+  more never changes what a spreadsheet reads.
+- Numbers never use an exponent: `1e21` is written out in full and
+  `0.0000001` as such.
+- Dates are written from the value's own year, month and day (work dates
+  are UTC midnight, D2); instants are converted to UTC.
+- Feature names sort ignoring case, then exactly, as
+  `compareFeatureNames` does (without ids, which the input doesn't carry).
 
 ### S06-4 Answers: writing them, and starting from last year
 

@@ -580,7 +580,8 @@ void main() {
       final watch = Stopwatch()..start();
       final db = AppDatabase(NativeDatabase(file));
       addTearDown(db.close);
-      expect(await db.storedSchemaVersion(), 5);
+      // S06-1 (2026-12-08): on to version 6.
+      expect(await db.storedSchemaVersion(), 6);
       watch.stop();
       // Recorded in the QA report; the bound only catches a step that
       // grows far worse than linear.

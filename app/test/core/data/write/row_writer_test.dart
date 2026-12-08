@@ -641,6 +641,34 @@ void main() {
         ),
         stamp,
       );
+      // S06-1 (2026-12-08): the schema 6 shared tables.
+      await data.writer.insert(
+        data.db.reportAnswers,
+        ReportAnswersCompanion(
+          id: Value(reportAnswerId(property.id, 2026, 'pwd888.part3.member')),
+          propertyId: Value(property.id),
+          year: const Value(2026),
+          fieldKey: const Value('pwd888.part3.member'),
+          value: const Value('yes'),
+          copiedFromYear: const Value(2025),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.reports,
+        ReportsCompanion(
+          propertyId: Value(property.id),
+          year: const Value(2026),
+          appVersion: const Value('0.6.0'),
+          formRevision: const Value('07/08'),
+          sections: const Value('["form","cover"]'),
+          pageCount: const Value(38),
+          sizeBytes: const Value(4200000),
+          contentHash: Value('ab' * 32),
+          filedOn: const Value('2027-01-15'),
+        ),
+        stamp,
+      );
       await ReminderRepository(
         data.db,
         clock: data.stamps.clock,
@@ -668,8 +696,8 @@ void main() {
       // 8 tables in schema 2; S03-7 adds map_features, entry_features,
       // photos, property_owners and appraisal_accounts; S04-2
       // map_symbol_choices; S05-1 (2026-12-05) map_feature_placements and
-      // property_boundaries.
-      expect(tables, hasLength(16));
+      // property_boundaries; S06-1 (2026-12-08) report_answers and reports.
+      expect(tables, hasLength(18));
       for (final table in tables) {
         final rows = await data.db.select(table).get();
         expect(rows, isNotEmpty, reason: table.actualTableName);

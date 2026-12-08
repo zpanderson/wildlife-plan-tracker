@@ -15,6 +15,8 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/store_lock.dart';
 import 'package:wildlife_plan_tracker/core/domain/backup.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/stored_files.dart'
+    show storedFileFolders;
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart'
     show newId;
@@ -102,10 +104,11 @@ class BackupApp {
   /// Every row of every table, by table, in id order.
   Future<Map<String, List<Map<String, Object?>>>> rows() => rowsOf(db);
 
-  /// Every stored file under the store's folders, by path, with its bytes.
+  /// Every stored file under the store's folders, by path, with its bytes
+  /// (S06-1: `reports/` too).
   Map<String, List<int>> files() {
     final found = <String, List<int>>{};
-    for (final folder in ['documents', 'photos']) {
+    for (final folder in storedFileFolders) {
       final dir = Directory(p.join(root.path, folder));
       if (!dir.existsSync()) continue;
       for (final entity in dir.listSync(recursive: true, followLinks: false)) {
