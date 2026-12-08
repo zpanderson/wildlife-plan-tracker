@@ -165,4 +165,111 @@ void main() {
     expect(row.fileKey!.relativePath, 'reports/${property.id}/$id.pdf');
     expect(all.firstWhere((r) => r.id == 'not-a-uuid').fileKey, isNull);
   });
+
+  group('QA S06-1 (round 1)', () {
+    test(
+      'QA S06-1 AC8 (round 1): sections as deep as the CHECK takes (999 '
+      'lists inside one another) and a list of 10,000 keys are listed '
+      'without a throw: the first read as unknown, the second in order',
+      () async {
+        final deep = '${'[' * 999}${']' * 999}';
+        final many = [for (var i = 0; i < 10000; i++) 'key$i'];
+        await insertReportRow(
+          data.db,
+          id: 'deep',
+          propertyId: property.id,
+          sections: deep,
+        );
+        await insertReportRow(
+          data.db,
+          id: 'many',
+          propertyId: property.id,
+          createdAt: '2026-12-08T10:00:00.000Z',
+          sections: '[${many.map((k) => '"$k"').join(',')}]',
+        );
+        // One level more is refused by json_valid, so 999 is the deepest a
+        // row can hold.
+        await expectLater(
+          insertReportRow(
+            data.db,
+            id: 'deeper',
+            propertyId: property.id,
+            sections: '${'[' * 1001}${']' * 1001}',
+          ),
+          throwsA(anything),
+        );
+        final listed = await reports.getYear(property.id, 2026);
+        expect(listed.map((r) => r.id), ['many', 'deep']);
+        expect(listed.first.sections, many);
+        expect(listed.last.sections, isNull);
+        expect(listed.last.row.sections, deep);
+      },
+    );
+
+    test(
+      'QA S06-1 AC2 (round 1): through RowWriter a report\'s build '
+      'columns are set once (each change refused, the row unchanged), '
+      'while filed_on and drive_file_id change and keep no history',
+      () async {
+        final id = newId();
+        final stamp = await reports.stamp();
+        await reports.writer.insert(
+          data.db.reports,
+          ReportsCompanion(
+            id: Value(id),
+            propertyId: Value(property.id),
+            year: const Value(2026),
+            appVersion: const Value('0.6.0+7'),
+            formRevision: const Value('07/08'),
+            sections: const Value('["form","cover"]'),
+            pageCount: const Value(38),
+            sizeBytes: const Value(4200000),
+            contentHash: Value('ab' * 32),
+          ),
+          stamp,
+        );
+        final before = await storedRows(data.db, 'reports', reportColumns);
+        for (final change in [
+          const ReportsCompanion(year: Value(2025)),
+          const ReportsCompanion(appVersion: Value('0.6.1')),
+          const ReportsCompanion(formRevision: Value('01/27')),
+          const ReportsCompanion(sections: Value('["form"]')),
+          const ReportsCompanion(pageCount: Value(39)),
+          const ReportsCompanion(sizeBytes: Value(1)),
+          ReportsCompanion(contentHash: Value('cd' * 32)),
+        ]) {
+          await expectLater(
+            reports.writer.update(
+              data.db.reports,
+              id,
+              change,
+              await reports.stamp(),
+            ),
+            throwsStateError,
+            reason: '$change',
+          );
+        }
+        expect(await storedRows(data.db, 'reports', reportColumns), before);
+        await reports.writer.update(
+          data.db.reports,
+          id,
+          const ReportsCompanion(
+            filedOn: Value('2027-01-15'),
+            driveFileId: Value('drive-1'),
+          ),
+          await reports.stamp(),
+        );
+        final row = (await ReportFileStates(
+          data.db,
+        ).allIncludingDeleted()).single;
+        expect((row.filedOn, row.driveFileId), ('2027-01-15', 'drive-1'));
+        expect(
+          await (data.db.select(
+            data.db.changes,
+          )..where((c) => c.changedRowId.equals(id))).get(),
+          isEmpty,
+        );
+      },
+    );
+  });
 }

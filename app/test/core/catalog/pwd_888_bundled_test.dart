@@ -679,4 +679,142 @@ void main() {
       expect(found, isEmpty);
     });
   });
+
+  group('QA S06-2 (round 1)', () {
+    /// What [definition] breaks of version 1's keys
+    /// (`test/support/forms/pwd_888_keys_v1.txt`): a key gone, or one whose
+    /// kind or options changed. Keys it adds break nothing.
+    List<String> brokenKeys(FormDefinition definition, List<String> v1) {
+      final now = {
+        for (final f in definition.allFields)
+          f.fullKey: [
+            f.kindName,
+            if (f.kind == FormFieldKind.choice)
+              [for (final o in f.options) o.key].join('/'),
+          ].join(' '),
+      };
+      return [
+        for (final line in v1)
+          if (now[line.split(' ').first] != line.split(' ').skip(1).join(' '))
+            line,
+      ];
+    }
+
+    final v1 = [
+      for (final line in File(
+        'test/support/forms/pwd_888_keys_v1.txt',
+      ).readAsLinesSync())
+        if (line.isNotEmpty && !line.startsWith('#')) line,
+    ];
+
+    test("QA S06-2 AC1, AC3 (round 1): version 1's 439 keys, written out "
+        'once, are all in the file with the same kind and options, so a '
+        'key can only be added, never renamed, dropped or given another '
+        'kind (D6)', () {
+      expect(v1, hasLength(439));
+      expect({for (final l in v1) l.split(' ').first}, hasLength(439));
+      expect(brokenKeys(form, v1), isEmpty);
+      // Today's file is version 1 exactly, in the same order.
+      expect(
+        [for (final f in form.allFields) f.fullKey],
+        [for (final l in v1) l.split(' ').first],
+      );
+    });
+
+    test('QA S06-2 AC1 (round 1): the check above catches a renamed key, '
+        'a changed kind and a choice with other options, and lets an added '
+        'key through', () {
+      final json = File('assets/forms/pwd_888.json').readAsStringSync();
+      final decoded = jsonDecode(json) as Map<String, Object?>;
+      void edit(void Function(Map<String, Object?> field) change, String key) {
+        void walk(List<Object?> fields, String prefix) {
+          for (final f in fields.cast<Map<String, Object?>>()) {
+            final full = '$prefix.${f['key']}';
+            if (full == key) change(f);
+            walk((f['fields'] as List<Object?>?) ?? const [], full);
+          }
+        }
+
+        for (final part
+            in (decoded['parts']! as List<Object?>)
+                .cast<Map<String, Object?>>()) {
+          for (final item
+              in (part['items']! as List<Object?>)
+                  .cast<Map<String, Object?>>()) {
+            walk(
+              (item['fields'] as List<Object?>?) ?? const [],
+              'pwd888.${item['key']}',
+            );
+          }
+        }
+      }
+
+      // An added detail key breaks nothing.
+      edit(
+        (f) =>
+            (f['fields'] ??= <Object?>[]) as List<Object?>
+              ..add({'key': 'qa_added', 'kind': 'text', 'wordField': 999}),
+        'pwd888.part3.association_name',
+      );
+      expect(brokenKeys(parseFormDefinition(jsonEncode(decoded)), v1), isEmpty);
+      edit(
+        (f) => f['key'] = 'grubbers',
+        'pwd888.habitat.brush_management'
+        '.mechanical.grubber',
+      );
+      edit((f) => f['kind'] = 'longText', 'pwd888.part3.association_name');
+      edit(
+        (f) => (f['options']! as List<Object?>).removeLast(),
+        'pwd888.part3.member',
+      );
+      expect(brokenKeys(parseFormDefinition(jsonEncode(decoded)), v1), [
+        'pwd888.part3.member choice yes/no',
+        'pwd888.part3.association_name text',
+        'pwd888.habitat.brush_management.mechanical.grubber check',
+      ]);
+    });
+
+    test('QA S06-2 AC9 (round 1): no file in the checkout, whatever its '
+        "name, is one of TPWD's three files (by SHA-256) or a Word file (an "
+        'OLE2 compound file, or a zip holding word/document.xml)', () {
+      const tpwd = {
+        '9c7675501badc52a353ca15bf9110466c88c928f8f25019b7ce389bd0079ac96',
+        '22e5151bb6de2d89f122247f76a8973cac977746126d8c95a187b2da9bb9d66b',
+        '426efb0d2d09715a278223ebd47faa3c55ba2287454ee2f7d2bfeffd950d6141',
+      };
+      const ole2 = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+      final found = <String>[];
+      var files = 0;
+      void visit(Directory dir) {
+        for (final entity in dir.listSync(followLinks: false)) {
+          final name = entity.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+          if (entity is Directory) {
+            if (name.startsWith('.') || name == 'build') continue;
+            visit(entity);
+          } else if (entity is File) {
+            files++;
+            final bytes = entity.readAsBytesSync();
+            final isOle2 =
+                bytes.length >= 8 &&
+                [for (var i = 0; i < 8; i++) bytes[i] == ole2[i]]
+                    .every((same) => same);
+            final isDocx =
+                bytes.length > 4 &&
+                bytes[0] == 0x50 &&
+                bytes[1] == 0x4B &&
+                latin1.decode(bytes).contains('word/document.xml');
+            if (isOle2 ||
+                isDocx ||
+                tpwd.contains(sha256.convert(bytes).toString())) {
+              found.add(entity.path);
+            }
+          }
+        }
+      }
+
+      visit(Directory('..'));
+      expect(files, greaterThan(1000), reason: 'the whole checkout');
+      expect(found, isEmpty);
+    });
+  });
 }

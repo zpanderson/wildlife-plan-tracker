@@ -307,4 +307,49 @@ void main() {
       expect(given, [e, d, c, b, a], reason: 'the list given is unchanged');
     });
   });
+
+  group('QA S06-3 (round 1)', () {
+    test('QA S06-3 AC2 (round 1): an amount of 0 is an amount, so its unit '
+        'shows; an amount with no unit leaves the unit blank; features of '
+        'the same name in two cases both show, and an entry\'s list of '
+        'names is left as it was given', () {
+      expect(_value(_entry(amount: 0), 'Amount'), 0);
+      expect(_value(_entry(amount: 0), 'Unit'), 'acres');
+      expect(_value(_entry(unit: null), 'Unit'), isNull);
+      final names = ['gate', 'Gate', 'Feeder'];
+      final entry = _entry(features: names);
+      expect(_value(entry, 'Map features'), 'Feeder; Gate; gate');
+      expect(entry.featureNames, ['gate', 'Gate', 'Feeder']);
+      expect(() => entry.featureNames.add('x'), throwsUnsupportedError);
+    });
+
+    test('QA S06-3 AC5 (round 1): the order holds across a year end and for '
+        'entries logged in the same millisecond: by start date, then when '
+        'logged, then id', () {
+      final logged = DateTime.utc(2027, 1, 1, 0, 0, 0, 5);
+      final dec31 = _entry(id: 'z', start: DateTime.utc(2026, 12, 31));
+      final jan1b = _entry(
+        id: 'b',
+        start: DateTime.utc(2027, 1, 1),
+        created: logged,
+      );
+      final jan1a = _entry(
+        id: 'a',
+        start: DateTime.utc(2027, 1, 1),
+        created: logged,
+      );
+      final jan1Early = _entry(
+        id: 'c',
+        start: DateTime.utc(2027, 1, 1),
+        created: logged.subtract(const Duration(milliseconds: 1)),
+      );
+      expect(sortExportedEntries([jan1b, jan1a, dec31, jan1Early]), [
+        dec31,
+        jan1Early,
+        jan1a,
+        jan1b,
+      ]);
+      expect(sortExportedEntries(const []), isEmpty);
+    });
+  });
 }

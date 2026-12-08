@@ -175,4 +175,108 @@ void main() {
     expect((await answers.getYear(other.id, 2026)).map((r) => r.id), ['other']);
     expect(await answers.getYear(other.id, 2025), isEmpty);
   });
+
+  group('QA S06-1 (round 1): the registry on the write path', () {
+    /// The `changes` rows of [rowId], as (field, old, new), in order.
+    Future<List<(String, String?, String?)>> history(String rowId) async => [
+      for (final row in await (data.db.select(
+        data.db.changes,
+      )..where((c) => c.changedRowId.equals(rowId))).get())
+        (row.field, row.oldValue, row.newValue),
+    ];
+
+    test(
+      'QA S06-1 AC2 (round 1): through RowWriter, an answer\'s value '
+      'keeps its history (one change row per edit, before and after), '
+      'copied_from_year alone keeps none, and making the row keeps none',
+      () async {
+        final id = reportAnswerId(property.id, 2026, 'pwd888.part3.member');
+        await answers.writer.insert(
+          data.db.reportAnswers,
+          ReportAnswersCompanion(
+            id: Value(id),
+            propertyId: Value(property.id),
+            year: const Value(2026),
+            fieldKey: const Value('pwd888.part3.member'),
+            value: const Value('yes'),
+            copiedFromYear: const Value(2025),
+          ),
+          await answers.stamp(),
+        );
+        expect(await history(id), isEmpty);
+        // "Keep": the copy mark goes, the answer stays.
+        await answers.writer.update(
+          data.db.reportAnswers,
+          id,
+          const ReportAnswersCompanion(copiedFromYear: Value(null)),
+          await answers.stamp(),
+        );
+        expect(await history(id), isEmpty);
+        await answers.writer.update(
+          data.db.reportAnswers,
+          id,
+          const ReportAnswersCompanion(value: Value('no')),
+          await answers.stamp(),
+        );
+        // "Use the app's value" writes null (D27).
+        await answers.writer.update(
+          data.db.reportAnswers,
+          id,
+          const ReportAnswersCompanion(value: Value(null)),
+          await answers.stamp(),
+        );
+        expect(await history(id), [
+          ('value', '"yes"', '"no"'),
+          ('value', '"no"', null),
+        ]);
+      },
+    );
+
+    test('QA S06-1 AC2 (round 1): an answer\'s property, year and field key '
+        'are set once: the write path refuses a change to each and leaves '
+        'the row as it was', () async {
+      final id = reportAnswerId(property.id, 2026, 'pwd888.part3.member');
+      await answers.writer.insert(
+        data.db.reportAnswers,
+        ReportAnswersCompanion(
+          id: Value(id),
+          propertyId: Value(property.id),
+          year: const Value(2026),
+          fieldKey: const Value('pwd888.part3.member'),
+          value: const Value('yes'),
+        ),
+        await answers.stamp(),
+      );
+      final before = await storedRows(
+        data.db,
+        'report_answers',
+        reportAnswerColumns,
+      );
+      for (final change in [
+        ReportAnswersCompanion(propertyId: Value(other.id)),
+        const ReportAnswersCompanion(year: Value(2025)),
+        const ReportAnswersCompanion(fieldKey: Value('pwd888.part3.other')),
+        const ReportAnswersCompanion(
+          fieldKey: Value('pwd888.part3.other'),
+          value: Value('no'),
+        ),
+      ]) {
+        await expectLater(
+          answers.writer.update(
+            data.db.reportAnswers,
+            id,
+            change,
+            await answers.stamp(),
+          ),
+          throwsStateError,
+          reason: '$change',
+        );
+      }
+      expect(
+        await storedRows(data.db, 'report_answers', reportAnswerColumns),
+        before,
+      );
+      expect(await history(id), isEmpty);
+    });
+  });
 }

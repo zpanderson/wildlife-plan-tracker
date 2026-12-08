@@ -177,4 +177,37 @@ void main() {
       );
     });
   });
+
+  group('QA S06-1 AC6 (round 1): more known report answer ids', () {
+    // Worked out by QA with Python's uuid.uuid5 over the netstring name
+    // (2026-12-08), apart from the developer's two. Don't update them.
+    test('QA S06-1 AC6 (round 1): a nested field key, the next year, and '
+        "a package key (S06-4's) give the ids Python's uuid5 gives", () {
+      const property = '0b6f1f0e-1111-4aaa-8bbb-000000000001';
+      const grubber = 'pwd888.habitat.brush_management.mechanical.grubber';
+      expect(
+        reportAnswerId(property, 2026, grubber),
+        '9156daa7-cb28-5be6-b483-50218a624dd2',
+      );
+      expect(
+        reportAnswerId(property, 2027, grubber),
+        '5c9050de-c0ef-5974-86af-bf55fdd2b6e1',
+      );
+      expect(
+        reportAnswerId(
+          property,
+          2026,
+          'package.document.0b6f1f0e-5555-4aaa-8bbb-000000000001',
+        ),
+        'cd228a10-3ad5-5fff-8c7a-073e2f0341fd',
+      );
+      for (final year in [1, 999, 2026, 10000]) {
+        expect(
+          reportAnswerId(property, year, grubber),
+          matches(_uuidV5),
+          reason: '$year',
+        );
+      }
+    });
+  });
 }

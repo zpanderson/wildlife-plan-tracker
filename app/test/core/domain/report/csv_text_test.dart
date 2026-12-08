@@ -6,6 +6,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/number_input.dart'
+    show maxCostDollars;
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
@@ -254,6 +256,216 @@ void main() {
             .singleWhere((c) => c.header == 'Notes')
             .value(_entry(notes: '=x')),
         '=x',
+      );
+    });
+  });
+
+  group('QA S06-3 (round 1)', () {
+    test('QA S06-3 AC2 (round 1, as built, observation 6): the Activity '
+        "cells are the app's seven activity labels, pinned here so a change "
+        "to a label can't change the export unseen", () {
+      expect(
+        [
+          for (final activity in Activity.values)
+            csvText(entryColumns, [
+              ExportedEntry(
+                id: 'id',
+                startDate: DateTime.utc(2026, 3, 1),
+                endDate: DateTime.utc(2026, 3, 1),
+                activity: activity,
+                practice: null,
+                planStatus: ExportPlanStatus.planned,
+                isLate: false,
+                createdAt: DateTime.utc(2026, 3, 1),
+                updatedAt: DateTime.utc(2026, 3, 1),
+              ),
+            ]).split('\r\n')[1].split(',')[2],
+        ],
+        [
+          'Habitat control',
+          'Erosion control',
+          'Predator control',
+          'Supplemental water',
+          'Supplemental food',
+          'Supplemental shelter',
+          'Census counts',
+        ],
+      );
+    });
+
+    /// RFC 4180 read back: records of fields, split on commas and CRLF
+    /// outside quotes, with doubled quotes undone. Written apart from the
+    /// writer, so the two can't share a mistake.
+    List<List<String>> readCsv(String text) {
+      final records = <List<String>>[];
+      var record = <String>[];
+      final field = StringBuffer();
+      var quoted = false;
+      var i = 0;
+      while (i < text.length) {
+        final c = text[i];
+        if (quoted) {
+          if (c == '"' && i + 1 < text.length && text[i + 1] == '"') {
+            field.write('"');
+            i += 2;
+            continue;
+          }
+          if (c == '"') {
+            quoted = false;
+          } else {
+            field.write(c);
+          }
+          i++;
+          continue;
+        }
+        if (c == '"') {
+          expect(field.toString(), isEmpty, reason: 'a quote mid-field');
+          quoted = true;
+        } else if (c == ',') {
+          record.add(field.toString());
+          field.clear();
+        } else if (c == '\r') {
+          expect(text[i + 1], '\n', reason: 'a bare CR outside quotes');
+          record.add(field.toString());
+          field.clear();
+          records.add(record);
+          record = <String>[];
+          i++;
+        } else {
+          expect(c, isNot('\n'), reason: 'a bare LF outside quotes');
+          field.write(c);
+        }
+        i++;
+      }
+      expect(quoted, isFalse, reason: 'an open quote at the end');
+      expect(record, isEmpty, reason: 'the last line ends with CRLF');
+      expect(field.toString(), isEmpty);
+      return records;
+    }
+
+    test('QA S06-3 AC3, AC4 (round 1): rows full of commas, quotes, CR, LF, '
+        'CRLF, edge spaces and tabs, formula starts, accents, emoji and a '
+        '2,000-character note read back by an RFC 4180 reader as 23 cells '
+        'each, every text cell exactly its guarded raw value', () {
+      final nasty = [
+        'a,b',
+        '"',
+        '""',
+        'x\ry',
+        'x\ny',
+        'x\r\ny',
+        '\r\n',
+        ' ',
+        '\t',
+        ' lead',
+        'trail\t',
+        '=1+1',
+        '+',
+        '-',
+        '@',
+        '\t=x',
+        '\r=x',
+        "'already",
+        'é “ü” 🦌 ☐',
+        '',
+        '${'ab,"c\r\n' * 285}vwxyz',
+      ];
+      expect(nasty.last.length, 2000);
+      final entries = [
+        for (final (i, text) in nasty.indexed)
+          _entry(
+            notes: text,
+            practice: nasty[(i + 3) % nasty.length],
+            performedBy: nasty[(i + 7) % nasty.length],
+            features: [text, nasty[(i + 11) % nasty.length]],
+          ),
+      ];
+      final text = csvText(entryColumns, entries);
+      expect(text.indexOf(csvByteOrderMark), 0);
+      expect(text.lastIndexOf(csvByteOrderMark), 0);
+      // (Dart's utf8.decode drops a leading byte order mark, so the
+      // bytes are compared.)
+      expect(csvBytes(entryColumns, entries), [
+        0xEF,
+        0xBB,
+        0xBF,
+        ...utf8.encode(text.substring(1)),
+      ]);
+      final records = readCsv(text.substring(1));
+      expect(records, hasLength(entries.length + 1));
+      expect(records.first, [for (final c in entryColumns) c.header]);
+      for (final (i, entry) in entries.indexed) {
+        final cells = records[i + 1];
+        expect(cells, hasLength(23), reason: 'row $i');
+        for (final (j, column) in entryColumns.indexed) {
+          final raw = column.value(entry);
+          final expected = raw == null
+              ? ''
+              : column.type == ColumnType.text
+              ? guardCsvText(raw as String)
+              : csvCell(column, raw);
+          expect(cells[j], expected, reason: 'row $i, ${column.header}');
+        }
+      }
+    });
+
+    test('QA S06-3 AC2, AC3 (round 1): the cost is exact for every cent from '
+        '0 to 20,000.00 dollars and for the top 10,000 cents below the '
+        "app's largest cost (10,000,000.00 dollars)", () {
+      final cost = entryColumns.singleWhere((c) => c.header == 'Cost (USD)');
+      String exact(int cents) =>
+          '${cents ~/ 100}.${'${cents % 100}'.padLeft(2, '0')}';
+      final top = (maxCostDollars * 100).round();
+      expect(top, 1000000000);
+      for (final cents in [
+        for (var c = 0; c <= 2000000; c++) c,
+        for (var c = top - 10000; c <= top; c++) c,
+      ]) {
+        final written = csvCell(cost, cost.value(_entry(costCents: cents)));
+        if (written != exact(cents)) {
+          fail('$cents cents written as $written');
+        }
+      }
+    });
+
+    test('QA S06-3 AC2, AC3 (round 1): an instant given in local time near '
+        'midnight is written in UTC in any time zone; a zero amount keeps '
+        'its unit; numbers below zero and zero are not guarded', () {
+      final utc = DateTime.utc(2026, 12, 31, 23, 30, 0, 250);
+      final local = utc.toLocal();
+      expect(csvInstant(local), '2026-12-31T23:30:00.250Z');
+      expect(
+        csvInstant(DateTime.utc(2027, 1, 1, 0, 0, 0, 1).toLocal()),
+        '2027-01-01T00:00:00.001Z',
+      );
+      final row = _row(
+        csvText(entryColumns, [
+          ExportedEntry(
+            id: 'id',
+            startDate: DateTime.utc(2026, 12, 31),
+            endDate: DateTime.utc(2027, 1, 1),
+            activity: Activity.census,
+            practice: '',
+            planStatus: ExportPlanStatus.unplanned,
+            amount: 0,
+            unit: PracticeUnit.head,
+            hours: -1.5,
+            costCents: -5,
+            loggedOnSite: true,
+            loggedLatitude: -0.000001,
+            loggedLongitude: -180,
+            loggedAccuracyM: 0,
+            isLate: false,
+            createdAt: local,
+            updatedAt: DateTime.utc(2027, 1, 1, 0, 0, 0, 1).toLocal(),
+          ),
+        ]),
+      );
+      expect(
+        row,
+        '2026-12-31,2027-01-01,Census counts,,Unplanned,0,head,-1.5,-0.05,,,Yes,'
+        '-0.000001,-180,0,,0,0,No,,2026-12-31T23:30:00.250Z,'
+        '2027-01-01T00:00:00.001Z,id',
       );
     });
   });
