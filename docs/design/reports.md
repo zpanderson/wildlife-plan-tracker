@@ -1803,6 +1803,8 @@ eight practices touches eight or so items.
 
 ## 8. Proposed decisions
 
+*Accepted by the owner on 2026-12-08 (O65) and recorded in `decisions.md`; Q226 answered yes (O66).*
+
 All proposed on 2026-12-07. **D49, D52, D53 and D55 were revised on
 2026-12-08 for O62 to O64;** D50, D51 and D54 are unchanged. None is
 accepted yet. For `decisions.md`, under "From the reports design".
