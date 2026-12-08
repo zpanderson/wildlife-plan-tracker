@@ -157,6 +157,28 @@ void main() {
     }
   });
 
+  test(
+    'S06-4 (design 6.6, Q228): no catalog key in practices.json has a '
+    "dot, so an item_for answer's third segment is the whole catalog key",
+    () {
+      // Read from the file itself, not through the parser, so a looser parser
+      // couldn't hide one.
+      final json = jsonDecode(
+        File('assets/catalog/practices.json').readAsStringSync(),
+      ) as Map<String, Object?>;
+      final keys = [
+        for (final practice
+            in (json['practices']! as List<Object?>)
+                .cast<Map<String, Object?>>())
+          practice['key']! as String,
+      ];
+      expect(keys, hasLength(catalog.practices.length));
+      for (final key in keys) {
+        expect(key, isNot(contains('.')), reason: key);
+      }
+    },
+  );
+
   test('S01-3 AC4: the 11 seasonal calendar practices have their windows', () {
     expect(calendarWindows, hasLength(11));
     calendarWindows.forEach((key, window) {

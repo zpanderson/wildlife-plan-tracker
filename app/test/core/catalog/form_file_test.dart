@@ -396,4 +396,59 @@ void main() {
       expect(seen, hasLength(greaterThan(2)));
     });
   });
+
+  group('S06-4: item_for is reserved for the answers (design 6.4, Q228)', () {
+    Map<String, Object?> firstPart(Map<String, Object?> json) =>
+        (json['parts']! as List<Object?>).first! as Map<String, Object?>;
+    Map<String, Object?> firstItem(Map<String, Object?> json) =>
+        (firstPart(json)['items']! as List<Object?>).first!
+            as Map<String, Object?>;
+
+    for (final key in ['item_for', 'item_for.habitat', 'item_former']) {
+      test('S06-4: a part key "$key" is refused', () {
+        expect(
+          () => parseFormDefinition(
+            formFile((json) => firstPart(json)['key'] = key),
+          ),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              contains('reserved'),
+            ),
+          ),
+        );
+      });
+
+      test('S06-4: an item key "$key" is refused', () {
+        expect(
+          () => parseFormDefinition(
+            formFile((json) => firstItem(json)['key'] = key),
+          ),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              contains('reserved'),
+            ),
+          ),
+        );
+      });
+    }
+
+    test('S06-4: a key with item_for later on, or a field named so, is '
+        'read', () {
+      final form = parseFormDefinition(
+        formFile((json) {
+          firstItem(json)['key'] = 'habitat.item_for';
+          ((firstItem(json)['fields']! as List<Object?>).first!
+                  as Map<String, Object?>)['key'] =
+              'item_for';
+        }),
+      );
+      expect(form.allItems.first.key, 'habitat.item_for');
+      expect(isReservedFormKey('habitat.item_for'), isFalse);
+      expect(isReservedFormKey('item_for'), isTrue);
+    });
+  });
 }

@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -19,6 +20,10 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart'
+    show itemForSegment;
+import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/domain/report_requirement.dart';
 
 const _common = [
@@ -289,6 +294,21 @@ const openTextValues = <String, List<String>>{
   ],
 };
 
+/// The forms of `report_answers.field_key` that aren't the form's own
+/// fields (S06-4; design 6.2, 6.4 and 6.6 at `76e82ff`, Q228 (b)):
+/// permanent like a field key (D6). `<documentId>` is a document's id,
+/// `<catalogKey>` a catalog practice's key (no dot), `<itemKey>` an item's
+/// key in the form's file. There is no `package.include_form` (O68).
+const answerKeyForms = [
+  'package.document.<documentId>',
+  'pwd888.item_for.<catalogKey>.<itemKey>',
+];
+
+/// A `choice` answered "neither box, on purpose" (design 6.2 at `76e82ff`,
+/// Q228 (a)): stored as the empty value, beside its options' keys (which
+/// `test/support/forms/pwd_888_keys_v1.txt` pins with each choice).
+const emptyChoiceValue = '';
+
 /// The enum values stored by name, by enum.
 const storedEnumNames = <String, List<String>>{
   'Activity': [
@@ -536,5 +556,28 @@ void main() {
         expect(sql, isNot(contains("'$value'")), reason: '$column $value');
       }
     }
+  });
+
+  test("S06-4, D6: the answers' stored constants are the listed wire names: "
+      "a box's yes and no, a choice's empty value, and the package's and "
+      "item_for answers' keys", () {
+    expect(checkAnswerValues, openTextValues['report_answers.value']);
+    expect([answerYes, answerNo], ['yes', 'no']);
+    expect(choiceNeither, emptyChoiceValue);
+    final form = parseFormDefinition(
+      File('assets/forms/pwd_888.json').readAsStringSync(),
+    );
+    expect([
+      packageDocumentKey('<documentId>'),
+      itemForKey(form, '<catalogKey>', '<itemKey>'),
+    ], answerKeyForms);
+    expect(packageKeySegment, 'package');
+    expect(itemForSegment, 'item_for');
+  });
+
+  test("S06-5, D6: the report's section keys are the listed wire names", () {
+    expect([
+      for (final section in ReportSection.values) section.name,
+    ], openTextValues['reports.sections']);
   });
 }
