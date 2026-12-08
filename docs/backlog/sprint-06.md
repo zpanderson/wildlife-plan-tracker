@@ -1147,7 +1147,7 @@ drops the byte order mark, so compare the file's bytes.
 
 ### S06-4 Answers: writing them, and starting from last year
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-9, RPT-10, NFR-14, NFR-15, D5, D11, D27, D41, D45, D50 (as amended, Q232), D55, Q228; design 6.2, 6.4, 6.6, 6.10
 
 **Acceptance criteria**
@@ -1251,9 +1251,151 @@ Traces: RPT-9, RPT-10, NFR-14, NFR-15, D5, D11, D27, D41, D45, D50 (as amended, 
   the package has no switch and no answer for it, and no build writes
   that key. (Updated on 2026-12-08 for O68.)
 
+**Handoff (developer, 2026-12-08)**
+
+Built on `d581a4d` (S06-1 to S06-3 `Done`). **Q228 as the architect
+answered it:** built to `docs/design/reports.md` at `76e82ff`, 6.2 ("What
+a value holds"), 6.4 ("The file's names, format 1"), 6.6 (`item_for`) and
+section 9 ("Changes proposed on 2026-12-08"), not to this story's text
+above, which the analyst is updating: a `choice` may also be empty
+(neither box, on purpose), and the item for a practice is one answer per
+candidate, `pwd888.item_for.<catalogKey>.<itemKey>`, `yes` or `no`. The
+owner hasn't yet accepted D50's amendment (Q232); if the answer is no,
+only `answer_rules.dart`'s constants, `itemForSegment` and their tests
+change. No screen, no text, no package, no schema change (v6 as S06-1
+left it; nothing new is stored). Developer 2's files (`tool/forms/`,
+`tool/generate_form_layout.dart`, `pwd_888.json`) are untouched; I
+changed `core/catalog/form_file.dart` now, as asked, ahead of S06-10.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/domain/report/answer_rules.dart` (new, pure): the stored
+  constants `answerYes`, `answerNo` (`checkAnswerValues`),
+  `choiceNeither` (`''`), `packageKeySegment`, `packageDocumentKeyPrefix`
+  with `packageDocumentKey(id)` / `packageDocumentIdOf(key)`,
+  `itemForKey(form, catalogKey, itemKey)` and `itemForPartsOf(form, key)`
+  (the third segment is the catalog key, the rest the item's key), and
+  `candidateItems(form, catalogKey)` (the items listing a catalog key,
+  when two or more do; for S06-6). `AnswerSpec` (kind, values a box or
+  choice can hold, `carry`, `maxLength`) and `answerSpec(form, key)` for
+  the three kinds of key: a form field (from the file; a `choice` holds
+  an option's key or `''`), `package.document.<id>` (`yes`/`no`,
+  carried) and `pwd888.item_for.<catalogKey>.<itemKey>` (`yes`/`no`,
+  carried, only for an item the form has whose `catalogKeys` lists the
+  catalog key). The one validation, D11:
+  `answerProblem(form, key:, value:, year:, today:)` giving an
+  `AnswerProblem` (`malformedKey`, `unknownKey`, `futureYear`, `tooLong`,
+  `notAValue`) or null; `answerValueProblem`, `cleanAnswer` (a blank's
+  text trimmed) and `readsAsAnswer` (tolerant reading, D16, D50).
+- `lib/core/data/repositories/report_answer_repository.dart`: the writes.
+  `writeAnswer` (one field; null is "Use the app's value"), `saveAnswers`
+  (an editor's save with `opened` and `values`, D41: only what differs
+  from what it opened with, validated first, one transaction),
+  `keepAnswer` ("Keep": clears `copied_from_year`, value unchanged) and
+  `putAnswer` (the write below validation, for the service's copy). Every
+  write goes through `RowWriter` with `reportAnswerId`'s id; a refusal is
+  `WriteRefused(invalid)`, a missing or deleted property
+  `WriteRefused(gone)`, writing nothing.
+- `lib/core/data/report_service.dart` (new): `ReportService` with
+  `latestEarlierYear(form, propertyId, year)` (what "Start from 2025's
+  answers" names, S06-9) and `startFromYear(form, propertyId, year)`
+  returning `CopiedAnswers` (`fromYear`, `copied`; null when there is no
+  earlier year), in one transaction.
+- `lib/core/data/providers.dart`: `reportAnswerRepositoryProvider`,
+  `reportServiceProvider`.
+- `lib/core/domain/report/form_definition.dart`: `isWellFormedFormKey`
+  moved here from `core/catalog/form_file.dart`, so the domain's
+  validation can use it (the domain imports nothing from `core/catalog/`);
+  `form_file.dart` uses it and re-exports it, so its callers and tests
+  are unchanged. The rule itself is the same. Also `itemForSegment`
+  (`item_for`) and `isReservedFormKey`, here so the parser keeps its
+  dart:-and-relative imports.
+- `lib/core/catalog/form_file.dart`: the parser refuses a part or item
+  key that is, or starts with, `item_for` ("reserved"), design 6.4.
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `core/data/report_answer_repository_test.dart`, group "S06-4: writing answers": the first answer makes the row with `reportAnswerId`'s id through the write path (stamped, no history for the insert); the same value again (and the same text with spaces around it) leaves the row and `changes` as they were; "Use the app's value" keeps the row with null, and writes nothing with no row; stored trimmed, the empty text kept; a value brings back a deleted row, null doesn't |
+| 2 | `core/domain/report/answer_rules_test.dart` (group "S06-4 AC2", 16 tests: 200 and 2,000 at and over the limit, in emoji, ZWJ sequences and "É"; spaces not counted; empty accepted; `yes`/`no` exactly, never trimmed; a choice's option keys on the bundled form and on a form with `low`/`high`; nine malformed keys; unknown keys and an unknown kind; the future year; null for every known key; `package.document.<id>`, and `package.include_form` unknown; an empty choice taken, `' '` and an empty check refused (Q228 (a)); `pwd888.item_for.<catalogKey>.<itemKey>` takes `yes`/`no` for every candidate of the three shared practices, refused for no such item, an item not listing the catalog key, a key of the wrong shape or another form's segment (Q228 (b))); and the repository's group "S06-4 AC2: refused as WriteRefused(invalid), writing nothing" (10 tests, each checking no row and no `changes` row; the year judged on the local date at 00:30 on Jan 1, 2027; one bad field refuses the whole save; a deleted property is `gone`; an empty choice stored apart from null; `item_for` written and refused) |
+| 3 | `report_answer_repository_test.dart`: only differing fields are written (an unchanged one keeps its row and stamps); a field another write changed meanwhile keeps that write's value; a field changed back, or only by spaces, isn't written |
+| 4 | `report_answer_repository_test.dart`, group "S06-4 AC4" (6): editing (alone or in a save) and "Use the app's value" clear the mark in the same write, one stamp; "Keep" clears it with no history of the value, and twice changes nothing; writing the copied value itself is a "Keep"; "Keep" with no row writes nothing and is refused for an unknown key or a future year. Also `report_service_test.dart`'s last S06-4 test (a copy edited) |
+| 5 | `core/data/report_service_test.dart`, group "S06-4 AC5" (12): what carries and what doesn't (Part I, Part II, an item's own box, an amount, a date) with `package.document.<id>` and `item_for` answers (`yes` and `no`) carried, and one whose pair the form doesn't have left; the latest earlier year with any live, non-null answer, skipping deleted, null, unknown-key and impossible-value rows; a latest year with nothing that carries copies 0; no earlier year gives null; into no row, a null value or a deleted row only (an answer and the empty answer kept); a copied empty answer and an empty choice; an unknown key neither copied nor changed (rows byte for byte); impossible values not copied; run twice gives the same rows and no `changes`; two databases from the same rows give the same rows; one transaction (a failing write partway leaves nothing); future year `invalid`, deleted property `gone`. `answer_rules_test.dart` "S06-4 AC5" (2): no field of Part I or II, no item's own box and no field with a fill rule but `workSummary` carries on the bundled form; what reads as an answer |
+| 6 | `report_answer_repository_test.dart`, "S06-4 AC6": four changes of a value, each in `changes` with the earlier value (as JSON), the table and the property |
+
+`core/data/write/wire_names_test.dart` (observation 3, reading 3): a
+new list `answerKeyForms` (`package.document.<documentId>`,
+`pwd888.item_for.<catalogKey>.<itemKey>`), `emptyChoiceValue` (`''`),
+and a test holding `answerYes`, `answerNo`, `checkAnswerValues`,
+`choiceNeither`, `packageDocumentKey`, `itemForKey`, `packageKeySegment`
+and `itemForSegment` to them and to `openTextValues`.
+
+Section 9's new criterion: `core/catalog/form_file_test.dart`, group
+"S06-4: item_for is reserved" (7: `item_for`, `item_for.habitat` and
+`item_former` refused as a part key and as an item key; `item_for` later
+in a key, or as a field's key, read); `core/catalog/catalog_test.dart`,
+"S06-4 …: no catalog key in practices.json has a dot" (read from the
+file, not through the parser).
+
+*Runs* (the tree with S06-4 and S06-5 together, after the Q228 change):
+`flutter analyze` no issues; `dart format --set-exit-if-changed lib test`
+0 changed; the committed shards, from `app/`, `dart run
+tool/test_shards.dart --shard k --of 3 --run`: shard 1 +3523 ~1, shard 2
++3273 ~1, shard 3 +3306 ~10, all passed. `TZ=Australia/Sydney flutter
+test test/core/domain/report test/core/data/report_answer_repository_test.dart
+test/core/data/report_service_test.dart test/core/app/report_providers_test.dart
+test/core/data/write/wire_names_test.dart test/core/catalog/form_file_test.dart
+test/core/catalog/catalog_test.dart`: +176, all passed (the same files
+also passed in `America/Chicago` and `Pacific/Kiritimati` before the
+Q228 change).
+
+*Probes* (each broken alone, then restored): `startFromYear` without its
+transaction (AC5's transaction test fails).
+
+*Readings, for QA, the analyst and the architect*
+
+1. **Q228, as answered at `76e82ff`** (Q232 pending): a choice's values
+   are its option keys then `''` (`_fieldSpec`'s `choice` case), and an
+   `item_for` answer is valid for any item the form has whose
+   `catalogKeys` lists the catalog key, as 6.6 and 6.10 state it. So a
+   pair whose practice the form lists in one item only
+   (`brush_management` with `habitat.brush_management`) is accepted too;
+   the screen (S06-9) only offers candidates of practices in several
+   items. **For the architect:** say if such a pair should be refused.
+   `predator_management` and `predator_control_pre_fawning` are listed by
+   all seven predator items, so they have seven candidates each.
+2. **"The latest earlier year"** follows AC5's words: the latest year
+   with any live answer that reads as an answer. The developer note says
+   "with an answer to copy"; the two differ when the latest year has only
+   answers that don't carry (Part I overrides, say): AC5's reading takes
+   that year and copies nothing (S06-9's "No answers to copy from
+   2025."), the note's would skip to an older year. **For the analyst:**
+   say which is meant; it is one query in `latestEarlierYear`.
+3. **A key this build doesn't know is refused** (`unknownKey`, reason
+   `invalid`), not only a malformed one: writing it would rewrite a row
+   this build can only keep (D16, the registry's rule). The same for a
+   field of a kind this build doesn't know.
+4. **A blank's answer is stored trimmed**, and its length is counted
+   trimmed, as `maxLengthError` counts it; a check or choice value is
+   taken exactly (`" yes"` is refused).
+5. **Writing an answer clears the copy mark** in the same write, even
+   when the value is the copied one: it is then a person's answer, the
+   same as "Keep".
+6. **Reading tolerantly includes length:** a stored text over its limit
+   (only another phone or a backup could leave one) reads as no answer
+   and is neither copied nor counted as the year's answer. S06-6 may want
+   to show it; it is kept as stored either way.
+7. **Observation 4:** `pwd888.certification.date` is treated like any
+   other `text` field (200 characters, not carried, no rule). **For the
+   analyst** (with S06-8 and S06-9): whether the review offers it at all.
+8. **A refused property** (missing or deleted) is `WriteRefused(gone)`,
+   as `place_writes.dart` does; `startFromYear` checks the year before
+   anything else, then the property, inside its transaction.
+
 ### S06-5 The year's report: the model
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-1, RPT-2 (as O64 changes it), RPT-5, LOG-8, LOG-14, PHO-4, PHO-5, PHO-10, D2, D7, D12, D37, D51, D52; design 6.5, 6.7
 
 Pure Dart in `core/domain/report/`, and one read in `ReportService`.
@@ -1319,6 +1461,120 @@ Pure Dart in `core/domain/report/`, and one read in `ReportService`.
 - `core/app/report_providers.dart` exposes the report for the current
   property and a year, rebuilt when rows change (S06-8 AC7 relies on
   it).
+
+**Handoff (developer, 2026-12-08)**
+
+Built on `d581a4d` with S06-4 beside it (they share
+`report_service.dart`). No screen, no text, no package, no schema
+change.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/domain/report/report_inputs.dart` (new, pure): the plain
+  inputs. `ReportProperty` (name, majority county's name, additional
+  counties' names, total acres), `ReportOwner`, `ReportAccount` (number,
+  county's name), `ReportEntry` (`EntryInfo` plus `loggedOn`, the local
+  date it was saved, the stored instants, hours, cost, performer, notes,
+  logged position and the linked feature ids), `ReportFeature` (with
+  `deleted`), `ReportPhoto` (`isOnPhone`, `takenOn` and `addedOn` as local
+  dates), `ReportDocument` (`isOnPhone`), `ReportAnswerInfo`, and
+  `ReportInputs` (plans as `PropertyPlans`, done marks, features,
+  today's boundary and its rows, the form, and the catalog as names by
+  key).
+- `lib/core/domain/report/year_report.dart` (new, pure): `ReportSection`
+  (the nine permanent keys, `name` stored), `ReportCover`,
+  `ReportWorkEntry` (status, practice, feature names, `LoggedSiteStatus`,
+  late, photos, and its `ExportedEntry`), `ReportWorkGroup`,
+  `ReportDocumentMark` (`page`, `sentSeparately`, `missing`),
+  `ReportDocumentItem`, `YearReport` (year, `builtOn`, form, answers by
+  key, cover, plan, summary, work, `exportedEntries` for the CSV, photos,
+  documents, the year's map features and boundary, and `sections`), and
+  `buildYearReport(inputs, year:, today:)`. It calls `PropertyPlans.forYear`,
+  `retiredIn`, `buildYearDashboard`, `classifyEntries`,
+  `loggedSiteBoundary` and `loggedSiteStatus`, `isLate`, `photoDate`,
+  `featuresIn`, `boundaryIn`, `versionInEffectOn`, `storedFileKind` and
+  `readsAsAnswer`; no rule is worked out again.
+- `lib/core/data/report_service.dart`: `readInputs(propertyId, year,
+  form:, catalog:, counties:)`, one transaction, null for a missing or
+  deleted property. The catalog and the county directory are optional
+  inputs (names only).
+- `lib/core/app/report_providers.dart` (new): `yearReportProvider`
+  (`PropertyYear` to `YearReport?`), a stream worked out again whenever
+  one of `reportTables` changes (drift's table updates on the 15 tables
+  `readInputs` reads), or today, the form, the catalog or the county
+  directory. It waits for the form (its error is the provider's) and for
+  the catalog and directory to settle (a failed one gives no names).
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `core/domain/report/year_report_test.dart`, "S06-5 AC1" (2): the same inputs give an equal report (the whole report written out as plain values, the CSV text included), and the date built is today as passed in. No clock or zone: the existing `core/domain/no_flutter_imports_test.dart` (S03-24 AC3's scan) covers `core/domain/report/` and passes |
+| 2 | `core/data/report_service_test.dart`, "S06-5 AC2" (10), on rows written through the repositories: property, owners (all six fields) and accounts with county names; plan versions and practices, the year's live entries (not last year's, not a deleted one) with their links, position, hours, cost; done marks; the local date logged (an entry saved at 00:30 on Jan 1, 2027 is late); features with deleted ones marked, today's boundary and its rows, and "Logged on site" read through them; photos of the year's entries and of features, with the file state as a flag and the taken date read locally (00:30 on May 6); documents (an entry's, the property's own; not plan files, not deleted ones, not last year's); the year's answers, the form, the catalog; null for no or a deleted property; **one transaction** (a rename and an answer written while it reads are seen both or neither); no directory reads "County 48053" |
+| 3 | `year_report_test.dart`, "S06-5 AC3" (3): every fact; in the current year a version taking effect after today isn't yet in effect, in a later year it is; a version whose plan years exclude the year isn't in effect for it |
+| 4 | `year_report_test.dart`, "S06-5 AC4": the summary written out equals `buildYearDashboard`'s for the same inputs (practices, 3 of 7, unplanned, outside the plan's years, retired), and what it says is checked too |
+| 5 | `year_report_test.dart`, "S06-5 AC5" (3): each live entry once under counted, retired, outside the plan's years and unplanned, in that order, by date then when logged; feature names (a deleted feature's too); "Logged on site" against the boundary on the entry's date (on site under the old outline, which today's would call outside); late; photos by position; the `ExportedEntry` of each built from the same entry (status, features, late, logged on site yes, no and blank, counts, plan version on the start date) and the CSV text written from them |
+| 6 | `year_report_test.dart`, "S06-5 AC6" (3): exactly the year's photos with "Include in report" on, an entry's by its year, a feature's by the year taken (or added, with no date taken), in date order; one not on this phone marked missing; Dec 31 and Jan 1 in their own years |
+| 7 | `year_report_test.dart`, "S06-5 AC7" (2): an entry's documents in unless answered `no` (an answer that isn't `yes` or `no` is no answer), the property's own out unless `yes`, plan files never; marks for JPEG, PNG and HEIC (page), PDF, DOCX, ODT, RTF and TXT (sent separately), and not on this phone (missing) |
+| 8 | `year_report_test.dart`, "S06-5 AC8" (4): design 6.7's order with census, map and expenses absent; each empty section absent (no entries, no photos, all photos turned off, no documents); no plan in effect: no summary, work classified as unplanned, and a report with nothing but the form and the cover; the keys are `reports.sections`' |
+| 9 | `year_report_test.dart`, "S06-5 AC9": 2025's plan version and practices, its map (a windmill taken down in Feb 2025 on it, a trough put up in 2026 not), its boundary, today's owners, accounts and tract; `report_service_test.dart`, "S06-5 AC9": 2025's inputs are 2025's entries, answers and photos with today's owners |
+
+Also `core/app/report_providers_test.dart` (3): the report for a property
+and year, built on today's local date (00:30 on Jan 1, 2027, in any
+zone); worked out again after an answer, an owner and the property's
+deletion (null); a form that can't load is the provider's error. And
+`core/data/write/wire_names_test.dart`: `ReportSection`'s names are
+`openTextValues['reports.sections']` (reading 3).
+
+*Runs*: as S06-4's handoff (the same tree): analyze clean, format 0
+changed, shards +3523 ~1, +3273 ~1, +3306 ~10; the Sydney run of the
+changed files +176. The date tests use moments just after local
+midnight (observation 85): an entry saved, a photo taken and the report
+built at 00:30 local time.
+
+*Probes* (each broken alone, then restored): `readInputs` without its
+transaction (AC2's transaction test fails); the date logged read in UTC
+(fails in `TZ=Australia/Sydney`).
+
+*Readings, for QA, the analyst and the architect*
+
+1. **The catalog is names only.** `Catalog` lives in `core/catalog/`,
+   which the domain may not import, so the inputs carry its practice
+   names by key; county codes are named in the service
+   (`accountCountyName`, "County 48999" for a code the directory doesn't
+   have).
+2. **Local dates are worked out by the reader**: when an entry was saved
+   (for "Entered late"), and a photo's taken and added dates. The model
+   reads no zone; the CSV's instants stay as stored.
+3. **"Logged on site" in the CSV**: on site is "Yes", not recorded is
+   blank, and everything else is "No": outside, too rough, and also **no
+   boundary** and a boundary this build can't read. **For the analyst:**
+   whether those last two should be blank instead (design 6.9 only names
+   "not recorded").
+4. **"Every version in effect during the year"** is a version in effect
+   on some day from Jan 1 to Dec 31 (to today in the current year) whose
+   plan years include the year; a version still in effect after its plan
+   years ended doesn't count, as `forYear` reads it.
+5. **A photo is on this phone** when its `file_states` row has the
+   original or the display copy (the report's copies are made from the
+   display copy, design 6.7); a document when it has the original.
+6. **The CSV's "Photos" and "Documents"** count all of an entry's live
+   photos and documents, not only those in the package.
+7. **"Plan version"** in the CSV is the version in effect on the start
+   date by `versionInEffectOn`, not the stored, derived
+   `log_entries.plan_version_id` (they agree unless the derived column is
+   stale).
+8. **A feature's photos** count for the year they were taken (added,
+   with no date taken), whether or not the feature is on that year's
+   map; a deleted feature's photos are deleted with it.
+9. **Work groups** are counted practices by activity, then plan order;
+   then retired, outside the plan's years and unplanned, as
+   `classifyEntries` gives them. With no plan in effect the work is still
+   classified (outside the plan's years or unplanned), so the report and
+   the CSV still list it.
+10. **An entry's feature names** are in the order linked; a link to a
+    feature this build can't find is left out. Links made in one save
+    share a stamp, so their order is by id.
 
 ### S06-6 Working out the form
 

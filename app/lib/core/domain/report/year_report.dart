@@ -1,0 +1,618 @@
+/// The year's report (S06-5; RPT-1, RPT-2, RPT-5; D51, D52; reports design
+/// 6.5, 6.7): one model between the rows and the page, which the review
+/// screen, the PDF, the CSV and the tests read. Worked out by one pure
+/// function, [buildYearReport], from [ReportInputs], with the year and
+/// today passed in: it reads no clock and no time zone, and nothing of it
+/// is stored.
+///
+/// It reuses the rules that already decide each thing (`buildYearDashboard`,
+/// `classifyEntries`, `PropertyPlans.forYear`, `featuresIn`, `boundaryIn`
+/// through `loggedSiteBoundary`, `loggedSiteStatus`, `isLate`) and works
+/// none of them out again. Filling in the form is S06-6's.
+library;
+
+import '../activity.dart';
+import '../dashboard.dart';
+import '../entry_rules.dart';
+import '../map/boundary.dart';
+import '../map/geo_point.dart';
+import '../map/logged_site.dart';
+import '../map/map_feature.dart';
+import '../map/map_shown.dart';
+import '../map/map_views.dart';
+import '../photos/photo_location.dart';
+import '../plan_document.dart';
+import '../plan_rules.dart';
+import '../document_kind.dart';
+import 'answer_rules.dart';
+import 'entry_columns.dart';
+import 'form_definition.dart';
+import 'report_inputs.dart';
+
+/// The package's sections, by permanent key (D6, D52; design 6.5): the
+/// [name] is what `reports.sections` stores. In design 6.7's order; census,
+/// the map and expenses take their places when they exist.
+enum ReportSection {
+  /// TPWD's form PWD-888, filled in: in every report (O68).
+  form,
+
+  /// The cover and index: in every report (RPT-11).
+  cover,
+
+  /// The 3-of-7 result and each activity's practices.
+  summary,
+
+  /// The year's logged work.
+  work,
+
+  /// Census (later, with the census design).
+  census,
+
+  /// The year's map (RPT-6, later).
+  map,
+
+  /// The photo appendix.
+  photos,
+
+  /// The supporting documents.
+  documents,
+
+  /// Expenses by activity (RPT-7, later).
+  expenses,
+}
+
+/// The cover's facts (S06-5 AC3; RPT-2): today's owner and tract details
+/// (D51), the year's plan, and the date built.
+final class ReportCover {
+  ReportCover({
+    required this.propertyName,
+    this.majorityCounty,
+    Iterable<String> additionalCounties = const [],
+    Iterable<ReportAccount> accounts = const [],
+    this.totalAcres,
+    Iterable<String> owners = const [],
+    required this.year,
+    this.planVersion,
+    Iterable<PlanVersionInfo> versionsInEffect = const [],
+    required this.builtOn,
+  }) : additionalCounties = List.unmodifiable(additionalCounties),
+       accounts = List.unmodifiable(accounts),
+       owners = List.unmodifiable(owners),
+       versionsInEffect = List.unmodifiable(versionsInEffect);
+
+  final String propertyName;
+
+  /// The majority county's name; null when not set.
+  final String? majorityCounty;
+  final List<String> additionalCounties;
+
+  /// Each account with its county's name.
+  final List<ReportAccount> accounts;
+  final double? totalAcres;
+
+  /// The owners' names, in the property's order.
+  final List<String> owners;
+  final int year;
+
+  /// The version that counts for the year (`versionForYear`, through
+  /// `PropertyPlans.forYear`); null with no plan in effect.
+  final PlanVersionInfo? planVersion;
+
+  /// Every version in effect on some day of the year (up to today in the
+  /// current year) whose plan years include the year, by version number.
+  final List<PlanVersionInfo> versionsInEffect;
+
+  /// The date built: today, passed in.
+  final DateTime builtOn;
+}
+
+/// One of the year's entries as "Work by activity" shows it (S06-5 AC5).
+final class ReportWorkEntry {
+  ReportWorkEntry({
+    required this.entry,
+    required this.status,
+    this.practice,
+    Iterable<String> featureNames = const [],
+    required this.loggedSite,
+    required this.isLate,
+    Iterable<ReportPhoto> photos = const [],
+    required this.exported,
+  }) : featureNames = List.unmodifiable(featureNames),
+       photos = List.unmodifiable(photos);
+
+  final ReportEntry entry;
+
+  /// Where it stands against the year's plan (`classifyEntries`).
+  final ExportPlanStatus status;
+
+  /// The practice it was logged for (the year's, a retired one, or one of
+  /// the plans' that doesn't apply in the year); null for unplanned work.
+  final PlannedPracticeInfo? practice;
+
+  /// Its map features' names, in the order linked.
+  final List<String> featureNames;
+
+  /// Where it was logged, against the boundary on its start date (LOG-14).
+  final LoggedSiteStatus loggedSite;
+
+  /// "Logged on site" (S03-19 AC6's chip).
+  bool get isLoggedOnSite => loggedSite == LoggedSiteStatus.onSite;
+
+  /// "Entered late" (LOG-8).
+  final bool isLate;
+
+  /// Its photos in the appendix ("Include in report" on), by position.
+  final List<ReportPhoto> photos;
+
+  /// The same entry as the CSV's columns read it (S06-3), so the PDF and
+  /// the CSV agree.
+  final ExportedEntry exported;
+}
+
+/// One heading of "Work by activity": the entries of one practice (counted,
+/// retired or outside the plan's years) or of one activity's unplanned
+/// work, by start date, then when logged, then id.
+final class ReportWorkGroup {
+  ReportWorkGroup({
+    required this.status,
+    required this.activity,
+    this.practice,
+    required Iterable<ReportWorkEntry> entries,
+  }) : entries = List.unmodifiable(entries);
+
+  final ExportPlanStatus status;
+  final Activity activity;
+
+  /// Null for unplanned work.
+  final PlannedPracticeInfo? practice;
+  final List<ReportWorkEntry> entries;
+}
+
+/// How a document goes into the package (S06-5 AC7; design 6.7).
+enum ReportDocumentMark {
+  /// An image: it becomes a page.
+  page,
+
+  /// A PDF (until S06-15 appends its pages), or a Word, ODT, RTF or text
+  /// file: listed as "Sent separately".
+  sentSeparately,
+
+  /// Not on this phone: listed only.
+  missing,
+}
+
+/// A document in the package, with how it goes in.
+final class ReportDocumentItem {
+  const ReportDocumentItem(this.document, this.mark);
+
+  final ReportDocument document;
+  final ReportDocumentMark mark;
+}
+
+/// The year's report (D52).
+final class YearReport {
+  YearReport({
+    required this.year,
+    required this.builtOn,
+    required this.form,
+    required Map<String, ReportAnswerInfo> answers,
+    required this.cover,
+    required this.plan,
+    required this.summary,
+    required Iterable<ReportWorkGroup> work,
+    required Iterable<ExportedEntry> exportedEntries,
+    required Iterable<ReportPhoto> photos,
+    required Iterable<ReportDocumentItem> documents,
+    required Iterable<MapFeatureInfo> mapFeatures,
+    required this.boundary,
+  }) : answers = Map.unmodifiable(answers),
+       work = List.unmodifiable(work),
+       exportedEntries = List.unmodifiable(exportedEntries),
+       photos = List.unmodifiable(photos),
+       documents = List.unmodifiable(documents),
+       mapFeatures = List.unmodifiable(mapFeatures);
+
+  final int year;
+
+  /// Today, passed in: the date built.
+  final DateTime builtOn;
+
+  /// TPWD's form, which S06-6 fills in from [answers] and the year's rows.
+  final FormDefinition form;
+
+  /// The year's live answers, by field key, as stored (D50); with two rows
+  /// for one key, the first by id.
+  final Map<String, ReportAnswerInfo> answers;
+
+  final ReportCover cover;
+
+  /// The plan that counts for the year; null with no plan in effect.
+  final YearPlan? plan;
+
+  /// The summary: Home's dashboard for the year (`buildYearDashboard`);
+  /// null with no plan in effect.
+  final YearDashboard? summary;
+
+  /// "Work by activity": counted work first, then retired, outside the
+  /// plan's years and unplanned (design 6.7).
+  final List<ReportWorkGroup> work;
+
+  /// Every entry of [work], once.
+  Iterable<ReportWorkEntry> get workEntries =>
+      work.expand((group) => group.entries);
+
+  /// The CSV's rows (S06-3), from the same entries as [work], in the
+  /// export's order.
+  final List<ExportedEntry> exportedEntries;
+
+  /// The photo appendix: the year's photos with "Include in report" on, a
+  /// photo this phone doesn't hold marked missing.
+  final List<ReportPhoto> photos;
+
+  /// The supporting documents: an entry's unless answered `no`, the
+  /// property's own when answered `yes`.
+  final List<ReportDocumentItem> documents;
+
+  /// The features on the year's map (`featuresIn`, D37).
+  final List<MapFeatureInfo> mapFeatures;
+
+  /// The boundary on the year's map (`boundaryIn`, D37).
+  final BoundaryReading boundary;
+
+  /// The package's sections, in order (design 6.7): the form and the cover
+  /// always; the summary with a plan in effect; the work, photos and
+  /// documents when there is any. Census, the map and expenses are absent.
+  List<ReportSection> get sections => [
+    ReportSection.form,
+    ReportSection.cover,
+    if (summary != null) ReportSection.summary,
+    if (work.isNotEmpty) ReportSection.work,
+    if (photos.isNotEmpty) ReportSection.photos,
+    if (documents.isNotEmpty) ReportSection.documents,
+  ];
+}
+
+/// Whether photo [photo] is missing from this phone (S06-5 AC6).
+extension ReportPhotoMissing on ReportPhoto {
+  bool get isMissing => !isOnPhone;
+}
+
+/// The year's report for [inputs] (S06-5): [year] is the report's year and
+/// [today] today's local calendar date (the date built). Pure (D51): the
+/// same inputs give an equal report.
+YearReport buildYearReport(
+  ReportInputs inputs, {
+  required int year,
+  required DateTime today,
+}) {
+  final plans = inputs.plans;
+  final plan = plans.forYear(year, today);
+  final retired = plans.retiredIn(year, today);
+  final entries = [
+    for (final entry in inputs.entries)
+      if (!entry.info.isDeleted && entry.info.year == year) entry,
+  ];
+  final infos = [for (final entry in entries) entry.info];
+  final summary = plan == null
+      ? null
+      : buildYearDashboard(
+          year: year,
+          today: today,
+          plan: plan,
+          entries: infos,
+          completions: inputs.completions,
+          savedPractice: plans.latestPractice,
+          retired: retired,
+        );
+
+  final answers = <String, ReportAnswerInfo>{};
+  for (final answer in inputs.answers) {
+    answers.putIfAbsent(answer.fieldKey, () => answer);
+  }
+  String? answerTo(String key) {
+    final value = answers[key]?.value;
+    return readsAsAnswer(inputs.form, key, value) ? value : null;
+  }
+
+  // Photos: an entry's by the entry's year, a feature's by the year it was
+  // taken (design 6.7), with "Include in report" on.
+  final entryIds = {for (final entry in entries) entry.id};
+  final entryDates = {for (final e in entries) e.id: e.info.startDate};
+  final photosOfEntry = <String, List<ReportPhoto>>{};
+  final appendix = <(DateTime, ReportPhoto)>[];
+  for (final photo in inputs.photos) {
+    final entryId = photo.entryId;
+    if (entryId != null) {
+      if (!entryIds.contains(entryId)) continue;
+      photosOfEntry.putIfAbsent(entryId, () => []).add(photo);
+      if (photo.includeInReport) appendix.add((entryDates[entryId]!, photo));
+    } else if (photo.featureId != null && photo.includeInReport) {
+      final date = photoDate(takenOn: photo.takenOn, addedOn: photo.addedOn)!;
+      if (date.year == year) appendix.add((date, photo));
+    }
+  }
+  appendix.sort((a, b) {
+    final byDate = a.$1.compareTo(b.$1);
+    if (byDate != 0) return byDate;
+    final byOwner = (a.$2.entryId ?? a.$2.featureId!).compareTo(
+      b.$2.entryId ?? b.$2.featureId!,
+    );
+    if (byOwner != 0) return byOwner;
+    final byPosition = a.$2.position.compareTo(b.$2.position);
+    return byPosition != 0 ? byPosition : a.$2.id.compareTo(b.$2.id);
+  });
+  for (final photos in photosOfEntry.values) {
+    photos.sort(_byPosition);
+  }
+
+  // Documents: an entry's are in unless answered no; the property's own
+  // are out unless answered yes (design 6.4, 6.7).
+  final documentsOfEntry = <String, int>{};
+  final entryDocuments = <ReportDocument>[];
+  final ownDocuments = <ReportDocument>[];
+  for (final document in inputs.documents) {
+    final entryId = document.entryId;
+    if (entryId != null) {
+      if (!entryIds.contains(entryId)) continue;
+      documentsOfEntry[entryId] = (documentsOfEntry[entryId] ?? 0) + 1;
+      if (answerTo(packageDocumentKey(document.id)) != answerNo) {
+        entryDocuments.add(document);
+      }
+    } else if (document.kind != DocumentKind.planSource &&
+        answerTo(packageDocumentKey(document.id)) == answerYes) {
+      ownDocuments.add(document);
+    }
+  }
+  entryDocuments.sort((a, b) {
+    final byDate = entryDates[a.entryId]!.compareTo(entryDates[b.entryId]!);
+    return byDate != 0 ? byDate : _byAdded(a, b);
+  });
+  ownDocuments.sort(_byAdded);
+
+  // Work by activity (`classifyEntries`), each entry once.
+  final classified = classifyEntries(
+    year: year,
+    practices: plan?.practices ?? const [],
+    entries: infos,
+    savedPractice: plans.latestPractice,
+    retired: retired,
+  );
+  final byId = {for (final entry in entries) entry.id: entry};
+  final featureNames = {
+    for (final feature in inputs.features) feature.info.id: feature.info.name,
+  };
+  ReportWorkGroup group(
+    ExportPlanStatus status,
+    Activity activity,
+    PlannedPracticeInfo? practice,
+    Iterable<EntryInfo> infos,
+  ) {
+    final workEntries = [
+      for (final info in infos)
+        _workEntry(
+          byId[info.id]!,
+          status: status,
+          practice: practice,
+          inputs: inputs,
+          featureNames: featureNames,
+          photos: photosOfEntry[info.id] ?? const [],
+          documentCount: documentsOfEntry[info.id] ?? 0,
+        ),
+    ]..sort((a, b) => _byExport(a.exported, b.exported));
+    return ReportWorkGroup(
+      status: status,
+      activity: activity,
+      practice: practice,
+      entries: workEntries,
+    );
+  }
+
+  final work = [
+    for (final activityGroup
+        in plan?.practiceGroups ?? const <ActivityGroup<PlannedPracticeInfo>>[])
+      for (final practice in activityGroup.items)
+        if (classified.forPractice(practice.practiceKey) case final infos
+            when infos.isNotEmpty)
+          group(ExportPlanStatus.planned, practice.activity, practice, infos),
+    for (final retiredGroup in classified.retired)
+      if (retiredGroup.entries.isNotEmpty)
+        group(
+          ExportPlanStatus.retired,
+          retiredGroup.practice.activity,
+          retiredGroup.practice,
+          retiredGroup.entries,
+        ),
+    for (final outside in classified.outsidePlanYears)
+      group(
+        ExportPlanStatus.outsidePlanYears,
+        outside.practice.activity,
+        outside.practice,
+        outside.entries,
+      ),
+    for (final unplanned in classified.unplanned)
+      group(
+        ExportPlanStatus.unplanned,
+        unplanned.activity,
+        null,
+        unplanned.entries,
+      ),
+  ];
+
+  final lastDay = year == today.year ? today : DateTime.utc(year, 12, 31);
+  final view = MapShown.year(year);
+  return YearReport(
+    year: year,
+    builtOn: today,
+    form: inputs.form,
+    answers: answers,
+    cover: ReportCover(
+      propertyName: inputs.property.name,
+      majorityCounty: inputs.property.county,
+      additionalCounties: inputs.property.additionalCounties,
+      accounts: inputs.accounts,
+      totalAcres: inputs.property.totalAcres,
+      owners: [for (final owner in inputs.owners) owner.name],
+      year: year,
+      planVersion: plan?.version,
+      versionsInEffect: _versionsInEffect(
+        plans.versions,
+        year: year,
+        lastDay: lastDay,
+      ),
+      builtOn: today,
+    ),
+    plan: plan,
+    summary: summary,
+    work: work,
+    exportedEntries: sortExportedEntries([
+      for (final group in work)
+        for (final entry in group.entries) entry.exported,
+    ]),
+    photos: [for (final (_, photo) in appendix) photo],
+    documents: [
+      for (final document in [...entryDocuments, ...ownDocuments])
+        ReportDocumentItem(document, _markOf(document)),
+    ],
+    mapFeatures: [
+      for (final shown in featuresIn(view, [
+        for (final feature in inputs.features)
+          if (!feature.deleted) feature.info,
+      ]))
+        shown.item,
+    ],
+    boundary: boundaryIn(
+      view,
+      propertyId: inputs.property.id,
+      today: inputs.boundary,
+      rows: inputs.boundaryRows,
+    ),
+  );
+}
+
+ReportWorkEntry _workEntry(
+  ReportEntry entry, {
+  required ExportPlanStatus status,
+  required PlannedPracticeInfo? practice,
+  required ReportInputs inputs,
+  required Map<String, String> featureNames,
+  required List<ReportPhoto> photos,
+  required int documentCount,
+}) {
+  final info = entry.info;
+  final names = [for (final id in entry.featureIds) ?featureNames[id]];
+  // "Logged on site" against the boundary on the entry's start date (D37).
+  final boundary = loggedSiteBoundary(
+    propertyId: inputs.property.id,
+    today: inputs.boundary,
+    rows: inputs.boundaryRows,
+    date: info.startDate,
+  );
+  final site = loggedSiteStatus(
+    _pointOf(entry.loggedLatitude, entry.loggedLongitude),
+    entry.loggedAccuracyM,
+    boundary.area,
+    boundaryUnreadable: boundary.isUnreadable,
+  );
+  final late = isLate(info.startDate, entry.loggedOn);
+  return ReportWorkEntry(
+    entry: entry,
+    status: status,
+    practice: practice,
+    featureNames: names,
+    loggedSite: site,
+    isLate: late,
+    photos: [
+      for (final photo in photos)
+        if (photo.includeInReport) photo,
+    ],
+    exported: ExportedEntry(
+      id: entry.id,
+      startDate: info.startDate,
+      endDate: info.endDate,
+      activity: info.activity,
+      practice: practice?.description ?? info.description,
+      planStatus: status,
+      amount: info.amount,
+      unit: info.unit,
+      hours: entry.hours,
+      costCents: entry.costCents,
+      performedBy: entry.performedBy,
+      featureNames: names,
+      // Blank when where it was logged wasn't recorded (design 6.9).
+      loggedOnSite: switch (site) {
+        LoggedSiteStatus.notRecorded => null,
+        LoggedSiteStatus.onSite => true,
+        _ => false,
+      },
+      loggedLatitude: entry.loggedLatitude,
+      loggedLongitude: entry.loggedLongitude,
+      loggedAccuracyM: entry.loggedAccuracyM,
+      notes: entry.notes,
+      photoCount: photos.length,
+      documentCount: documentCount,
+      isLate: late,
+      planVersionNumber: versionInEffectOn(
+        inputs.plans.versions,
+        info.startDate,
+      )?.versionNumber,
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+    ),
+  );
+}
+
+/// The point at [latitude], [longitude], or null when either is missing or
+/// out of range (as the entry screen reads a logged position).
+GeoPoint? _pointOf(double? latitude, double? longitude) {
+  if (latitude == null || longitude == null) return null;
+  try {
+    return GeoPoint(latitude, longitude);
+  } on ArgumentError {
+    return null;
+  }
+}
+
+/// The versions in effect on some day from Jan 1 of [year] to [lastDay]
+/// whose plan years include [year], by version number.
+List<PlanVersionInfo> _versionsInEffect(
+  Iterable<PlanVersionInfo> versions, {
+  required int year,
+  required DateTime lastDay,
+}) {
+  final first = DateTime.utc(year);
+  return [
+    for (final version in versions)
+      if (version.isEverInEffect &&
+          version.appliesInYear(year) &&
+          !dateOnly(version.effectiveFrom!).isAfter(lastDay) &&
+          (version.effectiveTo == null ||
+              !dateOnly(version.effectiveTo!).isBefore(first)))
+        version,
+  ]..sort((a, b) => a.versionNumber.compareTo(b.versionNumber));
+}
+
+ReportDocumentMark _markOf(ReportDocument document) {
+  if (!document.isOnPhone) return ReportDocumentMark.missing;
+  return storedFileKind(document.fileName, document.mimeType) ==
+          PlanFileKind.image
+      ? ReportDocumentMark.page
+      : ReportDocumentMark.sentSeparately;
+}
+
+int _byPosition(ReportPhoto a, ReportPhoto b) {
+  final byPosition = a.position.compareTo(b.position);
+  return byPosition != 0 ? byPosition : a.id.compareTo(b.id);
+}
+
+int _byAdded(ReportDocument a, ReportDocument b) {
+  final byDate = a.addedOn.compareTo(b.addedOn);
+  return byDate != 0 ? byDate : a.id.compareTo(b.id);
+}
+
+/// The export's order (S06-3 AC5): start date, then when logged, then id.
+int _byExport(ExportedEntry a, ExportedEntry b) {
+  final byStart = a.startDate.compareTo(b.startDate);
+  if (byStart != 0) return byStart;
+  final byLogged = a.createdAt.compareTo(b.createdAt);
+  return byLogged != 0 ? byLogged : a.id.compareTo(b.id);
+}

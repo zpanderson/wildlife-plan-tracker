@@ -19,6 +19,7 @@ import 'map_filter_store.dart';
 import 'map_layers_store.dart';
 import 'plan_import_service.dart';
 import 'property_service.dart';
+import 'report_service.dart';
 import 'repositories/appraisal_account_repository.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
@@ -33,6 +34,7 @@ import 'repositories/plan_repository.dart';
 import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/reminder_repository.dart';
+import 'repositories/report_answer_repository.dart';
 import 'repositories/stamped_repository.dart';
 import 'store_lock.dart';
 
@@ -325,5 +327,23 @@ final planImportServiceProvider = Provider<PlanImportService>(
     documents: ref.watch(documentRepositoryProvider),
     planDocuments: ref.watch(planDocumentRepositoryProvider),
     store: ref.watch(fileStoreProvider),
+  ),
+);
+
+/// A year's answers to the annual report (S06-1, S06-4).
+final reportAnswerRepositoryProvider = Provider<ReportAnswerRepository>(
+  (ref) => ReportAnswerRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// The annual report's reads and writes that span tables: "Start from last
+/// year" (S06-4) and the year's inputs (S06-5).
+final reportServiceProvider = Provider<ReportService>(
+  (ref) => ReportService(
+    db: ref.watch(databaseProvider),
+    answers: ref.watch(reportAnswerRepositoryProvider),
   ),
 );

@@ -7,23 +7,19 @@ import '../domain/activity.dart';
 import '../domain/report/form_definition.dart';
 import 'data_file_checks.dart';
 
+export '../domain/report/form_definition.dart' show isWellFormedFormKey;
+
 /// A key segment: lowercase letters, digits, `_` and `-`.
 final _segment = RegExp(r'^[a-z0-9_-]+$');
 
-/// A key: segments joined with dots (design 6.4).
-final _key = RegExp(r'^[a-z0-9_-]+(\.[a-z0-9_-]+)*$');
-
 final _sha256 = RegExp(r'^[0-9a-f]{64}$');
-
-/// Whether [key] is a well-formed form key: lowercase letters, digits, `_`,
-/// `-` and dots, with no empty segment.
-bool isWellFormedFormKey(String key) => _key.hasMatch(key);
 
 /// Parses the form file's JSON text (D13).
 ///
 /// Throws a [FormatException] naming what is wrong when the file isn't
 /// one this build can read: a `format` other than [supportedDataFormat], a
-/// missing or malformed required entry, a malformed or repeated key. What
+/// missing or malformed required entry, a malformed or repeated key, a part
+/// or item key reserved for the answers (`item_for`, S06-4). What
 /// this build doesn't know is read, not refused (D16): a field of an
 /// unknown kind is kept as its label, an unknown fill rule fills nothing,
 /// and entries it doesn't read (such as `layout`, until the layout's types
@@ -224,8 +220,12 @@ final class _Parser {
 
   String _formKey(Map<String, Object?> json, String what) {
     final key = _string(json, 'key', what);
-    if (!_key.hasMatch(key)) {
+    if (!isWellFormedFormKey(key)) {
       throw FormatException('The $what key "$key" is malformed');
+    }
+    // `item_for` is the answers' (S06-4; design 6.4, 6.6, Q228).
+    if (isReservedFormKey(key)) {
+      throw FormatException('The $what key "$key" is reserved');
     }
     return key;
   }

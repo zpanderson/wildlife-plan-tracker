@@ -14,6 +14,24 @@ const formTextMaxLength = 200;
 /// The longest `longText` answer, in user-perceived characters.
 const formLongTextMaxLength = 2000;
 
+/// A key: segments of lowercase letters, digits, `_` and `-`, joined with
+/// dots (design 6.4).
+final _formKey = RegExp(r'^[a-z0-9_-]+(\.[a-z0-9_-]+)*$');
+
+/// Whether [key] is a well-formed form key: lowercase letters, digits, `_`,
+/// `-` and dots, with no empty segment. The form's parser and the answers'
+/// validations (S06-4) both read keys with it.
+bool isWellFormedFormKey(String key) => _formKey.hasMatch(key);
+
+/// The segment after the form's id that starts an `item_for` answer,
+/// `pwd888.item_for.<catalogKey>.<itemKey>` (design 6.4, 6.6; Q228). It is
+/// reserved: no part or item key is, or starts with, it.
+const itemForSegment = 'item_for';
+
+/// Whether [key], a part's or an item's key, is reserved for the answers
+/// (it is, or starts with, [itemForSegment]): the parser refuses it.
+bool isReservedFormKey(String key) => key.startsWith(itemForSegment);
+
 /// What kind of field a form field is (design 6.4). The kinds can grow
 /// (D16): a kind this build doesn't know is [unknown], shown as its label
 /// and left for the user.

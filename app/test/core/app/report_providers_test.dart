@@ -1,0 +1,122 @@
+// S06-5: core/app/report_providers.dart, the year's report for a property
+// and a year, worked out again when its rows change (S06-8 AC7 relies on
+// it).
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
+
+import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
+
+final form = parseFormDefinition(
+  File('assets/forms/pwd_888.json').readAsStringSync(),
+);
+
+/// Lets the database's write and the stream's events through.
+Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 30));
+
+void main() {
+  late TestApp app;
+  late ProviderContainer container;
+  late List<AsyncValue<YearReport?>> seen;
+
+  Future<void> listen(
+    String propertyId, {
+    Future<FormDefinition> Function()? load,
+  }) async {
+    container = ProviderContainer(
+      overrides: [
+        ...app.overrides,
+        formDefinitionProvider.overrideWith(
+          (ref) => load?.call() ?? Future.value(form),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(
+      yearReportProvider((propertyId: propertyId, year: 2026)),
+      (_, next) => seen.add(next),
+      fireImmediately: true,
+    );
+    await settle();
+  }
+
+  setUp(() {
+    app = TestApp();
+    addTearDown(app.db.close);
+    seen = [];
+  });
+
+  test("S06-5: the provider gives the year's report for the property and "
+      'year, with today as the date built', () async {
+    final property = await app.addProperty(
+      'Home Ranch',
+      owners: ['Pat Smith'],
+      totalAcres: 640,
+    );
+    // Just after midnight on Jan 1, 2027, local time: in Sydney still Dec 31,
+    // 2026 in UTC, so a UTC read would give the wrong date (observation 85).
+    app.now = localMoment(2027, 1, 1, 0, 30);
+    await listen(property.id);
+    final report = seen.last.requireValue!;
+    expect(report.year, 2026);
+    expect(report.cover.propertyName, 'Home Ranch');
+    expect(report.cover.owners, ['Pat Smith']);
+    expect(report.cover.totalAcres, 640);
+    expect(report.builtOn, DateTime.utc(2027));
+    expect(report.builtOn, localDate(app.now));
+    expect(report.sections, [ReportSection.form, ReportSection.cover]);
+  });
+
+  test('S06-5: it is worked out again when an answer, an owner or the '
+      'property changes', () async {
+    final property = await app.addProperty('Home Ranch');
+    await listen(property.id);
+    expect(seen.last.requireValue!.answers, isEmpty);
+
+    await container
+        .read(reportAnswerRepositoryProvider)
+        .writeAnswer(
+          form,
+          propertyId: property.id,
+          year: 2026,
+          fieldKey: 'pwd888.part3.member',
+          value: 'yes',
+        );
+    await settle();
+    expect(
+      seen.last.requireValue!.answers['pwd888.part3.member']!.value,
+      'yes',
+    );
+
+    await app.seedOwners(property.id, const [OwnerFields(name: 'Lee Smith')]);
+    await settle();
+    expect(seen.last.requireValue!.cover.owners, ['Lee Smith']);
+
+    await app.writer.softDelete(app.db.properties, property.id, (
+      at: app.now,
+      by: 'local:test-user',
+    ));
+    await settle();
+    expect(seen.last, const AsyncData<YearReport?>(null));
+  });
+
+  test("S06-5: it waits for the form's file, and a form that can't be "
+      "loaded is the provider's error", () async {
+    final property = await app.addProperty('Home Ranch');
+    await listen(
+      property.id,
+      load: () => Future.error(const FormatException('Broken form')),
+    );
+    expect(seen.last.hasError, isTrue);
+    expect(seen.last.error, isA<FormatException>());
+  });
+}
