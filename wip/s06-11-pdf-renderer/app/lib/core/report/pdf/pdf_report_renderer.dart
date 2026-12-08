@@ -1,0 +1,61 @@
+/// The report's renderer with `pdf` (S06-11; design 6.5, 6.8; D52).
+///
+/// It draws the form's pages ([PdfFormPages]), sets the file's own
+/// properties (design 6.8) and writes the document straight to its file
+/// with `pdf` 3.13.1's output-stream serialization ([FilePdfStream]), so the
+/// whole file is never held in memory. It runs on whatever isolate calls
+/// it; `RenderRun` calls it in a spawned one.
+library;
+
+import 'dart:io';
+
+import 'package:pdf/pdf.dart';
+
+import '../report_renderer.dart';
+import 'file_pdf_stream.dart';
+import 'pdf_form_pages.dart';
+
+/// The renderer the app builds with.
+final class PdfReportRenderer implements ReportRenderer {
+  const PdfReportRenderer();
+
+  @override
+  Future<RenderedReport> render(RenderJob job, String path) async {
+    final drawn = drawReport(job);
+    final file = File(path).openSync(mode: FileMode.writeOnly);
+    try {
+      final out = FilePdfStream(file);
+      await drawn.document.write(out);
+      out.flush();
+    } finally {
+      file.closeSync();
+    }
+    return RenderedReport(
+      pageCount: drawn.document.pdfPageList.pages.length,
+      bytes: File(path).lengthSync(),
+    );
+  }
+}
+
+/// [job] drawn into a new document, not yet written: the document and the
+/// form pages' drawer (whose `fonts` the tests read). The app's file is
+/// compressed; a test may read the drawing uncompressed ([compress]).
+({PdfDocument document, PdfFormPages form}) drawReport(
+  RenderJob job, {
+  bool compress = true,
+}) {
+  final document = PdfDocument(compress: compress);
+  final properties = job.properties;
+  final info = PdfInfo(
+    document,
+    title: properties.title,
+    creator: properties.creator,
+    subject: properties.subject,
+  );
+  // `pdf` adds its own name to a producer it is given; the producer is the
+  // creator's text exactly ("Texts and labels").
+  assert(properties.producer == properties.creator);
+  info.params['/Producer'] = info.params['/Creator']!;
+  final form = PdfFormPages(document, job.fonts, job.logo)..draw(job.form);
+  return (document: document, form: form);
+}

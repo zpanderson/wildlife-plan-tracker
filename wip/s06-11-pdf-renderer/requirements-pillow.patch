@@ -1,0 +1,12 @@
+diff --git a/tool/forms/requirements.txt b/tool/forms/requirements.txt
+index bfbd193..2b21eb2 100644
+--- a/tool/forms/requirements.txt
++++ b/tool/forms/requirements.txt
+@@ -4,3 +4,7 @@
+ # (Arial's and Times New Roman's, word_model.py). Everything else is the
+ # standard library.
+ pdfminer.six==20260107
++# Pillow draws the reference page and the overlay pictures of the app's PDF
++# (overlay.py, S06-11 AC8); read_back.py needs only the standard library and
++# poppler's pdftotext.
++Pillow==13.0.0
