@@ -1,0 +1,276 @@
+// S06-17 AC6 and AC7: the form file's `layout` and the reference table,
+// written by tool/generate_form_layout.dart from the measured file of TPWD's
+// PWD-888 (docs/design/data/forms/pwd-888-measured.json) and S06-2's fields;
+// and the blank form flowed into pages by design 6.7's rules.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
+
+import '../../tool/generate_form_layout.dart';
+
+final measuredText = File(formMeasuredFile).readAsStringSync();
+final formText = File(formFile).readAsStringSync();
+final referenceText = File(formReferenceFile).readAsStringSync();
+
+Map<String, Object?> get layout =>
+    (jsonDecode(formText) as Map<String, Object?>)['layout']!
+        as Map<String, Object?>;
+
+List<Map<String, Object?>> get layoutBlocks =>
+    (layout['blocks']! as List<Object?>).cast<Map<String, Object?>>();
+
+Map<String, Object?> get reference =>
+    jsonDecode(referenceText) as Map<String, Object?>;
+
+List<Map<String, Object?>> get referencePages =>
+    (reference['pages']! as List<Object?>).cast<Map<String, Object?>>();
+
+/// A block for the flow tests: [height] tall, drawing one label.
+Map<String, Object?> block(
+  String id,
+  double height, {
+  bool startsPage = false,
+  bool keepWithNext = false,
+  double? spaceBefore,
+  bool draws = true,
+}) => {
+  'id': id,
+  'height': height,
+  'startsPage': startsPage,
+  if (keepWithNext) 'keepWithNext': true,
+  'spaceBefore': ?spaceBefore,
+  'draw': [
+    if (draws) {'text': id, 'x': 72.0, 'y': 10.0},
+  ],
+};
+
+void main() {
+  group('S06-17 AC6: the generator writes the form file\'s layout and the '
+      'reference table', () {
+    test('S06-17 AC6: the committed form file and reference table are what '
+        'the generator writes from the committed measured file', () {
+      final out = generateFormLayout(measuredText, formText);
+      expect(out.formFile, formText);
+      expect(out.reference, referenceText);
+      expect(out.blocks, 328);
+      expect(out.pages, 9);
+    });
+
+    test('S06-17 AC6: the generator gives the same files whether or not the '
+        'form file has a layout already', () {
+      final withoutLayout = formText.replaceFirst(
+        RegExp(r'\n  "layout": \{.*?\n  \},\n', dotAll: true),
+        '\n',
+      );
+      expect(withoutLayout, isNot(contains('"layout"')));
+      expect(
+        generateFormLayout(measuredText, withoutLayout).formFile,
+        formText,
+      );
+    });
+
+    test('S06-17 AC6: the form file still parses, keeps its parts, and its '
+        'layout has the page, TPWD\'s footer and the 328 blocks in order', () {
+      final form = parseFormDefinition(formText);
+      expect(form.parts, hasLength(12));
+      expect(layout['page'], {
+        'width': 612.0,
+        'height': 792.0,
+        'top': 72.0,
+        'bottom': 720.0,
+      });
+      expect(layout['footer'], hasLength(3));
+      expect(
+        [for (final b in layoutBlocks) b['id']],
+        [for (var n = 1; n <= 328; n++) 'b$n'],
+      );
+    });
+
+    test('S06-17 AC6: the layout draws every box and blank of the form\'s '
+        'fields exactly once, by key (a choice\'s boxes by option), and '
+        'nothing else with a key', () {
+      final form = parseFormDefinition(formText);
+      final expected = <String>[];
+      for (final field in form.allFields) {
+        if (field.wordField != null) expected.add(field.fullKey);
+        for (final option in field.options) {
+          expected.add('${field.fullKey}#${option.key}');
+        }
+      }
+      final drawn = <String>[];
+      for (final b in layoutBlocks) {
+        for (final item
+            in (b['draw']! as List<Object?>).cast<Map<String, Object?>>()) {
+          for (final kind in const ['box', 'blank']) {
+            final key = item[kind] as String?;
+            if (key == null) continue;
+            final option = item['option'] as String?;
+            drawn.add(option == null ? key : '$key#$option');
+            final field = form.fieldByKey(key)!;
+            expect(
+              kind,
+              field.kind == FormFieldKind.text ||
+                      field.kind == FormFieldKind.longText
+                  ? 'blank'
+                  : 'box',
+              reason: key,
+            );
+          }
+        }
+      }
+      expect(drawn, hasLength(280 + 167));
+      expect(drawn.toSet(), hasLength(drawn.length));
+      expect(drawn.toSet(), expected.toSet());
+    });
+
+    test('S06-17 AC6: the generator refuses a box drawn twice and a field '
+        'the page never draws', () {
+      final measured = jsonDecode(measuredText) as Map<String, Object?>;
+      final blocks = (measured['blocks']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      final draw = (blocks[16]['draw']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      final box = draw.firstWhere((i) => i['box'] != null);
+      draw.add(Map.of(box));
+      expect(
+        () => generateFormLayout(jsonEncode(measured), formText),
+        throwsA(isA<StateError>()),
+      );
+      draw
+        ..removeLast()
+        ..remove(box);
+      expect(
+        () => generateFormLayout(jsonEncode(measured), formText),
+        throwsA(isA<StateError>()),
+      );
+    });
+  });
+
+  group('S06-17 AC7: the blank form flowed by design 6.7\'s rules', () {
+    test('S06-17 AC7: nine pages, the count Word stored in TPWD\'s file', () {
+      final measured = jsonDecode(measuredText) as Map<String, Object?>;
+      final structure = measured['structure']! as Map<String, Object?>;
+      final flowed = flowForm(layoutBlocks);
+      expect(flowed.map((b) => b.page).toSet(), {1, 2, 3, 4, 5, 6, 7, 8, 9});
+      expect(reference['pageCount'], 9);
+      expect(referencePages, hasLength(9));
+      expect(structure['storedPageCount'], 9);
+    });
+
+    test('S06-17 AC7: each page\'s first and last block', () {
+      expect(
+        [
+          for (final p in referencePages)
+            (
+              ((p['blocks']! as List<Object?>).first! as Map)['id'],
+              ((p['blocks']! as List<Object?>).last! as Map)['id'],
+            ),
+        ],
+        [
+          ('b1', 'b34'),
+          ('b35', 'b75'),
+          ('b76', 'b112'),
+          ('b113', 'b151'),
+          ('b152', 'b189'),
+          ('b190', 'b225'),
+          ('b226', 'b264'),
+          ('b265', 'b302'),
+          ('b303', 'b328'),
+        ],
+      );
+    });
+
+    test('S06-17 AC7: page 1\'s content runs to 709.43 pt (the number Q226 '
+        'checks), so "Part IV" heads page 2', () {
+      expect(referencePages.first['contentBottom'], 709.43);
+      // What prints ends with Part III's box; two empty paragraphs follow.
+      expect(referencePages.first['drawnBottom'], 681.83);
+      final page2 = referencePages[1]['blocks']! as List<Object?>;
+      expect((page2.first! as Map)['id'], 'b35');
+      final measured = jsonDecode(measuredText) as Map<String, Object?>;
+      final b35 = (measured['blocks']! as List<Object?>)[34]! as Map;
+      expect(b35['text'], startsWith('Part IV.  Wildlife Management'));
+    });
+
+    test('S06-17 AC7: the four section rows start pages 4, 5, 7 and 8; page '
+        '6 starts with supplemental food after a full page', () {
+      String first(int page) =>
+          ((referencePages[page - 1]['blocks']! as List<Object?>).first!
+                  as Map)['id']!
+              as String;
+      final starts = [
+        for (final b in layoutBlocks)
+          if (b['startsPage'] == true) b['id'],
+      ];
+      expect(starts, ['b113', 'b152', 'b226', 'b265']);
+      expect([first(4), first(5), first(7), first(8)], starts);
+      expect(first(6), 'b190');
+    });
+
+    test('S06-17 AC7: every page of the reference has TPWD\'s footer with '
+        'its own number, and nothing else below the text area', () {
+      for (final p in referencePages) {
+        final items = (p['items']! as List<Object?>)
+            .cast<Map<String, Object?>>();
+        final footer = items.where((i) => i['block'] == 'footer').toList();
+        expect(footer, hasLength(3));
+        expect(footer[0]['text'], 'PWD 888-W7000 (07/08)');
+        expect(footer[1]['text'], '${p['page']}');
+        expect(footer[1]['pageNumber'], isTrue);
+        for (final item in items.where((i) => i['block'] != 'footer')) {
+          final y = item['y'];
+          final ys = [
+            if (y is num) y,
+            if (y is List<Object?>) ...y.cast<num>(),
+            if (item['logo'] != null)
+              ...(item['logo']! as List<Object?>).cast<num>().skip(1).take(1),
+          ];
+          for (final v in ys) {
+            expect(v, inInclusiveRange(60, 720.1), reason: '$item');
+          }
+        }
+      }
+    });
+
+    test('S06-17 AC7: a block that doesn\'t fit starts the next page, a '
+        'block that stays with the next moves with it, and a paragraph\'s '
+        'space before it is dropped at the top of a page', () {
+      final flowed = flowForm([
+        block('a', 600),
+        block('heading', 20, keepWithNext: true),
+        block('row', 90),
+        block('para', 30, spaceBefore: 12),
+        block('section', 10, startsPage: true),
+      ]);
+      expect(
+        [for (final f in flowed) (f.page, f.top)],
+        [(1, 72.0), (2, 72.0), (2, 92.0), (2, 182.0), (3, 72.0)],
+      );
+      final atTop = flowForm([
+        block('a', 640),
+        block('para', 30, spaceBefore: 12),
+        block('next', 10),
+      ]);
+      expect(atTop[1].page, 2);
+      expect(atTop[2].top, 72 + 30 - 12);
+    });
+
+    test('S06-17 AC7: blocks at the form\'s end that draw nothing open no '
+        'page; one that draws is never cut', () {
+      final flowed = flowForm([
+        block('a', 640),
+        block('notice', 5),
+        block('hidden fields', 14, draws: false),
+      ]);
+      expect([for (final f in flowed) f.page], [1, 1, 1]);
+      expect(
+        () => flowForm([block('a', 640), block('b', 20, draws: true)]),
+        returnsNormally,
+      );
+      expect(() => flowForm([block('tall', 700)]), throwsStateError);
+    });
+  });
+}

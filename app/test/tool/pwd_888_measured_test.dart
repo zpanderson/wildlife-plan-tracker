@@ -1,8 +1,8 @@
-// S06-17 AC4: the measured file of TPWD's PWD-888,
+// S06-17 AC2, AC3 and AC4: the measured file of TPWD's PWD-888,
 // docs/design/data/forms/pwd-888-measured.json, written by the hand-run
-// reader of the Word file's bytes (tool/forms/measure_pwd888.py, not a
-// conversion). This test reads only the committed file and the logo asset;
-// no Python runs here (O65).
+// reader of the Word file's bytes and TPWD's PDF of the PWD-885
+// (tool/forms/measure_pwd888.py, not a conversion). This test reads only
+// the committed file and the logo asset; no Python runs here (O65).
 import 'dart:convert';
 import 'dart:io';
 
@@ -219,6 +219,347 @@ void main() {
         hasLength(9),
       );
       expect(structure['rowsWithPropertiesInDataStream'], 9);
+    });
+  });
+
+  group('S06-17 AC2: the form from top to bottom, each block with its '
+      'height and what it draws', () {
+    List<Map<String, Object?>> draw(Map<String, Object?> b) =>
+        (b['draw']! as List<Object?>).cast<Map<String, Object?>>();
+    String kindOf(Map<String, Object?> item) => const [
+      'text',
+      'blank',
+      'box',
+      'rule',
+      'side',
+      'vrule',
+      'band',
+      'logo',
+    ].firstWhere(item.containsKey, orElse: () => '?');
+
+    test('S06-17 AC2: all 328 blocks (288 rows, 40 paragraphs) have a '
+        'height, a basis, whether they start a page and may split, and '
+        'what they draw; only the two floating rows take no height', () {
+      expect(blocks, hasLength(328));
+      for (final b in blocks) {
+        final n = b['n'];
+        expect(b['basis'], anyOf('measured', 'computed'), reason: 'block $n');
+        expect(b['height'], isA<num>(), reason: 'block $n');
+        expect(b['startsPage'], isA<bool>(), reason: 'block $n');
+        expect(b['canSplit'], isA<bool>(), reason: 'block $n');
+        expect(b['draw'], isA<List<Object?>>(), reason: 'block $n');
+        if (b['kind'] == 'row') {
+          expect(b['canSplit'], isNot(b['cantSplit']), reason: 'block $n');
+        }
+      }
+      final floating = [
+        for (final b in blocks)
+          if (b['floating'] != null) b['n'],
+      ];
+      // The account number's box (table 2) and the date signed (table 12)
+      // float beside the paragraph after them.
+      expect(floating, [4, 322]);
+      for (final b in blocks) {
+        if (b['floating'] != null) {
+          expect(b['height'], 0, reason: 'block ${b['n']}');
+        } else {
+          expect(b['height'] as num, greaterThan(0), reason: 'b ${b['n']}');
+        }
+      }
+    });
+
+    test('S06-17 AC2: the four rows with page-break characters start a page, '
+        'and no other block does', () {
+      expect(
+        [
+          for (final b in blocks)
+            if (b['startsPage'] == true) b['n'],
+        ],
+        [
+          for (final b in blocks)
+            if (b['pageBreakCharacters'] != null) b['n'],
+        ],
+      );
+      expect(blocks.where((b) => b['startsPage'] == true), hasLength(4));
+    });
+
+    test('S06-17 AC2: each of the 280 boxes and 167 blanks is drawn exactly '
+        'once, in its own block, and no one-point field is drawn', () {
+      final boxes = <int>[];
+      final blanks = <int>[];
+      for (final b in blocks) {
+        for (final item in draw(b)) {
+          for (final (kind, list) in [('box', boxes), ('blank', blanks)]) {
+            final n = item[kind] as int?;
+            if (n == null) continue;
+            list.add(n);
+            final field = fields[n - 1];
+            expect(field['kind'], kind, reason: 'field $n');
+            expect(field['block'], b['n'], reason: 'field $n');
+          }
+        }
+      }
+      int count(String kind) => fields.where((f) => f['kind'] == kind).length;
+      expect(boxes, hasLength(280));
+      expect(boxes.toSet(), hasLength(280));
+      expect(blanks, hasLength(167));
+      expect(blanks.toSet(), hasLength(167));
+      expect((count('box'), count('blank')), (280, 167));
+    });
+
+    test('S06-17 AC2: each drawn thing has its place, face, size, thickness '
+        'or gray and what it holds to, and lies inside its block', () {
+      const holds = {'top', 'center', 'bottom'};
+      for (final b in blocks) {
+        final height = (b['height']! as num).toDouble();
+        for (final item in draw(b)) {
+          final where = 'block ${b['n']} $item';
+          final kind = kindOf(item);
+          expect(kind, isNot('?'), reason: where);
+          switch (kind) {
+            case 'text' || 'blank':
+              expect(item['x'], isA<num>(), reason: where);
+              expect(item['y'], isA<num>(), reason: where);
+              expect(item['font'], anyOf('Arial', 'Times New Roman'));
+              expect(
+                item['face'],
+                anyOf('regular', 'bold', 'italic', 'boldItalic'),
+              );
+              expect(item['size'], anyOf(7, 9, 10, 11, 12, 14), reason: where);
+              expect(holds, contains(item['hold']), reason: where);
+              if (kind == 'blank') {
+                expect(item['width'] as num, greaterThan(20), reason: where);
+              } else {
+                expect((item['text']! as String).trim(), item['text']);
+                expect(item['text'], isNotEmpty, reason: where);
+              }
+            case 'box':
+              expect((item['width']! as num) - 9.84, closeTo(0, 0.1));
+              expect(item['height'], anyOf(10.14, 10.38), reason: where);
+              expect(item['line'], 0.48, reason: where);
+              expect(holds, contains(item['hold']), reason: where);
+            case 'rule':
+              final x = (item['rule']! as List<Object?>).cast<num>();
+              expect(x[1], greaterThan(x[0]), reason: where);
+              expect(item['thickness'] as num, inInclusiveRange(0.06, 3.0));
+              expect(item['gray'], 0, reason: where);
+              expect(holds, contains(item['hold']), reason: where);
+            case 'side':
+              expect(item['thickness'] as num, inInclusiveRange(0.4, 2.3));
+              expect(item['gray'], 0, reason: where);
+            case 'vrule':
+              expect(holds, contains(item['hold']), reason: where);
+            case 'band':
+              expect(item['gray'], closeTo(0.88, 0.01), reason: where);
+              expect(
+                item['hold'],
+                anyOf('top', 'bottom', 'stretch'),
+                reason: where,
+              );
+            case 'logo':
+              expect(b['n'], 1);
+          }
+          if (b['floating'] != null) continue;
+          final y = item['y'];
+          for (final v in [
+            if (y is num) y,
+            if (y is List<Object?>) ...y.cast<num>(),
+          ]) {
+            expect(v, inInclusiveRange(-0.01, height + 0.1), reason: where);
+          }
+        }
+      }
+    });
+
+    test('S06-17 AC2: Word\'s cells say what holds to the top, the center '
+        'or the bottom: Part I\'s labels hold to the center, Part IV\'s to '
+        'the bottom', () {
+      Map<String, Object?> block(int n) => blocks[n - 1];
+      final owner = draw(block(7)).firstWhere((i) => i['text'] != null);
+      expect(owner['text'], 'Owner’s Name:');
+      expect(owner['hold'], 'center');
+      final grazing = draw(block(39)).firstWhere((i) => i['text'] != null);
+      expect(grazing['text'], 'Grazing management');
+      expect(grazing['hold'], 'bottom');
+      final tally = <String, int>{};
+      for (final b in blocks) {
+        for (final item in draw(b)) {
+          if (item['text'] == null) continue;
+          tally.update(
+            item['hold']! as String,
+            (v) => v + 1,
+            ifAbsent: () => 1,
+          );
+        }
+      }
+      expect(tally['bottom']! > tally['top']! + tally['center']!, isTrue);
+    });
+
+    test('S06-17 AC2 (reading 4): the year and the account number print in '
+        'Times New Roman, as measured; every other label and blank is '
+        'Arial', () {
+      final times = [
+        for (final b in blocks)
+          for (final item in draw(b))
+            if (item['font'] == 'Times New Roman')
+              (item['blank'], item['face'], item['size']),
+      ];
+      expect(times, [(1, 'bold', 10), (2, 'regular', 12)]);
+    });
+
+    test('S06-17 AC2 (reading 5): the habitat heading prints "1.  HABITAT '
+        'CONTROL" from 47.70, as Word clips the first "1.  " its negative '
+        'indent puts left of the cell', () {
+      final heading = draw(blocks[37]).where((i) => i['text'] != null);
+      expect(blocks[37]['text'], startsWith('1.  1.  HABITAT CONTROL'));
+      expect(heading.single['text'], '1.  HABITAT CONTROL');
+      expect(heading.single['x'], 47.7);
+      expect(
+        blocks.expand(draw).where((i) => i.containsKey('pdfText')),
+        isEmpty,
+      );
+    });
+
+    test('S06-17 AC2 (reading 6): keep with next on the Part I, II and IV '
+        'headings, Part III\'s first row, the shelter row and the last '
+        'paragraph', () {
+      expect(
+        [
+          for (final b in blocks)
+            if (b['keepWithNext'] == true) b['n'],
+        ],
+        [5, 14, 29, 35, 226, 328],
+      );
+    });
+
+    test('S06-17 AC2: TPWD\'s footer: the form\'s number at 72, the page '
+        'number centered on 306 in Times New Roman, and a period', () {
+      expect(measured['footer'], [
+        {
+          'text': 'PWD 888-W7000 (07/08)',
+          'x': 72.0,
+          'y': 744.96,
+          'font': 'Arial',
+          'face': 'regular',
+          'size': 8.0,
+        },
+        {
+          'pageNumber': true,
+          'center': 306.0,
+          'y': 748.68,
+          'font': 'Times New Roman',
+          'face': 'regular',
+          'size': 12.0,
+        },
+        {
+          'text': '.',
+          'x': 72.0,
+          'y': 754.2,
+          'font': 'Arial',
+          'face': 'regular',
+          'size': 8.0,
+        },
+      ]);
+      expect(measured['page'], {
+        'width': 612.0,
+        'height': 792.0,
+        'top': 72.0,
+        'bottom': 720.0,
+      });
+    });
+
+    test('S06-17 AC2: the logo is drawn once, in the title row, where TPWD\'s '
+        'PDF of the PWD-885 places the same picture', () {
+      final logos = [
+        for (final b in blocks)
+          for (final item in draw(b))
+            if (item['logo'] != null) (b['n'], item),
+      ];
+      expect(logos, hasLength(1));
+      expect(logos.single.$1, 1);
+      expect(logos.single.$2['logo'], [50.4, 0.0, 47.52, 47.22]);
+      expect(logos.single.$2['basis'], 'measured');
+    });
+  });
+
+  group('S06-17 AC3: where each block\'s numbers came from', () {
+    test('S06-17 AC3: a measured block names the PWD-885 block, page and top '
+        'it was read from; a computed block names none', () {
+      for (final b in blocks) {
+        final from = b['from'] as Map<String, Object?>?;
+        if (b['basis'] == 'measured') {
+          expect(from, isNotNull, reason: 'block ${b['n']}');
+          expect(from!['block'] as int, inInclusiveRange(1, 380));
+          expect(from['page'] as int, inInclusiveRange(1, 10));
+          expect(from['top'] as num, inInclusiveRange(60, 720));
+        } else {
+          expect(from, isNull, reason: 'block ${b['n']}');
+        }
+      }
+      final order = [
+        for (final b in blocks)
+          if (b['from'] != null) (b['from']! as Map<String, Object?>)['block'],
+      ];
+      expect(order, [...order.cast<int>()]..sort());
+    });
+
+    test('S06-17 AC3: the computed blocks are the title row, Part II\'s nine '
+        'rows, Part III\'s four, Part V\'s box and the paragraphs between '
+        'them that differ from the PWD-885\'s', () {
+      final computed = [
+        for (final b in blocks)
+          if (b['basis'] == 'computed') b['n'],
+      ];
+      expect(computed, [
+        1, 2, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 27, 29, 30, 31, //
+        32, 33, 34, 35, 37, 317, 318, 319, 320, 325,
+      ]);
+      final rows = [
+        for (final b in blocks)
+          if (b['basis'] == 'computed' && b['kind'] == 'row')
+            (b['n'], b['table']),
+      ];
+      expect(rows, [
+        (1, 1),
+        for (var n = 16; n <= 24; n++) (n, 4),
+        for (var n = 29; n <= 32; n++) (n, 5),
+        (318, 11),
+      ]);
+      expect(blocks.where((b) => b['basis'] == 'measured'), hasLength(301));
+    });
+
+    test('S06-17 AC3: the PWD-885 files the measuring read, by SHA-256 '
+        '(design section 2)', () {
+      expect(
+        [
+          for (final s in measured['measuredOn']! as List<Object?>)
+            (s! as Map<String, Object?>)['sha256'],
+        ],
+        [
+          '22e5151bb6de2d89f122247f76a8973cac977746126d8c95a187b2da9bb9d66b',
+          '426efb0d2d09715a278223ebd47faa3c55ba2287454ee2f7d2bfeffd950d6141',
+        ],
+      );
+    });
+
+    test('S06-17 AC3: the checks the measuring recorded: the PWD-885\'s 380 '
+        'blocks flowed by design 6.7\'s rules give TPWD\'s ten pages, each '
+        'block on its page at its top; the height rule is within half a '
+        'point of most measured blocks', () {
+      final checks = measured['checks']! as Map<String, Object?>;
+      final pwd885 = checks['pwd885']! as Map<String, Object?>;
+      expect(pwd885['blocks'], 380);
+      expect(pwd885['sharedWithPwd888'], 301);
+      expect(pwd885['flowedPages'], 10);
+      expect(pwd885['pdfPages'], 10);
+      expect(pwd885['blocksNotOnTheirPdfPageAndTop'], 0);
+      expect(pwd885['splits'], 0);
+      final rule = checks['heightRule']! as Map<String, Object?>;
+      Map<String, Object?> stat(String k) => rule[k]! as Map<String, Object?>;
+      expect(stat('blockHeight')['median'] as num, lessThan(0.1));
+      expect(stat('labelStart')['median'] as num, lessThan(0.1));
+      expect(stat('labelStart')['p95'] as num, lessThan(0.5));
+      expect(stat('fieldStart')['max'] as num, lessThan(0.5));
     });
   });
 }
