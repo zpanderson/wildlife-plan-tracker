@@ -149,6 +149,58 @@ differences it finds and why are in S06-17's handoff.
 | `flow.py` | Design 6.7's rules for where a page ends, to check them on the PWD-885 |
 | `measure_pwd888.py` | Writes the measured file and the logo |
 | `check_libreoffice.py` | The cross-check with LibreOffice's PDF (AC5) |
+| `form_fonts.py` | The app's bundled fonts, read from their own tables: the app's mapping of Word's type to a file, widths and the descent `pdf` writes (S06-11) |
+| `read_back.py` | Reads the app's PDF back with `pdftotext -bbox` and holds it to the reference table (S06-11 AC7) |
+| `overlay.py` | Lays each page of the app's PDF over the reference page in two colors (S06-11 AC8) |
+
+## Checking the app's PDF (S06-11 AC7, AC8)
+
+QA's manual checks of the app's print of the form (design 6.7, "how a
+test proves it", steps 2 and 3). They need poppler's `pdftotext` and
+`pdftoppm`, and Pillow for the pictures; nothing else outside the standard
+library. (Until the owner approves the packages `pdf` brings with it,
+and Pillow, the `pdf` renderer, `app/tool/write_form_pdf.dart` and
+`overlay.py` aren't in the repository: S06-11's handoff, 2026-12-08.) From `app/`, with a new, empty
+folder outside the repository:
+
+```
+dart run tool/write_form_pdf.dart /tmp/pwd888-pdf
+```
+
+writes the blank form (`pwd888-blank.pdf`), a filled one
+(`pwd888-filled.pdf`: an owner's name with a curly apostrophe, checked
+boxes, a three-line answer) and where the layout put each answer
+(`pwd888-filled.expected.json`), by the app's own renderer. Then, from the
+repository root:
+
+```
+python3 -I tool/forms/read_back.py /tmp/pwd888-pdf/pwd888-blank.pdf \
+    --filled /tmp/pwd888-pdf/pwd888-filled.pdf \
+             /tmp/pwd888-pdf/pwd888-filled.expected.json
+python3 -I tool/forms/overlay.py /tmp/pwd888-pdf/pwd888-blank.pdf \
+    /tmp/pwd888-overlay
+```
+
+- `read_back.py` holds every word of the blank form to the reference
+  table (`app/test/support/forms/pwd_888_reference.json`) with design
+  6.7's tolerances: a label's start within 0.5 pt across, its baseline
+  within 0.25 pt, each word within 0.75 pt of where TPWD's PDF starts it
+  (the table's `words`) or, for a label without them, of where its font's
+  widths put it. It also checks the page count, Letter pages and that no
+  word is on a page the table doesn't have. pdftotext gives a word's box,
+  not its baseline: the box's bottom less the descent `pdf` writes for the
+  font (the `hhea` descender in whole thousandths of an em) times the size.
+  Two labels that touch with no space between ("Grazing management" and
+  ". Check …") read back as one word, and are judged as one. With
+  `--filled`, each answer line and X reads back with its text at its
+  place. It prints a line per page and exits 1 on any problem.
+- `overlay.py` writes `overlay-page-<n>.png` for each page: red is ink
+  only in the app's PDF, blue only on the reference page, black on both.
+  The reference page is drawn from the table in the app's own fonts, each
+  measured label's words at TPWD's starts; both pages are drawn four times
+  larger and reduced alike, so a thin rule is the same gray on both and a
+  color is a difference of place. Counting pixels is not a test (design
+  6.7): the pictures are for the eye.
 
 ## The measured file
 

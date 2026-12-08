@@ -12,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_page_spec.dart';
 
 import '../../../support/forms/form_fonts.dart';
+import '../../../support/forms/worst_case_form.dart';
 
 FormDefinition get form => bundledForm();
 FormFonts get fonts => bundledFormFonts();
@@ -1088,36 +1089,7 @@ void main() {
         'line break after every character in one longText: laid out within '
         '5 s, every character on the pages in order, and nothing but the '
         'footer outside the text area', () {
-      const words =
-          'Mesquite and cedar cleared, 42.5 acres; '
-          'Supercalifragilisticexpialidocious fences ';
-      String longest(int length) =>
-          (words * (length ~/ words.length + 1)).substring(0, length);
-      final values = <String, String>{};
-      String? stepped;
-      for (final field in form.allFields) {
-        switch (field.kind) {
-          case FormFieldKind.text:
-            values[field.fullKey] = longest(formTextMaxLength);
-          case FormFieldKind.longText:
-            if (stepped == null) {
-              stepped = field.fullKey;
-              values[field.fullKey] = [
-                for (var i = 0; i < formLongTextMaxLength ~/ 2; i++)
-                  String.fromCharCode(0x41 + i % 26),
-              ].join('\n');
-            } else {
-              values[field.fullKey] = longest(formLongTextMaxLength);
-            }
-          case FormFieldKind.check:
-            values[field.fullKey] = 'yes';
-          case FormFieldKind.choice:
-            values[field.fullKey] = field.options.first.key;
-          case FormFieldKind.unknown:
-            break;
-        }
-      }
-      expect(stepped, isNotNull);
+      final (:values, :stepped) = worstCaseFormValues(form);
       final clock = Stopwatch()..start();
       final laid = lay(values);
       clock.stop();
@@ -1137,10 +1109,7 @@ void main() {
           reason: key,
         );
       }
-      expect(
-        answerLines(laid, stepped!),
-        hasLength(formLongTextMaxLength ~/ 2),
-      );
+      expect(answerLines(laid, stepped), hasLength(formLongTextMaxLength ~/ 2));
       for (final (page, item) in all(laid)) {
         if (item.block == 'footer') continue;
         final ys = switch (item) {
