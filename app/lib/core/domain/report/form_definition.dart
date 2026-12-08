@@ -7,6 +7,7 @@
 library;
 
 import '../activity.dart';
+import 'form_page_spec.dart';
 
 /// The longest `text` answer, in user-perceived characters (design 6.4).
 const formTextMaxLength = 200;
@@ -368,6 +369,7 @@ final class FormDefinition {
     required this.logo,
     required List<String> catalogNotOnForm,
     required List<FormPart> parts,
+    this.layout,
   }) : catalogNotOnForm = List.unmodifiable(catalogNotOnForm),
        parts = List.unmodifiable(parts);
 
@@ -395,6 +397,10 @@ final class FormDefinition {
   final List<String> catalogNotOnForm;
 
   final List<FormPart> parts;
+
+  /// What the form's pages look like (S06-10, S06-17): null when the file
+  /// has no `layout`, and then nothing draws the form.
+  final FormPageSpec? layout;
 
   /// Every field, depth first in the form's order, details after the field
   /// they belong to.

@@ -619,7 +619,8 @@ def lines_and_bands(read, top, height):
             else:
                 out.append(dict(vrule=r2(x0), y=[r2(a - top), r2(b - top)],
                                 thickness=r2(w), gray=0.0,
-                                hold=_hold_at(a - top, b - top, height)))
+                                hold=_upright_hold(a - top, b - top,
+                                                   height)))
     for s in _merge_rules(flat):
         out.append(dict(rule=[r2(s['x0']), r2(s['x1'])], y=r2(s['top'] - top),
                         thickness=r2(s['bottom'] - s['top']),
@@ -649,3 +650,14 @@ def lines_and_bands(read, top, height):
 
 def _hold_at(a, b, height):
     return 'top' if (a + b) / 2 <= height / 2 else 'bottom'
+
+
+def _upright_hold(a, b, height):
+    """An upright rule's hold (design 6.4, S06-19): `stretch` when its top
+    end is in the block's top half and its bottom end in the bottom half,
+    so that when the row grows its ends keep their distances from the
+    block's top and bottom and the form's border doesn't open; otherwise
+    `top` or `bottom` by where its middle is."""
+    if a < height / 2 < b:
+        return 'stretch'
+    return _hold_at(a, b, height)

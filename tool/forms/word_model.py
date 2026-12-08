@@ -641,7 +641,22 @@ def layout_row(doc, blocks, k, fields_by_begin, tab):
             y += lp['height']
     return dict(height=round(height, 2), labels=labels, fields=fields,
                 positions=positions, format=rf, topSpace=top_space,
-                bottomSpace=bottom_space, inner=inner)
+                bottomSpace=bottom_space, inner=inner,
+                content=[c[2] for c in cell_out])
+
+
+def blank_room(model, field):
+    """The height a blank's answer may take before its row grows (design
+    6.4, `room`; S06-19): the row's inner height less the rest of the
+    blank's cell, that is, less the cell's content but for the blank's own
+    line, which is one line of the blank's type. A blank in a paragraph
+    outside a table has its own line only. Never less than that line."""
+    run = field['field']['chp']
+    pitch = line_metrics(run['font'], run['size'])[1]
+    if 'inner' not in model or field.get('cell') is None:
+        return pitch
+    content = model['content'][field['cell']]
+    return max(pitch, model['inner'] - content + pitch)
 
 
 def layout_paragraph_block(doc, block, fields_by_begin, tab):

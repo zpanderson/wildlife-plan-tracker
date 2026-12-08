@@ -98,6 +98,7 @@ void main() {
         '"Material Design Icons"', (tester) async {
       useTallScreen(tester);
       addTearDown(() => rootBundle.evict(materialDesignIconsLicenseAsset));
+      addTearDown(() => rootBundle.evict(liberationFontsLicenseAsset));
       await pumpAbout(tester, opener: FakeLinkOpener());
       // main() registers the entries; the row's tap again: still one entry.
       registerAppLicenses();
@@ -122,11 +123,19 @@ void main() {
       // rootBundle caches a load's future, which belongs to the test that
       // started it (the page's, above); read afresh.
       rootBundle.evict(materialDesignIconsLicenseAsset);
+      rootBundle.evict(liberationFontsLicenseAsset);
       addTearDown(() => rootBundle.evict(materialDesignIconsLicenseAsset));
+      addTearDown(() => rootBundle.evict(liberationFontsLicenseAsset));
       // What registerAppLicenses adds, read from the app's assets.
       final entries = (await tester.runAsync(() => appLicenses().toList()))!;
-      expect(entries, hasLength(1));
-      final entry = entries.single as LicenseEntryWithLineBreaks;
+      // Its one entry for the icons (S06-10 adds the fonts' after it).
+      final icons = entries
+          .cast<LicenseEntryWithLineBreaks>()
+          .where((e) => e.packages.contains(materialDesignIconsLicenseName))
+          .toList();
+      expect(icons, hasLength(1));
+      expect(entries.first, same(icons.single));
+      final entry = icons.single;
       expect(entry.packages, [materialDesignIconsLicenseName]);
       final text = _bundledLicense();
       expect(entry.text, text);

@@ -149,6 +149,95 @@ void main() {
     });
   });
 
+  group('S06-19 AC3: the generator carries room and stretch', () {
+    List<Map<String, Object?>> items(Map<String, Object?> b) =>
+        (b['draw']! as List<Object?>).cast<Map<String, Object?>>();
+
+    test('S06-19 AC3: the layout\'s 167 blanks carry the measured file\'s '
+        'room, and its upright rules its stretch', () {
+      final measured = jsonDecode(measuredText) as Map<String, Object?>;
+      final measuredBlocks = (measured['blocks']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      var blanks = 0;
+      var stretching = 0;
+      for (final (k, b) in layoutBlocks.indexed) {
+        final from = items(measuredBlocks[k]);
+        for (final (i, item) in items(b).indexed) {
+          if (item['blank'] != null) {
+            blanks++;
+            expect(item['room'], isA<num>(), reason: '$item');
+            expect(item['room'], from[i]['room'], reason: '$item');
+          }
+          if (item['vrule'] != null) {
+            expect(item['hold'], from[i]['hold'], reason: '$item');
+            if (item['hold'] == 'stretch') stretching++;
+          }
+        }
+      }
+      expect(blanks, 167);
+      expect(stretching, 44);
+    });
+
+    test('S06-19 AC3: the reference table keeps each blank\'s room and each '
+        'stretching item\'s hold, and no other hold', () {
+      var rooms = 0;
+      var stretch = 0;
+      for (final p in referencePages) {
+        for (final item
+            in (p['items']! as List<Object?>).cast<Map<String, Object?>>()) {
+          if (item['blank'] != null) {
+            expect(item['room'], isA<num>(), reason: '$item');
+            rooms++;
+          }
+          if (item.containsKey('hold')) {
+            expect(item['hold'], 'stretch', reason: '$item');
+            stretch++;
+          }
+        }
+      }
+      expect(rooms, 167);
+      // 44 upright rules and the bands that run their block's height.
+      expect(stretch, greaterThan(44));
+    });
+
+    test('S06-19 AC3: room and stretch place nothing: without them the '
+        'generator places every item of the blank form where it does with '
+        'them, with the same size', () {
+      final measured = jsonDecode(measuredText) as Map<String, Object?>;
+      for (final b
+          in (measured['blocks']! as List<Object?>)
+              .cast<Map<String, Object?>>()) {
+        for (final item in items(b)) {
+          item.remove('room');
+          if (item['vrule'] != null && item['hold'] == 'stretch') {
+            item['hold'] = 'bottom';
+          }
+        }
+      }
+      final before = generateFormLayout(jsonEncode(measured), formText);
+      expect(before.formFile, isNot(contains('"room"')));
+      Map<String, Object?> plain(Map<String, Object?> item) => Map.of(item)
+        ..remove('room')
+        ..remove('hold');
+      final old = jsonDecode(before.reference) as Map<String, Object?>;
+      final oldPages = (old['pages']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      expect(old['pageCount'], reference['pageCount']);
+      for (final (p, page) in referencePages.indexed) {
+        expect(oldPages[p]['blocks'], page['blocks']);
+        expect(oldPages[p]['contentBottom'], page['contentBottom']);
+        final now = (page['items']! as List<Object?>)
+            .cast<Map<String, Object?>>();
+        final then = (oldPages[p]['items']! as List<Object?>)
+            .cast<Map<String, Object?>>();
+        expect(
+          [for (final i in now) plain(i)],
+          [for (final i in then) plain(i)],
+        );
+      }
+    });
+  });
+
   group('S06-17 AC7: the blank form flowed by design 6.7\'s rules', () {
     test('S06-17 AC7: nine pages, the count Word stored in TPWD\'s file', () {
       final measured = jsonDecode(measuredText) as Map<String, Object?>;

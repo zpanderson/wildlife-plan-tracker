@@ -57,5 +57,8 @@ flutter:
   assets:
     - assets/catalog/
     - assets/forms/
+    # The Liberation fonts (S06-10, O65): read as bytes for the form's
+    # pages, never registered as a font family of the app's screens.
+    - assets/fonts/
     - assets/map/
     - assets/licenses/

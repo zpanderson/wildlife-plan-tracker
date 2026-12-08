@@ -104,13 +104,31 @@ differences it finds and why are in S06-17's handoff.
    blanks (where the first en space of the answer is), boxes (their four
    edges), rules, side borders, shaded bands, drawn lines and the logo,
    each with what it holds to: its cell's vertical alignment for text,
-   blanks and boxes; its place in the block for rules and bands.
-4. **The computed blocks** are laid out by the height rule
+   blanks and boxes; its place in the block for rules and bands. An
+   upright rule whose top end is in the block's top half and whose bottom
+   end is in its bottom half holds `stretch` (S06-19): when the row grows,
+   each end keeps its distance from its edge of the block, so the form's
+   border doesn't open. A band that runs the block's height is `stretch`
+   too; any other rule or band holds to the `top` or the `bottom` by where
+   its middle is. A side border always stretches and carries no hold.
+4. **How much room a blank has** (`room`, S06-19; design 6.4 and 6.7):
+   the height its answer may take before Word makes the row taller. By
+   the height rule's model of the row (`word_model.layout_row` and
+   `blank_room`), it is the row's inner height (its stated minimum or its
+   tallest cell, without its borders) less the rest of the blank's cell:
+   the cell's content and padding, less the blank's own line, which is
+   one line of the blank's type (1.15 times its size). For a `measured`
+   block that takes height, the room is moved by the block's height on
+   TPWD's PDF less the model's (`measure_blocks.measured_room`); a
+   `computed` block and a floating row keep the model's. It is never less
+   than one line of the blank's type. It is a height, in points: the app
+   divides it by the blank's own pitch.
+5. **The computed blocks** are laid out by the height rule
    (`word_model.py`): Word's widths at the nominal size rounded to its
    printer grid, lines 1.15 times the type size, rows as tall as their
    minimum or their content plus their top border. The measured file
    records how far the rule is from every measured block.
-5. **Two checks** are recorded in the measured file: the PWD-885's 380
+6. **Two checks** are recorded in the measured file: the PWD-885's 380
    blocks, flowed by design 6.7's rules (`flow.py`), give TPWD's ten pages
    with every block on its page at its top; and the height rule's distance
    from the measured blocks.
@@ -158,7 +176,12 @@ differences it finds and why are in S06-17's handoff.
   row Word positions beside the paragraph after it, which takes no height),
   `spaceBefore` (dropped at the top of a page) and `draw`, what it draws,
   each placed from the block's top left: `text`, `blank` and `box` by the
-  Word field's number, `rule`, `side`, `vrule`, `band` and `logo`;
+  Word field's number, `rule`, `side`, `vrule`, `band` and `logo`, each
+  with its `hold` (`top`, `center`, `bottom` or `stretch`; a side has
+  none), each blank with its `room` (step 4), and each label of more than
+  one word in a measured block with `words`: where TPWD's PDF starts each
+  of its words (S06-10 AC2 holds the app's words to them; the generator
+  writes them into the reference table only, not the form file);
 - `fields`: the 476 fields in document order, numbered 1 to 476, each with
   its kind, block, font, size, bold, the printed text before and after it
   in its block, and the text Word's status bar shows for it.
