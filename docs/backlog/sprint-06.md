@@ -470,7 +470,7 @@ Plumbing; nothing a user sees changes. Sprint 6's one schema change
 
 ### S06-2 The PWD-888's fields and wording, and the logo
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-9, RPT-11, D6, D13, D16, D39, D49, O61, O63; design 2, 5.7, 6.4, 7
 
 As a landowner, I want the app to know every line of TPWD's annual report
@@ -555,6 +555,236 @@ order, and the logo), which Developer 2 builds first.
   the file and tested with it".
 - The 29 one-point fields of the Word file print nothing and get no key.
 - `pubspec.yaml` gains `assets/forms/`.
+
+**Handoff (developer, 2026-12-08)**
+
+Built on 2026-12-08, on `afa5e7f`, from S06-17's reader (its list of the
+Word file's 476 fields, committed in
+`docs/design/data/forms/pwd-888-measured.json`, and the logo it took out
+of the Word file). AC1 to AC6, AC8 and AC9 have tests; AC7 is QA's second
+reading. No package, schema or generated file changes.
+
+*What changed*
+
+- **The form's file** (`app/assets/forms/pwd_888.json`, new): `format` 1,
+  `version` 1, `form` `pwd888`, `number`, `revision`, design 6.4's
+  `source` (plus `publisher`, `title` and `code`, which About's row is
+  built from) and `logo` entries, `catalogNotOnForm`
+  (`forest_management`, `pond_tank_improvements`) and `parts`: 12 parts
+  (Parts I to III, Part IV's heading, its seven activities, Part V), 63
+  items, 439 field keys (8 of them `choice`s with two options each), every
+  box, blank and option with its `wordField` (its place among the Word
+  file's fields, 1 to 476). No `layout` yet (S06-17 AC6 writes it).
+- **The logo** (`app/assets/forms/pwd_888_logo.png`, new): written by
+  `tool/forms/measure_pwd888.py` from the Word file's Data stream, byte
+  for byte (3,240 bytes, SHA-256 `cc5d2b…4a0b`, 669 × 669).
+- **The types** (`app/lib/core/domain/report/form_definition.dart`, new,
+  pure): `FormDefinition`, `FormPart`, `FormItem`, `FormFieldDef`,
+  `FormFieldKind` (`check`, `text`, `longText`, `choice`, `unknown`),
+  `FormOption`, `FillRule` and `FillRuleName`, `FormSource`, `FormLogo`;
+  `formTextMaxLength` 200 and `formLongTextMaxLength` 2,000;
+  `allFields`, `allItems`, `fieldByKey`. The field type is `FormFieldDef`,
+  not `FormField`, so a screen that imports `material_ui` needs no prefix.
+- **The parser** (`app/lib/core/catalog/form_file.dart`, new; `dart:` and
+  relative imports only, so `app/tool/generate_form_layout.dart` can use
+  it): `parseFormDefinition`, `isWellFormedFormKey`. It refuses another
+  `format`, a malformed or repeated key, a choice without options, and a
+  missing required entry; it reads an unknown kind (kept as its label), an
+  unknown fill rule or a known one whose parameters it can't read (kept by
+  name, `known` null: fills nothing), no `logo` (none) and no `layout`
+  (it doesn't read `layout` yet; its types come with S06-17 AC6 and
+  S06-10).
+- **The provider** (`app/lib/core/catalog/form_file_provider.dart`, new):
+  `formDefinitionProvider`, `pwd888AssetPath`. It decodes the asset's
+  bytes itself, as `referenceLinesProvider` does: `loadString` hands a
+  file over 50 KB to another isolate, which never finishes in a widget
+  test.
+- **About** (`app/lib/core/domain/about_texts.dart`:
+  `formSourceRow`, `annualReportFormFailedMessage`;
+  `app/lib/features/settings/about_screen.dart`: `_formSources`, and
+  `_SourceRow` gains `lines` under the name and `notes` after the links):
+  the form's row comes right after the practice catalog's.
+- `app/pubspec.yaml`: `assets/forms/`.
+- **Tests:** `test/core/catalog/form_file_test.dart` (AC2, 20 tests),
+  `test/core/catalog/pwd_888_bundled_test.dart` (AC1, AC3 to AC6, AC9;
+  22), `test/features/settings/about_annual_report_form_test.dart` (AC8,
+  4), and a group in `test/core/domain/about_texts_test.dart` (AC8, 3).
+  Changed for the new row, each change marked "S06-2 AC8":
+  `about_screen_test.dart` (a fixture form, `failForm`, the row in the
+  ordered list, a taller screen), `about_screen_qa_round10a_test.dart`
+  (20 links, not 19; "Retrieved Dec 7, 2026" once) and
+  `about_catalog_source_test.dart` (a taller screen, so the whole list is
+  still built).
+
+*How each criterion is tested*
+
+- AC1: the header, the source and logo entries (hashes against the
+  measured file), the parts and items in order (an explicit list of the
+  63 item keys), Part I to III's keys, every own box (`checked`,
+  `workLogged`), the 42 "Additional Information" lines (`longText`,
+  `workSummary`, carried), the exact set of other fill rules (section 7's
+  "The app proposes" as a table in the test), the `carry` rule, the kinds.
+  And "TPWD's words": every part and item title, note, group and option
+  label is found in the measured file's printed text, and each field's
+  label beside its own Word field (its block or the one either side).
+- AC2: a small file written in the test: types, full keys, kinds, options,
+  every rule's parameters; format 2 refused; an unknown kind and an
+  unknown rule read; no logo; no layout, and a layout ignored; nine
+  malformed files refused.
+- AC3: 439 keys, all `pwd888.…`, well formed, unique (item and part keys
+  too); every `catalogKeys` entry in `practices.json` (and every item's
+  practices of its part's activity); every catalog practice mapped or in
+  `catalogNotOnForm`; 280 boxes and 167 blanks.
+- AC4: 447 numbers, none twice, the 29 left exactly the measured file's
+  one-point fields; each box and option one of the reader's boxes, each
+  blank one of its blanks; in document order.
+- AC5: the asset's SHA-256, its PNG header (669 × 669) and size, against
+  the entry and the measured file.
+- AC6: a scan of `lib/` for `pwd_888_logo`, and the scan itself tested on
+  a temporary folder.
+- AC8: widget tests on the bundled file (the row's six texts in order, the
+  link opens through `openLink`), with no logo entry (no logo words, one
+  credit), a failed load (the message), and the row's place.
+- AC9: a scan of the checkout from `app/..`, skipping dot folders (`.git`,
+  `.dart_tool`, agents' worktrees) and `build`: no `.doc` or `.docx`, and
+  no PDF named for the PWD-885 or with its SHA-256. Also checked by hand:
+  `git ls-files` lists no `.pdf`, `.doc` or `.docx` file.
+- AC7 (manual, QA): to help the second reading, `pwd-888-measured.json`'s
+  `blocks` hold the form's printed text in order with each field's number
+  in it (`[n]` a box, `{n}` a blank), and its `fields` hold each field's
+  printed neighbors and Word's status-bar text for it.
+
+*Probes* (each broke one rule, ran the file that pins it, saw it fail,
+and restored it): a `wordField` used twice (1 failing); an uppercase key
+(19); a label not in TPWD's words (1); `forest_management` dropped from
+`catalogNotOnForm` (1); the logo's hash changed by one digit (2); a box
+made `text` (2); an item's own box carried (2); a key repeated (19); the
+logo's path written in `lib/` (1); `format` 2 in the parser's fixture
+(8); a one-point field's number used for a box (3); a `.doc` file put in
+`docs/` (AC9 failed). The measured file's probes are under S06-17.
+
+*Runs*: `flutter analyze` no issues; `dart format --set-exit-if-changed
+lib test` no changes; the committed shards in UTC (`dart run
+tool/test_shards.dart --shard k --of 3 --run`): shard 1 of 3, 3,503 passed
+(6 skipped); shard 2 of 3, 3,390 passed (4 skipped); shard 3 of 3, 3,033
+passed (2 skipped); 9,926 in all, none failed. An import reordered in
+`about_screen.dart` after shards 1 and 2 had started was covered by
+running `test/features/settings/` again (98 passed). The
+changed date tests (About's "Retrieved Dec 7, 2026", and the parser's
+dates) also pass with `TZ=Australia/Sydney` and `TZ=America/Chicago`.
+
+*Readings*
+
+1. **Wording.** Labels are TPWD's printed words with runs of spaces and
+   tabs collapsed to one space; TPWD's own spelling and spacing are kept
+   ("Season deferred :", "1 herd/3pasture", "Owner’s Name:" with its curly
+   apostrophe). Titles end where the form's own sentence does ("Brush
+   Management."), and an instruction printed with an item or part is its
+   `note` ("Check grazing system being utilized.").
+2. **Two properties the design doesn't name:** `note` (on parts and items)
+   and `group` (on fields: TPWD's heading over a set of boxes, such as
+   "Seeding Method:", "Type of wildlife watering facility:"). Both are
+   optional text; nothing stored depends on them.
+3. **Items section 7 doesn't key** (the form's lines that belong to no one
+   practice): `predator.bird_control_method` (the cowbird and grackle
+   methods), `predator.predator_control_method` (the methods under the
+   seven predators and feral hogs), `predator.general` (the predator
+   block's one "Additional Information" line) and `certification` (the
+   Word file's "Date signed" blank, Word field 473, under the
+   certification: `pwd888.certification.date`, no rule, not carried).
+   Design 7 says the signature and date are left for ink; S06-8 and S06-9
+   should leave this blank empty unless the user types in it. Part I to
+   III and V are items of their own part (`part1` …), so their keys are
+   section 7's (`pwd888.part1.year`).
+4. **Fill rule names** (a wire format of the file; S06-6 implements them):
+   Part I `year`, `accounts`, `ownerNames`, `ownerStreet`,
+   `ownerCityStateZip`, `ownerPhone`, `propertyName`, `propertyCounty`,
+   `propertyAdditionalCounties`; Part II `anyChecked` with `activity`;
+   Part V `attachments`; `workLogged` with `catalogKeys` for the food
+   plots' "Cool season annual crops:" and "Warm season annual crops:"
+   boxes (design 7's "also checks"); `workSummary` with `scope`
+   `activity` for `predator.general.additional` (the whole activity's
+   work, since that line serves every predator item). "Remote detection
+   (i.e., cameras)" is `workLogged` (camera_survey, design 7). Nest boxes
+   have no rule (a hint only).
+5. **Choices** are the eight Yes and No pairs, in the form's order of
+   boxes (the water diversion's "Vegetated:" prints No first). Other sets
+   of boxes (types, slopes, patterns, methods) are `check`s: the form
+   doesn't say only one may be ticked, and a choice would refuse a second.
+6. **`carry`**: Part III, every detail box and blank with no rule, and
+   every "Additional Information"; not Part I, Part II, an item's own box,
+   what a rule fills (amounts, dates, the food plots' two planting boxes,
+   the feeder count), Part V's box or the certification's date.
+7. **Kinds:** "Additional Information" and Part V's box are `longText`;
+   every other blank is `text`.
+8. **The credit lines** (for AC7): TPWD's copyright policy, read again
+   on 2026-12-08, gives "Information courtesy Texas Parks and Wildlife
+   Department © 2004, (author's name if available)." for wording used
+   verbatim and "Artwork courtesy Texas Parks and Wildlife Department ©
+   2004, (artist's name if available)." for artwork, the year being the
+   example's; the file uses 2008, the form's revision (07/08). The policy
+   doesn't mention logos.
+9. `source.retrieved` stays 2026-12-07 (design 6.4); the file fetched on
+   2026-12-08 is byte for byte the same.
+
+*For QA*: the Word file's status-bar texts (in the measured file) are
+TPWD's, not the printed form; one of them (Word field 24) still says
+"Part VIII" (the plan form's numbering). They are not used for any label.
+
+*Every key* (each line is an item, `pwd888.<item>.<field>`; a detail's
+key adds its own segment, `[…]`; a choice's options are in `(…)`):
+
+- `part1`: year, account_number, owner_name, mailing_address, city_state_zip, phone, tract_name, majority_county, additional_counties
+- `part2`: habitat_control, erosion_control, predator_control, census, supplemental_water, supplemental_food, supplemental_shelter
+- `part3`: member (yes/no), association_name
+- `habitat.grazing_management`: checked, one_herd_three_pastures, one_herd_four_pastures, one_herd_multiple_pastures, hilf, short_duration, other [describe], additional
+- `habitat.prescribed_burning`: checked, acres, burn_date, additional
+- `habitat.range_enhancement`: checked, acres, date, broadcast, drilled, native_hay, mixture, fertilized (yes/no), weed_control (yes/no), additional
+- `habitat.brush_management`: checked, acres, mechanical [grubber, chain, roller_chopper, rhome_disc, brush_hog, dozer, hand_cutting, hydraulic_shears, other [describe]], chemical [kind, rate], design [block, mosaic, strips [width, length]], additional
+- `habitat.fence_modification`: checked, pronghorn, bighorn_sheep, fold_up_bottom [gap_width], replace_sections [gap_width, miles], replace_entire [miles], additional
+- `habitat.riparian_management`: checked, fencing [complete, partial], deferment [complete, partial, season], vegetation [trees [species], shrubs [species], herbaceous [species]], additional
+- `habitat.wetland_enhancement`: checked, seasonal_water, permanent_water, moist_soil, other [describe], additional
+- `habitat.species_of_concern`: checked, fencing, firebreaks, prescribed_burning, nest_parasites, habitat_manipulation, ungulate_control, other [describe], additional
+- `habitat.prescribed_control`: checked, vegetation, animals, species_controlled [species], method [describe], additional
+- `habitat.wildlife_restoration`: checked, habitat, wildlife, target_species [species], method [describe], additional
+- `erosion.pond_construction`: checked, surface_acres, cubic_yards, dam_length, date, additional
+- `erosion.gully_shaping`: checked, total_acres, acres_annually, seeding_mix, date, additional
+- `erosion.revegetation`: checked, native_hay_bales, fencing, filter_strips, upland_buffer, rip_rap, stream_crossings, other [describe], date, additional
+- `erosion.critical_areas`: checked, windbreak, shrub_mottes, plant_diversity, wildlife_habitat, no_till, crp_cover, additional
+- `erosion.dike_levee`: checked, reshaping, revegetating, water_control, fencing, additional
+- `erosion.water_diversion`: checked, channel, ridge, level, graded, length, vegetated (no/yes), native [species], crop [kind], additional
+- `predator.fire_ants`, `predator.cowbirds`, `predator.grackle_starling_sparrow`: checked
+- `predator.bird_control_method`: trapping, shooting, baiting, scare_tactics [describe]
+- `predator.coyotes`, `predator.feral_hogs`, `predator.raccoon`, `predator.skunk`, `predator.bobcat`, `predator.mountain_lion`, `predator.rat_snakes`, `predator.feral_cats_dogs`: checked
+- `predator.predator_control_method`: trapping, shooting, m44, poison_collars, other [describe]
+- `predator.general`: additional
+- `water.marsh_wetland`: checked, greentree_reservoirs, roost_pond, flooded_crops, artificial_wetlands, marsh_restoration, prairie_pothole, moist_soil_units, date, additional
+- `water.watering_facilities`: checked, new_well [depth, gallons_per_minute], windmill, pump, pipeline [size, length], modification [fencing, overflow, trough, pipeline], distance, pvc_pipe [number], drum [number], small_game_guzzler [number], pipe_dripper [number], plastic_container [number], bowl_trough [number], big_game_guzzler [number], umbrella_guzzler [number], flying_saucer_guzzler [number], ranch_specialties_guzzler [number], other [describe], additional
+- `water.spring_development`: checked, fencing, diversion, brush_removal, clean_out, other [describe], additional
+- `food.grazing_management`, `food.prescribed_burning`, `food.range_enhancement`: checked
+- `food.food_plots`: checked, size, fenced (yes/no), irrigated (yes/no), cool_season [crops], warm_season [crops], annual_native [plants], perennial_native [plants], additional
+- `food.feeders_minerals`: checked, supplementation, harvesting, species, feed_type, mineral_type, feeder_type, feeders, mineral_dispensing, mineral_locations, year_round (yes/no), when, additional
+- `food.tame_pasture`: checked, overseeding, disturbance, no_till, additional
+- `food.transition_management`: checked, overseed, clover, peas, vetch, other [describe], additional
+- `shelter.nest_boxes`: checked, target_species, cavity [number], bat_boxes [number], raptor_poles [number], additional
+- `shelter.brush_piles`: checked, type [slash, brush_piles], per_acre, additional
+- `shelter.fence_line`: checked, length, initial_establishment (yes/no), trees, shrubs, forbs, grasses, additional
+- `shelter.hay_meadow`: checked, acres, roadside, terraces, field_borders, shelterbelts, crp_lands, annual, perennial, mixture, deferred_mowing [period], mowing [acres], no_till, additional
+- `shelter.half_cutting`: checked, acreage, half_cuts, additional
+- `shelter.woody_plant`: checked, block, mosaic, strips [width], acreage, spacing, species, additional
+- `shelter.snags`: checked, species, size, per_acre, additional
+- `census.spotlight`: checked, species, route_length, visibility, date_a, date_b, date_c, additional
+- `census.incidental`: checked, species, feeders, food_plots, blinds, vehicle, other [describe], dates, additional
+- `census.stand_counts`: checked, stands, dates, additional
+- `census.aerial`: checked, species, helicopter, fixed_wing, total, half, other [percent], additional
+- `census.track_counts`: checked, predators, furbearers, deer, other [describe], additional
+- `census.daylight_counts`: checked, deer, turkey, dove, quail, other [describe], additional
+- `census.harvest_data`: checked, deer, game_birds, age, weight, sex, antler_data, harvest_date, additional
+- `census.browse_surveys`: checked, additional
+- `census.protected_species`, `census.nongame`: checked, species, method_dates, additional
+- `census.miscellaneous`: checked, species, remote_detection, hahn_line, roost, booming_ground, time_area, songbird, quail_call, point_counts, small_mammal_traps, drift_fences, bat_departures, dove_call, chachalaca, turkey_hen, waterfowl, alligator, other [describe], additional
+- `part5`: attachments
+- `certification`: date
 
 ### S06-3 One list of columns, and the CSV's text
 
@@ -1360,7 +1590,7 @@ they land on the form's own lines.
 
 ### S06-17 The form's page, measured
 
-Status: Todo
+Status: In progress (AC1's fetch, hash check and Word reader, and AC4, built; AC2, AC3, AC5 to AC7 not started; AC8 waits for Q226)
 Traces: RPT-9, D13, D39, D49, O61, O62, O65, O66 (Q226); design 2, 5.7, 6.4, 6.7
 
 Scripts and data; no app code. Starts on day one (its reader first; S06-2
@@ -1433,6 +1663,114 @@ settle.
   in the handoff.
 - A pushed file under `docs/design/data/` starts a CI run (S05-22), as
   intended.
+
+**Handoff (developer, 2026-12-08; day one: AC1's fetch, hash check and
+Word reader, and AC4)**
+
+Built on 2026-12-08, on `afa5e7f`. **Where it stops:** the fetch, the
+hash check and the reader of the Word file's structure, fields and logo
+(AC1, its first part) and AC4, with the reader's list of the 476 fields
+that S06-2 is written from. **Not started:** reading TPWD's PDF of the
+PWD-885 (AC1's second part), the blocks' heights and what is drawn in them
+(AC2), `measured` and `computed` (AC3), the LibreOffice cross-check (AC5),
+the generator (AC6) and the flow into pages (AC7). AC8 waits for Q226.
+The story stays `In progress`; S06-10 can't start until AC2, AC6 and AC7
+are built.
+
+*What changed*
+
+- `tool/forms/` (new): `README.md` (how to run, the Python version, what
+  each file is), `requirements.txt` (`pdfminer.six==20260107`, for the
+  PDF steps still to come; what is built uses the standard library only),
+  `sources.py` (the three files' addresses, sizes, SHA-256s and dates,
+  and the logo's SHA-256), `fetch_forms.py` (the fetch and the hash
+  check), `checked_files.py`, `word_doc.py` (a reader of a Word 97-2003
+  file from its bytes, after [MS-CFB] and [MS-DOC]: the compound file, the
+  piece table, paragraph, row and character properties with the style
+  sheet, the rows whose properties are in the Data stream, the section's
+  page, the font table, form fields with their FFData, the PNG in the Data
+  stream and Word's stored page count), `form_structure.py` (blocks,
+  rows, cells; fields as boxes, blanks and one-point fields) and
+  `measure_pwd888.py` (writes the two outputs). The scripts write no
+  bytecode beside themselves.
+- `docs/design/data/forms/pwd-888-measured.json` (new, generated): the
+  source, the structure summary, the logo entry, 328 blocks (288 rows, 40
+  paragraphs outside tables) with their printed text, row properties and
+  fields, and the 476 fields in order (kind, block, font, size, bold, the
+  printed text either side, Word's status-bar text). One block and one
+  field to a line, so a later change shows as the lines it touches.
+- `app/assets/forms/pwd_888_logo.png` (new, written by the script; S06-2
+  ships it).
+- `app/test/tool/pwd_888_measured_test.dart` (new; AC4, 8 tests).
+
+*AC1, recorded (the part built)*
+
+- Run on 2026-12-08 from this worktree: `python3 -I
+  tool/forms/fetch_forms.py <scratch folder>` fetched all three files from
+  tpwd.texas.gov, each with the size and SHA-256 of design section 2 (the
+  PWD-888 byte for byte the owner's copy); `python3 -I
+  tool/forms/measure_pwd888.py <scratch folder>` wrote the two outputs; run
+  again, both were byte for byte the same (`cmp`). TPWD's files stayed in
+  the session's scratchpad. Python 3.13 (3.13.18); hosts: tpwd.texas.gov
+  only. Not done: a run from a separate fresh clone (the run was from this
+  worktree, with nothing else in `tool/forms/`).
+- Probes: a copy of the Word file with one byte changed is refused by the
+  measuring script (`HashMismatch`); a download whose SHA-256 isn't the one
+  in `sources.py` is refused, not kept, and the script exits 1.
+
+*AC4, how it is tested*: the source's SHA-256 and size; 13 tables and 288
+rows, from the summary and counted from the blocks (tables in order); the
+six page-break characters, 2, 1, 1 and 2 at the start of the four rows,
+whose headings are checked; the 476 fields numbered in order, 280, 167
+and 29, boxes 8 pt and one-point fields 1 pt; each field marked once in
+its block's text; the logo (hash, pixels, bytes, offset 343, 47.2 pt, the
+first block) against the shipped asset's own hash; Letter with 1-inch
+margins and Word's stored page count 9; no exact row height, and nine rows
+with their properties in the Data stream. Probes: the page-break count
+changed (1 failing); a box marked as a blank (2 failing).
+
+*Runs*: as under S06-2 (the same run).
+
+*Readings* (for the architect and for AC2 onward)
+
+1. **What held, measured from the bytes:** every number of design 2 and
+   5.7 above, and Word's page count of 9. The nine rows "in another
+   stream" are read (sprmPHugePapx), so all 288 rows' properties are known:
+   253 can't split (244 of the 279 in the main stream, as 5.7 says).
+2. **One row states no height:** TPWD's notice (table 13) is "auto", not
+   "at least"; 5.7 says every row states one.
+3. **The two Word files' tables:** compared row by row (printed text with
+   fields as their kind, cell edges, minimum height and rule, can't split,
+   cell borders and alignment), 273 PWD-888 rows match a PWD-885 row
+   exactly. The 15 that don't are the title row (other cell widths; 5.7
+   says its height is the same, which makes the 274), Part II's 9 rows,
+   Part III's 4 and Part V's box: the 14 rows 5.7 expects to be
+   `computed`.
+4. **Two blanks are not Arial:** the year (Word field 1) has no font of
+   its own and takes the document's default, Times New Roman, 10 pt bold;
+   the account number (field 2) is Times New Roman 12 pt (the Normal
+   style's size). 5.7 says everything visible is Arial but the page
+   number. The blank form is unchanged (the blanks are empty), but an
+   answer typed there in Word prints in Times New Roman. For S06-10 and
+   S06-11: print those two answers in Liberation Serif (already bundled
+   for the page number), or record the difference; the architect's call.
+5. **"1.  1.  HABITAT CONTROL":** the habitat heading's text is that in
+   both Word files (no hidden or deleted text, no field, no list
+   numbering; both "1.  " runs have the same properties), yet TPWD's PDF
+   of the PWD-885 prints "1." once, at x 47.7, then "HABITAT CONTROL" (read
+   character by character). The likely reason: the PDF was made on
+   2008-07-24 and the PWD-885's Word file was last changed on 2008-07-25
+   (its `Last-Modified`), so the Word file may have been edited after the
+   PDF, and Word would print the doubled "1.  ". If so, **the PDF is not
+   always the Word file's page**, and AC2 must not take a row's text from
+   it where the two differ. Q226's PDF settles this row for the PWD-888.
+   S06-2's part title is "1. HABITAT CONTROL" for now.
+6. **Keep with next** is set on the Part I, Part II and Part IV heading
+   paragraphs (as 5.7 says), and also on a paragraph inside Part III's
+   first row, inside "6. PROVIDING SUPPLEMENTAL SHELTER"'s row and on the
+   last paragraph (TPWD's notice's one-point fields). For AC7's flow.
+7. Design 5.7's shapes missed on the PWD-885's pages 3, 5 and 10: not
+   looked at yet (AC2).
 
 ### S06-18 `MapFilter.showing` goes (optional)
 

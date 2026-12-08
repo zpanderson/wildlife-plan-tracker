@@ -56,5 +56,6 @@ flutter:
 
   assets:
     - assets/catalog/
+    - assets/forms/
     - assets/map/
     - assets/licenses/

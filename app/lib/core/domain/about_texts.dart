@@ -5,6 +5,7 @@ library;
 import 'package:intl/intl.dart';
 
 import 'formatting.dart';
+import 'report/form_definition.dart';
 
 /// The menu item and the screen's title (S03-20 AC1).
 const aboutLabel = 'About';
@@ -65,6 +66,30 @@ const countyListFailedMessage = "The county list couldn't be loaded.";
 const ecoregionListFailedMessage = "The ecoregion list couldn't be loaded.";
 const practiceCatalogFailedMessage = "The practice catalog couldn't be loaded.";
 const mapImageryFailedMessage = "The map imagery source couldn't be loaded.";
+
+/// The row of TPWD's annual report form (S06-2 AC8) when its file can't
+/// be loaded.
+const annualReportFormFailedMessage =
+    "The annual report form couldn't be loaded.";
+
+/// About's row for TPWD's annual report form (S06-2 AC8; D39), built from
+/// the form's file: its name ("Wildlife Management Annual Report (PWD-888,
+/// 07/08) and TPWD's logo as the form prints it", without the logo's words
+/// when the file carries no logo), its publisher, and TPWD's credit lines,
+/// the wording's and then the logo's.
+({String name, String publisher, List<String> credits}) formSourceRow(
+  FormDefinition form,
+) {
+  final logo = form.logo;
+  final source = form.source;
+  return (
+    name:
+        '${source.title} (${source.code}, ${form.revision})'
+        "${logo == null ? '' : " and TPWD's logo as the form prints it"}",
+    publisher: source.publisher,
+    credits: [source.credit, ?logo?.credit],
+  );
+}
 
 /// The row of the state outline and county lines (S04-17 AC9) when their
 /// file can't be loaded.
