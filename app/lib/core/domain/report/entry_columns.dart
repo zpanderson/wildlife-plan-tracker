@@ -76,6 +76,21 @@ enum ExportPlanStatus {
   final String label;
 }
 
+/// The Activity column's text for [activity] (S06-7 AC8; D54 as amended,
+/// design 6.9): seven values of the column's own, never `Activity.label`,
+/// so a screen's label can be reworded or translated (NFR-13) without
+/// changing what an export or the Sheet (SYN-8) says. A value is never
+/// reworded; the list only grows.
+String exportActivityText(Activity activity) => switch (activity) {
+  Activity.habitatControl => 'Habitat control',
+  Activity.erosionControl => 'Erosion control',
+  Activity.predatorControl => 'Predator control',
+  Activity.supplementalWater => 'Supplemental water',
+  Activity.supplementalFood => 'Supplemental food',
+  Activity.supplementalShelter => 'Supplemental shelter',
+  Activity.census => 'Census counts',
+};
+
 /// One entry as the entries' columns read it (S06-3): plain values, built
 /// from the rows by the report's model (S06-5), so the PDF and the CSV
 /// agree.
@@ -160,7 +175,11 @@ final List<ExportColumn<ExportedEntry>>
 entryColumns = List.unmodifiable(<ExportColumn<ExportedEntry>>[
   ExportColumn('Start date', ColumnType.date, (e) => e.startDate),
   ExportColumn('End date', ColumnType.date, (e) => e.endDate),
-  ExportColumn('Activity', ColumnType.text, (e) => e.activity.label),
+  ExportColumn(
+    'Activity',
+    ColumnType.text,
+    (e) => exportActivityText(e.activity),
+  ),
   ExportColumn('Practice', ColumnType.text, (e) => e.practice),
   ExportColumn('Plan status', ColumnType.text, (e) => e.planStatus.label),
   ExportColumn('Amount', ColumnType.number, (e) => e.amount),

@@ -1,0 +1,607 @@
+// S06-6 AC8: "Before you build", one Advice for each case of design 6.10's
+// list, with the texts of "Texts and labels" (core/domain/report/
+// report_advice.dart; NFR-15, D55). One test per case; none blocks.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/advice.dart';
+import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/printable_text.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_advice.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
+
+import '../../../support/report_fixtures.dart';
+
+DateTime _d(int month, int day, [int year = 2026]) =>
+    DateTime.utc(year, month, day);
+
+String _k(String key) => 'pwd888.$key';
+
+const revisionText =
+    "These pages are the app's copy of TPWD's form PWD 888-W7000 (07/08), "
+    "not TPWD's file. Check with your appraisal district that it accepts "
+    'them.';
+
+final brush = planPractice(
+  'brush',
+  Activity.habitatControl,
+  catalogKey: 'brush_management',
+  target: 60,
+);
+final gully = planPractice(
+  'gully',
+  Activity.erosionControl,
+  catalogKey: 'gully_shaping',
+  order: 1,
+);
+final hogs = planPractice(
+  'hogs',
+  Activity.predatorControl,
+  catalogKey: 'feral_hog_control',
+  order: 2,
+);
+final fence = planPractice(
+  'fence',
+  Activity.supplementalShelter,
+  catalogKey: 'fence_line_management',
+  order: 3,
+);
+
+/// Three activities met (gully, hogs and fence marked done), owner,
+/// account and county set: only the revision's note.
+YearReport quietReport({
+  Map<String, String?> answers = const {},
+  Map<String, int> copiedFrom = const {},
+  List<ReportOwner>? owners,
+  List<ReportPhoto> photos = const [],
+  List<ReportDocument> documents = const [],
+  int year = 2026,
+}) => reportOf(
+  practices: [brush, gully, hogs, fence],
+  completions: [
+    for (final key in ['gully', 'hogs', 'fence'])
+      CompletionInfo(practiceKey: key, year: year),
+  ],
+  answers: answers,
+  copiedFrom: copiedFrom,
+  owners: owners ?? const [ReportOwner(name: 'Pat Smith')],
+  photos: photos,
+  documents: documents,
+  year: year,
+);
+
+List<String> _texts(List<Advice> advice) => [for (final a in advice) a.text];
+
+void main() {
+  test('S06-6 AC8: with nothing to say, the list is the revision note '
+      'alone, last and always', () {
+    final advice = reportAdvice(quietReport(), today: reportToday);
+    expect(advice, [const Advice.note(revisionText)]);
+  });
+
+  test('S06-6 AC8: 3 of 7 not met for the year: sourced, the 3-of-7 rule', () {
+    final report = reportOf(
+      practices: [brush, gully],
+      completions: const [CompletionInfo(practiceKey: 'gully', year: 2026)],
+    );
+    final advice = reportAdvice(report, today: reportToday);
+    expect(
+      advice.first,
+      const Advice.sourced(
+        '1 of 7 activities is met for 2026. At least 3 are needed.',
+        referenceId: ReferenceIds.threeOfSevenRule,
+      ),
+    );
+    final two = reportOf(
+      practices: [brush, gully, hogs],
+      completions: const [
+        CompletionInfo(practiceKey: 'gully', year: 2026),
+        CompletionInfo(practiceKey: 'hogs', year: 2026),
+      ],
+    );
+    expect(
+      _texts(reportAdvice(two, today: reportToday)),
+      contains('2 of 7 activities are met for 2026. At least 3 are needed.'),
+    );
+  });
+
+  test('S06-6 AC8: fewer than three boxes checked in Part II: sourced, the '
+      '3-of-7 rule', () {
+    final report = quietReport(
+      answers: {
+        _k('part2.erosion_control'): answerNo,
+        _k('part2.predator_control'): answerNo,
+      },
+    );
+    final advice = reportAdvice(report, today: reportToday);
+    expect(
+      advice,
+      contains(
+        const Advice.sourced(
+          'Only 1 activity is checked in Part II. At least 3 are needed.',
+          referenceId: ReferenceIds.threeOfSevenRule,
+        ),
+      ),
+    );
+    final two = quietReport(answers: {_k('part2.erosion_control'): answerNo});
+    expect(
+      _texts(reportAdvice(two, today: reportToday)),
+      contains(
+        'Only 2 activities are checked in Part II. At least 3 are '
+        'needed.',
+      ),
+    );
+  });
+
+  test('S06-6 AC8: a checked activity that isn\'t Met: a Recommendation '
+      'based on the 3-of-7 rule', () {
+    final report = reportOf(
+      practices: [brush, gully, hogs, fence],
+      entries: [workEntry('g1', _d(4, 1), practice: gully)],
+      completions: const [
+        CompletionInfo(practiceKey: 'hogs', year: 2026),
+        CompletionInfo(practiceKey: 'fence', year: 2026),
+        CompletionInfo(practiceKey: 'brush', year: 2026),
+      ],
+    );
+    final advice = reportAdvice(report, today: reportToday);
+    expect(
+      advice,
+      contains(
+        const Advice.recommendation(
+          'Erosion control is checked in Part II, but the app reads it as In '
+          'progress.',
+          referenceId: ReferenceIds.threeOfSevenRule,
+        ),
+      ),
+    );
+    // Brush has a target, so its mark doesn't count: Not started, and
+    // unchecked, so nothing is said of it.
+    expect(_texts(advice).where((t) => t.contains('Habitat')), isEmpty);
+  });
+
+  test('S06-6 AC8: no plan in effect: a Recommendation', () {
+    final advice = reportAdvice(reportOf(withPlan: false), today: reportToday);
+    expect(
+      advice,
+      contains(
+        const Advice.recommendation(
+          "No plan was in effect in 2026, so the form can't be checked "
+          'against one.',
+        ),
+      ),
+    );
+    expect(_texts(advice).where((t) => t.contains('of 7 activities')), isEmpty);
+  });
+
+  test('S06-6 AC8: an empty Part I line: a note for each, with what to do', () {
+    final report = reportOf(
+      practices: [brush, gully, hogs, fence],
+      completions: [
+        for (final key in ['gully', 'hogs', 'fence'])
+          CompletionInfo(practiceKey: key, year: 2026),
+      ],
+      owners: const [],
+      accounts: const [],
+      county: null,
+    );
+    expect(_texts(reportAdvice(report, today: reportToday)), [
+      "Part I has no owner's name. Add it in Property details, or type it "
+          'here.',
+      'Part I has no account number. Add it in Property details, or type it '
+          'here.',
+      'Part I has no county. Add it in Property details, or type it here.',
+      revisionText,
+    ]);
+    // A line typed on the form is not empty.
+    final typed = reportOf(
+      practices: [brush, gully, hogs, fence],
+      completions: [
+        for (final key in ['gully', 'hogs', 'fence'])
+          CompletionInfo(practiceKey: key, year: 2026),
+      ],
+      accounts: const [],
+      answers: {_k('part1.account_number'): 'R-77'},
+    );
+    expect(_texts(reportAdvice(typed, today: reportToday)), [revisionText]);
+  });
+
+  test('S06-6 AC8: owners with different mailing addresses: a note naming '
+      'each owner whose address isn\'t on the form', () {
+    final report = quietReport(
+      owners: const [
+        ReportOwner(name: 'Lee Smith', street: '1 Main St', city: 'Anytown'),
+        ReportOwner(name: 'Pat Smith', street: '9 Elm St', city: 'Anytown'),
+        ReportOwner(name: 'Sam Smith', street: '1 main st', city: 'Anytown'),
+        ReportOwner(name: 'Kim Smith'),
+      ],
+    );
+    expect(_texts(reportAdvice(report, today: reportToday)), [
+      "The form has room for one mailing address. Pat Smith's address isn't "
+          'on it.',
+      revisionText,
+    ]);
+  });
+
+  test("S06-6 AC8: a past year: owner and property details are today's", () {
+    final report = quietReport(year: 2024);
+    expect(
+      reportAdvice(report, today: reportToday),
+      contains(
+        const Advice.note(
+          "Owner and property details are today's. Change a line here if it "
+          'was different in 2024.',
+        ),
+      ),
+    );
+    expect(
+      _texts(reportAdvice(quietReport(), today: reportToday)),
+      isNot(contains(contains("today's"))),
+    );
+  });
+
+  test(
+    'S06-6 AC8: copied answers not looked at: how many, from which year',
+    () {
+      final keys = [
+        _k('part3.member'),
+        _k('part3.association_name'),
+        _k('habitat.brush_management.mechanical.grubber'),
+        _k('habitat.brush_management.chemical.kind'),
+      ];
+      final four = quietReport(
+        answers: {
+          keys[0]: 'yes',
+          keys[1]: 'Hill Country Co-op',
+          keys[2]: answerYes,
+          keys[3]: 'Picloram',
+        },
+        copiedFrom: {for (final key in keys) key: 2025},
+      );
+      expect(
+        reportAdvice(four, today: reportToday),
+        contains(
+          const Advice.note(
+            "4 answers copied from 2025 haven't been looked at.",
+          ),
+        ),
+      );
+      final one = quietReport(
+        answers: {keys[0]: 'yes', keys[1]: 'Kept'},
+        copiedFrom: {keys[0]: 2025},
+      );
+      expect(
+        _texts(reportAdvice(one, today: reportToday)),
+        contains("1 answer copied from 2025 hasn't been looked at."),
+      );
+    },
+  );
+
+  test('S06-6 AC8: a practice that could go under several items, while no '
+      'candidate is answered yes: a note', () {
+    final riparian = planPractice(
+      'riparian',
+      Activity.habitatControl,
+      catalogKey: 'riparian_wetland_management',
+      description: 'Riparian and wetland management',
+      order: 9,
+    );
+    final report = reportOf(
+      practices: [brush, gully, hogs, fence, riparian],
+      completions: [
+        for (final key in ['gully', 'hogs', 'fence'])
+          CompletionInfo(practiceKey: key, year: 2026),
+      ],
+    );
+    const text =
+        'Your plan\'s "Riparian and wetland management" could go under more '
+        'than one item. Choose where it goes in Part IV.';
+    expect(
+      reportAdvice(report, today: reportToday),
+      contains(const Advice.note(text)),
+    );
+    final placed = reportOf(
+      practices: [brush, gully, hogs, fence, riparian],
+      completions: [
+        for (final key in ['gully', 'hogs', 'fence'])
+          CompletionInfo(practiceKey: key, year: 2026),
+      ],
+      answers: {
+        itemForKey(
+          pwd888,
+          'riparian_wetland_management',
+          'habitat.wetland_enhancement',
+        ): answerYes,
+      },
+    );
+    expect(
+      _texts(reportAdvice(placed, today: reportToday)),
+      isNot(contains(text)),
+    );
+  });
+
+  test("S06-6 AC8: photos that aren't on this phone: a note", () {
+    final entry = workEntry('g1', _d(4, 1), practice: gully);
+    ReportPhoto photo(String id, {required bool onPhone}) => ReportPhoto(
+      id: id,
+      entryId: 'g1',
+      position: 1,
+      origin: null,
+      includeInReport: true,
+      addedOn: _d(4, 1),
+      isOnPhone: onPhone,
+    );
+    YearReport withPhotos(List<ReportPhoto> photos) => reportOf(
+      practices: [brush, gully, hogs, fence],
+      entries: [entry],
+      completions: [
+        for (final key in ['gully', 'hogs', 'fence'])
+          CompletionInfo(practiceKey: key, year: 2026),
+      ],
+      photos: photos,
+    );
+    expect(
+      reportAdvice(
+        withPhotos([
+          photo('a', onPhone: false),
+          photo('b', onPhone: false),
+          photo('c', onPhone: false),
+          photo('d', onPhone: true),
+        ]),
+        today: reportToday,
+      ),
+      contains(
+        const Advice.note(
+          "3 photos aren't on this phone. They print as a box with their "
+          'caption.',
+        ),
+      ),
+    );
+    expect(
+      _texts(
+        reportAdvice(
+          withPhotos([photo('a', onPhone: false)]),
+          today: reportToday,
+        ),
+      ),
+      contains(
+        "1 photo isn't on this phone. It prints as a box with its "
+        'caption.',
+      ),
+    );
+  });
+
+  test("S06-6 AC8: documents that aren't on this phone, or can't go into "
+      'the PDF: a note each', () {
+    final entry = workEntry('g1', _d(4, 1), practice: gully);
+    ReportDocument document(String id, String name, {bool onPhone = true}) =>
+        ReportDocument(
+          id: id,
+          entryId: 'g1',
+          kind: DocumentKind.receipt,
+          fileName: name,
+          addedOn: _d(4, 1),
+          isOnPhone: onPhone,
+        );
+    final report = reportOf(
+      practices: [brush, gully, hogs, fence],
+      entries: [entry],
+      completions: [
+        for (final key in ['gully', 'hogs', 'fence'])
+          CompletionInfo(practiceKey: key, year: 2026),
+      ],
+      documents: [
+        document('d1', 'a.pdf', onPhone: false),
+        document('d2', 'b.jpg', onPhone: false),
+        document('d3', 'c.pdf'),
+        document('d4', 'd.docx'),
+        document('d5', 'e.jpg'),
+      ],
+    );
+    expect(_texts(reportAdvice(report, today: reportToday)), [
+      "2 documents aren't on this phone and will only be listed.",
+      "2 documents can't be put into the PDF and will be listed as \"Sent "
+          'separately".',
+      revisionText,
+    ]);
+    final one = reportOf(
+      practices: [brush, gully, hogs, fence],
+      entries: [entry],
+      completions: [
+        for (final key in ['gully', 'hogs', 'fence'])
+          CompletionInfo(practiceKey: key, year: 2026),
+      ],
+      documents: [
+        document('d1', 'a.pdf', onPhone: false),
+        document('d3', 'c.pdf'),
+      ],
+    );
+    expect(_texts(reportAdvice(one, today: reportToday)), [
+      "1 document isn't on this phone and will only be listed.",
+      "1 document can't be put into the PDF and will be listed as \"Sent "
+          'separately".',
+      revisionText,
+    ]);
+  });
+
+  test("S06-6 AC8: characters that won't print: a Recommendation naming "
+      'each character once with where it is, "and 3 more places" after '
+      'five', () {
+    final advice = reportAdvice(
+      quietReport(),
+      today: reportToday,
+      unprintable: const [
+        (character: '☐', where: 'Brush Management, Additional Information'),
+      ],
+    );
+    expect(
+      advice.first,
+      const Advice.recommendation(
+        'Some characters can\'t be printed and will show as "?": "☐" in '
+        'Brush Management, Additional Information.',
+      ),
+    );
+    final many = reportAdvice(
+      quietReport(),
+      today: reportToday,
+      unprintable: [
+        for (final c in ['☐', '✓', '★', '♥', '☀', '☂'])
+          (character: c, where: 'Part III'),
+        (character: '☐', where: 'Brush Management'),
+        (character: '☐', where: 'Part III'),
+        (character: '✓', where: 'Fence line management'),
+      ],
+    );
+    expect(
+      many.first.text,
+      'Some characters can\'t be printed and will show as "?": "☐" in Part '
+      'III; "✓" in Part III; "★" in Part III; "♥" in Part III; "☀" in Part '
+      'III, and 3 more places.',
+    );
+  });
+
+  test("S06-6 AC8: the places come from the form's items and fields", () {
+    final places = unprintablePlaces(pwd888, {
+      _k('habitat.brush_management.additional'): [
+        const UnprintableCharacter(0, '☐'),
+      ],
+    });
+    expect(places, [
+      (character: '☐', where: 'Brush Management, Additional Information'),
+    ]);
+  });
+
+  test('S06-6 AC8: over 20 MB: a Recommendation, estimated or built', () {
+    expect(
+      reportAdvice(quietReport(), today: reportToday, pdfBytes: 26000000).first,
+      const Advice.recommendation(
+        'The PDF will be about 26 MB. Many mail services refuse files over '
+        '20 MB.',
+      ),
+    );
+    expect(
+      reportAdvice(
+        quietReport(),
+        today: reportToday,
+        pdfBytes: 26000000,
+        built: true,
+      ).first.text,
+      'The PDF is 26 MB. Many mail services refuse files over 20 MB.',
+    );
+    expect(
+      reportAdvice(quietReport(), today: reportToday, pdfBytes: 20000000),
+      [const Advice.note(revisionText)],
+    );
+  });
+
+  test('S06-6 AC8: answers longer than their blanks that change the form\'s '
+      'length: a note, the count in words up to ten', () {
+    expect(
+      reportAdvice(
+        quietReport(),
+        today: reportToday,
+        formPages: 10,
+        longAnswers: 3,
+      ).first,
+      const Advice.note(
+        'Three answers are longer than their blanks. The form will have 10 '
+        'pages, not 9.',
+      ),
+    );
+    expect(
+      reportAdvice(
+        quietReport(),
+        today: reportToday,
+        formPages: 10,
+        longAnswers: 1,
+      ).first.text,
+      'One answer is longer than its blank. The form will have 10 pages, not '
+      '9.',
+    );
+    expect(
+      reportAdvice(
+        quietReport(),
+        today: reportToday,
+        formPages: 11,
+        longAnswers: 12,
+      ).first.text,
+      startsWith('12 answers are longer'),
+    );
+    // Long answers that don't change the length say nothing.
+    expect(
+      reportAdvice(
+        quietReport(),
+        today: reportToday,
+        formPages: 9,
+        longAnswers: 3,
+      ),
+      [const Advice.note(revisionText)],
+    );
+  });
+
+  test("S06-6 AC8: the form's revision: a note, always last", () {
+    final advice = reportAdvice(
+      reportOf(withPlan: false, owners: const []),
+      today: reportToday,
+      pdfBytes: 30000000,
+      formPages: 10,
+      longAnswers: 2,
+    );
+    expect(advice.last, const Advice.note(revisionText));
+    expect(advice.length, greaterThan(3));
+  });
+
+  test('S06-6 AC8: the list follows "Texts and labels"\' order, and nothing '
+      'in it blocks: it is advice, sourced, a Recommendation or a note', () {
+    final riparian = planPractice(
+      'riparian',
+      Activity.habitatControl,
+      catalogKey: 'riparian_wetland_management',
+      description: 'Riparian and wetland management',
+      order: 9,
+    );
+    final report = reportOf(
+      practices: [brush, gully, riparian],
+      entries: [workEntry('g1', _d(4, 1), practice: gully)],
+      owners: const [
+        ReportOwner(name: 'Lee Smith', street: '1 Main St'),
+        ReportOwner(name: 'Pat Smith', street: '9 Elm St'),
+      ],
+      accounts: const [],
+      answers: {_k('part3.member'): 'yes'},
+      copiedFrom: {_k('part3.member'): 2023},
+      year: 2024,
+    );
+    final advice = reportAdvice(
+      report,
+      today: reportToday,
+      unprintable: const [(character: '☐', where: 'Part III')],
+      pdfBytes: 21000000,
+      formPages: 10,
+      longAnswers: 2,
+    );
+    final order = [
+      'No activities are checked',
+      'No plan was',
+      'Part I has no account',
+      'The form has room',
+      "Owner and property details are today's",
+      '1 answer copied',
+      'Some characters',
+      'The PDF will be',
+      'Two answers are longer',
+      "These pages are the app's",
+    ];
+    final texts = _texts(advice);
+    expect(texts, hasLength(order.length));
+    for (final (i, start) in order.indexed) {
+      expect(texts[i], startsWith(start), reason: '$i');
+    }
+    for (final a in advice) {
+      expect(a.kind, isIn(AdviceKind.values));
+      expect(a.level, isNot(AdviceLevel.error));
+    }
+  });
+}

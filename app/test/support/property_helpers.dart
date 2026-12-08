@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 
 import 'test_app.dart';
 
@@ -26,6 +27,32 @@ void useScreenSize(
   tester.view.physicalSize = Size(width * 2, height * 2);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
+}
+
+/// Scrolls a tappable row of Property details' list that is half under
+/// the app bar fully into view, before a tap-target check: the guideline
+/// would count the row's hidden part as too small. Where a scroll stops
+/// depends on every row above it (S06-7 added one, 2026-12-08).
+Future<void> revealHalfHiddenRow(WidgetTester tester) async {
+  final scrollable = find
+      .descendant(
+        of: find.byType(PropertyDetailsScreen),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  final list = tester.state<ScrollableState>(scrollable);
+  final top = tester.getTopLeft(scrollable).dy;
+  for (final row
+      in find
+          .descendant(of: scrollable, matching: find.byType(InkWell))
+          .evaluate()) {
+    final rect = tester.getRect(find.byWidget(row.widget));
+    if (rect.top < top && rect.bottom > top) {
+      list.position.jumpTo(list.position.pixels - (top - rect.top));
+      break;
+    }
+  }
+  await tester.pumpAndSettle();
 }
 
 /// The bundled county directory with Llano's suggested report due date set

@@ -19,6 +19,7 @@ import '../map/geo_point.dart';
 import '../map/logged_site.dart';
 import '../map/map_feature.dart';
 import '../map/map_shown.dart';
+import '../map/placements.dart' show addDays;
 import '../map/map_views.dart';
 import '../photos/photo_location.dart';
 import '../plan_document.dart';
@@ -205,7 +206,9 @@ final class YearReport {
     required Iterable<ReportDocumentItem> documents,
     required Iterable<MapFeatureInfo> mapFeatures,
     required this.boundary,
+    Iterable<ReportOwner> owners = const [],
   }) : answers = Map.unmodifiable(answers),
+       owners = List.unmodifiable(owners),
        work = List.unmodifiable(work),
        exportedEntries = List.unmodifiable(exportedEntries),
        photos = List.unmodifiable(photos),
@@ -258,6 +261,10 @@ final class YearReport {
 
   /// The boundary on the year's map (`boundaryIn`, D37).
   final BoundaryReading boundary;
+
+  /// Today's live owners, in the property's order, with their mailing
+  /// addresses and phones: Part I's lines (S06-6, design 7).
+  final List<ReportOwner> owners;
 
   /// The package's sections, in order (design 6.7): the form and the cover
   /// always; the summary with a plan in effect; the work, photos and
@@ -486,6 +493,7 @@ YearReport buildYearReport(
       today: inputs.boundary,
       rows: inputs.boundaryRows,
     ),
+    owners: inputs.owners,
   );
 }
 
@@ -538,11 +546,15 @@ ReportWorkEntry _workEntry(
       costCents: entry.costCents,
       performedBy: entry.performedBy,
       featureNames: names,
-      // Blank when where it was logged wasn't recorded (design 6.9).
+      // Blank when nothing could say whether it was on site: no position,
+      // no boundary on its date, or one this build can't read (S06-7 AC9;
+      // design 6.9; LOG-14).
       loggedOnSite: switch (site) {
-        LoggedSiteStatus.notRecorded => null,
         LoggedSiteStatus.onSite => true,
-        _ => false,
+        LoggedSiteStatus.tooRough || LoggedSiteStatus.outside => false,
+        LoggedSiteStatus.notRecorded ||
+        LoggedSiteStatus.noBoundary ||
+        LoggedSiteStatus.unreadableBoundary => null,
       },
       loggedLatitude: entry.loggedLatitude,
       loggedLongitude: entry.loggedLongitude,
@@ -572,23 +584,28 @@ GeoPoint? _pointOf(double? latitude, double? longitude) {
   }
 }
 
-/// The versions in effect on some day from Jan 1 of [year] to [lastDay]
-/// whose plan years include [year], by version number.
+/// The versions in effect during [year] (S06-5 AC3, AC10): each version
+/// `versionInEffectOn` gives for some day from Jan 1 of [year] to
+/// [lastDay], by its dates alone, whatever plan years it covers; never a
+/// draft. So every "Plan version" the CSV names for the year's entries is
+/// among them. By version number.
 List<PlanVersionInfo> _versionsInEffect(
   Iterable<PlanVersionInfo> versions, {
   required int year,
   required DateTime lastDay,
 }) {
-  final first = DateTime.utc(year);
-  return [
-    for (final version in versions)
-      if (version.isEverInEffect &&
-          version.appliesInYear(year) &&
-          !dateOnly(version.effectiveFrom!).isAfter(lastDay) &&
-          (version.effectiveTo == null ||
-              !dateOnly(version.effectiveTo!).isBefore(first)))
-        version,
-  ]..sort((a, b) => a.versionNumber.compareTo(b.versionNumber));
+  final found = <PlanVersionInfo>{};
+  for (
+    var day = DateTime.utc(year);
+    !day.isAfter(lastDay);
+    day = addDays(day, 1)
+  ) {
+    if (versionInEffectOn(versions, day) case final version?) {
+      found.add(version);
+    }
+  }
+  return found.toList()
+    ..sort((a, b) => a.versionNumber.compareTo(b.versionNumber));
 }
 
 ReportDocumentMark _markOf(ReportDocument document) {
