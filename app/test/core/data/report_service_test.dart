@@ -3,8 +3,11 @@
 // (readInputs; design 6.5; D37, D51).
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/report_service.dart';
@@ -24,6 +27,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_metadata.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
@@ -366,7 +370,103 @@ void main() {
     });
   });
 
+  group('QA S06-4 AC5 (round 2)', () {
+    /// A value each known field of the bundled form can hold.
+    String valueOf(FormFieldDef field) => switch (field.kind) {
+      FormFieldKind.check => 'yes',
+      FormFieldKind.choice => field.options.first.key,
+      _ => 'A ${field.key}',
+    };
+
+    test('QA S06-4 AC5 (round 2): with every field of the bundled form '
+        'answered last year, "Start from last year" copies exactly the '
+        'fields marked carry, never pwd888.certification.date', () async {
+      final fields = [
+        for (final field in form.allFields)
+          if (field.kind != FormFieldKind.unknown) field,
+      ];
+      expect(fields, hasLength(439));
+      for (final field in fields) {
+        await f.answer(2025, field.fullKey, valueOf(field));
+      }
+      final carried = {
+        for (final field in fields)
+          if (field.carry) field.fullKey,
+      };
+      expect(carried, isNot(contains('pwd888.certification.date')));
+      expect(await f.start(2026), (fromYear: 2025, copied: carried.length));
+      final copied = await f.year(2026);
+      expect({for (final (key, _, _) in copied) key}, carried);
+      for (final (key, value, from) in copied) {
+        expect(from, 2025, reason: key);
+        expect(
+          value,
+          valueOf(fields.firstWhere((x) => x.fullKey == key)),
+          reason: key,
+        );
+      }
+    });
+
+    test('QA S06-4 AC5 (round 2, as built, observation 10): an item_for '
+        'answer for a practice the form lists in one item only is copied, as '
+        'every pair the form has is', () async {
+      const single =
+          'pwd888.item_for.brush_management.habitat.brush_management';
+      await f.answer(2025, single, 'no');
+      expect(await f.start(2026), (fromYear: 2025, copied: 1));
+      expect(await f.year(2026), [(single, 'no', 2025)]);
+    });
+  });
+
+  group('QA S06-5 AC2 (round 2)', () {
+    test("QA S06-5 AC2 (round 2): readInputs reads the tables the report's "
+        'provider watches (reportTables), no more and no fewer', () async {
+      final probe = _Reads();
+      final p = PhotoData(
+        AppDatabase(NativeDatabase.memory().interceptWith(probe)),
+      );
+      addTearDown(p.close);
+      p.data.stamps.now = DateTime.utc(2026, 12, 31, 12);
+      final propertyId = await p.property();
+      final entryId = await p.entry(propertyId);
+      await p.photos.addAll([prepared(propertyId)], entryId: entryId);
+      final service = ReportService(
+        db: p.db,
+        answers: ReportAnswerRepository(
+          p.db,
+          clock: p.data.stamps.clock,
+          currentUserId: p.data.stamps.currentUserId,
+        ),
+      );
+      probe.statements.clear();
+      final inputs = await service.readInputs(propertyId, 2026, form: form);
+      expect(inputs!.entries, hasLength(1));
+      expect(inputs.photos, hasLength(1));
+      final from = RegExp(r'\b(?:FROM|JOIN)\s+"?(\w+)"?', caseSensitive: false);
+      final read = {
+        for (final statement in probe.statements)
+          for (final match in from.allMatches(statement)) match[1]!,
+      };
+      expect(read, {for (final table in reportTables(p.db)) table.entityName});
+    });
+  });
+
   readInputsTests();
+}
+
+/// Records every SELECT sent to the database.
+final class _Reads extends QueryInterceptor {
+  final statements = <String>[];
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    statements.add(statement);
+    return super.runSelect(executor, statement, args);
+  }
 }
 
 /// A stored value each carried key can hold.

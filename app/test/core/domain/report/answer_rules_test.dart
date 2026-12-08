@@ -1,6 +1,7 @@
 // S06-4: the answers' rules (core/domain/report/answer_rules.dart): which
 // keys take an answer, the values each holds, what "Start from last year"
 // copies, and the one validation the editor and the repository call (D11).
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -396,6 +397,85 @@ void main() {
         readsAsAnswer(bundled, 'pwd888.part3.association_name', 'a' * 201),
         isFalse,
       );
+    });
+  });
+
+  group('QA S06-4 (round 2)', () {
+    final catalogKeys = [
+      for (final practice
+          in ((jsonDecode(
+                    File('assets/catalog/practices.json').readAsStringSync(),
+                  ) as Map<String, Object?>)['practices']!
+                  as List<Object?>)
+              .cast<Map<String, Object?>>())
+        practice['key']! as String,
+    ];
+
+    test('QA S06-4 AC2 (round 2): on the bundled form, every item and each '
+        'catalog key it lists make an item_for key that reads back to the '
+        'pair and takes yes or no; every other catalog practice with that '
+        'item is refused', () {
+      var pairs = 0;
+      var refused = 0;
+      for (final item in bundled.allItems) {
+        for (final catalogKey in item.catalogKeys) {
+          pairs++;
+          final key = itemForKey(bundled, catalogKey, item.key);
+          expect(isWellFormedFormKey(key), isTrue, reason: key);
+          expect(itemForPartsOf(bundled, key), (
+            catalogKey: catalogKey,
+            itemKey: item.key,
+          ));
+          expect(problemOf(key, 'yes'), isNull, reason: key);
+          expect(problemOf(key, 'no'), isNull, reason: key);
+          expect(problemOf(key, ''), AnswerProblem.notAValue, reason: key);
+          expect(answerSpec(bundled, key)!.carry, isTrue, reason: key);
+          expect(readsAsAnswer(bundled, key, 'no'), isTrue, reason: key);
+        }
+        for (final catalogKey in catalogKeys) {
+          if (item.catalogKeys.contains(catalogKey)) continue;
+          refused++;
+          final key = itemForKey(bundled, catalogKey, item.key);
+          expect(problemOf(key, 'yes'), AnswerProblem.unknownKey, reason: key);
+          expect(readsAsAnswer(bundled, key, 'yes'), isFalse, reason: key);
+        }
+      }
+      expect(pairs, greaterThan(50));
+      expect(refused, greaterThan(1000));
+    });
+
+    test('QA S06-4 AC2, AC5 (round 2): pwd888.certification.date is a '
+        "200-character text with no rule that doesn't carry, and nothing of "
+        'Part V carries', () {
+      const date = 'pwd888.certification.date';
+      final spec = answerSpec(bundled, date)!;
+      expect(spec.kind, FormFieldKind.text);
+      expect(spec.maxLength, 200);
+      expect(spec.carry, isFalse);
+      expect(spec.field!.fill, isNull);
+      expect(problemOf(date, 'a' * 200), isNull);
+      expect(problemOf(date, 'a' * 201), AnswerProblem.tooLong);
+      for (final field in bundled.allFields) {
+        if (field.fullKey.startsWith('pwd888.part5.') ||
+            field.fullKey.startsWith('pwd888.certification.')) {
+          expect(field.carry, isFalse, reason: field.fullKey);
+        }
+      }
+    });
+
+    test('QA S06-4 AC2 (round 2): a package document key whose id has '
+        'capitals or spaces is not well formed, and is refused', () {
+      for (final id in [
+        '3F2B9C1E-7A4D-4E8F-9B0A-1C2D3E4F5A6B',
+        ' 3f2b9c1e-7a4d-4e8f-9b0a-1c2d3e4f5a6b',
+        '3f2b9c1e 7a4d',
+      ]) {
+        expect(
+          problemOf(packageDocumentKey(id), 'yes'),
+          AnswerProblem.malformedKey,
+          reason: id,
+        );
+      }
     });
   });
 }

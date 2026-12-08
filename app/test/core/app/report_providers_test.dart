@@ -9,7 +9,9 @@ import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
@@ -118,5 +120,38 @@ void main() {
     );
     expect(seen.last.hasError, isTrue);
     expect(seen.last.error, isA<FormatException>());
+  });
+
+  group('QA S06-5 (round 2)', () {
+    test('QA S06-5 (round 2): the report is worked out again when work is '
+        'logged and when the entry is deleted', () async {
+      final property = await app.addProperty('Home Ranch');
+      await listen(property.id);
+      expect(seen.last.requireValue!.work, isEmpty);
+
+      final entry = await app.entries.add(
+        EntryFields(
+          propertyId: property.id,
+          activity: Activity.supplementalFood,
+          startDate: DateTime.utc(2026, 3, 14),
+          endDate: DateTime.utc(2026, 3, 14),
+          description: 'Filled the feeders',
+        ),
+      );
+      await settle();
+      expect(
+        [for (final e in seen.last.requireValue!.workEntries) e.entry.id],
+        [entry.id],
+      );
+      expect(seen.last.requireValue!.sections, contains(ReportSection.work));
+
+      await app.entries.softDelete(entry.id);
+      await settle();
+      expect(seen.last.requireValue!.work, isEmpty);
+      expect(
+        seen.last.requireValue!.sections,
+        isNot(contains(ReportSection.work)),
+      );
+    });
   });
 }

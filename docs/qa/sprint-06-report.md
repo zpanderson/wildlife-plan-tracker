@@ -508,3 +508,349 @@ architect.
 **Phone checks left for the owner** (they don't hold the release): S06-1
 AC9, with QA's notes above, and those carried from Sprint 5
 (`sprint-06.md`, "Phone checks carried from Sprint 5").
+
+## Round 2: S06-4, S06-5 and S06-17
+
+On 2026-12-08, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard d72a886` ("Merge S06-4 and S06-5 …"). S06-4 and
+S06-5 are one commit, `ad48144`, built on `d581a4d`; S06-17's second part
+is `1f670c4` (merged as `62bc55d`). The architect's design pass
+(`c0766de`: Q228's answer and 6.7's rule 7) and the analyst's backlog
+update (`448a623`) are in the base. QA touched no file under `app/lib/`
+and none of the files Developer 2 is changing (`pwd_888.json`, the
+generator, the fonts, `form_file.dart`). `sprint-06` moved on to
+`760b0ef` (S06-19, S06-10) during the round; this round covers only the
+three stories, on `d72a886`.
+
+| Story | Criteria | PASS | FAIL | Waiting | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-4 Answers: writing them, and starting from last year | 7 | 6 | 1 (AC7) | 0 | Failed QA (D06-1) |
+| S06-5 The year's report: the model | 9 | 9 | 0 | 0 | Done |
+| S06-17 The form's page, measured | 8 | 7 | 0 | 1 (AC8, O66) | Done except AC8 (waits for O66) |
+
+- **One defect, minor: D06-1.** S06-4 AC7 (rewritten on 2026-12-08 from
+  round 1's observation 8) asks the parser to refuse a part key used
+  twice. It doesn't: it refuses `item_for` keys and repeated field keys
+  only. Everything else in S06-4 holds, including Q228's two values as
+  the architect answered them.
+- **S06-5 holds:** the model reads no clock or zone, the inputs are read
+  in one transaction, the PDF's work and the CSV's rows are the same
+  `ExportedEntry` objects, the sections follow design 6.7 and O68, and
+  the provider watches exactly the tables `readInputs` reads (QA's
+  statement probe).
+- **S06-17 reproduces and measures true.** QA ran the measuring script
+  from a `git archive` copy: the measured file and the logo came out byte
+  for byte. The generator, run on both the committed form file and the
+  one before S06-17 (no `layout`), gave the committed form file and
+  reference table byte for byte. QA's own pdfminer reader found every one
+  of the 301 measured blocks' 438 labels, 271 boxes and 285 heights on
+  TPWD's PDF of the PWD-885 within 0.5 pt. AC8 waits for the owner's PDF
+  (O66).
+- **Observations 9 to 13** are new (below); none blocks a story. QA
+  added 20 tests (one skipped with D06-1's ID); four are "(as built)"
+  (observations 10 to 13).
+
+### Results of analyze and test (round 2)
+
+Run from `app/` after `git reset --hard d72a886`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's five changed and two new test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test tool` | 1,149 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time, with QA's tests | All passed: **10,147 passed, 13 skipped, 0 failed** (725 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 242 files, 3,355 passed, 7 skipped (20:09), QA's 6 (one skipped, D06-1). Shard 2: 242 files, 3,491 passed, 1 skipped (22:51, beside shard 1), QA's 3. Shard 3: 241 files, 3,301 passed, 5 skipped (20:53, beside shard 2 and then the Sydney run), QA's 11. No shard hung. The 13 skipped are the 12 before this round and D06-1's |
+| `TZ=Australia/Sydney`: the three stories' test files and QA's (14 files: `test/core/domain/report/` (4), `report_answer_repository_test.dart`, `report_service_test.dart`, `report_providers_test.dart`, `wire_names_test.dart`, `form_file_test.dart`, `form_file_qa_test.dart`, `catalog_test.dart`, `generate_form_layout_test.dart`, `generate_form_layout_qa_test.dart`, `pwd_888_measured_test.dart`) | All passed: 229 passed, 1 skipped (D06-1) |
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+
+- `qa-s06-r2-shard1.log` to `qa-s06-r2-shard3.log`, with
+  `qa-s06-r2-shardk-files.txt` for each shard's file list and `.start`
+  and `.end` for its times (Unix seconds); `qa-s06-r2-sydney.log`;
+  `qa-s06-r2-setup.log`, `qa-s06-r2-analyze.log`, `qa-s06-r2-format.log`;
+- for S06-17: `qa-s06-r2-measure.log` (the measuring run in
+  `qa-s06-r2-clone/`), `qa-s06-r2-regen.log` (the generator, through
+  `qa-s06-r2-scripts/regen.sh` and `regen.dart`), `qa-s06-r2-spot-all.log`
+  and `qa-s06-r2-spot.log` (QA's reader, `qa-s06-r2-scripts/spot.py`),
+  `qa-s06-r2-libreoffice.log` (AC5; LibreOffice's PDF in
+  `qa-s06-r2-lo/out/`). TPWD's files were read in place from
+  `dev-s06-17-tpwd/`, only with `python3 -I`, by scripts kept outside it.
+
+**QA's tests (20: 19 run and passing, 1 skipped with D06-1's ID)**, all
+formatted, filed by unit (T1), importing only `lib/`, packages, `tool/`
+and the support files their folders already import (T2):
+
+- `test/core/catalog/form_file_qa_test.dart` (new: the parser's QA file;
+  2), `group('QA S06-4 AC7 (round 2): repeated part keys')`: the
+  fixture with two parts reads; "(round 2, D06-1): a form file with a
+  part key used twice is refused …", **skipped** with D06-1's ID (run
+  without the skip, it fails: the file is read).
+- `test/core/domain/report/answer_rules_test.dart`, `group('QA S06-4
+  (round 2)')` (3): every item and catalog key pair of the bundled form
+  makes an `item_for` key that reads back to the pair, takes `yes` or
+  `no` and carries, and every other catalog practice with each item is
+  refused (over 1,000 keys); `pwd888.certification.date` is a
+  200-character `text` with no rule that doesn't carry, and nothing of
+  Part V carries; a package document key with capitals or spaces in its
+  id is malformed.
+- `test/core/data/report_answer_repository_test.dart`, `group('QA S06-4
+  (round 2)')` (2): the validation is the repository's (D11):
+  `RowWriter`, where a change from another phone lands, stores a choice
+  value and a text this build refuses, and `writeAnswer` still refuses
+  them; 500 ids from `newId()` all make well-formed, accepted
+  `package.document.<id>` keys.
+- `test/core/data/report_service_test.dart` (3): `group('QA S06-4 AC5
+  (round 2)')`: with all 439 fields of the bundled form answered in 2025,
+  "Start from last year" copies exactly the fields marked `carry` (never
+  `pwd888.certification.date`), each with its value and 2025; "(as built,
+  observation 10)": an `item_for` answer for a practice listed in one item
+  only is copied. `group('QA S06-5 AC2 (round 2)')`: a drift
+  `QueryInterceptor` records `readInputs`' statements; the tables they
+  read are exactly `reportTables`, so the provider is worked out again on
+  every table the report reads, and on no other.
+- `test/core/domain/report/year_report_test.dart`, `group('QA S06-5
+  (round 2)')` (5): the versions in effect at the year's first and last
+  days and, in the current year, up to today (ended Dec 31 before: out;
+  Jan 1 only: in; from tomorrow: out; a draft: never); "(as built,
+  observation 12)": the cover leaves off a version whose plan years ended
+  while the CSV names it; "Work by activity" and the CSV hold each live
+  entry of the year once, as the same `ExportedEntry` object, whatever its
+  practice (one no plan has included), Jan 1 and Dec 31 in, the days
+  either side out, one CSV row each; "(as built, observation 11)": "Logged
+  on site" is "No" with no boundary or an unreadable one, blank with no
+  position; each section only with something behind it (a feature's photo
+  alone, the property's own document answered `yes`, an entry's documents
+  all answered `no`).
+- `test/core/app/report_providers_test.dart`, `group('QA S06-5 (round
+  2)')` (1): the report is worked out again when work is logged and when
+  the entry is deleted (with its `work` section).
+- `test/tool/generate_form_layout_qa_test.dart` (new: `flowForm`'s QA
+  file; 4): rule 7 moves no ink on the committed layout (without b328,
+  every other block keeps its page and top; every block that draws ends
+  by 720 pt; the last one that draws is on page 9); the certification date
+  and the signature line are on page 9; several empty blocks at the end
+  stay on the last page; "(as built, observation 13)": an empty block at
+  the end that starts a page still opens one.
+
+### S06-4 Answers: writing them, and starting from last year
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_answer_repository_test.dart`, "S06-4: writing answers", read and run: the first answer inserts with `reportAnswerId`'s id through `RowWriter` (stamped, no history for the insert); the same value again (and with spaces around it) leaves the row and `changes` unchanged (`RowWriter.update` writes nothing when no column differs, read); "Use the app's value" keeps the row with null, and writes nothing with no row | PASS |
+| 2 | `answer_rules_test.dart`, "S06-4 AC2" (16), and the repository's "S06-4 AC2: refused as WriteRefused(invalid), writing nothing" (10), read and run against the rewritten criterion: each refusal and acceptance it lists, `item_for` per Q228 (b) and the empty `choice` per Q228 (a); the year judged on the local date at 00:30 on Jan 1, 2027. One domain function, `answerProblem`, is called by the repository's `_check` before every write (`writeAnswer`, `saveAnswers`, `keepAnswer`); no other caller in `lib/` (the editor is S06-9's). QA: every item and catalog key pair of the bundled form and over 1,000 it doesn't have; capitals in a document id; `newId()`'s ids; `RowWriter` below the repository validates nothing (D11: a change from another phone skips validations; `readsAsAnswer` reads such rows as no answer). The wire names: `wire_names_test.dart` holds `answerYes`, `answerNo`, `choiceNeither`, `packageDocumentKey`, `itemForKey` and the two segments to `answerKeyForms`, `emptyChoiceValue` and `openTextValues` | PASS |
+| 3 | `report_answer_repository_test.dart`: only fields that differ from what the editor opened with are written; a field another write changed meanwhile keeps that write's value; a field changed back, or only by spaces, isn't written | PASS |
+| 4 | "S06-4 AC4" (6) and `report_service_test.dart`'s last S06-4 test: editing, "Use the app's value" and "Keep" clear `copied_from_year` in the same write, one stamp | PASS |
+| 5 | `report_service_test.dart`, "S06-4 AC5" (12), read and run: what carries and what doesn't, `item_for` `yes` and `no`, a pair the form lacks left; the latest earlier year with any live non-null answer; into no row or a null value only; unknown keys untouched byte for byte; run twice and two databases give the same rows; one transaction; future year and deleted property refused. `startFromYear` read: one `db.transaction`; `readsAsAnswer` and `answerSpec(…).carry` decide each copy. QA: all 439 fields answered, exactly the `carry` ones copied, `pwd888.certification.date` never | PASS |
+| 6 | "S06-4 AC6": four changes of a value, each in `changes` with the earlier value | PASS |
+| 7 | `form_file_test.dart`, "S06-4: item_for is reserved" (7): `item_for`, `item_for.habitat` and `item_former` refused as part and item keys. `catalog_test.dart`: no key in `practices.json` has a dot. **A part key used twice is read, not refused** (QA's test, skipped with D06-1's ID) | **FAIL (D06-1)** |
+
+**What the brief asked to check.**
+
+- **Q228 as built.** A `choice`'s spec holds its options' keys then `''`
+  (`_fieldSpec`); a check takes only `yes` or `no`. `item_for` keys are
+  `<form>.item_for.<catalogKey>.<itemKey>`, valued `yes` or `no`,
+  `carry` true, valid only for an item the form has whose `catalogKeys`
+  lists the catalog key. `itemForPartsOf` splits at the first dot after
+  the segment, which reads one way because no catalog key has a dot and
+  no part or item key may start with `item_for` (both pinned). They
+  carry (AC5 and QA's all-fields test).
+- **The criteria as the analyst rewrote them:** checked one by one
+  above against the text of 2026-12-08. Only AC7's part-key clause fails.
+- **Wire names pinned:** yes (AC2's row).
+- **Validations in one domain function (D11), skipped for other
+  phones:** yes (AC2's row). There is no sync path yet; the evidence is
+  that the write path itself (`RowWriter`) validates nothing and the
+  repository is its only caller in `lib/`.
+
+**Developer 1's open readings, QA's view.**
+
+| Reading | QA's view |
+| --- | --- |
+| 1 (S06-4 reading 2). "The latest earlier year": with any live answer that reads as one (as built), or with one to copy (the story's note) | **Keep as built.** It is AC5's wording, design 6.6's ("the latest earlier year that has any") and S06-9 AC4's ("2025 being the latest earlier year with answers"), and the text "No answers to copy from 2025." can only show under this reading. The note is the outlier: observation 9 asks the analyst to align it. No code change |
+| 2 (S06-4 reading 7). `pwd888.certification.date` as an ordinary 200-character text that doesn't carry | **Fits.** Design 7 keeps the key and leaves the date for ink; what keeps it blank is S06-6 AC10 (the model ignores whatever is stored) and S06-9 (no editor offers it), not a refusal here. The repository accepting a write nobody offers is harmless, and refusing it would add a rule design 6.10 doesn't list. QA pinned its spec (text, 200, no rule, not carried) and that the copy never takes it. No observation |
+| 3 (S06-4 reading 1). An `item_for` pair whose practice the form lists in one item only is accepted | **Accept; no change recommended,** but it is the architect's to say: observation 10. Design 6.6 and 6.10 refuse only a missing item or an unlisted catalog key; tying validity to how many items list a practice would make a stored row's meaning depend on the form's revision |
+| 4 (S06-5 reading 3). The CSV's "Logged on site" is "No" with no boundary, or one this build can't read | **Disagree:** "No" says the work wasn't on site when nothing could judge it. Recommended: blank for both, like "not recorded"; decided before S06-7 writes the file. Observation 11 |
+| 5a (S06-5 reading 5). A photo is on this phone with its original or its display copy | **Agree:** the report's copies come from the display copy (design 6.7), which can be made again from the original |
+| 5b (S06-5 reading 6). The CSV's photo and document counts include every live item of the entry | **Agree:** design 6.9 says "How many", and the row describes the entry, not the package. QA's AC8 test pins a document answered `no` still counted |
+| 5c (S06-5 reading 4). "Every version in effect during the year" means versions whose plan years include the year | **Disagree,** because the cover and the CSV then disagree: a version in effect in January whose plan years ended the year before is off the cover, while the CSV's "Plan version" (by `versionInEffectOn`, dates only) names it for the work logged under it. Observation 12 |
+
+### S06-5 The year's report: the model
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `year_report_test.dart`, "S06-5 AC1" (2): the same inputs give an equal report (written out whole, the CSV text included); the date built is `today` as passed. `core/domain/no_flutter_imports_test.dart` (S03-24's scan of `core/domain/`, recursive, failing on `toLocal()` and `DateTime.now()`) passes in the shards; `grep` of `core/domain/report/` finds no clock or zone read (only `csv_text.dart`'s `toUtc()`, D2's conversion) | PASS |
+| 2 | `report_service_test.dart`, "S06-5 AC2" (10), read and run, with the transaction test (a rename and an answer written while it reads are seen both or neither); `readInputs` read: one `db.transaction`. QA: the tables it reads are exactly `reportTables` | PASS |
+| 3 | "S06-5 AC3" (3). QA: the year's first and last days, the current year up to today, drafts. The plan-years filter is observation 12 | PASS |
+| 4 | "S06-5 AC4": the summary written out equals `buildYearDashboard`'s | PASS |
+| 5 | "S06-5 AC5" (3). QA: each live entry once in both, the same `ExportedEntry` objects, one CSV row each; the year's first and last days; an unknown practice. "No" with no boundary is observation 11 | PASS |
+| 6 | "S06-5 AC6" (3): the year's included photos, by the entry's year or the year taken, missing ones marked; Dec 31 and Jan 1 | PASS |
+| 7 | "S06-5 AC7" (2): entry documents in unless `no`, the property's own out unless `yes`, plan files never; page, sent separately, missing | PASS |
+| 8 | "S06-5 AC8" (4): 6.7's order, `form` and `cover` always (O68), census, map and expenses absent, each empty section absent, no plan: no summary and the report still builds. QA: sections from a feature's photo alone, from the property's own document alone, and none from documents all answered `no` | PASS |
+| 9 | "S06-5 AC9" in both files: 2025's versions, map and boundary; today's owners and tract | PASS |
+
+**What the brief asked to check.**
+
+- **No clock or zone in `buildYearReport`:** AC1's row. The local dates
+  (when an entry was saved, a photo's taken and added dates) are worked
+  out in `readInputs` with `toLocal()`, in the data layer (S06-5
+  reading 2).
+- **`readInputs` in one transaction:** AC2's row.
+- **The PDF model and the CSV from the same entries:** each
+  `ReportWorkEntry` builds its `ExportedEntry` in `_workEntry`, and
+  `exportedEntries` is those objects sorted; QA's test checks identity.
+- **The sections, with O68:** AC8's row; `sections` is a getter over what
+  is there, `form` and `cover` first, always.
+- **`yearReportProvider` is worked out again when rows change:** a
+  `customSelect` watched over `reportTables` (15 tables), mapped to
+  `readInputs` and `buildYearReport`; it also watches today, the form,
+  the catalog and the county directory. The developer's tests (an
+  answer, an owner, the property deleted), QA's (an entry logged and
+  deleted), and QA's probe that the 15 tables are exactly those read.
+- **Local dates near midnight, UTC and Sydney (observation 85):** the
+  date tests use 00:30 local time (an entry saved on Jan 1, 2027; a photo
+  taken on May 6; the report built on Jan 1, 2027), where Sydney's UTC
+  date differs, so a UTC read fails there (the developer's probe). QA's
+  Sydney run: 229 passed, 1 skipped (D06-1), with the date tests at 00:30 local time.
+
+### S06-17 The form's page, measured
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `[manual]`, QA, 2026-12-08: a `git archive` of `d72a886`'s `tool/forms/` and outputs into `qa-s06-r2-clone/`, the two outputs removed; TPWD's three files' SHA-256s equal `sources.py`'s and design 2's; `python3 -I …/measure_pwd888.py` (9.5 s; pdfminer.six 20260107, the README's pin) wrote `pwd-888-measured.json` and the logo, **byte for byte the committed files** (`cmp`); no bytecode written. The README says how to fetch, check, measure and generate. `git ls-files` (1,305 files): no `.doc`, `.docx`, `.pdf`, `.rtf` or `.odt`, no file with one of TPWD's SHA-256s, no OLE2, PDF or `.docx` header (round 1's scan, repeated; round 1's committed test also runs in the shards). QA did not fetch from TPWD again (the developer did, from a fresh clone) | PASS |
+| 2 | `pwd_888_measured_test.dart`, "S06-17 AC2" (10), read and run. QA's own reader (`spot.py`: pdfminer only, no code of `tool/forms/`): for all 301 measured blocks, each of 438 labels found on the TPWD PDF page and top the block names, its first character within 0.5 pt across and its baseline within 0.5 pt, spelling the label, in the family and weight recorded (Times New Roman for the account number); each of 271 boxes found as a drawn rectangle within 0.5 pt; 285 block heights equal to the next block's top within 0.5 pt. 0 problems | PASS |
+| 3 | `[manual]` and "S06-17 AC3" (4): the measuring run prints the computed blocks 1, 2, 14 to 24, 27, 29 to 35, 37, 317 to 320 and 325 (27; 301 measured), as the handoff lists them and design 6.7 records; each measured block names its PWD-885 block, page and top (QA's reader used them) | PASS |
+| 4 | `pwd_888_measured_test.dart`, "S06-17 AC4" (8): six page-break characters in four rows, 13 tables, 288 rows, 476 fields (280, 167, 29), the logo's hash | PASS |
+| 5 | `[manual]`, QA's rerun: LibreOffice 24.2.7.2 converted TPWD's Word file (a fresh profile in the scratchpad); `check_libreoffice.py`: 143 labels with no box before them, 126 within 0.5 pt (median 0.11), 17 over (0.53 to 1.84 pt) and 2 not found: exactly the handoff's list and reasons (the six erosion "Additional Information:" at +1.82, cell padding; the eleven zero-padding cells at −0.53 to −1.56; b38's clipped "1." and b317's second line). The script exits 1 by design on any difference; each is explained, and QA's reader confirms Word's places on TPWD's own PDF | PASS |
+| 6 | `generate_form_layout_test.dart`, "S06-17 AC6" (5). QA ran the generator's `generateFormLayout` (through `regen.dart`, outputs in the scratchpad, the committed files untouched) on the freshly measured file, once with the committed form file and once with the one before S06-17 (`62bc55d^`, no `layout`): both gave the committed `pwd_888.json` (SHA-256 `dceede…3f52`) and `pwd_888_reference.json` (`f2f36b…83c6`) byte for byte, 328 blocks, 9 pages | PASS |
+| 7 | "S06-17 AC7" (7), read and run; the reference table's pages, first and last blocks and content bottoms equal the handoff's table (page 1 runs to 709.43 pt). `flowForm` read against design 6.7's rules 1 to 7. QA: without the trailing b328 every block keeps its page and top (rule 7 moves no ink), every block that draws ends by 720 pt, the page to sign is 9; observation 13 on an edge the PWD-888 doesn't have | PASS |
+| 8 | Waits for O66 (the owner's PDF of the blank form saved from Word, Q226). Not run; not a failure | Waiting (O66) |
+
+**What the brief asked to check.**
+
+- **The generator's output, byte for byte:** AC6's row.
+- **Measured blocks against TPWD's PDF:** AC2's row: every measured
+  block, not only a sample.
+- **`flowForm`'s nine pages and rule 7:** AC7's row. Rule 7 as built
+  places blocks after the last one that draws without a fit check, so
+  only b328 (13.8 pt, printing nothing) runs past 720 pt (page 9's blocks
+  end at 726.88, its ink at 713.08). Two edges for S06-10's `layoutForm`,
+  neither in the PWD-888: a trailing empty block that starts a page still
+  opens one (observation 13); a drawing block that keeps with a trailing
+  empty block moves with it, which is rule 3's doing, not rule 7's.
+- **No Word or PDF file of TPWD's in `git ls-files`:** AC1's row.
+- **`_hold_at` (S06-19's):** confirmed: 53 upright rules, 40 of them full
+  height, all 40 held to `bottom`. **Nothing else in S06-17 depends on
+  it:** `flowForm` reads no `hold`; the reference table drops `hold` from
+  every placed item (`_placed`); `pwd_888_measured_test.dart` only checks
+  that a `vrule`'s `hold` is top, center or bottom. It matters only where
+  a row grows (S06-10, S06-19).
+
+### Defects (round 2)
+
+| ID | Story | Severity | Steps or failing test | Expected | Actual |
+| --- | --- | --- | --- | --- | --- |
+| D06-1 | S06-4 AC7 | minor | `QA S06-4 AC7 (round 2, D06-1): a form file with a part key used twice is refused, as a repeated field key is, even when the two parts' items differ` (`app/test/core/catalog/form_file_qa_test.dart`, skipped with the ID): a form file with two parts keyed `part4.habitat`, holding the items `habitat.brush` and `habitat.burning` | `parseFormDefinition` throws a `FormatException`, as for a repeated field key (AC7, from round 1's observation 8) | The file is read. `_Parser` keeps `_seen` for field keys only; `_formKey` checks a part or item key's form and the `item_for` reservation, not repeats. The bundled file's own test checks part keys, so only a downloaded form file (D13) is exposed. Fix: refuse a repeated part key in `part()`, and drop the test's `skip`. `form_file.dart` is shared with S06-10 (Developer 2): whoever lands second rebases |
+
+### Observations (round 2; not defects)
+
+9. **"The latest earlier year": the story's note and its criterion
+   differ** (trivial; for the analyst). S06-4's note says "the latest
+   year before this one with an answer to copy"; AC5, design 6.6 and
+   S06-9 AC4 say the latest with any answer, and "No answers to copy from
+   2025." needs that reading. Built to AC5 (Developer 1's reading 2).
+   Recommended: reword the note; no code change.
+10. **An `item_for` answer for a practice the form lists in one item
+    only is accepted and carried** (low; for the architect). For example
+    `pwd888.item_for.brush_management.habitat.brush_management`. S06-6
+    reads `item_for` only for practices with several candidates, so such
+    a row is inert, but it is stored and copied forward. Design 6.6 and
+    6.10 refuse only a missing item or an unlisted catalog key.
+    Recommended: no change (a pair's meaning shouldn't depend on how many
+    items list a practice in one revision of the form). QA's test "(as
+    built, observation 10)" loses "(as built)" if this is closed "No
+    change"; the developer's line in "S06-4 AC2, Q228 (b): an item_for
+    answer is refused …" ("An item that is the practice's only one is a
+    pair the form has") changes if the answer is to refuse.
+11. **The CSV's "Logged on site" is "No" when no boundary could judge
+    it** (low; for the analyst, before S06-7 writes the file). With no
+    boundary, or one this build can't read, an entry logged with a
+    position is "No"; design 6.9 names only "not recorded" as blank. "No"
+    reads as "not on site" to whoever gets the file. Recommended: blank
+    for `noBoundary` and `unreadableBoundary` too (both mean "can't
+    say"), and "No" for outside and too rough: one `switch` in
+    `_workEntry`. QA's test "(as built, observation 11)" changes with the
+    answer.
+12. **The cover's versions and the CSV's "Plan version" can disagree**
+    (low; for the analyst). The cover lists versions in effect during the
+    year whose plan years include it (Developer 1's reading 4); the CSV's
+    "Plan version" is the version in effect on the start date by its
+    dates alone (design 6.9). A version still in effect in January whose
+    plan years ended the year before is off the cover, yet the CSV names
+    it for January's work. Recommended: the cover lists every version in
+    effect on any day of the year by its dates (S06-5 AC3's words), so
+    every version the CSV names is on the cover. QA's test "(as built,
+    observation 12)" changes with the answer.
+13. **`flowForm` lets a trailing empty block that starts a page open
+    one** (trivial; for S06-10's `layoutForm`). Rule 7 says blocks after
+    the last that draws "never start a page"; `flowForm` applies a forced
+    start before it looks for trailing blocks. No PWD-888 block is like
+    that (b328 doesn't start a page), so the blank form and the reference
+    table are right. Recommended: `layoutForm` applies rule 7 to forced
+    starts too, and `flowForm` follows when the generator is next
+    changed. QA's test "(as built, observation 13)" changes then.
+
+### T1 to T3 for the new and changed test files (round 2)
+
+- **T1.** The developers' new files are named for their units
+  (`answer_rules_test.dart`, `report_service_test.dart`,
+  `year_report_test.dart`, `report_providers_test.dart`,
+  `generate_form_layout_test.dart`). QA's tests are `group('QA …')`s in
+  the units' files, or in the unit's one QA file
+  (`form_file_qa_test.dart` and `generate_form_layout_qa_test.dart`,
+  new: those two units' test files are being changed by S06-10 and S06-19
+  at the same time, so QA kept out of them). The round is in each name.
+- **T2.** No new test-to-test import. QA's files import `lib/`,
+  packages, `tool/generate_form_layout.dart` (as the developer's test
+  does) and the support files their folders already import
+  (`data_test_helpers.dart`, `photo_test_helpers.dart`).
+- **T3.** S06-4, S06-5 and S06-17 add and remove no "(as built)" test.
+  QA adds four, each naming its observation: "QA S06-4 AC5 (round 2, as
+  built, observation 10) …" in `report_service_test.dart`; "QA S06-5 AC3,
+  AC5 (round 2, as built, observation 12) …" and "QA S06-5 AC5 (round 2,
+  as built, observation 11) …" in `year_report_test.dart`; "QA S06-17 AC7
+  (round 2, as built, observation 13) …" in
+  `generate_form_layout_qa_test.dart`. Each loses "(as built)" if its
+  observation is closed "No change", and is changed or deleted by the
+  story that changes the behavior. With round 1's one (observation 6,
+  which S06-7 renames) and Sprint 5's 45, **50** "(as built)" tests
+  remain.
+
+### Review of the code (round 2)
+
+| Rule | Finding |
+| --- | --- |
+| D1, D5, D11, D41, D45 | Derived ids; every answer write through `RowWriter`; one validation (`answerProblem`) before every write, refused as `WriteRefused(invalid)` or `(gone)`; an editor's save writes only what changed |
+| D6 | `yes`, `no`, `''`, `package.document.<id>`, `pwd888.item_for.<catalogKey>.<itemKey>` and the section keys listed in `wire_names_test.dart` and held to the code's constants |
+| D16 | Unknown keys and impossible values are kept, read as no answer, never copied or rewritten |
+| `core/domain/` | `answer_rules.dart`, `report_inputs.dart` and `year_report.dart` import only domain files; no clock or zone |
+| Offline, secrets, packages | Nothing needs the network (the scripts in `tool/forms/` are run by hand); no secret; no package added |
+| Dead code | `candidateItems` and `latestEarlierYear` wait for S06-6 and S06-9 by plan; nothing else unused |
+| Obvious bugs | D06-1. Also noted, not a defect: `startFromYear` keys the target year by field key, so with two live rows for one key (only a merge could leave them) the later one by id decides whether the key is filled; harmless while ids are derived |
+
+### Sprint 6 (v0.6.0) status after round 2
+
+- S06-1, S06-2, S06-3: **Done** (round 1).
+- S06-4: **Failed QA** (round 2): D06-1.
+- S06-5: **Done** (round 2).
+- S06-17: **Done except AC8** (round 2); AC8 waits for O66.
+- S06-6 to S06-16 and S06-18 to S06-20: not in this round.
+
+**Open defects:** D06-1 (minor), for Developer 1, or whoever next
+changes `form_file.dart` (S06-10 touches it too).
+
+**For the main session:** observations 9, 11 and 12 for the analyst (11
+and 12 before S06-7 writes the CSV); observation 10 for the architect;
+observation 13 for S06-10's developer.

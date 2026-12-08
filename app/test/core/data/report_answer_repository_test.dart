@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_answer_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
@@ -747,6 +748,69 @@ void main() {
       )..where((c) => c.field.equals('value'))).get();
       expect(changes.map((c) => c.changedTable).toSet(), {'report_answers'});
       expect(changes.map((c) => c.propertyId).toSet(), {property.id});
+    });
+  });
+
+  group('QA S06-4 (round 2)', () {
+    test('QA S06-4 AC2 (round 2, D11): the validation is the repository\'s; '
+        'the write path below it, where a change from another phone lands, '
+        'stores a choice value and a text this build would refuse, and '
+        'writeAnswer still refuses them', () async {
+      const choice = 'pwd888.part3.member';
+      const text = 'pwd888.part3.association_name';
+      for (final (key, value) in [(choice, 'maybe'), (text, 'a' * 201)]) {
+        await answers.writer.insert(
+          data.db.reportAnswers,
+          ReportAnswersCompanion(
+            id: Value(reportAnswerId(property.id, 2026, key)),
+            propertyId: Value(property.id),
+            year: const Value(2026),
+            fieldKey: Value(key),
+            value: Value(value),
+          ),
+          data.stamps.stamp,
+        );
+      }
+      expect(
+        {
+          for (final row in await answers.getYear(property.id, 2026))
+            row.fieldKey: row.value,
+        },
+        {choice: 'maybe', text: 'a' * 201},
+      );
+      expect(readsAsAnswer(form, choice, 'maybe'), isFalse);
+      expect(readsAsAnswer(form, text, 'a' * 201), isFalse);
+      for (final (key, value) in [(choice, 'maybe'), (text, 'a' * 202)]) {
+        await expectLater(
+          answers.writeAnswer(
+            form,
+            propertyId: property.id,
+            year: 2026,
+            fieldKey: key,
+            value: value,
+          ),
+          throwsRefused(WriteRefusalReason.invalid),
+        );
+      }
+      expect(await data.rawCount('changes'), 0);
+    });
+
+    test('QA S06-4 AC2 (round 2): the ids this build makes are lowercase, so '
+        'package.document.<id> is well formed for every document', () {
+      for (var i = 0; i < 500; i++) {
+        final key = packageDocumentKey(newId());
+        expect(
+          answerProblem(
+            form,
+            key: key,
+            value: 'yes',
+            year: 2026,
+            today: DateTime.utc(2026, 6, 1),
+          ),
+          isNull,
+          reason: key,
+        );
+      }
     });
   });
 }

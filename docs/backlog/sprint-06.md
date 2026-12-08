@@ -1147,7 +1147,7 @@ drops the byte order mark, so compare the file's bytes.
 
 ### S06-4 Answers: writing them, and starting from last year
 
-Status: Ready for QA
+Status: Failed QA (QA Sprint 6 round 2: D06-1)
 Traces: RPT-9, RPT-10, NFR-14, NFR-15, D5, D11, D27, D41, D45, D50 (as amended, Q232), D55, Q228; design 6.2, 6.4, 6.6, 6.10
 
 **Acceptance criteria**
@@ -1393,9 +1393,23 @@ transaction (AC5's transaction test fails).
    as `place_writes.dart` does; `startFromYear` checks the year before
    anything else, then the property, inside its transaction.
 
+**QA note (2026-12-08, round 2, on `d72a886`)**
+
+`Failed QA`: AC1 to AC6 pass; **AC7 fails (D06-1, minor)**: the parser
+reads a form file with a part key used twice (it checks field keys for
+repeats, and part and item keys only for their form and `item_for`). QA's
+failing test, skipped with the ID: `QA S06-4 AC7 (round 2, D06-1): …` in
+`app/test/core/catalog/form_file_qa_test.dart`; drop its `skip` with the
+fix. `form_file.dart` is shared with S06-10. Q228 is built as answered,
+the wire names are pinned, and the validation is one domain function the
+repository calls (D11). QA's view of the readings: 2 ("latest earlier
+year") keep as built, observation 9 for the note's wording; 7
+(`certification.date`) fits; 1 (one-item `item_for` pairs) observation
+10, for the architect. Details: `docs/qa/sprint-06-report.md`, round 2.
+
 ### S06-5 The year's report: the model
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 2)
 Traces: RPT-1, RPT-2 (as O64 changes it), RPT-5, LOG-8, LOG-14, PHO-4, PHO-5, PHO-10, D2, D7, D12, D37, D51, D52; design 6.5, 6.7
 
 Pure Dart in `core/domain/report/`, and one read in `ReportService`.
@@ -1575,6 +1589,17 @@ transaction (AC2's transaction test fails); the date logged read in UTC
 10. **An entry's feature names** are in the order linked; a link to a
     feature this build can't find is left out. Links made in one save
     share a stamp, so their order is by id.
+
+**QA note (2026-12-08, round 2, on `d72a886`)**
+
+`Done`: AC1 to AC9 pass, in UTC and in `TZ=Australia/Sydney`. QA added
+that `readInputs` reads exactly `reportTables`, that the work and the CSV
+are the same `ExportedEntry` objects, the versions at the year's edges,
+and the sections' absence rules. Two readings are observations for the
+analyst: 3 ("Logged on site" "No" with no boundary: observation 11,
+recommended blank) and 4 (versions whose plan years include the year:
+observation 12, the cover and the CSV can disagree). Readings 5 and 6
+agreed. Details: `docs/qa/sprint-06-report.md`, round 2.
 
 ### S06-6 Working out the form
 
@@ -2636,7 +2661,7 @@ they land on the form's own lines.
 
 ### S06-17 The form's page, measured
 
-Status: Ready for QA (AC1 to AC7; AC8 waits for O66, the owner's PDF of the blank form saved from Word)
+Status: Done except AC8 (QA Sprint 6 round 2: AC1 to AC7 pass; AC8 waits for O66, the owner's PDF of the blank form saved from Word)
 Traces: RPT-9, D13, D39, D49, O61, O62, O65, O66 (Q226); design 2, 5.7, 6.4, 6.7
 
 Scripts and data; no app code. Starts on day one (its reader first; S06-2
@@ -3083,6 +3108,21 @@ session's scratchpad (`dev-s06-17b-shard1.log` to `3`).
   `app/tool/generate_form_layout.dart`; `layoutForm` should give the same
   page and top for every block of the blank form, and add growth and
   splitting.
+
+**QA note (2026-12-08, round 2, on `d72a886`)**
+
+`Done except AC8`: AC1 to AC7 pass; AC8 is waiting for O66, not failed.
+QA reran the measuring script from a `git archive` copy (the measured
+file and the logo byte for byte) and the generator from both the
+committed form file and the one before S06-17 (the form file and the
+reference table byte for byte); QA's own pdfminer reader found all 301
+measured blocks' labels, boxes and heights on TPWD's PDF within 0.5 pt;
+the LibreOffice check gave the handoff's counts; no file of TPWD's is
+tracked. Rule 7 moves no ink on the blank form; observation 13 (a trailing
+empty block that starts a page still opens one) is for S06-10's
+`layoutForm`. Nothing else in S06-17 depends on `_hold_at`'s `bottom` for
+full-height upright rules (S06-19's). Details:
+`docs/qa/sprint-06-report.md`, round 2.
 
 ### S06-18 `MapFilter.showing` goes (optional)
 
