@@ -1,0 +1,1467 @@
+{
+  "format": 1,
+  "version": 1,
+  "form": "pwd888",
+  "number": "PWD 888-W7000",
+  "revision": "07/08",
+  "source": {"name": "Texas Parks and Wildlife Department: Wildlife Management Annual Report (PWD-888)", "publisher": "Texas Parks and Wildlife Department", "title": "Wildlife Management Annual Report", "code": "PWD-888", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_888_w7000_wildlife_management_appraisal_report.doc", "sha256": "9c7675501badc52a353ca15bf9110466c88c928f8f25019b7ce389bd0079ac96", "retrieved": "2026-12-07", "credit": "Information courtesy Texas Parks and Wildlife Department © 2008", "terms": "TPWD's copyright policy (https://tpwd.texas.gov/site/policies/copyright-policy, read 2026-12-07): noncommercial use with full credit; nothing sold without TPWD's written permission. Carried on the owner's decision O63 while TPWD's permission is looked into."},
+  "logo": {"asset": "assets/forms/pwd_888_logo.png", "sha256": "cc5d2b8202ff4fb91cc7a75d5e5e30af82918537f994e26d84c30b668cb64a0b", "pixels": [669, 669], "from": "The picture inside the source file (its Data stream, byte 343), byte for byte", "credit": "Artwork courtesy Texas Parks and Wildlife Department © 2008"},
+  "catalogNotOnForm": ["forest_management", "pond_tank_improvements"],
+  "parts": [
+    {
+      "key": "part1",
+      "title": "Part I. Owner Information",
+      "items": [
+        {
+          "key": "part1",
+          "title": "Part I. Owner Information",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "year", "kind": "text", "label": "Wildlife Management Annual Report for the Year(s)", "wordField": 1, "fill": {"rule": "year"}},
+            {"key": "account_number", "kind": "text", "label": "Account Number:", "wordField": 2, "fill": {"rule": "accounts"}},
+            {"key": "owner_name", "kind": "text", "label": "Owner’s Name:", "wordField": 4, "fill": {"rule": "ownerNames"}},
+            {"key": "mailing_address", "kind": "text", "label": "Current mailing address:", "wordField": 5, "fill": {"rule": "ownerStreet"}},
+            {"key": "city_state_zip", "kind": "text", "label": "City, town, post office, state and zip code:", "wordField": 6, "fill": {"rule": "ownerCityStateZip"}},
+            {"key": "phone", "kind": "text", "label": "Phone number:", "wordField": 7, "fill": {"rule": "ownerPhone"}},
+            {"key": "tract_name", "kind": "text", "label": "Tract Name:", "wordField": 8, "fill": {"rule": "propertyName"}},
+            {"key": "majority_county", "kind": "text", "label": "Majority County:", "wordField": 9, "fill": {"rule": "propertyCounty"}},
+            {"key": "additional_counties", "kind": "text", "label": "Additional Counties (if any):", "wordField": 10, "fill": {"rule": "propertyAdditionalCounties"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part2",
+      "title": "Part II. Qualifying Wildlife Management Activities",
+      "note": "Check the wildlife management practices implemented on the property during the year being reported. A minimum of three practices is required.",
+      "items": [
+        {
+          "key": "part2",
+          "title": "Part II. Qualifying Wildlife Management Activities",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "habitat_control", "kind": "check", "label": "Habitat control", "wordField": 13, "fill": {"rule": "anyChecked", "activity": "habitatControl"}},
+            {"key": "erosion_control", "kind": "check", "label": "Erosion control", "wordField": 14, "fill": {"rule": "anyChecked", "activity": "erosionControl"}},
+            {"key": "predator_control", "kind": "check", "label": "Predator control", "wordField": 15, "fill": {"rule": "anyChecked", "activity": "predatorControl"}},
+            {"key": "census", "kind": "check", "label": "Making census counts to determine population.", "wordField": 16, "fill": {"rule": "anyChecked", "activity": "census"}},
+            {"key": "supplemental_water", "kind": "check", "label": "Provide supplemental supplies of water", "wordField": 17, "fill": {"rule": "anyChecked", "activity": "supplementalWater"}},
+            {"key": "supplemental_food", "kind": "check", "label": "Provide supplemental supplies of food", "wordField": 18, "fill": {"rule": "anyChecked", "activity": "supplementalFood"}},
+            {"key": "supplemental_shelter", "kind": "check", "label": "Provide shelters", "wordField": 19, "fill": {"rule": "anyChecked", "activity": "supplementalShelter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part3",
+      "title": "Part III. Wildlife Management Association Membership",
+      "items": [
+        {
+          "key": "part3",
+          "title": "Part III. Wildlife Management Association Membership",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "member", "kind": "choice", "label": "Are you a member of a wildlife property association?", "options": [{"key": "yes", "label": "Yes", "wordField": 21}, {"key": "no", "label": "No", "wordField": 22}], "carry": true},
+            {"key": "association_name", "kind": "text", "label": "Name of wildlife property co-op/association, if YES is checked.", "wordField": 23, "carry": true}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part4",
+      "title": "Part IV. Wildlife Management Activities",
+      "note": "Check the activities you have implemented during the year to support each of the wildlife management activities listed in Part II.",
+      "items": []
+    },
+    {
+      "key": "part4.habitat",
+      "activity": "habitatControl",
+      "title": "1. HABITAT CONTROL",
+      "items": [
+        {
+          "key": "habitat.grazing_management",
+          "title": "Grazing management.",
+          "note": "Check grazing system being utilized.",
+          "catalogKeys": ["grazing_management"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 27, "fill": {"rule": "workLogged"}},
+            {"key": "one_herd_three_pastures", "kind": "check", "label": "1 herd/3pasture", "wordField": 28, "carry": true},
+            {"key": "one_herd_four_pastures", "kind": "check", "label": "1 herd/4 pasture", "wordField": 29, "carry": true},
+            {"key": "one_herd_multiple_pastures", "kind": "check", "label": "1 herd/multiple pasture", "wordField": 30, "carry": true},
+            {"key": "hilf", "kind": "check", "label": "High intensity/low frequency (HILF)", "wordField": 31, "carry": true},
+            {"key": "short_duration", "kind": "check", "label": "Short duration system", "wordField": 32, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other type of grazing system (describe)",
+              "wordField": 33,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 34, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 35, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.prescribed_burning",
+          "title": "Prescribed Burning",
+          "catalogKeys": ["prescribed_burning"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 36, "fill": {"rule": "workLogged"}},
+            {"key": "acres", "kind": "text", "label": "Acres to be burned:", "wordField": 37, "fill": {"rule": "loggedAmount", "unit": "acres"}},
+            {"key": "burn_date", "kind": "text", "label": "Planned burn date:", "wordField": 38, "fill": {"rule": "workDates"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 39, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.range_enhancement",
+          "title": "Range Enhancement (Range Reseeding)",
+          "catalogKeys": ["range_reseeding"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 40, "fill": {"rule": "workLogged"}},
+            {"key": "acres", "kind": "text", "label": "Acres to be seeded:", "wordField": 41, "fill": {"rule": "loggedAmount", "unit": "acres"}},
+            {"key": "date", "kind": "text", "label": "Date to be seeded:", "wordField": 42, "fill": {"rule": "workDates"}},
+            {"key": "broadcast", "kind": "check", "label": "Broadcast", "group": "Seeding Method:", "wordField": 43, "carry": true},
+            {"key": "drilled", "kind": "check", "label": "Drilled", "group": "Seeding Method:", "wordField": 44, "carry": true},
+            {"key": "native_hay", "kind": "check", "label": "Native Hay", "group": "Seeding Method:", "wordField": 45, "carry": true},
+            {"key": "mixture", "kind": "text", "label": "Seeding mixture to be used:", "wordField": 46, "carry": true},
+            {"key": "fertilized", "kind": "choice", "label": "Fertilized:", "options": [{"key": "yes", "label": "Yes", "wordField": 47}, {"key": "no", "label": "No", "wordField": 48}], "carry": true},
+            {"key": "weed_control", "kind": "choice", "label": "Weed control needed for establishment?", "options": [{"key": "yes", "label": "Yes", "wordField": 49}, {"key": "no", "label": "No", "wordField": 50}], "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 51, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.brush_management",
+          "title": "Brush Management.",
+          "catalogKeys": ["brush_management"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 52, "fill": {"rule": "workLogged"}},
+            {"key": "acres", "kind": "text", "label": "Acres to be treated:", "wordField": 53, "fill": {"rule": "loggedAmount", "unit": "acres"}},
+            {
+              "key": "mechanical",
+              "kind": "check",
+              "label": "Mechanical",
+              "group": "Check method of brush management:",
+              "wordField": 55,
+              "carry": true,
+              "fields": [
+                {"key": "grubber", "kind": "check", "label": "grubber", "wordField": 56, "carry": true},
+                {"key": "chain", "kind": "check", "label": "chain", "wordField": 57, "carry": true},
+                {"key": "roller_chopper", "kind": "check", "label": "roller chopper/aerator", "wordField": 58, "carry": true},
+                {"key": "rhome_disc", "kind": "check", "label": "rhome disc", "wordField": 59, "carry": true},
+                {"key": "brush_hog", "kind": "check", "label": "brush hog (shredder)", "wordField": 60, "carry": true},
+                {"key": "dozer", "kind": "check", "label": "dozer", "wordField": 61, "carry": true},
+                {"key": "hand_cutting", "kind": "check", "label": "hand-cutting (chainsaw)", "wordField": 62, "carry": true},
+                {"key": "hydraulic_shears", "kind": "check", "label": "hydraulic shears", "wordField": 63, "carry": true},
+                {
+                  "key": "other",
+                  "kind": "check",
+                  "label": "other (describe):",
+                  "wordField": 64,
+                  "carry": true,
+                  "fields": [
+                    {"key": "describe", "kind": "text", "wordField": 65, "carry": true}
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "chemical",
+              "kind": "check",
+              "label": "Chemical",
+              "group": "Check method of brush management:",
+              "wordField": 66,
+              "carry": true,
+              "fields": [
+                {"key": "kind", "kind": "text", "label": "Kind:", "wordField": 67, "carry": true},
+                {"key": "rate", "kind": "text", "label": "Rate:", "wordField": 68, "carry": true}
+              ]
+            },
+            {
+              "key": "design",
+              "kind": "check",
+              "label": "Brush management design:",
+              "wordField": 69,
+              "carry": true,
+              "fields": [
+                {"key": "block", "kind": "check", "label": "block", "wordField": 70, "carry": true},
+                {"key": "mosaic", "kind": "check", "label": "mosaic", "wordField": 71, "carry": true},
+                {
+                  "key": "strips",
+                  "kind": "check",
+                  "label": "strips:",
+                  "wordField": 72,
+                  "carry": true,
+                  "fields": [
+                    {"key": "width", "kind": "text", "label": "width:", "wordField": 73, "carry": true},
+                    {"key": "length", "kind": "text", "label": "Length:", "wordField": 74, "carry": true}
+                  ]
+                }
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 75, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.fence_modification",
+          "title": "Fence Modification",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 76, "fill": {"rule": "workLogged"}},
+            {"key": "pronghorn", "kind": "check", "label": "pronghorn antelope", "group": "Target species:", "wordField": 77, "carry": true},
+            {"key": "bighorn_sheep", "kind": "check", "label": "bighorn sheep", "group": "Target species:", "wordField": 78, "carry": true},
+            {
+              "key": "fold_up_bottom",
+              "kind": "check",
+              "label": "fold up bottom of net-wire",
+              "group": "Technique:",
+              "wordField": 79,
+              "carry": true,
+              "fields": [
+                {"key": "gap_width", "kind": "text", "label": "Gap width:", "wordField": 80, "carry": true}
+              ]
+            },
+            {
+              "key": "replace_sections",
+              "kind": "check",
+              "label": "replace sections of net-wire with barbed wire.",
+              "group": "Technique:",
+              "wordField": 81,
+              "carry": true,
+              "fields": [
+                {"key": "gap_width", "kind": "text", "label": "Gap width:", "wordField": 82, "carry": true},
+                {"key": "miles", "kind": "text", "label": "Miles of fencing that will be modified:", "wordField": 83, "carry": true}
+              ]
+            },
+            {
+              "key": "replace_entire",
+              "kind": "check",
+              "label": "replace entire net-wire fence with barbed wire.",
+              "group": "Technique:",
+              "wordField": 84,
+              "carry": true,
+              "fields": [
+                {"key": "miles", "kind": "text", "label": "Miles replaced:", "wordField": 85, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 86, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.riparian_management",
+          "title": "Riparian management and enhancement",
+          "catalogKeys": ["riparian_wetland_management"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 87, "fill": {"rule": "workLogged"}},
+            {
+              "key": "fencing",
+              "kind": "check",
+              "label": "Fencing of riparian area",
+              "wordField": 88,
+              "carry": true,
+              "fields": [
+                {"key": "complete", "kind": "check", "label": "Complete fencing", "wordField": 89, "carry": true},
+                {"key": "partial", "kind": "check", "label": "Partial fencing", "wordField": 90, "carry": true}
+              ]
+            },
+            {
+              "key": "deferment",
+              "kind": "check",
+              "label": "Deferment from livestock grazing",
+              "wordField": 91,
+              "carry": true,
+              "fields": [
+                {"key": "complete", "kind": "check", "label": "Complete deferment", "wordField": 92, "carry": true},
+                {"key": "partial", "kind": "check", "label": "partial deferment", "wordField": 93, "carry": true},
+                {"key": "season", "kind": "text", "label": "Season deferred :", "wordField": 94, "carry": true}
+              ]
+            },
+            {
+              "key": "vegetation",
+              "kind": "check",
+              "label": "Establish vegetation",
+              "wordField": 95,
+              "carry": true,
+              "fields": [
+                {
+                  "key": "trees",
+                  "kind": "check",
+                  "label": "Trees (list species)",
+                  "wordField": 96,
+                  "carry": true,
+                  "fields": [
+                    {"key": "species", "kind": "text", "wordField": 97, "carry": true}
+                  ]
+                },
+                {
+                  "key": "shrubs",
+                  "kind": "check",
+                  "label": "Shrubs (list species)",
+                  "wordField": 98,
+                  "carry": true,
+                  "fields": [
+                    {"key": "species", "kind": "text", "wordField": 99, "carry": true}
+                  ]
+                },
+                {
+                  "key": "herbaceous",
+                  "kind": "check",
+                  "label": "Herbaceous species (list)",
+                  "wordField": 100,
+                  "carry": true,
+                  "fields": [
+                    {"key": "species", "kind": "text", "wordField": 101, "carry": true}
+                  ]
+                }
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 102, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.wetland_enhancement",
+          "title": "Wetland enhancement",
+          "catalogKeys": ["riparian_wetland_management"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 103, "fill": {"rule": "workLogged"}},
+            {"key": "seasonal_water", "kind": "check", "label": "Provide seasonal water", "wordField": 104, "carry": true},
+            {"key": "permanent_water", "kind": "check", "label": "Provide permanent water", "wordField": 105, "carry": true},
+            {"key": "moist_soil", "kind": "check", "label": "Moist soil management", "wordField": 106, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other (describe)",
+              "wordField": 107,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 108, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 109, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.species_of_concern",
+          "title": "Habitat Protection for species of concern",
+          "catalogKeys": ["species_of_concern_habitat"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 110, "fill": {"rule": "workLogged"}},
+            {"key": "fencing", "kind": "check", "label": "Fencing", "wordField": 111, "carry": true},
+            {"key": "firebreaks", "kind": "check", "label": "Firebreaks", "wordField": 112, "carry": true},
+            {"key": "prescribed_burning", "kind": "check", "label": "Prescribed burning", "wordField": 113, "carry": true},
+            {"key": "nest_parasites", "kind": "check", "label": "Control of nest parasites", "wordField": 114, "carry": true},
+            {"key": "habitat_manipulation", "kind": "check", "label": "Habitat manipulation (thinning, etc.)", "wordField": 115, "carry": true},
+            {"key": "ungulate_control", "kind": "check", "label": "Native/exotic ungulate control", "wordField": 116, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other (describe)",
+              "wordField": 117,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 118, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 119, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.prescribed_control",
+          "title": "Prescribed Control of Native, Exotic and Feral Species",
+          "catalogKeys": ["exotic_invasive_control"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 120, "fill": {"rule": "workLogged"}},
+            {"key": "vegetation", "kind": "check", "label": "Prescribed control of vegetation", "wordField": 121, "carry": true},
+            {"key": "animals", "kind": "check", "label": "Prescribed control of animal species", "wordField": 122, "carry": true},
+            {
+              "key": "species_controlled",
+              "kind": "check",
+              "label": "Species being controlled:",
+              "wordField": 123,
+              "carry": true,
+              "fields": [
+                {"key": "species", "kind": "text", "wordField": 124, "carry": true}
+              ]
+            },
+            {
+              "key": "method",
+              "kind": "check",
+              "label": "Method of control:",
+              "wordField": 125,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 126, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 127, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "habitat.wildlife_restoration",
+          "title": "Wildlife Restoration",
+          "catalogKeys": ["wildlife_restoration"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 128, "fill": {"rule": "workLogged"}},
+            {"key": "habitat", "kind": "check", "label": "Habitat restoration", "wordField": 129, "carry": true},
+            {"key": "wildlife", "kind": "check", "label": "Wildlife restoration", "wordField": 130, "carry": true},
+            {
+              "key": "target_species",
+              "kind": "check",
+              "label": "Target species:",
+              "wordField": 131,
+              "carry": true,
+              "fields": [
+                {"key": "species", "kind": "text", "wordField": 132, "carry": true}
+              ]
+            },
+            {
+              "key": "method",
+              "kind": "check",
+              "label": "Method of restoration:",
+              "wordField": 133,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 134, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 135, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part4.erosion",
+      "activity": "erosionControl",
+      "title": "2. EROSION CONTROL",
+      "items": [
+        {
+          "key": "erosion.pond_construction",
+          "title": "Pond construction and repair",
+          "catalogKeys": ["pond_construction"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 137, "fill": {"rule": "workLogged"}},
+            {"key": "surface_acres", "kind": "text", "label": "Surface area (acres):", "wordField": 138, "carry": true},
+            {"key": "cubic_yards", "kind": "text", "label": "Number of cubic yards of soil displaced:", "wordField": 139, "carry": true},
+            {"key": "dam_length", "kind": "text", "label": "Length of dam (feet):", "wordField": 140, "carry": true},
+            {"key": "date", "kind": "text", "label": "Planned date of construction:", "wordField": 141, "fill": {"rule": "workDates"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 142, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "erosion.gully_shaping",
+          "title": "Gully shaping",
+          "catalogKeys": ["gully_shaping"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 143, "fill": {"rule": "workLogged"}},
+            {"key": "total_acres", "kind": "text", "label": "Total acres to be treated:", "wordField": 144, "carry": true},
+            {"key": "acres_annually", "kind": "text", "label": "Acres treated annually:", "wordField": 145, "fill": {"rule": "loggedAmount", "unit": "acres"}},
+            {"key": "seeding_mix", "kind": "text", "label": "Seeding mix used for reestablishment of vegetation:", "wordField": 146, "carry": true},
+            {"key": "date", "kind": "text", "label": "Planned date of construction:", "wordField": 147, "fill": {"rule": "workDates"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 148, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "erosion.revegetation",
+          "title": "Streamside, pond, and wetland revegetation.",
+          "catalogKeys": ["bank_revegetation"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 149, "fill": {"rule": "workLogged"}},
+            {"key": "native_hay_bales", "kind": "check", "label": "Native hay bales", "group": "Techniques used:", "wordField": 150, "carry": true},
+            {"key": "fencing", "kind": "check", "label": "Fencing", "group": "Techniques used:", "wordField": 151, "carry": true},
+            {"key": "filter_strips", "kind": "check", "label": "Filter strips", "group": "Techniques used:", "wordField": 152, "carry": true},
+            {"key": "upland_buffer", "kind": "check", "label": "Seeding upland buffer", "group": "Techniques used:", "wordField": 153, "carry": true},
+            {"key": "rip_rap", "kind": "check", "label": "Rip-rap, etc.", "group": "Techniques used:", "wordField": 154, "carry": true},
+            {"key": "stream_crossings", "kind": "check", "label": "stream crossings", "group": "Techniques used:", "wordField": 155, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other:",
+              "group": "Techniques used:",
+              "wordField": 156,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 157, "carry": true}
+              ]
+            },
+            {"key": "date", "kind": "text", "label": "Planned date of construction:", "wordField": 158, "fill": {"rule": "workDates"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 159, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "erosion.critical_areas",
+          "title": "Herbaceous and/or woody plant establishment on critical areas (erodible)",
+          "catalogKeys": ["critical_area_planting"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 160, "fill": {"rule": "workLogged"}},
+            {"key": "windbreak", "kind": "check", "label": "Establish windbreak", "wordField": 161, "carry": true},
+            {"key": "shrub_mottes", "kind": "check", "label": "Establish shrub mottes", "wordField": 162, "carry": true},
+            {"key": "plant_diversity", "kind": "check", "label": "Improve plant diversity", "wordField": 163, "carry": true},
+            {"key": "wildlife_habitat", "kind": "check", "label": "Improve wildlife habitat", "wordField": 164, "carry": true},
+            {"key": "no_till", "kind": "check", "label": "Conservation/no-till practices", "wordField": 165, "carry": true},
+            {"key": "crp_cover", "kind": "check", "label": "Manage CRP cover", "wordField": 166, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 167, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "erosion.dike_levee",
+          "title": "Dike/Levee Construction/Management",
+          "catalogKeys": ["dike_levee_management"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 168, "fill": {"rule": "workLogged"}},
+            {"key": "reshaping", "kind": "check", "label": "Reshaping/repairing erosion damage", "wordField": 169, "carry": true},
+            {"key": "revegetating", "kind": "check", "label": "Revegetating/stabilize levee areas", "wordField": 170, "carry": true},
+            {"key": "water_control", "kind": "check", "label": "Install water control structure", "wordField": 171, "carry": true},
+            {"key": "fencing", "kind": "check", "label": "Fencing", "wordField": 172, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 173, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "erosion.water_diversion",
+          "title": "Establish water diversion",
+          "catalogKeys": ["water_diversion"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 174, "fill": {"rule": "workLogged"}},
+            {"key": "channel", "kind": "check", "label": "Channel", "group": "Type:", "wordField": 175, "carry": true},
+            {"key": "ridge", "kind": "check", "label": "Ridge", "group": "Type:", "wordField": 176, "carry": true},
+            {"key": "level", "kind": "check", "label": "level", "group": "Slope:", "wordField": 177, "carry": true},
+            {"key": "graded", "kind": "check", "label": "graded", "group": "Slope:", "wordField": 178, "carry": true},
+            {"key": "length", "kind": "text", "label": "Length (feet)", "wordField": 179, "carry": true},
+            {"key": "vegetated", "kind": "choice", "label": "Vegetated:", "options": [{"key": "no", "label": "No", "wordField": 180}, {"key": "yes", "label": "Yes", "wordField": 181}], "carry": true},
+            {
+              "key": "native",
+              "kind": "check",
+              "label": "Native:",
+              "group": "If Yes:",
+              "wordField": 182,
+              "carry": true,
+              "fields": [
+                {"key": "species", "kind": "text", "wordField": 183, "carry": true}
+              ]
+            },
+            {
+              "key": "crop",
+              "kind": "check",
+              "label": "Crop:",
+              "group": "If Yes:",
+              "wordField": 184,
+              "carry": true,
+              "fields": [
+                {"key": "kind", "kind": "text", "wordField": 185, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 186, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part4.predator",
+      "activity": "predatorControl",
+      "title": "3. PREDATOR CONTROL",
+      "items": [
+        {
+          "key": "predator.fire_ants",
+          "title": "Imported red fire ants",
+          "note": "(verify prior to application that product is labeled for pasture use)",
+          "catalogKeys": ["fire_ant_control"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 188, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.cowbirds",
+          "title": "Control of cowbirds",
+          "catalogKeys": ["cowbird_control"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 189, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.grackle_starling_sparrow",
+          "title": "Grackle/starling/house sparrow control",
+          "catalogKeys": ["grackle_starling_sparrow_control"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 190, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.bird_control_method",
+          "title": "Method of control:",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "trapping", "kind": "check", "label": "Trapping", "wordField": 192, "carry": true},
+            {"key": "shooting", "kind": "check", "label": "Shooting", "wordField": 193, "carry": true},
+            {"key": "baiting", "kind": "check", "label": "Baiting", "wordField": 194, "carry": true},
+            {
+              "key": "scare_tactics",
+              "kind": "check",
+              "label": "Scare tactics",
+              "wordField": 195,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 196, "carry": true}
+              ]
+            }
+          ]
+        },
+        {
+          "key": "predator.coyotes",
+          "title": "Coyotes",
+          "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 197, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.feral_hogs",
+          "title": "Feral hogs",
+          "catalogKeys": ["feral_hog_control"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 198, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.raccoon",
+          "title": "Raccoon",
+          "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 199, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.skunk",
+          "title": "Skunk",
+          "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 200, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.bobcat",
+          "title": "Bobcat",
+          "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 201, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.mountain_lion",
+          "title": "Mountain lion",
+          "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 202, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.rat_snakes",
+          "title": "Rat snakes",
+          "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 203, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.feral_cats_dogs",
+          "title": "Feral cats/dogs",
+          "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 204, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "predator.predator_control_method",
+          "title": "Method of control:",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "trapping", "kind": "check", "label": "Trapping", "wordField": 205, "carry": true},
+            {"key": "shooting", "kind": "check", "label": "Shooting", "wordField": 206, "carry": true},
+            {"key": "m44", "kind": "check", "label": "M-44 (licensed applicators)", "wordField": 207, "carry": true},
+            {"key": "poison_collars", "kind": "check", "label": "Poison collars (1080 certified, licensed, applicator)", "wordField": 208, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other",
+              "wordField": 209,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 210, "carry": true}
+              ]
+            }
+          ]
+        },
+        {
+          "key": "predator.general",
+          "title": "Additional Information:",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 211, "carry": true, "fill": {"rule": "workSummary", "scope": "activity"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part4.water",
+      "activity": "supplementalWater",
+      "title": "4. SUPPLEMENTAL WATER",
+      "items": [
+        {
+          "key": "water.marsh_wetland",
+          "title": "Marsh/Wetland Restoration or Development",
+          "catalogKeys": ["marsh_wetland_development"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 213, "fill": {"rule": "workLogged"}},
+            {"key": "greentree_reservoirs", "kind": "check", "label": "Greentree reservoirs", "wordField": 214, "carry": true},
+            {"key": "roost_pond", "kind": "check", "label": "Shallow roost pond development", "wordField": 215, "carry": true},
+            {"key": "flooded_crops", "kind": "check", "label": "Seasonally flooded crops", "wordField": 216, "carry": true},
+            {"key": "artificial_wetlands", "kind": "check", "label": "Artificially created wetlands", "wordField": 217, "carry": true},
+            {"key": "marsh_restoration", "kind": "check", "label": "Marsh restoration/development/protection", "wordField": 218, "carry": true},
+            {"key": "prairie_pothole", "kind": "check", "label": "Prairie pothole restoration/development/protection", "wordField": 219, "carry": true},
+            {"key": "moist_soil_units", "kind": "check", "label": "Moist soil management units", "wordField": 220, "carry": true},
+            {"key": "date", "kind": "text", "label": "Planned date of construction:", "wordField": 221, "fill": {"rule": "workDates"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 222, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "water.watering_facilities",
+          "title": "Well/trough/windmill overflow/other wildlife watering facilities",
+          "catalogKeys": ["troughs_and_drinkers", "well_windmill_overflow", "water_source_checks"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 223, "fill": {"rule": "workLogged"}},
+            {
+              "key": "new_well",
+              "kind": "check",
+              "label": "Drill new well",
+              "wordField": 224,
+              "carry": true,
+              "fields": [
+                {"key": "depth", "kind": "text", "label": "Depth:", "wordField": 225, "carry": true},
+                {"key": "gallons_per_minute", "kind": "text", "label": "Gallons per minute:", "wordField": 226, "carry": true}
+              ]
+            },
+            {"key": "windmill", "kind": "check", "label": "Windmill", "wordField": 227, "carry": true},
+            {"key": "pump", "kind": "check", "label": "Pump", "wordField": 228, "carry": true},
+            {
+              "key": "pipeline",
+              "kind": "check",
+              "label": "Pipeline:",
+              "wordField": 229,
+              "carry": true,
+              "fields": [
+                {"key": "size", "kind": "text", "label": "Size:", "wordField": 230, "carry": true},
+                {"key": "length", "kind": "text", "label": "Length:", "wordField": 231, "carry": true}
+              ]
+            },
+            {
+              "key": "modification",
+              "kind": "check",
+              "label": "Modification(s) of existing water source",
+              "wordField": 232,
+              "carry": true,
+              "fields": [
+                {"key": "fencing", "kind": "check", "label": "Fencing", "wordField": 233, "carry": true},
+                {"key": "overflow", "kind": "check", "label": "Overflow", "wordField": 234, "carry": true},
+                {"key": "trough", "kind": "check", "label": "Trough modification", "wordField": 235, "carry": true},
+                {"key": "pipeline", "kind": "check", "label": "Pipeline", "wordField": 236, "carry": true}
+              ]
+            },
+            {"key": "distance", "kind": "text", "label": "Distance between water sources (waterers):", "wordField": 237, "carry": true},
+            {
+              "key": "pvc_pipe",
+              "kind": "check",
+              "label": "PVC pipe facility",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 239,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 240, "carry": true}
+              ]
+            },
+            {
+              "key": "drum",
+              "kind": "check",
+              "label": "Drum with faucet or float",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 241,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 242, "carry": true}
+              ]
+            },
+            {
+              "key": "small_game_guzzler",
+              "kind": "check",
+              "label": "Small game guzzler",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 243,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 244, "carry": true}
+              ]
+            },
+            {
+              "key": "pipe_dripper",
+              "kind": "check",
+              "label": "Windmill supply pipe dripper",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 245,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 246, "carry": true}
+              ]
+            },
+            {
+              "key": "plastic_container",
+              "kind": "check",
+              "label": "Plastic container",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 247,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 248, "carry": true}
+              ]
+            },
+            {
+              "key": "bowl_trough",
+              "kind": "check",
+              "label": "In-ground bowl trough",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 249,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 250, "carry": true}
+              ]
+            },
+            {
+              "key": "big_game_guzzler",
+              "kind": "check",
+              "label": "Big game guzzler",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 251,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 252, "carry": true}
+              ]
+            },
+            {
+              "key": "umbrella_guzzler",
+              "kind": "check",
+              "label": "Inverted umbrella guzzler",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 253,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 254, "carry": true}
+              ]
+            },
+            {
+              "key": "flying_saucer_guzzler",
+              "kind": "check",
+              "label": "Flying saucer guzzler",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 255,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 256, "carry": true}
+              ]
+            },
+            {
+              "key": "ranch_specialties_guzzler",
+              "kind": "check",
+              "label": "Ranch Specialties guzzler",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 257,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 258, "carry": true}
+              ]
+            },
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other:",
+              "group": "Type of wildlife watering facility:",
+              "wordField": 259,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 260, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 261, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "water.spring_development",
+          "title": "Spring development and/or enhancement",
+          "catalogKeys": ["spring_development"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 262, "fill": {"rule": "workLogged"}},
+            {"key": "fencing", "kind": "check", "label": "Fencing", "wordField": 263, "carry": true},
+            {"key": "diversion", "kind": "check", "label": "Water diversion/pipeline", "wordField": 264, "carry": true},
+            {"key": "brush_removal", "kind": "check", "label": "Brush removal", "wordField": 265, "carry": true},
+            {"key": "clean_out", "kind": "check", "label": "Spring clean out", "wordField": 266, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other:",
+              "wordField": 267,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 268, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 269, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part4.food",
+      "activity": "supplementalFood",
+      "title": "5. PROVIDING SUPPLEMENTAL FOOD",
+      "items": [
+        {
+          "key": "food.grazing_management",
+          "title": "Grazing management",
+          "catalogKeys": ["forage_grazing_burning_reseeding"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 271, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "food.prescribed_burning",
+          "title": "Prescribed burning",
+          "catalogKeys": ["forage_grazing_burning_reseeding"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 272, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "food.range_enhancement",
+          "title": "Range enhancement",
+          "catalogKeys": ["forage_grazing_burning_reseeding"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 273, "fill": {"rule": "workLogged"}}
+          ]
+        },
+        {
+          "key": "food.food_plots",
+          "title": "Food plots",
+          "catalogKeys": ["food_plots_warm_season", "food_plots_cool_season"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 274, "fill": {"rule": "workLogged"}},
+            {"key": "size", "kind": "text", "label": "Size:", "wordField": 275, "fill": {"rule": "loggedAmount", "unit": "acres"}},
+            {"key": "fenced", "kind": "choice", "label": "Fenced:", "options": [{"key": "yes", "label": "Yes", "wordField": 276}, {"key": "no", "label": "No", "wordField": 277}], "carry": true},
+            {"key": "irrigated", "kind": "choice", "label": "Irrigated:", "options": [{"key": "yes", "label": "Yes", "wordField": 278}, {"key": "no", "label": "No", "wordField": 279}], "carry": true},
+            {
+              "key": "cool_season",
+              "kind": "check",
+              "label": "Cool season annual crops:",
+              "group": "Plantings:",
+              "wordField": 281,
+              "fill": {"rule": "workLogged", "catalogKeys": ["food_plots_cool_season"]},
+              "fields": [
+                {"key": "crops", "kind": "text", "wordField": 282, "carry": true}
+              ]
+            },
+            {
+              "key": "warm_season",
+              "kind": "check",
+              "label": "Warm season annual crops:",
+              "group": "Plantings:",
+              "wordField": 283,
+              "fill": {"rule": "workLogged", "catalogKeys": ["food_plots_warm_season"]},
+              "fields": [
+                {"key": "crops", "kind": "text", "wordField": 284, "carry": true}
+              ]
+            },
+            {
+              "key": "annual_native",
+              "kind": "check",
+              "label": "Annual mix of native plants:",
+              "group": "Plantings:",
+              "wordField": 285,
+              "carry": true,
+              "fields": [
+                {"key": "plants", "kind": "text", "wordField": 286, "carry": true}
+              ]
+            },
+            {
+              "key": "perennial_native",
+              "kind": "check",
+              "label": "Perennial mix of native plants:",
+              "group": "Plantings:",
+              "wordField": 287,
+              "carry": true,
+              "fields": [
+                {"key": "plants", "kind": "text", "wordField": 288, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 289, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "food.feeders_minerals",
+          "title": "Feeders and mineral supplementation",
+          "catalogKeys": ["feeders_and_minerals"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 290, "fill": {"rule": "workLogged"}},
+            {"key": "supplementation", "kind": "check", "label": "Supplementation", "group": "Purpose:", "wordField": 291, "carry": true},
+            {"key": "harvesting", "kind": "check", "label": "Harvesting of wildlife", "group": "Purpose:", "wordField": 292, "carry": true},
+            {"key": "species", "kind": "text", "label": "Targeted wildlife species:", "wordField": 293, "carry": true},
+            {"key": "feed_type", "kind": "text", "label": "Feed type:", "wordField": 294, "carry": true},
+            {"key": "mineral_type", "kind": "text", "label": "Mineral type:", "wordField": 295, "carry": true},
+            {"key": "feeder_type", "kind": "text", "label": "Feeder type:", "wordField": 296, "carry": true},
+            {"key": "feeders", "kind": "text", "label": "Number of feeders:", "wordField": 297, "fill": {"rule": "featureCount", "featureType": "feeder"}},
+            {"key": "mineral_dispensing", "kind": "text", "label": "Method of mineral dispensing:", "wordField": 298, "carry": true},
+            {"key": "mineral_locations", "kind": "text", "label": "Number of mineral locations:", "wordField": 299, "carry": true},
+            {"key": "year_round", "kind": "choice", "label": "Year round:", "options": [{"key": "yes", "label": "Yes", "wordField": 300}, {"key": "no", "label": "No", "wordField": 301}], "carry": true},
+            {"key": "when", "kind": "text", "label": "If not, state when:", "wordField": 302, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 303, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "food.tame_pasture",
+          "title": "Managing tame pasture, old fields and croplands",
+          "catalogKeys": ["tame_pasture_old_fields_cropland"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 304, "fill": {"rule": "workLogged"}},
+            {"key": "overseeding", "kind": "check", "label": "Overseeding cool and/or warm season legumes and/or small grains", "wordField": 305, "carry": true},
+            {"key": "disturbance", "kind": "check", "label": "Periodic disturbance (Discing/Mowing/Shredding)", "wordField": 306, "carry": true},
+            {"key": "no_till", "kind": "check", "label": "Conservation/no-till", "wordField": 307, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 308, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "food.transition_management",
+          "title": "Transition management of tame grass monocultures",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 309, "fill": {"rule": "workLogged"}},
+            {"key": "overseed", "kind": "check", "label": "Overseed 25% of tame grass pastures with locally adapted legumes", "wordField": 310, "carry": true},
+            {"key": "clover", "kind": "check", "label": "Clover", "group": "Species planted:", "wordField": 311, "carry": true},
+            {"key": "peas", "kind": "check", "label": "Peas", "group": "Species planted:", "wordField": 312, "carry": true},
+            {"key": "vetch", "kind": "check", "label": "Vetch", "group": "Species planted:", "wordField": 313, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other:",
+              "group": "Species planted:",
+              "wordField": 314,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 315, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 316, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part4.shelter",
+      "activity": "supplementalShelter",
+      "title": "6. PROVIDING SUPPLEMENTAL SHELTER",
+      "items": [
+        {
+          "key": "shelter.nest_boxes",
+          "title": "Nest boxes",
+          "catalogKeys": ["nest_boxes"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 318, "fill": {"rule": "workLogged"}},
+            {"key": "target_species", "kind": "text", "label": "Target Species:", "wordField": 319, "carry": true},
+            {
+              "key": "cavity",
+              "kind": "check",
+              "label": "Cavity type.",
+              "wordField": 320,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 321, "carry": true}
+              ]
+            },
+            {
+              "key": "bat_boxes",
+              "kind": "check",
+              "label": "Bat boxes.",
+              "wordField": 322,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 323, "carry": true}
+              ]
+            },
+            {
+              "key": "raptor_poles",
+              "kind": "check",
+              "label": "Raptor pole.",
+              "wordField": 324,
+              "carry": true,
+              "fields": [
+                {"key": "number", "kind": "text", "label": "#", "wordField": 325, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 326, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "shelter.brush_piles",
+          "title": "Brush piles and slash retention",
+          "catalogKeys": ["brush_piles_slash"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 327, "fill": {"rule": "workLogged"}},
+            {
+              "key": "type",
+              "kind": "check",
+              "label": "Type:",
+              "wordField": 328,
+              "carry": true,
+              "fields": [
+                {"key": "slash", "kind": "check", "label": "Slash", "wordField": 329, "carry": true},
+                {"key": "brush_piles", "kind": "check", "label": "Brush piles", "wordField": 330, "carry": true}
+              ]
+            },
+            {"key": "per_acre", "kind": "text", "label": "Number per acre:", "wordField": 331, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 332, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "shelter.fence_line",
+          "title": "Fence line management",
+          "catalogKeys": ["fence_line_management"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 333, "fill": {"rule": "workLogged"}},
+            {"key": "length", "kind": "text", "label": "Length:", "wordField": 334, "fill": {"rule": "loggedAmount", "unit": "miles"}},
+            {"key": "initial_establishment", "kind": "choice", "label": "Initial establishment:", "options": [{"key": "yes", "label": "Yes", "wordField": 335}, {"key": "no", "label": "No", "wordField": 336}], "carry": true},
+            {"key": "trees", "kind": "check", "label": "Trees", "group": "Plant type established:", "wordField": 338, "carry": true},
+            {"key": "shrubs", "kind": "check", "label": "Shrubs", "group": "Plant type established:", "wordField": 339, "carry": true},
+            {"key": "forbs", "kind": "check", "label": "Forbs", "group": "Plant type established:", "wordField": 340, "carry": true},
+            {"key": "grasses", "kind": "check", "label": "Grasses", "group": "Plant type established:", "wordField": 341, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 342, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "shelter.hay_meadow",
+          "title": "Hay meadow, pasture and cropland management for wildlife",
+          "catalogKeys": ["hay_meadow_pasture_cover"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 343, "fill": {"rule": "workLogged"}},
+            {"key": "acres", "kind": "text", "label": "Acres treated:", "wordField": 344, "fill": {"rule": "loggedAmount", "unit": "acres"}},
+            {"key": "roadside", "kind": "check", "label": "Roadside management", "group": "Shelter establishment:", "wordField": 346, "carry": true},
+            {"key": "terraces", "kind": "check", "label": "Terrace/wind breaks", "group": "Shelter establishment:", "wordField": 347, "carry": true},
+            {"key": "field_borders", "kind": "check", "label": "Field borders", "group": "Shelter establishment:", "wordField": 348, "carry": true},
+            {"key": "shelterbelts", "kind": "check", "label": "Shelterbelts", "group": "Shelter establishment:", "wordField": 349, "carry": true},
+            {"key": "crp_lands", "kind": "check", "label": "Conservation Reserve Program lands management", "group": "Shelter establishment:", "wordField": 350, "carry": true},
+            {"key": "annual", "kind": "check", "label": "Annual", "group": "Type of vegetation:", "wordField": 352, "carry": true},
+            {"key": "perennial", "kind": "check", "label": "Perennial", "group": "Type of vegetation:", "wordField": 353, "carry": true},
+            {"key": "mixture", "kind": "text", "label": "Species and percent of mixture", "wordField": 354, "carry": true},
+            {
+              "key": "deferred_mowing",
+              "kind": "check",
+              "label": "Deferred mowing",
+              "wordField": 355,
+              "carry": true,
+              "fields": [
+                {"key": "period", "kind": "text", "label": "Period of deferment:", "wordField": 356, "carry": true}
+              ]
+            },
+            {
+              "key": "mowing",
+              "kind": "check",
+              "label": "Mowing",
+              "wordField": 357,
+              "carry": true,
+              "fields": [
+                {"key": "acres", "kind": "text", "label": "Acres mowed annually:", "wordField": 358, "carry": true}
+              ]
+            },
+            {"key": "no_till", "kind": "check", "label": "No till/minimum till", "wordField": 359, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 360, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "shelter.half_cutting",
+          "title": "Half-cutting trees or shrubs",
+          "catalogKeys": ["half_cutting"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 361, "fill": {"rule": "workLogged"}},
+            {"key": "acreage", "kind": "text", "label": "Acreage to be treated annually:", "wordField": 362, "fill": {"rule": "loggedAmount", "unit": "acres"}},
+            {"key": "half_cuts", "kind": "text", "label": "Number of half-cuts annually:", "wordField": 363, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 364, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "shelter.woody_plant",
+          "title": "Woody plant/shrub establishment",
+          "catalogKeys": ["woody_cover_planting"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 365, "fill": {"rule": "workLogged"}},
+            {"key": "block", "kind": "check", "label": "Block", "group": "Pattern:", "wordField": 366, "carry": true},
+            {"key": "mosaic", "kind": "check", "label": "Mosaic", "group": "Pattern:", "wordField": 367, "carry": true},
+            {
+              "key": "strips",
+              "kind": "check",
+              "label": "Strips:",
+              "group": "Pattern:",
+              "wordField": 368,
+              "carry": true,
+              "fields": [
+                {"key": "width", "kind": "text", "label": "Width:", "wordField": 369, "carry": true}
+              ]
+            },
+            {"key": "acreage", "kind": "text", "label": "Acreage or length established annually:", "wordField": 370, "fill": {"rule": "loggedAmount", "unit": "acres"}},
+            {"key": "spacing", "kind": "text", "label": "Spacing:", "wordField": 371, "carry": true},
+            {"key": "species", "kind": "text", "label": "Shrub/tree species used:", "wordField": 372, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 373, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "shelter.snags",
+          "title": "Natural cavity/snag development",
+          "catalogKeys": ["snags"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 374, "fill": {"rule": "workLogged"}},
+            {"key": "species", "kind": "text", "label": "Species of snag:", "wordField": 375, "carry": true},
+            {"key": "size", "kind": "text", "label": "Size of snags:", "wordField": 376, "carry": true},
+            {"key": "per_acre", "kind": "text", "label": "Number/acre:", "wordField": 377, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 378, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part4.census",
+      "activity": "census",
+      "title": "7. CENSUS",
+      "items": [
+        {
+          "key": "census.spotlight",
+          "title": "Spotlight counts",
+          "catalogKeys": ["spotlight_counts"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 380, "fill": {"rule": "workLogged"}},
+            {"key": "species", "kind": "text", "label": "Targeted species:", "wordField": 381, "carry": true},
+            {"key": "route_length", "kind": "text", "label": "Length of route:", "wordField": 382, "carry": true},
+            {"key": "visibility", "kind": "text", "label": "Visibility of route:", "wordField": 383, "carry": true},
+            {"key": "date_a", "kind": "text", "label": "A.", "group": "Dates (3 required)", "wordField": 384, "fill": {"rule": "workDate", "number": 1}},
+            {"key": "date_b", "kind": "text", "label": "B.", "group": "Dates (3 required)", "wordField": 385, "fill": {"rule": "workDate", "number": 2}},
+            {"key": "date_c", "kind": "text", "label": "C.", "group": "Dates (3 required)", "wordField": 386, "fill": {"rule": "workDate", "number": 3}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 387, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.incidental",
+          "title": "Standardized incidental observations",
+          "catalogKeys": ["incidental_observations"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 388, "fill": {"rule": "workLogged"}},
+            {"key": "species", "kind": "text", "label": "Targeted species:", "wordField": 389, "carry": true},
+            {"key": "feeders", "kind": "check", "label": "Feeders", "group": "Observations from:", "wordField": 391, "carry": true},
+            {"key": "food_plots", "kind": "check", "label": "Food plots", "group": "Observations from:", "wordField": 392, "carry": true},
+            {"key": "blinds", "kind": "check", "label": "Blinds", "group": "Observations from:", "wordField": 393, "carry": true},
+            {"key": "vehicle", "kind": "check", "label": "Vehicle", "group": "Observations from:", "wordField": 394, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other",
+              "group": "Observations from:",
+              "wordField": 395,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 396, "carry": true}
+              ]
+            },
+            {"key": "dates", "kind": "text", "label": "Dates:", "wordField": 397, "fill": {"rule": "workDates"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 398, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.stand_counts",
+          "title": "Stand counts of deer (5 one hour counts per stand required).",
+          "catalogKeys": ["stand_counts"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 399, "fill": {"rule": "workLogged"}},
+            {"key": "stands", "kind": "text", "label": "Number of stands:", "wordField": 400, "carry": true},
+            {"key": "dates", "kind": "text", "label": "Dates:", "wordField": 401, "fill": {"rule": "workDates"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 402, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.aerial",
+          "title": "Aerial Counts",
+          "catalogKeys": ["aerial_counts"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 403, "fill": {"rule": "workLogged"}},
+            {"key": "species", "kind": "text", "label": "Species counted:", "wordField": 404, "carry": true},
+            {"key": "helicopter", "kind": "check", "label": "Helicopter", "group": "Type of survey:", "wordField": 406, "carry": true},
+            {"key": "fixed_wing", "kind": "check", "label": "Fixed-wing", "group": "Type of survey:", "wordField": 407, "carry": true},
+            {"key": "total", "kind": "check", "label": "Total", "group": "Percent of area surveyed:", "wordField": 409, "carry": true},
+            {"key": "half", "kind": "check", "label": "50%", "group": "Percent of area surveyed:", "wordField": 410, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other:",
+              "group": "Percent of area surveyed:",
+              "wordField": 411,
+              "carry": true,
+              "fields": [
+                {"key": "percent", "kind": "text", "wordField": 412, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 413, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.track_counts",
+          "title": "Track counts:",
+          "catalogKeys": ["track_scent_stations"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 414, "fill": {"rule": "workLogged"}},
+            {"key": "predators", "kind": "check", "label": "Predators", "wordField": 415, "carry": true},
+            {"key": "furbearers", "kind": "check", "label": "Furbearers", "wordField": 416, "carry": true},
+            {"key": "deer", "kind": "check", "label": "Deer", "wordField": 417, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other:",
+              "wordField": 418,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 419, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 420, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.daylight_counts",
+          "title": "Daylight deer herd/wildlife composition counts",
+          "catalogKeys": ["daylight_herd_composition"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 421, "fill": {"rule": "workLogged"}},
+            {"key": "deer", "kind": "check", "label": "Deer", "group": "Species:", "wordField": 423, "carry": true},
+            {"key": "turkey", "kind": "check", "label": "Turkey", "group": "Species:", "wordField": 424, "carry": true},
+            {"key": "dove", "kind": "check", "label": "Dove", "group": "Species:", "wordField": 425, "carry": true},
+            {"key": "quail", "kind": "check", "label": "Quail", "group": "Species:", "wordField": 426, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other",
+              "group": "Species:",
+              "wordField": 427,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 428, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 429, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.harvest_data",
+          "title": "Harvest data collection/record keeping:",
+          "catalogKeys": ["harvest_records"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 430, "fill": {"rule": "workLogged"}},
+            {"key": "deer", "kind": "check", "label": "Deer", "wordField": 431, "carry": true},
+            {"key": "game_birds", "kind": "check", "label": "Game birds", "wordField": 432, "carry": true},
+            {"key": "age", "kind": "check", "label": "Age", "wordField": 433, "carry": true},
+            {"key": "weight", "kind": "check", "label": "Weight", "wordField": 434, "carry": true},
+            {"key": "sex", "kind": "check", "label": "Sex", "wordField": 435, "carry": true},
+            {"key": "antler_data", "kind": "check", "label": "Antler data", "wordField": 436, "carry": true},
+            {"key": "harvest_date", "kind": "check", "label": "Harvest date", "wordField": 437, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 438, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.browse_surveys",
+          "title": "Browse utilization surveys",
+          "note": "(thirty 12-foot circular plots required)",
+          "catalogKeys": ["browse_surveys"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 439, "fill": {"rule": "workLogged"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 440, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.protected_species",
+          "title": "Census of endangered, threatened, or protected wildlife.",
+          "catalogKeys": ["nongame_species_surveys"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 441, "fill": {"rule": "workLogged"}},
+            {"key": "species", "kind": "text", "label": "Species:", "wordField": 442, "carry": true},
+            {"key": "method_dates", "kind": "text", "label": "Method and dates:", "wordField": 443, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 444, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.nongame",
+          "title": "Census and monitoring of nongame wildlife species.",
+          "catalogKeys": ["nongame_species_surveys"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 445, "fill": {"rule": "workLogged"}},
+            {"key": "species", "kind": "text", "label": "Species:", "wordField": 446, "carry": true},
+            {"key": "method_dates", "kind": "text", "label": "Method and dates:", "wordField": 447, "carry": true},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 448, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        },
+        {
+          "key": "census.miscellaneous",
+          "title": "Miscellaneous Counts:",
+          "catalogKeys": ["camera_survey"],
+          "fields": [
+            {"key": "checked", "kind": "check", "wordField": 449, "fill": {"rule": "workLogged"}},
+            {"key": "species", "kind": "text", "label": "Species being counted:", "wordField": 450, "carry": true},
+            {"key": "remote_detection", "kind": "check", "label": "Remote detection (i.e., cameras)", "wordField": 451, "fill": {"rule": "workLogged"}},
+            {"key": "hahn_line", "kind": "check", "label": "Hahn (walking) line", "wordField": 452, "carry": true},
+            {"key": "roost", "kind": "check", "label": "Roost counts", "wordField": 453, "carry": true},
+            {"key": "booming_ground", "kind": "check", "label": "Booming ground counts", "wordField": 454, "carry": true},
+            {"key": "time_area", "kind": "check", "label": "Time/area counts", "wordField": 455, "carry": true},
+            {"key": "songbird", "kind": "check", "label": "Songbird transects and counts", "wordField": 456, "carry": true},
+            {"key": "quail_call", "kind": "check", "label": "Quail call and covey counts", "wordField": 457, "carry": true},
+            {"key": "point_counts", "kind": "check", "label": "Point counts", "wordField": 458, "carry": true},
+            {"key": "small_mammal_traps", "kind": "check", "label": "Small mammal traps", "wordField": 459, "carry": true},
+            {"key": "drift_fences", "kind": "check", "label": "Drift fences and pitfall traps", "wordField": 460, "carry": true},
+            {"key": "bat_departures", "kind": "check", "label": "Bat departures", "wordField": 461, "carry": true},
+            {"key": "dove_call", "kind": "check", "label": "Dove call counts", "wordField": 462, "carry": true},
+            {"key": "chachalaca", "kind": "check", "label": "Chachalaca counts", "wordField": 463, "carry": true},
+            {"key": "turkey_hen", "kind": "check", "label": "Turkey hen/poultry counts", "wordField": 464, "carry": true},
+            {"key": "waterfowl", "kind": "check", "label": "Waterfowl/water bird counts", "wordField": 465, "carry": true},
+            {"key": "alligator", "kind": "check", "label": "Alligator nest/census counts", "wordField": 466, "carry": true},
+            {
+              "key": "other",
+              "kind": "check",
+              "label": "Other:",
+              "wordField": 467,
+              "carry": true,
+              "fields": [
+                {"key": "describe", "kind": "text", "wordField": 468, "carry": true}
+              ]
+            },
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 469, "carry": true, "fill": {"rule": "workSummary"}}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "part5",
+      "title": "Part V. Attach copies of supporting documentation such as receipts, maps, photos, etc. Use additional pages if necessary.",
+      "items": [
+        {
+          "key": "part5",
+          "title": "Part V. Attach copies of supporting documentation such as receipts, maps, photos, etc. Use additional pages if necessary.",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "attachments", "kind": "longText", "wordField": 471, "fill": {"rule": "attachments"}}
+          ]
+        },
+        {
+          "key": "certification",
+          "title": "I certify that the above information provided by me is to the best of my knowledge and belief, true and complete.",
+          "catalogKeys": [],
+          "fields": [
+            {"key": "date", "kind": "text", "label": "Date", "wordField": 473}
+          ]
+        }
+      ]
+    }
+  ]
+}

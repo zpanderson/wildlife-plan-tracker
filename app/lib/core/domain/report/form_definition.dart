@@ -1,0 +1,430 @@
+/// TPWD's annual report form as data (S06-2; design 6.4, 7; D13, D39, D49):
+/// what the form asks, part by part, item by item and field by field, in
+/// TPWD's order and words, each field with a permanent key (D6).
+///
+/// Pure Dart: `layoutForm` (S06-10) and the year's report (S06-5) read
+/// these types in the domain. The parser is `core/catalog/form_file.dart`.
+library;
+
+import '../activity.dart';
+
+/// The longest `text` answer, in user-perceived characters (design 6.4).
+const formTextMaxLength = 200;
+
+/// The longest `longText` answer, in user-perceived characters.
+const formLongTextMaxLength = 2000;
+
+/// What kind of field a form field is (design 6.4). The kinds can grow
+/// (D16): a kind this build doesn't know is [unknown], shown as its label
+/// and left for the user.
+enum FormFieldKind {
+  /// One of the form's boxes: checked or not.
+  check,
+
+  /// One of the form's blanks, up to [formTextMaxLength] characters.
+  text,
+
+  /// A blank for a longer answer, up to [formLongTextMaxLength].
+  longText,
+
+  /// One of several boxes, such as Yes or No: a box for each option.
+  choice,
+
+  /// A kind this build doesn't know ([FormFieldDef.kindName] keeps its name).
+  unknown;
+
+  /// The kind stored as [name] in the form's file, or [unknown].
+  static FormFieldKind fromName(String name) => switch (name) {
+    'check' => check,
+    'text' => text,
+    'longText' => longText,
+    'choice' => choice,
+    _ => unknown,
+  };
+}
+
+/// The fill rules this build knows (design 6.6). A rule's name is a wire
+/// format of the form's file: never renamed or given a new meaning.
+enum FillRuleName {
+  /// Checked when the item's practices have work in the year, or a done
+  /// mark; with `catalogKeys`, only those practices' work counts.
+  workLogged,
+
+  /// The year's total for the item's practices in `unit`.
+  loggedAmount,
+
+  /// The dates of the item's practices' work.
+  workDates,
+
+  /// The `number`th of those dates (1 is the first).
+  workDate,
+
+  /// How many features of `featureType` were on the year's map.
+  featureCount,
+
+  /// "3 entries, 42.5 acres, … See Work by activity."; with `scope`
+  /// `activity`, for every practice of the part's activity.
+  workSummary,
+
+  /// Part II: checked when anything under `activity` is checked.
+  anyChecked,
+
+  /// Part I: the report's year.
+  year,
+
+  /// Part I: the property's appraisal accounts.
+  accounts,
+
+  /// Part I: the owners' names.
+  ownerNames,
+
+  /// Part I: the first owner's street.
+  ownerStreet,
+
+  /// Part I: the first owner's city, state and ZIP.
+  ownerCityStateZip,
+
+  /// Part I: the first owner's phone.
+  ownerPhone,
+
+  /// Part I: the tract's name.
+  propertyName,
+
+  /// Part I: the majority county.
+  propertyCounty,
+
+  /// Part I: the additional counties' names.
+  propertyAdditionalCounties,
+
+  /// Part V: the package's sections with their counts.
+  attachments;
+
+  /// The rule stored as [name], or null when this build doesn't know it.
+  static FillRuleName? fromName(String name) => values.asNameMap()[name];
+}
+
+/// A field's `fill` rule as the file gives it. A rule this build doesn't
+/// know has a null [known] and fills nothing (design 6.4, D16).
+final class FillRule {
+  const FillRule({
+    required this.name,
+    this.known,
+    this.unit,
+    this.number,
+    this.featureType,
+    this.activity,
+    this.catalogKeys = const [],
+    this.scope,
+  });
+
+  /// The rule's name as stored.
+  final String name;
+
+  /// The rule, when this build knows it.
+  final FillRuleName? known;
+
+  /// `loggedAmount`'s unit, as a `PracticeUnit` name (`acres`, `miles`).
+  final String? unit;
+
+  /// `workDate`'s place among the dates, from 1.
+  final int? number;
+
+  /// `featureCount`'s map feature type, as a `MapFeatureType` name.
+  final String? featureType;
+
+  /// `anyChecked`'s activity.
+  final Activity? activity;
+
+  /// `workLogged`'s practices, when only some of the item's count.
+  final List<String> catalogKeys;
+
+  /// `workSummary`'s scope: null for the item's practices, `activity` for
+  /// every practice of the part's activity.
+  final String? scope;
+
+  @override
+  String toString() => 'FillRule($name)';
+}
+
+/// One option of a `choice` field: its own box. The stored answer is the
+/// option's [key] (Q228's assumption), permanent like a field key.
+final class FormOption {
+  const FormOption({
+    required this.key,
+    required this.label,
+    required this.wordField,
+  });
+
+  final String key;
+  final String label;
+
+  /// Its box's place among the Word file's 476 fields (1 to 476).
+  final int wordField;
+
+  @override
+  String toString() => 'FormOption($key)';
+}
+
+/// One field of an item: a box, a blank, a choice of boxes, or a kind this
+/// build doesn't know. Fields can hold fields (a box with its details).
+final class FormFieldDef {
+  const FormFieldDef({
+    required this.key,
+    required this.fullKey,
+    required this.kind,
+    required this.kindName,
+    this.label,
+    this.group,
+    this.wordField,
+    this.options = const [],
+    this.carry = false,
+    this.fill,
+    this.fields = const [],
+  });
+
+  /// The field's own segment, such as `grubber`.
+  final String key;
+
+  /// The answer's key: the form, the item and the field, joined with dots,
+  /// such as `pwd888.habitat.brush_management.mechanical.grubber`.
+  final String fullKey;
+
+  final FormFieldKind kind;
+
+  /// The kind as the file names it (kept for a kind this build doesn't
+  /// know).
+  final String kindName;
+
+  /// TPWD's words beside the field; null when the form prints none (the
+  /// item's title or the field it belongs to says what it is).
+  final String? label;
+
+  /// TPWD's heading over a set of fields, such as "Seeding Method:", shown
+  /// once before the first field that has it.
+  final String? group;
+
+  /// A box's or blank's place among the Word file's 476 fields (1 to 476);
+  /// null for a `choice` (its options have theirs).
+  final int? wordField;
+
+  /// A `choice` field's options, in the form's order.
+  final List<FormOption> options;
+
+  /// Whether "Start from last year" copies the answer (design 6.6).
+  final bool carry;
+
+  /// The rule that proposes the app's value; null for none.
+  final FillRule? fill;
+
+  /// The fields under this one.
+  final List<FormFieldDef> fields;
+
+  /// The longest answer this field takes, in user-perceived characters:
+  /// null for a box or a choice, and for a kind this build doesn't know.
+  int? get maxLength => switch (kind) {
+    FormFieldKind.text => formTextMaxLength,
+    FormFieldKind.longText => formLongTextMaxLength,
+    _ => null,
+  };
+
+  @override
+  String toString() => 'FormFieldDef($fullKey)';
+}
+
+/// One item of a part: a practice line of Part IV, or a part's own lines.
+final class FormItem {
+  const FormItem({
+    required this.key,
+    required this.title,
+    this.note,
+    this.catalogKeys = const [],
+    this.fields = const [],
+  });
+
+  /// Such as `habitat.brush_management` (design 7).
+  final String key;
+
+  /// TPWD's title for the item, such as "Brush Management.".
+  final String title;
+
+  /// TPWD's instruction printed with the item, if any.
+  final String? note;
+
+  /// The catalog practices this item stands for (the catalog-to-form
+  /// mapping, P5). A practice in several items' lists may belong in any of
+  /// them (design 6.6).
+  final List<String> catalogKeys;
+
+  final List<FormFieldDef> fields;
+
+  @override
+  String toString() => 'FormItem($key)';
+}
+
+/// One part of the form: Part I to III, Part IV's heading, one of Part
+/// IV's seven activities, or Part V.
+final class FormPart {
+  const FormPart({
+    required this.key,
+    required this.title,
+    this.activity,
+    this.note,
+    this.items = const [],
+  });
+
+  final String key;
+  final String title;
+
+  /// The activity of one of Part IV's seven parts.
+  final Activity? activity;
+
+  /// TPWD's instruction printed under the title, if any.
+  final String? note;
+
+  final List<FormItem> items;
+
+  @override
+  String toString() => 'FormPart($key)';
+}
+
+/// Where the form comes from and on what terms (D13, D39).
+final class FormSource {
+  const FormSource({
+    required this.name,
+    required this.publisher,
+    required this.title,
+    required this.code,
+    required this.url,
+    required this.sha256,
+    required this.retrieved,
+    required this.credit,
+    required this.terms,
+  });
+
+  /// "Texas Parks and Wildlife Department: Wildlife Management Annual
+  /// Report (PWD-888)".
+  final String name;
+
+  /// "Texas Parks and Wildlife Department".
+  final String publisher;
+
+  /// The form's title, "Wildlife Management Annual Report".
+  final String title;
+
+  /// The form's short name, "PWD-888".
+  final String code;
+
+  /// The address the source file was fetched from.
+  final String url;
+
+  /// The source file's SHA-256, in lowercase hex.
+  final String sha256;
+
+  /// The date it was retrieved, as a date-only UTC value.
+  final DateTime retrieved;
+
+  /// TPWD's credit line for its wording ("Information courtesy …").
+  final String credit;
+
+  /// TPWD's terms, as read.
+  final String terms;
+}
+
+/// TPWD's logo as the form prints it: the picture inside TPWD's Word file,
+/// shipped unchanged (O63). Drawn only on the form's first page.
+final class FormLogo {
+  const FormLogo({
+    required this.asset,
+    required this.sha256,
+    required this.width,
+    required this.height,
+    required this.from,
+    required this.credit,
+  });
+
+  /// The asset's path; the only place the app learns it (S06-2 AC6).
+  final String asset;
+  final String sha256;
+  final int width;
+  final int height;
+
+  /// Where the picture came from.
+  final String from;
+
+  /// TPWD's credit line for artwork ("Artwork courtesy …").
+  final String credit;
+}
+
+/// The form: its number, revision, source and terms, its logo if it
+/// carries one, and its parts in order.
+final class FormDefinition {
+  FormDefinition({
+    required this.format,
+    required this.version,
+    required this.form,
+    required this.number,
+    required this.revision,
+    required this.source,
+    required this.logo,
+    required List<String> catalogNotOnForm,
+    required List<FormPart> parts,
+  }) : catalogNotOnForm = List.unmodifiable(catalogNotOnForm),
+       parts = List.unmodifiable(parts);
+
+  /// The file's format (D13); the parser reads only its own.
+  final int format;
+
+  /// The data's revision (D13), which only goes up.
+  final int version;
+
+  /// The form's id and the first segment of every key: `pwd888`.
+  final String form;
+
+  /// "PWD 888-W7000".
+  final String number;
+
+  /// "07/08".
+  final String revision;
+
+  final FormSource source;
+
+  /// Null when the file has no `logo` entry: its place stays empty.
+  final FormLogo? logo;
+
+  /// Catalog practices the form has no item for (design 7's gaps).
+  final List<String> catalogNotOnForm;
+
+  final List<FormPart> parts;
+
+  /// Every field, depth first in the form's order, details after the field
+  /// they belong to.
+  Iterable<FormFieldDef> get allFields sync* {
+    for (final part in parts) {
+      for (final item in part.items) {
+        yield* _walk(item.fields);
+      }
+    }
+  }
+
+  static Iterable<FormFieldDef> _walk(List<FormFieldDef> fields) sync* {
+    for (final field in fields) {
+      yield field;
+      yield* _walk(field.fields);
+    }
+  }
+
+  /// Every item, in the form's order.
+  Iterable<FormItem> get allItems sync* {
+    for (final part in parts) {
+      yield* part.items;
+    }
+  }
+
+  /// The field whose full key is [fullKey], or null.
+  FormFieldDef? fieldByKey(String fullKey) {
+    for (final field in allFields) {
+      if (field.fullKey == fullKey) return field;
+    }
+    return null;
+  }
+}

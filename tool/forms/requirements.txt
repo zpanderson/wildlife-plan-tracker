@@ -1,0 +1,5 @@
+# Packages for the form's measuring scripts (S06-17), run by hand, never in
+# CI (O65). The fetch, the hash check and the Word reader use only the
+# standard library; pdfminer.six reads TPWD's PDF of the PWD-885 (its text,
+# rules and boxes) for the measured heights (S06-17 AC2, AC3, AC5).
+pdfminer.six==20260107
