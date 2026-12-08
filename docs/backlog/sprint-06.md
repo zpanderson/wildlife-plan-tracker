@@ -1220,8 +1220,11 @@ Traces: RPT-9, RPT-10, NFR-14, NFR-15, D5, D11, D27, D41, D45, D50 (as amended, 
   `repositories/report_answer_repository.dart`
   (writes), `core/data/report_service.dart` (`startFromYear`: the copy).
 - "The latest earlier year" means the latest year before this one with
-  an answer to copy; the screen's text names it (S06-9: "Start from
-  2025's answers").
+  any live answer that reads as one (AC5; design 6.6), whether or not
+  any of it carries: a year whose answers don't carry is still taken,
+  and nothing is copied (S06-9's "No answers to copy from 2025."). The
+  screen's text names it (S06-9: "Start from 2025's answers"). (Updated
+  on 2026-12-08: QA's round 2, observation 9; as built.)
 - A year earlier than any plan is never offered by the screen; the
   repository only refuses a future year.
 - **Q228, answered by the architect on 2026-12-08** (design 6.2, "What
@@ -1407,9 +1410,15 @@ year") keep as built, observation 9 for the note's wording; 7
 (`certification.date`) fits; 1 (one-item `item_for` pairs) observation
 10, for the architect. Details: `docs/qa/sprint-06-report.md`, round 2.
 
+**Next (2026-12-08):** Developer 2 fixes D06-1 in
+`core/catalog/form_file.dart` (a repeated part key refused in `part()`,
+as a repeated field key is) and drops the `skip` on QA's test; QA then
+retests AC7. Nothing else in S06-4 changes. (Updated on 2026-12-08:
+QA's round 2.)
+
 ### S06-5 The year's report: the model
 
-Status: Done (QA Sprint 6 round 2)
+Status: Todo (AC10 only, added on 2026-12-08 for QA's round 2, observation 12, and built with S06-7, which changes the same files; AC1 to AC9 Done, QA Sprint 6 round 2)
 Traces: RPT-1, RPT-2 (as O64 changes it), RPT-5, LOG-8, LOG-14, PHO-4, PHO-5, PHO-10, D2, D7, D12, D37, D51, D52; design 6.5, 6.7
 
 Pure Dart in `core/domain/report/`, and one read in `ReportService`.
@@ -1429,8 +1438,9 @@ Pure Dart in `core/domain/report/`, and one read in `ReportService`.
 3. Given inputs, then the cover's facts are the property's name, its
    majority and additional counties, its accounts (each with its county),
    total acres, owners, the year, the plan version that counts for the
-   year (`versionForYear`) and every version in effect during the year,
-   and the date built (today, passed in). [unit]
+   year (`versionForYear`) and every version in effect during the year
+   (by its dates alone, AC10), and the date built (today, passed in).
+   [unit]
 4. Given inputs, then the summary equals `buildYearDashboard` for the
    same inputs: the 3-of-7 result, each activity's practices planned
    against done, and retired practices as Home shows them. [unit]
@@ -1461,6 +1471,20 @@ Pure Dart in `core/domain/report/`, and one read in `ReportService`.
 9. Given a past year, then the report reads that year's plan versions
    (`forYear`), features and boundary (`featuresIn`, `boundaryIn`), and
    today's owner and tract details. [unit]
+10. Given saved plan versions, then the cover's versions in effect are
+    every version `versionInEffectOn` gives for some day from Jan 1 to
+    Dec 31 of the year (to today in the current year), by its dates
+    alone, whatever plan years it covers, and never a draft; so every
+    "Plan version" the CSV names for the year's entries is on the cover.
+    For example, with version 1 (plan years 2021 to 2025) in effect until
+    version 2 takes effect on Mar 1, 2026, the 2026 cover lists versions
+    1 and 2, and an entry of Jan 20, 2026 has "Plan version" 1 in the
+    CSV. The version that counts (`versionForYear`) is unchanged.
+    `_versionsInEffect` in `year_report.dart` drops its plan-years
+    filter; QA's test "QA S06-5 AC3, AC5 (round 2, as built, observation
+    12) …" in `year_report_test.dart` is deleted and this criterion's
+    test replaces it (T3). (New on 2026-12-08: QA's round 2, observation
+    12; it replaces the developer's reading 4.) [unit]
 
 **Notes for the developer**
 
@@ -1761,6 +1785,18 @@ AC1 here).
    read `Activity.label` is QA's reading of the code. [manual] (New on
    2026-12-08: design 6.9; D54's amendment, Q232; QA's round 1,
    observation 6.)
+9. Given an entry logged with a position, when the property had no
+   boundary on its start date (`LoggedSiteStatus.noBoundary`) or has one
+   this build can't read (`unreadableBoundary`), then its "Logged on
+   site" cell is blank, as for an entry with no position
+   (`notRecorded`); on site is "Yes", and outside or too rough is "No".
+   The value is set in S06-5's `_workEntry`
+   (`core/domain/report/year_report.dart`), so the PDF's model and the
+   CSV still share one `ExportedEntry`; a test pins all six statuses,
+   and QA's test "QA S06-5 AC5 (round 2, as built, observation 11) …" in
+   `year_report_test.dart` is deleted (T3). (New on 2026-12-08: design
+   6.9's blank covers every case where nothing could say whether it was
+   on site; LOG-14; QA's round 2, observation 11.) [unit]
 
 **Notes for the developer**
 
@@ -2420,7 +2456,11 @@ Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D5
    the model says: each entry as a line (dates, practice, amount, map
    features, "Logged on site", "Entered late") with its notes as
    paragraphs under it and its thumbnails after, under its group's
-   heading. [unit]
+   heading. "Logged on site" prints only for an entry the model calls
+   on site (as the entry screen's chip, LOG-14's evidence); an entry
+   with no position, no boundary, a boundary this build can't read,
+   outside or too rough prints no mark, and never "No". (Updated on
+   2026-12-08: QA's round 2, observation 11.) [unit]
 5. Given photos, then report copies of 1,280 px (quality 75) and 320 px
    are made with `DisplayCopyMaker` in the cache folder and deleted after
    the build, the originals and display copies untouched; each photo
@@ -3443,6 +3483,24 @@ up by the architect's design pass of 2026-12-08. (Added on 2026-12-08.)
 **T3:** observation 6's test is round 1's only "(as built)" test; S06-7
 AC8 takes "(as built)" and "observation 6" out of its name.
 
+## QA round 2's defect and observations 9 to 13
+
+From `docs/qa/sprint-06-report.md`, round 2, numbered as there. (Added
+on 2026-12-08.)
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| D06-1 | S06-4 AC7: the parser reads a form file with a part key used twice | Developer 2 fixes it next in `core/catalog/form_file.dart` and drops the `skip` on QA's test; QA retests S06-4 AC7 (S06-4's note "Next") |
+| 9 | S06-4's note on "the latest earlier year" differs from AC5 | The note now says what AC5 says, as built; no code |
+| 10 | An `item_for` pair whose practice the form lists in one item only is accepted and carried | Q233, the architect's; as built meanwhile |
+| 11 | The CSV's "Logged on site" is "No" with no boundary or one this build can't read | Blank, as "not recorded" is: S06-7 AC9 (the value is set in S06-5's `_workEntry`). The PDF prints "Logged on site" only on site, never "No": S06-12 AC4 |
+| 12 | The cover's versions (filtered by plan years) can leave off a version the CSV's "Plan version" names | The cover lists versions by their dates alone: S06-5 AC10, built with S06-7 |
+| 13 | `flowForm` lets a trailing empty block that starts a page open one | Q234, the architect's; as built meanwhile |
+
+**T3:** of round 2's four "(as built)" tests, S06-7 AC9 deletes
+observation 11's and S06-5 AC10 deletes observation 12's; observation
+10's and 13's wait for Q233 and Q234.
+
 ## Out of scope for v0.6.0
 
 What a reader might expect here, and where it goes instead.
@@ -3494,6 +3552,8 @@ developer uses meanwhile.
 | Q230 | The owner | Should the year on the form's first page print in bold, as Word prints it? TPWD's Word file sets the year in Times New Roman bold. The five font files (O65) have Times New Roman's stand-in only in regular, so the year would print in the right typeface but lighter. A sixth file, Liberation Serif Bold (0.37 MB, the same maker and license), makes it bold (design 6.7, 10). Added on 2026-12-08. | **Yes, add it** (the architect): the same reasoning that added the fifth file for the page numbers, and the year is on the first page of every report | Five files: the year prints in Liberation Serif regular at 10 pt (S06-10 AC1: a face the app doesn't bundle prints in its family's regular file), and the release notes list the difference. If yes, S06-10 adds the sixth file (its notes). Nothing stored and nothing in the form's file depends on it; the file can be added in any later version |
 | Q231 | The owner | If Word's own PDF of the blank form (Q226) has a tenth page with nothing on it but the footer, should the app print that empty page too? By the measurements so far, the form's last paragraph, which prints nothing, falls just past page 9's end: either Word prints an empty tenth page, or page 9's five computed blocks are about 7 pt too tall. Only the owner's PDF will say (design 6.7, rule 7). Added on 2026-12-08. | **No, don't print it** (the architect): a numbered sheet with nothing on it helps nobody at the appraisal district, and a filled-in form needs the same rule anyway | No: the app never prints a form page with only a footer on it (rule 7; S06-10 AC2 and AC7). If the PDF has ten pages, S06-17 AC8 tells the architect before anything changes, and the release notes list it under "Where 'identical' does not hold" |
 | Q232 | The owner | Accept D56 and the amendments to D49, D50 and D54 (design 8)? In short: a restore says "made by a newer version" before it calls a backup damaged (D56); a row of the form grows by what Word would grow it, and the app prints no empty form page (D49); a practice that fits several of TPWD's items can be put in more than one, and stays there next year (D50); and the words an export writes in its Activity and similar columns never change (D54). Added on 2026-12-08. | **Yes to all four** (the architect) | As proposed: S06-20 (D56); S06-19 and S06-10 AC1, AC2, AC5, AC7 and AC12 (D49); S06-4, S06-6 and S06-9 (D50); S06-7 AC8 (D54). D50's values become a wire format when v0.6.0 ships, so Q232 is answered, or this assumption accepted, before then ("Release conditions") |
+| Q233 | The architect | Should an `item_for` answer be refused when the form lists its practice in one item only (for example `pwd888.item_for.brush_management.habitat.brush_management`)? Design 6.6 and 6.10 refuse only a missing item or an unlisted catalog key, so S06-4 accepts and carries it; S06-6 reads `item_for` only for practices with several candidates, so such a row is inert. QA's round 2, observation 10 (S06-4's reading 1). Added on 2026-12-08. | **No change** (QA): a pair's meaning shouldn't depend on how many items list a practice in one revision of the form | As built: accepted and carried, never read for a one-item practice, and S06-9 never offers it. If closed "No change", QA's "QA S06-4 AC5 (round 2, as built, observation 10) …" in `report_service_test.dart` loses "(as built)" (T3); if refused, S06-4 reopens (`answerSpec`'s `item_for` case and the test "S06-4 AC2, Q228 (b): an item_for answer is refused …") |
+| Q234 | The architect | Design 6.7's rule 7 says the blocks after the last one that draws never start a page, but `flowForm` (`app/tool/generate_form_layout.dart`) applies a block's forced page start before it looks for trailing blocks, so an empty block at the form's end that starts a page still opens one, a page with only a footer (Q231). No PWD-888 block does this (b328 doesn't start a page), so the blank form and the reference table are right. Should `layoutForm` (S06-10) apply rule 7 to forced starts too, and `flowForm` follow? QA's round 2, observation 13. Added on 2026-12-08. | **Yes** (QA): `layoutForm` applies rule 7 to forced starts too, and `flowForm` follows the next time the generator is changed | As built: S06-17 and S06-10 don't change for it, since no block of the bundled form is affected; S06-10's QA records whether `layoutForm` has the same edge, not as a failure. QA's "QA S06-17 AC7 (round 2, as built, observation 13) …" in `generate_form_layout_qa_test.dart` changes with the answer (T3) |
 
 ## Phone checks carried from Sprint 5
 
