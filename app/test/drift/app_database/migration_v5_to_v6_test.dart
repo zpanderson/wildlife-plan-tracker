@@ -809,4 +809,157 @@ void main() {
       expect(photo.originalKey!.relativePath, 'photos/$_property/$_photo.jpg');
     });
   });
+
+  group('QA S06-1 (round 1): the upgrade on a full version 5 file', () {
+    /// The version 5 file with [_v5Data], upgraded by the app.
+    Future<AppDatabase> upgraded() async {
+      final schema = await verifier.schemaAt(5);
+      final old = v5.DatabaseAtV5(schema.newConnection());
+      for (final (sql, args) in _v5Data()) {
+        await old.customStatement(sql, args);
+      }
+      await old.close();
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+      expect(await db.storedSchemaVersion(), 6);
+      return db;
+    }
+
+    test('QA S06-1 AC4 (round 1): the version 5 data has rows in every one '
+        'of version 5\'s 19 tables, so "every existing value unchanged" '
+        'covers each; after the upgrade each table keeps its count, only '
+        'the two new tables are added, and the integrity and foreign key '
+        'checks pass', () async {
+      final (tables, before, after) = await upgrade();
+      expect(tables, hasLength(19));
+      for (final table in tables) {
+        expect(before[table], isNotEmpty, reason: '$table has no row');
+        expect(after[table], hasLength(before[table]!.length), reason: table);
+      }
+      expect(after.keys.toSet(), {...tables, ..._newTables});
+      final db = await upgraded();
+      expect(await _tables(db), [...tables, ..._newTables]..sort());
+      final integrity = await db
+          .customSelect('PRAGMA integrity_check')
+          .getSingle();
+      expect(integrity.data.values.single, 'ok');
+      expect(await db.foreignKeyProblems(), 0);
+    });
+
+    test('QA S06-1 AC4 (round 1): the rebuilt file_states keeps its other '
+        'rules: a second row for a file is refused (UNIQUE), as are a '
+        'display copy without a size, an upload state or gallery copy off '
+        'the list; the three rows read back through the photo code', () async {
+      final db = await upgraded();
+      Future<void> state(String id, Map<String, Object?> values) {
+        final all = {'file_id': 'file-$id', 'kind': 'photo', ...values};
+        return db.customStatement(
+          'INSERT INTO file_states ($_stamps, ${all.keys.join(', ')}) '
+          'VALUES (?, ?, ?, ?, ?, NULL${', ?' * all.length})',
+          [id, _t0, _user, _t0, _user, ...all.values],
+        );
+      }
+
+      for (final (reason, values) in <(String, Map<String, Object?>)>[
+        ('the photo again', {'file_id': _photo, 'kind': 'report'}),
+        ('the receipt again', {'file_id': _receipt, 'kind': 'document'}),
+      ]) {
+        await expectLater(
+          state('dup-${values['file_id']}', values),
+          throwsA(anything),
+          reason: reason,
+        );
+      }
+      for (final (i, values) in <Map<String, Object?>>[
+        {'has_display': 1},
+        {'has_display': 0, 'display_size_bytes': 5},
+        {'upload_state': 'sent'},
+        {'gallery_copy': 'maybe'},
+      ].indexed) {
+        await expectLater(
+          state('bad-$i', values),
+          throwsA(anything),
+          reason: '$values',
+        );
+      }
+      // A built report's row is taken, as it is on a fresh file.
+      await state('report-state', {'kind': 'report'});
+      final states = PhotoFileStates(db);
+      expect(
+        (await states.photoStates()).keys,
+        unorderedEquals([_photo, _gonePhoto]),
+      );
+      expect((await states.documentStates()).keys, [_receipt]);
+    });
+  });
+
+  group('QA S06-1 AC1, AC3 (round 1): "not blank once trimmed"', () {
+    late AppDatabase db;
+
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      for (final (sql, args) in _v5Data().take(3)) {
+        await db.customStatement(sql, args);
+      }
+    });
+    tearDown(() => db.close());
+
+    /// Every text of 1 to 3 characters made of spaces, tabs, carriage
+    /// returns and line feeds (84).
+    final blanks = [
+      for (final a in [' ', '\t', '\r', '\n']) ...[
+        a,
+        for (final b in [' ', '\t', '\r', '\n']) ...[
+          '$a$b',
+          for (final c in [' ', '\t', '\r', '\n']) '$a$b$c',
+        ],
+      ],
+    ];
+
+    test(
+      'QA S06-1 AC1, AC3 (round 1): field_key, app_version and '
+      "file_states' kind each refuse all 84 blank texts of spaces, tabs "
+      'and line breaks, and take the same characters around a word',
+      () async {
+        expect(blanks, hasLength(84));
+        var n = 0;
+        final writes = <String, Future<void> Function(String)>{
+          'field_key': (text) => insertAnswerRow(
+            db,
+            id: 'a${n++}',
+            propertyId: _property,
+            fieldKey: text,
+          ),
+          'app_version': (text) => insertReportRow(
+            db,
+            id: 'r${n++}',
+            propertyId: _property,
+            appVersion: text,
+          ),
+          'kind': (text) => db.customStatement(
+            'INSERT INTO file_states ($_stamps, file_id, kind) '
+            'VALUES (?, ?, ?, ?, ?, NULL, ?, ?)',
+            ['s${n++}', _t0, _user, _t0, _user, 'file-$n', text],
+          ),
+        };
+        for (final MapEntry(key: column, value: write) in writes.entries) {
+          for (final blank in blanks) {
+            await expectLater(
+              write(blank),
+              throwsA(anything),
+              reason: '$column ${blank.codeUnits}',
+            );
+          }
+          await write(' \tx\r\n');
+          await write('\nreport\t');
+        }
+        for (final table in ['report_answers', 'reports', 'file_states']) {
+          final count = await db
+              .customSelect('SELECT COUNT(*) AS n FROM $table')
+              .getSingle();
+          expect(count.read<int>('n'), 2, reason: table);
+        }
+      },
+    );
+  });
 }

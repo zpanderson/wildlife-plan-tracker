@@ -773,6 +773,52 @@ void main() {
       expect(target.files()[path], utf8.encode('%PDF-1.7 report'));
     });
   });
+
+  group('QA S06-1 (round 1): the reports folder in a restore', () {
+    test('QA S06-1 AC7 (round 1): restoring a backup with no built report '
+        "onto a phone that holds one replaces the phone's reports/ folder "
+        "too: the phone's report row and its file are both gone, and "
+        "nothing of it is left beside the backup's data", () async {
+      await target.seed(name: 'Phone Ranch');
+      final propertyId =
+          (await target.rows())['properties']!.single['id']! as String;
+      final id = newUuid();
+      await insertReportRow(target.db, id: id, propertyId: propertyId);
+      await target.store.save(
+        FileKey(
+          kind: FileKind.report,
+          propertyId: propertyId,
+          rowId: id,
+          extension: 'pdf',
+        ),
+        PickedFile(
+          name: 'r.pdf',
+          openRead: () => Stream.value(utf8.encode('%PDF-1.7 phone')),
+        ),
+      );
+      final path = 'reports/$propertyId/$id.pdf';
+      expect(target.files(), contains(path));
+      expect([
+        for (final (name, _) in zipEntries(backup)) name,
+      ], isNot(contains(startsWith('reports/'))));
+
+      final rows = await source.rows();
+      final files = source.files();
+      final service = target.service();
+      await service.restore(await service.prepareRestore(backup));
+      expect(await target.rows(), rows);
+      expect(rows['reports'], isEmpty);
+      expect(target.files(), files);
+      expect(
+        Directory(p.join(target.root.path, 'reports')).existsSync()
+            ? Directory(p.join(target.root.path, 'reports'))
+                  .listSync(recursive: true)
+                  .whereType<File>()
+            : const <File>[],
+        isEmpty,
+      );
+    });
+  });
 }
 
 /// Writes part of a zip, then fails.

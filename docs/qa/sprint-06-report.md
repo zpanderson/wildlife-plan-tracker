@@ -1,0 +1,510 @@
+# Sprint 06 (v0.6.0) QA report
+
+Sprint 6's stories (`docs/backlog/sprint-06.md`, written on 2026-12-08 and
+updated the same day for O67 and O68). Defects are numbered from D06-1 and
+observations from 1. The test rules T1 to T4 (O58, `CLAUDE.md`) apply.
+
+## Round 1: S06-1, S06-2 and S06-3
+
+On 2026-12-08, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard 0816c4b` ("Apply O68 to the Sprint 6 backlog: every
+report prints the form"). S06-1 and S06-3 are one commit, `8712891`
+(merged as `0c8b6be`); S06-2 is `518e1db` with the first part of S06-17
+(its Word reader, merged as `d72260e`). Both were built on `afa5e7f`. QA
+touched no file under `app/lib/`. QA's look at v0.5.0 ran on a `git
+archive` of `afa5e7f`'s `app/` in the scratchpad (`app/lib/` there is
+v0.5.0's backup and restore code). Developer 2 was finishing S06-17 in
+its own worktree at the same time; S06-17 is not in this round.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-1 Schema v6: answers and built reports | 9 | 8 | 0 | 1 (AC9) | Done |
+| S06-2 The PWD-888's fields and wording, and the logo | 9 | 9 | 0 | 0 | Done |
+| S06-3 One list of columns, and the CSV's text | 5 | 5 | 0 | 0 | Done |
+
+- **All three stories pass; no defect.** Schema 6 is design 6.2 and 6.3
+  as written: two shared tables with the CHECKs, indexes, registry roles,
+  merge group and history the design gives, `file_states` rebuilt for its
+  "not blank" kind, and a v5 file with rows in every one of its 19 tables
+  upgrades with every value unchanged, byte for byte, through drift's
+  `make-migrations` steps and checks. The form's file holds TPWD's
+  wording: QA's second reading (AC7) found all 468 titles, notes, groups,
+  labels and option labels of `parts` in TPWD's Word file, in order, read
+  by LibreOffice (another reader than the developer's). The CSV text is
+  RFC 4180 with the byte order mark, CRLF and the guard on text cells
+  only, and reads back cell for cell.
+- **The developer's reading of an older app and a v6 backup holds, end to
+  end.** QA restored two schema 6 backups with v0.5.0's code: the one with
+  no built report is "made by a newer version"; the one with a built
+  report's file is "damaged or unsafe", because v0.5.0 checks the zip's
+  names before its manifest's version. Design 6.3's sentence ("before it
+  looks at a `reports/` path") doesn't hold for v0.5.0. Observation 1
+  recommends a sentence in the release notes and a later story.
+- **Observations 1 to 8** are new; none blocks a story. QA added 18 tests
+  and one fixture; one test is "(as built)" (observation 6).
+
+### Results of analyze and test (round 1)
+
+Run from `app/` after `git reset --hard 0816c4b`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's eight changed test files, its fixture and the two docs |
+| `dart run drift_dev make-migrations` (after the shards) | Exit 0, no file changed: the v6 dump, `database.steps.dart` and the generated schema tests are up to date |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test` | 1,133 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), at most two at a time, with QA's tests | All passed: **10,003 passed, 12 skipped, 0 failed** (718 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 240 files, 3,296 passed, 1 skipped (16:41). Shard 2: 239 files, 3,152 passed, 8 skipped (18:20, beside shard 1). Shard 3: 239 files, 3,555 passed, 3 skipped (25:44, beside the Sydney run and Developer 2's tests). QA's 18 are in them (shard 1: 8; shard 2: 3; shard 3: 7). No shard hung |
+| `TZ=Australia/Sydney`: QA's tests and the three stories' test files (21 files: S06-1's `migration_v5_to_v6_test.dart`, `table_registry_test.dart`, `wire_names_test.dart`, `row_writer_test.dart`, `schema_v3_test.dart`, `database_test.dart`, `file_sweep_test.dart`, `backup_service_test.dart`, both repositories' tests, `ids_test.dart`, `stored_files_test.dart`, `backup_test.dart`; S06-2's `form_file_test.dart`, `pwd_888_bundled_test.dart`, the four About tests and `about_texts_test.dart`; S06-3's `test/core/domain/report/`) | All passed: 308 |
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+
+- `qa-s06-r1-shard1.log` to `qa-s06-r1-shard3.log`, with
+  `qa-s06-r1-shardk-files.txt` for each shard's file list and `.start` and
+  `.end` for its times (Unix seconds);
+- `qa-s06-r1-setup.log` (codegen), `qa-s06-r1-analyze.log`,
+  `qa-s06-r1-format.log`, `qa-s06-r1-makemig.log`;
+- `qa-s06-r1-sydney.log`: the run in `TZ=Australia/Sydney`;
+- `qa-s06-r1-v050-restore.log`: v0.5.0's code restoring the two schema 6
+  backups (`qa-s06-r1-zips/`; the probe test is
+  `qa-s06-r1-old/app/test/core/data/qa_probe_v050_restore_test.dart`; the
+  zips were written by a probe test in the worktree, deleted before the
+  shards);
+- `qa-s06-r1-probe-checks.log`: what the new CHECKs let through (a probe
+  test in the worktree, deleted before the shards);
+- `qa-s06-r1-second-read.log`, `qa-s06-r1-reverse-read.log` and
+  `qa-s06-r1-wording.tsv`: S06-2 AC7's second reading
+  (`qa-s06-r1-scripts/second_read.py` and `reverse_read.py`, over
+  LibreOffice's text of TPWD's Word file, `qa-s06-r1-lo/out/pwd888.txt`);
+  `qa-s06-r1-scripts/handoff_keys.py`: the handoff's key list against the
+  file;
+- `qa-s06-r1-tpwd/pwd888.doc` (TPWD's Word file, fetched on 2026-12-08
+  for the second reading; never in the repository) and
+  `qa-s06-r1-policy/policy.html` (TPWD's copyright policy, fetched the
+  same day).
+
+QA added 18 tests, all run, none skipped, all formatted, filed by unit
+(T1), with one fixture in `test/support/` (T2):
+
+- `test/drift/app_database/migration_v5_to_v6_test.dart`, the migration's
+  file (3):
+  - `group('QA S06-1 (round 1): the upgrade on a full version 5 file')`:
+    the version 5 data has rows in all 19 tables of version 5 (the
+    developer's test counted 7 of them), each keeps its count, only the
+    two new tables are added, and `integrity_check` and the foreign key
+    check pass; the rebuilt `file_states` still refuses a second row for a
+    file (UNIQUE), a display copy without a size, and an upload state or
+    gallery copy off its list, and its rows read back through
+    `PhotoFileStates`.
+  - `group('QA S06-1 AC1, AC3 (round 1): "not blank once trimmed"')`:
+    `field_key`, `app_version` and `file_states.kind` each refuse all 84
+    texts of one to three spaces, tabs, carriage returns and line feeds,
+    and take those characters around a word.
+- `test/core/data/backup_service_test.dart`, the backup service's file,
+  `group('QA S06-1 (round 1): the reports folder in a restore')` (1):
+  restoring a backup with no built report onto a phone that holds one
+  leaves neither the phone's report row nor its file.
+- `test/core/data/report_answer_repository_test.dart`,
+  `group('QA S06-1 (round 1): the registry on the write path')` (2):
+  through `RowWriter`, a change to `value` keeps its history (one
+  `changes` row each, before and after, "Use the app's value" writing
+  null), `copied_from_year` alone and the insert keep none; `property_id`,
+  `year` and `field_key` are refused as set once and the row is unchanged.
+- `test/core/data/report_repository_test.dart`, `group('QA S06-1 (round
+  1)')` (2): `sections` 999 lists deep (the deepest `json_valid` takes)
+  and a list of 10,000 keys are listed without a throw; through
+  `RowWriter` each build column is refused as set once, and `filed_on` and
+  `drive_file_id` change with no history.
+- `test/core/domain/ids_test.dart`, `group('QA S06-1 AC6 (round 1): …')`
+  (1): three more ids worked out with Python's `uuid5` (a nested key, the
+  next year, a package key).
+- `test/core/domain/report/csv_text_test.dart`, `group('QA S06-3 (round
+  1)')` (4): the Activity cells (as built, observation 6); 21 rows full of
+  commas, quotes, CR, LF, CRLF, edge spaces and tabs, formula starts,
+  accents, emoji and a 2,000-character note, read back by an RFC 4180
+  reader written apart from the writer: 23 cells a row, each text cell
+  exactly its guarded raw value; the cost exact for every cent from 0 to
+  2,000,000 and the top 10,001 below the app's largest cost; an instant
+  given in local time near midnight written in UTC, a zero amount with its
+  unit, and numbers below zero unguarded.
+- `test/core/domain/report/entry_columns_test.dart`, `group('QA S06-3
+  (round 1)')` (2): a zero amount keeps its unit, an amount with no unit
+  leaves it blank, two features named alike in two cases both show, the
+  entry's list is unchanged; the order across a year end and within one
+  millisecond.
+- `test/core/catalog/pwd_888_bundled_test.dart`, `group('QA S06-2 (round
+  1)')` (3): version 1's 439 keys, written out once in
+  `test/support/forms/pwd_888_keys_v1.txt` (new), are all in the file with
+  the same kind and options (a key can only be added, D6), and the check
+  catches a renamed key, a changed kind and a changed choice while an
+  added key passes; no file in the checkout, whatever its name, is one of
+  TPWD's three files by SHA-256, an OLE2 compound file or a `.docx` zip.
+
+### S06-1 Schema v6: answers and built reports
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `migration_v5_to_v6_test.dart`, "S06-1 AC1: a fresh database is version 6 …", read and run: `PRAGMA table_info` of both tables (the common columns; every other column with its type and NOT NULL as the criterion lists), `foreign_key_list` (`property_id` to `properties`, `plan_version_id` to `plan_versions`), each CHECK by its text and exactly that many CHECKs (no list CHECK on `field_key`, `value` or `sections`), no UNIQUE in the SQL or the index list, and the two indexes on `(property_id, year)`. "… the CHECKs" (two tests): each refusing (blank, spaces, tabs and line breaks; not JSON; 0 and -1 pages; 0 bytes; uppercase, short, long and non-hex hashes; three date forms; a missing version) and allowing (any key, any value, valid JSON that isn't a list). The date CHECK is `log_entries`' GLOB, character for character. QA's 84 blank texts in each of the three columns | PASS |
+| 2 | `table_registry_test.dart`, "S06-1 AC2: …" (4), read and run: `report_answers` shared, its own `property_id`, set once `id`, `created_*`, `property_id`, `year`, `field_key`, shared `value` and `copied_from_year` in one group, history for `value` alone, the two rules by their text and columns; `reports` with every build column set once, `filed_on` and `drive_file_id` shared, no group, no history; the registry check fails without either table. The shared maps of set-once columns, groups and history gain both tables. `wire_names_test.dart`: both tables' columns, and `openTextValues` (`yes`, `no`, the nine section keys) with no CHECK naming them. QA's tests: the write path keeps `value`'s history and refuses each set-once column (both tables) | PASS |
+| 3 | `migration_v5_to_v6_test.dart`, "S06-1 AC3: file_states stores a report row …" (fresh) and "S06-1 AC3, AC4: on the upgraded file …": `photo`, `document`, `report`, `mapTiles`, `x` stored, blank kinds refused. `schema_v3_test.dart` S03-7 AC12 now expects a blank kind refused (was `video`, which v6 allows by design). QA: all 84 blank texts refused, other characters around a word taken; vertical tab, form feed and other spaces alone are stored (observation 2) | PASS |
+| 4 | `migration_v5_to_v6_test.dart`, "S06-1 AC4: from5To6 keeps every value …", read and run: a v5 file built from the committed v5 dump and filled by raw SQL (two properties, one deleted; plan, practice, entries, feature, placement, link, boundary row, plan file, receipt, two photos, three `file_states` rows, owner, account, icon choice, done mark, reminder, change, setting), upgraded by the app's own `AppDatabase` through `verifier.migrateAndValidate(db, 6)`; every value compared by `typeof` and `hex`; new tables empty; `foreignKeyProblems()` 0; the upgraded shape equals a fresh one. `migration_test.dart`'s generated simple migrations include every pair to 6. QA: the data has rows in all 19 v5 tables, counts kept, `integrity_check` ok, the rebuilt `file_states` keeps its UNIQUE and CHECKs. `_from5To6` read: two `createTable`s, two `createIndex`es, one `TableMigration` of `schema.fileStates`, only `Schema6` objects; `_upgrade` still checks foreign keys before the commit | PASS |
+| 5 | `migration_v5_to_v6_test.dart`, "S06-1 AC5: a schema 5 backup is upgraded as it is restored …": a v5 zip with the database and four stored files restores to version 6 with every row byte for byte (but `local_settings`, the phone's own), the files byte for byte and the `file_states` read by the photo code. `backup_test.dart`, "S06-1 AC5: a schema 6 manifest checked by an app whose newest schema is 5 …": "newer version" even with a `reports/` file and sizes that would be damaged. QA's end-to-end look at v0.5.0 (reading 1, observation 1) | PASS |
+| 6 | `ids_test.dart`, "S06-1 AC6: …" (2): `reportAnswerId` is `derivedId(['report_answers', p, '<year>', key])`, pinned by `cbafc03a-…c437` and `d5daf509-…a995`; QA worked both out again with Python's `uuid.uuid5` over the netstring name and got the same; three more pinned by QA | PASS |
+| 7 | `stored_files_test.dart` (3): `reports/<p>/<id>.pdf`, the round trip, ten refused paths and two refused keys, `storedFileFolders` `['documents', 'photos', 'reports']`, `reportStem`. `file_sweep_test.dart` (3): a stray file under `reports/` swept after the grace period and kept before; a live report's file kept, a deleted one's kept at exactly 30 days and swept 1 ms later, rows kept; `file_states` reconciled. `backup_service_test.dart`: the export holds `reports/<p>/<id>.pdf` and the restore brings row and file back; the restore swap's steps gain `move in reports`. QA: a restore replaces a phone's own `reports/` too. `report_repository_test.dart`: `fileKey` | PASS |
+| 8 | `report_answer_repository_test.dart` (3) and `report_repository_test.dart` (5), read and run: an unknown key, an impossible value, blank on purpose, odd text and no value handed out as stored; sections as an object, numbers, a mixed list, a string, an empty list, unknown keys and spaced JSON, the text kept; another property's, year's and deleted rows left out; a later write through `RowWriter` leaves the rows byte for byte. QA: 999-deep and 10,000-key sections listed. A row with text in `page_count` makes the list throw, which AC8 doesn't name (observation 3) | PASS |
+| 9 | `[manual]`, the owner's. QA read the handoff's steps: right for the criterion; QA adds two notes ("The owner's phone steps (round 1)") | Needs device |
+
+**What the brief asked to check.**
+
+- **The migration on a real v5 file with data in every table.** AC4's
+  file fills all 19 tables (QA's test pins that), and every value is
+  compared by storage class and bytes; drift's `migrateAndValidate`
+  checks the upgraded schema against the v6 dump, and the shape equals a
+  fresh database's. The foreign key check runs inside the upgrade's
+  transaction (`_upgrade`) and again in the test.
+- **The `file_states` rebuild.** `TableMigration(schema.fileStates)`
+  copies every column; the three rows are byte for byte the same, the
+  photo code reads them, and QA's test shows the rebuilt table keeps its
+  UNIQUE `file_id` and its other CHECKs. `migration_recheck_qa_test.dart`
+  counts the rebuild among the upgrade's statements (12, not 10).
+- **The CHECKs and "not blank" with tabs and line breaks.** SQLite's
+  one-argument `trim` takes spaces only; the three CHECKs use `trim(x,
+  char(9, 10, 13, 32))`. QA's 84 blank texts confirm it in all three
+  columns. Other spaces (vertical tab, form feed, no-break space) are
+  stored: observation 2.
+- **The registry's roles and merge group (D5, D41).** As design 6.2 and
+  6.11: `report_answers` one row per field (D41 holds by construction),
+  `{value, copied_from_year}` one group so a merge can't split an answer
+  from its copy mark; `reports` set once but for `filed_on` and
+  `drive_file_id`. QA ran both through `RowWriter`: history for `value`
+  only, set-once columns refused with the row unchanged.
+- **The derived id.** As above (AC6); the name's parts are the table, the
+  property, the year in decimal and the key, so 202 and "6k" can't be
+  2026 and "k".
+- **The sweep's 30 days.** `isPastRetention` is `now - deletedAt >
+  30 days`: kept at exactly 30 days, swept 1 ms after (the developer's
+  test and probe Q7).
+- **Backups.** A v5 backup restores and upgrades (AC5). A v6 export holds
+  `reports/` files, and a restore brings them back or, with none in the
+  backup, clears the phone's (QA). An older app: reading 1 below.
+- **The existing tests S06-1 changed: none weakened.** `git diff afa5e7f
+  8712891` of the 20 changed test files and `backup_support.dart`, read
+  line by line: the latest
+  version 5 becomes 6 (and "newer" 6 becomes 7) in the migration, schema
+  and backup tests; the restore swap's step lists gain `move in reports`;
+  the table counts become 21 and 18; `migration_recheck_qa_test.dart`'s
+  ignored statements 12 (one more `user_version` write and the rebuild);
+  `migration_v3_to_v4_qa_test.dart` leaves v6's tables and indexes out of
+  the v4 comparison and undoes S06-1's one change to `file_states`
+  textually, so any other difference still fails; `schema_v3_test.dart`'s
+  refused kind becomes a blank one, since v6 takes any other; and
+  `backup_support.dart`'s `files()` now walks `storedFileFolders`, which
+  sees more, not less. No assertion was dropped and no test deleted. Each
+  change carries a dated "S06-1 (2026-12-08)" note.
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. An older app and a v6 backup: v0.5.0 calls a v6 backup holding a built report's file "damaged or unsafe", not "made by a newer version" | **Confirmed, end to end.** QA wrote two schema 6 backups with this build and restored them with v0.5.0's code (`afa5e7f`): with no report file, `BackupException(newerVersion: schema 6)`; with one, `BackupException(damaged: name reports/…/….pdf)`, from `checkBackupListing`, which runs before the manifest is read. v0.5.0 can't change. **The release notes should warn**, in a sentence: a backup made by v0.6.0 or later can only be restored by v0.6.0 or later, and an older app may call it damaged. **A later story should read the manifest's schema version before the names are checked** (the manifest is read with its own size limit, so that is safe), so that every later folder and file name gets "made by a newer version"; it matters more from v1.0 (O15). Design 6.3's last paragraph needs the same correction. Observation 1 |
+| 2. "Blank once trimmed": `trim(x, char(9, 10, 13, 32))`, so tabs and line breaks alone are refused; older tables unchanged | **Agreed.** QA's 84 texts confirm it. Other whitespace is stored (observation 2): the domain's checks (S06-4's well-formed key) are what refuse it, as D8 intends |
+| 3. Nothing holds the section keys or `yes`/`no` in code yet; they are in `wire_names_test.dart` | **Agreed.** S06-4 and S06-5 should name their constants against `openTextValues`, so the test then pins the code too |
+| 4. AC8's later write is through `RowWriter` | **Agreed.** It is the write path S06-4 will use; QA added the history and set-once checks on the same path |
+| 5. The phone steps for AC9 | **Right for the criterion.** QA's notes are below |
+
+### S06-2 The PWD-888's fields and wording, and the logo
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `pwd_888_bundled_test.dart`, "S06-2 AC1: …" (11), read and run: `format` 1, `version` 1, `pwd888`, "PWD 888-W7000", "07/08"; the source block (name, address, SHA-256 equal to the measured file's, retrieved 2026-12-07, credit, terms naming the policy and O63); the logo entry (asset, SHA-256, 669 × 669, "byte 343", credit); the 12 parts and 63 items in order; Part I to III's keys; every own box `checked` with `workLogged` and not carried; the 42 "Additional Information:" lines `longText`, `workSummary`, carried; every other rule equal to a written-out table of section 7's "The app proposes"; `carry` by rule; the kinds (8 choices, 43 `longText`); every title, note, group, option label and label found in TPWD's printed text beside its Word field. QA's script compared the handoff's "Every key" list with the file: the same 439 keys, options and order. QA's test pins version 1's keys and kinds (D6) | PASS |
+| 2 | `form_file_test.dart` (20), read and run: a small file into the domain types (keys, kinds, options, every rule's parameters); `format` 2 refused; an unknown kind read and kept by name; an unknown rule and a known one with unreadable parameters read with `known` null; no `logo`; no `layout`, and a `layout` ignored; no `catalogNotOnForm`; nine malformed files refused; the parser imports only `dart:` and relative files | PASS |
+| 3 | "S06-2 AC3: …" (5): 439 keys, all `pwd888.`, well formed, unique (and items and parts); every `catalogKeys` entry in `practices.json`, of its part's activity; every practice mapped or in `catalogNotOnForm` (`forest_management`, `pond_tank_improvements`); 280 boxes and 167 blanks, a choice one box an option. QA compared the items' `catalogKeys` with section 7's table: the same, the four "may belong here" cases on each candidate | PASS |
+| 4 | "S06-2 AC4: …" (2): 447 numbers, none twice; 1 to 476 all listed by the reader; the 29 left exactly its one-point fields; each box and option one of its boxes, each blank one of its blanks, in document order | PASS |
+| 5 | "S06-2 AC5: …": the asset's SHA-256 is the entry's (`cc5d2b…4a0b`, written out), PNG header, IHDR 669 × 669, 3,240 bytes, and the measured file's hash. QA: the 3,240 bytes occur once, contiguous, inside TPWD's Word file as fetched on 2026-12-08 (SHA-256 `9c7675…ac96`), its only PNG | PASS |
+| 6 | "S06-2 AC6: …" (2): no Dart file under `lib/` contains `pwd_888_logo`; the scan finds one in a nested temporary file and ignores a JSON one. The path is only in `pwd_888.json` | PASS |
+| 7 | `[manual]`, QA's second reading, 2026-12-08 ("S06-2 AC7: the second reading", below): every one of the 468 titles, notes, groups, labels and option labels of `parts` is in LibreOffice's text of TPWD's Word file, in order; the only TPWD words not in `parts` are the title lines, TPWD's notice, "Signature" (all `layout`'s, S06-17) and the doubled "1." of the habitat heading (recorded, S06-17's reading 5). The credit lines were checked against TPWD's copyright policy, fetched the same day | PASS |
+| 8 | `about_annual_report_form_test.dart` (4): the row's six texts in order from the bundled file (name with "and TPWD's logo as the form prints it", TPWD, "Retrieved Dec 7, 2026", the link, both credit lines), the link opening through `openLink`; with no logo entry, no logo words and one credit; a failed load shows "The annual report form couldn't be loaded."; the row right after the catalog's. `about_texts_test.dart` (3). `about_screen_qa_round10a_test.dart` opens About in the whole app, with the real `formDefinitionProvider` reading the asset through `rootBundle`: 20 links, "Retrieved Dec 7, 2026" once. All pass in `TZ=Australia/Sydney` too | PASS |
+| 9 | "S06-2 AC9: …": a scan of the checkout from `app/..` for `.doc`, `.docx` and a PDF named for or hashing as the PWD-885. `git ls-files`: no `.doc`, `.docx`, `.pdf`, `.rtf` or `.odt`, and no tracked file with any of TPWD's three SHA-256s, an OLE2 header or a PDF header. The developer's scan is by name only: a copy of the Word file named `docs/qa_probe.bin` passes it; QA's added test (contents and hashes, whatever the name) fails on it, and passes without it | PASS |
+
+**What the brief asked to check.**
+
+- **The keys are permanent and unique.** Unique: AC3. Permanent: the
+  developer's tests pin the item keys and Part I to III's, but a renamed
+  Part IV detail key (say `grubber`) would have passed them. QA's fixture
+  of version 1's 439 keys with their kinds and options now fails on a
+  rename, a dropped key, a new kind or other options, and lets an added
+  key through.
+- **Every label is TPWD's wording.** AC1's test (against the developer's
+  reader) and QA's second reading (against LibreOffice's): both find
+  every string.
+- **The logo.** TPWD's bytes (found inside the Word file), its hash, its
+  source ("byte 343" of the Data stream), the terms and both credit lines
+  are in the file; About shows the credits and never the picture; nothing
+  in `lib/` names it.
+- **No TPWD `.doc`, `.docx` or `.pdf` in the repository.** AC9 above.
+
+**S06-2 AC7: the second reading** (QA, 2026-12-08).
+
+- **Source:** TPWD's Word file fetched from the `source.url` on
+  2026-12-08, SHA-256 `9c7675…ac96` (the file's, and design section 2's),
+  turned into text by LibreOffice 24.2 (`soffice --convert-to txt`), a reader
+  that shares no code with S06-17's.
+- **Titles and labels, in order:** each part title and note, item title
+  and note, group, label and option label of `parts` (468 strings once
+  repeats such as a group over several boxes are counted once), with
+  whitespace collapsed, was searched for after the previous one. All 468
+  are there; two are found just before the previous one, as expected (the
+  year's label is in the title line above Part I's heading; Part II's item
+  repeats its part's title). Nothing is out of place by more than a line.
+- **The other way:** every piece of LibreOffice's text, cut at tabs and
+  runs of spaces, is in some string of `parts` except five, all expected:
+  "1-D-1 Open Space Agricultural Valuation" and "Submit this plan to your
+  County Tax Appraiser, not to Texas Parks and Wildlife Department" (the
+  title lines), "Signature" (the ink line), TPWD's notice at the foot of
+  the form (all four are `layout`'s, S06-17 AC2), and the first "1." of
+  "1.  1.  HABITAT CONTROL". The file's part title is "1. HABITAT CONTROL";
+  LibreOffice reads the doubled "1." from the Word file too, as S06-17's
+  reader did (its reading 5), and Q226's PDF will settle which Word
+  prints. **Recorded, not fixed**: `parts` is the review screen's title,
+  and the printed line is `layout`'s.
+- **TPWD's spelling kept:** "1 herd/3pasture", "Season deferred :",
+  "partial deferment", "Owner’s Name:" (curly apostrophe), "Making census
+  counts to determine population." Nothing in `parts` uses the Word
+  file's status-bar texts (none says "Part VIII").
+- **The credit lines:** TPWD's copyright policy
+  (`https://tpwd.texas.gov/site/policies/copyright-policy`, read
+  2026-12-08) asks, for non-commercial use, for "Information courtesy
+  Texas Parks and Wildlife Department © 2004, (author's name if
+  available)." for information used verbatim and "Artwork courtesy Texas
+  Parks and Wildlife Department © 2004, (artist's name if available)."
+  for graphics; 2004 (and 2006 for photos) is the example's year. The
+  file's lines are those words with 2008, the form's revision year
+  (07/08), and no name (none is given on the form). The policy says
+  nothing of logos or trademarks; it also says no part may be sold
+  without TPWD's written permission, which the file's `terms` say. As
+  O63 records, whether the logo needs more than the credit is the
+  owner's question to TPWD.
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. Wording: TPWD's words with spaces collapsed, TPWD's spelling kept, titles ending with the form's period, an instruction as `note` | **Confirmed** by QA's second reading (all 468 strings in order) |
+| 2. Two properties the design doesn't name: `note` and `group` | **Agreed.** Optional text, nothing stored depends on them, and the review screen needs both (an instruction, a heading over boxes). They are now part of the file's format 1, which a downloaded file must keep (D13): observation 5 |
+| 3. Items section 7 doesn't key: the predator block's two method sets and its one "Additional Information", and the certification's date | **Agreed for all four.** The form prints one set of method boxes for the two bird items and one for the seven predators, so one key a box is right (section 7 lists them as answers of the items). The date is one of the 167 blanks, so AC3 needs its key; but design 7 and S06-8's text leave signature and date for ink: observation 4 asks the analyst to say whether S06-8 and S06-9 offer it |
+| 4. Fill rule names, a wire format of the file | **Agreed.** They follow design 6.6's table (`workLogged`, `loggedAmount`, `workDates`, `workDate`, `featureCount`, `workSummary`, `anyChecked`, and 6.6's "`property…`, `owners…`, `accounts`, `year`" made exact) and section 7 (`attachments`; the food plots' two boxes and "Remote detection" as `workLogged`; nest boxes with none). `scope: activity` for the predator block's one line is needed: that line serves all of the block's items. Recorded in the design: observation 5 |
+| 5. Choices: only the eight Yes and No pairs | **Agreed.** The form never says only one of a set may be ticked, and a `choice` would refuse a second (D16). Q228 (a)'s assumption: the option keys `yes` and `no` |
+| 6. `carry` | **Agreed:** design 6.6's "What copies forward" and "What doesn't", rule by rule; AC1's test pins it field by field |
+| 7. Kinds: "Additional Information" and Part V's box `longText`, every other blank `text` | **Agreed.** Part V's box is 252 pt high on TPWD's page (design 7) |
+| 8. The credit lines' words and year | **Confirmed** against the policy, read again by QA on 2026-12-08 (above) |
+| 9. `source.retrieved` stays 2026-12-07 | **Confirmed:** QA's fetch on 2026-12-08 has the same SHA-256 |
+| For QA: the status-bar texts aren't used for labels | **Confirmed:** "Part VIII" (and every status-bar text QA checked) appears nowhere in the file |
+| (The provider decodes the bytes itself; the type is `FormFieldDef`) | **Agreed.** `loadString`'s isolate never finishes in a widget test; the real provider is exercised by `about_screen_qa_round10a_test.dart` |
+
+### S06-3 One list of columns, and the CSV's text
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `entry_columns_test.dart`, "S06-3 AC1: …" (3), read and run: the 23 headers and types, in design 6.9's order, against a written-out version 1 list; cost alone with two fixed decimals; the prefix check passes a column added at the end and fails a rename, a move, a removal, a new type and an insert; the list is unmodifiable. Read against design 6.9's table: the same 23 headers, types and order | PASS |
+| 2 | "S06-3 AC2: …" (10): one-day and ranged dates; the four plan statuses; the activity's label, the practice, the unit's stored name (all six); no amount blanks amount and unit; cents 12345, 5, 0, none; features joined with "; " in name order ignoring case; "Logged on site" yes, no, blank, with the position as stored; late; no plan version; the instants and the rest. QA: a zero amount keeps its unit; the cost exact for every cent to 2,000,000 and the top 10,001 under the app's largest cost; the seven activity cells (observation 6) | PASS |
+| 3 | `csv_text_test.dart`, "S06-3 AC3: …" (6): `EF BB BF` first, CRLF only, a whole row written out, the header alone for no rows; quoting of commas, quotes (doubled), LF, CRLF, edge spaces and a trailing tab, none for others; numbers shortest, no exponent (`1e21`, `1e-7`), cost `123.45`, `0.05`, `0.00`, `1000000.00`; dates, instants (microseconds dropped, local moments in UTC), "Yes", "No", empty cells; a value of the wrong type is an `ArgumentError`. QA's RFC 4180 round trip of 21 rows | PASS |
+| 4 | "S06-3 AC4: …" (2): `=`, `+`, `-`, `@`, tab and carriage return each guarded, quoted where needed, in the notes, the practice, the performer and the features; a negative longitude, the dates and the instants unguarded; the raw value unguarded (D54). QA's round trip: every text cell is exactly `guardCsvText` of its raw value; numbers below zero unguarded | PASS |
+| 5 | "S06-3 AC5: …": five entries in three orders sort by start date, then `createdAt`, then id; the list given unchanged. QA: across a year end and within one millisecond | PASS |
+
+**What the brief asked to check.**
+
+- **The columns are permanent (D6, D54):** AC1's prefix test.
+- **UTF-8 with BOM, CRLF, RFC 4180 quoting:** AC3, and QA's independent
+  reader of the text.
+- **The formula guard on text cells only:** `csvCell` guards only
+  `ColumnType.text`; numbers, dates, instants and yes or no are never
+  guarded (AC4 and QA's round trip).
+- **Dates and instants as the story says:** dates from the value's own
+  year, month and day; instants converted to UTC, to the millisecond,
+  with `Z`. QA's test of a local moment near midnight passes in UTC and in
+  `TZ=Australia/Sydney`, where its local date is the next day.
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. The cost's raw value is dollars as a `double`, written with two decimals; exact for any cost the app can store | **Confirmed.** QA's Dart sweep: every cent from 0 to 2,000,000 and the top 10,001 below 1,000,000,000 (the app's largest, `maxCostDollars`). QA's Python check of the same rounding finds the first wrong cent only above 10^16 cents |
+| 2. A cell is quoted for a tab at either end as well as a space | **Agreed.** RFC 4180 lets any field be quoted, and a spreadsheet keeps the tab |
+| 3. Numbers never use an exponent | **Confirmed** (`1e21`, `1e-7` and QA's -0.000001) |
+| 4. Dates from their own year, month and day; instants converted to UTC | **Agreed**, and tested near midnight in Sydney (above) |
+| 5. Feature names sort ignoring case, then exactly | **Agreed**, as `compareFeatureNames` without ids |
+
+### `core/domain/` and the scans
+
+- `core/domain/report/` (`entry_columns.dart`, `csv_text.dart`,
+  `form_definition.dart`) imports only `dart:convert` and domain files;
+  `ids.dart` and `stored_files.dart` gained no import; `about_texts.dart`
+  imports `report/form_definition.dart`. Nothing reads the clock;
+  `csvInstant`'s `toUtc()` is the conversion D2 asks for, as in
+  `backup.dart` and `photo_metadata.dart`.
+- `test/core/layers_test.dart` and the test-imports scan
+  (`test_imports_test.dart`, S05-23) pass in the shards;
+  `test_imports_allowed.txt` is unchanged. QA's tests import only `lib/`,
+  packages, `test/support/` and the files' existing imports.
+
+### T1 to T3 for the new and changed test files (round 1)
+
+- **T1.** The developers' new files are named for their units
+  (`migration_v5_to_v6_test.dart`, `report_answer_repository_test.dart`,
+  `report_repository_test.dart`, `form_file_test.dart`,
+  `pwd_888_bundled_test.dart` for the bundled file,
+  `about_annual_report_form_test.dart` for About's row,
+  `entry_columns_test.dart`, `csv_text_test.dart`). QA's tests are
+  `group('QA …')`s in the units' files; the round is in each name; no file
+  is named for a round.
+- **T2.** No new test-to-test import: the new files import `lib/`,
+  packages and `test/support/` (`report_rows.dart`, new, shared by five
+  files), plus the existing `backup_support.dart` and
+  `data_test_helpers.dart` that their folders' tests already import (on
+  the allow-list). QA's fixture `test/support/forms/pwd_888_keys_v1.txt`
+  is data, read by one test.
+- **T3.** S06-1 to S06-3 add and remove no "(as built)" test. QA adds one:
+  "QA S06-3 AC2 (round 1, as built, observation 6): the Activity cells
+  …", which loses "(as built)" if observation 6 is closed "No change" (the
+  labels are then the permanent values) and changes if the column gets
+  labels of its own. That leaves **46** "(as built)" tests: round 18's 45
+  in `sprint-05-report.md`, and this one.
+
+### Defects (round 1)
+
+None.
+
+### Observations (round 1; not defects)
+
+1. **v0.5.0 calls a v6 backup that holds a built report "damaged or
+   unsafe"** (low now, more from v1.0; S06-1 reading 1).
+   - Shown end to end: v0.5.0's code restoring a schema 6 backup with no
+     report file says "made by a newer version"; with one, "This backup
+     is damaged or unsafe, so it can't be restored.", from
+     `checkBackupListing`, which refuses a name `FileKey.tryParse`
+     doesn't know before the manifest is read.
+   - v0.5.0 can't change. Until S06-13, no v0.6.0 backup holds a report.
+   - Recommended: a sentence in the release notes ("A backup made with
+     v0.6.0 can only be restored with v0.6.0 or later; an older version
+     may call it damaged. Update the app before restoring."), and a story
+     that has `prepareRestore` compare the manifest's schema version
+     before `checkBackupListing` (the manifest is read with its own size
+     limit), so a later folder or file name gets "made by a newer
+     version". Design 6.3's last paragraph should say this.
+2. **"Not blank once trimmed" takes other whitespace** (low; no change
+   recommended).
+   - `trim(x, char(9, 10, 13, 32))` refuses spaces, tabs and line breaks;
+     a `field_key` or `app_version` of a vertical tab, a form feed, a
+     no-break space or an ideographic space alone is stored
+     (`file_states.kind` has the same CHECK). A NUL is refused. QA's probe
+     (`qa-s06-r1-probe-checks.log`).
+   - The CHECK is a backstop (D8). The domain refuses such a key
+     (`isWellFormedFormKey`, which S06-4 will use) and `app_version` comes
+     from the build. Nothing to change unless the architect wants the
+     CHECK to match Dart's `trim`.
+3. **`page_count > 0` and `size_bytes > 0` take text and fractions**
+   (low; for the sync design pass).
+   - SQLite orders any text above any number, so `'abc' > 0` is true: a
+     row with text or 1.5 in `page_count` is stored. Then
+     `ReportRepository.getYear` throws a `FormatException` for the whole
+     year, not just that row: wider than AC8's tolerance (which names
+     keys, values and `sections`, and holds).
+   - Only another phone or a crafted backup could write it. Every INTEGER
+     column of every table is the same (no table has a `typeof` CHECK),
+     so this is a project-wide question for D8 and D16 before sync, not
+     S06-1's.
+4. **The certification's date has a key** (low; for the analyst, before
+   S06-8 and S06-9).
+   - `pwd888.certification.date` (Word field 473, no rule, not carried)
+     is one of the 167 blanks, so AC3 and AC4 need it. Design 7, O64 and
+     S06-8's text ("The signature and date are left blank, for you to
+     sign in ink.") leave it for ink.
+   - Recommended: S06-8 and S06-9 say whether the review offers it. QA's
+     reading: don't offer it, so it prints empty, as the developer's
+     reading 3 suggests.
+5. **The form file's own names, not in the design** (low; for the
+   architect's next revision of design 6.4 and 6.6).
+   - The developer added the properties `note`, `group`,
+     `catalogNotOnForm`, `publisher`, `title` and `code`, the fill rules'
+     parameters `catalogKeys` and `scope`, and the exact Part I and Part V
+     rule names (`ownerNames`, `ownerStreet`, `ownerCityStateZip`,
+     `ownerPhone`, `propertyName`, `propertyCounty`,
+     `propertyAdditionalCounties`, `accounts`, `year`, `attachments`).
+   - A downloaded file passes the same parser (D13), so these are the
+     file's format 1 and are never renamed. QA agrees with each (readings
+     2 and 4); design 6.4's example and 6.6's table should list them.
+6. **The CSV's Activity cells are the app's screen labels** (low; for the
+   analyst).
+   - "Census counts", not design 6.9's "Census": the column takes
+     `Activity.label`, which the screens use. A change to a label
+     (rewording, or Spanish, NFR-13) would change what a spreadsheet built
+     on last year's export filters on, and later the Sheet's (SYN-8),
+     while the headers (D54) stay.
+   - QA pinned the seven values in an "(as built)" test. Recommended:
+     decide whether the Activity values are permanent like the headers;
+     if so, the column gets its own constant labels and the test loses
+     "(as built)".
+7. **Dart's `utf8.decode` drops a leading byte order mark** (trivial; for
+   S06-7's tests).
+   - QA's first round trip compared `utf8.decode(csvBytes(…))` with
+     `csvText(…)` and failed: the decoded text has no BOM. A test of the
+     written file must compare bytes (as `csv_text_test.dart` does), or a
+     missing BOM would pass.
+8. **Two small things** (trivial).
+   - The parser checks field keys for repeats but not part keys (item
+     keys repeat only with their fields, which are checked). The bundled
+     file's test checks all three; a downloaded file (D13) would have only
+     the parser.
+   - `file_sweep.dart`'s class comment has one line of 99 characters
+     ("`file_states` row is brought in line with …"); `dart format`
+     doesn't wrap comments.
+
+### The owner's phone steps (round 1)
+
+S06-1 AC9 is the owner's, with the handoff's steps, which QA found right
+for the criterion. Two notes:
+
+- Before installing v0.6.0, make a backup with v0.5.0 ("Backup and
+  restore", "Export a backup") and keep it off the phone: it is the way back if anything is wrong.
+  Don't restore a v0.6.0 backup with v0.5.0 later (observation 1).
+- After installing, open one photo and one document (a receipt or the
+  plan's file): the upgrade rebuilt the table that says which files the
+  phone holds, so a photo or document that shows as missing or won't
+  open would be the sign of a problem. Then export a new backup with
+  v0.6.0: it should finish as before.
+
+### Review of the code against CLAUDE.md and the decisions (round 1)
+
+| Rule | Finding |
+| --- | --- |
+| Row fields, UTC | Both new tables have `id`, `created_*`, `updated_*`, `deleted_at` (`CommonColumns`); `filed_on` is a work date (D2); instants are stamped by the write path |
+| O15, D9 | One schema change, through `make-migrations` (`drift_schema_v6.json`, `database.steps.dart`, the generated tests); `_from5To6` uses only `Schema6`'s objects, creates no row, and runs in `_upgrade`'s one transaction with the foreign key check |
+| D1, D5, D6, D8, D17 | The derived id; one write path with the registry's roles; wire names listed; CHECKs only of what is always true, no UNIQUE, no list CHECK |
+| D13, D16, D39 | The form file has `format` and `version`; unknown kinds and rules are read and left; the terms and both credits are in the file and in About, built from it |
+| D49, O63, O68 | The logo is TPWD's bytes, named only by the form's file; `parts` is TPWD's words. `reports.form_revision`'s comment still says "null when the form's pages were left out", which S06-13 changes (O68, as the backlog plans) |
+| D54 | One list of columns, raw values; the guard is the CSV writer's alone |
+| `core/domain/` | Pure: see above |
+| O34 | American English in code, comments, tests and notes; TPWD's own words kept as TPWD prints them |
+| Offline, secrets, packages | Nothing needs the network (the scripts in `tool/forms/` that fetch TPWD's files are run by hand, never by the app or CI); no secret; no package added (`pubspec.yaml` gains only `assets/forms/`) |
+| Dead code | None found. `ReportFileStates.states()` and `allIncludingDeleted()` are used by the sweep; the repositories' reads wait for S06-4, S06-13 and S06-5 by plan |
+| Obvious bugs | None. Observation 3 is a project-wide pattern |
+
+### Sprint 6 (v0.6.0) status after round 1
+
+- S06-1: **Done** (round 1), with AC9 a phone check.
+- S06-2: **Done** (round 1).
+- S06-3: **Done** (round 1).
+- S06-17: **In progress** (Developer 2); not in this round.
+- S06-4 to S06-16 and S06-18: **Todo**.
+
+**Open defects:** none.
+
+**For the main session:** observation 1's sentence for the release notes;
+observations 4 and 6 for the analyst; observations 1, 3 and 5 for the
+architect.
+
+**Phone checks left for the owner** (they don't hold the release): S06-1
+AC9, with QA's notes above, and those carried from Sprint 5
+(`sprint-06.md`, "Phone checks carried from Sprint 5").

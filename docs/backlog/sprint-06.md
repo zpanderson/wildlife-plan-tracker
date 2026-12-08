@@ -391,7 +391,7 @@ listed here by number.
 
 ### S06-1 Schema v6: answers and built reports
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 1; AC9 a phone check)
 Traces: RPT-5, RPT-10, SYN-10, D1, D3, D5, D6, D8, D9, D12, D14, D16, D17, D50, D51, O15; design 6.2, 6.3, 6.11
 
 Plumbing; nothing a user sees changes. Sprint 6's one schema change
@@ -627,9 +627,27 @@ not starting `pwd888.` (1); Q13 the hash CHECK taking uppercase (2, with
   its data; open each property, its plan, entries, map features (and the
   year selector on the map), photos and documents. Nothing new shows.
 
+**QA (round 1, 2026-12-08, on `0816c4b`)**
+
+Done. AC1 to AC8 pass (`docs/qa/sprint-06-report.md`, "Round 1"); AC9
+is the owner's phone check, with QA's two notes there (back up with
+v0.5.0 first; open a photo and a document after). No defects. QA added
+9 tests: in `migration_v5_to_v6_test.dart` (the v5 data fills all 19
+tables, counts and `integrity_check` after the upgrade, the rebuilt
+`file_states` keeps its UNIQUE and CHECKs, 84 blank texts refused in each
+"not blank" column), `backup_service_test.dart` (a restore clears the
+phone's own `reports/`), the two repositories' tests (history and
+set-once roles through `RowWriter`; 999-deep and 10,000-key `sections`
+listed) and `ids_test.dart` (three ids from Python's `uuid5`). Reading 1
+is confirmed end to end on v0.5.0's code: a v6 backup holding a built
+report's file is "damaged or unsafe" there. Observation 1 asks for a
+sentence in the release notes and a later story that compares the
+manifest's schema before the names; observations 2 and 3 are notes on
+the CHECKs (other whitespace; text in `page_count`) for the architect.
+
 ### S06-2 The PWD-888's fields and wording, and the logo
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 1)
 Traces: RPT-9, RPT-11, D6, D13, D16, D39, D49, O61, O63; design 2, 5.7, 6.4, 7
 
 As a landowner, I want the app to know every line of TPWD's annual report
@@ -946,9 +964,28 @@ key adds its own segment, `[…]`; a choice's options are in `(…)`):
 - `part5`: attachments
 - `certification`: date
 
+**QA (round 1, 2026-12-08, on `0816c4b`)**
+
+Done. AC1 to AC9 pass (`docs/qa/sprint-06-report.md`, "Round 1"); no
+defects. AC7, QA's second reading: all 468 titles, notes, groups, labels
+and option labels of `parts` are in LibreOffice's text of TPWD's Word
+file (fetched 2026-12-08, the same SHA-256), in order; TPWD's words not
+in `parts` are the title lines, "Signature" and TPWD's notice (all
+`layout`'s) and the doubled "1." of the habitat heading (S06-17's reading
+5, for Q226). The credit lines match TPWD's copyright policy, read the
+same day. The handoff's key list is the file's, key for key. QA added 3
+tests in `pwd_888_bundled_test.dart`: version 1's 439 keys and kinds,
+written out once in `test/support/forms/pwd_888_keys_v1.txt`, so a key
+can only be added (D6); and a scan of the checkout by content and hash,
+which catches TPWD's Word file under any name (the name scan doesn't).
+Readings 1 to 9 agreed or confirmed. Observation 4 asks whether S06-8
+and S06-9 offer `pwd888.certification.date` (design 7 leaves it for ink);
+observation 5 asks the architect to list the file's new property and
+rule names in design 6.4 and 6.6.
+
 ### S06-3 One list of columns, and the CSV's text
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 1)
 Traces: RPT-4, SYN-8 (Next: the list it will write), D2, D6, D54; design 6.9
 
 Pure Dart in `core/domain/report/`.
@@ -1049,6 +1086,21 @@ removed (7).
   are UTC midnight, D2); instants are converted to UTC.
 - Feature names sort ignoring case, then exactly, as
   `compareFeatureNames` does (without ids, which the input doesn't carry).
+
+**QA (round 1, 2026-12-08, on `0816c4b`)**
+
+Done. AC1 to AC5 pass (`docs/qa/sprint-06-report.md`, "Round 1"); no
+defects. QA added 6 tests in `csv_text_test.dart` and
+`entry_columns_test.dart`: 21 hostile rows read back by an RFC 4180
+reader written apart from the writer (23 cells a row, each text cell its
+guarded raw value), the cost exact for every cent to 20,000 dollars and
+near the app's largest cost, a local instant near midnight written in UTC
+(also run in `TZ=Australia/Sydney`), zero and negative numbers, and the
+order across a year end. Readings 1 to 5 agreed or confirmed. Observation
+6: the Activity cells are the screens' labels ("Census counts"), pinned
+by an "(as built)" test; the analyst decides whether they are permanent
+like the headers. Observation 7, for S06-7's tests: Dart's `utf8.decode`
+drops the byte order mark, so compare the file's bytes.
 
 ### S06-4 Answers: writing them, and starting from last year
 
