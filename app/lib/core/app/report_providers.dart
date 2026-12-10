@@ -96,7 +96,8 @@ final yearFormPagesProvider = Provider.autoDispose
     });
 
 /// The latest year before the key's year with an answer of the property
-/// (`ReportService.latestEarlierYear`): what "Start from 2025's answers"
+/// that the copy takes (`ReportService.latestEarlierYear`; S06-4 AC5):
+/// what "Start from 2025's answers"
 /// and "Copy answers from 2025" name (S06-9 AC4). Null when there is none.
 /// Worked out again whenever the answers change.
 final earlierAnswersYearProvider = StreamProvider.autoDispose

@@ -309,10 +309,12 @@ class ReportService {
   }
 
   /// The latest year before [year] with an answer of property
-  /// [propertyId]: a live row whose value isn't null and reads as an answer
-  /// on [form] (`readsAsAnswer`), so a key this build doesn't know counts
-  /// for nothing. Null when there is none. What "Start from 2025's
-  /// answers" names (S06-9).
+  /// [propertyId] that "Start from last year" copies: a live row whose
+  /// value isn't null, reads as an answer on [form] (`readsAsAnswer`) and
+  /// whose key [form] marks `carry`, so a key this build doesn't know, or
+  /// a year with only answers that don't copy (Part I's phone, say),
+  /// counts for nothing (S06-4 AC5; QA's observation 15). Null when there
+  /// is none. What "Start from 2025's answers" names (S06-9 AC4).
   Future<int?> latestEarlierYear(
     FormDefinition form,
     String propertyId,
@@ -330,7 +332,10 @@ class ReportService {
               ..orderBy([(a) => OrderingTerm.desc(a.year)]))
             .get();
     for (final row in rows) {
-      if (readsAsAnswer(form, row.fieldKey, row.value)) return row.year;
+      if (readsAsAnswer(form, row.fieldKey, row.value) &&
+          answerSpec(form, row.fieldKey)!.carry) {
+        return row.year;
+      }
     }
     return null;
   }

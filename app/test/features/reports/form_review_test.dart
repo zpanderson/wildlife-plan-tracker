@@ -40,12 +40,31 @@ void main() {
 
   group('S06-8 AC2: the form by part', () {
     testWidgets("S06-8 AC2: Part I's lines each with \"Edit in Property "
-        'details", which opens Property details', (tester) async {
+        'details", which opens Property details, but the year\'s, which has '
+        'none (eight links)', (tester) async {
       await w.seedRanch();
       await open(tester);
       await showInReview(tester, partView('part1'));
+      expect(
+        find.byKey(const ValueKey('report-field-pwd888.part1.year')),
+        findsOneWidget,
+      );
+      expect(textOf(tester, value('pwd888.part1.year')), '2026');
+      expect(
+        find.byKey(const ValueKey('report-edit-details-pwd888.part1.year')),
+        findsNothing,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget.key is ValueKey<String> &&
+              (widget.key! as ValueKey<String>).value.startsWith(
+                'report-edit-details-',
+              ),
+        ),
+        findsNWidgets(8),
+      );
       for (final key in [
-        'year',
         'account_number',
         'owner_name',
         'mailing_address',
@@ -465,6 +484,43 @@ void main() {
         find.text("1 answer copied from 2025 hasn't been looked at."),
         findsOneWidget,
       );
+    });
+  });
+
+  group('S06-9 AC4: the year "Start from" names (observation 15)', () {
+    testWidgets('S06-9 AC4: with 2025\'s only answer one that doesn\'t copy '
+        "(Part I's phone), neither the offer nor the menu shows; with 2024's "
+        'answer that copies, both name 2024, and the copy takes it from '
+        '2024', (tester) async {
+      await w.seedRanch();
+      await w.answer(2025, {'pwd888.part1.phone': '512-555-0100'});
+      await open(tester);
+      final offer = find.byKey(const ValueKey('report-start-from'));
+      final menu = find.byKey(const ValueKey('report-menu'));
+      expect(offer, findsNothing);
+      expect(menu, findsNothing);
+      await w.answer(2024, {'pwd888.part3.member': 'yes'});
+      await tester.pumpAndSettle();
+      await showInReview(tester, offer);
+      expect(
+        find.descendant(
+          of: offer,
+          matching: find.text("Start from 2024's answers"),
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text('Copy answers from 2024'), findsOneWidget);
+      expect(find.text('Copy answers from 2025'), findsNothing);
+      await tester.tap(find.text('Copy answers from 2024'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copied 1 answer from 2024.'), findsOneWidget);
+      expect(await w.storedAnswers(2026), {
+        'pwd888.part3.member': ('yes', 2024),
+      });
     });
   });
 

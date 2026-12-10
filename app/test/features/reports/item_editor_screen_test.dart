@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/item_editor_screen.dart';
@@ -17,6 +18,7 @@ import '../../support/report_review_helpers.dart';
 import '../../support/test_app.dart';
 
 const _brush = 'pwd888.habitat.brush_management';
+const _owner = 'pwd888.part1.owner_name';
 
 void main() {
   late ReviewWorld w;
@@ -82,13 +84,14 @@ void main() {
       );
       // A box with no app value is unchecked.
       expect(checked(tester, '$_brush.mechanical'), isFalse);
-      // The box of several lines has a counter.
+      // The box of several lines has a counter: the characters, then the
+      // limit with its comma, as the error writes it.
       final long = typed(tester, '$_brush.additional');
       await tester.ensureVisible(text('$_brush.additional'));
       expect(
         find.descendant(
           of: text('$_brush.additional'),
-          matching: find.text('${long.length}/2000'),
+          matching: find.text('${long.length}/2,000'),
         ),
         findsOneWidget,
       );
@@ -110,11 +113,16 @@ void main() {
         errorUnder('$_brush.acres', 'Use 200 characters or fewer'),
         findsNothing,
       );
+      // The counter counts user-perceived characters: "é" written as e and
+      // a combining accent is one.
+      await enter(tester, '$_brush.additional', 'Cafe\u0301 ${'x' * 7}');
+      expect(errorUnder('$_brush.additional', '12/2,000'), findsOneWidget);
       await enter(tester, '$_brush.additional', 'x' * 2001);
       expect(
         errorUnder('$_brush.additional', 'Use 2,000 characters or fewer'),
         findsOneWidget,
       );
+      expect(errorUnder('$_brush.additional', '2,001/2,000'), findsOneWidget);
       // Typing over the limit is never cut short: the error says it.
       expect(typed(tester, '$_brush.additional'), 'x' * 2001);
       // Save is blocked: nothing written, the editor stays.
@@ -314,6 +322,32 @@ void main() {
             .data,
         '12.5',
       );
+    });
+
+    testWidgets('S06-9 AC3 (D06-2): a line typed past its 200 characters '
+        'shows its error; "Use the app\'s value" brings back an app value '
+        'longer than 200 characters with no error, and Save writes null and '
+        'closes', (tester) async {
+      w.ranch = await w.app.seedProperty(
+        const PropertyFields(name: 'Long Ranch', county: 'Llano'),
+        owners: [
+          for (final n in [1, 2, 3]) 'Owner $n ${'x' * 80}',
+        ],
+      );
+      await w.app.setLastProperty(w.ranch.id);
+      await w.answer(2026, {_owner: 'Pat Smith'});
+      await openEditor(tester, 'part1');
+      await enter(tester, _owner, 'y' * 201);
+      expect(errorUnder(_owner, 'Use 200 characters or fewer'), findsOne);
+      await tester.ensureVisible(useApp(_owner));
+      await tester.pumpAndSettle();
+      await tester.tap(useApp(_owner));
+      await tester.pumpAndSettle();
+      expect(typed(tester, _owner).length, greaterThan(200));
+      expect(errorUnder(_owner, 'Use 200 characters or fewer'), findsNothing);
+      await save(tester);
+      expect(find.byType(ReportItemEditorScreen), findsNothing);
+      expect(await w.storedAnswers(2026), {_owner: (null, null)});
     });
   });
 
