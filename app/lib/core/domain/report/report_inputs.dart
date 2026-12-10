@@ -132,6 +132,7 @@ final class ReportPhoto {
     this.featureId,
     required this.position,
     required this.origin,
+    this.mimeType,
     this.caption,
     required this.includeInReport,
     this.takenAt,
@@ -150,6 +151,11 @@ final class ReportPhoto {
 
   /// How it was added (PHO-10); null for one this build doesn't know.
   final PhotoOrigin? origin;
+
+  /// The original's stored type (`photos.mime_type`), which names its file;
+  /// the report's copies are made from the display copy, or from the
+  /// original when this phone has no display copy (S06-12 AC5).
+  final String? mimeType;
 
   final String? caption;
   final bool includeInReport;

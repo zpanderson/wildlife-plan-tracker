@@ -3476,7 +3476,7 @@ come from those reruns. Shard 2 passed on its first run.
 
 ### S06-12 The PDF: the evidence sections
 
-Status: Todo
+Status: Ready for QA (2026-12-10: AC1 to AC6 built with tests; AC7 needs the owner's phone and S06-13. See Developer 2's handoff of 2026-12-10)
 Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D53, D55, O64; design 6.7, 6.10
 
 **Acceptance criteria**
@@ -3567,6 +3567,194 @@ Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D5
   the `image` package to decode (design 6.7). That keeps memory bounded,
   and `image` only ever reads the app's own logo. AC5's size check
   already shows the bytes pass through. (Updated on 2026-12-10.)
+
+**Handoff (Developer 2, 2026-12-10, on `cede8e3`; Ready for QA)**
+
+AC1 to AC6 are built with tests; AC7 needs the owner's phone and S06-13's
+build. Paths under `app/`.
+
+**What changed**
+
+- `lib/core/domain/report/report_layout.dart` (new, pure; AC1 to AC6):
+  `layoutReport(report, form:, fonts:, appVersion:)` gives a
+  `ReportLayout`: the sections after the form in design 6.7's order
+  (cover and index, summary, work, photos, documents; a section with
+  nothing behind it is absent), each a flat list of blocks, and the index
+  (the form first). Blocks: `ReportParagraph` (text a person can make
+  long, and the lines that hold it: notes one per typed line, captions,
+  practice and entry descriptions, file names, an entry's line, which
+  lists map features), `ReportHeading`, `ReportRow`, `ReportIndexLine`,
+  `ReportPhotoBlock`, `ReportMissingPhoto`, `ReportThumbnails` (five to a
+  row), `ReportDocumentImage`, `ReportPageBreak`, `ReportGap`. Each
+  block's `cells` are what it puts in a row, column or cell;
+  `overlongCells` finds any over 200 characters (user-perceived). Every
+  text goes through `printableText` for the face it is set in
+  (`ReportTextStyle` names a bundled file and a size). The cover's facts
+  are one value per row (each owner, account, county and version on a
+  row of its own), then `disclaimerParagraphs()`, the statement
+  (`formStatementText`, the form's real page count), the form file's two
+  credit lines, "Contents", a line per section and "Sign and date: page
+  9" (`signPage`, the certification date's page). The texts of "Texts and
+  labels" are constants here (`reportCoverTitle`, `reportSectionTitle`,
+  `workStatusTitle`, `photoSourceText`, `photoNotOnPhoneText`,
+  `sentSeparatelyText`, `appFooterText`, `entryLineText`).
+- `lib/core/domain/about_texts.dart` (AC3): `disclaimerParagraphs()`,
+  RPT-11's three sentences; `importantParagraphs` starts with them.
+- `lib/core/domain/report/report_copies.dart` (new, AC5): 1,280 px,
+  320 px, quality 75, and `reportCopySize` (never enlarged).
+- `lib/core/data/report_photo_copies.dart` (new, AC5, AC6):
+  `ReportPhotoCopies.make(report, propertyId:)` makes, on the main
+  isolate, with `DisplayCopyMaker`, a 1,280 px copy of each appendix
+  photo, a 320 px thumbnail of each photo an entry shows, and a 1,280 px
+  copy of each image document, in `<cache>/report_copies/build_*`, from
+  the display copy (the original when there is none); sizes read from the
+  headers. `ReportCopies.delete()` removes the folder. Nothing calls it
+  yet: S06-13 makes the copies, builds the job and deletes them.
+- `lib/core/domain/report/report_inputs.dart`, `lib/core/data/report_service.dart`:
+  `ReportPhoto.mimeType` (optional, added), so a copy can be made from
+  the original's file when the display copy isn't there.
+- `lib/core/report/report_renderer.dart`: `RenderJob.sections`
+  (`ReportLayout?`; null only in the form's own tests) and
+  `RenderJob.images` (`ReportImages`: `ReportImageCopy` path, pixels and
+  bytes, by photo or document id).
+- `lib/core/report/pdf/pdf_report_sections.dart` (new): each section a
+  `pw.MultiPage` (Letter, 54 pt margins, `maxPages: blockMaxPages`, 10),
+  generated in order, then the cover generated last and inserted after
+  the form (`generate(document, index: formPageCount)`); all are painted
+  once the page list is whole, so the index's page numbers (a small
+  widget that reads its section's first `PdfPage` when drawn) and the
+  footer's "Page n of N" are final. The bookmarks are added in the
+  package's order. Paragraphs are `Text(overflow: span)` in padding only
+  (a missing photo's caption also in the box's sides and bottom).
+  **Fonts:** `_DocumentFont`, a `pw.Font` whose `buildFont` returns
+  `PdfFormPages.font(file)`, the form's own `ExactWidthTtfFont`; the
+  theme and every style use them. **Pictures:** `PdfImage.jpegStream`
+  with the copy's width, height and length, its bytes read from the file
+  when the PDF is written, shown through `pw.ImageProxy`; a picture
+  without a copy prints an empty 4:3 frame.
+- `lib/core/report/pdf/pdf_report_renderer.dart`: `drawReport` builds on
+  a `pw.Document` (its `PdfDocument` takes the form's pages as before)
+  and returns `sections` too; it paints every page itself, so writing the
+  document is still all `render` does, through `FilePdfStream`.
+- Tests: `test/core/domain/report/report_layout_test.dart` (new),
+  `test/core/report/pdf/pdf_report_sections_test.dart` (new),
+  `test/core/data/report_photo_copies_test.dart` (new),
+  `test/core/domain/report/report_copies_test.dart` (new), one test in
+  `test/core/domain/about_texts_test.dart`. Support:
+  `test/support/report_copy_fakes.dart` (new: `headerJpeg`,
+  `HeaderJpegCopyMaker`, `HeaderSizeReader`, `reportRenderJob`) and
+  `test/support/pdf_bytes.dart` (`pageTexts`: each page's text read
+  through the fonts' `/ToUnicode` maps).
+
+**How to verify (by criterion)**
+
+- AC1: `report_layout_test.dart` "S06-12 AC1 …": the order; notes,
+  descriptions and captions are paragraphs, never cells; the worst case
+  (names, counties, owners and addresses at their limits, 50 owners and
+  50 accounts, 21 practices of 200 characters, 500 entries with
+  2,000-character notes in three paragraphs, 20 features of 100
+  characters on each, two captioned photos and a 255-character file name
+  each) has no cell over 200 and every note, caption, description and
+  file name in its paragraphs, laid out in about 230 ms here (limit 5 s);
+  the check itself; "?" for a character the fonts lack.
+  `pdf_report_sections_test.dart`: twelve 2,000-character notes, one at
+  least crossing a page, every word on the pages; and a scan that every
+  `MultiPage(` in `lib/core/report/pdf/` passes `maxPages:`.
+- AC2: `pdf_report_sections_test.dart` "S06-12 AC2 …", from the written
+  file: cover on page 10; the index's numbers are the pages each section
+  starts on; "Sign and date: page 9" last; the bookmarks' titles and
+  pages; pages 1 to 9 have TPWD's footer and no app footer, every page
+  from 10 has exactly one "Home Ranch · 2026 · Page n of N" with the
+  right n and N, and none says "signature"; five fonts, five
+  `/FontFile2` programs, ten `/BaseFont` names, five different tags, every
+  `/W` width equal to `FontMetrics`' within 0.00001 of a thousandth, and
+  the note's "Ω" (which no form page prints) in Liberation Sans regular's
+  one map; `drawReport`'s document holds exactly the form's five
+  `ExactWidthTtfFont` objects.
+- AC3: the layout test (the paragraphs in order, the real page range on
+  a form that grew past 9 pages) and the PDF test (the same texts in
+  order on page 10); the scan of every string literal in `lib/` (with the
+  analyzer's parser) for "official" finds none, and finds one when one is
+  planted.
+- AC4: the layout tests "S06-12 AC4 …" (the summary from the dashboard,
+  the work under its headings with notes, then thumbnails; the four
+  group headings; `entryLineText` for each of the six `LoggedSiteStatus`
+  values: "Logged on site" for `onSite` only, never the word "No").
+- AC5: `report_photo_copies_test.dart` (sizes, quality 75, sources, the
+  folder, deletion, the originals' and display copies' bytes and times
+  unchanged; the original used without a display copy; a failed copy or
+  a missing file leaves nothing); `pdf_report_sections_test.dart` (each
+  copy is one `/DCTDecode` image, byte for byte, no `/SMask`; with
+  photos 471,138 bytes against 92,735 photo-free plus 377,255 of copies,
+  0.2% off; the appendix's details, captions and the missing photo's
+  box); a scan that `core/report/` makes pictures with
+  `PdfImage.jpegStream` only, but for the logo's `PdfImage.file`, and
+  never uses `MemoryImage`.
+- AC6: both test files: the list (name; kind, date, "Sent separately"
+  for PDF, Word, ODT, RTF and text; the entry), then a page with the
+  image's name and its picture.
+- AC7 (manual, needs the phone and S06-13). On this host, 500 entries
+  with notes and no photos render in the render isolate to 100 pages,
+  315,525 bytes, in under 1 s (printed by the test).
+- **QA's starting point:** a sample with real JPEGs (made with Pillow:
+  12 photos at 1,280 px and 320 px, quality 75; one photo not on the
+  phone; a PDF, a scanned page, a Word file and a missing PDF):
+  `/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/dev2-s06-12-sample.pdf`,
+  **22 pages, 1,504,242 bytes** (copies 1,393,211 bytes; the same report
+  photo-free, `dev2-s06-12-sample-photo-free.pdf` beside it, 22 pages,
+  105,363 bytes). `pdffonts` lists the five fonts, embedded, "sub yes";
+  `pdfimages -list` lists the logo and its mask (page 1) and 25 JPEGs.
+  The generator is `dev2-s06-12-sample_test.dart` in the same folder
+  (copy it into `test/` to run it; the copies are in
+  `dev2-s06-12-sample-copies/`).
+
+**Checks (T4).** `flutter analyze`: no issues. `dart format
+--set-exit-if-changed lib test tool`: clean. The committed shards, one
+after another: `--shard 1 --of 3`: 249 files, 3,508 passed, 3 skipped;
+`--shard 2 --of 3`: 249 files, 3,607 passed, 1 skipped; `--shard 3 --of
+3`: 248 files, 3,350 passed, 8 skipped (746 files). Shard 3's first run
+failed the spelling guard on a `pdf` color constant with the British
+spelling; the frame's
+gray is now a `PdfColor` of its own, and shard 3 and
+`pdf_report_sections_test.dart` passed again after it.
+
+**Readings and questions** (texts not in "Texts and labels" are for the
+analyst)
+
+1. The summary uses Home's words, which aren't in the table: "Activities
+   met in 2026", "1 of 7", the 3-of-7 status line, the activities'
+   states, each practice's status and "12 of 60 acres" or "6 entries",
+   and "Retired practices" with its paragraph, subtitle and progress.
+2. The cover's "Plan version" with none in effect says "No plan in
+   effect" (S06-13 AC4's words). A missing majority county or total
+   acres leaves its row out. Accounts are "R-0001 (Llano County)"
+   (`accountsText` with counties) on the cover always.
+3. The documents' list: the name, then "Receipt · Mar 5, 2026" (the
+   document kind's label and the date added), with " · Sent separately"
+   when it is one, then the entry as "Feb 3, 2026 · Brush management". A
+   document not on this phone is listed with no mark; the table gives it
+   none.
+4. A photo's details line is "Feb 4, 2026 · 30.75102, -98.67541 · Taken
+   in the app" (the date taken, else the entry's date, else the date
+   added). Its caption is the paragraph under the picture; a missing
+   photo's caption closes its box.
+5. With no words given: a photo on the phone whose copy can't be made, an
+   image document likewise, and a thumbnail of a photo not on the phone
+   print an empty frame.
+6. "The most owners and accounts the forms allow": the app sets no
+   limit, so the worst case uses 50 of each.
+7. Characters the fonts lack in the evidence sections print as "?", but
+   the review screen's advice lists only the form's answers (S06-6).
+   Should it list notes, captions and names too?
+8. The footer and the cover print the property's name as the pages do
+   ("?" for an emoji), not as O71's title does (the emoji left out).
+9. The thumbnail's quality is 75, as the appendix copy's; AC5 names a
+   quality for the 1,280 px copy only.
+10. `estimatedPdfBytes` assumes 250 KB a photo; the sample's synthetic
+    photos come to about 116 KB each (copy and thumbnail). AC7's device
+    check should set it.
+11. `pdf` checks `maxPages` in debug builds only (an `assert`); in a
+    release build the render's time limit is the backstop.
 
 ### S06-13 Build, keep, open, share and delete
 

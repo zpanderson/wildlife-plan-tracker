@@ -36,6 +36,17 @@ void main() {
     );
   });
 
+  test('S06-12 AC3: RPT-11\'s three sentences, which the report\'s cover '
+      'prints, are "Important"\'s first three, from one list', () {
+    expect(disclaimerParagraphs(), hasLength(3));
+    for (final bytes in [1, 500 * 1000 * 1000]) {
+      expect(
+        importantParagraphs(maxImageryBytes: bytes).take(3),
+        disclaimerParagraphs(),
+      );
+    }
+  });
+
   test('S03-20 AC2: storage limits read in whole megabytes', () {
     expect(formatStorageLimit(500 * 1000 * 1000), '500 MB');
     expect(formatStorageLimit(2500000), '2.5 MB');

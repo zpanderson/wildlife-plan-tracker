@@ -64,6 +64,80 @@ final class PdfBytes {
     return _refs(kids);
   }
 
+  /// Each page's text, in the page tree's order (S06-12): every string its
+  /// drawing shows (`Tj`, `TJ`), decoded through its font's `/ToUnicode`
+  /// map, in drawing order, joined with single spaces (`pdf`'s widgets
+  /// draw a word at a time). Enough for the app's own
+  /// drawings: Type 0 fonts with two-byte codes, set with `Tf` before
+  /// they are used.
+  List<String> get pageTexts => [for (final page in pages) pageText(page)];
+
+  /// The text of the page object [page] (see [pageTexts]).
+  String pageText(int page) {
+    final head = objects[page]!.head;
+    var resources = head;
+    final ref = RegExp(r'/Resources\s+(\d+)\s+0\s+R').firstMatch(head);
+    if (ref != null) resources = objects[int.parse(ref[1]!)]!.head;
+    final fontRefs = <String, int>{};
+    final fontDict = RegExp(r'/Font\s*<<([^>]*)>>').firstMatch(resources);
+    if (fontDict != null) {
+      for (final m in RegExp(
+        r'/([^\s/<>\[\]()]+)\s+(\d+)\s+0\s+R',
+      ).allMatches(fontDict[1]!)) {
+        fontRefs[m[1]!] = int.parse(m[2]!);
+      }
+    }
+    final contents = <int>[
+      ...switch (RegExp(r'/Contents\s*\[([^\]]*)\]').firstMatch(head)) {
+        final m? => _refs(m[1]!),
+        null => [?objects[page]!.ref('Contents')],
+      },
+    ];
+    final out = StringBuffer();
+    for (final content in contents) {
+      final drawing = latin1.decode(objects[content]!.data!);
+      Map<int, int>? map;
+      final op = RegExp(
+        r'/([^\s/<>\[\]()]+)\s+[-\d.]+\s+Tf|(\[[^\]]*\]\s*TJ|<[0-9A-Fa-f\s]*>\s*Tj)',
+      );
+      for (final m in op.allMatches(drawing)) {
+        if (m[1] != null) {
+          map = switch (fontRefs[m[1]!]) {
+            final object? => _toUnicode(object),
+            null => null,
+          };
+          continue;
+        }
+        final line = StringBuffer();
+        for (final hex in RegExp(r'<([0-9A-Fa-f\s]*)>').allMatches(m[2]!)) {
+          final digits = hex[1]!.replaceAll(RegExp(r'\s'), '');
+          for (var i = 0; i + 3 < digits.length; i += 4) {
+            final code = int.parse(digits.substring(i, i + 4), radix: 16);
+            line.writeCharCode(map?[code] ?? 0xFFFD);
+          }
+        }
+        if (out.isNotEmpty) out.write(' ');
+        out.write(line);
+      }
+    }
+    return out.toString();
+  }
+
+  /// The `/ToUnicode` map of the Type 0 font object [font]: code to
+  /// character.
+  Map<int, int> _toUnicode(int font) {
+    final head = objects[font]!.head;
+    final map = latin1.decode(objects[_ref(head, 'ToUnicode')]!.data!);
+    final at = map.indexOf('beginbfchar');
+    return {
+      if (at >= 0)
+        for (final m in RegExp(
+          r'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>',
+        ).allMatches(map.substring(at)))
+          int.parse(m[1]!, radix: 16): int.parse(m[2]!, radix: 16),
+    };
+  }
+
   /// The fonts the file holds (each Type 0 font with its CID font), read
   /// from their objects.
   List<PdfFontRead> get fonts => [

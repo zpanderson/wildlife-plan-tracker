@@ -30,10 +30,10 @@ final _wholeMegabytes = NumberFormat('#,##0.#', 'en_US');
 String formatStorageLimit(int bytes) =>
     '${_wholeMegabytes.format(bytes / 1000000)} MB';
 
-/// The "Important" section's paragraphs, in order (S03-20 AC2). The last
-/// two (O13) name the imagery provider and the most imagery the phone
-/// keeps, [maxImageryBytes] (`maxTileStoreBytes`).
-List<String> importantParagraphs({required int maxImageryBytes}) => [
+/// RPT-11's three sentences: the first three of "Important" (S03-20 AC2),
+/// which the annual report's cover prints too (S06-12 AC3). One list, so
+/// About and the cover can't drift apart.
+List<String> disclaimerParagraphs() => const [
   "Wildlife Plan Tracker isn't affiliated with or endorsed by the Texas "
       'Parks and Wildlife Department (TPWD).',
   "Using it doesn't guarantee that your appraisal district will approve "
@@ -41,6 +41,14 @@ List<String> importantParagraphs({required int maxImageryBytes}) => [
   'You are responsible for what you submit to your appraisal district. '
       "Check it against your plan, TPWD's guidelines and your district's "
       'requirements.',
+];
+
+/// The "Important" section's paragraphs, in order (S03-20 AC2): RPT-11's
+/// three ([disclaimerParagraphs]), then the rest. The last two (O13) name
+/// the imagery provider and the most imagery the phone keeps,
+/// [maxImageryBytes] (`maxTileStoreBytes`).
+List<String> importantParagraphs({required int maxImageryBytes}) => [
+  ...disclaimerParagraphs(),
   "The app doesn't give tax or legal advice.",
   'Showing or saving map imagery tells the imagery provider, the USGS '
       'National Map, roughly which area the map shows. Nothing else is sent.',
