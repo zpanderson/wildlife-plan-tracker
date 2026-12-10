@@ -1246,4 +1246,131 @@ void main() {
       );
     });
   });
+
+  group('QA S06-5 AC10 (round 3): the versions in effect, by dates alone', () {
+    PlanVersionInfo version(
+      String id,
+      int number,
+      DateTime from, {
+      DateTime? to,
+      PlanVersionStatus status = PlanVersionStatus.superseded,
+      int startYear = 2020,
+      int? endYear,
+    }) => PlanVersionInfo(
+      id: id,
+      versionNumber: number,
+      status: status,
+      effectiveFrom: from,
+      effectiveTo: to,
+      startYear: startYear,
+      endYear: endYear,
+    );
+    YearReport reportFor(
+      List<PlanVersionInfo> versions,
+      int year,
+      DateTime today, [
+      List<ReportEntry> entries = const [],
+    ]) => buildYearReport(
+      ReportInputs(
+        year: year,
+        property: const ReportProperty(id: 'p', name: 'Home Ranch'),
+        plans: PropertyPlans(
+          versions: versions,
+          practicesByVersion: {for (final v in versions) v.id: const []},
+        ),
+        entries: entries,
+        form: form,
+      ),
+      year: year,
+      today: today,
+    );
+    List<String> ids(YearReport report) => [
+      for (final v in report.cover.versionsInEffect) v.id,
+    ];
+
+    test('QA S06-5 AC10 (round 3): a past year: a version on Jan 1 only '
+        '(plan years ended before) and one from Dec 31 only are on the '
+        'cover; one ended Dec 31 before and one from Jan 1 after are not; '
+        'an entry on every day of the year names a version on the cover', () {
+      final versions = [
+        version(
+          'ended before',
+          1,
+          day(2020),
+          to: day(2025, 12, 31),
+          endYear: 2024,
+        ),
+        version('jan 1', 2, day(2026), to: day(2026), endYear: 2025),
+        version('middle', 3, day(2026, 1, 2), to: day(2026, 12, 30)),
+        version('dec 31', 4, day(2026, 12, 31), to: day(2026, 12, 31)),
+        version(
+          'next year',
+          5,
+          day(2027),
+          status: PlanVersionStatus.active,
+          startYear: 2027,
+        ),
+        const PlanVersionInfo(
+          id: 'draft',
+          versionNumber: 6,
+          status: PlanVersionStatus.draft,
+          startYear: 2026,
+        ),
+      ];
+      final entries = [
+        for (
+          var d = day(2026);
+          d.year == 2026;
+          d = d.add(const Duration(days: 1))
+        )
+          entry('e${d.month}-${d.day}', d),
+      ];
+      expect(entries, hasLength(365));
+      final report = reportFor(versions, 2026, day(2027, 3), entries);
+      expect(ids(report), ['jan 1', 'middle', 'dec 31']);
+      final onCover = {
+        for (final v in report.cover.versionsInEffect) v.versionNumber,
+      };
+      expect(report.exportedEntries, hasLength(365));
+      final named = {
+        for (final e in report.exportedEntries) e.planVersionNumber,
+      };
+      expect(named, onCover);
+      // The version that counts is still Dec 31's (versionForYear).
+      expect(report.cover.planVersion?.id, 'dec 31');
+    });
+
+    test('QA S06-5 AC10 (round 3): the current year runs to today: on Dec 30 '
+        "a version from Dec 31 isn't on the cover yet, on Dec 31 it is", () {
+      final versions = [
+        version('old', 1, day(2020), to: day(2026, 12, 30), endYear: 2025),
+        version(
+          'new',
+          2,
+          day(2026, 12, 31),
+          status: PlanVersionStatus.active,
+          startYear: 2027,
+        ),
+      ];
+      expect(ids(reportFor(versions, 2026, day(2026, 12, 30))), ['old']);
+      expect(ids(reportFor(versions, 2026, day(2026, 12, 31))), ['old', 'new']);
+      // A year after it: the new version alone; a year before any: none.
+      expect(ids(reportFor(versions, 2027, day(2027, 2))), ['new']);
+      expect(ids(reportFor(versions, 2019, day(2027, 2))), isEmpty);
+    });
+
+    test('QA S06-5 AC10 (round 3): a leap year: a version in effect on Feb 29 '
+        'only is on the cover; a version never in effect (it ends the day '
+        'before it begins) never is', () {
+      final versions = [
+        version('base', 1, day(2020)),
+        version('leap day', 2, day(2024, 2, 29), to: day(2024, 2, 29)),
+        version('never', 3, day(2024, 5, 2), to: day(2024, 5, 1)),
+      ];
+      expect(ids(reportFor(versions, 2024, day(2026, 9, 15))), [
+        'base',
+        'leap day',
+      ]);
+    });
+  });
 }
