@@ -16,8 +16,10 @@ import 'package:wildlife_plan_tracker/core/domain/about_texts.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/font_metrics.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/report/pdf/exact_width_font.dart';
 import 'package:wildlife_plan_tracker/core/report/pdf/pdf_report_renderer.dart';
@@ -541,6 +543,150 @@ void main() {
         "scan.jpg This image couldn't be added to the report.",
       );
       expect(pages, hasLength(list + 2));
+    });
+  });
+
+  group('S06-15 AC1: pages left for an attached PDF', () {
+    /// [job] rendered to [name], with what the renderer said and the file.
+    Future<(RenderedReport, PdfBytes)> render(
+      RenderJob job,
+      String name,
+    ) async {
+      final path = '${dir.path}/$name.pdf';
+      final rendered = await const PdfReportRenderer().render(job, path);
+      final pdf = PdfBytes(File(path).readAsBytesSync());
+      expect(rendered.pageCount, pdf.pageObjects);
+      return (rendered, pdf);
+    }
+
+    test('S06-15 AC1: the attached PDF\'s pages are left after the list and '
+        'the image\'s page, as many as it has, empty and without the app\'s '
+        'footer; every other page from the cover on counts them in "Page n '
+        'of N"; the index is unchanged; the renderer says where they '
+        'are', () async {
+      final (plain, plainPdf) = await render(
+        reportRenderJob(sample(), bundledFormFonts(), images: sampleImages()),
+        'plain',
+      );
+      expect(plain.attached, isEmpty);
+      final (withPages, pdf) = await render(
+        reportRenderJob(
+          sample(),
+          bundledFormFonts(),
+          images: sampleImages(),
+          attachedPdfs: {'d1': 3},
+        ),
+        'attached',
+      );
+      expect(withPages.pageCount, plain.pageCount + 3);
+      final pages = bodies(pdf);
+      final list = pages.indexWhere(
+        (t) => t.startsWith('Supporting documents'),
+      );
+      expect(
+        pages[list],
+        contains(
+          'receipt.pdf Receipt · Mar 5, 2026 Feb 3, 2026 · Brush '
+          'management',
+        ),
+      );
+      expect(pages[list], isNot(contains('Sent separately')));
+      expect(pages[list + 1], 'scan.jpg');
+      expect(withPages.attached, [
+        AttachedPagesPlace(documentId: 'd1', firstPage: list + 3, pageCount: 3),
+      ]);
+      expect(pages, hasLength(list + 5));
+      final texts = [for (final t in pdf.pageTexts) squeezed(t)];
+      final count = texts.length;
+      for (final (i, text) in texts.indexed) {
+        final footers = _footer.allMatches(text).toList();
+        if (i < 9) continue;
+        if (i >= list + 2) {
+          expect(text, isEmpty, reason: 'page ${i + 1}');
+          expect(
+            pdf.objects[pdf.pages[i]]!.head,
+            matches(RegExp(r'/MediaBox\s*\[\s*0\s+0\s+612\s+792\s*\]')),
+            reason: 'page ${i + 1}',
+          );
+        } else {
+          expect(footers, hasLength(1), reason: 'page ${i + 1}');
+          expect(footers.single[1], '${i + 1}');
+          expect(footers.single[2], '$count');
+        }
+      }
+      // The index gives the same first pages as without the PDF's pages.
+      String contents(PdfBytes pdf) => bodies(pdf)[9];
+      expect(contents(pdf), contents(plainPdf));
+      expect(bookmarks(pdf), bookmarks(plainPdf));
+    });
+
+    test('S06-15 AC1: pages left in the middle of a section, and with the '
+        'cover inserted before them: the blocks after them start a page of '
+        'their own, every page is numbered in the finished order, and the '
+        'places are read from the finished page list', () async {
+      final job = reportRenderJob(sample(), bundledFormFonts());
+      final layout = job.sections!;
+      final sections = [
+        for (final section in layout.sections)
+          if (section.section == ReportSection.documents)
+            ReportSectionLayout(section.section, [
+              const ReportHeading('Supporting documents'),
+              const ReportAttachedPages('d1', 2),
+              const ReportParagraph('Between the two'),
+              const ReportAttachedPages('d4', 1),
+              const ReportParagraph('After them'),
+            ])
+          else
+            section,
+      ];
+      final (rendered, pdf) = await render(
+        RenderJob(
+          form: job.form,
+          fonts: job.fonts,
+          logo: job.logo,
+          properties: job.properties,
+          sections: ReportLayout(
+            year: layout.year,
+            propertyName: layout.propertyName,
+            formPageCount: layout.formPageCount,
+            signPage: layout.signPage,
+            index: layout.index,
+            sections: sections,
+          ),
+        ),
+        'middle',
+      );
+      final pages = bodies(pdf);
+      final count = pages.length;
+      final list = pages.indexWhere((t) => t.startsWith('Supporting'));
+      expect(list, greaterThan(9));
+      expect(count, list + 6);
+      expect(rendered.pageCount, count);
+      expect(rendered.attached, [
+        AttachedPagesPlace(documentId: 'd1', firstPage: list + 2, pageCount: 2),
+        AttachedPagesPlace(documentId: 'd4', firstPage: list + 5, pageCount: 1),
+      ]);
+      expect(pages.sublist(list), [
+        'Supporting documents',
+        '',
+        '',
+        'Between the two',
+        '',
+        'After them',
+      ]);
+      // The app's footer on every page but the PDFs', numbered in order.
+      final footers = [
+        for (final text in pdf.pageTexts)
+          _footer.firstMatch(squeezed(text))?[0],
+      ];
+      expect(footers.sublist(list), [
+        'Home Ranch · 2026 · Page ${list + 1} of $count',
+        null,
+        null,
+        'Home Ranch · 2026 · Page ${list + 4} of $count',
+        null,
+        'Home Ranch · 2026 · Page ${list + 6} of $count',
+      ]);
     });
   });
 

@@ -102,13 +102,15 @@ Map<FormFontFile, Uint8List> bundledFontBytes() => {
 };
 
 /// The whole report's job for [report]: its form's pages, laid out from
-/// the form worked out, and its evidence sections, with [images], printed
-/// by the app at 0.6.0, in [fonts].
+/// the form worked out, and its evidence sections, with [images] and the
+/// attached PDFs' page counts [attachedPdfs] (S06-15), printed by the app
+/// at 0.6.0, in [fonts].
 RenderJob reportRenderJob(
   YearReport report,
   FormFonts fonts, {
   ReportImages images = ReportImages.none,
   String appVersion = '0.6.0+7',
+  Map<String, int> attachedPdfs = const {},
 }) {
   final form = layoutForm(report.form, report.filledForm.printedValues, fonts);
   return RenderJob(
@@ -129,6 +131,7 @@ RenderJob reportRenderJob(
       form: form,
       fonts: fonts,
       appVersion: appVersion,
+      attachedPdfs: attachedPdfs,
     ),
     images: images,
   );

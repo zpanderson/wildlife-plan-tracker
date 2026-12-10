@@ -30,6 +30,7 @@ import '../map/logged_site.dart';
 import '../photos/photo_labels.dart';
 import '../photos/photo_location.dart';
 import '../retired_practices.dart';
+import 'attached_pdfs.dart';
 import 'entry_columns.dart';
 import 'fill_rules.dart';
 import 'font_metrics.dart';
@@ -344,6 +345,24 @@ final class ReportDocumentImage extends ReportBlock {
   List<String> get cells => [missingCopyText];
 }
 
+/// An attached PDF's pages (S06-15): the renderer leaves [pageCount]
+/// empty pages here, each a page of its own, and the build puts the PDF's
+/// own pages, unchanged, in their place. The index and the footers count
+/// them. Its name is in the documents list above.
+final class ReportAttachedPages extends ReportBlock {
+  const ReportAttachedPages(this.documentId, this.pageCount)
+    : assert(pageCount > 0);
+
+  final String documentId;
+  final int pageCount;
+
+  @override
+  List<String> get cells => const [];
+
+  @override
+  String toString() => 'ReportAttachedPages($documentId, $pageCount)';
+}
+
 /// The next block starts a new page.
 final class ReportPageBreak extends ReportBlock {
   const ReportPageBreak();
@@ -418,6 +437,10 @@ final class ReportLayout {
   /// Every block, section by section.
   Iterable<ReportBlock> get blocks => sections.expand((s) => s.blocks);
 
+  /// The attached PDFs' pages (S06-15), in the package's order.
+  Iterable<ReportAttachedPages> get attachedPages =>
+      blocks.whereType<ReportAttachedPages>();
+
   /// The footer of [page] of [pages] (S06-12 AC2).
   String footer(int page, int pages) =>
       appFooterText(propertyName, year, page, pages);
@@ -427,20 +450,40 @@ final class ReportLayout {
 /// [form] pages, printed by the app at [appVersion] with [fonts]: every
 /// text goes through `printableText` for the face it is set in, so a
 /// character the fonts lack prints as "?" (D53).
+///
+/// [attachedPdfs] holds the page counts read before the build (S06-15;
+/// design 6.8, step 2), by document id: each PDF of the documents list
+/// with a count above zero goes in as its pages, after the list and the
+/// image documents' pages, in the list's order, and loses its "Sent
+/// separately". A count for any other document is ignored.
 ReportLayout layoutReport(
   YearReport report, {
   required FormPages form,
   required FormFonts fonts,
   required String appVersion,
-}) => _ReportLayouter(report, form, fonts, appVersion).run();
+  Map<String, int> attachedPdfs = const {},
+}) => _ReportLayouter(report, form, fonts, appVersion, attachedPdfs).run();
 
 final class _ReportLayouter {
-  _ReportLayouter(this.report, this.form, this.fonts, this.appVersion);
+  _ReportLayouter(
+    this.report,
+    this.form,
+    this.fonts,
+    this.appVersion,
+    Map<String, int> attachedPdfs,
+  ) : _attached = {
+        for (final document in attachablePdfs(report))
+          if (attachedPdfs[document.id] case final pages? when pages > 0)
+            document.id: pages,
+      };
 
   final YearReport report;
   final FormPages form;
   final FormFonts fonts;
   final String appVersion;
+
+  /// The attached PDFs whose pages go in, by document id.
+  final Map<String, int> _attached;
 
   /// [text] as [style]'s face prints it.
   String _p(String text, ReportTextStyle style) =>
@@ -764,7 +807,8 @@ final class _ReportLayouter {
             [
               documentKindLabel(document.kind),
               formatDate(document.addedOn),
-              if (item.mark == ReportDocumentMark.sentSeparately)
+              if (item.mark == ReportDocumentMark.sentSeparately &&
+                  !_attached.containsKey(document.id))
                 sentSeparatelyText,
               if (item.mark == ReportDocumentMark.missing)
                 documentNotOnPhoneText,
@@ -794,6 +838,11 @@ final class _ReportLayouter {
             missingCopyText: _p(imageNotAddedText, ReportTextStyle.body),
           ),
         );
+    }
+    for (final item in report.documents) {
+      if (_attached[item.document.id] case final pages?) {
+        blocks.add(ReportAttachedPages(item.document.id, pages));
+      }
     }
     return blocks;
   }

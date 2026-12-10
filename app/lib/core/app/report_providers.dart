@@ -12,6 +12,7 @@ import '../catalog/form_file_provider.dart';
 import '../catalog/form_fonts_provider.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
+import '../data/report_attached_pdfs.dart';
 import '../data/report_build_service.dart';
 import '../data/report_files.dart';
 import '../data/report_photo_copies.dart';
@@ -22,6 +23,7 @@ import '../domain/report/form_values.dart';
 import '../domain/report/year_report.dart';
 import '../platform/display_copy_maker.dart';
 import '../platform/image_size_reader.dart';
+import '../platform/pdf_pages.dart';
 import '../platform/report_share_copy.dart';
 import '../report/pdf/pdf_report_renderer.dart';
 import '../report/report_renderer.dart';
@@ -164,6 +166,10 @@ final reportBuilderProvider = Provider<ReportBuilder>(
       sizes: ref.watch(imageSizeReaderProvider),
       cacheFolder: getTemporaryDirectory,
     ).make,
+    attachedPdfs: ReportAttachedPdfs(
+      store: ref.watch(fileStoreProvider),
+      pages: ref.watch(pdfPagesProvider),
+    ),
     lock: ref.watch(storeLockProvider),
   ),
 );

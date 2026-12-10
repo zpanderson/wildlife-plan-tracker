@@ -19,6 +19,24 @@ List<String> pdfImportViolations(String path, String source) => [
 /// The one file that reaches inside `pdf` (D52 as amended).
 const pdfInternals = 'core/report/pdf/pdf_internals.dart';
 
+/// S06-15 AC4 (D10, O64): the attached PDFs' adapter, the only file under
+/// `lib/` that may import `pdfrx` or `pdfrx_engine`, or the PDFium
+/// packages they bring (`pdfium_dart`, `pdfium_flutter`).
+const pdfPagesAdapter = 'core/platform/pdf_pages.dart';
+
+final _pdfiumPackage = RegExp(
+  r'^package:(pdfrx|pdfrx_engine|pdfium_dart|pdfium_flutter)/',
+);
+
+/// S06-15 AC4's rule: one message per directive of the file at the
+/// `lib/`-relative [path] that imports or exports a PDFium package
+/// anywhere but [pdfPagesAdapter].
+List<String> pdfiumImportViolations(String path, String source) => [
+  for (final uri in directiveUris(source))
+    if (_pdfiumPackage.hasMatch(uri) && path != pdfPagesAdapter)
+      '$path imports $uri',
+];
+
 void main() {
   group('S06-11 AC1: only core/report/pdf/ imports package:pdf (D52)', () {
     test('S06-11 AC1: no file under lib/ outside core/report/pdf/ imports '
@@ -113,6 +131,131 @@ import 'package:pdf/widgets.dart' as pw;
           "import 'package:pdfrx/pdfrx.dart';\n",
         ),
         isEmpty,
+      );
+    });
+  });
+
+  group('S06-15 AC4: only the adapter in core/platform/ imports pdfrx or '
+      'pdfrx_engine (D10, O64)', () {
+    test('S06-15 AC4: no file under lib/ but core/platform/pdf_pages.dart '
+        'imports package:pdfrx, package:pdfrx_engine or the PDFium '
+        'packages', () {
+      final sources = libSources('');
+      expect(sources, contains(pdfPagesAdapter));
+      final violations = [
+        for (final MapEntry(key: path, value: source) in sources.entries)
+          ...pdfiumImportViolations(path, source),
+      ];
+      expect(violations, isEmpty);
+    });
+
+    test('S06-15 AC4: the check fails on either package imported or '
+        'exported anywhere else, core/platform/ and core/report/pdf/ '
+        'included, and in a conditional import; it allows the adapter', () {
+      for (final path in [
+        'core/platform/document_opener.dart',
+        'core/platform/pdf_pages_adapter.dart',
+        'core/report/pdf/pdf_report_renderer.dart',
+        'core/data/report_attached_pdfs.dart',
+        'features/reports/report_screen.dart',
+        'app.dart',
+      ]) {
+        expect(
+          pdfiumImportViolations(
+            path,
+            "import 'package:pdfrx/pdfrx.dart';\n"
+            "import 'package:pdfrx_engine/pdfrx_engine.dart' as engine;\n",
+          ),
+          [
+            '$path imports package:pdfrx/pdfrx.dart',
+            '$path imports package:pdfrx_engine/pdfrx_engine.dart',
+          ],
+          reason: path,
+        );
+        expect(
+          pdfiumImportViolations(
+            path,
+            "export 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;\n",
+          ),
+          hasLength(1),
+          reason: path,
+        );
+        expect(
+          pdfiumImportViolations(
+            path,
+            "import 'pdf_pages_stub.dart'\n"
+            "    if (dart.library.io) 'package:pdfrx_engine/pdfrx_engine.dart';\n",
+          ),
+          ['$path imports package:pdfrx_engine/pdfrx_engine.dart'],
+          reason: path,
+        );
+      }
+      expect(
+        pdfiumImportViolations(
+          pdfPagesAdapter,
+          "import 'package:pdfrx/pdfrx.dart';\n"
+          "import 'package:pdfrx_engine/pdfrx_engine.dart';\n",
+        ),
+        isEmpty,
+      );
+      // `pdf` is not `pdfrx`.
+      expect(
+        pdfiumImportViolations(
+          'core/report/pdf/pdf_form_pages.dart',
+          "import 'package:pdf/pdf.dart';\n",
+        ),
+        isEmpty,
+      );
+    });
+
+    test('S06-15 AC4: directiveUris returns each if (…) configuration\'s '
+        'address of a conditional import or export, after the directive\'s '
+        'own, however the directive is spread over lines', () {
+      expect(
+        directiveUris(
+          "import 'a.dart' if (dart.library.io) 'b.dart';\n"
+          'export "c.dart"\n'
+          '    if (dart.library.js_interop) "d.dart"\n'
+          "    if (dart.library.io == 'true') 'e.dart'\n"
+          '    show C;\n'
+          "import 'package:x/y.dart' as y;\n"
+          "part 'f.g.dart';\n",
+        ),
+        [
+          'a.dart',
+          'b.dart',
+          'c.dart',
+          'd.dart',
+          'e.dart',
+          'package:x/y.dart',
+          'f.g.dart',
+        ],
+      );
+    });
+
+    test('S06-15 AC4: a conditional import of package:pdf/src/ outside '
+        "pdf_internals.dart fails S06-11 AC1's rule, and one of package:pdf "
+        'outside core/report/pdf/ too', () {
+      const planted =
+          "import 'a.dart' if (dart.library.io) "
+          "'package:pdf/src/pdf/format/num.dart';\n";
+      for (final path in [
+        'core/report/pdf/pdf_form_pages.dart',
+        'core/report/report_renderer.dart',
+        'core/platform/pdf_pages.dart',
+      ]) {
+        expect(pdfImportViolations(path, planted), [
+          '$path imports package:pdf/src/pdf/format/num.dart',
+        ], reason: path);
+      }
+      expect(pdfImportViolations(pdfInternals, planted), isEmpty);
+      expect(
+        pdfImportViolations(
+          'core/platform/pdf_pages.dart',
+          "export 'a.dart'\n"
+              "    if (dart.library.io) 'package:pdf/pdf.dart';\n",
+        ),
+        ['core/platform/pdf_pages.dart imports package:pdf/pdf.dart'],
       );
     });
   });

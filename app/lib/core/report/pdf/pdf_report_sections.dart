@@ -20,6 +20,11 @@
 ///   footer's "Page 12 of 38" are read when the pages are drawn, from the
 ///   finished page list. Each section is a bookmark.
 /// - **Every `MultiPage` sets `maxPages`** (S06-12 AC1; a scan holds it).
+/// - **An attached PDF's pages** ([ReportAttachedPages], S06-15) are left
+///   as that many empty Letter pages, each a page of the file with no
+///   footer, between the `MultiPage`s of the blocks around them; the page
+///   list counts them, so the index and "Page 12 of 38" do. The build puts
+///   the PDF's own pages in their place ([attachedPlaces]).
 library;
 
 import 'dart:io';
@@ -28,6 +33,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../domain/report/attached_pdfs.dart';
 import '../../domain/report/font_metrics.dart';
 import '../../domain/report/report_layout.dart';
 import '../../domain/report/year_report.dart';
@@ -73,6 +79,22 @@ final class PdfReportSections {
   /// Each section's first page, the form's included.
   final firstPages = <ReportSection, PdfPage>{};
 
+  /// The pages left for each attached PDF: its first, and how many.
+  final _attached = <({String documentId, PdfPage first, int count})>[];
+
+  /// Where the attached PDFs' pages go, from the finished page list.
+  List<AttachedPagesPlace> get attachedPlaces {
+    final pages = _pdf.pdfPageList.pages;
+    return [
+      for (final left in _attached)
+        AttachedPagesPlace(
+          documentId: left.documentId,
+          firstPage: pages.indexOf(left.first) + 1,
+          pageCount: left.count,
+        ),
+    ];
+  }
+
   PdfDocument get _pdf => document.document;
 
   pw.Font _font(FormFontFile file) =>
@@ -116,7 +138,43 @@ final class PdfReportSections {
     }
   }
 
+  /// Generates [section]'s pages, inserted at [index] or after the pages
+  /// there are: its blocks in `MultiPage`s, and at each attached PDF the
+  /// pages left for it.
   void _generate(ReportSectionLayout section, int? index) {
+    final pages = _pdf.pdfPageList.pages;
+    var at = index;
+    var run = <ReportBlock>[];
+    void flush() {
+      if (run.isEmpty) return;
+      final before = pages.length;
+      _generateBlocks(run, at);
+      if (at case final i?) at = i + pages.length - before;
+      run = [];
+    }
+
+    for (final block in section.blocks) {
+      if (block is! ReportAttachedPages) {
+        run.add(block);
+        continue;
+      }
+      flush();
+      final first = PdfPage(_pdf, pageFormat: PdfPageFormat.letter, index: at);
+      if (at case final i?) at = i + 1;
+      for (var i = 1; i < block.pageCount; i++) {
+        PdfPage(_pdf, pageFormat: PdfPageFormat.letter, index: at);
+        if (at case final i?) at = i + 1;
+      }
+      _attached.add((
+        documentId: block.documentId,
+        first: first,
+        count: block.pageCount,
+      ));
+    }
+    flush();
+  }
+
+  void _generateBlocks(List<ReportBlock> blocks, int? index) {
     final page = pw.MultiPage(
       pageTheme: pw.PageTheme(
         pageFormat: PdfPageFormat.letter,
@@ -125,7 +183,7 @@ final class PdfReportSections {
       ),
       maxPages: blockMaxPages,
       footer: _footer,
-      build: (_) => [for (final block in section.blocks) _block(block)],
+      build: (_) => [for (final block in blocks) _block(block)],
     );
     page.generate(document, index: index);
     _pages.add(page);
@@ -257,6 +315,8 @@ final class PdfReportSections {
           missingCopyText: missingCopyText,
         ),
       ),
+    // Left as pages of their own by [_generate]; never in a MultiPage.
+    ReportAttachedPages() => pw.SizedBox(),
     ReportPageBreak() => pw.NewPage(),
     ReportGap(:final height) => pw.SizedBox(height: height),
   };

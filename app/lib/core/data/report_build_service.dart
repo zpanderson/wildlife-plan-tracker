@@ -9,10 +9,15 @@
 ///    (`layoutReport`, S06-12) are worked out: pure and fast.
 /// 2. On the main isolate, the photos' and picture documents' report
 ///    copies are made (`ReportPhotoCopies`, S06-12); they are deleted when
-///    the build ends, however it ends.
+///    the build ends, however it ends. The attached PDFs' pages are counted
+///    (`ReportAttachedPdfs`, S06-15), and the evidence sections are laid
+///    out with them, so the index and "Page n of N" count them.
 /// 3. In a spawned isolate, the renderer writes a temporary file
 ///    (`RenderRun`): "Stop" and the time limit kill it, and the file it was
-///    writing goes.
+///    writing goes. It leaves empty pages for the attached PDFs, and their
+///    own pages are then put in those places (S06-15). When they can't be
+///    (F7), the file is rendered again with those PDFs listed as "Sent
+///    separately", and the build goes on.
 /// 4. The file is hashed, moved into the file store under the new row's id
 ///    (a UUID v4 made before the move), and the `reports` row and its
 ///    `file_states` row are written in one transaction (D5).
@@ -44,6 +49,7 @@ import '../platform/file_store.dart';
 import '../platform/plan_file_picker.dart' show PickedFile;
 import '../report/render_isolate.dart';
 import '../report/report_renderer.dart';
+import 'report_attached_pdfs.dart';
 import 'report_photo_copies.dart';
 import 'report_service.dart';
 import 'repositories/report_repository.dart';
@@ -143,6 +149,7 @@ class ReportBuildService implements ReportBuilder {
     required this.workFolder,
     required this.readAsset,
     this.copies,
+    this.attachedPdfs,
     this.lock,
     this.appVersion = app.appVersion,
     this.timeLimit = renderTimeLimit,
@@ -167,6 +174,11 @@ class ReportBuildService implements ReportBuilder {
   /// `ReportPhotoCopies.make`). Null makes none: each prints as an empty
   /// frame.
   final ReportCopiesMaker? copies;
+
+  /// Counts the attached PDFs' pages and puts them in (step 2 and after
+  /// step 3; S06-15). Null puts none in: each is listed as "Sent
+  /// separately".
+  final ReportAttachedPdfs? attachedPdfs;
 
   /// Held while the file moves into the store and its rows are written, so
   /// a restore never swaps the store's files in between (S03-26).
@@ -219,12 +231,17 @@ class ReportBuildService implements ReportBuilder {
       report.filledForm.printedValues,
       request.fonts,
     );
-    final sections = layoutReport(
-      report,
-      form: pages,
-      fonts: request.fonts,
-      appVersion: appVersion,
-    );
+    ReportLayout sectionsWith(Map<String, AttachedPdfFile> attached) =>
+        layoutReport(
+          report,
+          form: pages,
+          fonts: request.fonts,
+          appVersion: appVersion,
+          attachedPdfs: {
+            for (final file in attached.values) file.documentId: file.pageCount,
+          },
+        );
+    final sections = sectionsWith(const {});
     final fonts = {
       for (final file in FormFontFile.values) file: await readAsset(file.asset),
     };
@@ -235,10 +252,15 @@ class ReportBuildService implements ReportBuilder {
     if (build._stopped) return const ReportBuildStopped();
 
     // Step 2: the report copies, on this isolate; gone when the build ends.
+    // Then the attached PDFs' pages, counted (never throws).
     final made = await copies?.call(report, propertyId: request.propertyId);
     try {
       if (build._stopped) return const ReportBuildStopped();
-      final job = RenderJob(
+      final attached =
+          await attachedPdfs?.read(report, propertyId: request.propertyId) ??
+          const <String, AttachedPdfFile>{};
+      if (build._stopped) return const ReportBuildStopped();
+      RenderJob jobWith(Map<String, AttachedPdfFile> attached) => RenderJob(
         form: pages,
         fonts: fonts,
         logo: logo,
@@ -248,25 +270,34 @@ class ReportBuildService implements ReportBuilder {
           form: report.form,
           appVersion: appVersion,
         ),
-        sections: sections,
+        sections: attached.isEmpty ? sections : sectionsWith(attached),
         images: made?.images ?? ReportImages.none,
       );
-      return await _render(request, build, job, (
-        id: newId(),
-        planVersionId: report.cover.planVersion?.id,
-        formRevision: report.form.revision,
-        sections: [for (final s in printedSections(sections)) s.name],
-      ));
+      return await _render(
+        request,
+        build,
+        jobWith(attached),
+        (
+          id: newId(),
+          planVersionId: report.cover.planVersion?.id,
+          formRevision: report.form.revision,
+          sections: [for (final s in printedSections(sections)) s.name],
+        ),
+        attached: attached,
+        withoutAttached: () => jobWith(const {}),
+      );
     } finally {
       await made?.delete();
     }
   }
 
   /// Steps 3 and 4: renders [job] to a temporary file named by [planned]'s
-  /// id, then hashes it, moves it into the store and records it with
+  /// id, puts the [attached] PDFs' pages in the places it left for them,
+  /// then hashes it, moves it into the store and records it with
   /// [planned]'s plan version, form revision and sections, and its pages,
-  /// size and hash. The temporary file goes
-  /// in every case.
+  /// size and hash. When the attached pages can't be put in, it renders
+  /// [withoutAttached]'s job instead (F7). The temporary file goes in
+  /// every case.
   Future<ReportBuildOutcome> _render(
     ReportBuildRequest request,
     _Build build,
@@ -277,12 +308,16 @@ class ReportBuildService implements ReportBuilder {
       String formRevision,
       List<String> sections,
     })
-    planned,
-  ) async {
+    planned, {
+    Map<String, AttachedPdfFile> attached = const {},
+    RenderJob Function()? withoutAttached,
+  }) async {
     final id = planned.id;
     final folder = await workFolder();
     await folder.create(recursive: true);
     final temp = File(p.join(folder.path, '$id.pdf'));
+    // The rendered file with the attached PDFs' pages put in.
+    final withPages = File(p.join(folder.path, '$id.pages.pdf'));
     try {
       if (build._stopped) return const ReportBuildStopped();
       final run = await RenderRun.start(
@@ -303,6 +338,32 @@ class ReportBuildService implements ReportBuilder {
           done = report;
       }
       if (build._stopped) return const ReportBuildStopped();
+
+      // The attached PDFs' pages, in the places the render left for them.
+      if (done.attached.isNotEmpty) {
+        final put =
+            await attachedPdfs?.insert(
+              source: temp.path,
+              target: withPages.path,
+              places: done.attached,
+              files: attached,
+              timeLimit: timeLimit,
+            ) ??
+            false;
+        if (build._stopped) return const ReportBuildStopped();
+        if (put) {
+          await withPages.rename(temp.path);
+        } else if (withoutAttached != null) {
+          // F7: rendered again, with the PDFs listed as "Sent separately".
+          await _deleteQuietly(temp);
+          return await _render(request, build, withoutAttached(), planned);
+        } else {
+          return ReportBuildFailed(
+            timedOut: false,
+            error: StateError("The attached PDFs' pages weren't put in"),
+          );
+        }
+      }
 
       // Step 4: hash, move into the store, and record, the rows in one
       // transaction.
@@ -329,6 +390,7 @@ class ReportBuildService implements ReportBuilder {
       return await (lock?.run(keep) ?? keep());
     } finally {
       await _deleteQuietly(temp);
+      await _deleteQuietly(withPages);
     }
   }
 

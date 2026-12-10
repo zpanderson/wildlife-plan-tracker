@@ -174,8 +174,9 @@ enum ReportDocumentMark {
   /// An image: it becomes a page.
   page,
 
-  /// A PDF (until S06-15 appends its pages), or a Word, ODT, RTF or text
-  /// file: listed as "Sent separately".
+  /// A PDF, or a Word, ODT, RTF or text file: listed as "Sent
+  /// separately". A PDF whose pages a build counts goes in as its own
+  /// pages instead (S06-15, `attached_pdfs.dart`).
   sentSeparately,
 
   /// Not on this phone: listed only.

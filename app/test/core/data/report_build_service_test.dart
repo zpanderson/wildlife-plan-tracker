@@ -8,18 +8,26 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/report_attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 import 'package:wildlife_plan_tracker/core/report/pdf/pdf_report_renderer.dart';
 import 'package:wildlife_plan_tracker/core/report/report_renderer.dart';
 
 import '../../support/form_discard_helpers.dart' show refuseWrites;
 import '../../support/pdf_bytes.dart';
+import '../../support/pdf_page_fakes.dart';
 import '../../support/report_build_fakes.dart';
 import 'data_test_helpers.dart';
 
@@ -51,6 +59,7 @@ void main() {
     ReportRenderer renderer = const WritingRenderer(),
     Duration? timeLimit,
     ReportCopiesMaker? copies,
+    PdfPages? pdfPages,
   }) => testReportBuildService(
     data.db,
     store: store,
@@ -59,6 +68,9 @@ void main() {
     clock: data.stamps.clock,
     timeLimit: timeLimit ?? const Duration(minutes: 3),
     copies: copies,
+    attachedPdfs: pdfPages == null
+        ? null
+        : ReportAttachedPdfs(store: store, pages: pdfPages),
   );
 
   Future<ReportBuildOutcome> build({
@@ -176,6 +188,165 @@ void main() {
       expect(row.sizeBytes, bytes.length);
       expect(row.contentHash, sha256.convert(bytes).toString());
       expect(filesUnder(work), isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  });
+
+  group('S06-15: attached PDFs as pages in the build', () {
+    /// An entry of Feb 3, 2026 with a PDF receipt this phone holds (its
+    /// `file_states` row and its file in the store, at the place its ids
+    /// make); the document's id.
+    Future<String> entryWithPdf() async {
+      final entry = await data.entries.add(
+        EntryFields(
+          propertyId: ranch.id,
+          activity: Activity.habitatControl,
+          startDate: DateTime.utc(2026, 2, 3),
+          description: 'Cleared a trail',
+        ),
+      );
+      final document = await data.writer.insert(
+        data.db.documents,
+        DocumentsCompanion(
+          propertyId: Value(ranch.id),
+          logEntryId: Value(entry.id),
+          kind: const Value(DocumentKind.receipt),
+          fileName: const Value('receipt.pdf'),
+          localPath: const Value('documents/somewhere-else.pdf'),
+        ),
+        data.stamps.stamp,
+      );
+      await data.db.customStatement(
+        'INSERT INTO file_states (id, created_at, created_by, updated_at, '
+        'updated_by, file_id, kind, has_original) VALUES (?, ?, ?, ?, ?, ?, '
+        '?, 1)',
+        [
+          newId(),
+          '2026-03-14T10:30:15.123Z',
+          'user-1',
+          '2026-03-14T10:30:15.123Z',
+          'user-1',
+          document.id,
+          'document',
+        ],
+      );
+      final key = FileKey(
+        kind: FileKind.document,
+        propertyId: ranch.id,
+        rowId: document.id,
+        extension: 'pdf',
+      );
+      File(p.join(root.path, key.relativePath))
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('%PDF-1.7\n');
+      return document.id;
+    }
+
+    /// [pdf]'s pages' words, each run of white space one space.
+    String words(PdfBytes pdf) =>
+        pdf.pageTexts.join(' ').replaceAll(RegExp(r'\s+'), ' ');
+
+    /// The kept file of the only reports row, read.
+    Future<(Report, PdfBytes)> kept() async {
+      final row = (await reportRows()).single;
+      final bytes = File(p.join(root.path, 'reports/${ranch.id}/${row.id}.pdf'))
+          .readAsBytesSync();
+      expect(row.sizeBytes, bytes.length);
+      expect(row.contentHash, sha256.convert(bytes).toString());
+      return (row, PdfBytes(bytes));
+    }
+
+    test('S06-15 AC1: the PDF\'s pages are counted before the render, from '
+        'the place its ids make (AC3), and the render leaves them after the '
+        'documents list; they are put in, and the row counts them', () async {
+      final documentId = await entryWithPdf();
+      final none = await service(
+        renderer: const PdfReportRenderer(),
+        pdfPages: const NoPdfPages(),
+      ).start(reportBuildRequest(ranch.id)).outcome;
+      expect(none, isA<ReportBuilt>(), reason: _why(none));
+      final (plainRow, plain) = await kept();
+      expect(words(plain), contains('Sent separately'));
+      await data.db.delete(data.db.reports).go();
+      await data.db.customStatement(
+        "DELETE FROM file_states WHERE kind = 'report'",
+      );
+
+      final pages = FakePdfPages(
+        counts: {'$documentId.pdf': const PdfPagesCounted(4)},
+      );
+      final outcome = await service(
+        renderer: const PdfReportRenderer(),
+        pdfPages: pages,
+      ).start(reportBuildRequest(ranch.id)).outcome;
+      expect(outcome, isA<ReportBuilt>(), reason: _why(outcome));
+      final (row, pdf) = await kept();
+      final place = p.join(root.path, 'documents/${ranch.id}/$documentId.pdf');
+      expect(pages.counted, [place]);
+      expect(row.pageCount, plainRow.pageCount + 4);
+      expect(row.pageCount, pdf.pageObjects);
+      expect(jsonDecode(row.sections), jsonDecode(plainRow.sections));
+      final asked = pages.inserts.single;
+      expect(asked.source, p.join(work.path, '${row.id}.pdf'));
+      expect(asked.target, p.join(work.path, '${row.id}.pages.pdf'));
+      expect(asked.inserts, [
+        PdfPagesInsert(
+          place,
+          AttachedPagesPlace(
+            documentId: documentId,
+            firstPage: plainRow.pageCount + 1,
+            pageCount: 4,
+          ),
+        ),
+      ]);
+      // The list doesn't say "Sent separately" for it; its pages are last.
+      expect(words(pdf), isNot(contains('Sent separately')));
+      expect(
+        [
+          for (final page in pdf.pages.skip(plainRow.pageCount))
+            pdf.pageText(page),
+        ],
+        ['', '', '', ''],
+      );
+      expect(filesUnder(work), isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('S06-15 AC2, AC3 (F7): when the pages can\'t be put in, the file is '
+        'rendered again with the PDF listed as "Sent separately", and the '
+        'build is kept; a PDF that can\'t be counted never reaches the '
+        'render', () async {
+      final documentId = await entryWithPdf();
+      final pages = FakePdfPages(
+        counts: {'$documentId.pdf': const PdfPagesCounted(2)},
+      )..insertSucceeds = false;
+      final outcome = await service(
+        renderer: const PdfReportRenderer(),
+        pdfPages: pages,
+      ).start(reportBuildRequest(ranch.id)).outcome;
+      expect(outcome, isA<ReportBuilt>(), reason: _why(outcome));
+      final (row, pdf) = await kept();
+      expect(pages.inserts, hasLength(1));
+      expect(words(pdf), contains('Sent separately'));
+      expect(row.pageCount, pdf.pageObjects);
+      expect([
+        for (final page in pdf.pages) pdf.pageText(page),
+      ], isNot(contains('')));
+      expect(filesUnder(work), isEmpty);
+
+      // A password: listed, no insert asked for, and the build kept.
+      await data.db.delete(data.db.reports).go();
+      final locked = FakePdfPages(
+        counts: {
+          '$documentId.pdf': const PdfPagesNotRead(PdfNotReadReason.password),
+        },
+      );
+      final second = await service(
+        renderer: const PdfReportRenderer(),
+        pdfPages: locked,
+      ).start(reportBuildRequest(ranch.id)).outcome;
+      expect(second, isA<ReportBuilt>(), reason: _why(second));
+      expect(locked.inserts, isEmpty);
+      final (_, lockedPdf) = await kept();
+      expect(words(lockedPdf), contains('Sent separately'));
     }, timeout: const Timeout(Duration(minutes: 3)));
   });
 
