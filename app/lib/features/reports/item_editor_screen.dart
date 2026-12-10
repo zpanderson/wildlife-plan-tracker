@@ -245,10 +245,12 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
   );
 
   /// The validation of field [key]'s [text] as typed (NFR-14; S06-4 AC2):
-  /// "Use 200 characters or fewer".
-  String? _textError(FormFieldDef def, String? text) {
+  /// "Use 200 characters or fewer". Only an answer is checked: while the
+  /// field shows the app's value, which Save doesn't write, its length
+  /// never blocks Save (D06-2).
+  String? _textError(FormFieldDef def, String key, String? text) {
     final max = def.maxLength;
-    if (max == null || text == null) return null;
+    if (max == null || text == null || _answers[key] == null) return null;
     return maxLengthError(text, max);
   }
 
@@ -375,14 +377,43 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
           // typing: the error says it (NFR-14).
           maxLength: long ? def.maxLength : null,
           maxLengthEnforcement: MaxLengthEnforcement.none,
+          buildCounter: _counter,
           textCapitalization: TextCapitalization.sentences,
-          validator: (text) => _textError(def, text),
+          validator: (text) => _textError(def, key, text),
           onChanged: (text) => _set(key, text),
         );
       case FormFieldKind.unknown:
         // A kind this build doesn't know: its label only (D16).
         return Text(field.label, key: ValueKey('item-unknown-$key'));
     }
+  }
+
+  /// A box's counter, "12/2,000" (S06-9 AC1): the user-perceived
+  /// characters typed, as Flutter's own counter counts them, then the
+  /// limit with its comma, as "Use 2,000 characters or fewer" writes it.
+  /// A screen reader hears how many are left, as with Flutter's counter.
+  static Widget? _counter(
+    BuildContext context, {
+    required int currentLength,
+    required bool isFocused,
+    required int? maxLength,
+  }) {
+    if (maxLength == null) return null;
+    final theme = Theme.of(context);
+    final over = currentLength > maxLength;
+    return Text(
+      characterCounterText(currentLength, maxLength),
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: over
+            ? theme.colorScheme.error
+            : theme.colorScheme.onSurfaceVariant,
+      ),
+      overflow: TextOverflow.ellipsis,
+      semanticsLabel: MaterialLocalizations.of(context)
+          .remainingTextFieldCharacterCount(
+            (maxLength - currentLength).clamp(0, maxLength),
+          ),
+    );
   }
 
   /// Under a field: "Copied from 2025" while its copied answer is as

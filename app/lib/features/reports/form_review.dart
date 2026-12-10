@@ -5,7 +5,7 @@ import '../../core/domain/report/form_values.dart';
 import '../../core/domain/report/report_review.dart';
 
 /// The key of Part I's part in the form's file (design 7; permanent, D6):
-/// its lines link to Property details.
+/// its lines link to Property details, but the year's.
 const partOneKey = 'part1';
 
 /// What the form review asks the screen to do; the screen does the writes
@@ -38,7 +38,7 @@ final class FormReviewActions {
 
 /// "The form" (S06-8 AC2 to AC5, AC8; S06-9 AC4, AC7, AC9; design 6.1, 7):
 /// the year's form by part, as the PDF will print it. Part I's lines, each
-/// with "Edit in Property details"; Part II's seven boxes with the app's
+/// but the year's with "Edit in Property details"; Part II's seven boxes with the app's
 /// reading beside each; Part III; Part IV by activity, the items with work
 /// or an answer first and open, then the practices on a line of their own,
 /// then the rest under "Not done this year (n)", closed; and Part V, whose
@@ -203,7 +203,8 @@ class FormReview extends StatelessWidget {
               onKeep: field.copiedFromYear == null
                   ? null
                   : () => actions.keep(field),
-              onEditPropertyDetails: partKey == partOneKey
+              onEditPropertyDetails:
+                  partKey == partOneKey && def.fill?.known != FillRuleName.year
                   ? actions.editPropertyDetails
                   : null,
             ),
@@ -292,7 +293,8 @@ class _ItemTile extends StatelessWidget {
 /// AC3): a box checked or not, a choice's option, a blank's text. Part
 /// II's boxes carry the app's reading and the unplanned work hint (S06-6
 /// AC4); a copied answer "Keep" (S06-9 AC4); Part I's lines "Edit in
-/// Property details" (S06-8 AC2).
+/// Property details" (S06-8 AC2), but the year's: the year is the report's
+/// own value, which Property details doesn't hold.
 class _FieldRow extends StatelessWidget {
   const _FieldRow({
     required this.field,

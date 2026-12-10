@@ -99,7 +99,7 @@ void main() {
       expect(find.byType(ReportItemEditorScreen), findsNothing);
       expect(find.byType(ReportScreen), findsOneWidget);
       expect(await w.storedAnswers(2026), {phone: ('512-555-0100', null)});
-    }, skip: true); // D06-2: Save is blocked by the owners' line's error.
+    });
 
     testWidgets('QA S06-9 AC2 (round 4, D06-2): a practice burned eleven '
         'times in five-day ranges, whose dates of work run past the line\'s '
@@ -143,38 +143,6 @@ void main() {
       await save(tester);
       expect(find.byType(ReportItemEditorScreen), findsNothing);
       expect(await w.storedAnswers(2026), {acres: ('400', null)});
-    }, skip: true); // D06-2: Save is blocked by the dates line's error.
-
-    testWidgets('QA S06-9 AC1 (round 4, D06-2, as built): today Save shows '
-        '"Use 200 characters or fewer" under the owners\' line the user '
-        'never touched, writes nothing and stays open', (tester) async {
-      w.ranch = await w.app.seedProperty(
-        const PropertyFields(name: 'Fitzgerald Ranch', county: 'Llano'),
-        owners: _owners,
-        accountNumbers: ['R-0001'],
-      );
-      await w.app.setLastProperty(w.ranch.id);
-      await openEditor(tester, 'part1');
-      const owners = 'pwd888.part1.owner_name';
-      await enter(tester, 'pwd888.part1.phone', '512-555-0100');
-      expect(
-        find.descendant(
-          of: text(owners),
-          matching: find.text('Use 200 characters or fewer'),
-        ),
-        findsNothing,
-        reason: 'no error before Save: the line was never touched',
-      );
-      await save(tester);
-      expect(
-        find.descendant(
-          of: text(owners),
-          matching: find.text('Use 200 characters or fewer'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(ReportItemEditorScreen), findsOneWidget);
-      expect(await w.storedAnswers(2026), isEmpty);
     });
   });
 }

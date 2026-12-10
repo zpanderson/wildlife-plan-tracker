@@ -2579,6 +2579,67 @@ change; the only writes are S06-4's (`saveAnswers`, `writeAnswer`,
    restore or a tapped reminder could); the `FormSession` change above
    covers every form.
 
+**Fixed D06-2, with the next fix's three changes (developer,
+2026-12-10, on `a343b66`).** No package, no schema change, nothing
+stored changes.
+
+*D06-2* (AC2): in
+`app/lib/features/reports/item_editor_screen.dart`, `_textError` now
+takes the field's key and checks a line's length only while it holds an
+answer (`_answers[key] != null`). A line showing the app's value, which
+Save doesn't write, never blocks Save; a line the user types in becomes
+an answer and is checked as before (AC1's tests unchanged). Tests: QA's
+two "QA S06-9 AC2 (round 4, D06-2): …" tests have their `skip` removed,
+and "QA S06-9 AC1 (round 4, D06-2, as built): …" is deleted (T3), in
+`app/test/features/reports/item_editor_screen_qa_test.dart`; new in
+`app/test/features/reports/item_editor_screen_test.dart`, "S06-9 AC3
+(D06-2): a line typed past its 200 characters shows its error; "Use the
+app's value" brings back an app value longer than 200 characters with
+no error, and Save writes null and closes". All three failed with the
+fix reverted and pass with it.
+
+*Observation 15* (AC4, S06-4 AC5): `latestEarlierYear`
+(`app/lib/core/data/report_service.dart`) takes the latest earlier year
+with a live, non-null answer that reads as one and whose key the form
+marks `carry`, the same test `startFromYear` copies by; so the offer,
+the menu and `earlierAnswersYearProvider` (its doc comment in
+`app/lib/core/app/report_providers.dart`) never name a year that copies
+nothing. Tests: QA's "QA S06-9 AC4 (round 4, as built, observation 15)
+…" is deleted from `form_review_qa_test.dart` (T3); new in
+`form_review_test.dart`, "S06-9 AC4: with 2025's only answer one that
+doesn't copy (Part I's phone), neither the offer nor the menu shows;
+with 2024's answer that copies, both name 2024, and the copy takes it
+from 2024". In `app/test/core/data/report_service_test.dart`, S06-4's
+"it takes the latest earlier year even when that year has nothing that
+carries …" (copied 0 from 2025) is now "a latest year with nothing that
+carries is passed over for the year before it with an answer that
+copies" (copied 1 from 2024), and "with earlier answers but none that
+carries, there is no earlier year: it writes nothing and gives null" is
+new.
+
+*The year's Part I line* (S06-8 AC2): `form_review.dart` gives Part I's
+lines "Edit in Property details" except the field whose fill rule is
+`year` (`FillRuleName.year`, read from the form's file rather than a
+key). The test "S06-8 AC2" (`form_review_test.dart`) now holds the year's
+line with its value and no link, and eight links in all.
+
+*The counter* (AC1): the box of several lines has `buildCounter`, which
+shows `characterCounterText` (new in `app/lib/core/domain/text_input.dart`,
+`formatNumber` on both sides): "12/2,000", "2,001/2,000". It counts as
+Flutter's counter does (user-perceived characters, untrimmed), is gray
+(`onSurfaceVariant`, `bodySmall`) and red past the limit, and a screen
+reader hears Flutter's "n characters remaining". Tests: "S06-9 AC1"'s
+first test reads "n/2,000"; its second, "Cafe" with a combining accent
+and seven letters reads "12/2,000", and 2,001 characters "2,001/2,000";
+`app/test/core/domain/text_input_test.dart` (new) for the text.
+
+*Runs:* `flutter analyze`: no issues; `dart format --set-exit-if-changed
+lib test tool`: 0 changed. The committed shards (T4), one at a time,
+751 files: shard 1 of 3, 251 files, 3,754 passed, 3 skipped (18:27);
+shard 2, 250 files, 3,333 passed, 1 skipped (20:09); shard 3, 250
+files, 3,419 passed, 8 skipped (22:47). 10,506 passed, 12 skipped (round
+3's 12; D06-2's 2 are no longer skipped). Status left for QA.
+
 ### S06-10 The form's pages: layout, growth, fonts and characters
 
 Status: Done (QA Sprint 6 round 3; observation 14 on the fonts' source)

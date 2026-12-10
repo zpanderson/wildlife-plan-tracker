@@ -229,29 +229,5 @@ void main() {
       });
       expect(offer, findsNothing);
     });
-
-    testWidgets('QA S06-9 AC4 (round 4, as built, observation 15): when '
-        "2025's only answer is one that isn't carried (Part I's phone), 2026 "
-        'still offers "Start from 2025\'s answers"; tapping it copies '
-        'nothing, says "No answers to copy from 2025." and never looks at '
-        "2024's carried answer", (tester) async {
-      await w.seedRanch();
-      await w.answer(2024, {'pwd888.part3.member': 'yes'});
-      await w.answer(2025, {'pwd888.part1.phone': '512-555-0100'});
-      await open(tester);
-      final offer = find.byKey(const ValueKey('report-start-from'));
-      await showInReview(tester, offer);
-      expect(
-        find.descendant(
-          of: offer,
-          matching: find.text("Start from 2025's answers"),
-        ),
-        findsOneWidget,
-      );
-      await tapInReview(tester, offer);
-      expect(find.text('No answers to copy from 2025.'), findsOneWidget);
-      expect(await w.storedAnswers(2026), isEmpty);
-      expect(offer, findsOneWidget, reason: 'still offered');
-    });
   });
 }

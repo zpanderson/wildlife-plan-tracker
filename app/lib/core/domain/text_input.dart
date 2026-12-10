@@ -37,6 +37,12 @@ int characterCount(String text) => text.characters.length;
 String tooLongMessage(int max) =>
     'Use ${formatNumber(max)} characters or fewer';
 
+/// A box's counter: the [count] of characters typed (as [characterCount]
+/// counts them), then the limit [max], each with its comma as
+/// [tooLongMessage] writes it: "12/2,000", "2,001/2,000" (S06-9 AC1).
+String characterCounterText(int count, int max) =>
+    '${formatNumber(count)}/${formatNumber(max)}';
+
 /// [tooLongMessage] when trimmed [text] has more than [max] characters,
 /// else null. Empty text is valid.
 String? maxLengthError(String text, int max) =>

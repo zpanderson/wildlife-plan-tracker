@@ -189,14 +189,33 @@ void main() {
       ]);
     });
 
-    test('S06-4 AC5: it takes the latest earlier year even when that year '
-        'has nothing that carries (the screen says "No answers to copy from '
-        '2025.")', () async {
+    test('S06-4 AC5: a latest year with nothing that carries is passed over '
+        'for the year before it with an answer that copies (observation '
+        '15)', () async {
       await f.answer(2024, association, 'From 2024');
       await f.answer(2025, ownerName, 'Pat Example');
-      expect(await f.start(2026), (fromYear: 2025, copied: 0));
-      expect(await f.year(2026), isEmpty);
+      expect(
+        await f.service.latestEarlierYear(form, f.property.id, 2026),
+        2024,
+      );
+      expect(await f.start(2026), (fromYear: 2024, copied: 1));
+      expect(await f.year(2026), [(association, 'From 2024', 2024)]);
     });
+
+    test(
+      'S06-4 AC5: with earlier answers but none that carries, there is no '
+      'earlier year: it writes nothing and gives null (observation 15)',
+      () async {
+        await f.answer(2024, ownerName, 'Pat Example');
+        await f.answer(2025, ownerName, 'Pat Example');
+        expect(
+          await f.service.latestEarlierYear(form, f.property.id, 2026),
+          isNull,
+        );
+        expect(await f.start(2026), isNull);
+        expect(await f.year(2026), isEmpty);
+      },
+    );
 
     test('S06-4 AC5: with no earlier answer it writes nothing and gives '
         'null', () async {
