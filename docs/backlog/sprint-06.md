@@ -4327,7 +4327,7 @@ that I can tell it from the year's other builds.
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
-Status: In progress (blocked: `pdfrx` 3.6.0 and `pdfrx_engine` 0.10.6 bring `pdfium_dart`, `pdfium_flutter`, `rxdart` and `synchronized`, which need the owner's approval; everything else is built and can be QA'd now, see the handoff of 2026-12-10)
+Status: In progress (the four packages were approved on 2026-12-10, O72; the PDFium adapter on `wip/s06-15-pdfrx` is to be applied and tested)
 Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7
 
 Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
