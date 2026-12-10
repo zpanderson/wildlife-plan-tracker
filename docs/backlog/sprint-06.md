@@ -4474,7 +4474,8 @@ analyst to list).
   `report_build_fakes.dart`'s `testReportBuildService` take the new
   argument.
 
-*The bundle* (scratchpad `dev2-s06-15-bundle/`, at repository paths,
+*The bundle* (kept by the main session on the branch `wip/s06-15-pdfrx`,
+never merged, in its folder `wip/s06-15-pdfrx/`; at repository paths,
 never compiled or run): `pubspec.diff` (the two packages and the lock),
 `app/lib/core/platform/pdf_pages.dart` with `PdfiumPdfPages` (opens with
 `PdfDocument.openFile`, `PdfPasswordException` is "password", anything
