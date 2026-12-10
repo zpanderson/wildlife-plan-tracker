@@ -128,4 +128,28 @@ void main() {
       }
     });
   });
+
+  group('S06-13 AC5: which names are report copies', () {
+    test('S06-13 AC5: "<year> Annual Report - <name>.pdf" of any year and '
+        'property is a copy "Share" made; a CSV export, a backup zip and '
+        'other files are not', () {
+      for (final name in [
+        '2026 Annual Report - Home Ranch.pdf',
+        '2025 Annual Report - Other Place.pdf',
+        reportShareFileName(2026, 'Ñandú: "Ranch"'),
+      ]) {
+        expect(isReportShareFileName(name), isTrue, reason: name);
+      }
+      for (final name in [
+        'wildlife-plan-tracker-backup-2026-03-14.zip',
+        '2026 entries - Home Ranch.csv',
+        'Annual Report - Home Ranch.pdf',
+        '2026 Annual Report - Home Ranch.pdf.tmp',
+        '2026 Annual Report.pdf',
+        '8f0c1e3a-0000-4000-8000-000000000000.pdf',
+      ]) {
+        expect(isReportShareFileName(name), isFalse, reason: name);
+      }
+    });
+  });
 }

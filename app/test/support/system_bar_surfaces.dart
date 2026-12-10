@@ -1098,6 +1098,11 @@ final barSurfaces = <BarSurface>[
         '_PhotoViewerScreenState._delete',
     'dialog features/schedule/chore_editor.dart _ChoreFormState._delete',
     'dialog features/settings/backup_screen.dart _BackupScreenState._confirm',
+    // S06-13 AC7 (2026-12-10): "Stop building the PDF?", asked before the
+    // report screen is left while a build runs (D43).
+    'dialog features/reports/build_progress.dart askStopBuilding',
+    // S06-13 AC6 (2026-12-10): "Delete this PDF?" on a built report.
+    'dialog features/reports/built_reports.dart askDeletePdf',
   ])
     BarSurface(key, key, clearBy: showDialogSafeArea),
   // S05-10 AC9: a past year's and a date's boxes. They are shown by the

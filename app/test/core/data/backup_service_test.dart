@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/device_identity.dart';
 import 'package:wildlife_plan_tracker/core/data/file_sweep.dart';
+import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/restore_swap.dart';
 import 'package:wildlife_plan_tracker/core/platform/backup_archive.dart';
@@ -18,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/stored_files.dart';
 import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
+import '../../support/report_build_fakes.dart';
 import '../../support/report_rows.dart';
 import 'backup_support.dart';
 import 'data_test_helpers.dart';
@@ -771,6 +773,40 @@ void main() {
       expect(await target.rows(), rows);
       expect(target.files(), files);
       expect(target.files()[path], utf8.encode('%PDF-1.7 report'));
+    });
+  });
+
+  group('S06-13 AC8: a backup made after a build', () {
+    test('S06-13 AC8: a PDF built by the build service is in a backup made '
+        'after it, and restoring that backup brings back its reports row '
+        'and its file, byte for byte', () async {
+      final propertyId =
+          (await source.rows())['properties']!.single['id']! as String;
+      final outcome = await testReportBuildService(
+        source.db,
+        store: source.store,
+        work: Directory(p.join(tmp.path, 'source-work')),
+        clock: () => DateTime.utc(2026, 3, 15, 9),
+        lock: source.lock,
+      ).start(reportBuildRequest(propertyId)).outcome;
+      final built = (outcome as ReportBuilt).report;
+      final path = 'reports/$propertyId/${built.id}.pdf';
+      expect(source.files(), contains(path));
+
+      final zip = await source.service().export(
+        localDate: DateTime(2026, 3, 15),
+      );
+      expect([for (final (name, _) in zipEntries(zip)) name], contains(path));
+      final rows = await source.rows();
+      expect(rows['reports'], hasLength(1));
+      final files = source.files();
+      final service = target.service();
+      await service.restore(await service.prepareRestore(zip));
+      final restored = await target.rows();
+      expect(restored['reports'], rows['reports']);
+      expect(restored, rows);
+      expect(target.files()[path], files[path]);
+      expect(target.files(), files);
     });
   });
 

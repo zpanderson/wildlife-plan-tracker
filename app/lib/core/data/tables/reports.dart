@@ -32,8 +32,8 @@ class Reports extends Table with CommonColumns {
   /// The app's version that built it (`appVersion`).
   TextColumn get appVersion => text()();
 
-  /// The form's revision as its file gives it ("07/08"); null when the
-  /// form's pages were left out.
+  /// The form's revision as its file gives it ("07/08"). Every build sets
+  /// it (O68); null only in a row this build didn't write.
   TextColumn get formRevision => text().nullable()();
 
   /// The package's section keys, in order, as a JSON list.

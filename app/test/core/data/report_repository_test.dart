@@ -272,4 +272,67 @@ void main() {
       },
     );
   });
+
+  group('S06-13 AC4, AC6: listing and deleting built reports', () {
+    test("S06-13 AC4: watchListed gives the year's live reports, the latest "
+        "built first, each with its plan version's number (null with no "
+        'plan); another year and a deleted row are left out', () async {
+      final plan = await data.activePlan(property.id, startYear: 2025);
+      await insertReportRow(
+        data.db,
+        id: 'r-older',
+        propertyId: property.id,
+        createdAt: '2026-12-08T10:00:00.000Z',
+        planVersionId: plan.id,
+      );
+      await insertReportRow(
+        data.db,
+        id: 'r-newer',
+        propertyId: property.id,
+        createdAt: '2026-12-08T11:00:00.000Z',
+      );
+      await insertReportRow(
+        data.db,
+        id: 'r-2025',
+        propertyId: property.id,
+        year: 2025,
+      );
+      await insertReportRow(
+        data.db,
+        id: 'r-deleted',
+        propertyId: property.id,
+        deletedAt: '2026-12-08T12:00:00.000Z',
+      );
+      final listed = await reports.watchListed(property.id, 2026).first;
+      expect(
+        [for (final r in listed) (r.report.id, r.planVersionNumber)],
+        [('r-newer', null), ('r-older', 1)],
+      );
+    });
+
+    test('S06-13 AC6: softDelete marks the row deleted with its stamp and '
+        'keeps it; the list leaves it out; deleting again changes '
+        'nothing', () async {
+      final id = newId();
+      await insertReportRow(data.db, id: id, propertyId: property.id);
+      final watched = reports.watchListed(property.id, 2026);
+      expect(await watched.first, hasLength(1));
+      data.stamps.advance(const Duration(hours: 1));
+      await reports.softDelete(id);
+      final row = (await ReportFileStates(
+        data.db,
+      ).allIncludingDeleted()).single;
+      expect(row.deletedAt, data.stamps.stamp.at);
+      expect(row.updatedAt, data.stamps.stamp.at);
+      expect(row.updatedBy, data.stamps.user);
+      expect(await reports.getYear(property.id, 2026), isEmpty);
+      expect(await reports.watchListed(property.id, 2026).first, isEmpty);
+      data.stamps.advance(const Duration(hours: 1));
+      await reports.softDelete(id);
+      expect(
+        (await ReportFileStates(data.db).allIncludingDeleted()).single,
+        row,
+      );
+    });
+  });
 }

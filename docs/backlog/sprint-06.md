@@ -3956,7 +3956,7 @@ analyst)
 
 ### S06-13 Build, keep, open, share and delete
 
-Status: Todo
+Status: Ready for QA (2026-12-10; AC9 needs the owner and the appraisal district)
 Traces: RPT-1, RPT-3, RPT-5, D3, D5, D12, D43, D44, D48, D51; design 6.8
 
 As a landowner, I want to build the year's PDF, keep each one I build and
@@ -4043,6 +4043,171 @@ share it, so that I can file it and still open what I filed.
   left out"; this story rewords it and runs `build_runner`, which copies
   the comment into `database.g.dart` (no schema change). (Updated on
   2026-12-08 for O68.)
+
+**Handoff (developer, 2026-12-10)**
+
+Built on `3001cfb` (S06-20 merged), then, as the main session asked, with
+`git diff 3001cfb b40213c` (S06-12 merged, and QA's rounds 3 and 4)
+applied to the tree with `git apply --3way`: no conflict. Nothing in
+`core/report/pdf/` changed; the build uses the renderer through
+`ReportRenderer`, `RenderJob` (with S06-12's `sections` and `images`) and
+`RenderRun` only. No package, no schema change (`reports.dart`'s comment
+only, `build_runner` run: one comment in `database.g.dart`). Every text is
+from "Texts and labels" but those in readings 1 and 2.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/data/report_build_service.dart` (new): `ReportBuildService`
+  (a `ReportBuilder`), `ReportBuild` (`stop()`, `outcome`), the outcomes
+  `ReportBuilt`, `ReportBuildStopped`, `ReportBuildFailed(timedOut)`,
+  `ReportCopiesMaker` and `printedSections` (the sections recorded:
+  `layoutReport`'s index, the form first). Design 6.8's steps: (1)
+  `ReportService.readInputs` (one transaction), `buildYearReport`,
+  `layoutForm`, `layoutReport` (S06-12's sections), the fonts' and logo's
+  bytes, `reportProperties`; (2) S06-12's `ReportPhotoCopies.make` on the
+  main isolate, the copies deleted (`ReportCopies.delete`) when the build
+  ends, however it ends; (3) `RenderRun.start` with the sections and the
+  copies into `<cache>/report-builds/<id>.pdf`,
+  the id a UUID v4 made first; (4) the SHA-256 off the main isolate, the
+  file into the store (`FileStore.save` from the temporary file, which is
+  then deleted: the store has no move, reading 4), and
+  `ReportRepository.recordBuild`, under the store lock. "Stop" works
+  until the rows are being written; a file moved and then not recorded is
+  deleted; the temporary file goes in every case.
+- `lib/core/data/repositories/report_repository.dart`: `recordBuild`
+  (the `reports` row through the write path and the `file_states` row,
+  kind `report`, `has_original`, `queued`, in one transaction),
+  `softDelete`, `watchListed` (with the plan version's number),
+  `BuiltReportFields`, `ListedReport`.
+- `lib/core/data/tables/reports.dart`: `formRevision`'s comment, as the
+  notes give it (O68).
+- `lib/core/data/report_files.dart` (new): `BuiltReportFiles`: "Open"
+  (never throws; a file not on this phone is `fileNotFound`) and
+  "Share"'s copy (throws when the file isn't here).
+- `lib/core/platform/report_share_copy.dart` (new): `ReportShareCopier`,
+  `CacheReportShareCopier` (the cache folder, earlier copies deleted
+  first by `isReportShareFileName` only, as CSV exports are).
+- `lib/core/domain/report/export_names.dart`: `isReportShareFileName`.
+- `lib/core/domain/report/built_report_texts.dart` (new, pure): the
+  texts of building, the list, "Delete this PDF?" and the messages.
+- `lib/core/data/providers.dart`: `reportRepositoryProvider`.
+  `lib/core/app/report_providers.dart`: `reportRendererProvider` (`pdf`'s),
+  `reportBuilderProvider` (with `ReportPhotoCopies` on the store, the
+  display copy maker, the size reader and the cache folder),
+  `builtReportsProvider`,
+  `reportShareCopierProvider`, `reportFilesProvider`.
+- `lib/features/reports/built_reports.dart` (new): "Built reports"'s list
+  and `askDeletePdf`. `build_progress.dart` (new): "Building the PDF…"
+  with "Stop", and `askStopBuilding`.
+- `lib/features/reports/report_screen.dart`: "Built reports" after "The
+  package", then "Build PDF" (or the progress), then "Export CSV"; Open,
+  Share, Delete and the build, each late answer checked by the route
+  (D48). D43: the screen is wrapped in a `DiscardGuard` whose
+  `FormSession` reads "a build runs": Back and a notification's route
+  that replaces the stack ask "Stop building the PDF?", "Stop and leave"
+  stops the build. AC11: the CSV's write and share are caught apart.
+- Tests' support: `test/support/report_build_fakes.dart` (new: renderers
+  that write, wait or throw in the spawned isolate; the service on a
+  test's database and folders; `FolderCopies`, a copies maker whose
+  folders a test checks; `FakeReportBuilder`,
+  `FakeReportShareCopier`, `recordTestBuild`); `backup_fakes.dart`:
+  `FakeShareSheet` can fail or wait; `system_bar_surfaces.dart`: the two
+  new dialogs, by `clearBy` as the other dialogs are.
+- `test/core/widgets/form_session_qa_test.dart` (QA's round 4 scan of
+  every `FormSession` in `lib/`, merged with S06-12): the report screen
+  is the seventh form, added to its pinned list and its name ("seven"),
+  as D43 asks; nothing else in it changed. For QA to confirm.
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `core/data/report_build_service_test.dart`, "S06-13 AC1" (4): the row (UUID v4, year, plan version, `0.6.0+7`, `07/08`, `["form","cover","summary"]`, pages, size and SHA-256 of the stored file), the `file_states` row, the file at `reports/<propertyId>/<id>.pdf`, rendered in the isolate named "report render" into `<work>/<id>.pdf` with the sections and a report copy that was there during the render; the copy's folder and the temporary file are gone; no plan gives null; a refused `file_states` insert leaves no `reports` row and no file (one transaction); `pdf`'s own renderer (with S06-12's sections): the form's 9 pages and more, the row's pages the PDF's page objects, its size and hash |
+| 2 | same file, "S06-13 AC2" (6): the report copies gone after a stopped, a failed and a timed-out build; "Stop" while rendering and before it, a renderer that throws, the time limit (timed out), a missing property and a refused `reports` insert: no row, no `file_states` row, no file in the store or the work folder |
+| 3 | same file, "S06-13 AC3": a second build adds a row and a file; the first row is equal and its file byte for byte; listed newest first |
+| 4 | `features/reports/built_reports_test.dart`, "S06-13 AC4" (2): "No PDF built for 2026 yet." under "Built reports", after "The package"; two builds newest first with "Built Dec 8, 2026", "Plan version 1 · App 0.6.0 · 38 pages · 4.2 MB" and "No plan in effect · App 0.6.1 · 9 pages · 1.2 MB", a 2025 and a deleted build not listed; the date is a moment near midnight whose UTC date differs (observation 85). `core/domain/report/built_report_texts_test.dart` (3); `core/data/report_repository_test.dart`, "S06-13 AC4" |
+| 5 | `built_reports_test.dart`, "S06-13 AC5" (4): "Open" gives the stored path and `application/pdf`; a failed open, no app and no file say "This file couldn't be opened."; "Share" copies as "2026 Annual Report - Home Ranch.pdf" and shares the copy as `application/pdf`; a failed copy, a file not here and a failed share sheet say "The PDF couldn't be shared." `core/platform/report_share_copy_test.dart` (3): the copy, earlier copies deleted (a CSV, a zip, another PDF and a folder stay), a failed copy leaves nothing. `core/domain/report/export_names_test.dart`, "S06-13 AC5" |
+| 6 | `built_reports_test.dart`, "S06-13 AC6": "Delete this PDF?" with "The PDF built on Dec 8, 2026 will be removed from this phone."; "Cancel" keeps it; "Delete" sets `deleted_at` and the store keeps the file. `report_repository_test.dart`, "S06-13 AC6" |
+| 7 | `features/reports/build_progress_test.dart`, "S06-13 AC7" (6): the app bar's back and system back ask; "Keep building" stays and the build goes on; "Stop and leave" stops it, leaves and shows nothing; no build, no question; a notification's Home route asks, "Keep building" drops it, "Stop and leave" stops and goes Home; a build that fails or succeeds while the plan screen is over the report screen shows nothing, and the new report is listed back on it (D48); a screen removed without asking stops its build |
+| 8 | `core/data/backup_service_test.dart`, "S06-13 AC8": a build by the service, a backup after it, a restore into an empty app: the `reports` row and its file are back, every row and file as the source's |
+| 9 | Manual, needs the owner (below) |
+| 10 | `build_progress_test.dart`, "S06-13 AC10" (5): the request (property, 2026, the form, today, the catalog), "Building the PDF…" with "Stop" in place of "Build PDF", the year choice off while it runs; "Stop" and its message; "Stop" off once tapped; failed and timed out; "PDF built: 38 pages, 4.2 MB." with the new report first |
+| 11 | `features/reports/report_screen_test.dart`, "S06-13 AC11" (2): a written CSV whose share sheet fails says "The CSV file couldn't be shared." and not "written"; a failed write still says "written"; a share that fails after the screen was left shows nothing. (Before the fix the first fails: the old code said "written".) |
+
+*Readings and questions*
+
+1. **For the analyst: "The PDF couldn't be deleted."** A refused or
+   failed soft delete needs a message and the table has none; this one
+   follows "The entry couldn't be deleted.".
+2. **For the analyst: "Open"'s messages.** The table gives "This file
+   couldn't be opened." for "Open" fails; it is shown for every failure,
+   a file not on this phone and no PDF app included. The documents
+   section says "This file is no longer on this phone." and "No app on
+   this phone can open PDF files. Install one from the Play Store and try
+   again." (`noAppToOpenMessage`) for those two;
+   should the report use them? Also "1 page" for one page (never, while
+   every report prints the 9-page form).
+3. **S06-12's parts, wired** (after the merge): the sections recorded
+   are `layoutReport`'s index (the form, the cover, then what the year
+   has). The copies' folder is under `<cache>/report_copies/`; a build
+   killed with the app leaves it, as reading 5 says of the temporary
+   file. Nothing in the renderer's interface is missing.
+4. **The move is a copy.** `FileStore` has `save` (a stream copy that
+   leaves no partial file) and no rename, so the temporary file is
+   copied into the store and then deleted. A rename would need a new
+   `FileStore` method; not needed for a few MB.
+5. **The temporary folder** is `<cache>/report-builds/`. A build killed
+   with the app (not by "Stop") leaves its file there until Android
+   clears the cache; the app doesn't sweep it.
+6. **"Stop" while the rows are written** is too late: the build is kept
+   and "PDF built: …" shows. The year choice is off while a build runs,
+   since the build and its messages are that year's.
+7. **D43 and D48:** "Stop and leave" shows no "Stopped…" message,
+   although the route is current until the pop. A notification's route
+   that is pushed over the screen asks nothing (as for forms); the build
+   goes on and its end shows nothing until the user is back, when the
+   list has it. A screen removed without asking stops its build.
+
+*Phone checks*
+
+- **S06-11 AC9** (now possible): 1. Install the build with S06-11 and
+  S06-13. 2. For a property and 2026, answer an owner's name with a
+  curly apostrophe (O’Brien), check a Part II box and write three lines
+  in Part V. 3. Before building, note memory with `adb shell dumpsys
+  meminfo com.wildlifeplantracker.app`; tap "Build PDF" and time it to
+  "PDF built: …"; run `dumpsys meminfo` again during the build and keep
+  the highest "TOTAL PSS". 4. "Open" it in a PDF app: nine pages, the
+  logo on page 1, the name, the X and the lines. 5. "Share" it and print
+  at 100% (not "fit to page"): the borders and page numbers are on the
+  paper. Record the phone, the time, the peak memory, the PDF app and
+  the printer.
+- **S06-13 on the phone:** 1. Build twice: two rows, the newer first,
+  each with its date, plan version, "App 0.6.0", pages and size. 2.
+  "Build PDF", then "Stop" at once: "Stopped. No PDF was saved." and no
+  new row. 3. During a build, Back: "Stop building the PDF?"; "Keep
+  building" finishes it; again with "Stop and leave". 4. During a build,
+  tap a reminder: the question first. 5. "Open": the PDF app. "Share":
+  Gmail shows the attachment as "2026 Annual Report - <property>.pdf";
+  share twice and check, in Files, that one copy is in the app's cache
+  (if Files shows it). 6. "Delete": the question, then the row goes. 7.
+  Make a backup, restore it: the reports come back and open. 8. "Export
+  CSV" with no app able to receive it, if the phone allows: "The CSV file
+  couldn't be shared." (otherwise unit-tested only).
+- **AC9** (the owner): build the real 2026 year, sign it on the form's
+  last page ("Sign and date: page 9" on the screen), show it to the
+  appraisal district beside TPWD's blank form, and record what the
+  district says (Q220, O62).
+
+*Runs* (this tree, with the upstream patch): `flutter analyze` no
+issues; `dart format --set-exit-if-changed lib test tool` 0 changed; the
+committed shards from `app/`, `dart run tool/test_shards.dart --shard k
+--of 3 --run`, one at a time: shard 1, 252 files, +3411 ~7; shard 2, 252
+files, +3637 ~1; shard 3, 251 files, +3497 ~6; all passed (755 files).
+Shard 3's first run failed only QA's form session scan (above), fixed
+before its second run. The changed date tests
+(`built_reports_test.dart`, `build_progress_test.dart`,
+`report_build_service_test.dart`, `built_report_texts_test.dart`) also
+ran with `TZ=Australia/Sydney`: +34, all passed.
 
 ### S06-14 Mark as filed (optional)
 

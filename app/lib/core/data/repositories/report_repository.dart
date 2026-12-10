@@ -56,12 +56,56 @@ List<String>? readReportSections(String stored) {
   return List.unmodifiable(decoded.cast<String>());
 }
 
+/// What a finished build records (S06-13 AC1; D51): everything about the
+/// build, set once.
+final class BuiltReportFields {
+  BuiltReportFields({
+    required this.id,
+    required this.propertyId,
+    required this.year,
+    required this.planVersionId,
+    required this.appVersion,
+    required this.formRevision,
+    required List<String> sections,
+    required this.pageCount,
+    required this.sizeBytes,
+    required this.contentHash,
+  }) : sections = List.unmodifiable(sections);
+
+  /// A UUID v4, made before the file was saved under it.
+  final String id;
+  final String propertyId;
+  final int year;
+
+  /// The plan version that counts for the year; null with none.
+  final String? planVersionId;
+
+  /// The app's version that built it (`appVersion`, with its build number).
+  final String appVersion;
+
+  /// The form's revision as its file gives it ("07/08").
+  final String formRevision;
+
+  /// The section keys the file holds, in order (`ReportSection.name`).
+  final List<String> sections;
+  final int pageCount;
+  final int sizeBytes;
+
+  /// The file's SHA-256, in lowercase hex.
+  final String contentHash;
+}
+
+/// A built report as the list of built reports shows it (S06-13 AC4): the
+/// row, and the number of the plan version it names (null when it names
+/// none, or one this phone doesn't have).
+typedef ListedReport = ({StoredReport report, int? planVersionNumber});
+
 /// The built annual reports (S06-1; RPT-5, D51; reports design 6.2): the
 /// rows of `reports`.
 ///
 /// Reading is tolerant (D16, D17): every live row is listed, whatever its
 /// sections hold, and a read never rewrites one. Recording a build and
-/// deleting one, through the write path (D5), come with S06-13.
+/// deleting one go through the write path (D5; S06-13).
 class ReportRepository extends StampedRepository {
   ReportRepository(
     super.db, {
@@ -81,6 +125,91 @@ class ReportRepository extends StampedRepository {
     propertyId,
     year,
   ).watch().map((rows) => [for (final row in rows) StoredReport(row)]);
+
+  /// [watchYear] with each row's plan version number, for the list of
+  /// built reports (S06-13 AC4): the latest built first.
+  Stream<List<ListedReport>> watchListed(String propertyId, int year) {
+    final reports = db.reports;
+    final versions = db.planVersions;
+    final query =
+        db.select(reports).join([
+            leftOuterJoin(
+              versions,
+              versions.id.equalsExp(reports.planVersionId),
+            ),
+          ])
+          ..where(
+            reports.propertyId.equals(propertyId) &
+                reports.year.equals(year) &
+                reports.deletedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm.desc(reports.createdAt),
+            OrderingTerm.desc(reports.id),
+          ]);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          (
+            report: StoredReport(row.readTable(reports)),
+            planVersionNumber: row.readTableOrNull(versions)?.versionNumber,
+          ),
+      ],
+    );
+  }
+
+  /// Records a finished build (S06-13 AC1; design 6.8, step 4): its
+  /// `reports` row, through the write path (D5), and this phone's
+  /// `file_states` row of kind `report` for its file (it has the original,
+  /// queued for upload as a photo's is), in one transaction that joins the
+  /// caller's. The file must already be at the row's path.
+  Future<StoredReport> recordBuild(BuiltReportFields built) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      final row = await writer.insert(
+        db.reports,
+        ReportsCompanion(
+          id: Value(built.id),
+          propertyId: Value(built.propertyId),
+          year: Value(built.year),
+          planVersionId: Value(built.planVersionId),
+          appVersion: Value(built.appVersion),
+          formRevision: Value(built.formRevision),
+          sections: Value(jsonEncode(built.sections)),
+          pageCount: Value(built.pageCount),
+          sizeBytes: Value(built.sizeBytes),
+          contentHash: Value(built.contentHash),
+        ),
+        s,
+      );
+      final at = stampTime(s.at);
+      await db
+          .into(db.fileStates)
+          .insert(
+            FileStatesCompanion.insert(
+              id: newId(),
+              createdAt: at,
+              createdBy: s.by,
+              updatedAt: at,
+              updatedBy: s.by,
+              fileId: built.id,
+              kind: 'report',
+              hasOriginal: const Value(true),
+              uploadState: const Value('queued'),
+            ),
+          );
+      return StoredReport(row);
+    });
+  }
+
+  /// "Delete" (S06-13 AC6; D3): marks built report [id] deleted. The row
+  /// stays, for sync, and its file is left for the sweep, which removes it
+  /// 30 days later (`deletedFileRetention`). Nothing happens when there is
+  /// no such row or it is already deleted.
+  Future<void> softDelete(String id) async {
+    final s = await stamp();
+    await writer.softDelete(db.reports, id, s);
+  }
 
   SimpleSelectStatement<$ReportsTable, Report> _year(
     String propertyId,

@@ -503,7 +503,8 @@ void main() {
     });
 
     test('QA S06-9 (round 4): every form in lib/ that makes a FormSession '
-        '(six, the item editor among them) makes one, gives it to its '
+        '(seven, the item editor and, from S06-13, the report screen among '
+        'them) makes one, gives it to its '
         "DiscardGuard, disposes it, waits for no frame itself and doesn't "
         'wait between leave() and its pop or go (S05-19 AC1, D05-1, '
         'observation 6)', () {
@@ -520,6 +521,9 @@ void main() {
         'lib/features/map/feature_form_screen.dart',
         'lib/features/properties/property_form_screen.dart',
         'lib/features/reports/item_editor_screen.dart',
+        // S06-13 AC7 (D43): a build in progress is the screen's unsaved
+        // work.
+        'lib/features/reports/report_screen.dart',
         'lib/features/schedule/chore_editor.dart',
       ]);
       for (final path in forms) {
