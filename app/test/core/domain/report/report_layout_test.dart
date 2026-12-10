@@ -666,6 +666,53 @@ void main() {
       );
       expect(photos, hasLength(7));
     });
+
+    test('S06-12 AC5: a photo this phone holds carries "This photo couldn\'t '
+        'be added to the report." for its frame, should its copy not be '
+        'made', () {
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: [photoOf('p1', entryId: 'e1')],
+      );
+      final photo = blocksOf(
+        laid(report),
+        ReportSection.photos,
+      ).whereType<ReportPhotoBlock>().single;
+      expect(
+        photo.missingCopyText,
+        "This photo couldn't be added to the report.",
+      );
+      expect(photo.cells, contains(photo.missingCopyText));
+    });
+
+    test('S06-12 AC5: a photo\'s details line leaves out a part with no '
+        'value, with its " · "', () {
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: [
+          photoOf('p1', entryId: 'e1', origin: null),
+          photoOf(
+            'p2',
+            entryId: 'e1',
+            position: 2,
+            origin: null,
+            location: GeoPoint(30.751024, -98.675406),
+          ),
+          photoOf('p3', entryId: 'e1', position: 3, onPhone: false),
+        ],
+      );
+      final blocks = blocksOf(laid(report), ReportSection.photos);
+      expect(
+        [for (final b in blocks.whereType<ReportPhotoBlock>()) b.details],
+        ['Feb 3, 2026', 'Feb 3, 2026 · 30.75102, -98.67541'],
+      );
+      expect(
+        blocks.whereType<ReportMissingPhoto>().single.details,
+        'Feb 3, 2026 · Taken in the app',
+      );
+    });
   });
 
   group('S06-12 AC6: the documents', () {
@@ -703,13 +750,63 @@ void main() {
         );
       }
       expect(detailsOf('scan.jpg'), 'Receipt · Mar 5, 2026');
-      expect(detailsOf('gone.pdf'), 'Receipt · Mar 5, 2026');
+      expect(
+        detailsOf('gone.pdf'),
+        'Receipt · Mar 5, 2026 · Not on the phone that built the report',
+      );
       final pages = blocks.skipWhile((b) => b is! ReportPageBreak).toList();
       expect(pages, [
         isA<ReportPageBreak>(),
         isA<ReportParagraph>().having((p) => p.text, 'text', 'scan.jpg'),
         isA<ReportDocumentImage>().having((d) => d.documentId, 'id', 'd2'),
       ]);
+    });
+
+    test('S06-12 AC6: a document this phone doesn\'t hold is listed with '
+        '" · Not on the phone that built the report", never "Sent '
+        'separately", and has no page', () {
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        documents: [
+          documentOf('d1', 'gone.pdf', entryId: 'e1', onPhone: false),
+          documentOf('d2', 'gone.jpg', entryId: 'e1', onPhone: false),
+        ],
+      );
+      final blocks = blocksOf(laid(report), ReportSection.documents);
+      final listed = texts(blocks);
+      for (final name in ['gone.pdf', 'gone.jpg']) {
+        expect(
+          listed[listed.indexOf(name) + 1],
+          'Receipt · Mar 5, 2026 · Not on the phone that built the report',
+        );
+        expect(
+          listed[listed.indexOf(name) + 2],
+          'Feb 3, 2026 · Brush management',
+        );
+      }
+      expect(listed.where((t) => t.contains('Sent separately')), isEmpty);
+      expect(blocks.whereType<ReportPageBreak>(), isEmpty);
+      expect(blocks.whereType<ReportDocumentImage>(), isEmpty);
+    });
+
+    test('S06-12 AC6: an image document carries "This image couldn\'t be '
+        'added to the report." for its frame, should its copy not be '
+        'made', () {
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        documents: [documentOf('d1', 'scan.jpg', entryId: 'e1')],
+      );
+      final image = blocksOf(
+        laid(report),
+        ReportSection.documents,
+      ).whereType<ReportDocumentImage>().single;
+      expect(
+        image.missingCopyText,
+        "This image couldn't be added to the report.",
+      );
+      expect(image.cells, [image.missingCopyText]);
     });
   });
 }

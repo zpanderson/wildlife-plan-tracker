@@ -205,17 +205,22 @@ void main() {
       },
     );
 
-    test('S06-11 AC6: a watch or a deer with U+FE0E is text and stays, with '
-        'its U+FE0E, so that propertyText run again keeps it (reading: '
-        'without it the text run again would lose them)', () {
-      expect(propertyText('Ranch \u231A\uFE0E'), 'Ranch \u231A\uFE0E');
-      expect(propertyText('Ranch $deer\uFE0E'), 'Ranch $deer\uFE0E');
-      expect(
-        propertyText(propertyText('Ranch $deer\uFE0E')),
-        'Ranch $deer\uFE0E',
-      );
-      // A skin tone makes it an emoji again, by (c).
+    test('S06-11 AC6: "Ranch", a deer and U+FE0E gives "Ranch": a cluster '
+        '(a) takes goes whole, U+FE0E or not', () {
+      expect(propertyText('Ranch$deer\uFE0E'), 'Ranch');
+      expect(propertyText('Ranch $deer\uFE0E'), 'Ranch');
       expect(propertyText('Ranch $deer\uFE0E\u{1F3FD}'), 'Ranch');
+    });
+
+    test('S06-11 AC6: "Ranch", \u231A and U+FE0E gives "Ranch": a cluster '
+        '(a) takes goes whole, U+FE0E or not', () {
+      expect(propertyText('Ranch\u231A\uFE0E'), 'Ranch');
+      expect(propertyText('Ranch \u231A\uFE0E'), 'Ranch');
+    });
+
+    test('S06-11 AC6: a pictograph past U+FFFF that (b) takes goes whole with '
+        'U+FE0E too', () {
+      expect(propertyText('Ranch \u{1FC00}\uFE0E'), 'Ranch');
     });
 
     test('S06-11 AC6: a joiner after a kept character stays, as do other '

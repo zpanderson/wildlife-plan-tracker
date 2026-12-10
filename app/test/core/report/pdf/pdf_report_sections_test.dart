@@ -4,7 +4,9 @@
 // maxPages (AC1); the cover and index, the bookmarks, the footers, and one
 // tagged exact font program for each bundled file shared by the form and
 // the sections (AC2); the cover's sentences (AC3); the photos' bytes
-// passing through and the PDF's size (AC5); a document's page (AC6).
+// passing through, the PDF's size and a photo's frame without a copy
+// (AC5); a document's page, an image's frame without a copy and a
+// document not on the phone (AC6).
 // Design 6.7; D52, D53 as amended (O70).
 import 'dart:io';
 import 'dart:typed_data';
@@ -74,40 +76,48 @@ void main() {
   );
 
   /// A report with work, three photos (one not on this phone), a PDF and a
-  /// scanned page, and a note with a character the form never prints.
-  YearReport sample() => reportOf(
-    practices: [brush],
-    entries: [
-      noted(
-        workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush, amount: 12),
-        'Cleared the north pasture, about Ω acres.',
-      ),
-      workEntry('e2', DateTime.utc(2026, 3, 3), activity: Activity.census),
-    ],
-    photos: [
-      photoOf('p1', 'e1', 1, caption: 'North pile'),
-      photoOf('p2', 'e1', 2),
-      photoOf('p3', 'e1', 3, caption: 'Lost one', onPhone: false),
-    ],
-    documents: [
-      ReportDocument(
-        id: 'd1',
-        entryId: 'e1',
-        kind: DocumentKind.receipt,
-        fileName: 'receipt.pdf',
-        addedOn: DateTime.utc(2026, 3, 5),
-        isOnPhone: true,
-      ),
-      ReportDocument(
-        id: 'd2',
-        entryId: 'e1',
-        kind: DocumentKind.letter,
-        fileName: 'scan.jpg',
-        addedOn: DateTime.utc(2026, 3, 5),
-        isOnPhone: true,
-      ),
-    ],
-  );
+  /// scanned page, and a note with a character the form never prints; and
+  /// [moreDocuments] after them.
+  YearReport sample({List<ReportDocument> moreDocuments = const []}) =>
+      reportOf(
+        practices: [brush],
+        entries: [
+          noted(
+            workEntry(
+              'e1',
+              DateTime.utc(2026, 2, 3),
+              practice: brush,
+              amount: 12,
+            ),
+            'Cleared the north pasture, about Ω acres.',
+          ),
+          workEntry('e2', DateTime.utc(2026, 3, 3), activity: Activity.census),
+        ],
+        photos: [
+          photoOf('p1', 'e1', 1, caption: 'North pile'),
+          photoOf('p2', 'e1', 2),
+          photoOf('p3', 'e1', 3, caption: 'Lost one', onPhone: false),
+        ],
+        documents: [
+          ReportDocument(
+            id: 'd1',
+            entryId: 'e1',
+            kind: DocumentKind.receipt,
+            fileName: 'receipt.pdf',
+            addedOn: DateTime.utc(2026, 3, 5),
+            isOnPhone: true,
+          ),
+          ReportDocument(
+            id: 'd2',
+            entryId: 'e1',
+            kind: DocumentKind.letter,
+            fileName: 'scan.jpg',
+            addedOn: DateTime.utc(2026, 3, 5),
+            isOnPhone: true,
+          ),
+          ...moreDocuments,
+        ],
+      );
 
   /// A copy in [dir]: a header JPEG of [width] by [height] with [payload]
   /// bytes after its header.
@@ -429,6 +439,45 @@ void main() {
         ),
       );
     });
+
+    test(
+      'S06-12 AC5: a photo this phone holds whose copy couldn\'t be made '
+      'prints its frame with "This photo couldn\'t be added to the '
+      'report." in it; a thumbnail without a copy is an empty frame',
+      () async {
+        final pdf = await build(sample(), name: 'no-copies');
+        final pages = bodies(pdf);
+        final photosAt = pages.indexWhere((t) => t.startsWith('Photos'));
+        final photos = pages
+            .sublist(
+              photosAt,
+              pages.indexWhere((t) => t.startsWith('Supporting documents')),
+            )
+            .join(' ');
+        const sentence = "This photo couldn't be added to the report.";
+        expect(
+          photos,
+          contains('$sentence Feb 3, 2026 · Taken in the app North pile'),
+        );
+        expect(sentence.allMatches(photos), hasLength(2));
+        // The photo not on the phone keeps its own sentence, and the
+        // thumbnails of "Work by activity" say nothing.
+        expect(
+          photos,
+          contains("This photo wasn't on the phone that built the report."),
+        );
+        expect(
+          pages.sublist(0, photosAt).join(' '),
+          isNot(contains("couldn't be added")),
+        );
+      },
+    );
+
+    test('S06-12 AC5: with every copy made, no frame says it couldn\'t be '
+        'added', () async {
+      final pages = bodies(await build(sample(), images: sampleImages()));
+      expect(pages.join(' '), isNot(contains("couldn't be added")));
+    });
   });
 
   group('S06-12 AC6: the documents', () {
@@ -456,6 +505,41 @@ void main() {
       expect(pages[list + 1], 'scan.jpg');
       final page = pdf.objects[pdf.pages[list + 1]]!.head;
       expect(page, contains('/XObject'));
+      expect(pages, hasLength(list + 2));
+    });
+
+    test('S06-12 AC6: an image document whose copy couldn\'t be made prints '
+        'its frame with "This image couldn\'t be added to the report."; '
+        'a document this phone doesn\'t hold is listed with " · Not on the '
+        'phone that built the report" and has no page', () async {
+      final report = sample(
+        moreDocuments: [
+          ReportDocument(
+            id: 'd3',
+            entryId: 'e1',
+            kind: DocumentKind.receipt,
+            fileName: 'gone.jpg',
+            addedOn: DateTime.utc(2026, 3, 5),
+            isOnPhone: false,
+          ),
+        ],
+      );
+      final pdf = await build(report, name: 'no-image-copy');
+      final pages = bodies(pdf);
+      final list = pages.indexWhere(
+        (t) => t.startsWith('Supporting documents'),
+      );
+      expect(
+        pages[list],
+        contains(
+          'gone.jpg Receipt · Mar 5, 2026 · Not on the phone that built the '
+          'report Feb 3, 2026 · Brush management',
+        ),
+      );
+      expect(
+        pages[list + 1],
+        "scan.jpg This image couldn't be added to the report.",
+      );
       expect(pages, hasLength(list + 2));
     });
   });
