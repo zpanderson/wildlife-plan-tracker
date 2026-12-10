@@ -2,15 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/import_rules.dart';
 
-/// S06-11 AC1 (D52; design 6.5): only `core/report/pdf/` imports
-/// `package:pdf`, as only `core/map/surface/` imports flutter_map (D21).
-/// One message per directive of the file at the `lib/`-relative [path]
-/// that breaks it.
+/// S06-11 AC1 (D52 as amended, O70; design 6.5, 6.7): only
+/// `core/report/pdf/` imports `package:pdf`, as only `core/map/surface/`
+/// imports flutter_map (D21), and only [pdfInternals] imports
+/// `package:pdf/src/`, `pdf`'s unexported insides. One message per
+/// directive of the file at the `lib/`-relative [path] that breaks it.
 List<String> pdfImportViolations(String path, String source) => [
-  if (!path.startsWith('core/report/pdf/'))
-    for (final uri in directiveUris(source))
-      if (uri.startsWith('package:pdf/')) '$path imports $uri',
+  for (final uri in directiveUris(source))
+    if (uri.startsWith('package:pdf/src/') && path != pdfInternals)
+      '$path imports $uri'
+    else if (uri.startsWith('package:pdf/') &&
+        !path.startsWith('core/report/pdf/'))
+      '$path imports $uri',
 ];
+
+/// The one file that reaches inside `pdf` (D52 as amended).
+const pdfInternals = 'core/report/pdf/pdf_internals.dart';
 
 void main() {
   group('S06-11 AC1: only core/report/pdf/ imports package:pdf (D52)', () {
@@ -23,6 +30,50 @@ void main() {
           ...pdfImportViolations(path, source),
       ];
       expect(violations, isEmpty);
+    });
+
+    test('S06-11 AC1: only core/report/pdf/pdf_internals.dart imports '
+        'package:pdf/src/, and it is the only file under lib/ that ignores '
+        'implementation_imports', () {
+      final sources = libSources('');
+      expect(sources, contains(pdfInternals));
+      expect(
+        directiveUris(sources[pdfInternals]!),
+        contains(startsWith('package:pdf/src/')),
+      );
+      expect(
+        [
+          for (final MapEntry(key: path, value: source) in sources.entries)
+            if (source.contains('ignore: implementation_imports')) path,
+        ],
+        [pdfInternals],
+      );
+    });
+
+    test('S06-11 AC1: the check fails on package:pdf/src/ imported or '
+        'exported anywhere but pdf_internals.dart, inside core/report/pdf/ '
+        'too', () {
+      const internal = "import 'package:pdf/src/pdf/format/num.dart';\n";
+      for (final path in [
+        'core/report/pdf/pdf_form_pages.dart',
+        'core/report/pdf/exact_width_font.dart',
+        'core/report/pdf/pdf_report_renderer.dart',
+        'core/report/pdf/internals/pdf_internals.dart',
+        'core/report/report_renderer.dart',
+      ]) {
+        expect(pdfImportViolations(path, internal), [
+          '$path imports package:pdf/src/pdf/format/num.dart',
+        ], reason: path);
+        expect(
+          pdfImportViolations(
+            path,
+            "export 'package:pdf/src/pdf/format/string.dart';\n",
+          ),
+          hasLength(1),
+          reason: path,
+        );
+      }
+      expect(pdfImportViolations(pdfInternals, internal), isEmpty);
     });
 
     test('S06-11 AC1: the check fails on package:pdf imported or exported '

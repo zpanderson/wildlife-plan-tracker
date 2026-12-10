@@ -13,6 +13,7 @@ import 'package:pdf/pdf.dart';
 
 import '../report_renderer.dart';
 import 'file_pdf_stream.dart';
+import 'pdf_internals.dart';
 import 'pdf_form_pages.dart';
 
 /// The renderer the app builds with.
@@ -46,16 +47,15 @@ final class PdfReportRenderer implements ReportRenderer {
 }) {
   final document = PdfDocument(compress: compress);
   final properties = job.properties;
-  final info = PdfInfo(
-    document,
-    title: properties.title,
-    creator: properties.creator,
-    subject: properties.subject,
-  );
-  // `pdf` adds its own name to a producer it is given; the producer is the
-  // creator's text exactly ("Texts and labels").
-  assert(properties.producer == properties.creator);
-  info.params['/Producer'] = info.params['/Creator']!;
+  // The four properties are written here, as UTF-16 text strings (design
+  // 6.8; D53 as amended): `pdf`'s own strings write Latin-1 when they can,
+  // and add its name to a producer it is given. The producer is the
+  // creator's text exactly ("Texts and labels"); `pdf` keeps the date.
+  PdfInfo(document).params
+    ..['/Title'] = pdfTextString(properties.title)
+    ..['/Creator'] = pdfTextString(properties.creator)
+    ..['/Producer'] = pdfTextString(properties.producer)
+    ..['/Subject'] = pdfTextString(properties.subject);
   final form = PdfFormPages(document, job.fonts, job.logo)..draw(job.form);
   return (document: document, form: form);
 }

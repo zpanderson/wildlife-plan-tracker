@@ -2723,7 +2723,7 @@ session's scratchpad (`dev2-s06-1910-shard1.log`, `shard2b.log`,
 
 ### S06-11 The PDF: the form's pages
 
-Status: In progress (`pdf` and its four packages approved, O69, and added on 2026-12-10; the architect's round 3 changes to AC1, AC2, AC3, AC6 and AC7, with O70 and O71, are still to build: Developer 2 reworks it next)
+Status: Ready for QA (2026-12-10: the round 3 rework of AC1, AC2, AC3, AC6 and AC7, with O70 and O71, is built; see Developer 2's handoff of 2026-12-10. AC9 needs the owner's phone and S06-13)
 Traces: RPT-1, RPT-2, RPT-9, RPT-11, D10, D49, D52 and D53 (as amended, O70), D55, O69, O71; design 6.5, 6.7, 6.8
 
 Adds `pdf` (approved; CLAUDE.md "Later sprints"). The packages it brings
@@ -3122,6 +3122,164 @@ tests with the repository's S06-11 tests passed.
    (`overlay.py`), beside pdfminer.six (O65 approved the scripts in
    Python). It never ships or runs in CI; if it needs the owner's word
    too, the overlay can be dropped to pdftoppm's pictures alone.
+
+**Handoff (Developer 2, 2026-12-10, on `a2fed0c`; Ready for QA)**
+
+The round 3 rework (design 6.7 and 6.8; D52 and D53 as amended, O70;
+O71). This handoff replaces the one above where they differ; the older
+one's AC4, AC5 and AC9 notes still hold. Paths under `app/` unless they
+start with `tool/`.
+
+**What changed**
+
+- `lib/core/report/pdf/pdf_internals.dart` (new, AC1): the one file with
+  `// ignore: implementation_imports` and imports of `package:pdf/src/`.
+  It gives the rest `pdfNumber` (a `PdfNum`, for `/W`) and
+  `pdfTextString` (a `PdfString` of UTF-16BE after `FE FF`, written in
+  hex: each code unit as it is, a pair stays a pair, a lone half becomes
+  U+FFFD; `utf16TextBytes` makes the bytes).
+- `lib/core/report/pdf/exact_width_font.dart` (AC2, AC3):
+  `ExactWidthTtfFont` now does both jobs. `prepare()` works out the tag
+  once (`subsetTag`: six capitals from a SHA-256, with `crypto`, of the
+  PostScript name and the sorted set of characters drawn), then rewrites
+  `/W` exactly as before, now through `pdfNumber`. `fontName` returns
+  `TAG+PostScriptName`, which both `/BaseFont` entries and the
+  descriptor's `/FontName` read. Before `prepare()` it gives the tag of
+  the characters drawn so far (nothing reads it then). A font `pdf`
+  would write whole (its simple TrueType path, never taken for the
+  bundled fonts) keeps its bare name.
+- `lib/core/report/pdf/pdf_report_renderer.dart` (AC6): writes the four
+  properties itself, `PdfInfo(document).params['/Title' …]` with
+  `pdfTextString`; `pdf` keeps only `/CreationDate`.
+- `lib/core/domain/report/report_properties.dart` (AC6, O71):
+  `propertyText(text)`, pure, the rule's three steps; the title is
+  "2026 Wildlife Management Annual Report", plus " - " and the name only
+  when the name's text isn't empty (Q238); the subject goes through it.
+  **Which tables:** the SDK's, `RegExp('^\p{Emoji_Presentation}$',
+  unicode: true)` and `\p{Extended_Pictographic}`; Dart 3.14.0 takes both,
+  and its tables hold Unicode 17.0's emoji (probed: U+1FAEA, U+1FAC8,
+  U+1FACD, U+1FA8A are `Emoji_Presentation`) and the reserved
+  `Extended_Pictographic` code points (U+1FC00, U+1FFFD, U+1F2FF), so no
+  constant table was needed. The patterns are built from the property's
+  name, because the analyzer's `valid_regexps` reads a literal without
+  `unicode: true` and refuses `\p{…}`.
+- `test/core/layers_test.dart` (AC1): `pdfImportViolations` also refuses
+  `package:pdf/src/` everywhere but `pdf_internals.dart`, inside
+  `core/report/pdf/` too; two new tests (the rule on `lib/`, with
+  `implementation_imports` ignored in that file only; the check fails on
+  five paths, import and export).
+- `test/core/report/pdf/pdf_report_renderer_test.dart`: AC2's first test
+  now holds the tagged names (both `/BaseFont` and `/FontName` the same,
+  `^[A-Z]{6}\+` and the PostScript name, five tags) in place of "the base
+  fonts are the five names"; new AC2 tests: the same job twice gives the
+  same names, and a name with other characters changes only the face it
+  is drawn in; `subsetTag` ignores order and repeats; the logo (one
+  669 by 669 RGB picture and its mask, the pixels equal to the asset's
+  decoded independently, the mask all 255, named only on page 1 and drawn
+  once there). AC3 is rewritten to read `/W` and `/ToUnicode` from the
+  written file's bytes (five faces, the samples at 8 to 14 pt, within
+  0.001 pt; and every text of a filled form, 400+, from the renderer's
+  own file), plus "S06-11 reading 2: a plain PdfTtfFont of pdf still
+  writes whole-number widths … the day this fails … the override goes"
+  (each width a whole number, equal to the exact one truncated, and some
+  cut in each face). AC6: the four properties start `<FEFF`; the titles
+  read back from the bytes (curly apostrophe as typed, a no-break space
+  as a space, "Oak Hollow" and a deer as "… - Oak Hollow", two deer and a
+  space as the title without a dash); a pair (U+20000) stays and a lone
+  half reads U+FFFD.
+- `test/core/domain/report/report_properties_test.dart`: 13 new AC6
+  tests, one for each of the story's cases plus (a) to (d) one by one,
+  the white space list, joiners, and "run twice"; every emoji and
+  invisible character is written as a `\u` escape.
+- `test/support/pdf_bytes.dart`: reads each object by number (its
+  dictionary and its stream, inflated), the page tree, the fonts
+  (`PdfFontRead`: the three names, the `/W` widths by character through
+  `/ToUnicode`) and the pictures. `test/support/png_pixels.dart` (new):
+  a small PNG reader (chunks, zlib, the five filters, palettes, 1 to 8
+  bits), so the logo is not checked with `image`, the decoder `pdf` used.
+- `tool/forms/README.md`: "Checking the app's PDF" adds `pdffonts` and
+  `pdfinfo` and what they show.
+- `pubspec.yaml` and `pubspec.lock` unchanged; no new package.
+
+**Probes** (each broken alone, then restored): `fontName` left to `pdf`
+fails three tests (AC2's names, AC2's twice, AC3's samples); the `/W`
+rewrite removed fails both AC3 width tests; the properties given to
+`PdfInfo` as built fails AC6's UTF-16 and surrogate tests.
+
+**Readings, for QA and the analyst**
+
+1. **A U+FE0E that makes a character text is kept.** Step 2 leaves
+   U+FE0E out of a kept character, but for a cluster that (a) or (b)
+   would take without it (a deer, or a watch, then U+FE0E) that makes
+   the result an emoji, which the function run again would remove,
+   breaking "run twice gives the same text". So a kept cluster whose
+   marks-removed form would be an emoji keeps its U+FE0E after the first
+   code point ("Ranch", a deer, U+FE0E gives the same text back). "™"
+   then U+FE0E still gives "™", as the story says. A test names this
+   reading. If the analyst prefers otherwise, say which rule gives way.
+2. **Marks with no character before them.** A kept cluster loses every
+   U+FE0E, U+FE0F, U+20E3, skin tone and tag character in it, also one
+   that starts the text (where there is no kept character before it).
+3. **The tag** covers the characters drawn in the face as a set, so the
+   filled form's tags differ from the blank form's for the faces its
+   answers add characters to (the filled PDF: Sans, Sans Bold and Serif
+   change; Italic and Bold Italic stay).
+
+**My run of AC7 and AC8** (QA's starting point; the PDFs and logs in
+the scratchpad, `dev2-s06-11r-pdf/`, `dev2-s06-11r-read-back.log`,
+`dev2-s06-11r-pdffonts.log`, `dev2-s06-11r-overlay/`). From `app/`,
+`dart run tool/write_form_pdf.dart <empty folder>`: blank 9 pages,
+80,573 bytes (368 ms); filled 9 pages, 81,558 bytes. Then from the
+repository root, the commands in `tool/forms/README.md`:
+
+- **AC7, read back:** **PASS, 0 problems.** Blank: 9 pages, 491 lines,
+  1,366 words; worst label start 0.038 pt (limit 0.50), baseline
+  0.000 pt (0.25), word 0.170 pt (0.75). Filled: 11 answer lines and
+  marks, "Mary O’Brien", the three X's and Part V's three lines at their
+  places, worst 0.000 pt.
+- **AC7, `pdffonts`** (poppler 24.02.0), blank form:
+
+  ```
+  name                                 type              encoding         emb sub uni object ID
+  ------------------------------------ ----------------- ---------------- --- --- --- ---------
+  TNRXDJ+LiberationSans-Bold           CID TrueType      Identity-H       yes yes yes      8  0
+  GAUZHX+LiberationSans-BoldItalic     CID TrueType      Identity-H       yes yes yes     13  0
+  NWVADG+LiberationSans                CID TrueType      Identity-H       yes yes yes     18  0
+  JJUATO+LiberationSerif               CID TrueType      Identity-H       yes yes yes     23  0
+  SXPUQS+LiberationSans-Italic         CID TrueType      Identity-H       yes yes yes     30  0
+  ```
+
+  `pdfinfo`: Title "2026 Wildlife Management Annual Report - Home
+  Ranch", Creator and Producer "Wildlife Plan Tracker 0.6.0", Subject
+  "Texts and labels"' text, PDF 1.7, Letter. With names built for the
+  check (`dev2-s06-11r-pdfinfo-titles.log`), `pdfinfo -enc UTF-8`
+  shows "O’Brien Ranch" as typed, "Home Ranch" with a plain space, "Oak
+  Hollow" for the deer, the title without a dash for two deer, U+20000
+  kept, and "Smith Ranch™ ©".
+- **AC8, overlay:** nine pictures in `dev2-s06-11r-overlay/`; 5 to 99
+  pixels per page strongly red or blue, of 84,779 to 128,738 inked, as
+  before (the app's widths against TPWD's measured starts). For the
+  owner: page 1 and one practice page with TPWD's form.
+- **AC9** is unchanged: the steps in the handoff above, on the owner's
+  phone, once S06-13's "Build PDF" exists.
+
+**Runs** (this tree): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` 0 changed; the committed shards,
+`dart run tool/test_shards.dart --shard k --of 3 --run` from `app/`: shard
+1, 247 files, +3364 ~2; shard 2, 246 files, +3456 ~6; shard 3, 246 files,
++3545 ~4; all passed (739 files, 10,365 passed, 12 skipped). The S06-11
+tests are in shard 1 (`layers_test.dart`) and shard 3
+(`report_properties_test.dart`, `pdf_report_renderer_test.dart`).
+**Reruns:** two shards first ran at once. Shard 1's first run stopped
+without progress at `derived_owners_scan_qa_round9b_test.dart`'s
+teardown (I stopped it by its process id), and shard 3's first run
+failed only `symbol_choices_parameters_qa_test.dart`, whose analyzer
+setup never finished (25 minutes). Both are analyzer scans of the
+resolved `lib/`, and each stall began when another `flutter` command
+started in `app/` or the machine ran short of memory (three agents ran
+shards). Shard 1 was rerun whole, and then shard 3 was rerun whole and
+alone. Both passed, those two files with them, and the counts above
+come from those reruns. Shard 2 passed on its first run.
 
 ### S06-12 The PDF: the evidence sections
 
