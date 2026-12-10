@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/backup.dart';
 import 'package:wildlife_plan_tracker/core/domain/stored_files.dart';
@@ -346,6 +348,266 @@ void main() {
       () => checkBackupManifest(manifest, _minimal, schemaVersion: 6),
       _refused(BackupProblem.damaged),
     );
+  });
+
+  group('S06-20: a restore asks "newer version?" first (D56)', () {
+    // The app these tests play: schema 6, backup format 1.
+    const app = 6;
+
+    String manifestText({
+      int format = backupFormat,
+      int schemaVersion = app,
+      List<BackupFile>? files,
+    }) => BackupManifest(
+      format: format,
+      createdAt: DateTime.utc(2026, 12, 10, 9),
+      schemaVersion: schemaVersion,
+      files:
+          files ??
+          [BackupFile(path: databaseEntryName, size: 4096, sha256: _hash)],
+    ).encode();
+
+    /// Runs [checkBackup] with [text] as the manifest, counting the reads.
+    Future<BackupManifest> check(
+      List<ZipEntryInfo> entries,
+      String text, {
+      List<String>? reads,
+      int sizeLimit = backupSizeLimit,
+    }) => checkBackup(
+      entries,
+      readManifest: () async {
+        reads?.add(manifestEntryName);
+        return utf8.encode(text);
+      },
+      schemaVersion: app,
+      sizeLimit: sizeLimit,
+    );
+
+    // Entries this build doesn't know, or would refuse, of every kind.
+    final unknown = <String, ZipEntryInfo>{
+      'a new folder': _file('audio/$_property/$_row.m4a'),
+      'a new kind of file': _file('reports/$_property/$_row.docx'),
+      'a new top-level file': _file('settings.json'),
+      'a new folder in a folder': _file('photos/$_property/thumbs/$_row.jpg'),
+      'a link': (
+        name: 'documents/$_property/$_row.pdf',
+        size: 0,
+        type: ZipEntryType.link,
+      ),
+      'a folder': (name: 'maps/', size: 0, type: ZipEntryType.directory),
+      'a device': (name: 'dev', size: 0, type: ZipEntryType.other),
+      'the database twice': _file(databaseEntryName),
+      'an entry over the size limit': _file(
+        'audio/$_property/$_row.m4a',
+        backupSizeLimit + 1,
+      ),
+      'a negative size': _file('documents/$_property/$_row.pdf', -1),
+      'an unsafe name': _file('../escaped.txt'),
+    };
+
+    test('S06-20 AC1: a manifest with a schema version above this '
+        "build's, beside an entry this build doesn't know (a new folder, a "
+        'new kind of file, a link, a duplicate, a size over the limit), is '
+        'refused as made by a newer version, not as damaged, and only the '
+        'manifest is read', () async {
+      for (final MapEntry(key: label, value: extra) in unknown.entries) {
+        final reads = <String>[];
+        await expectLater(
+          check(
+            [..._minimal, extra],
+            manifestText(schemaVersion: app + 1),
+            reads: reads,
+          ),
+          _refused(BackupProblem.newerVersion),
+          reason: label,
+        );
+        expect(reads, [manifestEntryName], reason: label);
+      }
+      // The manifest's own list, sizes and all, isn't judged either.
+      await expectLater(
+        check(
+          [..._minimal, unknown['a new folder']!],
+          manifestText(
+            schemaVersion: app + 1,
+            files: [
+              BackupFile(path: 'audio/x', size: 1, sha256: _hash),
+              BackupFile(path: 'audio/x', size: 2, sha256: _hash),
+            ],
+          ),
+        ),
+        _refused(BackupProblem.newerVersion),
+      );
+    });
+
+    test('S06-20 AC1: a manifest with a format above this build\'s, beside '
+        "an entry this build doesn't know, is refused as made by a newer "
+        'version, not as damaged', () async {
+      for (final MapEntry(key: label, value: extra) in unknown.entries) {
+        await expectLater(
+          check([..._minimal, extra], manifestText(format: backupFormat + 1)),
+          _refused(BackupProblem.newerVersion),
+          reason: label,
+        );
+      }
+      // A later format may change everything else in the manifest.
+      await expectLater(
+        check([
+          ..._minimal,
+          unknown['a new folder']!,
+        ], jsonEncode({'format': backupFormat + 1, 'files': 'elsewhere'})),
+        _refused(BackupProblem.newerVersion),
+      );
+      // Over the limit in total, entry by entry under it.
+      await expectLater(
+        check(
+          [
+            _file(manifestEntryName, 10),
+            _file(databaseEntryName, 60),
+            _file('audio/$_property/$_row.m4a', 31),
+          ],
+          manifestText(format: backupFormat + 1),
+          sizeLimit: 100,
+        ),
+        _refused(BackupProblem.newerVersion),
+      );
+    });
+
+    test("S06-20 AC2: a backup of this build's version, or an older one, "
+        "with a name it doesn't know, an entry that isn't a plain file or a "
+        'name listed twice is damaged, as before', () async {
+      for (final schemaVersion in [app, app - 1]) {
+        for (final MapEntry(key: label, value: extra) in unknown.entries) {
+          if (label == 'an entry over the size limit') continue;
+          await expectLater(
+            check([
+              ..._minimal,
+              extra,
+            ], manifestText(schemaVersion: schemaVersion)),
+            _refused(BackupProblem.damaged),
+            reason: '$schemaVersion $label',
+          );
+        }
+      }
+      await expectLater(check(_minimal, manifestText()), completes);
+    });
+
+    test("S06-20 AC2: a backup of this build's version with an entry, or "
+        'all of them, over the size limit is too large, as before', () async {
+      await expectLater(
+        check([
+          _file(manifestEntryName),
+          _file(databaseEntryName, backupSizeLimit + 1),
+        ], manifestText()),
+        _refused(BackupProblem.tooLarge),
+      );
+      await expectLater(
+        check(
+          [
+            _file(manifestEntryName, 10),
+            _file(databaseEntryName, 60),
+            _file('documents/$_property/$_row.pdf', 31),
+          ],
+          manifestText(),
+          sizeLimit: 100,
+        ),
+        _refused(BackupProblem.tooLarge),
+      );
+    });
+
+    test('S06-20 AC3: no manifest or no database is not a backup, and the '
+        'manifest is never read', () async {
+      for (final entries in [
+        [_file(databaseEntryName)],
+        [_file(manifestEntryName)],
+        [_file('audio/$_property/$_row.m4a')],
+        <ZipEntryInfo>[],
+      ]) {
+        final reads = <String>[];
+        await expectLater(
+          check(entries, manifestText(schemaVersion: app + 1), reads: reads),
+          _refused(BackupProblem.notBackup),
+          reason: '$entries',
+        );
+        expect(reads, isEmpty);
+      }
+    });
+
+    test("S06-20 AC3: a manifest entry that isn't a plain file, or is "
+        'listed twice, is damaged before it is read, whatever version it '
+        'claims', () async {
+      for (final entries in [
+        [..._minimal, _file(manifestEntryName)],
+        for (final type in [
+          ZipEntryType.link,
+          ZipEntryType.directory,
+          ZipEntryType.other,
+        ])
+          [
+            (name: manifestEntryName, size: 10, type: type),
+            _file(databaseEntryName),
+          ],
+      ]) {
+        final reads = <String>[];
+        await expectLater(
+          check(entries, manifestText(schemaVersion: app + 1), reads: reads),
+          _refused(BackupProblem.damaged),
+          reason: '$entries',
+        );
+        expect(reads, isEmpty);
+      }
+    });
+
+    test('S06-20 AC3: a manifest over manifestSizeLimit (the read refuses '
+        "it), not UTF-8, or that doesn't parse is damaged", () async {
+      await expectLater(
+        checkBackup(
+          [..._minimal, unknown['a new folder']!],
+          readManifest: () async => throw const BackupException(
+            BackupProblem.damaged,
+            'manifest.json too large',
+          ),
+          schemaVersion: app,
+        ),
+        _refused(BackupProblem.damaged),
+      );
+      await expectLater(
+        checkBackup(
+          _minimal,
+          readManifest: () async => [0xff, 0xfe, 0x7b],
+          schemaVersion: app,
+        ),
+        _refused(BackupProblem.damaged),
+      );
+      for (final text in [
+        '',
+        '{',
+        '[]',
+        '{"format": "2", "schemaVersion": 7}',
+        jsonEncode({'format': 1, 'schemaVersion': app + 1}),
+      ]) {
+        await expectLater(
+          check([..._minimal, unknown['a new folder']!], text),
+          _refused(BackupProblem.damaged),
+          reason: text,
+        );
+      }
+    });
+
+    test('S06-20: a backup that passes every step gives back its '
+        'manifest', () async {
+      final doc = BackupFile(
+        path: 'documents/$_property/$_row.pdf',
+        size: 10,
+        sha256: _hash,
+      );
+      final db = BackupFile(path: databaseEntryName, size: 4096, sha256: _hash);
+      final manifest = await check([
+        ..._minimal,
+        _file(doc.path),
+      ], manifestText(files: [db, doc]));
+      expect(manifest.files, [db, doc]);
+      expect(manifest.schemaVersion, app);
+    });
   });
 
   test('S03-26 AC3: the export is named for the local date', () {

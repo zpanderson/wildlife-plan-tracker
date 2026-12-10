@@ -517,7 +517,9 @@ void main() {
           archive: archive,
           reason: link,
         );
-        expect(archive.calls, ['list'], reason: link);
+        // S06-20 (D56): the manifest, bounded, is read before the rest of
+        // the listing is judged; nothing else is.
+        expect(archive.calls, ['list', 'read'], reason: link);
       }
     });
 
@@ -603,7 +605,12 @@ void main() {
           archive: archive,
           reason: label,
         );
-        expect(archive.calls, ['list'], reason: label);
+        // S06-20 (D56): a second manifest is refused before either is
+        // read; otherwise the manifest, bounded, is read first.
+        expect(archive.calls, [
+          'list',
+          if (label != 'manifest') 'read',
+        ], reason: label);
       }
     });
 
@@ -673,7 +680,8 @@ void main() {
           sizeLimit: 1 << 20,
           archive: archive,
         );
-        expect(archive.calls, ['list']);
+        // S06-20 (D56): only the manifest, bounded, is read first.
+        expect(archive.calls, ['list', 'read']);
       },
     );
 
@@ -694,7 +702,8 @@ void main() {
         sizeLimit: 1 << 20,
         archive: archive,
       );
-      expect(archive.calls, ['list']);
+      // S06-20 (D56): only the manifest, bounded, is read first.
+      expect(archive.calls, ['list', 'read']);
     });
 
     test('QA S03-26 AC5: a manifest over 16 MB, honest or lying about its '

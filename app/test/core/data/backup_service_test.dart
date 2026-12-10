@@ -819,6 +819,347 @@ void main() {
       );
     });
   });
+
+  group('S06-20: a restore asks "newer version?" first (D56)', () {
+    late Map<String, List<Map<String, Object?>>> rowsBefore;
+    late Map<String, List<int>> filesBefore;
+    late int app;
+
+    setUp(() async {
+      await target.seed(name: 'Phone Ranch');
+      rowsBefore = await target.rows();
+      filesBefore = target.files();
+      app = target.db.schemaVersion;
+    });
+
+    String at(String name) => p.join(tmp.path, name);
+
+    /// Expects [zip] refused for [problem] with nothing on the phone
+    /// changed and nothing unpacked; returns what was asked of the archive.
+    Future<List<String>> expectRefused(
+      File zip,
+      BackupProblem problem, {
+      int sizeLimit = backupSizeLimit,
+    }) async {
+      final archive = _RecordingArchive();
+      await expectLater(
+        target
+            .service(archive: archive, sizeLimit: sizeLimit)
+            .prepareRestore(zip),
+        _refused(problem),
+      );
+      expect(archive.calls, isNot(contains('extract')));
+      expect(await target.rows(), rowsBefore);
+      expect(target.files(), filesBefore);
+      expect(target.leftovers(), isEmpty);
+      return archive.calls;
+    }
+
+    // Names this build doesn't know: a new folder, a new kind of file in a
+    // known folder, a new file beside the database.
+    final property = newUuid();
+    final row = newUuid();
+    final unknownNames = [
+      'audio/$property/$row.m4a',
+      'reports/$property/$row.docx',
+      'settings.json',
+    ];
+
+    void addUnknown(List<(String, Uint8List)> entries) {
+      for (final name in unknownNames) {
+        entries.add((name, utf8.encode('from a later version')));
+      }
+    }
+
+    test('S06-20 AC1: a backup whose manifest has a schema version or a '
+        "format above this build's, holding names this build doesn't know, "
+        'is refused as made by a newer version, not as damaged; only the '
+        'manifest is read, and nothing is unpacked', () async {
+      for (final (label, change) in [
+        (
+          'schema',
+          (Map<String, Object?> m) => {...m, 'schemaVersion': app + 1},
+        ),
+        ('format', (Map<String, Object?> m) => {...m, 'format': 2}),
+      ]) {
+        final zip = editBackup(
+          backup,
+          at('newer-$label.zip'),
+          edit: addUnknown,
+          manifest: change,
+        );
+        expect(await expectRefused(zip, BackupProblem.newerVersion), [
+          'list',
+          'read',
+        ], reason: label);
+      }
+    });
+
+    test('S06-20 AC1: a newer backup is refused as made by a newer version '
+        'whatever else its listing holds: a link, a duplicate, or contents '
+        'over the size limit', () async {
+      final newer = editBackup(
+        backup,
+        at('newer.zip'),
+        edit: addUnknown,
+        manifest: (m) => {...m, 'schemaVersion': app + 1},
+      );
+      // Fresh entries for each zip: an encoded ArchiveFile isn't reused.
+      List<ArchiveFile> entries() => [
+        for (final (n, d) in zipEntries(newer)) ArchiveFile.bytes(n, d),
+      ];
+      final link = writeZip(at('newer-link.zip'), [
+        ...entries(),
+        ArchiveFile.symlink('photos/$property/$row.jpg', '/etc/passwd'),
+      ]);
+      expect(
+        (await const ZipBackupArchive().list(link))
+            .firstWhere((e) => e.name == 'photos/$property/$row.jpg')
+            .type,
+        ZipEntryType.link,
+      );
+      final twice = writeZip(at('newer-twice.zip'), [
+        ...entries(),
+        ArchiveFile.bytes(databaseEntryName, utf8.encode('another')),
+      ]);
+      for (final zip in [link, twice]) {
+        expect(await expectRefused(zip, BackupProblem.newerVersion), [
+          'list',
+          'read',
+        ]);
+      }
+      final zipSize = newer.lengthSync();
+      final unpacked = zipEntries(newer).fold(0, (n, e) => n + e.$2.length);
+      expect(unpacked, greaterThan(zipSize + 1));
+      await expectRefused(
+        newer,
+        BackupProblem.newerVersion,
+        sizeLimit: zipSize + 1,
+      );
+    });
+
+    test("S06-20 AC2: a backup of this build's version holding a name it "
+        "doesn't know is damaged, as before, once its manifest is "
+        'read', () async {
+      for (final name in unknownNames) {
+        final zip = editBackup(
+          backup,
+          at('unknown.zip'),
+          edit: (e) => e.add((name, utf8.encode('?'))),
+          rehash: true,
+        );
+        expect(await expectRefused(zip, BackupProblem.damaged), [
+          'list',
+          'read',
+        ], reason: name);
+      }
+    });
+
+    test('S06-20 AC2: a zip over the size limit is too large, as before, '
+        'before it is listed, whatever version it claims', () async {
+      final newer = editBackup(
+        backup,
+        at('newer.zip'),
+        manifest: (m) => {...m, 'schemaVersion': app + 1},
+      );
+      for (final zip in [backup, newer]) {
+        expect(
+          await expectRefused(
+            zip,
+            BackupProblem.tooLarge,
+            sizeLimit: zip.lengthSync() - 1,
+          ),
+          isEmpty,
+        );
+      }
+    });
+
+    test('S06-20 AC3: no manifest or no database is not a backup, and the '
+        'manifest is never read', () async {
+      for (final name in [manifestEntryName, databaseEntryName]) {
+        final zip = editBackup(
+          backup,
+          at('no-$name.zip'),
+          edit: (e) {
+            e.removeWhere((x) => x.$1 == name);
+            addUnknown(e);
+          },
+        );
+        expect(await expectRefused(zip, BackupProblem.notBackup), [
+          'list',
+        ], reason: name);
+      }
+    });
+
+    test("S06-20 AC3: a manifest entry that isn't a plain file, or is "
+        'listed twice, is damaged before it is read, even when each copy '
+        'claims a newer version', () async {
+      final newer = editBackup(
+        backup,
+        at('newer.zip'),
+        manifest: (m) => {...m, 'schemaVersion': app + 1},
+      );
+      final entries = zipEntries(newer);
+      final twice = writeZip(at('manifest-twice.zip'), [
+        for (final (n, d) in entries) ArchiveFile.bytes(n, d),
+        ArchiveFile.bytes(manifestEntryName, entries.first.$2),
+      ]);
+      final link = writeZip(at('manifest-link.zip'), [
+        for (final (n, d) in entries)
+          if (n == manifestEntryName)
+            ArchiveFile.symlink(n, '/etc/passwd')
+          else
+            ArchiveFile.bytes(n, d),
+      ]);
+      for (final zip in [twice, link]) {
+        expect(await expectRefused(zip, BackupProblem.damaged), ['list']);
+      }
+    });
+
+    test("S06-20 AC3: a manifest that doesn't parse is damaged, and nothing "
+        'is unpacked', () async {
+      for (final text in ['{', '[]', '{"format": 1, "schemaVersion": 99}']) {
+        final entries = zipEntries(backup);
+        final zip = writeZip(at('bad-manifest.zip'), [
+          for (final (n, d) in entries)
+            ArchiveFile.bytes(
+              n,
+              n == manifestEntryName ? utf8.encode(text) : d,
+            ),
+          ArchiveFile.bytes(unknownNames.first, utf8.encode('?')),
+        ]);
+        expect(await expectRefused(zip, BackupProblem.damaged), [
+          'list',
+          'read',
+        ], reason: text);
+      }
+    });
+
+    test('S06-20 AC4: the names a backup may hold (the names '
+        'isBackupEntryName takes) are pinned beside the schema version and '
+        'the backup format; one added without a higher schema version or '
+        'format fails here', () async {
+      final manifest = BackupManifest.parse(
+        utf8.decode(
+          zipEntries(backup).firstWhere((e) => e.$1 == manifestEntryName).$2,
+        ),
+      );
+      final version = (
+        schemaVersion: manifest.schemaVersion,
+        format: manifest.format,
+      );
+      expect(version, (schemaVersion: app, format: backupFormat));
+      expect(
+        _heldByVersion.keys,
+        contains(version),
+        reason:
+            'What a backup may hold changed with schema $app and format '
+            '$backupFormat: pin the new set under its version here (D56).',
+      );
+      final pinned = _heldByVersion[version]!;
+      expect(
+        _namesTaken(),
+        pinned,
+        reason:
+            'isBackupEntryName takes a different set of names than schema '
+            '$app, format $backupFormat pinned. A name a backup may hold '
+            'comes with a higher schema version or backup format (D56).',
+      );
+      expect(storedFileFolders, ['documents', 'photos', 'reports']);
+      // The pins only go up: a later one has a higher schema or format.
+      final keys = _heldByVersion.keys.toList();
+      for (var i = 1; i < keys.length; i++) {
+        expect(
+          keys[i].schemaVersion > keys[i - 1].schemaVersion ||
+              keys[i].format > keys[i - 1].format,
+          isTrue,
+          reason: '${keys[i]}',
+        );
+      }
+    });
+  });
+}
+
+/// What a backup may hold (the names [isBackupEntryName] takes, with
+/// `<property>` and `<row>` for the ids), by the schema version and backup
+/// format that first held it (S06-20 AC4, D56). A pin is never edited: what
+/// a later version adds comes with a higher schema version or format, and a
+/// new pin.
+final Map<({int schemaVersion, int format}), Set<String>> _heldByVersion = {
+  (schemaVersion: 6, format: 1): {
+    manifestEntryName,
+    databaseEntryName,
+    for (final ext in [
+      'pdf',
+      'doc',
+      'docx',
+      'odt',
+      'rtf',
+      'txt',
+      'jpg',
+      'jpeg',
+      'png',
+      'heic',
+      'heif',
+      'tif',
+      'tiff',
+    ])
+      'documents/<property>/<row>.$ext',
+    for (final ext in ['jpg', 'jpeg', 'png', 'heic', 'heif'])
+      'photos/<property>/<row>.$ext',
+    'photos/<property>/display/<row>.jpg',
+    'reports/<property>/<row>.pdf',
+  },
+};
+
+/// The names [isBackupEntryName] takes, out of every name the file store
+/// builds and a grid of names near them, with `<property>` and `<row>` for
+/// the ids.
+Set<String> _namesTaken() {
+  const property = '11111111-2222-4333-8444-555555555555';
+  const row = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+  final extensions = {
+    for (final kind in FileKind.values) ...kind.extensions,
+    ...['json', 'csv', 'm4a', 'mp4', 'webp', 'gpx', 'kml', 'zip', 'sqlite'],
+    ...['xml', 'html', 'svg', 'gif', 'mov', 'bin', 'pdfa', 'xlsx', 'md'],
+  };
+  final folders = {
+    ...storedFileFolders,
+    for (final kind in FileKind.values) kind.name,
+    ...['audio', 'video', 'maps', 'tiles', 'exports', 'census', 'sync'],
+    ...['backups', 'settings', 'forms', 'answers', 'imagery', 'notes'],
+  };
+  const subfolders = ['display', 'thumbs', 'original', 'pages', 'reports'];
+  final candidates = <String>{
+    manifestEntryName,
+    databaseEntryName,
+    'device_id',
+    'settings.json',
+    '$databaseEntryName-wal',
+    '$databaseEntryName-journal',
+    // Every name a key builds, whatever its kind and extension.
+    for (final kind in FileKind.values)
+      for (final ext in kind.extensions)
+        FileKey(
+          kind: kind,
+          propertyId: property,
+          rowId: row,
+          extension: ext,
+        ).relativePath,
+    for (final ext in extensions) ...[
+      '$row.$ext',
+      for (final folder in folders) ...[
+        '$folder/$row.$ext',
+        '$folder/$property/$row.$ext',
+        for (final sub in subfolders) '$folder/$property/$sub/$row.$ext',
+      ],
+    ],
+  };
+  return {
+    for (final name in candidates)
+      if (isBackupEntryName(name))
+        name.replaceAll(property, '<property>').replaceAll(row, '<row>'),
+  };
 }
 
 /// Writes part of a zip, then fails.

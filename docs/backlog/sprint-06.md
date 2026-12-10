@@ -4439,7 +4439,7 @@ scripts.
 
 ### S06-20 A restore asks "newer version?" first
 
-Status: Todo
+Status: Ready for QA
 Traces: SYN-10, O15, D13, D56 (proposed, Q232); design 6.3; v0.6.0 QA round 1, observation 1
 
 (New on 2026-12-08: design 9, "Changes proposed on 2026-12-08".) Either
@@ -4511,6 +4511,72 @@ notes say what v0.5.0 does.
 - D56 is proposed; the owner's acceptance is Q232. Build it as proposed
   meanwhile: the order of the checks changes no stored value and no
   file format.
+
+**Handoff (developer, 2026-12-10)**
+
+*What changed* (under `app/`)
+
+- `lib/core/domain/backup.dart`: `checkBackup(entries, readManifest:,
+  schemaVersion:, sizeLimit:)` runs design 6.3's steps 2 to 5 in order
+  and returns the manifest: `checkBackupManifestEntry` (new: manifest and
+  database there, else `notBackup`; the manifest's entry a plain file
+  listed once, else `damaged`), the read and `BackupManifest.parse`
+  (`damaged` when it isn't UTF-8 or a manifest), `checkBackupVersion`
+  (new: `format` or schema version above this build's is `newerVersion`),
+  then `checkBackupListing` and `checkBackupManifest` unchanged (the
+  latter now calls `checkBackupVersion`). Pure Dart.
+- `lib/core/data/backup_service.dart`: `prepareRestore` checks the zip's
+  size, lists it, then calls `checkBackup` with the archive's bounded read
+  of the manifest (`manifestSizeLimit`); everything after (free space,
+  unpacking, SHA-256, the database's integrity and version) is unchanged.
+  No text, stored value or file format changes.
+- `test/core/data/backup_hostile_zip_qa_test.dart`: four call-order
+  expectations change from `['list']` to `['list', 'read']`, because the
+  bounded manifest is now read before the rest of the listing is judged
+  (D56's step 3): the symbolic link test, the duplicates test (a second
+  database or file; a second manifest stays `['list']`), the zip bomb and
+  the entries over the limit in total. Each refusal (`damaged`,
+  `tooLarge`) and "nothing unpacked" are unchanged. No existing test
+  expected `damaged` for a zip that also claims a newer version.
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `core/domain/backup_test.dart`, "S06-20 AC1" (2): a schema or a format above this build's beside a new folder, a new kind of file, a new top-level file, a link, a folder, a device, a duplicate, an entry or a total over the limit, a negative size and an unsafe name is `newerVersion`, and only the manifest is read. `core/data/backup_service_test.dart`, "S06-20 AC1" (2): real zips, schema 7 and format 2, with `audio/…`, `reports/….docx` and `settings.json`; then a link, a duplicate database and contents over the limit; archive calls `['list', 'read']`, nothing unpacked, the phone's rows and files unchanged |
+| 2 | `backup_test.dart`, "S06-20 AC2" (2): the same entries at this build's schema and the one before are `damaged`; an entry or the total over the limit is `tooLarge`. `backup_service_test.dart`, "S06-20 AC2" (2): the three unknown names `damaged`; a zip over the limit `tooLarge` before it is listed, also when it claims a newer version |
+| 3 | `backup_test.dart`, "S06-20 AC3" (3): no manifest or database `notBackup` with no read; a manifest that is a link, folder or device, or listed twice, `damaged` with no read, whatever it claims; a read refused for size, not UTF-8, not JSON, not an object, a string format, a missing `createdAt` are `damaged`. `backup_service_test.dart`, "S06-20 AC3" (3): the same on real zips, nothing unpacked |
+| 4 | `backup_service_test.dart`, "S06-20 AC4": the names `isBackupEntryName` takes (every `FileKey` path, and a grid of folders, subfolders and extensions near them, ids as `<property>` and `<row>`) equal the set pinned under the export's own schema version and `format` (6, 1); a pin missing for the current version, or a different set, fails with a message naming D56; `storedFileFolders` pinned; pins go up |
+| 5 | [manual], the main session's at the release |
+
+*Readings and questions*
+
+1. **AC2's "(`damaged`)" and an entry over the size limit.** Before
+   S06-20 an entry, or the total, over the limit was `tooLarge`, not
+   `damaged`; the criterion says "as before", so it stays `tooLarge`
+   (tested). For the analyst: the parenthesis may want to read "(`damaged`,
+   or `tooLarge` for a size)".
+2. **A manifest of this format that doesn't parse is `damaged`, even when
+   it claims a newer schema** (for example `{"format": 1,
+   "schemaVersion": 99}` with no `createdAt`): the `format` says which
+   parser reads it (D13), so a newer schema keeps format 1's shape. A
+   `format` above 1 is `newerVersion` whatever else the manifest holds.
+3. **The schema check on the database file itself** (`user_version`,
+   after unpacking) is unchanged: a backup whose manifest says this
+   build's version but whose database is newer is still `newerVersion`,
+   as before.
+4. **AC4's pin sits in `backup_service_test.dart`**, not the domain test,
+   because it compares with the schema version the export writes
+   (`AppDatabase.schemaVersion`), which the domain can't import. A later
+   version that adds a folder or kind adds a new pin; the comment says a
+   pin is never edited.
+5. **No new text.** `newerVersion` shows the existing message.
+
+*Checks*: `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` no changes; the three committed
+shards (S05-22), run one after another: shard 1 of 3, 248 files, 3,515
+passed, 3 skipped; shard 2 of 3, 247 files, 3,331 passed; shard 3 of 3,
+247 files, 3,577 passed, 9 skipped. No date test changed.
 
 ## Carried from Sprint 5
 
