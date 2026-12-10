@@ -1,9 +1,12 @@
 // S06-11: the PDF of the form's pages with `pdf` (core/report/pdf/): the
-// pages drawn item by item on Letter pages in the bundled fonts (AC2), the
-// widths drawn equal FontMetrics' (AC3), the worst case within 20 s (AC4),
-// the real renderer stopped and timed out (AC5) and the file's properties
-// (AC6). Design 6.5, 6.7, 6.8; D52, D53, D55.
+// pages drawn item by item on Letter pages in the bundled fonts, tagged
+// subsets, and the logo's pixels (AC2), the widths the file holds equal
+// FontMetrics' (AC3), the worst case within 20 s (AC4), the real renderer
+// stopped and timed out (AC5) and the file's properties in UTF-16 (AC6).
+// Design 6.5, 6.7, 6.8; D52 and D53 as amended (O70), D55; O71.
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
@@ -18,6 +21,7 @@ import '../../../support/forms/form_render_job.dart';
 import '../../../support/forms/worst_case_form.dart';
 import '../../../support/import_rules.dart';
 import '../../../support/pdf_bytes.dart';
+import '../../../support/png_pixels.dart';
 
 /// Owner's details that must never reach the file's properties.
 const owner = {
@@ -26,6 +30,12 @@ const owner = {
   'pwd888.part1.city_state_zip': 'Lampasas, TX 76550',
   'pwd888.part1.account_number': 'R-000123-4567',
   'pwd888.part1.phone': '512-555-0144',
+};
+
+/// Each bundled font file's PostScript name (its `name` table's ID 6).
+Map<FormFontFile, String> postScriptNames() => {
+  for (final file in FormFontFile.values)
+    file: FontMetrics.parse(File(file.asset).readAsBytesSync()).names[6]!,
 };
 
 void main() {
@@ -46,7 +56,10 @@ void main() {
 
   group('S06-11 AC2: the form\'s pages, drawn', () {
     test('S06-11 AC2: the blank form is nine Letter pages, as the layout '
-        'has them, in the five bundled fonts, each embedded', () async {
+        'has them, in the five bundled fonts, each embedded and named, in '
+        'both /BaseFont entries and its descriptor\'s /FontName, by a subset '
+        'tag and the bundled file\'s PostScript name; the five tags '
+        'differ', () async {
       final pdf = await build(const {});
       expect(pdf.bytes.sublist(0, 5), '%PDF-'.codeUnits);
       expect(pdf.pageObjects, 9);
@@ -54,19 +67,32 @@ void main() {
       for (final box in pdf.mediaBoxes) {
         expect(box, [0, 0, 612, 792]);
       }
-      final names = {
-        for (final file in FormFontFile.values)
-          FontMetrics.parse(File(file.asset).readAsBytesSync()).names[6]!,
-      };
-      expect(names, {
+      final names = postScriptNames();
+      expect(names.values.toSet(), {
         'LiberationSans',
         'LiberationSans-Bold',
         'LiberationSans-Italic',
         'LiberationSans-BoldItalic',
         'LiberationSerif',
       });
-      // Each font is named by its Type0 font and its CID font.
-      expect(pdf.baseFonts.toSet(), names);
+      final fonts = pdf.fonts;
+      expect(fonts, hasLength(5));
+      final tagged = RegExp(r'^([A-Z]{6})\+(.+)$');
+      final tags = <String>{};
+      for (final font in fonts) {
+        expect(font.cidBaseFont, font.baseFont);
+        expect(font.descriptorFontName, font.baseFont);
+        final m = tagged.firstMatch(font.baseFont);
+        expect(m, isNotNull, reason: font.baseFont);
+        tags.add(m![1]!);
+      }
+      expect({
+        for (final font in fonts) tagged.firstMatch(font.baseFont)![2],
+      }, names.values.toSet());
+      expect(tags, hasLength(5));
+      // Each name twice in the file's objects (the Type 0 font and its CID
+      // font) and once in the descriptor.
+      expect(pdf.baseFonts, hasLength(10));
       // Each font program is one stream, named by its descriptor.
       final programs = {
         for (final m in RegExp(
@@ -77,6 +103,86 @@ void main() {
       expect(programs, hasLength(5));
       expect(pdf.hasKey('FontFile3'), isFalse);
       expect(pdf.hasKey('FontFile'), isFalse);
+    });
+
+    test('S06-11 AC2: the same job built twice gives the same font names; a '
+        'report with other characters gives other tags for the faces they '
+        'are drawn in', () async {
+      Future<List<String>> namesOf(Map<String, String> values) async =>
+          (await build(values)).fonts.map((f) => f.baseFont).toList()..sort();
+      final blank = await namesOf(const {});
+      expect(await namesOf(const {}), blank);
+      final filled = await namesOf({'pwd888.part1.owner_name': 'Zoë Quaid'});
+      expect(await namesOf({'pwd888.part1.owner_name': 'Zoë Quaid'}), filled);
+      // The answer is drawn in Liberation Sans regular only.
+      String face(List<String> names, String name) =>
+          names.singleWhere((n) => n.endsWith('+$name'));
+      expect(
+        face(filled, 'LiberationSans'),
+        isNot(face(blank, 'LiberationSans')),
+      );
+      for (final name in [
+        'LiberationSans-Bold',
+        'LiberationSans-Italic',
+        'LiberationSans-BoldItalic',
+        'LiberationSerif',
+      ]) {
+        expect(face(filled, name), face(blank, name), reason: name);
+      }
+    });
+
+    test('S06-11 AC2: a subset tag is six capitals from the PostScript name '
+        'and the set of characters drawn, whatever their order', () {
+      final tag = subsetTag('LiberationSans', 'Home Ranch'.runes);
+      expect(tag, matches(RegExp(r'^[A-Z]{6}$')));
+      expect(subsetTag('LiberationSans', 'Ranch Home  H'.runes), tag);
+      expect(subsetTag('LiberationSans-Bold', 'Home Ranch'.runes), isNot(tag));
+      expect(subsetTag('LiberationSans', 'Home Ranch!'.runes), isNot(tag));
+    });
+
+    test('S06-11 AC2: the logo is one picture, 669 by 669 pixels, drawn '
+        'once, on page 1; its pixels, read from the file, are the asset\'s, '
+        'pixel for pixel; and its mask is opaque everywhere', () async {
+      final pdf = await build(const {});
+      final asset = decodePng(
+        File(bundledForm().logo!.asset).readAsBytesSync(),
+      );
+      expect((asset.width, asset.height), (669, 669));
+      final images = pdf.images;
+      // The picture and its mask.
+      expect(images, hasLength(2));
+      final picture = images.entries.singleWhere(
+        (e) => e.value.head.contains('/SMask'),
+      );
+      final mask = images[picture.value.ref('SMask')]!;
+      for (final image in [picture.value, mask]) {
+        expect(image.number('Width'), 669);
+        expect(image.number('Height'), 669);
+        expect(image.number('BitsPerComponent'), 8);
+      }
+      expect(picture.value.head, matches(RegExp(r'/ColorSpace\s*/DeviceRGB')));
+      expect(mask.head, matches(RegExp(r'/ColorSpace\s*/DeviceGray')));
+      expect(picture.value.data, asset.rgb);
+      expect(mask.data, hasLength(669 * 669));
+      expect(mask.data!.every((a) => a == 255), isTrue);
+      expect(asset.alpha.every((a) => a == 255), isTrue);
+      // Drawn once, on page 1: only page 1 names it, and its drawing draws
+      // it once.
+      final pages = pdf.pages;
+      expect(pages, hasLength(9));
+      final ref = RegExp(
+        '/XObject\\s*<<\\s*/(\\w+)\\s+${picture.key}\\s+0\\s+R',
+      );
+      for (final (i, page) in pages.indexed) {
+        final head = pdf.objects[page]!.head;
+        expect(ref.hasMatch(head), i == 0, reason: 'page ${i + 1}');
+        if (i > 0) expect(head.contains('/XObject'), isFalse);
+      }
+      final first = pdf.objects[pages.first]!;
+      final name = ref.firstMatch(first.head)![1];
+      final drawing = latin1.decode(pdf.objects[first.ref('Contents')]!.data!);
+      expect(RegExp('/$name\\s+Do\\b').allMatches(drawing), hasLength(1));
+      expect(RegExp(r'\bDo\b').allMatches(drawing), hasLength(1));
     });
 
     test('S06-11 AC2: the embedded fonts are the bundled files, one for each '
@@ -233,43 +339,41 @@ void main() {
     ];
     const sizes = [8.0, 9.0, 10.0, 11.0, 12.0, 14.0];
 
+    /// [samples] drawn at 11 pt in a new document's [font], and the file
+    /// written (compressed, as the app's is), read back.
+    Future<PdfFontRead> written(PdfDocument document, PdfFont font) async {
+      final g = PdfPage(document).getGraphics();
+      for (final (i, sample) in samples.indexed) {
+        g.drawString(font, 11, sample, 10, 10.0 + i * 12);
+      }
+      final out = PdfStream();
+      await document.write(out);
+      return PdfBytes(out.output()).fonts.single;
+    }
+
     test('S06-11 AC3: sample strings in each of the five faces, at each size '
-        'the form uses: the width pdf draws (its /W widths) and measures '
-        'equals FontMetrics\' width', () async {
+        'the form uses: the widths the file holds (its /W array and '
+        '/ToUnicode map, read from the file\'s bytes) give FontMetrics\' '
+        'width within 0.001 pt', () async {
       final fonts = bundledFormFonts();
       for (final file in FormFontFile.values) {
         final document = PdfDocument();
-        final bytes = File(file.asset).readAsBytesSync();
-        final font = ExactWidthTtfFont(document, bytes);
-        final g = PdfPage(document).getGraphics();
-        for (final (i, sample) in samples.indexed) {
-          g.drawString(font, 11, sample, 10, 10.0 + i * 12);
-        }
-        await document.write(PdfStream());
-        final widths = [
-          for (final w in font.widthsObject.params.values)
-            double.parse(w.toString()),
-        ];
-        final cmap = font.unicodeCMap.cmap;
-        expect(widths, hasLength(cmap.length));
-        final metrics = fonts[file];
+        final font = ExactWidthTtfFont(
+          document,
+          File(file.asset).readAsBytesSync(),
+        );
+        final read = await written(document, font);
+        expect(read.baseFont, endsWith('+${postScriptNames()[file]}'));
+        // Every character of the samples is in the file's map.
+        expect(
+          read.widths.keys.toSet(),
+          containsAll(samples.join().runes.toSet()),
+        );
         for (final sample in samples) {
           for (final size in sizes) {
-            final drawn =
-                sample.runes
-                    .map((r) => widths[cmap.indexOf(r)])
-                    .fold(0.0, (a, b) => a + b) *
-                size /
-                1000;
-            final expected = metrics.width(sample, size);
             expect(
-              drawn,
-              closeTo(expected, 1e-6 * sample.length),
-              reason: '${file.fileName} $size "$sample"',
-            );
-            expect(
-              font.stringMetrics(sample).advanceWidth * size,
-              closeTo(expected, 1e-9 * sample.length),
+              read.width(sample, size),
+              closeTo(fonts[file].width(sample, size), 0.001),
               reason: '${file.fileName} $size "$sample"',
             );
           }
@@ -277,23 +381,54 @@ void main() {
       }
     });
 
-    test('S06-11 AC3: every character the form\'s labels print, in its own '
-        'face, is drawn at FontMetrics\' width', () {
+    test('S06-11 AC3: every text of the built form (a filled one), in its '
+        'own face and size, is as wide in the file as FontMetrics measured '
+        'it, within 0.001 pt', () async {
       final fonts = bundledFormFonts();
-      final drawn = drawReport(formRenderJob());
-      for (final page in drawn.form.document.pdfPageList.pages) {
-        expect(page.pageFormat.width, 612);
-      }
+      final values = {...owner, 'pwd888.part2.census': 'yes'};
+      final pdf = await build(values);
+      final byName = {
+        for (final font in pdf.fonts) font.baseFont.split('+').last: font,
+      };
+      final names = postScriptNames();
+      var texts = 0;
       for (final text
-          in formRenderJob().form.pages
+          in formRenderJob(values).form.pages
               .expand((p) => p.items)
-              .whereType<PlacedText>()) {
-        final font = drawn.form.font(text.file);
+              .whereType<PlacedText>()
+              .where((t) => t.text.isNotEmpty)) {
+        texts++;
         expect(
-          font.stringMetrics(text.text).advanceWidth * text.type.size,
-          closeTo(fonts[text.file].width(text.text, text.type.size), 1e-6),
+          byName[names[text.file]]!.width(text.text, text.type.size),
+          closeTo(fonts[text.file].width(text.text, text.type.size), 0.001),
           reason: text.text,
         );
+      }
+      expect(texts, greaterThan(400));
+    });
+
+    test('S06-11 reading 2: a plain PdfTtfFont of pdf still writes '
+        'whole-number widths, cut from the exact ones; the day this fails, '
+        'pdf writes exact widths itself and ExactWidthTtfFont\'s /W override '
+        'goes', () async {
+      final fonts = bundledFormFonts();
+      for (final file in FormFontFile.values) {
+        final document = PdfDocument();
+        final bytes = File(file.asset).readAsBytesSync();
+        final read = await written(
+          document,
+          PdfTtfFont(document, ByteData.sublistView(bytes)),
+        );
+        var cut = 0;
+        for (final MapEntry(key: rune, value: text)
+            in read.widthTexts.entries) {
+          if (rune == 0) continue;
+          expect(text, matches(RegExp(r'^\d+$')), reason: '$rune');
+          final exact = fonts[file].width(String.fromCharCode(rune), 1000);
+          expect(int.parse(text), exact.truncate(), reason: '$rune');
+          if (exact != exact.truncate()) cut++;
+        }
+        expect(cut, greaterThan(0), reason: file.fileName);
       }
     });
   });
@@ -389,6 +524,44 @@ void main() {
         expect(pdf.text.contains(value), isFalse, reason: value);
       }
       expect(pdf.inflatedStreams, greaterThan(0));
+    });
+
+    test('S06-11 AC6: the four properties are written as PDF text strings '
+        'in UTF-16 after a byte order mark', () async {
+      final pdf = await build(owner);
+      for (final key in ['Title', 'Creator', 'Producer', 'Subject']) {
+        expect(
+          RegExp('/$key\\s*<\\s*[Ff][Ee][Ff][Ff]').hasMatch(pdf.text),
+          isTrue,
+          reason: key,
+        );
+      }
+    });
+
+    test('S06-11 AC6: read back from the file, a curly apostrophe reads as '
+        'typed, a no-break space as a plain space, and "Oak Hollow" and a '
+        'deer as "Oak Hollow"', () async {
+      Future<String> title(String name) async =>
+          (await build(const {}, name)).strings('Title').single;
+      const report = '2026 Wildlife Management Annual Report';
+      expect(
+        await title('O\u{2019}Brien Ranch'),
+        '$report - O\u{2019}Brien Ranch',
+      );
+      expect(await title('Home\u{A0}Ranch'), '$report - Home Ranch');
+      expect(await title('Oak Hollow \u{1F98C}'), '$report - Oak Hollow');
+      expect(await title('\u{1F98C} \u{1F98C}'), report);
+    });
+
+    test('S06-11 AC6: a surrogate pair stays a pair, and a half without its '
+        'partner reads back as U+FFFD', () async {
+      Future<String> title(String name) async =>
+          (await build(const {}, name)).strings('Title').single;
+      const report = '2026 Wildlife Management Annual Report';
+      // A character past U+FFFF that isn't an emoji: CJK U+20000.
+      expect(await title('Ranch \u{20000}'), '$report - Ranch \u{20000}');
+      final lone = String.fromCharCodes([0x52, 0xD83E, 0x52]);
+      expect(await title(lone), '$report - R\u{FFFD}R');
     });
   });
 }

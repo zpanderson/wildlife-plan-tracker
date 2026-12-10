@@ -1,7 +1,9 @@
 // A small reader of a built PDF's bytes, for the renderer's tests (S06-11
-// AC2, AC6): its objects' text with every Flate stream inflated, the
-// strings a key holds, and its page boxes. Not a PDF parser: enough to
-// read what `pdf` writes.
+// AC2, AC3, AC6): its objects' text with every Flate stream inflated, the
+// strings a key holds, its page boxes, each object by its number, its
+// fonts (names, /W widths and /ToUnicode map) and its pictures. Not a PDF
+// parser: enough to read what `pdf` writes (no object streams; each object
+// `n 0 obj … endobj`, a stream's length a number).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -10,10 +12,10 @@ import 'dart:typed_data';
 final class PdfBytes {
   factory PdfBytes(Uint8List bytes) {
     final (text, inflated) = _withStreamsInflated(bytes);
-    return PdfBytes._(bytes, text, inflated);
+    return PdfBytes._(bytes, text, inflated, _readObjects(bytes));
   }
 
-  PdfBytes._(this.bytes, this.text, this.inflatedStreams);
+  PdfBytes._(this.bytes, this.text, this.inflatedStreams, this.objects);
 
   final Uint8List bytes;
 
@@ -48,7 +50,174 @@ final class PdfBytes {
   /// How many page objects (`/Type /Page`, not `/Pages`).
   int get pageObjects =>
       RegExp(r'/Type\s*/Page(?![s\w])').allMatches(text).length;
+
+  /// Each object by its number: its dictionary or value as text, and its
+  /// stream's bytes (inflated when Flate), read from the file in order.
+  final Map<int, PdfObjectRead> objects;
+
+  /// The page objects' numbers, in the page tree's order (one `/Kids`).
+  List<int> get pages {
+    final tree = objects.values.firstWhere(
+      (o) => RegExp(r'/Type\s*/Pages\b').hasMatch(o.head),
+    );
+    final kids = RegExp(r'/Kids\s*\[([^\]]*)\]').firstMatch(tree.head)![1]!;
+    return _refs(kids);
+  }
+
+  /// The fonts the file holds (each Type 0 font with its CID font), read
+  /// from their objects.
+  List<PdfFontRead> get fonts => [
+    for (final type0 in objects.values.where(
+      (o) => RegExp(r'/Subtype\s*/Type0\b').hasMatch(o.head),
+    ))
+      _font(type0.head),
+  ];
+
+  /// The pictures (`/Subtype /Image`) by object number.
+  Map<int, PdfObjectRead> get images => {
+    for (final MapEntry(:key, :value) in objects.entries)
+      if (RegExp(r'/Subtype\s*/Image\b').hasMatch(value.head)) key: value,
+  };
+
+  PdfFontRead _font(String head) {
+    // The Type 0 font's own entries, and its one CID font's.
+    final at = head.indexOf('/DescendantFonts');
+    final open = head.indexOf('[', at);
+    var close = open;
+    for (var depth = 0; ; close++) {
+      if (head[close] == '[') depth++;
+      if (head[close] == ']' && --depth == 0) break;
+    }
+    final descendant = head.substring(open + 1, close);
+    final type0 = head.substring(0, at) + head.substring(close + 1);
+    final descriptor = objects[_ref(descendant, 'FontDescriptor')]!.head;
+    final toUnicode = latin1.decode(objects[_ref(type0, 'ToUnicode')]!.data!);
+    final cids = <int, int>{
+      for (final m in RegExp(
+        r'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>',
+      ).allMatches(toUnicode.substring(toUnicode.indexOf('beginbfchar'))))
+        int.parse(m[2]!, radix: 16): int.parse(m[1]!, radix: 16),
+    };
+    // `/W [first ref]` (an array object) or `/W [first [w …]]`.
+    final w = RegExp(r'/W\s*\[\s*(\d+)\s+(?:(\d+)\s+0\s+R|\[([^\]]*)\])\s*\]')
+        .firstMatch(descendant)!;
+    final list = w[2] != null
+        ? RegExp(r'^\s*\[([^\]]*)\]')
+              .firstMatch(objects[int.parse(w[2]!)]!.head)![1]!
+        : w[3]!;
+    final first = int.parse(w[1]!);
+    final widths = [for (final n in list.trim().split(RegExp(r'\s+'))) n];
+    return PdfFontRead(
+      baseFont: _name(type0, 'BaseFont'),
+      cidBaseFont: _name(descendant, 'BaseFont'),
+      descriptorFontName: _name(descriptor, 'FontName'),
+      widthTexts: {
+        for (final MapEntry(key: rune, value: cid) in cids.entries)
+          if (cid - first >= 0 && cid - first < widths.length)
+            rune: widths[cid - first],
+      },
+    );
+  }
 }
+
+/// One object of the file: [head], its dictionary or value as text (Latin-1),
+/// and [data], its stream's bytes, inflated when Flate.
+final class PdfObjectRead {
+  const PdfObjectRead(this.head, this.data);
+
+  final String head;
+  final Uint8List? data;
+
+  /// The object `/[key]` refers to in [head] (`/[key] n 0 R`).
+  int? ref(String key) {
+    final m = RegExp('/$key\\s*(\\d+)\\s+0\\s+R').firstMatch(head);
+    return m == null ? null : int.parse(m[1]!);
+  }
+
+  /// The number after `/[key]` in [head].
+  int? number(String key) {
+    final m = RegExp('/$key\\s+(\\d+)(?!\\s+\\d+\\s+R)').firstMatch(head);
+    return m == null ? null : int.parse(m[1]!);
+  }
+}
+
+/// A font as the file holds it.
+final class PdfFontRead {
+  const PdfFontRead({
+    required this.baseFont,
+    required this.cidBaseFont,
+    required this.descriptorFontName,
+    required this.widthTexts,
+  });
+
+  /// The Type 0 font's `/BaseFont`.
+  final String baseFont;
+
+  /// Its CID font's `/BaseFont`.
+  final String cidBaseFont;
+
+  /// The CID font's descriptor's `/FontName`.
+  final String descriptorFontName;
+
+  /// Each character the `/ToUnicode` map names, and its `/W` width as
+  /// written (thousandths of an em).
+  final Map<int, String> widthTexts;
+
+  /// [widthTexts] as numbers.
+  Map<int, double> get widths => {
+    for (final MapEntry(:key, :value) in widthTexts.entries)
+      key: double.parse(value),
+  };
+
+  /// [text]'s width at [size] points, from [widths].
+  double width(String text, double size) =>
+      text.runes.map((r) => widths[r]!).fold(0.0, (a, b) => a + b) *
+      size /
+      1000;
+}
+
+Map<int, PdfObjectRead> _readObjects(Uint8List bytes) {
+  final raw = latin1.decode(bytes);
+  final objects = <int, PdfObjectRead>{};
+  final start = RegExp(r'(\d+)\s+0\s+obj\b');
+  final streamWord = RegExp(r'stream\r?\n');
+  var at = 0;
+  while (true) {
+    final m = start.allMatches(raw, at).firstOrNull;
+    if (m == null) break;
+    final end = raw.indexOf('endobj', m.end);
+    final stream = streamWord.allMatches(raw, m.end).firstOrNull;
+    if (stream != null && stream.start < end) {
+      final head = raw.substring(m.end, stream.start);
+      final length = int.parse(
+        RegExp(r'/Length\s+(\d+)(?!\s+\d+\s+R)').firstMatch(head)![1]!,
+      );
+      var data = bytes.sublist(stream.end, stream.end + length);
+      if (RegExp(r'/Filter\s*/FlateDecode\b').hasMatch(head)) {
+        data = Uint8List.fromList(ZLibDecoder().convert(data));
+      }
+      objects[int.parse(m[1]!)] = PdfObjectRead(head, data);
+      at = raw.indexOf('endobj', stream.end + length) + 6;
+    } else {
+      objects[int.parse(m[1]!)] = PdfObjectRead(
+        raw.substring(m.end, end),
+        null,
+      );
+      at = end + 6;
+    }
+  }
+  return objects;
+}
+
+List<int> _refs(String text) => [
+  for (final m in RegExp(r'(\d+)\s+0\s+R').allMatches(text)) int.parse(m[1]!),
+];
+
+int _ref(String text, String key) =>
+    int.parse(RegExp('/$key\\s*(\\d+)\\s+0\\s+R').firstMatch(text)![1]!);
+
+String _name(String text, String key) =>
+    RegExp('/$key\\s*/([^\\s/\\[\\]<>()]+)').firstMatch(text)![1]!;
 
 (String, int) _withStreamsInflated(Uint8List bytes) {
   var inflated = 0;

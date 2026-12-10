@@ -177,7 +177,14 @@ python3 -I tool/forms/read_back.py /tmp/pwd888-pdf/pwd888-blank.pdf \
              /tmp/pwd888-pdf/pwd888-filled.expected.json
 python3 -I tool/forms/overlay.py /tmp/pwd888-pdf/pwd888-blank.pdf \
     /tmp/pwd888-overlay
+pdffonts /tmp/pwd888-pdf/pwd888-blank.pdf
+pdfinfo /tmp/pwd888-pdf/pwd888-blank.pdf
 ```
+
+`pdffonts` lists the five Liberation fonts as "CID TrueType", embedded,
+"sub yes": each is named by a subset tag and its PostScript name
+(`ABCDEF+LiberationSans`, S06-11 AC2, AC7). `pdfinfo` shows the four
+properties of "Texts and labels".
 
 - `read_back.py` holds every word of the blank form to the reference
   table (`app/test/support/forms/pwd_888_reference.json`) with design
