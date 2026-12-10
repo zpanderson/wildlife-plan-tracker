@@ -1530,3 +1530,237 @@ practice page of `qa-s06-r4-overlay/` with TPWD's form) and AC9 (the
 phone, after S06-13); CLAUDE.md's stack table and O69; observation 14
 still stands. For the analyst: observation 15, and S06-8's readings 1 and
 2 and S06-9's reading 2 (texts).
+
+## Round 5: S06-9 (D06-2 retest and the next fix), S06-8 AC2, S06-4 AC5 and S06-20
+
+On 2026-12-10, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard 528c4ff` ("Merge the D06-2 fix and S06-9's changes
+into sprint-06"; `git log -1` checked before any change). The stories are
+these commits: D06-2's fix with the analyst's three changes of
+2026-12-10 (observation 15's year, the year's Part I line, the counter),
+`501876d`; S06-20, `7a3d113` (merged as `3001cfb`). QA touched no file
+under `app/lib/`; in `docs/backlog/sprint-06.md` it changed only the
+Status lines of S06-8, S06-9 and S06-20 and added round 5's observation.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-9 Editing answers, and "Start from last year" | 9 | 9 | 0 | 0 | Done (D06-2 fixed) |
+| S06-8 The report screen, AC2 as updated (the year's line) | 1 of 9 | 1 | 0 | 0 | Done (round 4; AC2 retested) |
+| S06-4 AC5 as updated (the year it takes) | 1 of 7 | 1 | 0 | 0 | Done (round 3; AC5 retested) |
+| S06-20 A restore asks "newer version?" first | 5 | 4 | 0 | 1 (AC5, the main session's at the release) | Done (AC5 pending: the release notes) |
+
+- **D06-2 is fixed.** QA's two round 4 tests run (no `skip`) and pass;
+  "(as built, D06-2)" is deleted. With the fix taken out (probe 1) they
+  fail, with QA's new accounts test and the developer's "S06-9 AC3
+  (D06-2)". A line the user types in is still an answer, checked as typed
+  (QA's new test: one letter added to the owners' joined names, past 200,
+  shows the error and blocks Save; typed short, Save writes it).
+- **The analyst's three changes hold.** Observation 15's year (S06-9 AC4,
+  S06-4 AC5): the offer, the menu and `latestEarlierYear` name the latest
+  earlier year with an answer the copy takes, by the copy's own test
+  (`readsAsAnswer` and `carry`); probe 2 fails four tests. The year's Part
+  I line has no "Edit in Property details", the other eight do; probe 3
+  fails S06-8 AC2. The counter reads "12/2,000" and counts user-perceived
+  characters; probe 4 fails four tests.
+- **S06-20's order holds**, and the four call orders of
+  `backup_hostile_zip_qa_test.dart` that went from `['list']` to `['list',
+  'read']` are right: each still expects the same refusal (`damaged`, or
+  `tooLarge` for the zip bomb and the total), and each still runs through
+  `expectRefused`, which checks the rows, the files, every path under the
+  test's folder, no staging folder and no before-restore copy, so nothing
+  is unpacked; the read is the manifest's, bounded. A second manifest is
+  still `['list']`. Probe 5 (the listing judged before the manifest is
+  read) fails 11 tests, those four among them.
+- **One observation, 18** (low), on the counter. No defect. QA added 10
+  tests (one "(as built)") in three existing files.
+
+### Results of analyze and test (round 5)
+
+Run from `app/` after `git reset --hard 528c4ff`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's three changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test tool` | 1,215 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests All passed: **10,516 passed, 12 skipped, 0 failed** (751 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 251 files, 3,754 passed, 3 skipped (17:08), with `form_review_test.dart` and `report_screen_test.dart`. Shard 2: 250 files, 3,343 passed, 1 skipped (20:15), with all three of QA's changed files, `report_service_test.dart` and `text_input_test.dart`. Shard 3: 250 files, 3,419 passed, 8 skipped (23:35), with `item_editor_screen_test.dart`, `form_review_qa_test.dart`, `backup_test.dart` and `backup_service_test.dart`. The developer's run plus QA's 10, in shard 2. The 12 skipped are round 3's 12 (D06-2's two now run). Each shard ran alone, with no other `flutter` command of QA's in `app/`; each ends "All tests passed!" and no test is reported failed |
+| Another time zone | Not run this round: neither commit changes code that reads a date, a clock or a zone, and QA's new tests use none |
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+`qa-s06-r5-shard1.log` to `qa-s06-r5-shard3.log`, with
+`qa-s06-r5-shardk-files.txt` for each shard's file list and `.start` and
+`.end` for its times (Unix seconds); `qa-s06-r5-setup.log`,
+`qa-s06-r5-analyze.log`, `qa-s06-r5-format.log`; QA's new tests' first
+runs, `qa-s06-r5-qa-editor1.log`, `qa-s06-r5-qa-service1.log`,
+`qa-s06-r5-qa-backup1.log`; the probes, `qa-s06-r5-probes.sh` (run in
+`qa-s06-r5-probe/app`, a copy of `app/` with QA's tests, whose `lib/` was
+changed for each probe and changed back, and checked equal to the
+worktree's after; the worktree's `lib/` never), `qa-s06-r5-probes.log`,
+and `qa-s06-r5-probe1.log` to `qa-s06-r5-probe5.log` with each change as
+`qa-s06-r5-probek.diff`.
+
+**QA's tests (10 new, none skipped)**, all run, formatted, filed by unit
+(T1), importing only `lib/`, packages and `test/support/` (T2), or, in
+`backup_hostile_zip_qa_test.dart`, its own helpers and
+`backup_support.dart` as before:
+
+- `test/features/reports/item_editor_screen_qa_test.dart`, `group('QA
+  S06-9 (round 5): D06-2 retested, and the counter')` (4): twelve
+  accounts joined past Part I's 200 characters, untouched: Back with no
+  change asks nothing, and Save with only the phone typed writes the
+  phone alone and closes; a long app value typed into (one letter added)
+  is an answer, shows "Use 200 characters or fewer", Save writes nothing
+  and stays, and typed short, Save writes it; the counter counts an emoji
+  family, a flag and a skin-toned thumb as one each ("0/2,000",
+  "5/2,000"), at exactly 2,000 is gray (`onSurfaceVariant`) with no error,
+  at 2,001 is the error's color with the error, and its semantics label is
+  `MaterialLocalizations.remainingTextFieldCharacterCount` (1,995, then 0);
+  and "(as built, observation 18)".
+- `test/core/data/report_service_test.dart`, `group('QA S06-4 AC5 (round
+  5): the year it takes is a year the copy takes from (observation 15)')`
+  (3): a 2025 holding one answer of each kind the copy takes (a `carry`
+  text, an empty answer, a Part IV blank, Additional Information, a
+  package choice, an `item_for` pair `yes` and `no`) is the year, and the
+  copy takes exactly that answer; a 2025 holding only answers the copy
+  never takes (Part I's owner and phone, Part II, an own box, acres,
+  dates, the certification's date, an `item_for` pair the form doesn't
+  have, a key this build doesn't know, a value its field can't hold, a
+  201-character text from another phone, a null, a deleted row) gives no
+  year and writes nothing, and with 2024's answer added it is 2024, which
+  copies one; a 2026 already holding 2025's one carried answer still
+  names 2025 (copied 0), and a later year's or another property's answers
+  never count.
+- `test/core/data/backup_hostile_zip_qa_test.dart`, `group('QA S06-20
+  (round 5): hostile zips that claim a newer version')` (3): beside a
+  database that is a symbolic link, an unsafe name, an absolute name, a
+  second copy of a file, or contents over the limit in total, a schema 7
+  or a format 2 is `newerVersion`, and the same zip at this build's
+  version is `damaged` or `tooLarge` as before; each time the archive is
+  asked `['list', 'read']` only, nothing changes on the phone and no file
+  is written at the absolute name. A manifest over 16 MB claiming schema
+  7, honest or lying about its size, is `damaged` with `['list',
+  'read']`; an encrypted manifest claiming schema 7 is `damaged`; nothing
+  unpacked.
+
+**Probes** (in the scratch copy, each change alone, then changed back):
+
+| Change to `app/lib/` | Tests | Result |
+| --- | --- | --- |
+| 1. `_textError`: the `_answers[key] == null` test removed (D06-2 back) | `item_editor_screen_qa_test.dart`, `item_editor_screen_test.dart` | 4 fail: QA's two round 4 tests, QA's accounts test, the developer's "S06-9 AC3 (D06-2)" |
+| 2. `latestEarlierYear`: the `carry` test removed (observation 15 back) | `report_service_test.dart`, `form_review_test.dart` | 4 fail: the developer's two S06-4 AC5 tests and "S06-9 AC4: with 2025's only answer one that doesn't copy …", and QA's "passed over" test |
+| 3. `form_review.dart`: the year's exception removed (a link on all nine lines) | `form_review_test.dart` | 1 fails: "S06-8 AC2: Part I's lines … (eight links)" |
+| 4. `buildCounter: _counter` removed (Flutter's "12/2000") | `item_editor_screen_qa_test.dart`, `item_editor_screen_test.dart` | 4 fail: the developer's two S06-9 AC1 tests and QA's two counter tests |
+| 5. `checkBackup`: `checkBackupListing` run before the manifest is read (S06-20 undone) | `backup_test.dart`, `backup_service_test.dart`, `backup_hostile_zip_qa_test.dart` | 11 fail: the domain's two AC1 tests, the service's AC1 (2), AC2 and AC3 tests, the four hostile call orders and QA's newer-version test |
+
+### S06-9 Editing answers, and "Start from last year" (round 5)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `item_editor_screen_test.dart`, "S06-9 AC1" (4), read and run: the box of several lines reads "n/2,000"; "Cafe" with a combining accent and seven letters reads "12/2,000"; 2,001 characters read "2,001/2,000" with "Use 2,000 characters or fewer"; nothing cut; Save blocked. `text_input_test.dart`: `characterCounterText` ("0/2,000", "2,001/2,000", "5/200"). `_counter` read: `currentLength` is Flutter's `text.characters.length` (read in `material_ui` 1.11.1's `text_field.dart`, the one the app uses), shown through `characterCounterText`. QA: emoji family, flag and skin tone count one each; exactly 2,000 gray and no error; 2,001 red with the error; what a screen reader hears; probe 4. Observation 18 | PASS |
+| 2 | "S06-9 AC2" (4): only the changed fields written, closed; Back asks only after a change. **D06-2 fixed:** QA's round 4 tests, the owners joined past 200 and eleven burns' dates past 200, now run: Save writes the phone (the acres) alone and closes. QA round 5: twelve accounts past 200, Back with no change asks nothing, Save writes the phone alone; a long app value typed into is checked as typed and blocks Save until short. Probe 1 | PASS |
+| 3 | "S06-9 AC3" (2): a line and a box answered go back to the app's value and Save writes null; the new "S06-9 AC3 (D06-2)": 201 letters show the error, "Use the app's value" brings back three owners of 88 characters each, joined, with no error, Save writes null and closes | PASS |
+| 4 | `form_review_test.dart`, new "S06-9 AC4: with 2025's only answer one that doesn't copy (Part I's phone), neither the offer nor the menu shows; with 2024's answer that copies, both name 2024, and the copy takes it from 2024" ("Copied 1 answer from 2024.", the row marked 2024); `report_screen_test.dart`'s four S06-9 AC4 tests, `form_review_test.dart`'s "Keep", the editor's mark, unchanged and run. `latestEarlierYear` read: the same two tests `startFromYear` copies by. QA's round 4 "(as built, observation 15)" is deleted (T3); QA's round 4 "Start from 2023's answers" and "a null row is no answer" still pass. QA round 5: three tests of the year rule (S06-4 AC5, below). Probe 2 | PASS |
+| 5 | Unchanged; "S06-9 AC5" (editor, screen, review) run in the shards | PASS |
+| 6 | Unchanged; "S06-9 AC6" (3, 2 and 1) run in the shards | PASS |
+| 7 | Unchanged; "S06-9 AC7" (2) run in the shards | PASS |
+| 8 | "S06-9 AC8" (3): 320 dp, 200% text, the guidelines at every step, with the new counter; the guard list's row (S04-43's tests ran in shard 1) | PASS |
+| 9 | Unchanged; "S06-9 AC9" run in the shards | PASS |
+
+### S06-8 AC2 and S06-4 AC5, as updated (round 5)
+
+| Story, AC | Evidence | Result |
+| --- | --- | --- |
+| S06-8 AC2 (the year's line) | `form_review_test.dart`, "S06-8 AC2: Part I's lines each with "Edit in Property details", which opens Property details, but the year's, which has none (eight links)": the year's line shows "2026" and has no link; eight `report-edit-details-…` keys in all; each of the other eight lines' link found and one opens Property details. `form_review.dart` read: the exception is the field whose fill rule is `year` (`FillRuleName.year`), read from the form's file, not a key; the bundled form has one such field (`pwd888.part1.year`). The other three S06-8 AC2 tests, AC9's two at 320 dp, run in shard 1. Probe 3 | PASS |
+| S06-4 AC5 ("The year it takes") | `report_service_test.dart`: "a latest year with nothing that carries is passed over for the year before it with an answer that copies" (2025's owner name passed over, `latestEarlierYear` 2024, copied 1 from 2024) and "with earlier answers but none that carries, there is no earlier year: it writes nothing and gives null", read and run; the other S06-4 AC5 tests unchanged. QA's round 5 group: every kind of answer the copy takes makes its year; every kind it never takes (twelve, with a 201-character text from another phone, a null and a deleted row) is passed over; this year's own rows don't change the year. Probe 2 | PASS |
+
+### S06-20 A restore asks "newer version?" first (round 5)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `backup_test.dart`, "S06-20 AC1" (2), read and run: a schema or a format above this build's beside eleven kinds of entry it doesn't know or would refuse (a new folder, a new kind of file, a new top-level file, a subfolder, a link, a folder, a device, a duplicate database, an entry over the limit, a negative size, an unsafe name) is `newerVersion`, and only the manifest is read; the manifest's own list isn't judged. `backup_service_test.dart`, "S06-20 AC1" (2): real zips (`audio/…`, `reports/….docx`, `settings.json`; a link, a duplicate database, contents over the limit) `newerVersion`, archive calls `['list', 'read']`, nothing extracted, rows and files unchanged. `checkBackup` and `prepareRestore` read: design 6.3's steps in order. QA: the database a link, unsafe and absolute names, a second copy, a total over the limit, each with schema 7 and format 2, on hand-built zips. Probe 5 | PASS |
+| 2 | `backup_test.dart`, "S06-20 AC2" (2): the same entries at this build's schema and the one before are `damaged`; an entry, or the total, over the limit is `tooLarge`, as the reworded AC2 says. `backup_service_test.dart`, "S06-20 AC2" (2): the three unknown names `damaged` with `['list', 'read']`; a zip over the limit `tooLarge` before it is listed (no archive call), also when it claims schema 7. QA: each of its five zips at this build's version `damaged` or `tooLarge`. The hostile file's four call orders, above | PASS |
+| 3 | `backup_test.dart`, "S06-20 AC3" (3) and `backup_service_test.dart`, "S06-20 AC3" (3): no manifest or database `notBackup` with no read; a manifest that is a link, folder or device, or listed twice, `damaged` before it is read, whatever it claims; a read refused for size, not UTF-8, not JSON, not an object, a string format, no `createdAt`, `damaged`. Every refusal in the service's tests goes through its `expectRefused` (no `extract`, rows, files and leftovers unchanged); the hostile file's through its own (also every path under the test's folder and no before-restore copy). QA: a newer-claiming manifest over 16 MB, honest or lying, and an encrypted one, `damaged`, nothing unpacked | PASS |
+| 4 | `backup_service_test.dart`, "S06-20 AC4", read and run: the names `isBackupEntryName` takes (every `FileKey` path and a grid of folders, subfolders and extensions near them) equal the pin for schema 6 and format 1; a missing pin or a different set fails naming D56; `storedFileFolders` pinned | PASS |
+| 5 | `[manual]`, the main session's when it writes `docs/releases/v0.6.0.md` ("Release conditions") | Pending (not QA's) |
+
+### Observations (round 5; not defects)
+
+18. **The counter counts the spaces typed; the length check doesn't**
+    (low; for the analyst). The box's counter is the field's text as
+    typed (Flutter's `currentLength`, as AC1 asks: "the user-perceived
+    characters typed"), and it turns the error's color past the limit;
+    the check counts the trimmed text (S06-4 AC2, `maxLengthError`). So
+    2,000 characters and a space read "2,001/2,000" in red, with no error
+    under the field, and Save writes the 2,000 characters. Rare (2,000
+    characters and a trailing space or line), and Save is right. If
+    wanted: color the counter by the check (`maxLengthError`) rather than
+    by `currentLength > maxLength`, or keep it ("No change"). Test: "QA
+    S06-9 AC1 (round 5, as built, observation 18) …" in
+    `item_editor_screen_qa_test.dart`.
+
+**The developers' readings, QA's view.** S06-20's reading 1 is now AC2's
+wording (`tooLarge` for a size), which the tests hold. Readings 2 to 5
+fit D13 and design 6.3: a format 1 manifest that doesn't parse is
+`damaged` even when it claims a newer schema (S03-26's hostile test of
+format 0, -1, 1.5, "1" and none still passes), and the database's own
+version check after unpacking is unchanged (its hostile test passes).
+
+### T1 to T3 for the new and changed test files (round 5)
+
+- **T1.** QA's tests are in its units' files: the item editor's QA file
+  (`item_editor_screen_qa_test.dart`), a `group('QA …')` in
+  `report_service_test.dart` (the service's test file, beside round 2's
+  QA group), and a group in `backup_hostile_zip_qa_test.dart`, the QA
+  file of `prepareRestore`'s hostile zips (S03-26), whose hand-built zip
+  helpers the tests need; S06-20 didn't rewrite that file's unit, so it
+  doesn't move (merge on touch). The round is in each name.
+- **T2.** No new test-to-test import: QA's tests use the imports each file
+  already had (`backup_hostile_zip_qa_test.dart`'s `backup_support.dart`,
+  as before).
+- **T3.** Deleted by D06-2's fix and observation 15's change: QA's "QA
+  S06-9 AC1 (round 4, D06-2, as built) …" and "QA S06-9 AC4 (round 4, as
+  built, observation 15) …" (checked: neither is in `test/`). Added: "QA
+  S06-9 AC1 (round 5, as built, observation 18) …", which loses "(as
+  built)" if observation 18 is closed "No change", or is deleted by the
+  story that changes the counter's color. **47** "(as built)" tests
+  remain: round 4's 48 less those two, and observation 18's. Of Sprint 6's,
+  observation 13's (`generate_form_layout_qa_test.dart`) stays until
+  S06-17 AC7's `flowForm` change, and observation 18's until it is closed;
+  the other 45 are Sprint 5's, as listed in its report.
+
+### Review of the code (round 5)
+
+| Rule | Finding |
+| --- | --- |
+| `core/domain/` | `text_input.dart`'s `characterCounterText` uses `formatNumber` only; `backup.dart`'s `checkBackup` takes the read as a function, no `dart:io`, no clock |
+| D10, layers | No new import across features; `layers_test.dart` ran in the shards |
+| D41, NFR-14, NFR-15 | The editor's length check now runs only on an answer (`_answers[key] != null`); Save still passes `opened` beside the values, so an untouched line is never written. A line typed in is still validated and blocks (QA's test). The year rule is one query and the copy's own test, so the offer never names a year that copies nothing |
+| D56, design 6.3 | Steps 2 to 4 read one bounded entry (`manifestSizeLimit`, through the archive's `read`); the zip's own size first; nothing is extracted before every check passes. `checkBackupManifest` checks the version again (harmless: `checkBackup` already did); `checkBackupListing` checks "not a backup" again (also harmless) |
+| Offline, secrets, packages | Nothing needs the network. No secret, key or client ID. No package added |
+| Dead code, wording | The developer's S06-4 test "it takes the latest earlier year with any live, non-null answer …" still passes (its 2025 has nothing that reads), but its name now says less than the rule; a rename on the next touch. `FormReview`'s doc comment (`form_review.dart`, line 41) runs to 88 columns, and `earlierAnswersYearProvider`'s was reflowed unevenly; cosmetic |
+| Obvious bugs | None found |
+
+### Sprint 6 (v0.6.0) status after round 5
+
+- S06-1, S06-2, S06-3: **Done** (round 1).
+- S06-4: **Done** (round 3; AC5's year retested in round 5).
+- S06-5: **Done** (round 2; AC10 round 3).
+- S06-6, S06-10, S06-19: **Done** (round 3).
+- S06-7: **Done** (round 3); AC7 is the owner's phone check.
+- S06-8: **Done** (round 4; AC2's year line retested in round 5).
+- S06-9: **Done** (round 5: D06-2 fixed, the three changes hold).
+- S06-11: **Done** (round 4); AC8's comparison is the owner's, AC9 the
+  owner's phone check once S06-13's "Build PDF" exists.
+- S06-17: **Done except AC8** (round 2); AC8 waits for O66.
+- S06-20: **Done** (round 5); AC5 is the main session's, in the release
+  notes.
+- S06-12 to S06-16, S06-18, S06-21: not in this round.
+
+**Open defects:** none.
+
+**For the main session:** S06-20 AC5's sentence in
+`docs/releases/v0.6.0.md` at the release. **For the analyst:**
+observation 18. Observations 14 and 16 still stand.

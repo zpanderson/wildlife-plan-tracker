@@ -1163,4 +1163,144 @@ void main() {
     await staged.close();
     await service.discard(prepared);
   });
+
+  // QA Sprint 6 round 5 (2026-12-10): S06-20 (D56, design 6.3). A zip that
+  // claims a newer version is asked "newer version?" first, but only its
+  // manifest is read, within its limit, and nothing is ever unpacked.
+  group('QA S06-20 (round 5): hostile zips that claim a newer version', () {
+    test('QA S06-20 AC1, AC2 (round 5): a newer schema or format beside a '
+        'database that is a link, an unsafe or absolute name, a second copy '
+        'of a file, or contents over the size limit in total, is a newer '
+        'version (at this build\'s version each is damaged or too large, as '
+        'before): only the manifest is read and nothing is '
+        'unpacked', () async {
+      final property = docPath().split('/')[1];
+      for (final (label, change, asBefore)
+          in <(String, List<_Raw> Function(), BackupProblem)>[
+            (
+              'the database a link',
+              () => [
+                for (final e in goodEntries())
+                  if (e.name == databaseEntryName)
+                    _Raw(e.name, utf8.encode('/etc/passwd'), mode: 0xa1ff)
+                  else
+                    e,
+              ],
+              BackupProblem.damaged,
+            ),
+            (
+              'an unsafe name',
+              () => goodEntries([
+                _Raw('../../escaped.txt', [1, 2, 3]),
+              ]),
+              BackupProblem.damaged,
+            ),
+            (
+              'an absolute name',
+              () => goodEntries([
+                _Raw('/tmp/qa-s06-20-escaped.txt', [1]),
+              ]),
+              BackupProblem.damaged,
+            ),
+            (
+              'a second copy of a file',
+              () => goodEntries([_Raw(docPath(), utf8.encode('again'))]),
+              BackupProblem.damaged,
+            ),
+            (
+              'contents over the limit in total',
+              () => goodEntries([
+                _Raw('photos/$property/${newUuid()}.jpg', List.filled(4096, 0)),
+              ]),
+              BackupProblem.tooLarge,
+            ),
+          ]) {
+        for (final (claim, edit, problem)
+            in <
+              (
+                String,
+                Map<String, Object?> Function(Map<String, Object?>),
+                BackupProblem,
+              )
+            >[
+              (
+                'schema 7',
+                (m) => {...m, 'schemaVersion': 7},
+                BackupProblem.newerVersion,
+              ),
+              (
+                'format 2',
+                (m) => {...m, 'format': 2},
+                BackupProblem.newerVersion,
+              ),
+              ("this build's version", (m) => m, asBefore),
+            ]) {
+          final archive = _MeasuringArchive();
+          await expectRefused(
+            hostile('newer.zip', change(), listed: good, edit: edit),
+            problem,
+            // Contents over the limit: the good backup and 1 KB, under the
+            // new photo's 4 KB.
+            sizeLimit: label == 'contents over the limit in total'
+                ? good.fold(0, (n, e) => n + e.$2.length) + 1024
+                : backupSizeLimit,
+            archive: archive,
+            reason: '$label, $claim',
+          );
+          expect(archive.calls, ['list', 'read'], reason: '$label, $claim');
+          expect(
+            File('/tmp/qa-s06-20-escaped.txt').existsSync(),
+            isFalse,
+            reason: '$label, $claim',
+          );
+        }
+      }
+    });
+
+    test('QA S06-20 AC3 (round 5): a manifest over 16 MB that claims a newer '
+        'schema, honest or lying about its size, is damaged: the read '
+        'refuses it before it is parsed, and nothing is unpacked', () async {
+      final padding = ' ' * (17 << 20);
+      final manifest = utf8.encode(
+        utf8
+            .decode(_manifest(good, schemaVersion: 7))
+            .replaceFirst('{', '{$padding'),
+      );
+      for (final (label, raw) in [
+        ('honest', _Raw(manifestEntryName, manifest)),
+        ('lying', _Raw(manifestEntryName, manifest, centralSize: 100)),
+      ]) {
+        final archive = _MeasuringArchive();
+        await expectRefused(
+          save('big-newer.zip', _zip([raw, ...goodEntries()])),
+          BackupProblem.damaged,
+          archive: archive,
+          reason: label,
+        );
+        expect(archive.calls, ['list', 'read'], reason: label);
+      }
+    });
+
+    test('QA S06-20 AC3 (round 5): an encrypted manifest that claims a newer '
+        'schema is damaged, and nothing is unpacked', () async {
+      final archive = _MeasuringArchive();
+      await expectRefused(
+        save(
+          'encrypted-manifest.zip',
+          _zip([
+            _Raw(
+              manifestEntryName,
+              _manifest(good, schemaVersion: 7),
+              encrypted: true,
+              deflate: false,
+            ),
+            ...goodEntries(),
+          ]),
+        ),
+        BackupProblem.damaged,
+        archive: archive,
+      );
+      expect(archive.calls, isNot(contains('extract')));
+    });
+  });
 }

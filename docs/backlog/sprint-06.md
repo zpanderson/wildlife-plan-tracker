@@ -2231,7 +2231,7 @@ stored-like values are AC8's column values and AC9's blank.
 
 ### S06-8 The report screen: reviewing the year's form
 
-Status: Done (QA Sprint 6 round 4)
+Status: Done (QA Sprint 6 round 4; AC2's year line, as updated on 2026-12-10, passes in round 5)
 Traces: RPT-9, RPT-11, NFR-5, NFR-10, NFR-15, D25, D52, D55, O64; design 6.1, 6.10
 
 As a landowner, I want to see the year's form as the PDF will print it,
@@ -2390,7 +2390,7 @@ text is from "Texts and labels" but those named in reading 1.
 
 ### S06-9 Editing answers, and "Start from last year"
 
-Status: Failed QA (QA Sprint 6 round 4: D06-2, AC2; AC1 and AC3 to AC9 pass)
+Status: Done (QA Sprint 6 round 5: D06-2 fixed; AC1 to AC9 pass, with the 2026-12-10 changes to AC1 and AC4; observation 18)
 Traces: RPT-9, RPT-10, NFR-5, NFR-14, NFR-15, D31, D41, D42, D45, D48, D50; design 6.1, 6.6
 
 As a landowner, I want to fill in the parts of the form only I know, and
@@ -5085,7 +5085,7 @@ scripts.
 
 ### S06-20 A restore asks "newer version?" first
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 5: AC1 to AC4 pass; AC5 is the main session's, in v0.6.0's release notes, pending)
 Traces: SYN-10, O15, D13, D56 (proposed, Q232); design 6.3; v0.6.0 QA round 1, observation 1
 
 (New on 2026-12-08: design 9, "Changes proposed on 2026-12-08".) Either
@@ -5423,6 +5423,15 @@ change" and is deleted if the offer changes. 16 and 17 have none.
 (Updated on 2026-12-10: the offer changes, so S06-9's next fix deletes
 observation 15's test and replaces it with one that holds AC4's
 2025-then-2024 case.)
+
+## QA round 5's observation 18
+
+From `docs/qa/sprint-06-report.md`, round 5 (2026-12-10): S06-9 and
+S06-20 Done; S06-8 AC2 and S06-4 AC5, as updated, pass. No defect.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| 18 | The box's counter counts the text as typed (AC1: "the user-perceived characters typed") and turns the error's color past the limit, but the length check counts the trimmed text (S06-4 AC2): 2,000 characters and a trailing space read "2,001/2,000" in red with no error under the field, and Save writes the 2,000 characters. Low; Save is right | The analyst: keep (close "No change"), or color the counter by the check (`maxLengthError`) rather than by the count. QA's "QA S06-9 AC1 (round 5, as built, observation 18) …" (`item_editor_screen_qa_test.dart`) loses "(as built)" if "No change", and is deleted by the story that changes the color (T3) |
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 

@@ -7,6 +7,11 @@
 // practice's dates of work), must not stop Save of the fields the user
 // changed: Save writes only those (S06-4 AC3), and the app's value isn't
 // an answer the user typed.
+//
+// QA Sprint 6 round 5 (2026-12-10): D06-2's retest (the accounts joined
+// past 200, Back with no change, a long app value typed into) and the
+// counter "12/2,000" (S06-9 AC1 as updated): emoji count one each, the
+// limit exactly, its colors and what a screen reader hears.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -143,6 +148,146 @@ void main() {
       await save(tester);
       expect(find.byType(ReportItemEditorScreen), findsNothing);
       expect(await w.storedAnswers(2026), {acres: ('400', null)});
+    });
+  });
+
+  group('QA S06-9 (round 5): D06-2 retested, and the counter', () {
+    const phone = 'pwd888.part1.phone';
+    const accounts = 'pwd888.part1.account_number';
+    const owners = 'pwd888.part1.owner_name';
+    const additional = 'pwd888.habitat.brush_management.additional';
+    const family = '\u{1F468}‍\u{1F469}‍\u{1F467}';
+    const flag = '\u{1F1FA}\u{1F1F8}';
+    const thumb = '\u{1F44D}\u{1F3FD}';
+
+    Finder errorUnder(String key, String message) =>
+        find.descendant(of: text(key), matching: find.text(message));
+
+    Text counter(WidgetTester tester, String shown) => tester.widget<Text>(
+      find.descendant(of: text(additional), matching: find.text(shown)),
+    );
+
+    testWidgets('QA S06-9 AC2 (round 5, D06-2): twelve accounts joined past '
+        "Part I's 200 characters, untouched: Back with no change asks "
+        'nothing, and Save with only the phone typed writes the phone alone '
+        'and closes', (tester) async {
+      w.ranch = await w.app.seedProperty(
+        const PropertyFields(name: 'Account Ranch', county: 'Llano'),
+        owners: ['Pat Smith'],
+        accountNumbers: [
+          for (var i = 1; i <= 12; i++)
+            'R-${i.toString().padLeft(2, '0')}-0000-0000-0000',
+        ],
+      );
+      await w.app.setLastProperty(w.ranch.id);
+      await openEditor(tester, 'part1');
+      expect(typed(tester, accounts).length, greaterThan(200));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(ReportItemEditorScreen), findsNothing);
+      expect(find.byType(ReportScreen), findsOneWidget);
+      await w.push(tester, AppRoutes.reportItem(w.ranch.id, 2026, 'part1'));
+      await enter(tester, phone, '512-555-0100');
+      await save(tester);
+      expect(find.byType(ReportItemEditorScreen), findsNothing);
+      expect(await w.storedAnswers(2026), {phone: ('512-555-0100', null)});
+    });
+
+    testWidgets('QA S06-9 AC1, AC2 (round 5, D06-2): a long app value the '
+        'user types into is an answer, checked as typed: past 200 it shows '
+        'its error and Save writes nothing and stays; typed short again, '
+        'Save writes it', (tester) async {
+      w.ranch = await w.app.seedProperty(
+        const PropertyFields(name: 'Fitzgerald Ranch', county: 'Llano'),
+        owners: _owners,
+      );
+      await w.app.setLastProperty(w.ranch.id);
+      await openEditor(tester, 'part1');
+      final appValue = typed(tester, owners);
+      expect(appValue.length, greaterThan(200));
+      expect(errorUnder(owners, 'Use 200 characters or fewer'), findsNothing);
+      // One letter added to the app's value makes it the user's answer.
+      await enter(tester, owners, '${appValue}s');
+      expect(errorUnder(owners, 'Use 200 characters or fewer'), findsOne);
+      await save(tester);
+      expect(find.byType(ReportItemEditorScreen), findsOneWidget);
+      expect(await w.storedAnswers(2026), isEmpty);
+      await enter(tester, owners, 'The Fitzgerald family');
+      expect(errorUnder(owners, 'Use 200 characters or fewer'), findsNothing);
+      await save(tester);
+      expect(find.byType(ReportItemEditorScreen), findsNothing);
+      expect(await w.storedAnswers(2026), {
+        owners: ('The Fitzgerald family', null),
+      });
+    });
+
+    testWidgets('QA S06-9 AC1 (round 5): the counter counts an emoji family, '
+        'a flag and a thumb with its skin tone as one character each, as the '
+        'length check does; at 2,000 exactly it is gray with no error, past '
+        "it the error's color with the error; a screen reader hears how "
+        'many are left', (tester) async {
+      await w.seedRanch();
+      await openEditor(tester, 'habitat.brush_management');
+      final colors = Theme.of(tester.element(text(additional))).colorScheme;
+      final localizations = MaterialLocalizations.of(
+        tester.element(text(additional)),
+      );
+
+      await enter(tester, additional, '');
+      expect(counter(tester, '0/2,000').style?.color, colors.onSurfaceVariant);
+
+      await enter(tester, additional, '$family$flag${thumb}ab');
+      expect(counter(tester, '5/2,000').style?.color, colors.onSurfaceVariant);
+      expect(
+        counter(tester, '5/2,000').semanticsLabel,
+        localizations.remainingTextFieldCharacterCount(1995),
+      );
+
+      await enter(tester, additional, '${'x' * 1997}$family$flag$thumb');
+      expect(
+        counter(tester, '2,000/2,000').style?.color,
+        colors.onSurfaceVariant,
+      );
+      expect(
+        errorUnder(additional, 'Use 2,000 characters or fewer'),
+        findsNothing,
+      );
+      expect(
+        counter(tester, '2,000/2,000').semanticsLabel,
+        localizations.remainingTextFieldCharacterCount(0),
+      );
+
+      await enter(tester, additional, '${'x' * 1998}$family$flag$thumb');
+      expect(counter(tester, '2,001/2,000').style?.color, colors.error);
+      expect(
+        errorUnder(additional, 'Use 2,000 characters or fewer'),
+        findsOneWidget,
+      );
+      expect(
+        counter(tester, '2,001/2,000').semanticsLabel,
+        localizations.remainingTextFieldCharacterCount(0),
+      );
+    });
+
+    testWidgets('QA S06-9 AC1 (round 5, as built, observation 18): 2,000 '
+        'characters and a space read "2,001/2,000" in the error\'s color, '
+        'but no error shows and Save writes the 2,000 characters: the '
+        'counter counts the space typed, the check the trimmed text', (
+      tester,
+    ) async {
+      await w.seedRanch();
+      await openEditor(tester, 'habitat.brush_management');
+      final colors = Theme.of(tester.element(text(additional))).colorScheme;
+      await enter(tester, additional, '${'x' * 2000} ');
+      expect(counter(tester, '2,001/2,000').style?.color, colors.error);
+      expect(
+        errorUnder(additional, 'Use 2,000 characters or fewer'),
+        findsNothing,
+      );
+      await save(tester);
+      expect(find.byType(ReportItemEditorScreen), findsNothing);
+      expect(await w.storedAnswers(2026), {additional: ('x' * 2000, null)});
     });
   });
 }
