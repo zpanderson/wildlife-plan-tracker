@@ -41,6 +41,7 @@ dependencies:
   geocoding: ^5.0.1
   geocoding_android: ^5.1.0
   path_parsing: ^1.1.0
+  pdf: ^3.13.1
 
 dev_dependencies:
   flutter_test:

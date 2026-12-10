@@ -2651,7 +2651,7 @@ session's scratchpad (`dev2-s06-1910-shard1.log`, `shard2b.log`,
 
 ### S06-11 The PDF: the form's pages
 
-Status: In progress (blocked: `pdf` brings four packages that need the owner's approval; see the handoff, 2026-12-08)
+Status: In progress (`pdf` and its four packages approved, O69, and added on 2026-12-10; the architect's round 3 changes to AC1, AC2, AC3 and AC6 are still to build)
 Traces: RPT-1, RPT-2, RPT-9, RPT-11, D10, D49, D52, D53, D55; design 6.5, 6.7, 6.8
 
 Adds `pdf` (approved; CLAUDE.md "Later sprints"). The packages it brings
@@ -2782,6 +2782,12 @@ added, then taken out): kept by the main session on the branch
 apply: copy its `app/` into `app/` and its `tool/` into `tool/`, apply
 `requirements-pillow.patch`, then `flutter pub add pdf` from `app/` (its
 `pubspec.patch` is the lock as resolved on 2026-12-08).
+
+**Applied (main session, 2026-12-10, O69):** the held files are in the
+repository at their paths, Pillow is in `tool/forms/requirements.txt`, and
+`flutter pub add pdf` resolved the same versions as `pubspec.patch`.
+`flutter analyze` reports no issues; `test/core/report/` (with the 11
+renderer tests) and `layers_test.dart` pass.
 
 - `lib/core/report/pdf/pdf_report_renderer.dart`: `PdfReportRenderer`
   draws the form's pages, sets the properties and writes the document

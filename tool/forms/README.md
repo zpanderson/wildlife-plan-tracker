@@ -158,9 +158,7 @@ differences it finds and why are in S06-17's handoff.
 QA's manual checks of the app's print of the form (design 6.7, "how a
 test proves it", steps 2 and 3). They need poppler's `pdftotext` and
 `pdftoppm`, and Pillow for the pictures; nothing else outside the standard
-library. (Until the owner approves the packages `pdf` brings with it,
-and Pillow, the `pdf` renderer, `app/tool/write_form_pdf.dart` and
-`overlay.py` aren't in the repository: S06-11's handoff, 2026-12-08.) From `app/`, with a new, empty
+library. From `app/`, with a new, empty
 folder outside the repository:
 
 ```
