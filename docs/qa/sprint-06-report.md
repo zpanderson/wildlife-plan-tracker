@@ -1164,3 +1164,369 @@ source, before v0.6.0 ships); S06-7 AC7 on the phone; Q230 (the year in
 bold) is still the owner's. For the analyst: S06-6 reading 8's texts and
 S06-7 readings 1 and 2; the architect's round 3 additions to S06-6 AC6
 and S06-10 AC7 are verified as built.
+
+## Round 4: S06-8, S06-9 and S06-11
+
+On 2026-12-10, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter`, poppler 24.02.0, Pillow 13.0.0 and no Android SDK, after
+`git fetch -q origin sprint-06` and `git reset --hard cb8f237` ("Merge QA
+Sprint 6 round 3 into sprint-06"). The stories are these commits: S06-8
+and S06-9, `27c1599` (merged as `1955a2f`); S06-11's rework (round 3 of
+the architect, O70, O71), `f423482` (merged as `cede8e3`), on `512c06f`
+(`pdf` and the renderer, O69). QA touched no file under `app/lib/`; in
+`docs/backlog/sprint-06.md` it changed only the three stories' Status
+lines and added round 4's defect and observations.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-8 The report screen: reviewing the year's form | 9 | 9 | 0 | 0 | Done |
+| S06-9 Editing answers, and "Start from last year" | 9 | 8 | 1 (AC2) | 0 | Failed QA (D06-2) |
+| S06-11 The PDF: the form's pages | 9 | 8 | 0 | 1 (AC9) | Done (AC8's comparison is the owner's; AC9 a phone check once S06-13 builds) |
+
+- **One defect, D06-2 (major), S06-9 AC2:** the item editor validates a
+  line the user never touched when its *app value* is longer than the
+  line's 200 characters (Part I's owners joined; a practice's dates of
+  work), so Save is blocked and nothing is written, though Save would
+  write only the changed fields. Two QA tests hold the expected behavior
+  (skipped until the fix); a third, "(as built, D06-2)", pins today's.
+- **The shared `FormSession` change holds.** A refused write still shows
+  its message on every form while it is open (the four forms of
+  `save_busy_test.dart`, refused with `ArgumentError` and `StateError`,
+  and refused after Back said "Saving…"; the entry form's tests; QA's new
+  tests on a generic form), and nothing once the form has gone (the
+  developer's editor test and QA's). Probes: without the new line QA's
+  "gone" test and the developer's fail; with it inverted 19 tests fail,
+  among them all of `save_busy_test.dart`'s refusals.
+- **S06-11's PDF, read by QA's own run** from `tool/write_form_pdf.dart`:
+  `read_back.py` PASS, 0 problems (it fails, 36 problems, when given the
+  filled PDF as the blank, so it does catch words that differ); `pdffonts`
+  five tagged subsets, "sub yes"; the logo's pixels, extracted by poppler
+  and compared with the asset decoded by Pillow, identical; nine overlay
+  pictures for the owner.
+- **Three observations, 15 to 17** (low). QA added 14 tests (2 skipped for
+  D06-2) in two new and two existing files.
+
+### Results of analyze and test (round 4)
+
+Run from `app/` after `git reset --hard cb8f237`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's two new and two changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test tool` | 1,205 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests | All passed: **10,450 passed, 14 skipped, 0 failed** (746 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 249 files, 3,188 passed, 2 skipped (17:44), with `form_review_qa_test.dart`. Shard 2: 249 files, 3,745 passed, 6 skipped (18:07), with `report_properties_test.dart` and `form_session_qa_test.dart`. Shard 3: 248 files, 3,517 passed, 6 skipped (20:35), with `item_editor_screen_qa_test.dart`. The 14 skipped are round 3's 12 and D06-2's 2. Each shard ran alone, with no other `flutter` command of QA's in `app/`; each ends "All tests passed!" and no test is reported failed |
+| `TZ=Australia/Sydney`: the files with QA's date tests and the stories' (`test/features/reports/` (6 files, QA's two among them), `report_review_test.dart`, `report_properties_test.dart`, `form_session_qa_test.dart`) | All passed: 114, 2 skipped (D06-2's) |
+| Before the shards (UTC): the stories' files (`test/features/reports/` (4), `report_review_test.dart`, `report_properties_test.dart`, `test/core/report/`, `layers_test.dart`, `form_session_test.dart`, `form_session_qa_test.dart`, `save_busy_test.dart`) | All passed: 208 (before QA's tests) |
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+
+- `qa-s06-r4-shard1.log` to `qa-s06-r4-shard3.log`, with
+  `qa-s06-r4-shardk-files.txt` for each shard's file list and `.start`
+  and `.end` for its times (Unix seconds); `qa-s06-r4-sydney.log`;
+  `qa-s06-r4-stories.log`; `qa-s06-r4-setup.log`, `qa-s06-r4-analyze.log`,
+  `qa-s06-r4-format.log`; QA's new tests' runs, `qa-s06-r4-qa-new1.log`
+  (with `--run-skipped`: D06-2's two tests fail) to `qa-s06-r4-qa-new3.log`;
+- S06-11: `qa-s06-r4-pdf/` (the blank and filled PDFs and the answers'
+  places, from `dart run tool/write_form_pdf.dart`, `qa-s06-r4-write-pdf.log`),
+  `qa-s06-r4-read-back.log`, `qa-s06-r4-read-back-negative.log`,
+  `qa-s06-r4-pdffonts.log` (with `pdfinfo -enc UTF-8`), `qa-s06-r4-overlay/`
+  and `qa-s06-r4-overlay.log`, `qa-s06-r4-logo/` and
+  `qa-s06-r4-logo-check.log` (QA's `qa-s06-r4-scripts/logo_check.py`);
+- the probes: `qa-s06-r4-probe/app` (a copy of `app/` with QA's tests;
+  `app/lib/` there was changed for each probe and changed back, the
+  worktree's never), `qa-s06-r4-probe1.log` to `qa-s06-r4-probe3.log`.
+
+**QA's tests (14 new, 2 of them skipped for D06-2)**, all run, formatted,
+filed by unit (T1), importing only `lib/`, packages and `test/support/`
+(T2):
+
+- `test/features/reports/item_editor_screen_qa_test.dart` (new: the item
+  editor's QA file; 3), `group('QA S06-9 AC1, AC2 (round 4): an app value
+  longer than its blank')`: three owners (each under the owner's 100
+  characters) joined past Part I's 200, the phone typed, Save writes the
+  phone alone and closes (`skip`, D06-2); eleven five-day burns whose
+  dates run past 200, the acres typed, Save writes the acres alone
+  (`skip`, D06-2); and "(as built, D06-2)": today Save shows "Use 200
+  characters or fewer" under the untouched owners' line, writes nothing
+  and stays. Both skipped tests fail when run (`--run-skipped`).
+- `test/features/reports/form_review_qa_test.dart` (new: "The form"'s QA
+  file; 5): no plan in effect (Part II "Not in plan" seven times; every
+  Part IV item closed, the counts 10, 6, 14, 3, 7, 7 and 11, the form's
+  58; nothing open, no line of its own, no candidate; the ink line and
+  "Sign and date: page 9"); a one-word 100-character property name, two
+  100-character owners, a 30-character account and a 200-character
+  practice of the plan's own words at 320 dp and 200% text, scrolled to
+  the end with no exception; "Start from 2023's answers" when 2024 and
+  2025 have none; a 2026 row holding null ("Use the app's value") is no
+  answer, so the offer shows and the copy fills it; and "(as built,
+  observation 15)".
+- `test/core/widgets/form_session_qa_test.dart`, `group('QA S06-9 (round
+  4): a refused write, with the form open or gone')` (4): a refusal while
+  open shows "Not saved", the form editing, changed, registered, with its
+  text; Back while the write is held ("Saving…"), then the refusal: the
+  message over the form; the stack replaced while the write is held, then
+  the refusal: nothing on the screen that replaced it, nothing thrown; and
+  a scan: every file in `lib/` that makes a `FormSession` (six, the item
+  editor among them) makes one, gives it to its `DiscardGuard`, disposes
+  it and doesn't wait between `leave()` and its pop (S05-19 AC1, D05-1,
+  observation 6 list five forms by name, not the editor).
+- `test/core/domain/report/report_properties_test.dart`, `group('QA
+  S06-11 AC6 (round 4): propertyText over mixed names')` (2): 4,000 names
+  of one to ten pieces drawn (fixed seed) from 33 code points O71 names
+  (spaces of five kinds, letters, digits, "#", "*", "©", "™", "❤", "☺",
+  "⌚", the deer, two regional indicators, a black flag, a reserved
+  pictograph, a man, U+FE0E, U+FE0F, the joiner, the keycap mark, a skin
+  tone, two tag characters, a zero-width space, "’", "Ñ", a Devanagari
+  letter and virama): run twice gives the same text; its only white space
+  is single spaces inside; no U+FE0F, keycap mark, skin tone or tag
+  character; no character shown as an emoji by default (`Emoji_Presentation`,
+  or `Extended_Pictographic` past U+FFFF) without U+FE0E after it; and the
+  title has " - " and the text only when the text isn't empty.
+
+**Probes** (in the scratch copy, each change alone, then changed back):
+
+| Change to `app/lib/` | Tests | Result |
+| --- | --- | --- |
+| `FormSession.save`: the new `if (!current()) return;` after a refusal removed | `form_session_qa_test.dart`, `item_editor_screen_test.dart` | 2 fail: QA's "stack replaced" and the developer's "S06-9 AC6: … a save that then is refused …" |
+| The same line inverted (`if (current()) return;`) | `form_session_qa_test.dart`, `save_busy_test.dart` | 19 fail: QA's three, and every refusal test of `save_busy_test.dart` on the property form, the feature form, the chore editor and the practice editor (each form's message no longer shows) |
+| `propertyText`: the U+FE0E kept after a text-style emoji left out | `report_properties_test.dart` | 3 fail: the developer's two and QA's 4,000 names (run twice differs) |
+
+The developer's own probes (handoffs) were not repeated: `fontName` left
+to `pdf`, the `/W` rewrite removed, the properties given to `PdfInfo` as
+built, and no file deletion in `RenderRun`.
+
+### S06-8 The report screen: reviewing the year's form (round 4)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_screen_test.dart`, "S06-8 AC1" (2), read and run: a sourced advice followed by "Source: …", a Recommendation between its label and "Based on: …", a note alone, the revision last; every `ButtonStyleButton` and `ListTile` enabled with a tap, top to end. `advice_list.dart` read: it only shows each `Advice` through `AdviceView`; nothing else reads the advice | PASS |
+| 2 | `form_review_test.dart`, "S06-8 AC2" (4), and `report_review_test.dart` (3), read and run: Part I's nine links, one opening Property details; Part II's seven boxes in the form's order with "In progress: 12.5 of 60 acres", "Met", "Not started", "Not in plan" and the hint; Part IV's open items, "Not done this year (7)" and "(5)", closed, each opening its editor; Part V's box and the ink line, no certification. `form_review.dart` read (`showsOpen`, `isReviewed`). QA: a year with no plan, every item closed and the counts the form's 58 | PASS |
+| 3 | "S06-8 AC3": the five sources on one screen; `valueSourceText` read (an exhaustive switch: log, map, property details, an answer, a copied answer by its year; none for the report's own values) | PASS |
+| 4 | "S06-8 AC4": "Not on TPWD's list for this activity" on a catalog practice with no item and on the plan's own words; "may belong here" with "Put it here" on both riparian candidates, none on brush management | PASS |
+| 5 | "S06-8 AC5": 2025 shows the line under Part I, 2026 doesn't | PASS |
+| 6 | "S06-8 AC6" (2) and `report_review_test.dart` (2): "Sections: …" with the six, "10 photos, 1 document", "About 3 MB" (150 KB and ten at 250 KB: 2.65 MB); 2025 with "Sections: Form, Cover and index, Summary", "0 photos, 0 documents", "About 1 MB"; 31 photos "About 8 MB". One constant each in `report_review.dart` | PASS |
+| 7 | "S06-8 AC7": an entry (12.5 to 20 acres), an answer and the county changed while open, each shown | PASS |
+| 8 | "S06-8 AC8" (3) and `report_review_test.dart` (3): "Sign and date: page 9" on the blank form; twenty lines in Part V's box: still page 9, with "One answer is longer than its blank. The form will have 10 pages, not 9."; three long answers: page 11, "Three answers …", and "☐" listed. `signPage` read: `pageOfField` of the certification's date. QA's no-plan test: page 9 | PASS |
+| 9 | "S06-8 AC9" (2): 320 dp, 200% text, 2026 and 2025, scrolled top to end with each of the seven closed groups opened, the tap-target guidelines at every step, no exception. QA: the longest names a user can type, no overflow | PASS |
+
+### S06-9 Editing answers, and "Start from last year" (round 4)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `item_editor_screen_test.dart`, "S06-9 AC1" (4), read and run: title; a box, a line, a box of several lines with "n/2000", each with the app's value; 201 "é" and 2,001 characters show their errors as typed, nothing cut, Save blocked; a choice cleared by tapping it again writes `''`, then "Use the app's value" writes null; a kind this build doesn't know is its label. (D06-2 is a field the user never typed in; it is recorded under AC2, where Save fails) | PASS |
+| 2 | "S06-9 AC2" (4): only the two changed fields written, the editor closed, "You wrote this"; no change writes nothing; Back asks "Discard changes?" only after a change ("Keep editing" keeps the text, "Discard" writes nothing); a box checked and cleared writes `no`. **But** when an untouched line's app value is longer than 200 characters (Part I's owners joined, a practice's dates of work; also the accounts with their counties), Save is blocked by that line's error and nothing is written: **D06-2** (QA's two skipped tests fail when run) | FAIL |
+| 3 | "S06-9 AC3": a line and a box answered; each shows the app's value and Save writes null; the review shows 12.5 again | PASS |
+| 4 | `report_screen_test.dart`, "S06-9 AC4" (4), `form_review_test.dart` (1), `item_editor_screen_test.dart` (1), `report_review_test.dart` (2): the offer only with an earlier year's answers and none this year, with its line; "Copied 2 answers from 2025." (Part I's phone and an item's own box not copied), each marked, the advice "2 answers …"; "Copied 1 answer …"; the menu fills only the unanswered field, then "No answers to copy from 2025."; "Keep" clears a mark; editing clears it. QA: the latest earlier year when it isn't last year (2023); a null row is no answer. Observation 15 | PASS |
+| 5 | The editor's refused Save ("The answers couldn't be saved.", the editor open with "13", Save then works), a refused copy, a refused "Put it here". **The shared `FormSession` change:** the other five forms still show a refused save's message while open: `save_busy_test.dart` (property, feature, chore and practice editor forms, `ArgumentError` and `StateError`, and Back then failure; Add property, a new chore, a new point, "Edit plan"), the entry form's (`failed_writes_log_test.dart` and others), all run in the shards; QA's tests on a generic form; probe 2 | PASS |
+| 6 | "S06-9 AC6" (3) in the editor, (2) on the screen, (1) in the review: Back while saving says "Saving…"; with the app sent Home while it saves, an ending save and a refused one show nothing; a copy after Back and under the Plan screen shows nothing. `_writeAnswers` read: `asked.still` after each wait. QA: the stack replaced on a generic form; probe 1 | PASS |
+| 7 | "S06-9 AC7" (2) and the refused one: "Put it here" writes `yes` to `pwd888.item_for.riparian_wetland_management.habitat.riparian_management`, the box checked from the work, its own line gone; the second candidate leaves the first `yes`; "Take it out" writes `no` and "may belong here" is back; no Put or Take on a one-item practice | PASS |
+| 8 | "S06-9 AC8" (3): brush management, the watering facilities and Part III at 320 dp and 200% text, the guidelines at every step. The guard list: `system_bar_surfaces.dart`'s row "Annual report: an item's editor" (S04-43's tests ran in the shards). QA: the scan of the six forms with a session | PASS |
+| 9 | "S06-9 AC9": no tile for the certification; its route is "Page not found" with no field. `app.dart` read: no year or an item not offered is not found | PASS |
+
+### S06-11 The PDF: the form's pages (round 4)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `layers_test.dart`, "S06-11 AC1" (4), read and run: the rule on `lib/`; only `pdf_internals.dart` imports `package:pdf/src/` and only it ignores `implementation_imports`; the check fails on five paths for `src/` and six for `package:pdf` outside `core/report/pdf/`, imports and exports. QA's search of `lib/`: `package:pdf/pdf.dart` in four files of `core/report/pdf/`, `package:pdf/src/` twice in `pdf_internals.dart` only (`num.dart`, `string.dart`), which gives `pdfNumber` and `pdfTextString`. Observation 17 | PASS |
+| 2 | `pdf_report_renderer_test.dart`, "S06-11 AC2" (8), read and run: nine Letter pages; each font's two `/BaseFont` and `/FontName` equal, a tag of six capitals and the PostScript name, five tags; the same job twice the same names, other characters change only their face; the logo one 669 by 669 picture with its mask, its pixels the asset's (QA's `png_pixels.dart` is not `image`), the mask 255, drawn once on page 1; fonts the bundled files; a grown form's pages; every item at the layout's place; no widgets. **QA's run:** `pdffonts` on the blank form gives TNRXDJ, GAUZHX, NWVADG, JJUATO and SXPUQS, the same five as the developer's separate run (the same job, the same names); the filled form changes Sans, Sans Bold and Serif and keeps Italic and Bold Italic (reading 3). `pdfimages`: one RGB image and its soft mask, 669 by 669, page 1 only; against the asset decoded by Pillow, 0 of 447,561 pixels differ; the mask is 255 everywhere | PASS |
+| 3 | "S06-11 AC3" (2): `/W` and `/ToUnicode` read from the written file's bytes by `test/support/pdf_bytes.dart` (read: objects by number, Flate streams inflated, the CMap's `bfchar`/`bfrange`, `/W`'s runs), the five faces' samples at the form's sizes within 0.001 pt, and every text of a filled form; "S06-11 reading 2" pins `pdf`'s cut widths and says the override goes the day it fails. QA's read-back: every word within 0.170 pt of TPWD's start (`pdftotext` places words by the file's widths) | PASS |
+| 4 | "S06-11 AC4": the worst case, 85 pages, 166,433 bytes, rendered in 243 ms here through `RenderRun` (limit 20 s) | PASS |
+| 5 | `render_isolate_test.dart` (6) and "S06-11 AC5": a spawned isolate; "Stop" and a time limit (injected) leave no file, a time limit is `RenderFailed(timedOut: true)`; a throw is not timed out; the constant is 3 minutes | PASS |
+| 6 | `report_properties_test.dart` (17 for AC6) and the renderer's "S06-11 AC6" (5), read and run: the four properties start `<FEFF`, read back from the bytes ("O’Brien Ranch" as typed; U+00A0 as a space; "Oak Hollow" and a deer as "… - Oak Hollow"; two deer and a space without the dash; U+20000 kept, a lone half U+FFFD); no owner's name, address, account or phone in the properties or the file's text; `propertyText`'s cases one by one, (a) to (d), the white space list, joiners, the subject unchanged, run twice. QA: 4,000 mixed names; probe 3; `pdfinfo -enc UTF-8` on QA's PDFs shows the four properties of "Texts and labels". Q237 to Q239 are built as the analyst's assumptions | PASS |
+| 7 | `[manual]`, QA, 2026-12-10, below | PASS |
+| 8 | `[manual]`, QA, 2026-12-10: the nine pictures, below. The owner's comparison of page 1 and a practice page with TPWD's form is pending (the owner's check) | PASS (QA's part) |
+| 9 | The owner's phone, once S06-13's "Build PDF" exists (the developer's steps in the handoff of 2026-12-08) | Needs device |
+
+**AC7, QA's run.** From `app/`, `dart run tool/write_form_pdf.dart
+<scratchpad>/qa-s06-r4-pdf`: the blank form, 9 pages, 80,573 bytes (220
+ms); the filled form, 9 pages, 81,558 bytes; 11 answer lines and marks.
+Then from the repository root, `python3 -I tool/forms/read_back.py …
+--filled …`:
+
+```
+page 1: 30 lines, 138 words read back, 0 problems
+page 2: 67 lines, 194 words read back, 0 problems
+page 3: 42 lines, 119 words read back, 0 problems
+page 4: 57 lines, 144 words read back, 0 problems
+page 5: 81 lines, 197 words read back, 0 problems
+page 6: 50 lines, 130 words read back, 0 problems
+page 7: 63 lines, 149 words read back, 0 problems
+page 8: 66 lines, 136 words read back, 0 problems
+page 9: 35 lines, 159 words read back, 0 problems
+blank form: 9 pages (the table has 9); 491 lines, 1366 words; worst label start 0.038 pt (limit 0.50), baseline 0.000 pt (limit 0.25), word 0.170 pt (limit 0.75)
+page 1 pwd888.part1.owner_name (answer): "Mary O’Brien" read back as "Mary O’Brien"
+page 1 pwd888.part2.habitat_control (check): "X" read back as "X"
+page 1 pwd888.part2.census (check): "X" read back as "X"
+page 1 pwd888.part3.member (check): "X" read back as "X"
+page 9 pwd888.part5.attachments (answer): "Photos of the brush piles, March 2026" read back as "Photos of the brush piles, March 2026"
+page 9 pwd888.part5.attachments (answer): "Receipts for the feeder and the minerals" read back as "Receipts for the feeder and the minerals"
+page 9 pwd888.part5.attachments (answer): "Spotlight census sheets, three nights in September" read back as "Spotlight census sheets, three nights in September"
+filled form: 11 answer lines and marks, 36 words; worst start 0.000 pt, baseline 0.000 pt, word 0.000 pt
+PASS: 0 problems
+```
+
+(The year, the mailing address, the city line and the tract name read
+back too; the log has all eleven.) As a check of the script, the filled
+PDF given as the blank form fails with 36 problems, each a word that
+isn't the table's. `pdffonts` on the blank form:
+
+```
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+TNRXDJ+LiberationSans-Bold           CID TrueType      Identity-H       yes yes yes      8  0
+GAUZHX+LiberationSans-BoldItalic     CID TrueType      Identity-H       yes yes yes     13  0
+NWVADG+LiberationSans                CID TrueType      Identity-H       yes yes yes     18  0
+JJUATO+LiberationSerif               CID TrueType      Identity-H       yes yes yes     23  0
+SXPUQS+LiberationSans-Italic         CID TrueType      Identity-H       yes yes yes     30  0
+```
+
+`pdfinfo`: Title "2026 Wildlife Management Annual Report - Home Ranch",
+Subject "TPWD form PWD 888-W7000 (07/08), filled in and printed by
+Wildlife Plan Tracker, with supporting records. Not a TPWD publication.",
+Creator and Producer "Wildlife Plan Tracker 0.6.0", 9 pages, Letter
+(612 by 792 pt), PDF 1.7.
+
+**AC8, QA's run.** `python3 -I tool/forms/overlay.py` on the blank form
+wrote `overlay-page-1.png` to `overlay-page-9.png` in
+`<scratchpad>/qa-s06-r4-overlay/`: 84,779 to 128,738 inked pixels a
+page, 5 to 99 strongly red and 5 to 99 strongly blue (page 1: 8 and 13;
+page 8: 98 and 99), as in the developer's run. QA looked at page 1 and
+page 8 (census): black throughout, no visible red or blue. **For the
+owner:** the reference page is drawn from the reference table in the
+app's fonts at TPWD's measured word starts, since there is no PDF of
+TPWD's PWD-888 (Q226), so the overlay cannot show a difference in the
+table itself; the owner's comparison of page 1 and one practice page
+with TPWD's form is the check that can.
+
+### Defects (round 4)
+
+**D06-2 (S06-9 AC2; major): an untouched line whose app value is longer
+than 200 characters blocks Save in the item editor.**
+
+- Steps: a property with three owners, each under the owner's 100
+  characters, whose names join past 200 ("The Margaret Anne and Robert
+  James Fitzgerald Family Revocable Trust", "Fitzgerald-Montgomery Hill
+  Country Land and Cattle Company, LLC", "The Eleanor Whitfield
+  Montgomery Irrevocable Grandchildren Trust"); the 2026 report, Part I's
+  editor; type the phone; Save. The same with eleven five-day burns of
+  prescribed burning in 2026 (its dates line, ten ranges and "and 1
+  more"), typing the acres. Any `text` field whose app value passes 200
+  does it (the accounts with their counties, too).
+- Expected (AC2, S06-4 AC3, NFR-15): only the changed field is written
+  and the editor closes; the untouched line shows the app's value, which
+  is not an answer and isn't written.
+- Actual: "Use 200 characters or fewer" appears under the untouched line,
+  nothing is written, and the editor stays open; the only way out is to
+  shorten a line the app filled, which turns it into an answer.
+- Cause (read): `_ItemFormState._input` gives every blank the validator
+  `_textError(def, text)` of its controller's text, which holds the app's
+  value while the field has no answer, and Save runs
+  `validateAndReveal` over the whole form.
+- Tests: `item_editor_screen_qa_test.dart`, the two "QA S06-9 AC2 (round
+  4, D06-2): …" tests (skipped; each fails when run), and "QA S06-9 AC1
+  (round 4, D06-2, as built): …", which the fix deletes (T3).
+- For the developer: check a line's length only while it holds an answer
+  (`_answers[key] != null`); a line the user types in becomes an answer
+  and is checked as before (AC1's tests).
+
+### Observations (round 4; not defects)
+
+15. **"Start from 2025's answers" is offered when 2025's answers carry
+    nothing** (low; for the analyst). The offer and the menu name the
+    latest earlier year with *any* answer (`latestEarlierYear`), while
+    the copy takes only answers marked `carry`. So a 2025 with only Part
+    I's phone typed offers "Start from 2025's answers", whose tap says "No
+    answers to copy from 2025." and stays offered, and 2024's carried
+    answers are never reached. As AC4 and S06-4 AC5 say ("the latest
+    earlier year with answers"). If that is not wanted: name the latest
+    earlier year with a carried answer. Test: "QA S06-9 AC4 (round 4, as
+    built, observation 15): …" in `form_review_qa_test.dart`.
+16. **The review lays out the form on the screen's isolate each time the
+    report changes** (low; for the developer and the phone check).
+    `yearFormPagesProvider` runs `layoutForm` whenever the year's report
+    is worked out again (each answer, entry or property change while the
+    screen is open). S06-10 AC8's worst case laid out in 22 to 63 ms on
+    the development machine; a phone is slower. Worth watching in
+    S06-11 AC9's and S06-13's phone runs; if it shows as a stall, lay out
+    after a short wait or in an isolate. No test.
+17. **AC1's rule reads one URI per directive** (low; for the developer).
+    `directiveUris` (`test/support/import_rules.dart`, shared by the layer
+    rules) takes the first string of each `import`, `export` or `part`,
+    so a conditional import's other URIs (`import 'a.dart' if
+    (dart.library.io) 'package:pdf/src/…';`) are not checked. None is in
+    `lib/` today. No test.
+
+**The developers' readings, QA's view** (none is a defect):
+
+| Reading | QA's view |
+| --- | --- |
+| S06-8, 1: texts the table doesn't give ("1 photo, 1 document", "About 1 MB" under 1.5 MB, the practice's name above "Take it out") | For the analyst; each follows the table's pattern |
+| S06-8, 2: no source line for the year and Part V's attachments | Agree no line is better than a wrong one; the analyst's if a sixth source is wanted |
+| S06-8, 3 to 7 (which items open; links on all nine lines; the reading under the box; a several-candidate practice not labeled "Not on TPWD's list"; the page to sign after the fonts load; "Export CSV" at the end) | Fit AC2, AC4, AC8 and design 6.1 |
+| S06-9, 1: any touch makes an answer | Agree; only "Use the app's value" goes back to null, as AC3 says |
+| S06-9, 2 and 3: "Save", the counter's "12/2000", one message for every failed answer write | For the analyst; consistent with the other editors |
+| S06-9, 4: the menu is offered whenever an earlier year has answers | Fits AC4; see observation 15 |
+| S06-9, 5: AC6 shown with a navigation that replaces the app | Agree; QA's tests show the same on a generic form, and that the other forms still show their message |
+| S06-11, 1: a character that is text only by its U+FE0E keeps it | Agree: without it "run twice gives the same text" fails (probe 3). The title then carries a text-style deer; the analyst's call |
+| S06-11, 2: marks with no character before them are left out | Agree; QA's 4,000 names hold it |
+| S06-11, 3: the tag follows the characters drawn | Agree; QA's `pdffonts` of the two PDFs shows it |
+
+### T1 to T3 for the new and changed test files (round 4)
+
+- **T1.** The developers' new files are named for their units
+  (`report_review_test.dart`, `form_review_test.dart`,
+  `item_editor_screen_test.dart`; `png_pixels.dart` and
+  `report_review_helpers.dart` in `test/support/`). QA's are its units'
+  QA files (`item_editor_screen_qa_test.dart`, `form_review_qa_test.dart`,
+  new; `form_session_qa_test.dart`) or a `group('QA …')` in the unit's
+  file (`report_properties_test.dart`). The round is in each name.
+- **T2.** No new test-to-test import. QA's files import `lib/`, packages
+  and `test/support/report_review_helpers.dart`,
+  `test/support/discard_helpers.dart` and
+  `test/support/forms/form_fonts.dart`.
+- **T3.** This round adds two "(as built)" tests: "QA S06-9 AC1 (round 4,
+  D06-2, as built) …" (deleted by D06-2's fix) and "QA S06-9 AC4 (round 4,
+  as built, observation 15) …" (stays until observation 15 is closed:
+  loses "(as built)" if "No change", deleted if the offer changes). The
+  stories added or removed none. **48** remain by round 3's count: its 46
+  (Sprint 5's 45 and observation 13's, which stays until S06-17 AC7's
+  `flowForm` change) and these two.
+
+### Review of the code (round 4)
+
+| Rule | Finding |
+| --- | --- |
+| `core/domain/` | `report_review.dart` and `report_properties.dart` import only `dart:math`, `characters` and domain files; no clock, zone or `dart:io` |
+| D10, layers | `features/reports/` imports `core/` and itself (`item_editor_screen.dart` takes `reportLoadFailedMessage` from `report_screen.dart`, the same feature). `package:pdf` only in `core/report/pdf/`, its insides only in `pdf_internals.dart` (AC1) |
+| D41, D42, D45, D48 | The editor's Save passes `opened` beside `values` through one `FormSession`; a refusal stays (AC5); the screen's four writes check `asked.still` after each wait (S05-18's scan passes with no exemption). The `FormSession` change returns only when `current()` is false, after the refusal is known, so an open form is unchanged (probes 1 and 2) |
+| NFR-14, NFR-15 | The advice disables nothing (AC1). D06-2: a length check on a value the user didn't type |
+| D52, D53 as amended (O70) | One internal file; tagged exact fonts; UTF-16 properties written by the renderer. `pubspec.yaml` says `pdf: ^3.13.1` and `pubspec.lock` pins 3.13.1, as D52 asks |
+| Offline, secrets, packages | Nothing in these stories needs the network (the fonts and logo are assets; the scripts run by hand). No secret, key or client ID. No package added this round. **For the main session:** O69's consequence adds `pdf` and Pillow (and so the four packages) to CLAUDE.md's stack table; today the table names `pdf` only under "Later sprints" and the form scripts' row names pdfminer.six only |
+| Dead code | `FormReviewActions.startFrom` passes a year the screen ignores (`(_) => _copyAnswers(report)`); harmless. `_place` returns on a candidate with no catalog key, which `fillForm` never gives |
+| Obvious bugs | D06-2 |
+
+### Sprint 6 (v0.6.0) status after round 4
+
+- S06-1, S06-2, S06-3: **Done** (round 1).
+- S06-4: **Done** (round 3: D06-1 fixed).
+- S06-5: **Done** (round 2; AC10 round 3).
+- S06-6, S06-10, S06-19: **Done** (round 3).
+- S06-7: **Done** (round 3); AC7 is the owner's phone check.
+- S06-8: **Done** (round 4).
+- S06-9: **Failed QA** (round 4): D06-2.
+- S06-11: **Done** (round 4); AC8's comparison is the owner's, AC9 the
+  owner's phone check once S06-13's "Build PDF" exists.
+- S06-17: **Done except AC8** (round 2); AC8 waits for O66.
+- S06-12 to S06-16, S06-18, S06-20: not in this round.
+
+**Open defects:** D06-2 (major), back to the developer; QA retests S06-9
+AC2 (and AC1's tests) when it is fixed.
+
+**For the main session and the owner:** S06-11 AC8 (compare page 1 and a
+practice page of `qa-s06-r4-overlay/` with TPWD's form) and AC9 (the
+phone, after S06-13); CLAUDE.md's stack table and O69; observation 14
+still stands. For the analyst: observation 15, and S06-8's readings 1 and
+2 and S06-9's reading 2 (texts).

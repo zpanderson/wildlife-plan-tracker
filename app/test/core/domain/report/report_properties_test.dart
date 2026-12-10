@@ -1,6 +1,8 @@
 // S06-11 AC6: the PDF's properties, as values (design 6.8, "The PDF's
 // properties"; "Texts and labels"). The built PDF's own are read back in
 // test/core/report/pdf/.
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_properties.dart';
 
@@ -270,6 +272,125 @@ void main() {
       ]) {
         final once = propertyText(text);
         expect(propertyText(once), once, reason: text);
+      }
+    });
+  });
+
+  // QA Sprint 6 round 4 (2026-12-10): O71's rule over many names made of
+  // the characters it names, mixed at random (a fixed seed), each written
+  // by code point.
+  group('QA S06-11 AC6 (round 4): propertyText over mixed names', () {
+    const pieces = [
+      ' ',
+      '\u00A0',
+      '\t',
+      '\u3000',
+      '\uFEFF',
+      'a',
+      'R',
+      '1',
+      '#',
+      '*',
+      '\u00A9',
+      '\u2122',
+      '\u2764',
+      '\u263A',
+      '\u231A',
+      '\u{1F98C}',
+      '\u{1F1FA}',
+      '\u{1F1F8}',
+      '\u{1F3F4}',
+      '\u{1FC00}',
+      '\u{1F468}',
+      '\uFE0E',
+      '\uFE0F',
+      '\u200D',
+      '\u20E3',
+      '\u{1F3FD}',
+      '\u{E0067}',
+      '\u{E007F}',
+      '\u200B',
+      '\u2019',
+      '\u00D1',
+      '\u0915',
+      '\u094D',
+    ];
+    // Built from the name, as `valid_regexps` refuses a `\p{…}` literal.
+    RegExp property(String name) => RegExp('^\\p{$name}\$', unicode: true);
+    final emojiPresentation = property('Emoji_Presentation');
+    final pictographic = property('Extended_Pictographic');
+    bool has(RegExp property, int rune) =>
+        property.hasMatch(String.fromCharCode(rune));
+
+    final random = Random(20261210);
+    final names = [
+      for (var i = 0; i < 4000; i++)
+        [
+          for (var j = 0, n = 1 + random.nextInt(10); j < n; j++)
+            pieces[random.nextInt(pieces.length)],
+        ].join(),
+    ];
+
+    test('QA S06-11 AC6 (round 4): for 4,000 names, the text run twice is '
+        'the same; its only white space is single spaces between other '
+        'characters; it holds no U+FE0F, keycap mark, skin tone or tag '
+        'character; and no character in it shows as an emoji by default '
+        'unless U+FE0E follows it', () {
+      for (final name in names) {
+        final reason = name.runes
+            .map((r) => 'U+${r.toRadixString(16).toUpperCase()}')
+            .join(' ');
+        final text = propertyText(name);
+        expect(propertyText(text), text, reason: reason);
+        expect(
+          text,
+          isNot(matches(RegExp(r'^\s|\s$|\s\s|[^\S ]'))),
+          reason: reason,
+        );
+        for (final rune in text.runes) {
+          expect(
+            rune == 0xFE0F ||
+                rune == 0x20E3 ||
+                (rune >= 0x1F3FB && rune <= 0x1F3FF) ||
+                (rune >= 0xE0020 && rune <= 0xE007F),
+            isFalse,
+            reason: reason,
+          );
+        }
+        final runes = text.runes.toList();
+        for (var i = 0; i < runes.length; i++) {
+          final rune = runes[i];
+          if (has(emojiPresentation, rune) ||
+              (has(pictographic, rune) && rune > 0xFFFF)) {
+            expect(
+              i + 1 < runes.length && runes[i + 1] == 0xFE0E,
+              isTrue,
+              reason: reason,
+            );
+          }
+        }
+      }
+    });
+
+    test('QA S06-11 AC6 (round 4): the title is the year\'s title, then " - " '
+        'and the name\'s text only when that text is not empty; it never ends '
+        'in a dash or white space', () {
+      final form = bundledForm();
+      for (final name in names) {
+        final title = reportProperties(
+          year: 2026,
+          propertyName: name,
+          form: form,
+          appVersion: '0.6.0+7',
+        ).title;
+        final text = propertyText(name);
+        expect(
+          title,
+          text.isEmpty
+              ? '2026 Wildlife Management Annual Report'
+              : '2026 Wildlife Management Annual Report - $text',
+        );
+        expect(title, isNot(endsWith('-')));
       }
     });
   });

@@ -2177,7 +2177,7 @@ stored-like values are AC8's column values and AC9's blank.
 
 ### S06-8 The report screen: reviewing the year's form
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 4)
 Traces: RPT-9, RPT-11, NFR-5, NFR-10, NFR-15, D25, D52, D55, O64; design 6.1, 6.10
 
 As a landowner, I want to see the year's form as the PDF will print it,
@@ -2330,7 +2330,7 @@ text is from "Texts and labels" but those named in reading 1.
 
 ### S06-9 Editing answers, and "Start from last year"
 
-Status: Ready for QA
+Status: Failed QA (QA Sprint 6 round 4: D06-2, AC2; AC1 and AC3 to AC9 pass)
 Traces: RPT-9, RPT-10, NFR-5, NFR-14, NFR-15, D31, D41, D42, D45, D48, D50; design 6.1, 6.6
 
 As a landowner, I want to fill in the parts of the form only I know, and
@@ -2916,7 +2916,7 @@ session's scratchpad (`dev2-s06-1910-shard1.log`, `shard2b.log`,
 
 ### S06-11 The PDF: the form's pages
 
-Status: Ready for QA (2026-12-10: the round 3 rework of AC1, AC2, AC3, AC6 and AC7, with O70 and O71, is built; see Developer 2's handoff of 2026-12-10. AC9 needs the owner's phone and S06-13)
+Status: Done (QA Sprint 6 round 4: AC1 to AC7 pass; AC8's pictures are in the QA report and the owner compares page 1 and a practice page with TPWD's form; AC9 a phone check once S06-13's "Build PDF" exists)
 Traces: RPT-1, RPT-2, RPT-9, RPT-11, D10, D49, D52 and D53 (as amended, O70), D55, O69, O71; design 6.5, 6.7, 6.8
 
 Adds `pdf` (approved; CLAUDE.md "Later sprints"). The packages it brings
@@ -4688,6 +4688,23 @@ round 3; D06-1 is fixed.
 **T3:** observation 14 has no "(as built)" test. QA renamed observation
 10's test (Q233 "No change"); observation 13's stays until S06-17 AC7's
 `flowForm` change (design round 3).
+
+## QA round 4's defect and observations 15 to 17
+
+From `docs/qa/sprint-06-report.md`, round 4 (2026-12-10): S06-8 and
+S06-11 Done, S06-9 Failed QA.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| D06-2 | S06-9 AC2 (major): in the item editor, a line the user didn't touch whose app value is longer than 200 characters (Part I's owners joined, a practice's dates of work, accounts with their counties) shows "Use 200 characters or fewer" on Save, which writes nothing and stays open, though Save would write only the changed fields | The developer: check a line's length only while it holds an answer (`_answers[key] != null` in `item_editor_screen.dart`), drop the `skip` on QA's two "QA S06-9 AC2 (round 4, D06-2) …" tests and delete "QA S06-9 AC1 (round 4, D06-2, as built) …" (`item_editor_screen_qa_test.dart`); QA retests S06-9 |
+| 15 | "Start from 2025's answers" (and the menu) names the latest earlier year with any answer, but the copy takes only carried answers: a 2025 with only Part I's phone offers it, copies nothing ("No answers to copy from 2025.") and never reaches 2024's carried answers. As AC4 and S06-4 AC5 say | The analyst: keep (close "No change"), or name the latest earlier year with a carried answer (S06-4's `latestEarlierYear` and S06-9 AC4) |
+| 16 | The review runs `layoutForm` on the screen's isolate whenever the year's report changes (`yearFormPagesProvider`) | The developer and the owner's phone runs (S06-11 AC9, S06-13): if it shows as a stall, lay out after a short wait or in an isolate |
+| 17 | The layer rules' `directiveUris` reads the first URI of a directive only, so a conditional import's other URIs aren't checked (none in `lib/` today) | The developer, the next time `test/support/import_rules.dart` is touched |
+
+**T3:** D06-2's "(as built)" test is deleted by its fix; observation
+15's, "QA S06-9 AC4 (round 4, as built, observation 15) …"
+(`form_review_qa_test.dart`), loses "(as built)" if 15 is closed "No
+change" and is deleted if the offer changes. 16 and 17 have none.
 
 ## Out of scope for v0.6.0
 
