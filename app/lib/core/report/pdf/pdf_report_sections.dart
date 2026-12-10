@@ -190,14 +190,20 @@ final class PdfReportSections {
         ],
       ),
     ),
-    ReportPhotoBlock(:final photoId, :final details) => pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        _picture(images.photos[photoId], sectionWidth, photoMaxHeight),
-        pw.SizedBox(height: 4),
-        pw.Text(details, style: _style(ReportTextStyle.detail)),
-      ],
-    ),
+    ReportPhotoBlock(:final photoId, :final details, :final missingCopyText) =>
+      pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          _picture(
+            images.photos[photoId],
+            sectionWidth,
+            photoMaxHeight,
+            missingCopyText: missingCopyText,
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(details, style: _style(ReportTextStyle.detail)),
+        ],
+      ),
     ReportMissingPhoto() => pw.Container(
       width: sectionWidth,
       padding: pw.EdgeInsets.fromLTRB(8, 8, 8, block.closed ? 8 : 4),
@@ -241,14 +247,16 @@ final class PdfReportSections {
         ],
       ),
     ),
-    ReportDocumentImage(:final documentId) => pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 6),
-      child: _picture(
-        images.documents[documentId],
-        sectionWidth,
-        documentMaxHeight,
+    ReportDocumentImage(:final documentId, :final missingCopyText) =>
+      pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 6),
+        child: _picture(
+          images.documents[documentId],
+          sectionWidth,
+          documentMaxHeight,
+          missingCopyText: missingCopyText,
+        ),
       ),
-    ),
     ReportPageBreak() => pw.NewPage(),
     ReportGap(:final height) => pw.SizedBox(height: height),
   };
@@ -290,13 +298,29 @@ final class PdfReportSections {
   }
 
   /// [copy] drawn as large as fits [maxWidth] by [maxHeight], keeping its
-  /// shape; without a copy, an empty frame, 4:3, as large as fits.
-  pw.Widget _picture(ReportImageCopy? copy, double maxWidth, double maxHeight) {
+  /// shape; without a copy, a frame, 4:3, as large as fits, with
+  /// [missingCopyText] in its center (a photo or an image document,
+  /// S06-12 AC5 and AC6) or empty (a thumbnail).
+  pw.Widget _picture(
+    ReportImageCopy? copy,
+    double maxWidth,
+    double maxHeight, {
+    String? missingCopyText,
+  }) {
     if (copy == null) {
       final width = maxWidth < maxHeight * 4 / 3 ? maxWidth : maxHeight * 4 / 3;
       return pw.Container(
         width: width,
         height: width * 3 / 4,
+        alignment: pw.Alignment.center,
+        padding: const pw.EdgeInsets.all(8),
+        child: missingCopyText == null
+            ? null
+            : pw.Text(
+                missingCopyText,
+                style: _style(ReportTextStyle.body),
+                textAlign: pw.TextAlign.center,
+              ),
         decoration: pw.BoxDecoration(
           // A mid gray.
           border: pw.Border.all(

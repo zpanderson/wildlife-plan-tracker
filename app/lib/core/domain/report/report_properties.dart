@@ -86,17 +86,18 @@ ReportProperties reportProperties({
 /// 1. **Emoji go.** [text] is split into user-perceived characters
 ///    (grapheme clusters, as `package:characters` splits them). A cluster
 ///    is an emoji ([_isEmoji]) and goes whole, with every selector,
-///    joiner, skin tone, tag and keycap mark in it, leaving a space.
+///    joiner, skin tone, tag and keycap mark in it, leaving a space. A
+///    cluster that (a) or (b) takes goes whether or not U+FE0E follows its
+///    first code point: a deer, or a watch, then U+FE0E goes whole.
 /// 2. **Everything else stays**, among it what Unicode lists as emoji but
 ///    shows as text when typed without U+FE0F ("©", "™", "♥", "✔", a
 ///    digit). From a kept character the marks that only belong to an emoji
-///    are left out ([_emojiMark]); a zero-width joiner stays. A character
-///    that is text only because U+FE0E follows it (a deer typed as text)
-///    keeps its U+FE0E, so that the text run again stays the same.
+///    are left out ([_emojiMark]); a zero-width joiner stays.
 /// 3. **Spaces tidied.** Each character `\s` matches becomes a space, a
 ///    run of spaces becomes one, and the ends are trimmed.
 ///
-/// Run twice, it gives the same text.
+/// Run twice, it gives the same text: a kept cluster's first code point is
+/// never one that (a) or (b) takes.
 String propertyText(String text) {
   final out = StringBuffer();
   for (final cluster in text.characters) {
@@ -104,14 +105,12 @@ String propertyText(String text) {
     if (_isEmoji(runes)) {
       out.write(' ');
     } else {
-      final kept = [
-        for (final rune in runes)
-          if (!_emojiMark(rune)) rune,
-      ];
-      // A character that is text only by its U+FE0E (a deer or a watch
-      // typed as text) keeps it, or the text run again would lose it.
-      if (kept.isNotEmpty && _isEmoji(kept)) kept.insert(1, _textSelector);
-      out.write(String.fromCharCodes(kept));
+      out.write(
+        String.fromCharCodes([
+          for (final rune in runes)
+            if (!_emojiMark(rune)) rune,
+        ]),
+      );
     }
   }
   return out.toString().replaceAll(_spaces, ' ').trim();
@@ -149,14 +148,13 @@ bool _has(RegExp property, int rune) =>
 /// Whether the cluster [runes] is an emoji (O71's (a) to (d)).
 bool _isEmoji(List<int> runes) {
   final first = runes.first;
-  final asText = runes.contains(_textSelector);
   final pictographic = _has(_pictographic, first);
   // (a) Shown as an emoji by default: 🦌, ⌚, a regional indicator (every
-  // flag), a skin tone alone.
-  if (!asText && _has(_emojiPresentation, first)) return true;
+  // flag), a skin tone alone. With U+FE0E too (O71: no emoji in the title).
+  if (_has(_emojiPresentation, first)) return true;
   // (b) A pictograph past U+FFFF, so an emoji newer than the SDK's tables
-  // still goes.
-  if (!asText && pictographic && first > 0xffff) return true;
+  // still goes; with U+FE0E too.
+  if (pictographic && first > 0xffff) return true;
   // (c) A pictograph made an emoji by what follows it: ❤️, ✔️, 🏳️‍🌈, ⛹🏽.
   if (pictographic &&
       runes.any((r) => r == _emojiSelector || r == _joiner || _skinTone(r))) {

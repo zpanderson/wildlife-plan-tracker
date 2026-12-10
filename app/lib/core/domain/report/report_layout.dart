@@ -113,8 +113,20 @@ String photoSourceText(PhotoOrigin origin) => switch (origin) {
 const photoNotOnPhoneText =
     "This photo wasn't on the phone that built the report.";
 
+/// A photo this phone holds whose report copy couldn't be made, in its
+/// frame (S06-12 AC5).
+const photoNotAddedText = "This photo couldn't be added to the report.";
+
+/// An image document this phone holds whose report copy couldn't be made,
+/// in its frame (S06-12 AC6).
+const imageNotAddedText = "This image couldn't be added to the report.";
+
 /// A document not put into the PDF (S06-12 AC6; design 6.7).
 const sentSeparatelyText = 'Sent separately';
+
+/// A document this phone doesn't hold, at the end of its kind line in the
+/// documents list, in place of [sentSeparatelyText] (S06-12 AC6).
+const documentNotOnPhoneText = 'Not on the phone that built the report';
 
 /// "Activities met in 2026" and "3 of 7": Home's 3-of-7 card's words.
 String activitiesMetTitle(int year) => 'Activities met in $year';
@@ -261,15 +273,23 @@ final class ReportIndexLine extends ReportBlock {
 
 /// A photo of the appendix, at the report copy's size: the picture with
 /// its [details] (date, coordinates, source) under it. Its caption is the
-/// paragraph after it.
+/// paragraph after it. Without a report copy, its frame holds
+/// [missingCopyText].
 final class ReportPhotoBlock extends ReportBlock {
-  const ReportPhotoBlock(this.photoId, this.details);
+  const ReportPhotoBlock(
+    this.photoId,
+    this.details, {
+    this.missingCopyText = photoNotAddedText,
+  });
 
   final String photoId;
   final String details;
 
+  /// What the frame says when the photo's copy couldn't be made.
+  final String missingCopyText;
+
   @override
-  List<String> get cells => [details];
+  List<String> get cells => [details, missingCopyText];
 }
 
 /// A photo this phone doesn't hold (D12): a box with [photoNotOnPhoneText]
@@ -307,14 +327,21 @@ final class ReportThumbnails extends ReportBlock {
 }
 
 /// A document that is an image, as a page: the picture, as large as the
-/// page allows. Its name is the paragraph before it.
+/// page allows. Its name is the paragraph before it. Without a report copy,
+/// its frame holds [missingCopyText].
 final class ReportDocumentImage extends ReportBlock {
-  const ReportDocumentImage(this.documentId);
+  const ReportDocumentImage(
+    this.documentId, {
+    this.missingCopyText = imageNotAddedText,
+  });
 
   final String documentId;
 
+  /// What the frame says when the image's copy couldn't be made.
+  final String missingCopyText;
+
   @override
-  List<String> get cells => const [];
+  List<String> get cells => [missingCopyText];
 }
 
 /// The next block starts a new page.
@@ -690,7 +717,13 @@ final class _ReportLayouter {
           blocks.add(_paragraph(caption, closesBox: true));
         }
       } else {
-        blocks.add(ReportPhotoBlock(photo.id, details));
+        blocks.add(
+          ReportPhotoBlock(
+            photo.id,
+            details,
+            missingCopyText: _p(photoNotAddedText, ReportTextStyle.body),
+          ),
+        );
         blocks.addAll(_paragraphs(caption));
       }
     }
@@ -733,6 +766,8 @@ final class _ReportLayouter {
               formatDate(document.addedOn),
               if (item.mark == ReportDocumentMark.sentSeparately)
                 sentSeparatelyText,
+              if (item.mark == ReportDocumentMark.missing)
+                documentNotOnPhoneText,
             ].join(lineSeparator),
             style: ReportTextStyle.detail,
             indent: entryIndent,
@@ -753,7 +788,12 @@ final class _ReportLayouter {
       blocks
         ..add(const ReportPageBreak())
         ..add(_paragraph(item.document.fileName, style: ReportTextStyle.strong))
-        ..add(ReportDocumentImage(item.document.id));
+        ..add(
+          ReportDocumentImage(
+            item.document.id,
+            missingCopyText: _p(imageNotAddedText, ReportTextStyle.body),
+          ),
+        );
     }
     return blocks;
   }

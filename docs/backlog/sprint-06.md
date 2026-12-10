@@ -3584,6 +3584,33 @@ shards). Shard 1 was rerun whole, and then shard 3 was rerun whole and
 alone. Both passed, those two files with them, and the counts above
 come from those reruns. Shard 2 passed on its first run.
 
+**Handoff note (Developer 2, 2026-12-10, on `a343b66`: AC6 step 1
+corrected)**
+
+The analyst's correction of reading 1 ("Next", above), made with
+S06-12's next fix. Paths under `app/`.
+
+- `lib/core/domain/report/report_properties.dart`: (a) and (b) no longer
+  look for U+FE0E, so a cluster either takes goes whole with it ("Ranch",
+  a deer, U+FE0E gives "Ranch"; so does a watch, and U+1FC00 then U+FE0E
+  by (b)). The kept-U+FE0E step is gone: a kept cluster now only loses
+  its emoji marks, and run twice gives the same text with no special
+  handling. (c) and (d) and step 2 are unchanged, so "™" then U+FE0E
+  still gives "™".
+- `test/core/domain/report/report_properties_test.dart`: the test that
+  named reading 1 ("a watch or a deer with U+FE0E is text and stays …")
+  is removed; three tests replace it: "Ranch", a deer and U+FE0E (with
+  and without the space, and with a skin tone after); "Ranch", ⌚ and
+  U+FE0E; and (b)'s U+1FC00 then U+FE0E. The "™" then U+FE0E test and the
+  run-twice list (which holds both new cases) are unchanged. QA's round 4
+  group over 4,000 names passes unchanged; its last check ("… unless
+  U+FE0E follows it") can no longer meet such a character, so it now
+  holds more strictly than it says. QA may want to drop that clause when
+  it next touches the file.
+- How to verify: `flutter test
+  test/core/domain/report/report_properties_test.dart` (21 tests).
+  Analyze, format and the shards: see S06-12's note of today.
+
 ### S06-12 The PDF: the evidence sections
 
 Status: Ready for QA (2026-12-10: AC1 to AC6 built with tests; AC7 needs the owner's phone and S06-13. See Developer 2's handoff of 2026-12-10)
@@ -3892,6 +3919,61 @@ analyst)
     check should set it.
 11. `pdf` checks `maxPages` in debug builds only (an `assert`); in a
     release build the render's time limit is the backstop.
+
+**Handoff note (Developer 2, 2026-12-10, on `a343b66`: the next fix)**
+
+The analyst's corrections to AC5 and AC6 ("The next fix", items 1 and
+2; item 3 is in S06-11's note of today). Paths under `app/`.
+
+- `lib/core/domain/report/report_layout.dart`: new constants
+  `photoNotAddedText` ("This photo couldn't be added to the report."),
+  `imageNotAddedText` ("This image couldn't be added to the report.")
+  and `documentNotOnPhoneText` ("Not on the phone that built the
+  report"), the texts of "Texts and labels". `ReportPhotoBlock` and
+  `ReportDocumentImage` carry `missingCopyText` (through `printableText`,
+  in the body style), and it is one of their `cells`. A document this
+  phone doesn't hold (`ReportDocumentMark.missing`) has its kind line
+  end " · Not on the phone that built the report"; it was already never
+  "Sent separately" and never a page.
+- `lib/core/report/pdf/pdf_report_sections.dart`: `_picture` takes the
+  block's `missingCopyText`; without a copy, the photo's or image's
+  4:3 frame (as before) holds that sentence, centered, in the body
+  style. A thumbnail passes none and stays an empty frame.
+- The details line already left out a part with no value with its
+  " · "; a test now pins it. Both copies are at quality 75: one constant,
+  `reportCopyJpegQuality`, which `ReportPhotoCopies` passes for every
+  copy, already pinned by `report_copies_test.dart` and
+  `report_photo_copies_test.dart` (every request at 75).
+- Tests. `test/core/domain/report/report_layout_test.dart`: AC5, a photo
+  carries "This photo couldn't be added …"; AC5, the details line
+  without coordinates or source ("Feb 3, 2026", "Feb 3, 2026 · 30.75102,
+  -98.67541"); AC6, documents not on the phone (a PDF and an image) end
+  with the new mark, none "Sent separately", no page; AC6, an image
+  document carries "This image couldn't be added …". In the existing
+  AC6 list test, the line that held reading 3's "no mark" for
+  `gone.pdf` now expects the mark (the criterion changed).
+  `test/core/report/pdf/pdf_report_sections_test.dart`, read back from
+  the file: without copies, both photos' frames print the sentence
+  above their details, the missing photo keeps its own sentence and
+  the pages before "Photos" (the thumbnails) print neither; with every
+  copy, no page says "couldn't be added"; an image without a copy
+  prints "scan.jpg This image couldn't be added to the report." on its
+  page, and `gone.jpg` is listed "Receipt · Mar 5, 2026 · Not on the
+  phone that built the report" with no page of its own. Each new test
+  needs the change: before it, the layout tests don't compile (no
+  `missingCopyText`) and the PDF tests find none of the three texts.
+- **Checks (T4).** `flutter analyze`: no issues. `dart format
+  --set-exit-if-changed lib test tool`: 0 changed. The committed shards,
+  one after another, from `app/` (`dart run tool/test_shards.dart
+  --shard k --of 3 --run`): shard 1, 250 files, +3426 ~5; shard 2, 250
+  files, +3255 ~5; shard 3, 250 files, +3830 ~4; all passed (750 files,
+  10,511 passed, 14 skipped). `report_layout_test.dart` and
+  `pdf_report_sections_test.dart` are in shard 1,
+  `report_properties_test.dart` in shard 2. Shard 1's first run was
+  stopped by my own 10-minute limit on the command at +2300 (no test had
+  failed); it was rerun whole with a longer limit, and its counts are
+  the rerun's.
+- AC7 is unchanged: the owner's phone, once S06-13's "Build PDF" exists.
 
 ### S06-13 Build, keep, open, share and delete
 
