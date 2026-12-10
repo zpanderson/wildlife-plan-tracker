@@ -255,6 +255,7 @@ class ReportService {
             featureId: photo.mapFeatureId,
             position: photo.position,
             origin: PhotoOrigin.fromName(photo.origin),
+            mimeType: photo.mimeType,
             caption: photo.caption,
             includeInReport: photo.includeInReport,
             takenAt: photo.takenAt,
