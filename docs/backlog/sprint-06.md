@@ -4327,7 +4327,7 @@ that I can tell it from the year's other builds.
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
-Status: Todo (planned last; may slip to the next release, O64)
+Status: In progress (blocked: `pdfrx` 3.6.0 and `pdfrx_engine` 0.10.6 bring `pdfium_dart`, `pdfium_flutter`, `rxdart` and `synchronized`, which need the owner's approval; everything else is built and can be QA'd now, see the handoff of 2026-12-10)
 Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7
 
 Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
@@ -4382,6 +4382,161 @@ listed as "Sent separately".
 - **The size limit** is the analyst's: 50 MB per attached PDF, one
   constant.
 - The handoff records both packages' versions and what else they bring.
+
+**Handoff (developer, 2026-12-10)**
+
+Built on `c8445dd`. **Blocked on packages.** `flutter pub add pdfrx
+pdfrx_engine` resolved `pdfrx` 3.6.0 and `pdfrx_engine` 0.10.6 (both
+espresso3389.jp, published 2026-12-08), and they bring four packages that
+are not in `pubspec.lock`, not in CLAUDE.md's stack table and not
+published by flutter.dev, dart.dev or tools.dart.dev:
+
+| Package | Version | Publisher | Latest release | Brought by |
+| --- | --- | --- | --- | --- |
+| `pdfium_dart` | 0.4.4 | espresso3389.jp | 0.4.4, 2026-11-17 | `pdfrx_engine` (PDFium's FFI bindings and its native-asset build hook) |
+| `pdfium_flutter` | 0.4.4 | espresso3389.jp | 0.4.4, 2026-11-17 | `pdfrx` (packages PDFium in the APK) |
+| `rxdart` | 0.28.0 | fluttercommunity.dev | 0.28.0, 2024-06-14 | both |
+| `synchronized` | 3.6.1+2 | tekartik.com | 3.6.1+2, 2026-12-08 | both |
+
+`pdfrx_engine` alone needs `pdfium_dart`, `rxdart` and `synchronized`, so
+naming only the Dart half doesn't avoid them. The resolution also raises
+the lock's Flutter floor from 3.47.0 to 3.50.0 (this machine and CI have
+3.50.1), and `pdfrx_engine`'s README says a native build needs a C
+toolchain (`native_toolchain_c`, already in the lock) for a small library
+of its own. So the packages were taken out again (`pubspec.yaml` and
+`pubspec.lock` are unchanged), and the parts that need them are in a
+bundle for when the owner approves the four (an open question for the
+analyst to list).
+
+*What changed* (paths under `app/`; no package, no schema change)
+
+- `lib/core/platform/pdf_pages.dart` (new): the interface `PdfPages`
+  (`count(path)`, never throws, `PdfPagesCounted(n)` or
+  `PdfPagesNotRead(password | damaged | unavailable)`; and
+  `insert(source, target, inserts)`, the attached PDFs' pages put in
+  place of the pages the renderer left, false and no target on any
+  failure), `PdfPagesInsert`, and `NoPdfPages`, the provider's reader
+  until `pdfrx` is in: it reads no PDF, so every PDF stays "Sent
+  separately", as before. `pdfPagesProvider`.
+- `lib/core/domain/report/attached_pdfs.dart` (new, pure):
+  `attachedPdfSizeLimit` (50 MB, 50,000,000 bytes, the app's MB),
+  `attachedPdfReadLimit` (30 s per file, mine), `isPdfDocument` (the
+  stored copy's extension is `pdf`, by name or MIME type),
+  `attachablePdfs` (the list's PDFs on this phone, in order) and
+  `AttachedPagesPlace` (a document's first page and count in the file).
+- `lib/core/data/report_attached_pdfs.dart` (new): `ReportAttachedPdfs`.
+  `read` counts each attachable PDF on the main isolate (design 6.8 step
+  2): the path is `FileKey(document, propertyId, documentId, 'pdf')`
+  (D12; the row's `local_path` and file name are never read), a link or
+  folder at that place isn't read, a file over 50 MB is never opened, a
+  count that throws, needs a password, is damaged or passes the read
+  limit leaves the PDF out ("Sent separately"), and the others go on.
+  `insert` hands the places and files to `PdfPages.insert` under the
+  render's time limit, and gives false (no target left) on any failure.
+- `lib/core/domain/report/report_layout.dart`: `layoutReport(…,
+  attachedPdfs:)` takes the counts by document id; a counted PDF loses
+  " · Sent separately" and gets a `ReportAttachedPages(documentId,
+  pageCount)` block after the documents list and the image pages, in the
+  list's order; a count for anything else (a Word file, an image, a
+  document not on the phone, zero) is ignored. `ReportLayout
+  .attachedPages`. `year_report.dart`: the mark's comment only.
+- `lib/core/report/report_renderer.dart`, `pdf/pdf_report_renderer.dart`,
+  `pdf/pdf_report_sections.dart`: at each `ReportAttachedPages` the
+  section's `MultiPage` ends and that many empty Letter pages are added
+  (no footer), then the blocks after it go on in a new `MultiPage`. The
+  page list counts them, so the index, the bookmarks and every "Page n
+  of N" do; `RenderedReport.attached` says where they are, read from the
+  finished page list (after the cover's insertion).
+- `lib/core/data/report_build_service.dart`: `attachedPdfs` (optional);
+  step 2 counts the pages and lays the sections out with them; after the
+  render, the pages are put in (`<id>.pages.pdf` in the work folder,
+  renamed over the temporary file) before the hash. When they can't be
+  (F7), the file is rendered again with the PDFs listed "Sent separately"
+  and the build is kept. `lib/core/app/report_providers.dart` wires
+  `ReportAttachedPdfs` with `pdfPagesProvider`.
+- AC4: `test/support/import_rules.dart`: `directiveUris` also returns
+  each `if (…)` configuration's address of a conditional import or
+  export, however the directive is spread over lines.
+  `test/core/layers_test.dart`: S06-15 AC4's rule (only
+  `core/platform/pdf_pages.dart` imports `pdfrx`, `pdfrx_engine`, or the
+  PDFium packages they bring), and the planted
+  `import 'a.dart' if (dart.library.io) 'package:pdf/src/…';` that fails
+  S06-11 AC1's rule outside `pdf_internals.dart` (before the change the
+  rule missed it: only `a.dart` was read).
+- Tests: `test/support/pdf_page_fakes.dart` (new, `FakePdfPages`),
+  `test/core/data/report_attached_pdfs_test.dart` (new),
+  `test/core/platform/pdf_pages_test.dart` (new), S06-15 groups in
+  `report_layout_test.dart`, `pdf_report_sections_test.dart` and
+  `report_build_service_test.dart` (one build with `pdf`'s renderer and
+  the fake: the row counts the 4 pages, the fake is asked for the right
+  place; one where the insert fails and the build is kept "Sent
+  separately"). `report_copy_fakes.dart`'s `reportRenderJob` and
+  `report_build_fakes.dart`'s `testReportBuildService` take the new
+  argument.
+
+*The bundle* (scratchpad `dev2-s06-15-bundle/`, at repository paths,
+never compiled or run): `pubspec.diff` (the two packages and the lock),
+`app/lib/core/platform/pdf_pages.dart` with `PdfiumPdfPages` (opens with
+`PdfDocument.openFile`, `PdfPasswordException` is "password", anything
+else "damaged"; `insert` sets the report's `pages` with each place's
+empty pages swapped for the attached PDF's and saves with `saveTo` to a
+staging file renamed to the target; PDFium loaded once with
+`pdfrxFlutterInitialize`, and unavailable when it doesn't load) and the
+provider switched to it, `app/test/core/platform/pdf_pages_test.dart`
+(the provider's test for it) and `pdf_pages_pdfium_test.dart` (AC5
+first: PDFium counts a `pdf`-made PDF under `flutter test`; AC1 read back
+with PDFium: the attached pages' text in their places, every other
+page's text and the bookmarks unchanged; AC2 a cut file and a text file).
+Written from the packages' sources (read in the pub cache), so a compile
+error or two is possible.
+
+*Per criterion*
+
+- AC1: built and tested with the fake (layout, renderer, build), but the
+  pages are only put in once the bundle is in; "unchanged" is the
+  bundle's PDFium test.
+- AC2 and AC3: built and tested (`report_attached_pdfs_test.dart`, the
+  build's fallback). A real password-protected PDF can't be made with
+  `pdf` (no encryption), so with the bundle it is a QA check with a real
+  file.
+- AC4: done (tested).
+- AC5: **not found out**: PDFium was never loaded here, since the
+  packages are blocked. Design 5.6's spike loaded it with `dart run` on
+  this machine (`pdfrx_engine` 0.10.5). Until the bundle's test runs,
+  S06-11 AC7's read-back stays QA's recorded check.
+- AC6: not measurable here (no Android SDK, packages out). Before: CI's
+  `app-debug-apk` artifact for `c8445dd` is 108,288,030 bytes; the last
+  release APK, v0.5.0, is 78,748,556 bytes. After: compare CI's
+  `app-debug-apk` for the commit that adds the bundle with `c8445dd`'s,
+  and the v0.6.0 release APK with a release build of the commit before
+  it (design 5.6: PDFium is 8.0 MB on Linux).
+- AC7: the main session's edit, with the bundle.
+
+*Readings*
+
+1. Where the pages go: after the documents list and the image
+   documents' pages, in the list's order, with no page of the app's
+   before them (the list names the file; the pages are unchanged). The
+   documents section is last today; a later section (expenses) would
+   follow them, and the renderer already numbers that right (tested).
+2. The review screen's advice still counts PDFs among the documents that
+   "can't be put into the PDF". It is true while `NoPdfPages` is the
+   reader; once the bundle is in, it should count only Word, ODT, RTF and
+   text files, and a PDF that turns out damaged is only known at the
+   build. The analyst's call (a text, `report_advice.dart`).
+3. A failed insert renders the file a second time (F7: the build goes
+   on), so such a build takes about twice as long.
+
+*Verify*: `flutter analyze` (no issues); `dart format
+--set-exit-if-changed lib test tool` (0 changed); the three committed
+shards, one after another: shard 1 of 3, 3,359 passed and 3
+skipped; shard 2 of 3, 3,605 passed and 1 skipped; shard 3 of 3, 3,614
+passed and 8 skipped (all passed; the skips are the suite's own).
+
+*Phone checks* (with the bundle): a real phone's build with an attached
+PDF of several pages (opens in the phone's PDF app; its pages match the
+original), a password-protected PDF ("Sent separately"), and the APK's
+size before and after (AC6).
 
 ### S06-16 The catalog: the form's two missing practices (data, optional)
 

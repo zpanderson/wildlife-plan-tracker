@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
@@ -807,6 +808,127 @@ void main() {
         "This image couldn't be added to the report.",
       );
       expect(image.cells, [image.missingCopyText]);
+    });
+  });
+
+  group('S06-15: attached PDFs as pages, laid out', () {
+    /// [report] laid out with the attached PDFs' page counts [attached].
+    ReportLayout laidWith(YearReport report, Map<String, int> attached) =>
+        layoutReport(
+          report,
+          form: layoutForm(
+            report.form,
+            report.filledForm.printedValues,
+            bundledFormFonts(),
+          ),
+          fonts: bundledFormFonts(),
+          appVersion: '0.6.0+7',
+          attachedPdfs: attached,
+        );
+
+    YearReport documented() => reportOf(
+      practices: [brush],
+      entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+      documents: [
+        documentOf('d1', 'receipt.pdf', entryId: 'e1'),
+        documentOf('d2', 'scan.jpg', entryId: 'e1'),
+        documentOf('d3', 'letter.docx', entryId: 'e1'),
+        documentOf('d4', 'invoice.pdf', entryId: 'e1'),
+        documentOf('d5', 'gone.pdf', entryId: 'e1', onPhone: false),
+        documentOf('d6', 'locked.pdf', entryId: 'e1'),
+      ],
+    );
+
+    test('S06-15 AC1: an attached PDF\'s pages follow the documents list '
+        'and the image pages, in the list\'s order, as many as were counted; '
+        'its line loses "Sent separately"', () {
+      final layout = laidWith(documented(), {'d1': 3, 'd4': 1});
+      final blocks = blocksOf(layout, ReportSection.documents);
+      final listed = texts(blocks.takeWhile((b) => b is! ReportPageBreak));
+      String detailsOf(String name) => listed[listed.indexOf(name) + 1];
+      expect(detailsOf('receipt.pdf'), 'Receipt · Mar 5, 2026');
+      expect(detailsOf('invoice.pdf'), 'Receipt · Mar 5, 2026');
+      expect(
+        detailsOf('letter.docx'),
+        'Receipt · Mar 5, 2026 · Sent separately',
+      );
+      // AC2: a PDF whose pages weren't counted stays "Sent separately".
+      expect(
+        detailsOf('locked.pdf'),
+        'Receipt · Mar 5, 2026 · Sent separately',
+      );
+      expect(
+        detailsOf('gone.pdf'),
+        'Receipt · Mar 5, 2026 · Not on the phone that built the report',
+      );
+      final pages = blocks.skipWhile((b) => b is! ReportPageBreak).toList();
+      expect(pages, [
+        isA<ReportPageBreak>(),
+        isA<ReportParagraph>().having((p) => p.text, 'text', 'scan.jpg'),
+        isA<ReportDocumentImage>().having((d) => d.documentId, 'id', 'd2'),
+        isA<ReportAttachedPages>()
+            .having((a) => a.documentId, 'id', 'd1')
+            .having((a) => a.pageCount, 'pages', 3),
+        isA<ReportAttachedPages>()
+            .having((a) => a.documentId, 'id', 'd4')
+            .having((a) => a.pageCount, 'pages', 1),
+      ]);
+      expect(
+        [for (final a in layout.attachedPages) (a.documentId, a.pageCount)],
+        [('d1', 3), ('d4', 1)],
+      );
+      // Nothing is set in a cell (D53), and the index is unchanged.
+      expect(pages.last.cells, isEmpty);
+      expect(layout.index, laid(documented()).index);
+    });
+
+    test('S06-15 AC2, AC3: a count is ignored for a document that isn\'t a '
+        'PDF on this phone, and a count of zero puts nothing in', () {
+      final layout = laidWith(documented(), {
+        'd2': 2,
+        'd3': 4,
+        'd5': 5,
+        'd6': 0,
+        'nobody': 7,
+      });
+      expect(layout.attachedPages, isEmpty);
+      final listed = texts(blocksOf(layout, ReportSection.documents));
+      for (final name in ['letter.docx', 'locked.pdf', 'receipt.pdf']) {
+        expect(
+          listed[listed.indexOf(name) + 1],
+          'Receipt · Mar 5, 2026 · Sent separately',
+          reason: name,
+        );
+      }
+      expect(
+        texts(blocksOf(laid(documented()), ReportSection.documents)),
+        listed,
+      );
+    });
+
+    test('S06-15: the PDFs a build tries to count are the list\'s PDFs on '
+        'this phone, by name or MIME type, in order', () {
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        documents: [
+          ...documented().documents.map((d) => d.document),
+          ReportDocument(
+            id: 'd7',
+            entryId: 'e1',
+            kind: DocumentKind.receipt,
+            fileName: 'no extension',
+            mimeType: 'application/pdf',
+            addedOn: DateTime.utc(2026, 3, 5),
+            isOnPhone: true,
+          ),
+        ],
+      );
+      expect(
+        [for (final d in attachablePdfs(report)) d.id],
+        ['d1', 'd4', 'd6', 'd7'],
+      );
+      expect(attachedPdfSizeLimit, 50000000);
     });
   });
 }

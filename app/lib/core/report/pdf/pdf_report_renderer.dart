@@ -37,6 +37,7 @@ final class PdfReportRenderer implements ReportRenderer {
     return RenderedReport(
       pageCount: drawn.document.pdfPageList.pages.length,
       bytes: File(path).lengthSync(),
+      attached: drawn.sections?.attachedPlaces ?? const [],
     );
   }
 }

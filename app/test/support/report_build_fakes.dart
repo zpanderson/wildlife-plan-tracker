@@ -11,6 +11,7 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/report_attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/report_photo_copies.dart';
 import 'package:wildlife_plan_tracker/core/data/report_service.dart';
@@ -98,6 +99,7 @@ ReportBuildService testReportBuildService(
   StoreLock? lock,
   ReportRepository? reports,
   ReportCopiesMaker? copies,
+  ReportAttachedPdfs? attachedPdfs,
 }) {
   Future<String> user() async => 'local:test-user';
   return ReportBuildService(
@@ -111,6 +113,7 @@ ReportBuildService testReportBuildService(
     workFolder: () async => work,
     readAsset: (asset) => File(asset).readAsBytes(),
     copies: copies,
+    attachedPdfs: attachedPdfs,
     lock: lock,
     appVersion: '0.6.0+7',
     timeLimit: timeLimit,

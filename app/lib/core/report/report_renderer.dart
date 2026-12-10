@@ -10,6 +10,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../domain/report/attached_pdfs.dart';
 import '../domain/report/font_metrics.dart';
 import '../domain/report/form_layout.dart';
 import '../domain/report/report_layout.dart';
@@ -108,13 +109,21 @@ final class ReportImages {
 
 /// What a finished render wrote.
 final class RenderedReport {
-  const RenderedReport({required this.pageCount, required this.bytes});
+  const RenderedReport({
+    required this.pageCount,
+    required this.bytes,
+    this.attached = const [],
+  });
 
-  /// The PDF's pages.
+  /// The PDF's pages, the pages left for attached PDFs included.
   final int pageCount;
 
   /// The file's size in bytes.
   final int bytes;
+
+  /// The pages left empty for the attached PDFs' own pages (S06-15), in
+  /// the file's order; the build puts the pages in.
+  final List<AttachedPagesPlace> attached;
 }
 
 /// Draws a [RenderJob] into a PDF file.

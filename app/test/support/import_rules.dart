@@ -3,14 +3,27 @@ import 'dart:io';
 /// The app's package name, as written in `package:` imports.
 const appPackage = 'wildlife_plan_tracker';
 
+/// A directive's address, then its configurations' `if (…) 'address'`
+/// (S06-15 AC4).
 final _directive = RegExp(
-  r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"]''',
+  r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"]'''
+  r'''((?:\s*if\s*\([^)]*\)\s*['"][^'"]+['"])*)''',
   multiLine: true,
 );
 
-/// The `import`, `export` and `part` URIs in [source], in order.
+/// One configuration of a conditional import or export: its address.
+final _configuration = RegExp(r'''if\s*\([^)]*\)\s*['"]([^'"]+)['"]''');
+
+/// The `import`, `export` and `part` URIs in [source], in order: each
+/// directive's address, then each `if (…)` configuration's address of a
+/// conditional import or export, so a layer rule reads every file a
+/// directive may bring in (S06-15 AC4; observation 17).
 List<String> directiveUris(String source) => [
-  for (final match in _directive.allMatches(source)) match[1]!,
+  for (final match in _directive.allMatches(source)) ...[
+    match[1]!,
+    for (final configuration in _configuration.allMatches(match[2]!))
+      configuration[1]!,
+  ],
 ];
 
 /// The `lib/`-relative path that [uri], written in the file at the
