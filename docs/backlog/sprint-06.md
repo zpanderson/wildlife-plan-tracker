@@ -84,6 +84,22 @@ QA's next round. Developer 1's readings from S06-6 and S06-7 are decided
 labels" gains the texts they built. Q237 to Q239 are new questions for
 the owner, from O71's rule.
 
+(Updated on 2026-12-10 for QA's round 4 and the handoffs of S06-8,
+S06-9, S06-11, S06-12 and S06-20.) The developers' readings are decided
+("Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20",
+below), and "Texts and labels" gains the texts they built. Observation
+15 is decided: "Start from 2025's answers" names the latest earlier year
+with an answer it copies (S06-4 AC5 and S06-9 AC4 change; built with
+S06-9's next fix). Observation 17's fix is cheap and goes with S06-15
+AC4. Changes: S06-11 AC6 (a U+FE0E no longer keeps an emoji, reading 1
+corrected), S06-8 AC2 (no "Edit in Property details" on the year's
+line), S06-9 AC1 (the counter reads "12/2,000"), S06-12 AC5 and AC6 (a
+picture without a copy, a document not on the phone, both copies at
+quality 75), S06-20 AC2 (`tooLarge` for a size, as built). S06-21 is new
+and optional: "Characters that won't print" covers the evidence sections
+too (S06-12's reading 7). No new question for the owner; nothing stored
+changes.
+
 **Story numbers.** S06-1 to S06-17 keep the design's numbers, so its
 cross-references hold. S06-18 is S05-29, moved from v0.5.0. S05-17 is
 not carried as a story ("Carried from Sprint 5", below, says why).
@@ -170,6 +186,7 @@ assets.
 | D53 as amended (O70: exact widths, one tagged subset per face, the properties as UTF-16 text) | S06-11 AC2, AC3, AC6 and AC7, S06-12 AC2 (added on 2026-12-10) |
 | O71 (the PDF's title and subject leave out emoji; their spaces are tidied) | S06-11 AC6 (added on 2026-12-10) |
 | Q233 and Q234, closed by the architect's round 3 | S06-4 (QA's test renamed), S06-6 AC6, S06-10 AC7, S06-17 AC7 (added on 2026-12-10) |
+| v0.6.0 QA round 4, observations 15 to 17; the readings of S06-8, S06-9, S06-11, S06-12 and S06-20 | "QA round 4's defect and observations 15 to 17" and "Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20", below; S06-21 (optional) (added on 2026-12-10) |
 
 ## Build order
 
@@ -191,6 +208,13 @@ Each column is built top to bottom.
 developer's, whoever is free. It needs nothing and shares no file with
 another Sprint 6 story, except that S06-13 AC8's test may sit in the
 same test file (Files, below). (Added on 2026-12-08.)
+
+**S06-21** ("Characters that won't print" covers the evidence sections;
+optional) is either developer's, after S06-12 and S06-13 are `Done`: it
+changes `report_layout.dart` (S06-12's, S06-15's) and the report
+screen's advice (S06-13's `report_screen.dart`). If S06-15 is in
+progress, it waits for it or rebases on it. (Added on 2026-12-10:
+S06-12's reading 7.)
 
 **What depends on what** (complete):
 
@@ -223,6 +247,8 @@ same test file (Files, below). (Added on 2026-12-08.)
 - S06-20 needs nothing. S06-13 AC8's restore runs through S06-20's
   order once both are in; neither waits for the other. (Added on
   2026-12-08.)
+- S06-21 needs S06-12 and S06-13 `Done` (and S06-15, if it is in
+  progress, for `report_layout.dart`). (Added on 2026-12-10.)
 
 **Files each story touches** (paths under `app/` unless they start with
 `tool/` or `docs/`). Stories in different columns share no file but those
@@ -244,12 +270,13 @@ named in the last column.
 | S06-12 | `lib/core/domain/report/report_layout.dart` (new), `lib/core/report/pdf/` (the sections; the `pw.Font` that hands `pdf`'s widgets the document's own fonts, updated on 2026-12-10), `lib/core/data/report_photo_copies.dart` (new) | `report_layout.dart` with S06-15 (documents), step 7 |
 | S06-13 | `lib/core/data/report_build_service.dart` (new), `repositories/report_repository.dart` (insert, soft delete), `lib/features/reports/built_reports.dart`, `build_progress.dart` (new), `report_screen.dart`, `lib/core/app/form_guards.dart` (a build is unsaved work, D43), `lib/core/data/tables/reports.dart` (`formRevision`'s comment only, O68) | — |
 | S06-14 | `lib/features/reports/built_reports.dart` ("Mark as filed"), `repositories/report_repository.dart` (the `filed_on` write). No change to `report_layout.dart`, `year_report.dart` or `package_section.dart` (updated on 2026-12-08 for O68) | `built_reports.dart` and `report_repository.dart` after S06-13 (same column) |
-| S06-15 | `pubspec.yaml` and `pubspec.lock` (`pdfrx`, `pdfrx_engine`), `lib/core/platform/pdf_pages.dart` (new: interface and adapter), `test/support/pdf_page_fakes.dart` (new), `lib/core/report/pdf/` (appending), `report_layout.dart` (documents, index), `report_build_service.dart` (page counts before the build), `test/core/layers_test.dart` | `report_layout.dart` after S06-12; `report_build_service.dart` after S06-13 is `Done` |
+| S06-15 | `pubspec.yaml` and `pubspec.lock` (`pdfrx`, `pdfrx_engine`), `lib/core/platform/pdf_pages.dart` (new: interface and adapter), `test/support/pdf_page_fakes.dart` (new), `lib/core/report/pdf/` (appending), `report_layout.dart` (documents, index), `report_build_service.dart` (page counts before the build), `test/core/layers_test.dart`, `test/support/import_rules.dart` (observation 17, added on 2026-12-10) | `report_layout.dart` after S06-12; `report_build_service.dart` after S06-13 is `Done` |
 | S06-16 | `assets/catalog/practices.json`, `assets/forms/pwd_888.json` (two items' `catalogKeys`), `docs/catalog/practices-review.md` | After S06-17 and S06-19 |
 | S06-17 | `tool/forms/` (new: Python scripts, README), `docs/design/data/forms/pwd-888-measured.json` (new), `tool/generate_form_layout.dart` (new, Dart, beside `generate_reference_lines.dart`), `assets/forms/pwd_888.json` (`layout`), `test/support/forms/pwd_888_reference.json` (new), the generator's test | — |
 | S06-18 | `lib/core/domain/map/map_filter.dart`, four test files in `test/core/domain/map/` (S05-29's notes) | — |
 | S06-19 | `tool/forms/word_model.py`, `measure_page.py`, `measure_blocks.py` and `README.md`, `docs/design/data/forms/pwd-888-measured.json`, `app/tool/generate_form_layout.dart`, `assets/forms/pwd_888.json` (`layout` only), `test/support/forms/pwd_888_reference.json`, `test/tool/pwd_888_measured_test.dart` and `generate_form_layout_test.dart` (added on 2026-12-08) | S06-17's files, after it (same column); `pwd_888.json` before S06-16 |
 | S06-20 | `lib/core/domain/backup.dart`, `lib/core/data/backup_service.dart`, `test/core/domain/backup_test.dart`, `test/core/data/backup_service_test.dart` (added on 2026-12-08) | `backup_service_test.dart` with S06-13 AC8's test, if it sits there: whoever lands second rebases |
+| S06-21 | `lib/core/domain/report/report_layout.dart` (a record of what `printableText` replaced, and where), `lib/core/domain/report/report_advice.dart`, `lib/core/app/report_providers.dart`, `lib/features/reports/report_screen.dart` (added on 2026-12-10) | After S06-12, S06-13 and S06-15 (if in progress) |
 
 **Every commit is safe.** Until S06-13 lands, the report screen offers
 "Export CSV" (S06-7) and the review (S06-8, S06-9), and no "Build PDF". A
@@ -346,16 +373,16 @@ app" where they need to say what the pages are.
 | The screen's year choice (S06-7 AC1) | "Year" (the year selector's label) | Existing |
 | The screen's parts, top to bottom (S06-8 AC1 to AC6, S06-13 AC4) | "Before you build", "The form", "The package", "Built reports" | Design 6.1 |
 | The form's part headings and item titles (S06-8 AC2) | As the form's file gives them (`parts`) | The form |
-| The link beside each Part I line (S06-8 AC2) | "Edit in Property details" | Analyst |
-| A value's source (S06-8 AC3) | "From your log", "From the map", "From property details", "You wrote this", "Copied from 2025" | Design 6.1 |
+| The link beside each Part I line but the year's (S06-8 AC2; updated on 2026-12-10: the year isn't in Property details, so its line has no link; S06-8's reading 4, corrected in S06-9's next fix) | "Edit in Property details" | Analyst |
+| A value's source (S06-8 AC3) | "From your log", "From the map", "From property details", "You wrote this", "Copied from 2025". None for a value the report itself gives (the year, Part V's attachments): no sixth source (updated on 2026-12-10: as built, S06-8's reading 2) | Design 6.1 |
 | A Part II box's reading (S06-8 AC2, S06-6 AC4) | "Met"; "In progress: 40 of 60 acres" (an activity with one practice in progress that has an amount; otherwise "In progress"); "Not started"; "Not in plan" | Design 6.1 (`ActivityState`); the "otherwise" is the analyst's |
 | Part II's hint for unplanned work, or work outside the plan's years, alone (S06-6 AC4) | "Unplanned work logged; it may not count until the plan is amended." | Design 6.6 (the period added) |
 | An activity's closed group of items with no work and no answer (S06-8 AC2) | "Not done this year (12)" | Design 6.1 |
 | A practice on a line of its own (S06-6 AC5, S06-8 AC4; also printed on the form) | "Not on TPWD's list for this activity" | Design 6.6 |
-| A candidate item for a practice with several (S06-6 AC6, S06-8 AC4, S06-9 AC7) | "Your plan's "Riparian and wetland management" may belong here."; button "Put it here"; on an item the practice was put in, button "Take it out" (updated on 2026-12-08 for Q228) | Design 6.6; the buttons are the analyst's |
+| A candidate item for a practice with several (S06-6 AC6, S06-8 AC4, S06-9 AC7) | "Your plan's "Riparian and wetland management" may belong here."; button "Put it here"; on an item the practice was put in, button "Take it out" (updated on 2026-12-08 for Q228), with the practice's description (the plan's words) above it, so two practices put in one item can be told apart (updated on 2026-12-10: as built, S06-8's reading 1) | Design 6.6; the buttons are the analyst's |
 | The line on a past year (S06-8 AC5) | "Owner and property details are today's. Change a line here if it was different in 2024." | Design 6.6 |
 | Part V on the screen (S06-8 AC2 and AC8) | "The signature and date are left blank, for you to sign in ink." (AC2); "Sign and date: page 9" (AC8: the page that draws the date's blank) | Analyst (design 6.1's sense); design 6.7 and 7 |
-| The package part (S06-8 AC6) | "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents"; "31 photos, 4 documents"; "About 12 MB" | Analyst |
+| The package part (S06-8 AC6) | "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents"; "31 photos, 4 documents", "1 photo, 1 document", "0 photos, 0 documents"; "About 12 MB", in whole megabytes, rounded, at least 1, so "About 1 MB" for any estimate under 1.5 MB (updated on 2026-12-10: the forms for one and none and the rounding, as built, S06-8's reading 1) | Analyst |
 | The screen's buttons (S06-7, S06-13) | "Build PDF", "Export CSV" | Design 6.1 |
 | The screen when the form's file can't be loaded (S06-7) | "The annual report form couldn't be loaded." (About's text, below) | Analyst |
 | The screen when the year's report can't be worked out for any other reason, such as a database error (S06-7) | "This year's report couldn't be loaded." (updated on 2026-12-10: as built in S06-7, its reading 1) | Analyst |
@@ -365,14 +392,17 @@ app" where they need to say what the pages are.
 | Where | Text | Source |
 | --- | --- | --- |
 | The item editor's title | The item's title, from the form's file | The form |
+| The item editor's button (AC2) | "Save" (added on 2026-12-10: as built, S06-9's reading 2) | Existing (the other editors) |
+| A box of several lines, its counter (AC1) | "12/2,000": user-perceived characters, then the limit with its comma, as "Use 2,000 characters or fewer" writes it. As built it is Flutter's own "12/2000"; S06-9's next fix sets it (added on 2026-12-10: S06-9's reading 2) | Analyst |
+| The editor when it can't load (AC1) | "This year's report couldn't be loaded."; when the form's file is what failed, "The annual report form couldn't be loaded." (added on 2026-12-10: as built, S06-9's reading 2; the report screen's two texts) | Analyst |
 | A field with an answer, its button (AC3) | "Use the app's value" | Design 6.1 |
 | A copied answer, its line and button (AC4) | "Copied from 2025"; "Keep" | Design 6.1 |
-| The offer when the year has no answers and an earlier year has (AC4) | Button "Start from 2025's answers", with the line "Copies what usually stays the same: Part III, practice details and Additional Information." | Design 6.1 (button); analyst (line) |
+| The offer when the year has no answers and an earlier year has an answer that "Start from last year" copies (AC4; updated on 2026-12-10: observation 15, S06-9's next fix) | Button "Start from 2025's answers", with the line "Copies what usually stays the same: Part III, practice details and Additional Information." | Design 6.1 (button); analyst (line) |
 | The screen's menu (AC4) | "Copy answers from 2025" | Design 6.1 |
 | After copying (AC4) | "Copied 37 answers from 2025." / "Copied 1 answer from 2025." / "No answers to copy from 2025." | Analyst |
 | A field over its length (AC1; S06-4 AC2) | "Use 200 characters or fewer" / "Use 2,000 characters or fewer" (`tooLongMessage`) | Existing |
 | Leaving with changes (AC2) | "Discard changes?", "What you changed here won't be saved.", "Keep editing", "Discard" (`DiscardTexts`) | Existing |
-| A refused or failed save (AC5) | "The answers couldn't be saved." | Analyst (the pattern of `photoChangeFailedMessage`) |
+| A refused or failed save (AC5), and a refused or failed copy, "Keep", "Put it here" or "Take it out" (AC4, AC7; added on 2026-12-10: as built, S06-9's reading 3) | "The answers couldn't be saved." | Analyst (the pattern of `photoChangeFailedMessage`) |
 
 **"Before you build": the advice (S06-6 AC8)**
 
@@ -393,7 +423,7 @@ is the text alone.
 | A practice may belong in one of several items (while none of its candidates is answered `yes`) | "Your plan's "Riparian and wetland management" could go under more than one item. Choose where it goes in Part IV." (updated on 2026-12-08: with Q228's answer it can go in several, so "Choose one" became "Choose where it goes") | Note | Analyst |
 | Photos not on this phone | "3 photos aren't on this phone. They print as a box with their caption." / "1 photo isn't on this phone. It prints as a box with its caption." (updated on 2026-12-10: the form for one, as built in S06-6) | Note | Analyst (design 6.7's case) |
 | Documents not on this phone, or that can't go into the PDF | "2 documents aren't on this phone and will only be listed." / "1 document isn't on this phone and will only be listed." / "2 documents can't be put into the PDF and will be listed as "Sent separately"." / "1 document can't be put into the PDF and will be listed as "Sent separately"." (updated on 2026-12-10: the forms for one, as built in S06-6) | Note | Analyst |
-| Characters that won't print | "Some characters can't be printed and will show as "?": "☐" in Brush Management, Additional Information." With several: each character once, with the first place it is, joined with "; ", up to five characters; then ", and 1 more place" or ", and 3 more places", counting every place of a character that isn't the one named, and every place of the characters after the fifth; then the period. So one character in three places reads `"☐" in Brush Management, Additional Information, and 2 more places.` (Updated on 2026-12-10: the format as built in S06-6, its reading 9, which replaces "and 3 more places after five".) | Recommendation | Analyst (design 6.7's case) |
+| Characters that won't print | "Some characters can't be printed and will show as "?": "☐" in Brush Management, Additional Information." With several: each character once, with the first place it is, joined with "; ", up to five characters; then ", and 1 more place" or ", and 3 more places", counting every place of a character that isn't the one named, and every place of the characters after the fifth; then the period. So one character in three places reads `"☐" in Brush Management, Additional Information, and 2 more places.` (Updated on 2026-12-10: the format as built in S06-6, its reading 9, which replaces "and 3 more places after five".) With S06-21 (optional), the evidence sections' places follow the form's, in the package's order: "Cover and contents", "Summary", "Work by activity, Feb 3, 2026" (the entry's start date), "Photos, Feb 4, 2026" (the date of the photo's details line), "Supporting documents, Mar 5, 2026" (the date added). (Added on 2026-12-10: S06-12's reading 7.) | Recommendation | Analyst (design 6.7's case) |
 | Over 20 MB | "The PDF will be about 26 MB. Many mail services refuse files over 20 MB." (after a build, "The PDF is 26 MB. …") | Recommendation | Analyst (design 6.7) |
 | Answers longer than their blanks change the form's length | "Three answers are longer than their blanks. The form will have 10 pages, not 9." (numbers in words up to ten, as the design's example); for one, "One answer is longer than its blank. The form will have 10 pages, not 9." (updated on 2026-12-10: the form for one, as built in S06-6). Shown only when the form has more pages than nine | Note | Design 6.10 |
 | The form's revision, always (every report prints the form, O68) | "These pages are the app's copy of TPWD's form PWD 888-W7000 (07/08), not TPWD's file. Check with your appraisal district that it accepts them." | Note, last in the list | Design 6.10 |
@@ -428,7 +458,10 @@ is the text alone.
 | Its creator and producer | "Wildlife Plan Tracker 0.6.0" (the version without the build number) | Design 6.8 |
 | Its subject | "TPWD form PWD 888-W7000 (07/08), filled in and printed by Wildlife Plan Tracker, with supporting records. Not a TPWD publication." | Design 6.8 |
 | The cover's title (S06-12 AC2) | "2026 Wildlife Management Annual Report", with the property's name under it | Analyst |
+| The cover's title and the app's footer: the property's name | As the pages print it, "?" for a character the fonts lack (not O71's title, which leaves emoji out): O71 is about the properties, and the pages print what was typed. "Characters that won't print" names it at Part I's tract name (S06-6 AC8). (Added on 2026-12-10: as built, S06-12's reading 8.) | Design 6.7 |
 | The cover's facts, as labels (S06-12 AC2; S06-5 AC3) | "Property", "Majority county", "Additional counties", "Appraisal accounts", "Total acres", "Plan version" (or "Plan versions" when several were in effect), "Year", "Owners", "Built" | Analyst (RPT-2's list) |
+| The cover's facts, values (S06-12 AC2) | One value a row (each owner, account, county and version). With no plan in effect, "Plan version" reads "No plan in effect" (S06-13 AC4's words). A majority county or total acres the property doesn't have leaves its row out (the advice says what Part I lacks). Accounts always with their county, "R-0001 (Llano County)"; an account with no county is its number. (Added on 2026-12-10: as built, S06-12's reading 2.) | Analyst |
+| The summary (S06-12 AC4) | Home's words, unchanged: "Activities met in 2026", "1 of 7", the 3-of-7 status line, each activity's state, each practice's status with "12 of 60 acres" or "6 entries", and "Retired practices" with its paragraph, subtitle and progress (added on 2026-12-10: as built, S06-12's reading 1) | Existing (Home's dashboard) |
 | The cover's RPT-11 sentences (S06-12 AC3) | `importantParagraphs`' first three, unchanged | Existing (S03-20) |
 | The cover's statement about the form (S06-12 AC3) | "Pages 1 to 9 are TPWD's form PWD 888-W7000 (07/08), filled in and printed by Wildlife Plan Tracker 0.6.0. They are not a TPWD publication." | Design 6.10 |
 | TPWD's credit lines, under it (S06-12 AC3) | "Information courtesy Texas Parks and Wildlife Department © 2008" and "Artwork courtesy Texas Parks and Wildlife Department © 2008", from the form's file | Design 6.4 (S06-2 checks the year) |
@@ -437,7 +470,11 @@ is the text alone.
 | "Work by activity"'s groups (S06-12 AC4) | "Counted toward the plan", "Retired practices", "Outside the plan's years", "Unplanned work" | Analyst |
 | An entry's marks (S06-12 AC4) | "Logged on site", "Entered late" | Existing (LOG-14, LOG-8) |
 | A photo's source (S06-12 AC5) | "Taken in the app", "From the gallery" | Existing (PHO-10), design 6.7 |
+| A photo's details line, under its picture (S06-12 AC5) | "Feb 4, 2026 · 30.75102, -98.67541 · Taken in the app": the date taken, else the entry's date, else the date added; a part with no value is left out with its " · ". The caption is the paragraph under it (added on 2026-12-10: as built, S06-12's reading 4) | Analyst |
 | A photo this phone doesn't hold (S06-12 AC5) | "This photo wasn't on the phone that built the report." | Design 6.7 (the period added) |
+| A picture this phone holds whose report copy couldn't be made (S06-12 AC5, AC6) | In its frame, "This photo couldn't be added to the report." / for an image document, "This image couldn't be added to the report." A thumbnail without a copy stays an empty frame, with no words: it is a fifth of a row, and the advice and the photo's own entry say the rest. (Added on 2026-12-10: S06-12's reading 5; S06-12's next fix.) | Analyst |
+| The documents list, a document's lines (S06-12 AC6) | Its name; then "Receipt · Mar 5, 2026" (the kind's label and the date added), with " · Sent separately" when it is one; then its entry, "Feb 3, 2026 · Brush management". (Added on 2026-12-10: as built, S06-12's reading 3.) | Analyst |
+| A document this phone doesn't hold, in the list (S06-12 AC6) | " · Not on the phone that built the report", in place of " · Sent separately" (it prints as neither a page nor a file sent). As built it has no mark; S06-12's next fix adds it. (Added on 2026-12-10: S06-12's reading 3.) | Analyst (the pattern of the missing photo's sentence) |
 | A document not put into the PDF (S06-12 AC6, S06-15 AC2) | "Sent separately" | Design 6.7 |
 | The app's footer, from the cover on (S06-12 AC2) | "Home Ranch · 2026 · Page 12 of 38" | Design 6.7 |
 | The form's own footer | "PWD 888-W7000 (07/08)", the page number, and "." as the measured file has them | The form |
@@ -462,7 +499,8 @@ S06-7, S06-6, S06-8, S06-9, S06-13, S06-14, S06-18; Developer 2's S06-17
 (begun), S06-2, S06-17, S06-19 (before S06-10's AC5 and AC12), S06-10,
 S06-11, S06-12, S06-16, S06-15; S06-20 by either developer, whoever is
 free. They are listed here by number. (Updated on 2026-12-08: S06-19
-and S06-20.)
+and S06-20.) S06-21 (optional) by either developer, after S06-12 and
+S06-13. (Updated on 2026-12-10.)
 
 ### S06-1 Schema v6: answers and built reports
 
@@ -1232,7 +1270,18 @@ Traces: RPT-9, RPT-10, NFR-14, NFR-15, D5, D11, D27, D41, D45, D50 (as amended, 
    rows. An answer with a key this build doesn't know, or an `item_for`
    answer whose pair this build's form doesn't have, is neither copied
    nor changed. (Updated on 2026-12-08 for Q228: the `item_for`
-   answers; design 6.6, "What copies forward".) [unit]
+   answers; design 6.6, "What copies forward".) **The year it takes**
+   (updated on 2026-12-10: QA's round 4, observation 15) is the latest
+   earlier year with an answer this list copies: a live, non-null
+   answer that reads as one, of a `carry` field, a package choice or an
+   `item_for` pair this build's form has. A later year whose answers
+   don't copy (Part I's phone alone, say) is passed over, so "Start from
+   2025's answers" never offers a year that copies nothing; with no such
+   year there is no earlier year (null). Which rows this year already
+   has doesn't change the year. Built with S06-9's next fix
+   (`latestEarlierYear` in `report_service.dart`, and S06-4's test "a
+   latest year with nothing that carries copies 0", which now passes
+   over that year to the one before). [unit]
 6. Given an answer whose `value` changes, then the change is kept in
    `changes` with the earlier value (history on `value`). [unit]
 7. Given a form file with a part or an item whose key is `item_for` or
@@ -1256,7 +1305,12 @@ Traces: RPT-9, RPT-10, NFR-14, NFR-15, D5, D11, D27, D41, D45, D50 (as amended, 
   any of it carries: a year whose answers don't carry is still taken,
   and nothing is copied (S06-9's "No answers to copy from 2025."). The
   screen's text names it (S06-9: "Start from 2025's answers"). (Updated
-  on 2026-12-08: QA's round 2, observation 9; as built.)
+  on 2026-12-08: QA's round 2, observation 9; as built.) **Replaced on
+  2026-12-10** (QA's round 4, observation 15): "the latest earlier
+  year" is the latest year before this one with an answer AC5 copies;
+  a year whose answers don't carry is passed over (AC5, "The year it
+  takes"). Design 6.6's "the latest earlier year that has any" is read
+  as "any answer to copy" ("Gaps and readings of the design", 20).
 - A year earlier than any plan is never offered by the screen; the
   repository only refuses a future year.
 - **Q228, answered by the architect on 2026-12-08** (design 6.2, "What
@@ -2197,7 +2251,13 @@ before I build and sign it.
    opens; and Part V, whose `certification` item isn't listed as fields:
    in its place Part V shows "The signature and date are left blank, for
    you to sign in ink." (Updated on 2026-12-08: design 7; QA's round 1,
-   observation 4.) [widget]
+   observation 4.) **The year's line has no "Edit in Property details"**
+   (updated on 2026-12-10: S06-8's reading 4, corrected): the year is the
+   report's own value, which Property details doesn't hold, so the link
+   would open a screen that can't change it; the other eight lines keep
+   it. Built with S06-9's next fix (`form_review.dart`), which changes
+   the test "S06-8 AC2" from nine links to eight and holds that the
+   year's line has none; QA retests it with S06-9. [widget]
 3. Given values from the log, the map, property details, an answer and a
    copied answer, then each shows its source: "From your log", "From the
    map", "From property details", "You wrote this", "Copied from 2025".
@@ -2347,16 +2407,25 @@ changed.
    with the error under the field ("Use 200 characters or fewer"); a
    `choice` can be cleared: tapping the chosen option again shows
    neither, and Save writes empty, while "Use the app's value" still
-   writes null. (Updated on 2026-12-08 for Q228.) [widget]
+   writes null. (Updated on 2026-12-08 for Q228.) The counter reads
+   "12/2,000": the user-perceived characters typed, then the limit with
+   its comma, as the error writes it (updated on 2026-12-10: S06-9's
+   reading 2; as built it is Flutter's "12/2000", and the next fix sets
+   it). [widget]
 2. Given changes, when Save is tapped, then only the changed fields are
    written (S06-4 AC3) and the editor closes; when the user leaves with
    changes, then "Discard changes?" asks first, through the form session
    (D42, D31). [widget]
 3. Given a field with an answer, when "Use the app's value" is tapped,
    then the field shows the app's value, and Save writes null. [widget]
-4. Given a year with no answers and an earlier year with answers, then
-   "Start from 2025's answers" shows (2025 being the latest earlier year
-   with answers), and only then; when it is tapped, then the answers are
+4. Given a year with no answers and an earlier year with an answer that
+   "Start from last year" copies, then "Start from 2025's answers" shows
+   (2025 being the latest such year, S06-4 AC5), and only then; given
+   2025 with only answers that don't copy (Part I's phone) and 2024 with
+   one that does, then the offer and the menu name 2024; given no
+   earlier year with an answer that copies, then neither shows (updated
+   on 2026-12-10: QA's round 4, observation 15; the next fix, with
+   D06-2's); when it is tapped, then the answers are
    copied, "Copied 37 answers from 2025." shows, each copied answer shows
    "Copied from 2025" until it is edited or "Keep" is tapped, and the
    advice counts those left; the menu's "Copy answers from 2025" fills
@@ -2388,6 +2457,24 @@ changed.
   offer), `report_screen.dart` (the menu), `surface_scan.dart`.
 - Part I's lines are edited here too: an answer holds for this year only.
 - Save passes what the editor opened with beside what it has now (D41).
+- **The next fix, beside D06-2's** (added on 2026-12-10 by the
+  analyst, from QA's round 4 and the readings; QA retests these with
+  S06-9):
+  1. **Observation 15** (AC4, S06-4 AC5): `latestEarlierYear` takes
+     the latest earlier year with an answer the copy takes, so the
+     offer, the menu and `earlierAnswersYearProvider` never name a year
+     that copies nothing. QA's "QA S06-9 AC4 (round 4, as built,
+     observation 15) …" (`form_review_qa_test.dart`) is deleted and
+     replaced by a test of AC4's 2025-then-2024 case (T3); S06-4's
+     "a latest year with nothing that carries copies 0" in
+     `report_service_test.dart` changes to the year passed over.
+  2. **The year's Part I line** loses "Edit in Property details"
+     (S06-8 AC2, as updated).
+  3. **The counter** reads "12/2,000" (AC1, as updated), through the
+     field's `buildCounter`, counting user-perceived characters as
+     Flutter's counter does.
+
+  Nothing stored changes, and no text but the counter's.
 
 **Handoff (developer, 2026-12-10)**
 
@@ -3004,8 +3091,19 @@ Developer 2 reworks the held renderer from this text.)
         tone (U+1F3FB to U+1F3FF): ❤️ (U+2764 U+FE0F), ✔️, ™️, ☺️, 🏳️‍🌈,
         ⛹🏽; or (d) it is a keycap: "0" to "9", "#" or "*", with or
         without U+FE0F, then U+20E3 (1️⃣, #️⃣). A cluster that (a) or
-        (b) would take but that holds U+FE0E (the text variation
-        selector) is text and stays (step 2). An emoji goes with every
+        (b) takes goes whether or not it holds U+FE0E (the text
+        variation selector): a deer, or a watch, then U+FE0E goes
+        whole. (Updated on 2026-12-10: Developer 2's reading 1,
+        corrected. Round 3 kept such a cluster as text; with step 2
+        dropping its U+FE0E, a second run removed it, so the developer
+        kept the U+FE0E instead, and the title then carried a deer.
+        O71 asks for no emoji; most of these code points have no text
+        form in Unicode's variation sequences, so a viewer shows the
+        deer anyway; and with this rule a kept cluster's first code
+        point is never one (a) or (b) takes, so run twice gives the
+        same text by construction. A symbol that (a) and (b) don't
+        take is kept as before: "™" then U+FE0E gives "™" (step 2).)
+        An emoji goes with every
         selector, joiner, skin tone, tag character and keycap mark in
         it, so a family (👨‍👩‍👧), a flag, a keycap and a skin-toned hand
         each go as one and leave nothing behind. Each emoji leaves a
@@ -3038,9 +3136,12 @@ Developer 2 reworks the held renderer from this text.)
      Hollow", "Lazy 🇺🇸 Ranch", "👨‍👩‍👧 Ranch", "👍🏽 Ranch" and "Ranch 1️⃣"
      lose their emoji whole, nothing left behind; "Smith Ranch™", "Ranch
      ©", "Ranch No. 7", "O’Brien Ranch" and "Ñandú Ranch" stay as typed;
-     "™" then U+FE0E gives "™"; "🦌 🦌" gives the title without a dash;
-     and the subject is unchanged. Each test writes its emoji by code
-     point, so a file's encoding or an editor can't change it. [unit]
+     "™" then U+FE0E gives "™"; "Ranch", a deer and U+FE0E, and
+     "Ranch", ⌚ and U+FE0E, give "Ranch" (added on 2026-12-10: it
+     replaces the test that names reading 1); "🦌 🦌" gives the title
+     without a dash; and the subject is unchanged. Each test writes its
+     emoji by code point, so a file's encoding or an editor can't
+     change it. [unit]
    - **The form's pages are unchanged** by O71: Part I's tract name
      still prints "?" for an emoji, and "Characters that won't print"
      says so (S06-6 AC8). The share sheet's file name (S06-7 AC3, S06-13
@@ -3113,6 +3214,15 @@ Developer 2 reworks the held renderer from this text.)
     AC7; 7 (the producer) confirmed as built. Reporting the cut widths
     to `pdf`'s author is the main session's or the owner's, not this
     story's.
+- **Next (added on 2026-12-10 by the analyst: the round 3 rework's
+  readings).** Reading 1 is corrected (AC6, step 1): a cluster that (a)
+  or (b) takes goes whole, U+FE0E or not. Developer 2 makes it in
+  `propertyText` with the next commit that touches Developer 2's files
+  (with S06-12's next fix, below, if that comes first), replacing the
+  test that names reading 1 with AC6's two new cases; QA's 4,000 names
+  and probe 3's property hold unchanged. QA retests AC6 then; the rest
+  of S06-11 stands. Readings 2 (marks with nothing before them go) and
+  3 (the tag follows the characters drawn) are confirmed as built.
 
 **Handoff (Developer 2, 2026-12-08, on `619e021`; In progress, blocked)**
 
@@ -3515,17 +3625,26 @@ Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D5
    with no position, no boundary, a boundary this build can't read,
    outside or too rough prints no mark, and never "No". (Updated on
    2026-12-08: QA's round 2, observation 11.) [unit]
-5. Given photos, then report copies of 1,280 px (quality 75) and 320 px
-   are made with `DisplayCopyMaker` in the cache folder and deleted after
-   the build, the originals and display copies untouched; each photo
-   prints with its caption, date, coordinates and "Taken in the app" or
-   "From the gallery"; a missing photo prints a box with its caption and
-   "This photo wasn't on the phone that built the report."; and the PDF's
-   size is within 5% of the copies' total plus the photo-free PDF. [unit]
+5. Given photos, then report copies of 1,280 px and 320 px, both at
+   quality 75 (updated on 2026-12-10: as built, the developer's reading
+   9), are made with `DisplayCopyMaker` in the cache folder and deleted
+   after the build, the originals and display copies untouched; each
+   photo prints with its caption, date, coordinates and "Taken in the
+   app" or "From the gallery"; a missing photo prints a box with its
+   caption and "This photo wasn't on the phone that built the report.";
+   a photo this phone holds whose copy couldn't be made prints its
+   frame with "This photo couldn't be added to the report." in it, and
+   a thumbnail without a copy an empty frame (updated on 2026-12-10:
+   the developer's reading 5; the next fix); and the PDF's size is
+   within 5% of the copies' total plus the photo-free PDF. [unit]
 6. Given documents, then the section starts with the list (name, kind,
    date, the entry it belongs to); an image becomes a page through the
-   copy maker; a PDF, a Word, ODT, RTF or text file is listed as "Sent
-   separately". [unit]
+   copy maker, and one whose copy couldn't be made prints its frame
+   with "This image couldn't be added to the report."; a PDF, a Word,
+   ODT, RTF or text file is listed as "Sent separately"; and a document
+   this phone doesn't hold is listed with "Not on the phone that built
+   the report" in place of a page or "Sent separately" (updated on
+   2026-12-10: the developer's readings 3 and 5; the next fix). [unit]
 7. Given a year with 500 entries and 60 photos on the owner's phone, when
    the PDF is built, then it finishes, and the time, peak memory and size
    are recorded. [manual, Needs device]
@@ -3567,6 +3686,24 @@ Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D5
   the `image` package to decode (design 6.7). That keeps memory bounded,
   and `image` only ever reads the app's own logo. AC5's size check
   already shows the bytes pass through. (Updated on 2026-12-10.)
+- **The next fix** (added on 2026-12-10 by the analyst, from the
+  handoff's readings; best made before QA takes S06-12, so one round
+  covers it; otherwise QA records AC5's and AC6's new sentences as the
+  open part):
+  1. **A picture without a copy** (reading 5): `ReportPhotoBlock` and
+     `ReportDocumentImage` carry their sentence from the layout ("This
+     photo couldn't be added to the report." / "This image couldn't be
+     added to the report."), so the texts stay in the layout (D52), and
+     the renderer prints it in the frame when `RenderJob.images` has no
+     copy for the id. A thumbnail without a copy stays an empty frame.
+  2. **A document this phone doesn't hold** (reading 3): its kind line
+     ends " · Not on the phone that built the report" and it has no
+     page; it is never also "Sent separately".
+  3. **S06-11 AC6's corrected step 1** (`propertyText`), if S06-11's
+     change isn't in yet.
+
+  The rest of the readings are decided as built ("Developers' readings
+  from S06-8, S06-9, S06-11, S06-12 and S06-20"); reading 7 is S06-21.
 
 **Handoff (Developer 2, 2026-12-10, on `cede8e3`; Ready for QA)**
 
@@ -3902,7 +4039,15 @@ listed as "Sent separately".
    limit is listed, not opened; and no failure in reading it ends the
    build (F7). [unit]
 4. Given `app/lib/`, then only the adapter in `core/platform/` imports
-   `pdfrx` or `pdfrx_engine` (the layers test). [unit]
+   `pdfrx` or `pdfrx_engine` (the layers test). And the layer rules
+   read every address of a directive: `directiveUris`
+   (`test/support/import_rules.dart`) also returns each `if (…)`
+   configuration's address of a conditional import or export, and a
+   test plants `import 'a.dart' if (dart.library.io) 'package:pdf/src/…';`
+   outside `pdf_internals.dart` and sees S06-11 AC1's rule fail.
+   (Updated on 2026-12-10: QA's round 4, observation 17; a few lines,
+   and a platform adapter is where a conditional import would first
+   appear.) [unit]
 5. Given `flutter test` on the cloud machine and in CI, then whether
    PDFium loads is found out first and recorded; if it does, S06-11 AC7's
    read-back becomes a test (the built blank form's words, read with
@@ -3920,7 +4065,12 @@ listed as "Sent separately".
   `test/support/pdf_page_fakes.dart`, `core/report/pdf/` (appending the
   pages), `report_layout.dart` (the documents section, the index's
   count), `report_build_service.dart` (page counts before the build),
-  `pubspec.yaml`, `test/core/layers_test.dart`.
+  `pubspec.yaml`, `test/core/layers_test.dart`,
+  `test/support/import_rules.dart` (AC4's conditional imports; updated
+  on 2026-12-10).
+- **If S06-15 slips**, AC4's conditional-import change goes with it to
+  the next release: no file in `lib/` has a conditional import today
+  (observation 17). (Added on 2026-12-10.)
 - **The size limit** is the analyst's: 50 MB per attached PDF, one
   constant.
 - The handoff records both packages' versions and what else they bring.
@@ -4653,9 +4803,14 @@ notes say what v0.5.0 does.
    refused as made by a newer version (`newerVersion`), not as damaged,
    and no other entry's name, kind or size is judged. [unit]
 2. Given a backup of this build's version with a name it doesn't know,
-   an entry that isn't a plain file, a name listed twice or an entry
-   over the size limit, then it is refused as before (`damaged`); and a
-   zip over the size limit is refused as before (`tooLarge`). [unit]
+   an entry that isn't a plain file or a name listed twice, then it is
+   refused as before (`damaged`); given one with an entry, or entries in
+   total, over the size limit, then it is refused as before
+   (`tooLarge`); and a zip over the size limit is refused as before
+   (`tooLarge`), also when it claims a newer version. (Updated on
+   2026-12-10: the developer's reading 1. The criterion said `damaged`
+   for an entry over the limit, but "as before" was `tooLarge`, as
+   built and tested.) [unit]
 3. Given a zip with no manifest or no database, then it is "not a
    backup" (`notBackup`), as before; given a manifest entry that isn't a
    plain file or is listed twice, a manifest over its size limit
@@ -4765,6 +4920,70 @@ notes say what v0.5.0 does.
 shards (S05-22), run one after another: shard 1 of 3, 248 files, 3,515
 passed, 3 skipped; shard 2 of 3, 247 files, 3,331 passed; shard 3 of 3,
 247 files, 3,577 passed, 9 skipped. No date test changed.
+
+### S06-21 "Characters that won't print": the evidence sections too (optional)
+
+Status: Todo
+Traces: RPT-9, NFR-15, D52, D53; design 6.7 ("Characters"), 6.10
+
+(New on 2026-12-10: S06-12's reading 7.) Either developer, after S06-12
+and S06-13 are `Done`. Optional: if it isn't `Done` when the rest is, it
+moves to the next release, and the evidence sections still print "?"
+for a character the fonts lack, unannounced.
+
+As a landowner, I want to be told before I build when my notes,
+captions or file names have characters the PDF can't print, so that I
+can change them or know why a "?" shows.
+
+Design 6.7 says the review's advice lists the characters that won't
+print and where, and the one function that replaces them serves the
+form and the sections alike. S06-6 AC8 and S06-8 AC8 list only the
+form's answers; a note typed on a phone with an emoji in it prints "?"
+in "Work by activity" without a word.
+
+**Acceptance criteria**
+
+1. Given a 2026 entry starting Feb 3, 2026 whose note holds "🦌", and
+   nothing else unprintable, when the advice is worked out, then
+   "Before you build" shows `Some characters can't be printed and will
+   show as "?": "🦌" in Work by activity, Feb 3, 2026.` [unit]
+2. Given unprintable characters in a practice's description (the
+   summary), an owner's name (the cover), a photo's caption, a
+   document's name and a note, then each place is named as "Texts and
+   labels" gives it ("Summary", "Cover and contents", "Photos, Feb 4,
+   2026", "Supporting documents, Mar 5, 2026", "Work by activity, Feb 3,
+   2026"), after the form's places, in the package's order, in the one
+   advice and its one format (S06-6's reading 9: each character once, at
+   its first place, up to five, then ", and n more places"). The
+   property's name counts once, where the form prints it (Part I); the
+   cover's title and the footers repeat it and add no place. [unit]
+3. Given S06-12 AC1's worst-case report with one character the fonts
+   lack planted in every text a person can type, then the places the
+   advice counts are exactly the places the PDF's sections print "?"
+   (read from `layoutReport`'s blocks), so the two can't disagree.
+   [unit]
+4. Given the report screen, when a note gains or loses an emoji while
+   it is open, then the advice shows the change (as S06-8 AC7), and
+   nothing on the screen is disabled by it (S06-8 AC1). [widget]
+5. Given S06-12 AC1's worst-case report, then the places are worked out
+   within 1 second in CI, and the screen doesn't lay out the sections'
+   pages to find them. [unit]
+
+**Notes for the developer**
+
+- **Files:** `core/domain/report/report_layout.dart` (each block keeps
+  what `printableText` replaced in it, or one pure function over the
+  same texts in the same faces, `ReportTextStyle`'s), `report_advice.dart`
+  (the places after the form's), `core/app/report_providers.dart`,
+  `features/reports/report_screen.dart`.
+- **One source:** the faces' coverage differs little, but AC3 holds the
+  advice to the PDF, so whichever way is chosen reads the same texts in
+  the same faces as `layoutReport`.
+- **Observation 16** (the review lays out the form on the screen's
+  isolate): this story adds no layout of pages to the screen; checking
+  characters against `FontMetrics` is a lookup per character.
+- No new text but the places, which are in "Texts and labels"
+  ("Before you build", "Characters that won't print").
 
 ## Carried from Sprint 5
 
@@ -4885,14 +5104,54 @@ S06-11 Done, S06-9 Failed QA.
 | # | What | Where it goes |
 | --- | --- | --- |
 | D06-2 | S06-9 AC2 (major): in the item editor, a line the user didn't touch whose app value is longer than 200 characters (Part I's owners joined, a practice's dates of work, accounts with their counties) shows "Use 200 characters or fewer" on Save, which writes nothing and stays open, though Save would write only the changed fields | The developer: check a line's length only while it holds an answer (`_answers[key] != null` in `item_editor_screen.dart`), drop the `skip` on QA's two "QA S06-9 AC2 (round 4, D06-2) …" tests and delete "QA S06-9 AC1 (round 4, D06-2, as built) …" (`item_editor_screen_qa_test.dart`); QA retests S06-9 |
-| 15 | "Start from 2025's answers" (and the menu) names the latest earlier year with any answer, but the copy takes only carried answers: a 2025 with only Part I's phone offers it, copies nothing ("No answers to copy from 2025.") and never reaches 2024's carried answers. As AC4 and S06-4 AC5 say | The analyst: keep (close "No change"), or name the latest earlier year with a carried answer (S06-4's `latestEarlierYear` and S06-9 AC4) |
+| 15 | "Start from 2025's answers" (and the menu) names the latest earlier year with any answer, but the copy takes only carried answers: a 2025 with only Part I's phone offers it, copies nothing ("No answers to copy from 2025.") and never reaches 2024's carried answers. As AC4 and S06-4 AC5 say | The analyst: keep (close "No change"), or name the latest earlier year with a carried answer (S06-4's `latestEarlierYear` and S06-9 AC4). **Decided (2026-12-10): changed.** The offer and the menu name the latest earlier year with an answer the copy takes (S06-4 AC5, "The year it takes"; S06-9 AC4). RPT-10 is "start from last year's answers": a button that copies nothing and stays offered is a dead end, and it hides the year that has the answers. The copy names its year ("Copied from 2024"), and the advice counts what hasn't been looked at, so a year passed over is never hidden. One query; built with S06-9's next fix, beside D06-2's (S06-9's notes) |
 | 16 | The review runs `layoutForm` on the screen's isolate whenever the year's report changes (`yearFormPagesProvider`) | The developer and the owner's phone runs (S06-11 AC9, S06-13): if it shows as a stall, lay out after a short wait or in an isolate |
-| 17 | The layer rules' `directiveUris` reads the first URI of a directive only, so a conditional import's other URIs aren't checked (none in `lib/` today) | The developer, the next time `test/support/import_rules.dart` is touched |
+| 17 | The layer rules' `directiveUris` reads the first URI of a directive only, so a conditional import's other URIs aren't checked (none in `lib/` today) | The developer, the next time `test/support/import_rules.dart` is touched. **Recorded (2026-12-10), and the fix is cheap:** S06-15 AC4 makes `directiveUris` return each configuration's address too, with a planted test. S06-15 adds the first platform adapter of the sprint, where a conditional import would first appear; if S06-15 slips, the change goes with it |
 
 **T3:** D06-2's "(as built)" test is deleted by its fix; observation
 15's, "QA S06-9 AC4 (round 4, as built, observation 15) …"
 (`form_review_qa_test.dart`), loses "(as built)" if 15 is closed "No
 change" and is deleted if the offer changes. 16 and 17 have none.
+(Updated on 2026-12-10: the offer changes, so S06-9's next fix deletes
+observation 15's test and replaces it with one that holds AC4's
+2025-then-2024 case.)
+
+## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
+
+From the handoffs of 2026-12-10, numbered as there, with QA's round 4
+view where it gave one. None changes what is stored, a decision or a
+package, and none needs the owner: each text is the analyst's under O67
+(reviewed on the phone before v0.6.0 ships), or the design's. (Added on
+2026-12-10.)
+
+| Reading | What | Decision |
+| --- | --- | --- |
+| S06-8, 1 | Texts the table didn't give: "1 photo, 1 document", "0 photos, 0 documents"; "About 1 MB" under 1.5 MB; the practice's description above "Take it out" | **As built,** in "Texts and labels". They follow the table's patterns; the description is what tells two practices in one item apart |
+| S06-8, 2 | No source line for the year and Part V's attachments (`FormValueSource.report`) | **As built: no sixth source.** The year is the screen's own year choice, and the attachments line repeats "The package"'s counts on the same screen; a line for either says nothing the screen doesn't. When the user answers either, "You wrote this" shows as for any answer. "Texts and labels" says so |
+| S06-8, 3 | Which items open: work, an answer, any value the log or the map gives (so an activity-wide "Additional Information" opens with the activity's work), or a practice that may belong there | **As built:** a value from the log or the map is the year's work (AC2), and a candidate needs the user's choice |
+| S06-8, 4 | "Edit in Property details" on all nine Part I lines, the year's included; Part II's reading under its label, not beside it | **Corrected for the year:** the year isn't in Property details, so its line has no link (S06-8 AC2, as updated; S06-9's next fix). The other eight keep it. **The reading under the label: as built,** what "beside" means at 320 dp and 200% text (AC9) |
+| S06-8, 5 | A practice that may belong in several items, on its own line, isn't labeled "Not on TPWD's list for this activity" | **As built:** it is on TPWD's list, in more than one item; its candidates say "may belong here" (AC4) |
+| S06-8, 6 | The page to sign shows once the fonts are loaded; a form file without `layout` shows none | **As built** |
+| S06-8, 7 | "Export CSV" at the end, below "The package"; a SnackBar covers it for four seconds | **As built** (design 6.1's order; S06-13 puts "Build PDF" beside it) |
+| S06-9, 1 | Any touch makes an answer (a box checked and cleared writes `no`; a line typed back to the app's value writes it); only "Use the app's value" goes back to null | **As built.** The saved field then says "You wrote this", so the user sees that it no longer follows the log, and "Use the app's value" undoes it. Comparing with the app's value instead would make a typed answer vanish whenever the log happened to agree |
+| S06-9, 2 | "Save"; Flutter's counter "12/2000"; the load failure reuses the report screen's texts | **"Save" and the load texts as built,** in "Texts and labels". **The counter: better wording,** "12/2,000", as the field's own error writes the limit ("Use 2,000 characters or fewer"); S06-9 AC1, its next fix |
+| S06-9, 3 | A failed copy, "Keep", "Put it here" or "Take it out" shows "The answers couldn't be saved." | **As built,** in "Texts and labels": each is a write of answers |
+| S06-9, 4 | The menu offers "Copy answers from 2025" whenever an earlier year has answers, while the offer shows too | **As built,** with observation 15's year: both name the latest earlier year with an answer to copy, and both are one call |
+| S06-9, 5 | D48 shown with a navigation that replaces the app; the `FormSession` change covers every form | **As built** (QA's round 4 held the other forms) |
+| S06-11, 1 | A U+FE0E is kept after a kept character when dropping it would make that character an emoji, so run twice gives the same text | **Corrected** (S06-11 AC6, step 1): a cluster that (a) or (b) takes goes whole, U+FE0E or not. O71 asks for no emoji in the title; most such code points (the deer among them) have no text form in Unicode's variation sequences, so a viewer shows them as emoji anyway; and the rule becomes idempotent by construction. Developer 2's next commit (S06-11's notes, "Next") |
+| S06-11, 2 and 3 | Marks with nothing before them go; the subset tag follows the characters drawn | **As built** (QA agrees) |
+| S06-12, 1 | The summary uses Home's words | **As built,** in "Texts and labels" (Existing): one set of words for the same facts on Home and in the PDF |
+| S06-12, 2 | The cover: "No plan in effect" for the plan version; no row for a missing majority county or total acres; accounts always with their county | **As built,** in "Texts and labels". A row with nothing in it says nothing, and the advice already names what Part I lacks. The cover has a row for each account, so its county costs nothing and tells the district which is which |
+| S06-12, 3 | The documents list's format; a document not on this phone has no mark | **The format as built,** in "Texts and labels". **The missing document: better wording,** " · Not on the phone that built the report" (the missing photo's sense): otherwise a reader can't tell a document left out from one printed later. S06-12 AC6, its next fix |
+| S06-12, 4 | A photo's details line, "Feb 4, 2026 · 30.75102, -98.67541 · Taken in the app" | **As built,** in "Texts and labels"; a part with no value is left out with its separator |
+| S06-12, 5 | Empty frames, no words: a photo or image document whose copy can't be made, a thumbnail of a photo not on the phone | **Thumbnails: as built** (a fifth of a row; the advice and the appendix say the rest). **A photo or an image document: better wording,** "This photo couldn't be added to the report." / "This image couldn't be added to the report." in its frame, since it was on the phone and the missing photo's sentence would be wrong. S06-12 AC5 and AC6, its next fix |
+| S06-12, 6 | The worst case uses 50 owners and 50 accounts | **As built:** the app sets no limit; 50 is far past any real property |
+| S06-12, 7 | Characters the fonts lack in the evidence sections print "?", but the advice lists the form's only | **Yes, list them too** (design 6.7, "Characters", doesn't limit the advice to the form): S06-21, new and optional |
+| S06-12, 8 | The footer and the cover print the property's name as the pages do ("?" for an emoji), not as O71's title does | **As built.** O71 is about the PDF's properties and keeps the pages as typed; the cover and footers are pages. The advice names the character at Part I's tract name already. The owner sees it in the phone review (O67); a change would be one call to `propertyText` in two places |
+| S06-12, 9 | The thumbnail's quality is 75, as the 1,280 px copy's | **As built:** S06-12 AC5 now says both |
+| S06-12, 10 and 11 | `estimatedPdfBytes`' 250 KB a photo; `pdf` checks `maxPages` in debug builds only | **As built.** S06-12 AC7's device check sets the per-photo size ("Gaps and readings of the design", 10); in a release build the render's time limit (S06-11 AC5) is the backstop |
+| S06-20, 1 | AC2 says an entry over the size limit is refused "as before (`damaged`)", but before it was `tooLarge`, as built | **The criterion's wording is fixed** (S06-20 AC2): `tooLarge` for an entry or the total over the limit. No code change |
+| S06-20, 2 to 5 | A manifest of this format that doesn't parse is `damaged` even when it claims a newer schema; the database's own version check unchanged; AC4's pin in the service's test; no new text | **As built:** the `format` says which parser reads the manifest (D13), so only a higher `format` makes an unreadable manifest newer |
 
 ## Out of scope for v0.6.0
 
@@ -4941,6 +5200,13 @@ developer uses meanwhile.
 round 3, Q235 by O71 and Q236 by O70. Q237 to Q239 are new, the
 owner's, from O71's rule (S06-11 AC6); none changes what is stored, and
 S06-11 is built on their assumptions meanwhile.
+
+(Updated on 2026-12-10, QA's round 4 and the developers' readings.) No
+new question: each reading is decided in "Developers' readings from
+S06-8, S06-9, S06-11, S06-12 and S06-20", and the new texts are the
+analyst's under O67, reviewed by the owner on the phone. S06-11 AC6's
+corrected step 1 (a text-style deer goes too) is within O71 and Q239's
+assumption, which keeps only symbols shown as text by default.
 
 | # | For | Question | Recommended | Assumption meanwhile |
 | --- | --- | --- | --- | --- |
@@ -5023,9 +5289,10 @@ the D50 amendment that records it is Q232.)
 
 - **Planned, may slip to the next release** (O64): S06-15. Attached PDFs
   are then listed as "Sent separately", and the release notes say so.
-- **Optional:** S06-14 ("Mark as filed", O68), S06-16 and S06-18. Any
-  not `Done` when the rest is moves to the next release; nothing depends
-  on them.
+- **Optional:** S06-14 ("Mark as filed", O68), S06-16, S06-18 and
+  S06-21 ("Characters that won't print" in the evidence sections; added
+  on 2026-12-10). Any not `Done` when the rest is moves to the next
+  release; nothing depends on them.
 - **What may slip, only by the owner's decision, in this order:**
   S06-15, then S06-12's documents (the section is then the list alone).
   The match with TPWD's page does not slip, and neither does the form:
@@ -5164,3 +5431,16 @@ Q235 by O71 and Q236 by O70; Q237 to Q239 are the owner's.)
     or run in CI. The main session added it to
     `tool/forms/requirements.txt`; CLAUDE.md's stack table is the main
     session's edit.
+20. **"The latest earlier year that has any"** (design 6.6, "Starting
+    from last year"; 2026-12-10, QA's round 4, observation 15). The
+    sentence reads two ways: any answer at all, or any answer of the
+    kind it goes on to copy. Design 6.1 says the offer shows "when the
+    year has no answers and an earlier year does". Read: any answer the
+    copy takes (S06-4 AC5, "The year it takes"; S06-9 AC4), so the
+    offer never names a year that copies nothing. The architect may
+    reword 6.1 and 6.6 when next revising them.
+21. **The characters the advice lists** (design 6.7, "Characters";
+    2026-12-10, S06-12's reading 7). The design's advice lists "the
+    characters that won't print and where", with no limit to the form;
+    S06-6 AC8 and S06-8 AC8 built it for the form's answers. S06-21
+    (optional) adds the evidence sections.
