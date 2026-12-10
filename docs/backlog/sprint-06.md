@@ -27,6 +27,12 @@ Sources:
   Sprint 6's build: `reports.md` section 9, "Changes proposed on
   2026-12-08", and every passage marked "(Updated on 2026-12-08: …)";
   and `docs/qa/sprint-06-report.md`, round 1's observations 1 to 8.
+- (Added on 2026-12-10.) the architect's round 3 of 2026-12-08
+  (`reports.md`, every passage marked "(Updated on 2026-12-08 (round
+  3): …)", in 6.6, 6.7, 6.8, 8, 9, 10 and 12; section 9's "Changes
+  proposed on 2026-12-08 (round 3)"); the owner's answers O69 to O71 in
+  `decisions.md`; and Developer 1's readings in S06-6's and S06-7's
+  handoffs.
 
 **What this plan rests on.** D49 to D55 are accepted (O65), with five
 bundled font files and the form's measuring scripts in Python, run by
@@ -62,6 +68,21 @@ asks "newer version?" first) and amends D49, D50 and D54; the owner
 accepts them or not (Q232). S06-4, S06-6 to S06-10, S06-12's notes,
 S06-13's notes and S06-17 AC8 change; S06-19 and S06-20 are new. Q230 to
 Q232 are new questions for the owner.
+
+(Updated on 2026-12-10 for the architect's round 3 and O69 to O71.) The
+owner approved the four packages `pdf` brings and Pillow for the
+hand-run overlay script (O69), accepted the amendments to D52 and D53
+(O70, which answers Q236), and answered Q235 differently from the
+architect's recommendation: the PDF's title and subject leave out emoji,
+and their spaces are tidied (O71). The architect closed Q233 ("No
+change") and Q234 ("Yes; `layoutForm` already does it"). S06-11 AC1,
+AC2, AC3, AC6 and AC7 and its notes change, and Developer 2 reworks
+S06-11 from them; S06-12 AC2 and its notes, S06-6 AC6, S06-10 AC7 and
+S06-17 AC7 gain a sentence each; S06-4's QA test loses "(as built)" in
+QA's next round. Developer 1's readings from S06-6 and S06-7 are decided
+("Developer 1's readings from S06-6 and S06-7", below), and "Texts and
+labels" gains the texts they built. Q237 to Q239 are new questions for
+the owner, from O71's rule.
 
 **Story numbers.** S06-1 to S06-17 keep the design's numbers, so its
 cross-references hold. S06-18 is S05-29, moved from v0.5.0. S05-17 is
@@ -144,6 +165,11 @@ assets.
 | D54 as amended (a fixed list's values are a wire format too; proposed, Q232) | S06-7 AC8 (added on 2026-12-08) |
 | D56 (a restore asks "newer version?" first; proposed, Q232) | S06-20 (added on 2026-12-08) |
 | v0.6.0 QA round 1, observations 1 to 8 | "QA round 1's observations 1 to 8", below (added on 2026-12-08) |
+| O69 (`pdf`'s four packages, barcode, qr, bidi and image; Pillow for `tool/forms/overlay.py`) | S06-11 (added on 2026-12-10) |
+| D52 as amended (O70: what the app uses from inside `pdf` sits in one file, held by tests that read the built file; `pdf` changes version only in a commit of its own) | S06-11 AC1 and AC3, its notes (added on 2026-12-10) |
+| D53 as amended (O70: exact widths, one tagged subset per face, the properties as UTF-16 text) | S06-11 AC2, AC3, AC6 and AC7, S06-12 AC2 (added on 2026-12-10) |
+| O71 (the PDF's title and subject leave out emoji; their spaces are tidied) | S06-11 AC6 (added on 2026-12-10) |
+| Q233 and Q234, closed by the architect's round 3 | S06-4 (QA's test renamed), S06-6 AC6, S06-10 AC7, S06-17 AC7 (added on 2026-12-10) |
 
 ## Build order
 
@@ -214,8 +240,8 @@ named in the last column.
 | S06-8 | `lib/features/reports/report_screen.dart`, `form_review.dart`, `advice_list.dart`, `package_section.dart` (new) | — |
 | S06-9 | `lib/features/reports/item_editor_screen.dart` (new), `form_review.dart`, `report_screen.dart`; `test/support/surface_scan.dart` | — |
 | S06-10 | `assets/fonts/` (five files, new; six if Q230 is yes), `assets/licenses/liberation-fonts-ofl-1.1.txt` (new), `pubspec.yaml`, `lib/core/domain/report/font_metrics.dart`, `form_layout.dart`, `printable_text.dart` (new), `form_definition.dart` (the layout's types), `lib/core/catalog/form_file.dart` (reading `layout`), `lib/core/app/app_licenses.dart` (updated on 2026-12-08) | `form_file.dart` with S06-4 (Developer 1): the two developers agree the order |
-| S06-11 | `pubspec.yaml` and `pubspec.lock` (`pdf`), `lib/core/report/report_renderer.dart` (new: the interface), `lib/core/report/pdf/` (new), `lib/core/report/render_isolate.dart` (new), `test/core/layers_test.dart`, `tool/forms/read_back.py` (new) | — |
-| S06-12 | `lib/core/domain/report/report_layout.dart` (new), `lib/core/report/pdf/` (the sections), `lib/core/data/report_photo_copies.dart` (new) | `report_layout.dart` with S06-15 (documents), step 7 |
+| S06-11 | `pubspec.yaml` and `pubspec.lock` (`pdf`), `lib/core/report/report_renderer.dart` (new: the interface), `lib/core/report/pdf/` (new; with `pdf_internals.dart`, the one file that imports `package:pdf/src/`, updated on 2026-12-10), `lib/core/report/render_isolate.dart` (new), `lib/core/domain/report/report_properties.dart` (new; O71's rule, updated on 2026-12-10), `test/core/layers_test.dart`, `test/support/pdf_bytes.dart`, `tool/forms/read_back.py`, `overlay.py` and `requirements.txt` (Pillow, O69) | — |
+| S06-12 | `lib/core/domain/report/report_layout.dart` (new), `lib/core/report/pdf/` (the sections; the `pw.Font` that hands `pdf`'s widgets the document's own fonts, updated on 2026-12-10), `lib/core/data/report_photo_copies.dart` (new) | `report_layout.dart` with S06-15 (documents), step 7 |
 | S06-13 | `lib/core/data/report_build_service.dart` (new), `repositories/report_repository.dart` (insert, soft delete), `lib/features/reports/built_reports.dart`, `build_progress.dart` (new), `report_screen.dart`, `lib/core/app/form_guards.dart` (a build is unsaved work, D43), `lib/core/data/tables/reports.dart` (`formRevision`'s comment only, O68) | — |
 | S06-14 | `lib/features/reports/built_reports.dart` ("Mark as filed"), `repositories/report_repository.dart` (the `filed_on` write). No change to `report_layout.dart`, `year_report.dart` or `package_section.dart` (updated on 2026-12-08 for O68) | `built_reports.dart` and `report_repository.dart` after S06-13 (same column) |
 | S06-15 | `pubspec.yaml` and `pubspec.lock` (`pdfrx`, `pdfrx_engine`), `lib/core/platform/pdf_pages.dart` (new: interface and adapter), `test/support/pdf_page_fakes.dart` (new), `lib/core/report/pdf/` (appending), `report_layout.dart` (documents, index), `report_build_service.dart` (page counts before the build), `test/core/layers_test.dart` | `report_layout.dart` after S06-12; `report_build_service.dart` after S06-13 is `Done` |
@@ -284,7 +310,10 @@ with `pdfrx_engine` when S06-15 does (S06-15 AC7); the Liberation fonts
 and TPWD's logo get a line each as assets; the layout gains
 `core/report/`, `core/domain/report/`, `features/reports/`,
 `assets/forms/`, `assets/fonts/` and `tool/forms/`. And the release notes
-(see "Release conditions").
+(see "Release conditions"). (Updated on 2026-12-10 for O69: `pdf`'s row
+names the four packages it brings, barcode, qr, bidi and image, and says
+the app imports none of them; the form measuring scripts' row adds
+Pillow, for `tool/forms/overlay.py` only.)
 
 ## Texts and labels
 
@@ -311,7 +340,7 @@ app" where they need to say what the pages are.
 
 | Where | Text | Source |
 | --- | --- | --- |
-| Home's button, for the year the year selector shows (S06-7 AC1) | "Annual report" | Design 6.1 |
+| Home's button, for the year the year selector shows (S06-7 AC1); under the 3-of-7 card, so it shows while a plan is in effect for that year (updated on 2026-12-10: as built, S06-7's reading 3) | "Annual report" | Design 6.1 |
 | Property details' Annual report section, its row that opens the screen for the selected year (S06-7 AC1) | "2026 annual report" | Analyst |
 | The screen's title, with the property's name under it (S06-7 AC1) | "2026 annual report" | Analyst |
 | The screen's year choice (S06-7 AC1) | "Year" (the year selector's label) | Existing |
@@ -328,6 +357,8 @@ app" where they need to say what the pages are.
 | Part V on the screen (S06-8 AC2 and AC8) | "The signature and date are left blank, for you to sign in ink." (AC2); "Sign and date: page 9" (AC8: the page that draws the date's blank) | Analyst (design 6.1's sense); design 6.7 and 7 |
 | The package part (S06-8 AC6) | "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents"; "31 photos, 4 documents"; "About 12 MB" | Analyst |
 | The screen's buttons (S06-7, S06-13) | "Build PDF", "Export CSV" | Design 6.1 |
+| The screen when the form's file can't be loaded (S06-7) | "The annual report form couldn't be loaded." (About's text, below) | Analyst |
+| The screen when the year's report can't be worked out for any other reason, such as a database error (S06-7) | "This year's report couldn't be loaded." (updated on 2026-12-10: as built in S06-7, its reading 1) | Analyst |
 
 **Editing answers (S06-9)**
 
@@ -351,8 +382,8 @@ is the text alone.
 
 | Case | Text | Kind | Source |
 | --- | --- | --- | --- |
-| 3 of 7 isn't met for the year | "2 of 7 activities are met for 2026. At least 3 are needed." | Sourced, `threeOfSevenRule` | Analyst (design 6.10's case) |
-| Fewer than three boxes checked in Part II | "Only 2 activities are checked in Part II. At least 3 are needed." | Sourced, `threeOfSevenRule` | Analyst |
+| 3 of 7 isn't met for the year | "2 of 7 activities are met for 2026. At least 3 are needed." / "1 of 7 activities is met for 2026. At least 3 are needed." / "0 of 7 activities are met for 2026. At least 3 are needed." (updated on 2026-12-10: the forms for one and none, as built in S06-6) | Sourced, `threeOfSevenRule` | Analyst (design 6.10's case) |
+| Fewer than three boxes checked in Part II | "Only 2 activities are checked in Part II. At least 3 are needed." / "Only 1 activity is checked in Part II. At least 3 are needed." / "No activities are checked in Part II. At least 3 are needed." (updated on 2026-12-10: the forms for one and none, as built in S06-6) | Sourced, `threeOfSevenRule` | Analyst |
 | A checked activity isn't Met | "Erosion control is checked in Part II, but the app reads it as In progress." | Recommendation, based on `threeOfSevenRule` | Analyst |
 | No plan in effect for the year | "No plan was in effect in 2026, so the form can't be checked against one." | Recommendation | Analyst |
 | A Part I line is empty | "Part I has no owner's name." / "Part I has no account number." / "Part I has no county." Each followed by "Add it in Property details, or type it here." | Note | Analyst |
@@ -360,11 +391,11 @@ is the text alone.
 | A past year | "Owner and property details are today's. Change a line here if it was different in 2024." | Note | Design 6.6 |
 | Copied answers not looked at | "4 answers copied from 2025 haven't been looked at." / "1 answer copied from 2025 hasn't been looked at." | Note | Analyst |
 | A practice may belong in one of several items (while none of its candidates is answered `yes`) | "Your plan's "Riparian and wetland management" could go under more than one item. Choose where it goes in Part IV." (updated on 2026-12-08: with Q228's answer it can go in several, so "Choose one" became "Choose where it goes") | Note | Analyst |
-| Photos not on this phone | "3 photos aren't on this phone. They print as a box with their caption." | Note | Analyst (design 6.7's case) |
-| Documents not on this phone, or that can't go into the PDF | "2 documents aren't on this phone and will only be listed." / "2 documents can't be put into the PDF and will be listed as "Sent separately"." | Note | Analyst |
-| Characters that won't print | "Some characters can't be printed and will show as "?": "☐" in Brush Management, Additional Information." (each character once, with where it is; "and 3 more places" after five) | Recommendation | Analyst (design 6.7's case) |
+| Photos not on this phone | "3 photos aren't on this phone. They print as a box with their caption." / "1 photo isn't on this phone. It prints as a box with its caption." (updated on 2026-12-10: the form for one, as built in S06-6) | Note | Analyst (design 6.7's case) |
+| Documents not on this phone, or that can't go into the PDF | "2 documents aren't on this phone and will only be listed." / "1 document isn't on this phone and will only be listed." / "2 documents can't be put into the PDF and will be listed as "Sent separately"." / "1 document can't be put into the PDF and will be listed as "Sent separately"." (updated on 2026-12-10: the forms for one, as built in S06-6) | Note | Analyst |
+| Characters that won't print | "Some characters can't be printed and will show as "?": "☐" in Brush Management, Additional Information." With several: each character once, with the first place it is, joined with "; ", up to five characters; then ", and 1 more place" or ", and 3 more places", counting every place of a character that isn't the one named, and every place of the characters after the fifth; then the period. So one character in three places reads `"☐" in Brush Management, Additional Information, and 2 more places.` (Updated on 2026-12-10: the format as built in S06-6, its reading 9, which replaces "and 3 more places after five".) | Recommendation | Analyst (design 6.7's case) |
 | Over 20 MB | "The PDF will be about 26 MB. Many mail services refuse files over 20 MB." (after a build, "The PDF is 26 MB. …") | Recommendation | Analyst (design 6.7) |
-| Answers longer than their blanks change the form's length | "Three answers are longer than their blanks. The form will have 10 pages, not 9." (numbers in words up to ten, as the design's example) | Note | Design 6.10 |
+| Answers longer than their blanks change the form's length | "Three answers are longer than their blanks. The form will have 10 pages, not 9." (numbers in words up to ten, as the design's example); for one, "One answer is longer than its blank. The form will have 10 pages, not 9." (updated on 2026-12-10: the form for one, as built in S06-6). Shown only when the form has more pages than nine | Note | Design 6.10 |
 | The form's revision, always (every report prints the form, O68) | "These pages are the app's copy of TPWD's form PWD 888-W7000 (07/08), not TPWD's file. Check with your appraisal district that it accepts them." | Note, last in the list | Design 6.10 |
 
 **Building, the list of built reports, the CSV (S06-7, S06-13, S06-14)**
@@ -386,13 +417,14 @@ is the text alone.
 | The shared PDF's name (S06-13 AC5) | "2026 Annual Report - Home Ranch.pdf" | Design 6.8 |
 | The CSV's name (S06-7 AC2) | "2026 entries - Home Ranch.csv" | Design 6.9 |
 | A failed CSV (S06-7 AC5) | "The CSV file couldn't be written." | Analyst |
+| A CSV written but not shared (the share sheet fails; S06-13 AC11) | "The CSV file couldn't be shared." As built in S06-7 a failed share shows "The CSV file couldn't be written."; S06-13 splits the two, beside "The PDF couldn't be shared." (Added on 2026-12-10: S06-7's reading 2.) | Analyst |
 | "Mark as filed"'s date (S06-14 AC1) | Date picker titled "Filed on"; today by default; the row then shows "Filed Jan 15, 2027" and a button "Not filed" that clears it | Analyst |
 
 **The PDF (S06-11, S06-12)**
 
 | Where | Text | Source |
 | --- | --- | --- |
-| The PDF's title property (S06-11 AC6) | "2026 Wildlife Management Annual Report - Home Ranch" | Design 6.8 |
+| The PDF's title property (S06-11 AC6) | "2026 Wildlife Management Annual Report - Home Ranch", the property's name without its emoji and with its spaces tidied ("Oak Hollow 🦌" gives "… - Oak Hollow"); for a name that is nothing but emoji and spaces, "2026 Wildlife Management Annual Report" (Q238's assumption). (Updated on 2026-12-10 for O71.) | Design 6.8; O71 |
 | Its creator and producer | "Wildlife Plan Tracker 0.6.0" (the version without the build number) | Design 6.8 |
 | Its subject | "TPWD form PWD 888-W7000 (07/08), filled in and printed by Wildlife Plan Tracker, with supporting records. Not a TPWD publication." | Design 6.8 |
 | The cover's title (S06-12 AC2) | "2026 Wildlife Management Annual Report", with the property's name under it | Analyst |
@@ -411,7 +443,7 @@ is the text alone.
 | The form's own footer | "PWD 888-W7000 (07/08)", the page number, and "." as the measured file has them | The form |
 | `workSummary`'s text on the form (S06-6 AC2) | "3 entries, 42.5 acres, Feb 3 to Mar 12, 2026. See Work by activity." With no amount: "2 entries, Feb 3 to Mar 12, 2026. See Work by activity." One entry, one day: "1 entry, 12 acres, Feb 3, 2026. See Work by activity." | Design 6.6; the other forms are the analyst's |
 | `workDates` on the form (S06-6 AC2) | Dates joined with "; ", a range as "Mar 1 to Mar 4, 2026", "and 3 more" after ten | Design 6.6; the joining is the analyst's |
-| An account number with its county (S06-6 AC1), when the property has more than one county | "R-0001 (Example County)", accounts joined with ", " | Design 7; the form "(Example County)" is the analyst's |
+| An account number with its county (S06-6 AC1), when the property has additional counties or its accounts name two or more counties; an account with no county is its number alone (updated on 2026-12-10: as built in S06-6, its reading 6) | "R-0001 (Example County)", accounts joined with ", " | Design 7; the form "(Example County)" is the analyst's |
 | City, state and ZIP (S06-6 AC1) | "Anytown, TX 12345" | Analyst |
 | Part V's attachments box (S06-6) | "Work by activity, 46 entries; Photos, 31; Supporting documents, 4" | Design 7 |
 
@@ -1426,6 +1458,17 @@ it. Item keys are not checked for repeats (AC7 asks for part keys; a
 repeated item with fields is already refused through its field keys).
 Status left for QA.
 
+**Q233 closed (updated on 2026-12-10: the architect's round 3, design
+6.6).** "No change": an `item_for` pair whose practice the form lists
+in one item only is accepted and carried, and never read (S06-6 AC6
+holds the reading). No code changes in S06-4. In its next round, QA
+renames its test "QA S06-4 AC5 (round 2, as built, observation 10) …"
+in `app/test/core/data/report_service_test.dart`, taking "(as built)"
+out of its name (T3); that is QA's edit, not the developer's. The
+developer's test "S06-4 AC2, Q228 (b): an item_for answer is refused …"
+stands, with its line "An item that is the practice's only one is a
+pair the form has".
+
 ### S06-5 The year's report: the model
 
 Status: Ready for QA (AC10 only, built with S06-7 on 2026-12-08; AC1 to AC9 Done, QA Sprint 6 round 2)
@@ -1717,7 +1760,14 @@ Pure Dart in `core/domain/report/`.
    not answered `yes` stay marked; `no` reads as no answer; and with two
    candidates answered `yes`, Part II's box is checked once. (Rewritten
    on 2026-12-08 for Q228, answered: one answer for each candidate
-   item.) [unit]
+   item.) Given an `item_for` answer, `yes` or `no`, for a practice
+   whose catalog key is in one item's `catalogKeys` only (for example
+   `pwd888.item_for.brush_management.habitat.brush_management`), then
+   the form is what it is without that answer: the practice fills its
+   one item, and no item is marked "may belong here". (Updated on
+   2026-12-10: the architect's round 3, Q233 closed "No change"; design
+   6.6. The code already does it, S06-6's reading 3; QA adds the test
+   in its round of S06-6.) [unit]
 7. Given two practices in one item (the two food plot practices, the
    three watering practices), then the item is checked when either has
    work, amounts are summed where the units match and shown per unit
@@ -1764,6 +1814,14 @@ Pure Dart in `core/domain/report/`.
   AC13, S06-8 AC8). (Added on 2026-12-08.)
 - Unplanned work never checks anything by itself (PLN-11); the "Not in
   plan" reading is for an activity with no practice in the year's plan.
+- **Readings decided** (updated on 2026-12-10; "Developer 1's readings
+  from S06-6 and S06-7", below, says why): Part II's "anything under it
+  is checked" is an item's own box or a practice on a line of its own,
+  never a detail box (reading 1); accounts carry their county when the
+  property has additional counties or its accounts name two or more
+  counties, and an account with no county is its number alone (reading
+  6); "Characters that won't print" and the forms for one are as built
+  (readings 8 and 9; "Texts and labels"). All as built: no code change.
 
 **Handoff (developer, 2026-12-08)**
 
@@ -1987,6 +2045,14 @@ AC1 here).
   (`isBackupFileName`).
 - The screen reaches 48 dp targets and no overflow at 320 dp and 200%
   text (S06-8 AC9 tests the whole screen).
+- **Readings decided** (updated on 2026-12-10; "Developer 1's readings
+  from S06-6 and S06-7", below): "This year's report couldn't be
+  loaded." is in "Texts and labels" as built (reading 1); a failed
+  share gets its own text, "The CSV file couldn't be shared.", in
+  S06-13 AC11, not here (reading 2); Home's "Annual report" stays under
+  the 3-of-7 card, shown while a plan is in effect for the year shown,
+  and Property details' row reaches every year (reading 3); the screen's
+  year choice is its own (reading 4). No change to S06-7.
 
 **Handoff (developer, 2026-12-08)**
 
@@ -2317,7 +2383,13 @@ pass: AC1, AC2, AC5 and AC7 changed; AC12 to AC14 are new.)
    Rule 7: a filled-in form whose notice ends within 13.8 pt of 720 has
    no extra page; when the notice itself doesn't fit, it starts a page
    and the count includes it. (Updated on 2026-12-08: rules 3, 6 and 7,
-   from S06-17's `flowForm`.) [unit]
+   from S06-17's `flowForm`.) Rule 7 comes before rule 2: given a small
+   layout whose last block draws nothing and is marked in the form's
+   file as starting a page, then that block opens no page, and the page
+   count is still the page of the last block that draws. (Updated on
+   2026-12-10: the architect's round 3, Q234 closed "Yes"; design 6.7,
+   rule 7. `layoutForm` already does it, "Rule 2, and rule 7" in
+   `form_layout.dart`; QA adds the test in its round of S06-10.) [unit]
 8. Given the longest allowed value in every field, with a typed line break
    after every character in one `longText`, then the layout finishes
    within 5 seconds in CI, every character of every answer is on the
@@ -2651,23 +2723,54 @@ session's scratchpad (`dev2-s06-1910-shard1.log`, `shard2b.log`,
 
 ### S06-11 The PDF: the form's pages
 
-Status: In progress (`pdf` and its four packages approved, O69, and added on 2026-12-10; the architect's round 3 changes to AC1, AC2, AC3 and AC6 are still to build)
-Traces: RPT-1, RPT-2, RPT-9, RPT-11, D10, D49, D52, D53, D55; design 6.5, 6.7, 6.8
+Status: In progress (`pdf` and its four packages approved, O69, and added on 2026-12-10; the architect's round 3 changes to AC1, AC2, AC3, AC6 and AC7, with O70 and O71, are still to build: Developer 2 reworks it next)
+Traces: RPT-1, RPT-2, RPT-9, RPT-11, D10, D49, D52 and D53 (as amended, O70), D55, O69, O71; design 6.5, 6.7, 6.8
 
 Adds `pdf` (approved; CLAUDE.md "Later sprints"). The packages it brings
-with it are recorded in the handoff.
+with it are recorded in the handoff. (Updated on 2026-12-10: the four
+packages, barcode, qr, bidi and image, and Pillow for the hand-run
+overlay script are approved, O69; the main session added them. The
+architect's round 3 changes AC1, AC2, AC3, AC6 and AC7 and the notes,
+for D52 and D53 as amended, O70, and the owner's answer to Q235, O71.
+Developer 2 reworks the held renderer from this text.)
 
 **Acceptance criteria**
 
 1. Given `app/lib/`, then no file outside `core/report/pdf/` imports
-   `package:pdf` (a rule in the layers test). [unit]
+   `package:pdf` (a rule in the layers test), and no file but
+   `core/report/pdf/pdf_internals.dart` imports `package:pdf/src/`. That
+   file holds the two things the renderer needs that `pdf` doesn't
+   export: a number (`PdfNum`, for `/W`) and a text string (`PdfString`,
+   for the properties). (Updated on 2026-12-10: D52 as amended, O70;
+   design 6.7, "The renderer and `pdf`".) [unit]
 2. Given `layoutForm`'s result, when the renderer draws the form's pages,
    then it draws them item by item on fixed Letter pages with `pdf`'s
    plain canvas calls and none of its rows, columns, tables or page
    lists; the PDF has as many form pages as the layout, and its embedded
-   fonts are the bundled files. [unit]
-3. Given sample strings in each of the five faces, then the width `pdf`
-   draws equals `FontMetrics`' width. [unit]
+   fonts are the bundled files. (Updated on 2026-12-10: D53 as amended,
+   O70; design 6.7.) **Fonts:** each embedded font is named, in both of
+   its `/BaseFont` entries (the Type 0 font and its CID font) and in its
+   descriptor's `/FontName`, by the bundled file's PostScript name after
+   a subset tag of six capital letters and a plus sign (such as
+   `ABCDEF+LiberationSans`); the five tags differ; and the same job
+   built twice gives the same names. This replaces the held test's "the
+   base fonts are the five names". **The logo:** the PDF's logo is one
+   picture, 669 by 669 pixels, drawn once, on page 1; its pixels, read
+   from the file, are the asset's, pixel for pixel; and its mask is
+   opaque everywhere. This replaces "its bytes are the asset's" for the
+   PDF: design 6.7's table now says "its pixels are the asset's" (a PDF
+   holds no PNG stream); the bytes the render job carries are still the
+   asset's, with the hash the form's file gives. [unit]
+3. Given sample strings in each of the five faces, when the file is
+   built, then the widths **the file holds** (each font's `/W` array and
+   `/ToUnicode` map, read from the file's bytes, not from `pdf`'s
+   objects) give each string `FontMetrics`' width to within 0.001 pt at
+   each size the form uses. And a plain `PdfTtfFont` of `pdf` still
+   writes whole-number widths, in a test named for S06-11's reading 2
+   that says the app's override goes the day it fails. (Rewritten on
+   2026-12-10: D53 as amended, O70; design 6.7. The held test read
+   `font.widthsObject` and `font.unicodeCMap`, `pdf`'s own objects,
+   which would stay green if `pdf` built `/W` somewhere else.) [unit]
 4. Given S06-10's worst-case form, then it renders within 20 seconds in
    CI. [unit]
 5. Given a render, then it runs in a spawned isolate; "Stop" ends it and
@@ -2676,14 +2779,88 @@ with it are recorded in the handoff.
 6. Given a built PDF, then its properties are design 6.8's (title, the
    app and its version, the subject saying the pages are the app's print
    of TPWD's form), and they hold no owner's name, address or account
-   number. [unit]
+   number. [unit] (Updated on 2026-12-10: D53 as amended, O70, and the
+   owner's answer to Q235, O71. It replaces round 3's "with an emoji it
+   reads back as typed".)
+   - **Written as UTF-16.** The title, creator, producer and subject
+     are written as PDF text strings in UTF-16 after a byte order mark,
+     with the text's code units as they are (a surrogate pair stays a
+     pair; a half without its partner becomes U+FFFD). Read back from
+     the file's bytes: a property's name with a curly apostrophe
+     ("O’Brien Ranch") reads back as typed; one with a no-break space
+     ("Home Ranch" typed with U+00A0) reads back "Home Ranch" with a
+     plain space (as built it read "Home€Ranch"); and "Oak Hollow 🦌"
+     reads back "2026 Wildlife Management Annual Report - Oak Hollow".
+     [unit]
+   - **O71: no emoji, and the spaces tidied.** One pure function,
+     `propertyText` (in `core/domain/report/report_properties.dart`),
+     makes a property's text, in this order:
+     1. **Emoji go.** The text is split into user-perceived characters
+        (grapheme clusters, as `package:characters` splits them: the
+        count S06-4 uses for lengths). A cluster is an emoji, and goes
+        whole, when (a) its first code point has Unicode's
+        `Emoji_Presentation` property: 🦌 (U+1F98C), 😀, ⌚ (U+231A), a
+        regional indicator (so every flag, such as 🇺🇸, and a lone
+        indicator), a skin tone alone; or (b) its first code point is
+        `Extended_Pictographic` and lies past U+FFFF: Unicode gives that
+        property to the code points reserved for future pictographs
+        too, so an emoji newer than the SDK's `Emoji_Presentation` table
+        still goes; or (c) its first code point is
+        `Extended_Pictographic` and the cluster holds U+FE0F (the emoji
+        variation selector), U+200D (the zero-width joiner) or a skin
+        tone (U+1F3FB to U+1F3FF): ❤️ (U+2764 U+FE0F), ✔️, ™️, ☺️, 🏳️‍🌈,
+        ⛹🏽; or (d) it is a keycap: "0" to "9", "#" or "*", with or
+        without U+FE0F, then U+20E3 (1️⃣, #️⃣). A cluster that (a) or
+        (b) would take but that holds U+FE0E (the text variation
+        selector) is text and stays (step 2). An emoji goes with every
+        selector, joiner, skin tone, tag character and keycap mark in
+        it, so a family (👨‍👩‍👧), a flag, a keycap and a skin-toned hand
+        each go as one and leave nothing behind. Each emoji leaves a
+        space in its place (Q237's assumption), which step 3 tidies.
+     2. **Everything else stays,** including what Unicode lists as
+        `Emoji` but shows as text by default, typed without U+FE0F: the
+        digits, "#" and "*" outside a keycap, "©", "®", "™", "♥", "☺",
+        "✔", "↔" (Q239's assumption). After a kept character, the marks
+        that only belong to an emoji are left out: U+FE0E, U+FE0F,
+        U+20E3, a skin tone and the tag characters U+E0020 to U+E007F
+        ("™" then U+FE0E gives "™"; "a" then a skin tone gives "a"). A zero-width joiner after a
+        kept character stays, since some scripts need it, as do other
+        invisible characters (a zero-width space, say).
+     3. **Spaces tidied.** Each character Dart's RegExp `\s` matches
+        (the space, tab, line breaks, U+00A0 no-break space, U+2007,
+        U+202F, U+3000 and the rest of Unicode's white space, and
+        U+FEFF) becomes a space; a run of spaces becomes one; the ends
+        are trimmed.
+
+     The title is "2026 Wildlife Management Annual Report - " and the
+     property's name through `propertyText`. When that is empty (a name
+     of emoji and spaces only, such as "🦌 🦌"), the title is "2026
+     Wildlife Management Annual Report", with no dash (Q238's
+     assumption). The subject runs through `propertyText` too (O71 names
+     it) and is unchanged by it, as are the creator and producer, which
+     hold no emoji. The function run twice gives the same text. Unit
+     tests, one each: "Oak Hollow 🦌" gives "Oak Hollow"; "Deer🦌Ranch"
+     and "Deer 🦌 Ranch" give "Deer Ranch"; two spaces, "Home", two
+     no-break spaces, "Ranch" and a tab give "Home Ranch"; "Oak ❤️
+     Hollow", "Lazy 🇺🇸 Ranch", "👨‍👩‍👧 Ranch", "👍🏽 Ranch" and "Ranch 1️⃣"
+     lose their emoji whole, nothing left behind; "Smith Ranch™", "Ranch
+     ©", "Ranch No. 7", "O’Brien Ranch" and "Ñandú Ranch" stay as typed;
+     "™" then U+FE0E gives "™"; "🦌 🦌" gives the title without a dash;
+     and the subject is unchanged. Each test writes its emoji by code
+     point, so a file's encoding or an editor can't change it. [unit]
+   - **The form's pages are unchanged** by O71: Part I's tract name
+     still prints "?" for an emoji, and "Characters that won't print"
+     says so (S06-6 AC8). The share sheet's file name (S06-7 AC3, S06-13
+     AC5) keeps the emoji, as built.
 7. Given the built blank form, when QA reads it with `pdftotext -bbox`
    and a script kept in `tool/forms/`, then every word is within design
    6.7's tolerances of the reference table, and the result is in the QA
    report; given a filled form, then an owner's name with a curly
    apostrophe, an X in a checked box and a three-line answer read back
-   right. [manual] (recorded; S06-15 AC5 makes it a test if PDFium loads
-   in tests)
+   right; and the record holds `pdffonts`' lines for the blank form: the
+   five fonts, embedded, "sub yes" (updated on 2026-12-10: D53 as
+   amended, O70). [manual] (recorded; S06-15 AC5 makes it a test if
+   PDFium loads in tests)
 8. Given the script's nine overlay pictures (the app's blank page over
    the reference page, in two colors), then they are in the QA report,
    and the owner compares page 1 and one practice page with TPWD's form.
@@ -2706,6 +2883,43 @@ with it are recorded in the handoff.
   New Roman; the logo only on page 1, from the form's file.
 - The PDF's creator reads "Wildlife Plan Tracker 0.6.0": `appVersion`
   without its build number.
+- **Round 3, for the rework** (added on 2026-12-10: design 6.7, "The
+  renderer and `pdf`", and 6.8; D52 and D53 as amended, O70):
+  - **The font class does both jobs:** the exact `/W` (rewritten from
+    the same metrics after `pdf` prepares the font, as the held
+    `ExactWidthTtfFont` does) and `fontName` with the tag.
+    `PdfTtfFont.fontName` is the getter both `/BaseFont` entries and the
+    descriptor's `/FontName` read, so overriding it names all three.
+    The tag is six capitals worked out once from the font's PostScript
+    name and the characters drawn in it (`crypto` is at hand for the
+    hash), so the five differ, two reports with different characters
+    differ, and the same report gives the same names.
+  - **`pdf_internals.dart`** is the only file with
+    `// ignore: implementation_imports`. It gives the rest a `/W`
+    number (`PdfNum`) and a UTF-16 text string (`PdfString`); the
+    renderer writes the four properties itself with it, the producer
+    through `info.params` as built.
+  - **`pdf` changes version only in a commit of its own** that runs
+    this story's tests and AC7's read-back again; `pubspec.lock` pins
+    it meanwhile (D52 as amended).
+  - **The handoff's reading 6** ("QA shouldn't read it as whole
+    fonts") is replaced by the tag: `pdffonts` says "sub yes" (AC7).
+  - **O71's rule** (AC6) is pure Dart in `report_properties.dart`,
+    which the held `reportProperties` already is. Dart's `RegExp` with
+    `unicode: true` takes ECMAScript's property escapes, among them
+    `\p{Emoji_Presentation}` and `\p{Extended_Pictographic}`; if the
+    SDK refuses either, or its `Extended_Pictographic` leaves out the
+    reserved code points past U+FFFF, use one constant table of ranges
+    from Unicode's `emoji-data.txt` instead. Either way the tests pin
+    AC6's cases, and the handoff says which was used and its Unicode
+    version.
+  - **Readings settled:** 1 (the four packages) and 8 (Pillow) by O69;
+    2 (cut widths) accepted with `PdfNum`, held by AC3; 3 (the logo)
+    by its pixels, AC2; 4 (lazy JPEG streams) is S06-12's photos; 5
+    (the properties' text) by O70 and O71, AC6; 6 by the tag, AC2 and
+    AC7; 7 (the producer) confirmed as built. Reporting the cut widths
+    to `pdf`'s author is the main session's or the owner's, not this
+    story's.
 
 **Handoff (Developer 2, 2026-12-08, on `619e021`; In progress, blocked)**
 
@@ -2930,7 +3144,11 @@ Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D5
    date: page 9"), the sections are bookmarks, the form's pages have
    TPWD's footer only, every page from the cover on has the app's footer
    ("Home Ranch · 2026 · Page 12 of 38"), and there is no signature page
-   after the evidence (O64). [unit]
+   after the evidence (O64). The built package holds one font program
+   for each bundled file drawn with, shared by the form's pages and the
+   sections (five, or six with Q230, never ten), each with exact widths
+   and its subset tag (S06-11 AC2 and AC3, read from the file's bytes).
+   (Updated on 2026-12-10: D53 as amended, O70; design 6.7.) [unit]
 3. Given the cover, then it prints `importantParagraphs`' first three
    sentences, then "Pages 1 to 9 are TPWD's form PWD 888-W7000 (07/08),
    filled in and printed by Wildlife Plan Tracker 0.6.0. They are not a
@@ -2986,6 +3204,18 @@ Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D5
   to sign; there is no cover for a report without the form, and S06-14
   no longer touches `report_layout.dart`. (Updated on 2026-12-08 for
   O68.)
+- **One font object for each face** (updated on 2026-12-10: design 6.7,
+  "The renderer and `pdf`"; D53 as amended, O70): `pdf`'s widgets get
+  the document's own font objects, the ones S06-11's form pages use,
+  through a `pw.Font` whose `buildFont` returns them (public, in `pdf`'s
+  `lib/src/widgets/font.dart`; no import of `package:pdf/src/` outside
+  `pdf_internals.dart`, S06-11 AC1). Otherwise each face is embedded
+  twice, once exact and once cut.
+- **Photos go in as their JPEG bytes,** with `PdfImage.jpegStream`,
+  never `PdfImage.file` or `pw.MemoryImage`, which hand each picture to
+  the `image` package to decode (design 6.7). That keeps memory bounded,
+  and `image` only ever reads the app's own logo. AC5's size check
+  already shows the bytes pass through. (Updated on 2026-12-10.)
 
 ### S06-13 Build, keep, open, share and delete
 
@@ -3035,6 +3265,13 @@ share it, so that I can file it and still open what I filed.
     couldn't be built."; the time limit shows "The PDF took too long to
     build and was stopped."; success shows "PDF built: 38 pages, 4.2 MB."
     and the new report at the top of the list. [widget]
+11. Given "Export CSV" whose file is written but whose share sheet
+    fails, then "The CSV file couldn't be shared." shows, not "The CSV
+    file couldn't be written."; a file that can't be written still
+    shows "The CSV file couldn't be written." (S06-7 AC5). (Added on
+    2026-12-10: S06-7's reading 2, the pattern of "The PDF couldn't be
+    shared."; both shares' failures are in `report_screen.dart`.)
+    [widget]
 
 **Notes for the developer**
 
@@ -3186,7 +3423,7 @@ they land on the form's own lines.
 
 ### S06-17 The form's page, measured
 
-Status: Done except AC8 (QA Sprint 6 round 2: AC1 to AC7 pass; AC8 waits for O66, the owner's PDF of the blank form saved from Word)
+Status: Done except AC8 (QA Sprint 6 round 2: AC1 to AC7 pass; AC8 waits for O66, the owner's PDF of the blank form saved from Word). AC7's `flowForm` sentence, added on 2026-12-10 (Q234), is built with AC8 at the latest
 Traces: RPT-9, D13, D39, D49, O61, O62, O65, O66 (Q226); design 2, 5.7, 6.4, 6.7
 
 Scripts and data; no app code. Starts on day one (its reader first; S06-2
@@ -3231,7 +3468,19 @@ settle.
 7. Given the blocks flowed by design 6.7's rules, then the form has nine
    pages, the count Word stored in TPWD's file; the handoff lists each
    page's first and last row and how far page 1's content runs (the
-   number Q226 checks). [unit] and handoff
+   number Q226 checks). [unit] and handoff. And `flowForm` skips a
+   forced page start for a block after the last one that draws, as
+   `layoutForm` does (rule 7 before rule 2, one condition), while the
+   generator still gives the committed `pwd_888.json` and
+   `pwd_888_reference.json` byte for byte (AC6's test). The change that
+   makes it deletes QA's "QA S06-17 AC7 (round 2, as built, observation
+   13) …" in `app/test/tool/generate_form_layout_qa_test.dart` and puts
+   in its place a test that such a block opens no page (T3). Built with
+   AC8 at the latest, or with the next change to
+   `app/tool/generate_form_layout.dart` if that comes first, so the two
+   flows agree before a second form file or a new revision is measured.
+   (Updated on 2026-12-10: the architect's round 3, Q234 closed "Yes";
+   design 6.7, rule 7.) [unit]
 8. **When Q226's PDF arrives** (O66): its SHA-256 and its page count
    are recorded, and where TPWD's notice ends on page 9; the 27 computed
    blocks (the 14 rows and the 13 paragraphs around them) are measured
@@ -3977,14 +4226,38 @@ on 2026-12-08.)
 | --- | --- | --- |
 | D06-1 | S06-4 AC7: the parser reads a form file with a part key used twice | Developer 2 fixes it next in `core/catalog/form_file.dart` and drops the `skip` on QA's test; QA retests S06-4 AC7 (S06-4's note "Next") |
 | 9 | S06-4's note on "the latest earlier year" differs from AC5 | The note now says what AC5 says, as built; no code |
-| 10 | An `item_for` pair whose practice the form lists in one item only is accepted and carried | Q233, the architect's; as built meanwhile |
+| 10 | An `item_for` pair whose practice the form lists in one item only is accepted and carried | Q233, closed "No change" by the architect's round 3 (updated on 2026-12-10): accepted, carried, never read; S06-6 AC6 holds the reading, and QA's test loses "(as built)" (S06-4's note) |
 | 11 | The CSV's "Logged on site" is "No" with no boundary or one this build can't read | Blank, as "not recorded" is: S06-7 AC9 (the value is set in S06-5's `_workEntry`). The PDF prints "Logged on site" only on site, never "No": S06-12 AC4 |
 | 12 | The cover's versions (filtered by plan years) can leave off a version the CSV's "Plan version" names | The cover lists versions by their dates alone: S06-5 AC10, built with S06-7 |
-| 13 | `flowForm` lets a trailing empty block that starts a page open one | Q234, the architect's; as built meanwhile |
+| 13 | `flowForm` lets a trailing empty block that starts a page open one | Q234, closed "Yes" by the architect's round 3 (updated on 2026-12-10): rule 7 comes before rule 2. `layoutForm` already does it (S06-10 AC7, QA's test); `flowForm` follows (S06-17 AC7, built with AC8 at the latest) |
 
 **T3:** of round 2's four "(as built)" tests, S06-7 AC9 deletes
 observation 11's and S06-5 AC10 deletes observation 12's; observation
-10's and 13's wait for Q233 and Q234.
+10's and 13's wait for Q233 and Q234. (Updated on 2026-12-10: both are
+closed. Observation 10's test, "QA S06-4 AC5 (round 2, as built,
+observation 10) …", loses "(as built)" in QA's next round, since Q233
+was closed "No change". Observation 13's, "QA S06-17 AC7 (round 2, as
+built, observation 13) …", is deleted by the change that makes
+`flowForm` follow rule 7, and replaced by a test that holds the rule
+(S06-17 AC7); until then it stays, and QA's reports list it.)
+
+## Developer 1's readings from S06-6 and S06-7
+
+From the handoffs of S06-6 and S06-7 (2026-12-08), numbered as there.
+None changes what is stored, a decision or a package. (Added on
+2026-12-10.)
+
+| Reading | What | Decision |
+| --- | --- | --- |
+| S06-6, 1 | Part II's "anything under it is checked" reads as an item's own box or a practice on a line of its own; detail boxes don't count | **As built.** Detail boxes copy forward (`carry`), so counting them would check Part II every year from last year's answers, against O64's rule (a box is checked for work logged under the year's plan). An item's own box is checked by the year's work or by hand, so a person who did the work still checks Part II through it. S06-6's notes |
+| S06-6, 3 | An `item_for` pair with one candidate changes nothing | **As built,** and now a criterion: S06-6 AC6 (Q233, closed "No change") |
+| S06-6, 6 | Accounts carry their county when the property has additional counties **or** its accounts name two or more counties; an account with no county is its number | **As built.** Both are the case design 7 names (accounts in more than one county), and naming the county on each account where the property spans counties tells the district which is which. "Texts and labels" says when |
+| S06-6, 8 | Texts the table didn't give: "No activities are checked in Part II. …", "Only 1 activity is …", "1 of 7 activities is met …", the one-photo and one-document forms, "One answer is longer than its blank. …" | **As built,** in "Texts and labels" ("Before you build"). They follow the table's pattern; the owner reviews them with the rest on the phone (O67) |
+| S06-6, 9 | The format of "Characters that won't print": each character once, with the first place it is, "; " between, up to five; then ", and n more places" counting every place not named | **As built,** in "Texts and labels". It replaces the table's "and 3 more places after five": counting every unnamed place tells the owner how many places to look at, which the old wording didn't |
+| S06-7, 1 | "This year's report couldn't be loaded." for a failure that isn't the form's file | **As built,** in "Texts and labels" |
+| S06-7, 2 | A failed share shows "The CSV file couldn't be written." | **Better wording:** "The CSV file couldn't be shared.", the pattern of "The PDF couldn't be shared." The file was written, so "written" is wrong. S06-13 AC11 (it adds the PDF's share failure to `report_screen.dart` anyway); S06-7 doesn't reopen |
+| S06-7, 3 | Home's "Annual report" sits under the 3-of-7 card, so it shows only while a plan is in effect for the year shown; Property details' row opens the screen for any property and year | **As built.** A year with no plan in effect has no 3-of-7 to report against, and its report is still reachable from Property details, where the advice says no plan was in effect. The owner judges the placement on the phone with the texts (O67); no question |
+| S06-7, 4 | The screen's year choice is its own: it doesn't change Home's year or the route | **As built** |
 
 ## Out of scope for v0.6.0
 
@@ -4029,6 +4302,11 @@ which become a wire format (D6) when v0.6.0 ships, so Q232 is answered,
 or its assumption accepted, before then. Each has the assumption the
 developer uses meanwhile.
 
+(Updated on 2026-12-10.) Q233 and Q234 are closed by the architect's
+round 3, Q235 by O71 and Q236 by O70. Q237 to Q239 are new, the
+owner's, from O71's rule (S06-11 AC6); none changes what is stored, and
+S06-11 is built on their assumptions meanwhile.
+
 | # | For | Question | Recommended | Assumption meanwhile |
 | --- | --- | --- | --- | --- |
 | Q227 | The owner | Use the texts in "Texts and labels" as written: the design's, and the analyst's where the design gives none (the screen's title, the advice's wording, the build's messages, the cover without the form)? Any one can change later. | **Yes** | **Answered by O67 (2026-12-08):** yes, as written; the owner reviews them on the phone before v0.6.0 ships. Each is one text in the code and its tests; nothing stored depends on any. The texts for a report without the form are gone (O68) |
@@ -4037,8 +4315,13 @@ developer uses meanwhile.
 | Q230 | The owner | Should the year on the form's first page print in bold, as Word prints it? TPWD's Word file sets the year in Times New Roman bold. The five font files (O65) have Times New Roman's stand-in only in regular, so the year would print in the right typeface but lighter. A sixth file, Liberation Serif Bold (0.37 MB, the same maker and license), makes it bold (design 6.7, 10). Added on 2026-12-08. | **Yes, add it** (the architect): the same reasoning that added the fifth file for the page numbers, and the year is on the first page of every report | Five files: the year prints in Liberation Serif regular at 10 pt (S06-10 AC1: a face the app doesn't bundle prints in its family's regular file), and the release notes list the difference. If yes, S06-10 adds the sixth file (its notes). Nothing stored and nothing in the form's file depends on it; the file can be added in any later version |
 | Q231 | The owner | If Word's own PDF of the blank form (Q226) has a tenth page with nothing on it but the footer, should the app print that empty page too? By the measurements so far, the form's last paragraph, which prints nothing, falls just past page 9's end: either Word prints an empty tenth page, or page 9's five computed blocks are about 7 pt too tall. Only the owner's PDF will say (design 6.7, rule 7). Added on 2026-12-08. | **No, don't print it** (the architect): a numbered sheet with nothing on it helps nobody at the appraisal district, and a filled-in form needs the same rule anyway | No: the app never prints a form page with only a footer on it (rule 7; S06-10 AC2 and AC7). If the PDF has ten pages, S06-17 AC8 tells the architect before anything changes, and the release notes list it under "Where 'identical' does not hold" |
 | Q232 | The owner | Accept D56 and the amendments to D49, D50 and D54 (design 8)? In short: a restore says "made by a newer version" before it calls a backup damaged (D56); a row of the form grows by what Word would grow it, and the app prints no empty form page (D49); a practice that fits several of TPWD's items can be put in more than one, and stays there next year (D50); and the words an export writes in its Activity and similar columns never change (D54). Added on 2026-12-08. | **Yes to all four** (the architect) | As proposed: S06-20 (D56); S06-19 and S06-10 AC1, AC2, AC5, AC7 and AC12 (D49); S06-4, S06-6 and S06-9 (D50); S06-7 AC8 (D54). D50's values become a wire format when v0.6.0 ships, so Q232 is answered, or this assumption accepted, before then ("Release conditions") |
-| Q233 | The architect | Should an `item_for` answer be refused when the form lists its practice in one item only (for example `pwd888.item_for.brush_management.habitat.brush_management`)? Design 6.6 and 6.10 refuse only a missing item or an unlisted catalog key, so S06-4 accepts and carries it; S06-6 reads `item_for` only for practices with several candidates, so such a row is inert. QA's round 2, observation 10 (S06-4's reading 1). Added on 2026-12-08. | **No change** (QA): a pair's meaning shouldn't depend on how many items list a practice in one revision of the form | As built: accepted and carried, never read for a one-item practice, and S06-9 never offers it. If closed "No change", QA's "QA S06-4 AC5 (round 2, as built, observation 10) …" in `report_service_test.dart` loses "(as built)" (T3); if refused, S06-4 reopens (`answerSpec`'s `item_for` case and the test "S06-4 AC2, Q228 (b): an item_for answer is refused …") |
-| Q234 | The architect | Design 6.7's rule 7 says the blocks after the last one that draws never start a page, but `flowForm` (`app/tool/generate_form_layout.dart`) applies a block's forced page start before it looks for trailing blocks, so an empty block at the form's end that starts a page still opens one, a page with only a footer (Q231). No PWD-888 block does this (b328 doesn't start a page), so the blank form and the reference table are right. Should `layoutForm` (S06-10) apply rule 7 to forced starts too, and `flowForm` follow? QA's round 2, observation 13. Added on 2026-12-08. | **Yes** (QA): `layoutForm` applies rule 7 to forced starts too, and `flowForm` follows the next time the generator is changed | As built: S06-17 and S06-10 don't change for it, since no block of the bundled form is affected; S06-10's QA records whether `layoutForm` has the same edge, not as a failure. QA's "QA S06-17 AC7 (round 2, as built, observation 13) …" in `generate_form_layout_qa_test.dart` changes with the answer (T3) |
+| Q233 | The architect | Should an `item_for` answer be refused when the form lists its practice in one item only (for example `pwd888.item_for.brush_management.habitat.brush_management`)? Design 6.6 and 6.10 refuse only a missing item or an unlisted catalog key, so S06-4 accepts and carries it; S06-6 reads `item_for` only for practices with several candidates, so such a row is inert. QA's round 2, observation 10 (S06-4's reading 1). Added on 2026-12-08. | **No change** (QA): a pair's meaning shouldn't depend on how many items list a practice in one revision of the form | As built: accepted and carried, never read for a one-item practice, and S06-9 never offers it. If closed "No change", QA's "QA S06-4 AC5 (round 2, as built, observation 10) …" in `report_service_test.dart` loses "(as built)" (T3); if refused, S06-4 reopens (`answerSpec`'s `item_for` case and the test "S06-4 AC2, Q228 (b): an item_for answer is refused …"). **Answered by the architect's round 3 (2026-12-08; recorded on 2026-12-10):** no change. Whether a pair is valid asks only whether this build's form has that item listing that catalog key; an `item_for` answer is read only for a practice with several candidate items (design 6.6). S06-6 AC6 holds the reading; QA's test loses "(as built)" in its next round (S06-4's note) |
+| Q234 | The architect | Design 6.7's rule 7 says the blocks after the last one that draws never start a page, but `flowForm` (`app/tool/generate_form_layout.dart`) applies a block's forced page start before it looks for trailing blocks, so an empty block at the form's end that starts a page still opens one, a page with only a footer (Q231). No PWD-888 block does this (b328 doesn't start a page), so the blank form and the reference table are right. Should `layoutForm` (S06-10) apply rule 7 to forced starts too, and `flowForm` follow? QA's round 2, observation 13. Added on 2026-12-08. | **Yes** (QA): `layoutForm` applies rule 7 to forced starts too, and `flowForm` follows the next time the generator is changed | As built: S06-17 and S06-10 don't change for it, since no block of the bundled form is affected; S06-10's QA records whether `layoutForm` has the same edge, not as a failure. QA's "QA S06-17 AC7 (round 2, as built, observation 13) …" in `generate_form_layout_qa_test.dart` changes with the answer (T3). **Answered by the architect's round 3 (2026-12-08; recorded on 2026-12-10):** yes, and `layoutForm` already does it: rule 7 comes before rule 2, so a block after the last one that draws never starts a page, even when the form's file says it starts one (design 6.7, rule 7). S06-10 AC7 gains QA's test; S06-17 AC7 makes `flowForm` follow, built with AC8 at the latest, the committed files unchanged byte for byte, and replaces QA's "(as built, observation 13)" test with one that holds the rule (T3) |
+| Q235 | The owner | When a property's name has an emoji in it, should the PDF's title show the name as typed? The title is what a PDF app shows as the document's name; no page prints it. As built, it showed two "�" marks where the emoji is, and a no-break space showed as "€" (design 6.8, 10). Added on 2026-12-10, from the architect's round 3. | **Yes, as typed** (the architect) | **Answered by O71 (2026-12-10), differently from the recommendation:** "Shouldn't we just strip the emoji and white space". The PDF's properties (title, subject) leave out emoji, and their spaces are tidied: a no-break space becomes a space, a run of spaces becomes one, the ends are trimmed; "Oak Hollow 🦌" gives "Oak Hollow". The form's pages are unchanged. S06-11 AC6 states the rule exactly; Q237 to Q239 are what it left open |
+| Q236 | The owner | Accept the amendments to D52 and D53 (design 8, round 3)? What the app uses from inside `pdf` sits in one file and is held by tests that read the built PDF, and `pdf` is upgraded only on purpose (D52); the PDF's letter widths are exactly the fonts', each font is embedded once and named as the PDF format asks, and the file's properties are written so any name reads right (D53). Added on 2026-12-10, from the architect's round 3. | **Yes to both** (the architect) | **Answered by O70 (2026-12-10):** yes to both. S06-11 AC1, AC2, AC3, AC6, AC7 and its notes; S06-12 AC2 and its notes |
+| Q237 | The owner | When an emoji sits between two words with no space around it, as in "Deer🦌Ranch", should the PDF's title read "Deer Ranch" or "DeerRanch"? Added on 2026-12-10, from O71. | **"Deer Ranch":** each emoji leaves a space, which the tidying then merges, so "Oak Hollow 🦌" still gives "Oak Hollow" and no two words are run together | Each emoji leaves a space (S06-11 AC6, step 1). If the owner prefers "DeerRanch", one line of `propertyText` and its test change; nothing stored |
+| Q238 | The owner | If a property's name is nothing but emoji (say "🦌 🦌"), what should the PDF's title be once the emoji are left out? Added on 2026-12-10, from O71. | **"2026 Wildlife Management Annual Report",** without the dash and the name. The share sheet's file name still carries the name as typed | The title without the dash (S06-11 AC6). The other choice is a stand-in such as "Property", as the safe file name uses when a name is empty (S06-7 AC3); either is one line of `propertyText`'s caller |
+| Q239 | The owner | Should the title keep symbols that Unicode also lists as emoji but that are usually typed as plain text, such as "©", "®", "™", "♥" or "✔" (for example "Smith Ranch™")? Added on 2026-12-10, from O71. | **Keep them** when typed as text, and leave them out only in their emoji style, the colored form a phone's emoji keyboard types (with U+FE0F after the symbol). The plain forms are ordinary text, and "©", "®" and "™" also print on the form's pages | Kept as text; their emoji style goes (S06-11 AC6, steps 1 and 2). If the owner wants them gone too, the rule takes them by name, one list in `propertyText` |
 
 ## Phone checks carried from Sprint 5
 
@@ -4153,6 +4436,8 @@ the D50 amendment that records it is Q232.)
 Where the design leaves something undecided or reads two ways, and what
 this backlog does. Q228 is answered by the architect and Q229 by O68
 (updated on 2026-12-08); Q230 to Q232 are the owner's (Open questions).
+(Updated on 2026-12-10: Q233 and Q234 are answered by the architect,
+Q235 by O71 and Q236 by O70; Q237 to Q239 are the owner's.)
 
 1. **S06-2 needs S06-17's reader.** S06-2's criterion 4 numbers the
    fields 1 to 476 as the Word file has them and its criterion 5 checks
@@ -4227,3 +4512,20 @@ this backlog does. Q228 is answered by the architect and Q229 by O68
 17. **"Without rule 7, ten pages"** (S06-10 AC2, 2026-12-08). The design
     asks the test to hold it but names no way to turn the rule off.
     Read: the developer chooses and says so in the handoff.
+18. **The PDF's properties and O71** (2026-12-10). Design 6.8 (round 3)
+    says "the fix is not to clean the name" and recommends the title as
+    typed (Q235). The owner chose otherwise (O71): the title and subject
+    leave out emoji and tidy their spaces. Both halves hold together:
+    the properties are still written as UTF-16 (O70), which a curly
+    apostrophe or an accent needs, and the name is cleaned first. Design
+    6.8 and section 9's AC6 sentence ("as typed, recommended") still
+    say otherwise until the architect revises them; O71 is the record
+    meanwhile, and S06-11 AC6 is built from it. O71 named which spaces
+    are tidied but not which characters are emoji; S06-11 AC6 states
+    that from Unicode's emoji properties, and Q237 to Q239 ask the
+    owner the three cases it couldn't settle.
+19. **Developer 2's S06-11 reading 8** (Pillow for `tool/forms/overlay.py`)
+    is settled by O69 (2026-12-10): approved, run by hand, never shipped
+    or run in CI. The main session added it to
+    `tool/forms/requirements.txt`; CLAUDE.md's stack table is the main
+    session's edit.
