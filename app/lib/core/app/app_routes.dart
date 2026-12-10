@@ -170,6 +170,14 @@ abstract final class AppRoutes {
     queryParameters: {reportYearParam: '$year'},
   ).toString();
 
+  /// The editor of the report form's item [itemKey] (such as
+  /// `habitat.brush_management`) for [propertyId]'s [year] (S06-9 AC1),
+  /// over the report screen.
+  static String reportItem(String propertyId, int year, String itemKey) => Uri(
+    path: '/properties/$propertyId/annual-report/items/$itemKey',
+    queryParameters: {reportYearParam: '$year'},
+  ).toString();
+
   /// The guided plan import (S01-8, S01-9).
   static String importPlan(String propertyId) =>
       '/properties/$propertyId/import';

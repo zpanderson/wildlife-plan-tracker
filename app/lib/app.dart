@@ -34,6 +34,7 @@ import 'features/properties/place_on_map_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_details_screen.dart';
 import 'features/properties/property_form_screen.dart';
+import 'features/reports/item_editor_screen.dart';
 import 'features/reports/report_screen.dart';
 import 'features/schedule/agenda_screen.dart';
 import 'features/schedule/chore_editor.dart';
@@ -306,6 +307,25 @@ GoRouter buildRouter({
           ),
         );
       },
+      routes: [
+        // An item's editor (S06-9 AC1): a route with no year, or an item
+        // the editor doesn't offer (the certification, AC9), is not found.
+        GoRoute(
+          path: 'items/:itemKey',
+          builder: (_, state) {
+            final year = int.tryParse(
+              state.uri.queryParameters[AppRoutes.reportYearParam] ?? '',
+            );
+            if (year == null) return const NotFoundScreen();
+            return ReportItemEditorScreen(
+              propertyId: state.pathParameters['propertyId']!,
+              year: year,
+              itemKey: state.pathParameters['itemKey']!,
+              notFound: const NotFoundScreen(),
+            );
+          },
+        ),
+      ],
     ),
     // The Plan screen and "Edit plan" (S02-13). The wizard is the screen's
     // child, so closing it opened on its own still leads to the Plan screen.

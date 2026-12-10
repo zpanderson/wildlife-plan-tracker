@@ -2111,7 +2111,7 @@ stored-like values are AC8's column values and AC9's blank.
 
 ### S06-8 The report screen: reviewing the year's form
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-9, RPT-11, NFR-5, NFR-10, NFR-15, D25, D52, D55, O64; design 6.1, 6.10
 
 As a landowner, I want to see the year's form as the PDF will print it,
@@ -2172,9 +2172,99 @@ before I build and sign it.
 - Until S06-13, no "Build PDF". "The package" has no switch for the
   form: every report prints it. (Updated on 2026-12-08 for O68.)
 
+**Handoff (developer, 2026-12-10)**
+
+Built on `512c06f` with S06-9 in the same tree (one run for both, in
+S06-9's handoff). No package, no schema change, nothing stored; every
+text is from "Texts and labels" but those named in reading 1.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/domain/report/report_review.dart` (new, pure): the review's
+  and the editor's texts, `valueSourceText` (AC3), `showsOpen` and
+  `showsField` (AC2), `isReviewed` (the certification never is),
+  `fieldLabel`, `choiceText`, `signPage` and `longAnswerCount` (AC8,
+  from `layoutForm`'s `pageOfField` and `grown`), `estimatedPdfBytes`
+  (150 KB and 250 KB a photo, one place), `packageSectionsText`,
+  `packageCountsText`, `aboutSizeText` (AC6), `yearHasAnswers`.
+- `lib/core/catalog/form_fonts_provider.dart` (new): `formFontsProvider`,
+  the five bundled fonts' metrics read once from the asset bundle (S06-13
+  can reuse it).
+- `lib/core/app/report_providers.dart`: `yearFormPagesProvider` (the
+  year's `layoutForm` of `printedValues`, again when the report changes;
+  null while fonts or report load) and `earlierAnswersYearProvider`
+  (S06-9's offer and menu).
+- `lib/features/reports/report_screen.dart`: under the property's name,
+  "Before you build", "The form", "The package", then "Export CSV" (design
+  6.1's order). The advice is `reportAdvice` with the layout's
+  unprintable places, page count and long answers, and the estimate as
+  `pdfBytes` (the 20 MB advice before a build).
+- `lib/features/reports/advice_list.dart` (new): each advice through
+  `AdviceView` (source, "Recommendation" and "Based on", or the note).
+- `lib/features/reports/form_review.dart` (new): the form by part. A part
+  whose one item repeats its title (I, II, III, V) is headed by that
+  item's tile; each item's tile opens its editor (S06-9). Part I's lines
+  each with "Edit in Property details" (pushes Property details); Part
+  II's seven boxes with the reading and the unplanned work hint; Part IV
+  by activity: open items with their fields, then the lines of their own,
+  then "Not done this year (n)" (an `ExpansionTile`, closed); Part V's
+  attachments, then "The signature and date are left blank, for you to
+  sign in ink." and, once laid out, "Sign and date: page 9".
+- `lib/features/reports/package_section.dart` (new): the three lines.
+- `test/features/reports/report_screen_test.dart` (S06-7's tests,
+  adapted, nothing loosened): "Export CSV" is now after the review, so
+  the taps scroll to it first (`tapExport`); the two "name under the
+  title" checks find the name in its keyed line, as Part I now repeats it
+  as the tract's name; AC5's second tap waits for the message to go, as
+  the SnackBar covers the screen's last button.
+- `test/support/system_bar_surfaces.dart`: the "Annual report" row's
+  `shows` is "Before you build" ("Export CSV" isn't built when the screen
+  opens).
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `features/reports/report_screen_test.dart`, "S06-8 AC1" (2): sourced advice followed by "Source: …", a Recommendation between its label and "Based on: …", a note alone, the revision last; every button and tile enabled from top to end |
+| 2 | `features/reports/form_review_test.dart`, "S06-8 AC2" (4): Part I's nine links and one opening Property details; Part II's order, readings ("In progress: 12.5 of 60 acres", "Met", "Not started", "Not in plan"), boxes and the hint; Part IV's open items, "Not done this year (7)" and "(5)" (an answered item opens), a closed item's editor; Part V's box and ink line, no certification. `core/domain/report/report_review_test.dart` (3): `showsOpen`, `showsField`, `fieldLabel`, `choiceText` |
+| 3 | `form_review_test.dart`, "S06-8 AC3": the five sources on one screen; `report_review_test.dart`: the same, and none for the year and Part V's attachments |
+| 4 | `form_review_test.dart`, "S06-8 AC4": "Not on TPWD's list for this activity" on a catalog practice with no item and on the plan's own words; "may belong here" and "Put it here" on both riparian candidates, none on brush management |
+| 5 | `form_review_test.dart`, "S06-8 AC5": 2025 shows the line in Part I; 2026 doesn't |
+| 6 | `report_screen_test.dart`, "S06-8 AC6" (2): ten photos and a receipt, "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents", "10 photos, 1 document", "About 3 MB"; 2025 with nothing. `report_review_test.dart` (2): 31 photos "About 8 MB", rounding |
+| 7 | `report_screen_test.dart`, "S06-8 AC7": an entry, an answer and the county changed while open |
+| 8 | `form_review_test.dart`, "S06-8 AC8" (3): "Sign and date: page 9" on the blank form; twenty lines in Part V's box leave TPWD's notice alone on page 10, still page 9, with "One answer is longer than its blank. The form will have 10 pages, not 9."; three long answers ("Three answers …", page 11) and "☐" listed. `report_review_test.dart` (3) |
+| 9 | `report_screen_test.dart`, "S06-8 AC9" (2, 2026 and 2025): 320 dp, 200% text, scrolled top to end with each closed group opened (seven), tap-target guidelines at every step, no exception |
+
+*Readings and questions*
+
+1. **For the analyst: texts the table doesn't give.** "1 photo, 1
+   document" and "0 photos, 0 documents" (the table's plural example);
+   "About 1 MB" for anything under 1.5 MB (whole megabytes, rounded, at
+   least 1, as the advice rounds); after "Put it here" the item shows the
+   practice's description (the plan's words) above "Take it out", so two
+   practices in one item can be told apart.
+2. **For the analyst: no source line for the year and Part V's
+   attachments** (S06-6's reading 7: `FormValueSource.report`): none of
+   design 6.1's five fits; a sixth ("From this report"?) would be new
+   text.
+3. **Which items open** (AC2): work, an answer, any value the log or the
+   map gives (so predator control's activity-wide "Additional
+   Information" opens when the activity has work), or a practice that
+   may belong there. The rest are closed.
+4. **Part I's links** are on all nine lines, the year's included (AC2's
+   "each"). Part II's reading is under the box's label, not beside it,
+   for 320 dp.
+5. **A practice that may belong in several items**, on its own line,
+   isn't labeled "Not on TPWD's list for this activity" (it is on the
+   list, twice or more); its candidates say "may belong here".
+6. **The page to sign** shows once the fonts are loaded (a moment after
+   the screen); a form file without `layout` shows none.
+7. **"Export CSV" is at the end** (design 6.1), below "The package". A
+   SnackBar covers it for four seconds after a message.
+
 ### S06-9 Editing answers, and "Start from last year"
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-9, RPT-10, NFR-5, NFR-14, NFR-15, D31, D41, D42, D45, D48, D50; design 6.1, 6.6
 
 As a landowner, I want to fill in the parts of the form only I know, and
@@ -2232,6 +2322,109 @@ changed.
   offer), `report_screen.dart` (the menu), `surface_scan.dart`.
 - Part I's lines are edited here too: an answer holds for this year only.
 - Save passes what the editor opened with beside what it has now (D41).
+
+**Handoff (developer, 2026-12-10)**
+
+Built on `512c06f` with S06-8 in the same tree. No package, no schema
+change; the only writes are S06-4's (`saveAnswers`, `writeAnswer`,
+`keepAnswer`, `startFromYear`).
+
+*What changed* (paths under `app/`)
+
+- `lib/features/reports/item_editor_screen.dart` (new):
+  `ReportItemEditorScreen`, a form with a session (D42) and a
+  `DiscardGuard`, titled with the item's title (and the title again in
+  the body, as the bar cuts a long one). Fields by kind, nested ones
+  indented, TPWD's `group` heading once: a `CheckboxListTile`; a
+  `ChoiceChip` for each option (tapping the chosen one again chooses
+  neither, `''`); a line; a box of 3 to 10 lines with Flutter's counter
+  (`maxLength` 2,000, never enforced); a kind this build doesn't know as
+  its label. Errors as typed (`maxLengthError`, trimmed, "Use 200
+  characters or fewer"). Under a field with an answer, "Use the app's
+  value"; under a copied answer as opened, "Copied from 2025". Save:
+  `validateAndReveal`, then `saveAnswers(opened:, values:)` (D41), then
+  closes; refused: "The answers couldn't be saved." and it stays (D45).
+- `lib/core/app/app_routes.dart`, `lib/app.dart`: `reportItem(propertyId,
+  year, itemKey)`, `/properties/<id>/annual-report/items/<itemKey>?year=
+  2026`, a child of the report's route. No year, the certification (AC9)
+  or an item the form doesn't have: "Page not found".
+- `lib/features/reports/form_review.dart`: "Start from 2025's answers"
+  with its line, at the top of "The form", while the year has no answer
+  (`yearHasAnswers`) and an earlier year has (AC4); "Keep" under each
+  copied answer; "Put it here" and "Take it out" on each candidate
+  (`FilledItem.candidates`, so never on a practice the form lists in one
+  item: Q233's reading).
+- `lib/features/reports/report_screen.dart`: the menu (a
+  `PopupMenuButton`, so no new `showMenu` for the scan) with "Copy
+  answers from 2025" whenever an earlier year has answers; the offer and
+  the menu are one call, `startFromYear`, which fills only unanswered
+  fields, then "Copied 37 answers from 2025." / "Copied 1 answer …" / "No
+  answers to copy from 2025.". Keep, Put and Take write through S06-4's
+  repository. All four go through `_writeAnswers`: after the wait, `if
+  (!asked.still) return;` (D48; S05-18's scan of `lib/features/reports`
+  passes with no exemption); a refusal or failure shows "The answers
+  couldn't be saved.".
+- `lib/core/widgets/form_session.dart` (**shared by every form**): a
+  refusal that answers after the form has gone shows nothing; it was
+  shown through the app's messenger over whatever replaced the form.
+  Found by "S06-9 AC6: … a save that then is refused …", which failed
+  before the change (a SnackBar on Home).
+- `test/support/system_bar_surfaces.dart`: the row "Annual report: an
+  item's editor", scan key `route '/properties/:propertyId/annual-report'
+  > 'items/:itemKey'`, `shows` the editor's Save.
+- `test/support/report_review_helpers.dart` (new): `ReviewWorld` (the app
+  with the bundled form and fonts, a ranch whose plan fills Part IV each
+  way the review shows), `HeldAnswerRepository` and `HeldReportService`
+  (refuse or hold), `showInReview`, `tapInReview`,
+  `expectReviewGuidelines`.
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `features/reports/item_editor_screen_test.dart`, "S06-9 AC1" (4): the title, a box, a line and a box of several lines with "n/2000", each with the app's value; 201 "é" and 2,001 characters show their errors as typed, nothing cut, Save blocked; a choice: Yes, No, No again is neither, Save writes `''`, then "Use the app's value" writes null; a kind the build doesn't know (the form given with `drawing`) is its label only |
+| 2 | `item_editor_screen_test.dart`, "S06-9 AC2" (4): only the two changed fields written, closed, "You wrote this" on the review; no change writes nothing; Back with no change asks nothing, with a change "Discard changes?", "Keep editing" keeps the text, "Discard" writes nothing; a box checked and cleared again asks and writes `no` |
+| 3 | `item_editor_screen_test.dart`, "S06-9 AC3": a line and a box answered; each shows the app's value and Save writes null; the review shows 12.5 again |
+| 4 | `report_screen_test.dart`, "S06-9 AC4" (4): the offer only with 2025's answers and none in 2026 (not on 2025's own screen), with its line; "Copied 2 answers from 2025." (Part I's phone and an item's own box not copied), each "Copied from 2025", the advice "2 answers …"; "Copied 1 answer from 2025."; the menu fills only the unanswered field, then "No answers to copy from 2025.". `form_review_test.dart`, "S06-9 AC4": "Keep" clears the mark and the advice says "1 answer …". `item_editor_screen_test.dart`, "S06-9 AC4": the mark in the editor until edited; Save clears it |
+| 5 | `item_editor_screen_test.dart`, "S06-9 AC5": the message, the editor open with "13", nothing written, then Save works; `report_screen_test.dart`, "S06-9 AC5": a refused copy; `form_review_test.dart`, "S06-9 AC5, AC6": a refused "Put it here" |
+| 6 | `item_editor_screen_test.dart`, "S06-9 AC6" (3): Back while saving says "Saving…" and the editor stays; with the app sent to Home while it saves, a save that ends, and one that is refused, show nothing and change nothing on screen. `report_screen_test.dart`, "S06-9 AC6" (2): a copy after Back, and after the Plan screen was opened over it. `form_review_test.dart`: "Put it here" after Back |
+| 7 | `form_review_test.dart`, "S06-9 AC7" (2): "Put it here" writes `yes`, the box is checked from the practice's work and its own line goes; a second candidate leaves the first `yes`; "Take it out" writes `no` and "may belong here" is back. Q233: no Put or Take on brush management, whose `item_for` answer `no` changes nothing |
+| 8 | `item_editor_screen_test.dart`, "S06-9 AC8" (3): brush management, the watering facilities (38 fields) and Part III at 320 dp and 200% text, scrolled to the end, guidelines at every step. The guard list's row (S04-43's tests pass) |
+| 9 | `form_review_test.dart`, "S06-9 AC9": no tile for the certification and its route is "Page not found" |
+| — | `core/domain/report/report_review_test.dart`, "S06-9 AC4" (2): `yearHasAnswers` and the texts |
+
+*Runs* (S06-8 and S06-9, one tree)
+
+- `flutter analyze`: no issues. `dart format --set-exit-if-changed lib
+  test tool`: 0 changed.
+- The committed shards (T4), two at a time: shard 1 of 3, 248 files,
+  3,515 passed, 3 skipped (30:03, beside shard 2); shard 2, 247 files,
+  3,320 passed, and `core/data/write/write_path_analyzer_test.dart`'s
+  three did not complete (the kernel killed the analyzer for memory
+  while two shards ran); run alone after, its 3 passed (1:09); shard 3,
+  247 files, 3,569 passed, 9 skipped (27:55).
+- `TZ=Australia/Sydney flutter test test/features/reports/
+  test/core/domain/report/report_review_test.dart test/core/widgets/`:
+  221 passed.
+
+*Readings and questions*
+
+1. **Any touch makes an answer:** a box checked and cleared writes `no`,
+   a choice chosen and unchosen writes `''`, a line typed back to the
+   app's value writes that text. Only "Use the app's value" goes back to
+   null. So "Discard changes?" asks after any touch.
+2. **For the analyst: the editor's Save** is "Save", as the other editors
+   say it; the table names none. The box's counter is Flutter's ("12/2000",
+   no comma). Its load failure reuses S06-7's "This year's report couldn't
+   be loaded." (S06-7's reading 1) or About's form message.
+3. **A failed copy, "Keep", "Put it here" or "Take it out"** shows "The
+   answers couldn't be saved." (the table gives it for a save).
+4. **The menu** offers "Copy answers from 2025" whenever an earlier year
+   has answers, while the offer shows too; the two are one call.
+5. **D48 in the editor:** Back can't leave while it saves ("Saving…",
+   D42), so AC6 is shown with a navigation that replaces the app (as a
+   restore or a tapped reminder could); the `FormSession` change above
+   covers every form.
 
 ### S06-10 The form's pages: layout, growth, fonts and characters
 

@@ -1,0 +1,209 @@
+/// The report screen's review of the year's form and its answers (S06-8,
+/// S06-9; RPT-9, RPT-10; reports design 6.1, 6.6, 7; "Texts and labels" in
+/// `docs/backlog/sprint-06.md`): the texts the screen and the item editor
+/// show, and the small rules they read (which items show open, where a
+/// value came from, the package's estimate, the page to sign). Pure: it
+/// reads only the year's report (S06-5), the form worked out (S06-6) and
+/// the form's pages (S06-10).
+library;
+
+import 'dart:math' as math;
+
+import '../formatting.dart';
+import 'answer_rules.dart';
+import 'form_definition.dart';
+import 'form_layout.dart';
+import 'form_values.dart';
+import 'year_report.dart';
+
+// ------------------------------------------------------- the screen's parts
+
+/// The report screen's parts, top to bottom (design 6.1).
+const beforeYouBuildTitle = 'Before you build';
+const theFormTitle = 'The form';
+const thePackageTitle = 'The package';
+
+// ---------------------------------------------------------------- the form
+
+/// The link beside each Part I line (S06-8 AC2).
+const editInPropertyDetailsLabel = 'Edit in Property details';
+
+/// Part V's line in place of the certification's fields (S06-8 AC2;
+/// design 7, O64).
+const signInInkText =
+    'The signature and date are left blank, for you to sign in ink.';
+
+/// The page to sign (S06-8 AC8): "Sign and date: page 9".
+String signPageText(int page) => 'Sign and date: page $page';
+
+/// An activity's closed group of items with no work and no answer (S06-8
+/// AC2): "Not done this year (12)".
+String notDoneThisYearLabel(int count) => 'Not done this year ($count)';
+
+/// A candidate item for a practice with several (S06-8 AC4).
+String mayBelongHereText(String practice) =>
+    'Your plan\'s "$practice" may belong here.';
+
+/// Puts the practice in a candidate item: `yes` (S06-9 AC7).
+const putItHereLabel = 'Put it here';
+
+/// Takes the practice out of an item it was put in: `no` (S06-9 AC7).
+const takeItOutLabel = 'Take it out';
+
+/// The line on a past year (S06-8 AC5; design 6.6).
+String pastYearLineText(int year) =>
+    "Owner and property details are today's. Change a line here if it was "
+    'different in $year.';
+
+/// A value's sources (S06-8 AC3; design 6.1).
+const fromYourLogText = 'From your log';
+const fromTheMapText = 'From the map';
+const fromPropertyDetailsText = 'From property details';
+const youWroteThisText = 'You wrote this';
+
+/// A copied answer's line (S06-8 AC3, S06-9 AC4): "Copied from 2025".
+String copiedFromText(int year) => 'Copied from $year';
+
+/// Clears a copied answer's mark (S06-9 AC4).
+const keepLabel = 'Keep';
+
+/// Where [field]'s value comes from, as the screen says it; null when the
+/// screen names no source: the report's own values (its year, Part V's
+/// attachments), for which design 6.1 gives no words, and a field with no
+/// value.
+String? valueSourceText(FilledField field) => switch (field.source) {
+  FormValueSource.log => fromYourLogText,
+  FormValueSource.map => fromTheMapText,
+  FormValueSource.propertyDetails => fromPropertyDetailsText,
+  FormValueSource.answer => switch (field.copiedFromYear) {
+    final year? => copiedFromText(year),
+    null => youWroteThisText,
+  },
+  FormValueSource.report || FormValueSource.none => null,
+};
+
+/// Whether the review lists [item]: every item but the certification's,
+/// whose signature and date are left for ink (S06-8 AC2, S06-9 AC9).
+bool isReviewed(FormItem item) => item.key != certificationItemKey;
+
+/// Whether [item] shows open in its activity (S06-8 AC2): it has work this
+/// year (a practice filled into it, or a value worked out from the log or
+/// the map), an answer, or a practice that may belong in it. The rest are
+/// under "Not done this year (n)".
+bool showsOpen(FilledItem item) =>
+    item.hasWork ||
+    item.hasAnswer ||
+    item.candidates.isNotEmpty ||
+    item.fields.any((field) => field.value.isNotEmpty);
+
+/// Whether the review shows [field] of an item in Part IV: it prints
+/// something, or it has the year's answer (an empty one is "blank on
+/// purpose").
+bool showsField(FilledField field) =>
+    field.field.kind != FormFieldKind.unknown &&
+    (field.value.isNotEmpty || field.isAnswered);
+
+/// The words beside [field] on the screen and in the editor: its own label,
+/// else the label of the field it belongs to ([parentLabel]), else the
+/// item's title (an item's own box has no label: the title says what it
+/// is).
+String fieldLabel(FormFieldDef field, FormItem item, {String? parentLabel}) =>
+    field.label ?? parentLabel ?? item.title;
+
+/// A `choice` field's [value] as its option's label; null for neither.
+String? choiceText(FormFieldDef field, String value) {
+  for (final option in field.options) {
+    if (option.key == value) return option.label;
+  }
+  return null;
+}
+
+/// Whether [report]'s year has any answer (a live row whose value reads as
+/// an answer, `readsAsAnswer`): "Start from 2025's answers" shows only
+/// while it has none (S06-9 AC4).
+bool yearHasAnswers(YearReport report) => report.answers.values.any(
+  (answer) => readsAsAnswer(report.form, answer.fieldKey, answer.value),
+);
+
+/// The page to sign (S06-8 AC8; design 7): the page [pages] draws the
+/// certification's date's blank on, not the form's last page. Null when
+/// the form has no such field.
+int? signPage(FormPages pages, FormDefinition form) =>
+    pages.pageOfField[certificationDateKey(form)];
+
+/// How many answers are longer than their blanks (S06-10 AC13): the fields
+/// whose answers made a row grow, each once.
+int longAnswerCount(FormPages pages) =>
+    {for (final row in pages.grown) ...row.fields}.length;
+
+// ------------------------------------------------------------- the package
+
+/// The PDF's size before a build (S06-8's notes): [photoBytesEstimate] a
+/// photo and [baseBytesEstimate] for the rest; the analyst's assumption,
+/// one place to correct after S06-12 AC7's device check.
+const photoBytesEstimate = 250 * 1000;
+const baseBytesEstimate = 150 * 1000;
+
+/// The PDF's estimated size for [report], in bytes.
+int estimatedPdfBytes(YearReport report) =>
+    baseBytesEstimate + photoBytesEstimate * report.photos.length;
+
+/// A section's name in "The package" (S06-8 AC6); null for the sections
+/// no report has yet (census, the map, expenses).
+String? packageSectionName(ReportSection section) => switch (section) {
+  ReportSection.form => 'Form',
+  ReportSection.cover => 'Cover and index',
+  ReportSection.summary => 'Summary',
+  ReportSection.work => 'Work by activity',
+  ReportSection.photos => 'Photos',
+  ReportSection.documents => 'Supporting documents',
+  ReportSection.census || ReportSection.map || ReportSection.expenses => null,
+};
+
+/// "Sections: Form, Cover and index, Summary, Work by activity, Photos,
+/// Supporting documents".
+String packageSectionsText(Iterable<ReportSection> sections) =>
+    'Sections: ${[for (final s in sections) ?packageSectionName(s)].join(', ')}';
+
+/// "31 photos, 4 documents"; "1 photo, 1 document".
+String packageCountsText({required int photos, required int documents}) =>
+    '${formatNumber(photos)} ${photos == 1 ? 'photo' : 'photos'}, '
+    '${formatNumber(documents)} ${documents == 1 ? 'document' : 'documents'}';
+
+/// "About 12 MB": [bytes] in whole megabytes (1,000,000 bytes, as the
+/// advice rounds them), at least 1.
+String aboutSizeText(int bytes) =>
+    'About ${formatNumber(math.max(1, (bytes / 1000000).round()))} MB';
+
+// ------------------------------------------------------------- the answers
+
+/// The item editor's button on a field with an answer (S06-9 AC3).
+const useAppValueLabel = "Use the app's value";
+
+/// The editor's Save.
+const saveAnswersLabel = 'Save';
+
+/// The offer when the year has no answers and an earlier year has (S06-9
+/// AC4): "Start from 2025's answers".
+String startFromYearLabel(int year) => "Start from $year's answers";
+
+/// The offer's line.
+const startFromYearLine =
+    'Copies what usually stays the same: Part III, practice details and '
+    'Additional Information.';
+
+/// The screen's menu (S06-9 AC4): "Copy answers from 2025".
+String copyAnswersFromLabel(int year) => 'Copy answers from $year';
+
+/// After copying (S06-9 AC4): "Copied 37 answers from 2025.", "Copied 1
+/// answer from 2025.", "No answers to copy from 2025.".
+String copiedAnswersMessage({required int copied, required int fromYear}) =>
+    switch (copied) {
+      0 => 'No answers to copy from $fromYear.',
+      1 => 'Copied 1 answer from $fromYear.',
+      _ => 'Copied ${formatNumber(copied)} answers from $fromYear.',
+    };
+
+/// A refused or failed save, copy, "Keep", "Put it here" or "Take it out"
+/// (S06-9 AC5).
+const answersSaveFailedMessage = "The answers couldn't be saved.";

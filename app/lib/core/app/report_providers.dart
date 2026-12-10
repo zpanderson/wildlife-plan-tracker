@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../catalog/catalog_provider.dart';
 import '../catalog/county_directory_provider.dart';
 import '../catalog/form_file_provider.dart';
+import '../catalog/form_fonts_provider.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
 import '../data/watch_providers.dart';
+import '../domain/report/form_layout.dart';
+import '../domain/report/form_values.dart';
 import '../domain/report/year_report.dart';
 import 'today.dart';
 
@@ -74,4 +77,45 @@ final yearReportProvider = StreamProvider.autoDispose
           .customSelect('SELECT 1', readsFrom: reportTables(db).toSet())
           .watch()
           .asyncMap((_) => read());
+    }, retry: (_, _) => null);
+
+/// The form's pages for the year's report (S06-8 AC8; S06-10): `layoutForm`
+/// of the form worked out (`printedValues`) in the bundled fonts, again
+/// whenever the report changes. The review reads the page to sign, the
+/// page count and the answers longer than their blanks from it. Null while
+/// the report or the fonts load, when either fails, and when the form's
+/// file has no `layout`.
+final yearFormPagesProvider = Provider.autoDispose
+    .family<FormPages?, PropertyYear>((ref, key) {
+      final report = ref.watch(yearReportProvider(key)).value;
+      final fonts = ref.watch(formFontsProvider).value;
+      if (report == null || fonts == null || report.form.layout == null) {
+        return null;
+      }
+      return layoutForm(report.form, report.filledForm.printedValues, fonts);
+    });
+
+/// The latest year before the key's year with an answer of the property
+/// (`ReportService.latestEarlierYear`): what "Start from 2025's answers"
+/// and "Copy answers from 2025" name (S06-9 AC4). Null when there is none.
+/// Worked out again whenever the answers change.
+final earlierAnswersYearProvider = StreamProvider.autoDispose
+    .family<int?, PropertyYear>((ref, key) {
+      final form = ref.watch(formDefinitionProvider);
+      final service = ref.watch(reportServiceProvider);
+      final db = ref.watch(databaseProvider);
+      if (form case AsyncError(:final error, :final stackTrace)) {
+        return Stream.error(error, stackTrace);
+      }
+      if (!form.hasValue) return const Stream.empty();
+      return db
+          .customSelect('SELECT 1', readsFrom: {db.reportAnswers})
+          .watch()
+          .asyncMap(
+            (_) => service.latestEarlierYear(
+              form.requireValue,
+              key.propertyId,
+              key.year,
+            ),
+          );
     }, retry: (_, _) => null);
