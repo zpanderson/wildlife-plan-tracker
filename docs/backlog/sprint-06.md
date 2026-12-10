@@ -1179,7 +1179,7 @@ drops the byte order mark, so compare the file's bytes.
 
 ### S06-4 Answers: writing them, and starting from last year
 
-Status: Failed QA (QA Sprint 6 round 2: D06-1)
+Status: Done (QA Sprint 6 round 3: D06-1 fixed; AC1 to AC7 pass)
 Traces: RPT-9, RPT-10, NFR-14, NFR-15, D5, D11, D27, D41, D45, D50 (as amended, Q232), D55, Q228; design 6.2, 6.4, 6.6, 6.10
 
 **Acceptance criteria**
@@ -1471,7 +1471,7 @@ pair the form has".
 
 ### S06-5 The year's report: the model
 
-Status: Ready for QA (AC10 only, built with S06-7 on 2026-12-08; AC1 to AC9 Done, QA Sprint 6 round 2)
+Status: Done (AC1 to AC9 QA Sprint 6 round 2; AC10 QA Sprint 6 round 3)
 Traces: RPT-1, RPT-2 (as O64 changes it), RPT-5, LOG-8, LOG-14, PHO-4, PHO-5, PHO-10, D2, D7, D12, D37, D51, D52; design 6.5, 6.7
 
 Pure Dart in `core/domain/report/`, and one read in `ReportService`.
@@ -1707,7 +1707,7 @@ Built with S06-7 and S06-6 in one tree (on `760b0ef`, with QA round 2's
 
 ### S06-6 Working out the form
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 3)
 Traces: RPT-9, RPT-10, LOG-7, PLN-11, NFR-15, D11, D16, D49, D50, D51, D55, O18, O64 (Q223); design 6.6, 6.10, 7
 
 Pure Dart in `core/domain/report/`.
@@ -1950,7 +1950,7 @@ their fields.
 
 ### S06-7 Export CSV, and the report screen's route
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 3; AC7 a phone check)
 Traces: RPT-4, RPT-3, D6, D10, D25, D28, D44, D48, D54 (as amended, Q232); design 6.1, 6.9
 
 As a landowner, I want to export the year's entries as a spreadsheet
@@ -2494,7 +2494,7 @@ change; the only writes are S06-4's (`saveAnswers`, `writeAnswer`,
 
 ### S06-10 The form's pages: layout, growth, fonts and characters
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 3; observation 14 on the fonts' source)
 Traces: RPT-1, RPT-2, RPT-9, D49 (as amended, Q232), D52, D53, O62, O64, O65, Q230, Q231; design 5.7, 6.4, 6.5, 6.7
 
 Pure Dart in `core/domain/report/`, and five font assets. Needs S06-17,
@@ -4279,7 +4279,7 @@ are unchanged and are not repeated here, except in short:
 
 ### S06-19 The layout says how a row grows: `room` and `stretch` (data)
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 3)
 Traces: RPT-9, D13, D49 (as amended, Q232), O62; design 5.7, 6.4, 6.7
 
 (New on 2026-12-08: design 9, "Changes proposed on 2026-12-08".)
@@ -4609,6 +4609,19 @@ None changes what is stored, a decision or a package. (Added on
 | S06-7, 2 | A failed share shows "The CSV file couldn't be written." | **Better wording:** "The CSV file couldn't be shared.", the pattern of "The PDF couldn't be shared." The file was written, so "written" is wrong. S06-13 AC11 (it adds the PDF's share failure to `report_screen.dart` anyway); S06-7 doesn't reopen |
 | S06-7, 3 | Home's "Annual report" sits under the 3-of-7 card, so it shows only while a plan is in effect for the year shown; Property details' row opens the screen for any property and year | **As built.** A year with no plan in effect has no 3-of-7 to report against, and its report is still reachable from Property details, where the advice says no plan was in effect. The owner judges the placement on the phone with the texts (O67); no question |
 | S06-7, 4 | The screen's year choice is its own: it doesn't change Home's year or the route | **As built** |
+
+## QA round 3's observation 14
+
+From `docs/qa/sprint-06-report.md`, round 3 (2026-12-10). No defect in
+round 3; D06-1 is fixed.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| 14 | S06-10's five font files are byte for byte Debian's `fonts-liberation` 1:2.1.5-3, not shown to be the Liberation 2.1.5 release tarball's (github.com refused the download to the developer and to QA, HTTP 403). AC1 holds as written | The main session and the owner: compare the five files with `liberation-fonts-ttf-2.1.5.tar.gz` before v0.6.0 ships, from a session or machine that can reach github.com; if one differs, replace it with its size and hash (S06-10's handoff says where) |
+
+**T3:** observation 14 has no "(as built)" test. QA renamed observation
+10's test (Q233 "No change"); observation 13's stays until S06-17 AC7's
+`flowForm` change (design round 3).
 
 ## Out of scope for v0.6.0
 

@@ -27,6 +27,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_metadata.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
@@ -407,7 +409,7 @@ void main() {
       }
     });
 
-    test('QA S06-4 AC5 (round 2, as built, observation 10): an item_for '
+    test('QA S06-4 AC5 (round 2, observation 10): an item_for '
         'answer for a practice the form lists in one item only is copied, as '
         'every pair the form has is', () async {
       const single =
@@ -448,6 +450,75 @@ void main() {
           for (final match in from.allMatches(statement)) match[1]!,
       };
       expect(read, {for (final table in reportTables(p.db)) table.entityName});
+    });
+  });
+
+  group('QA S06-7 AC9 (round 3): "Logged on site" from the rows', () {
+    test('QA S06-7 AC9 (round 3): an entry logged with a position on a '
+        'property with no boundary, and on one whose stored boundary this '
+        'build can\'t read, has a blank "Logged on site" cell in the CSV '
+        'written from the rows', () async {
+      final p = PhotoData();
+      addTearDown(p.close);
+      p.data.stamps.now = DateTime.utc(2026, 9, 15, 12);
+      final service = ReportService(
+        db: p.db,
+        answers: ReportAnswerRepository(
+          p.db,
+          clock: p.data.stamps.clock,
+          currentUserId: p.data.stamps.currentUserId,
+        ),
+      );
+      final column = entryColumns.singleWhere(
+        (c) => c.header == 'Logged on site',
+      );
+      Future<(LoggedSiteStatus, String)> cellFor(String name) async {
+        final property = await p.data.propertyService.save(
+          fields: PropertyFields(name: name, totalAcres: 100),
+          owners: const [],
+          accounts: const [],
+        );
+        if (name == 'Unreadable') {
+          await p.db.customStatement(
+            'UPDATE properties SET boundary = ? WHERE id = ?',
+            ['{"type": "Polygon", "coordinates": "not a shape"}', property.id],
+          );
+        }
+        await p.data.entries.addLogged(
+          EntryFields(
+            propertyId: property.id,
+            activity: Activity.habitatControl,
+            startDate: DateTime.utc(2026, 3, 3),
+            endDate: DateTime.utc(2026, 3, 3),
+            description: 'Cleared a trail',
+          ),
+          LoggedFix.tryCreate(30.015, -97.995, 10),
+        );
+        final inputs = await service.readInputs(property.id, 2026, form: form);
+        final report = buildYearReport(
+          inputs!,
+          year: 2026,
+          today: DateTime.utc(2026, 9, 15),
+        );
+        final work = report.workEntries.single;
+        expect(work.exported.loggedOnSite, isNull, reason: name);
+        // The cell as the file writes it: the row's cell under the header.
+        final lines = csvText(
+          entryColumns,
+          report.exportedEntries,
+        ).substring(1).split('\r\n');
+        final header = lines.first.split(',');
+        final at = header.indexOf('Logged on site');
+        expect(at, isNonNegative);
+        expect(csvCell(column, work.exported.loggedOnSite), '');
+        return (work.loggedSite, lines[1].split(',')[at]);
+      }
+
+      expect(await cellFor('No boundary'), (LoggedSiteStatus.noBoundary, ''));
+      expect(await cellFor('Unreadable'), (
+        LoggedSiteStatus.unreadableBoundary,
+        '',
+      ));
     });
   });
 

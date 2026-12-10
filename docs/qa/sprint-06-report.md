@@ -854,3 +854,313 @@ changes `form_file.dart` (S06-10 touches it too).
 **For the main session:** observations 9, 11 and 12 for the analyst (11
 and 12 before S06-7 writes the CSV); observation 10 for the architect;
 observation 13 for S06-10's developer.
+
+## Round 3: S06-4 (D06-1 retest), S06-5 AC10, S06-6, S06-7, S06-10 and S06-19
+
+On 2026-12-10, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard ee876b8` ("Record O70 (Q236) and O71 (Q235)"). The
+stories are these commits: S06-19 and S06-10, `0d0c84f` (merged as
+`760b0ef`); D06-1's fix, `a22d10e` (merged as `7299e09`); S06-7, S06-6
+and S06-5 AC10, `0d6bf32` (merged as `ab64341`). The architect's round 3
+(`95807a6`: Q233 "No change", Q234 "Yes, and `layoutForm` already does")
+and the owner's O69 to O71 are in the base. `512c06f` (S06-11: `pdf` and
+the renderer) is in the tree too; S06-11 is not in this round, and its
+tests ran only as part of the shards. QA touched no file under `app/lib/`;
+in `docs/backlog/sprint-06.md` it changed only the six stories' Status
+lines and added round 3's observation.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-4 Answers: writing them, and starting from last year | 7 | 7 | 0 | 0 | Done (D06-1 fixed) |
+| S06-5 The year's report: the model (AC10 this round; AC1 to AC9 round 2) | 10 | 10 | 0 | 0 | Done |
+| S06-6 Working out the form | 10 | 10 | 0 | 0 | Done |
+| S06-7 Export CSV, and the report screen's route | 9 | 8 | 0 | 1 (AC7) | Done (AC7 a phone check) |
+| S06-10 The form's pages: layout, growth, fonts and characters | 14 | 14 | 0 | 0 | Done |
+| S06-19 The layout says how a row grows: `room` and `stretch` | 4 | 4 | 0 | 0 | Done |
+
+- **No defect.** D06-1 is fixed: `_Parser.part()` refuses a repeated part
+  key, and QA's round 2 test, which failed on round 2's code, now runs
+  (no `skip`) and passes.
+- **The architect's two round 3 additions hold, as built.** S06-6 AC6: an
+  `item_for` answer, `yes` or `no`, for any of the 42 catalog practices
+  the bundled form lists in one item only changes nothing, field for
+  field, in Part II and in the advice (QA's test; it fails when the code
+  reads such an answer). S06-10 AC7, rule 7: an empty block at the form's
+  end that the form's file marks as starting a page opens no page;
+  `layoutForm` already skips the forced start for a trailing block (QA's
+  tests on the bundled file with b328 so marked, and on small layouts;
+  they fail with that skip removed). `flowForm` still has the edge
+  (observation 13), as the design says, until S06-17 AC7's change.
+- **S06-5 AC10:** the cover lists every version in effect on some day of
+  the year by its dates alone; QA's 365 entries, one on each day of 2026,
+  name only versions on the cover.
+- **S06-7 AC9:** "Logged on site" is blank with no boundary and with an
+  unreadable one, also end to end from the database's rows (QA's test).
+- **S06-19 reproduces:** QA's run of the measuring scripts from a `git
+  archive` of `ee876b8` wrote the committed measured file and logo byte
+  for byte; QA's own reader of the form file finds the pinned rooms, 31
+  one-line blanks, and 44 `stretch` rules of 53 in 22 blocks by the
+  half-height rule, exactly.
+- **One observation, 14 (the fonts' source),** for the main session and
+  the owner. QA added 9 tests and renamed 1 (T3).
+
+### Results of analyze and test (round 3)
+
+Run from `app/` after `git reset --hard ee876b8`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's two changed and two new test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test tool` | 1,191 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests | All passed: **10,352 passed, 12 skipped, 0 failed** (741 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 247 files, 3,275 passed, 8 skipped (28:26), QA's 3 new (`report_service_test.dart` 1, `form_values_qa_test.dart` 2) and the renamed one. Shard 2: 247 files, 3,449 passed, 1 skipped (19:52), QA's 3 (`form_layout_qa_test.dart`). Shard 3: 247 files, 3,628 passed, 3 skipped (16:49), QA's 3 (`year_report_test.dart`). The 12 skipped are round 2's 13 less D06-1's, which now runs. **A first attempt was cut off:** shards 1 and 2 started together beside two other agents' runs, and the machine's memory limit killed both shards' compilers (`dart:frontend_s`, the kernel's log) at about 22 minutes, so the runs hung with no failure reported. QA stopped them by process ID (logs kept as `qa-s06-r3-shardk-attempt1-oom.log`) and reran the three shards one at a time, whole; no file was cut off in the runs counted here (each ends "All tests passed!" and no test is reported failed) |
+| `TZ=Australia/Sydney`: the files with QA's date tests and the stories' date tests (14 files: `year_report_test.dart`, `report_service_test.dart`, `form_values_qa_test.dart`, `form_layout_qa_test.dart`, `test/features/reports/` (2), `export_names_test.dart`, `entry_columns_test.dart`, `csv_text_test.dart`, `form_values_test.dart`, `fill_rules_test.dart`, `report_advice_test.dart`, `report_providers_test.dart`; the developer's list and QA's) | All passed: 186. QA's AC10 dates are calendar dates (D2); S06-7 AC1's 00:30 local on Jan 1, 2027 is Dec 31 in UTC there (observation 85) |
+| Before the shards (UTC): the stories' folders and files (`test/core/domain/report`, `test/core/catalog`, `test/tool`, `test/features/reports`, `test/core/report`, `report_service_test.dart`, `report_answer_repository_test.dart`, `app_licenses_test.dart`, `no_flutter_imports_test.dart`, `layers_test.dart`) | All passed: 649 |
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+
+- `qa-s06-r3-shard1.log` to `qa-s06-r3-shard3.log`, with
+  `qa-s06-r3-shardk-files.txt` for each shard's file list and `.start`
+  and `.end` for its times (Unix seconds); `qa-s06-r3-sydney.log`;
+  `qa-s06-r3-stories.log`; `qa-s06-r3-setup.log`,
+  `qa-s06-r3-analyze.log`, `qa-s06-r3-format.log`;
+- S06-19: `qa-s06-r3-measure.log` (the measuring run in
+  `qa-s06-r3-clone/`, from `qa-s06-r3-clone.tar`, TPWD's three files read
+  in place from `dev-s06-17-tpwd/` with `python3 -I`, their SHA-256s
+  `sources.py`'s) and `qa-s06-r3-s06-19-check.log` (QA's reader,
+  `qa-s06-r3-scripts/s06_19_check.py`, against the files at `448a623`,
+  `qa-s06-r3-pwd888-448a623.json` and `qa-s06-r3-ref-448a623.json`);
+- S06-10 AC1: `qa-s06-r3-fontwidths.log` (QA's reader of `head`, `hhea`,
+  `hmtx` and `cmap`, `qa-s06-r3-scripts/fontwidths.py`);
+  `qa-s06-r3-fonts-dl/` (the release download, refused: HTTP 403);
+- the probes: `qa-s06-r3-probe/app` (a `git archive` of `ee876b8`'s
+  `app/` with QA's test files; `app/lib/` there was changed for each probe
+  and changed back, the worktree's never).
+
+**QA's tests (9 new, 1 renamed)**, all run and passing, formatted, filed
+by unit (T1), importing only `lib/`, packages and `test/support/` (T2):
+
+- `test/core/domain/report/form_layout_qa_test.dart` (new: `layoutForm`'s
+  QA file; 3), `group('QA S06-10 AC7 (round 3): rule 7 comes before rule
+  2')`: the bundled form file with b328 marked `startsPage`, read by
+  `parseFormDefinition`, lays out in nine pages with every block where the
+  blank form has it and the same `pageOfField`, and in ten with rule 7
+  off; with Part V's box at 19 lines and a two-line date the marked b328
+  stays on page 10 beside the notice and opens no eleventh; small
+  layouts: one or two trailing empty blocks that start a page open none,
+  even when the page is full (the trailing block lies past 720 pt); an
+  empty block that starts a page with a drawing block after it still
+  opens one (rule 2); a block that stays with the next keeps its page
+  when the next is a trailing forced start; and each case opens a page
+  with rule 7 off.
+- `test/core/domain/report/form_values_qa_test.dart` (new: `fillForm`'s
+  QA file; 2), `group('QA S06-6 AC6 (round 3): …')`: the bundled form's
+  one-item practices (42) and shared ones (5: riparian and wetland, the
+  two predator practices, forage/grazing/burning/reseeding, nongame
+  surveys); for each of the 42, with work logged, no answer, `yes` and
+  `no` give the same form, every field's value, source, app value and
+  copied year, every item's practices and candidates, the lines of their
+  own, Part II, `printedValues` and the advice; the practice fills its
+  one item and no item has a candidate.
+- `test/core/domain/report/year_report_test.dart`, `group('QA S06-5 AC10
+  (round 3): …')` (3): a past year with a version in effect on Jan 1 only
+  (plan years ended the year before) and one from Dec 31 only, both on
+  the cover, one ended Dec 31 before and one from Jan 1 after not, a
+  draft never; an entry on each of the year's 365 days names a version on
+  the cover, and the cover's versions are exactly those named; the
+  version that counts is Dec 31's; in the current year the cover runs to
+  today (Dec 30: without Dec 31's version; Dec 31: with it); a later year
+  and a year before any version; a leap year's Feb 29-only version is
+  listed, a version that ends the day before it begins never is.
+- `test/core/data/report_service_test.dart`, `group('QA S06-7 AC9 (round
+  3): …')` (1): from the database's rows (`readInputs`, then
+  `buildYearReport` and `csvText`), an entry logged with a position on a
+  property with no boundary (`noBoundary`) and on one whose stored
+  boundary this build can't read (`unreadableBoundary`) has a blank
+  "Logged on site" cell in the written CSV.
+- Renamed (T3, Q233 closed "No change"): "QA S06-4 AC5 (round 2,
+  observation 10): an item_for answer for a practice the form lists in
+  one item only is copied, …" in `report_service_test.dart` (was "(round
+  2, as built, observation 10)").
+
+**Probes** (in the scratch copy, each change alone, then changed back):
+
+| Change to `app/lib/` | QA's test | Result |
+| --- | --- | --- |
+| `layoutForm` applies a forced start to a trailing block too (`&& !trailing` removed) | `form_layout_qa_test.dart` | All 3 fail (9 pages expected, 10 given; 10 and 11; 1 and 2) |
+| `fillForm` reads `no` for a one-item practice (the practice leaves its item) | `form_values_qa_test.dart` | Fails: `grazing_management.checked` blank instead of `yes` |
+| `_versionsInEffect` filters by plan years again | "QA S06-5 AC10 (round 3)" | 2 of 3 fail (the leap-year test has no plan-years case) |
+| `_workEntry` writes "No" for `noBoundary` | "QA S06-7 AC9 (round 3)" | Fails: `false` instead of null |
+
+D06-1's test needed no probe: it failed on round 2's code, without the
+fix, and passes with it.
+
+### S06-4 Answers: writing them, and starting from last year (round 3)
+
+AC1 to AC6 passed in round 2 and are unchanged (`a22d10e` changed only
+`form_file.dart`'s `part()` in S06-4's files); their tests ran in the
+shards.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 to 6 | Round 2's evidence; the tests ran again in the shards and passed | PASS |
+| 7 | `form_file_test.dart`, "S06-4: item_for is reserved" (7) and `catalog_test.dart`'s "no catalog key in practices.json has a dot", read and run. **D06-1 retest:** `_Parser.part()` read: it keeps `_partKeys` and throws `FormatException('Part key … is repeated')` for a key used twice, before the part's items are read, as `field()` does for a field key. QA's "QA S06-4 AC7 (round 2, D06-1): a form file with a part key used twice is refused, …" (`form_file_qa_test.dart`) runs without its `skip` and passes; on round 2's code it failed (the file was read). The bundled file still parses (every test that reads it) | PASS |
+
+**T3:** observation 10's test lost "(as built)" (Q233 "No change"). The
+developer's line in "S06-4 AC2, Q228 (b): …" stands, as the architect
+said.
+
+### S06-5 The year's report: the model, AC10 (round 3)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 10 | `year_report.dart`'s `_versionsInEffect` read: each day from Jan 1 to `lastDay` (Dec 31, or today in the current year), every version `versionInEffectOn` gives, no plan-years filter; drafts are never in effect (`isEverInEffect`). `year_report_test.dart`, "S06-5 AC10" (3), read and run: the criterion's example (versions 1 and 2 on the 2026 cover, Jan 20's entry naming version 1 in the CSV, `versionForYear` still 2, a draft never); every CSV "Plan version" on the cover, only to today in the current year, none before any version; a version hidden on all its days by a higher one not listed. QA: Jan 1-only and Dec 31-only versions, the year's neighbors left off, 365 entries' versions all on the cover and the cover exactly those, the current year's last two days, a leap day, a version never in effect. The developer's probe (filter put back) and QA's both fail the tests. QA's two round 2 "(as built)" tests (observations 11 and 12) are deleted (T3), as AC10 and S06-7 AC9 say | PASS |
+
+### S06-6 Working out the form (round 3)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `form_values_test.dart`, "S06-6 AC1" (3), and `fill_rules_test.dart`, "S06-6 AC1" (3), read and run: owners joined, the first owner's street, city line and phone, tract, county, the year; accounts in one county and across two, each with its county; no owner: the lines blank | PASS |
+| 2 | "S06-6 AC2" (8) and `fill_rules_test.dart` (5), read and run: counted, retired and done-marked work check their items; unplanned and outside work don't; `loggedAmount` as Home's total; `workDates` in order, each once, ranges kept, "and 3 more" after ten, a range across a year end; `workDate`'s nth; `featureCount` from the year's map; `workSummary`'s three forms | PASS |
+| 3 | "S06-6 AC3" (6): an answer wins and carries the app's value and the year copied; a null answer doesn't; an empty answer prints blank and is the user's; an empty `choice` prints neither box; a value its field can't hold and an unknown key read as no answer (D16), the row kept. `_fill` read: `readsAsAnswer` decides | PASS |
+| 4 | "S06-6 AC4" (6): each Part II box from anything checked under its activity (a line of its own included), overridable; Met and In progress both check; unplanned and outside work alone check nothing and set the hint; the `ActivityState` carried; with no plan all "Not in plan" | PASS |
+| 5 | "S06-6 AC5": `forest_management`, `pond_tank_improvements` and a practice in the plan's own words on lines of their own under their activities, with box, description, amount, dates, "Not on TPWD's list for this activity", counting toward Part II | PASS |
+| 6 | "S06-6 AC6" (5): no `yes`: no candidate checked, each marked, a line of its own; `yes` for one fills it, its line goes, the other stays marked; `yes` for both checks Part II once; `no` reads as none; the predator practices over seven items. **The architect's round 3 addition:** `_place` read (a practice in one item fills it before any `item_for` key is looked at); QA's `form_values_qa_test.dart`: for each of the 42 one-item practices, `yes` and `no` change nothing anywhere, no candidate, no line of its own (the probe fails it) | PASS |
+| 7 | "S06-6 AC7" (2) and `fill_rules_test.dart` (2): the food plots (either checks; acres summed; each season's box by its own practice); the watering practices (units that match summed, others shown per unit) | PASS |
+| 8 | `report_advice_test.dart` (18), read against "Texts and labels", "Before you build", case by case and in the table's order; none is `error` level; the plain inputs (characters, pages, long answers, size) are parameters. `reportAdvice` read: one function, one list | PASS |
+| 9 | "S06-6 AC9": a plan with every catalog practice: each in an item, a candidate list or a line of its own; the `notOnForm` lines are the file's `catalogNotOnForm` | PASS |
+| 10 | "S06-6 AC10": an answer under `pwd888.certification.date` leaves it blank, source `none`, not in `printedValues`, the row kept (`_fill`'s first branch, read) | PASS |
+
+### S06-7 Export CSV, and the report screen's route (round 3)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_screen_test.dart`, "S06-7 AC1" (8), read and run: Home's "Annual report" and Property details' "2026 annual report" open the screen for the property and year; the property made current (`OpensForProperty`, read: `selectCurrentProperty` once the property is read; Home for an unknown one); title "2026 annual report", the name under it; the choice offers `selectableYears` (2026, 2025; not 2027); routes naming 2027, 2024, `x` or no year open 2026; at 00:30 local on Jan 1, 2027 the choice offers 2027 | PASS |
+| 2 | "S06-7 AC2" (2): through the real `CacheCsvExporter` in a temporary folder, `<cache>/2026 entries - Home Ranch.csv`, `text/csv`, its **bytes** equal to `csvBytes` of the provider's report, starting EF BB BF; a deleted entry and last year's left out; a year with no entries writes the header alone | PASS |
+| 3 | `export_names_test.dart` (11), read and run, and `safeFileNamePart` read: the nine characters and C0, DEL and C1 become "-"; dots and spaces trimmed at both ends; "Property" when empty; cut by user-perceived characters so the whole name fits 255 bytes (a 25-byte emoji never split); `reportShareFileName` uses the same function | PASS |
+| 4 | `csv_export_test.dart` (2): every "<year> entries - *.csv" deleted first; a backup zip, a PDF copy, `notes.csv` and a folder named like an export stay; a missing folder is nothing to delete | PASS |
+| 5 | "S06-7 AC5": "The CSV file couldn't be written." and nothing shared, then the button works again; a failed write leaves no file | PASS |
+| 6 | "S06-7 AC6" (3): after Back, and with another screen over it, nothing is shown or shared; S05-18's scan finds every wait in `lib/features/reports/` checked (`_exportCsv` read: `asked.still` after each wait) | PASS |
+| 7 | Accented names and a note starting "=" in a spreadsheet app on the phone | Needs device (the owner's phone check: the file must be opened by a spreadsheet app) |
+| 8 | `entry_columns_test.dart`, "S06-7 AC8" (2): the seven values through `exportActivityText` and the column, all distinct. [manual] QA's reading: the Activity column is `(e) => exportActivityText(e.activity)`, an exhaustive switch of seven literals in `entry_columns.dart`; no other column reads `Activity.label` (`planStatus.label` is `ExportPlanStatus`'s own). QA's round 1 pin is renamed "QA S06-3 AC2 (round 1): the Activity …" | PASS |
+| 9 | `year_report_test.dart`, "S06-7 AC9": all six statuses through `buildYearReport`, `loggedOnSite` true, false, false, null, null, null, and the cells "Yes", "No", blank; `_workEntry`'s exhaustive switch read. QA: the same from the database's rows for `noBoundary` and `unreadableBoundary` (the probe fails it) | PASS |
+
+### S06-10 The form's pages: layout, growth, fonts and characters (round 3)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `font_metrics_test.dart` (9), read and run: sizes and SHA-256 of the five files (2,044,108 bytes), each name table's 2.1.5 and OFL 1.1, the pitch, 14 sample widths, coverage, the mapping (Arial by face; Times New Roman, every face, to Serif regular). QA: `sha256sum` of the assets equals the handoff's table; QA's own reader (`fontwidths.py`) gives every pinned width to the sixth decimal and the pitch (12.649 at 11 pt; 13.799 at 12; 11.499 at 10) from the files' tables. The files are byte for byte this machine's Debian `fonts-liberation` 1:2.1.5-3; the release tarball couldn't be fetched (observation 14) | PASS |
+| 2 | `form_layout_test.dart`, "S06-10 AC2" (8), read and run: nine pages; blocks, labels (start 0.5, baseline 0.25), words (0.75), rules (0.5, thickness 0.1, gray), boxes (0.5, 0.25), the logo, the footer, each its own test against the reference table; page 9's blocks end at 726.88; without rule 7 (`noEmptyLastPage: false`, a test-only parameter, named in the handoff) ten pages, pages 1 to 9 unchanged | PASS |
+| 3 | "S06-10 AC3": each page's items, kind by kind, are the reference table's, nothing added | PASS |
+| 4 | "S06-10 AC4" (2): 167 one-character answers, each moving nothing; 280 boxes, an 8 pt X centered, nothing moving | PASS |
+| 5 | "S06-10 AC5" (6): the six cases with the file's rooms, each with "later blocks move by the growth, no earlier block moves" (`movesAfter`, read) | PASS |
+| 6 | "S06-10 AC6" (4): breaks at spaces, a long word between letters, typed line breaks, every line within its blank | PASS |
+| 7 | "S06-10 AC7" (10): the four section rows; a block moving whole with its heading; splitting with borders; taller than a page; footers and numbers; rule 3's chain and floating rows; rule 6; rule 7 (18 and 19 lines in Part V's box). **The architect's round 3 addition:** `layoutForm`'s loop read ("Rule 2, and rule 7": `!trailing` on the forced start); QA's `form_layout_qa_test.dart` (3): an empty block at the end marked as starting a page opens no page, and the count is the page of the last block that draws. **It holds** (Q234: "`layoutForm` already does") | PASS |
+| 8 | "S06-10 AC8": every field at its longest, a line break after every character in one `longText`; every character in order; nothing but the footer outside 72 to 720 pt; laid out well within 5 s (the test prints its time; the developer measured 22 to 63 ms) | PASS |
+| 9 | `printable_text_test.dart` (5): unchanged when covered; "?" with index and character; coverage from the file's `cmap`; line breaks kept; `layoutForm` reports `unprintable` by field | PASS |
+| 10 | `app_licenses_test.dart` (2): "Liberation Fonts" on the Licenses page, its text the bundled license file with OFL 1.1, the copyright lines and the five files | PASS |
+| 11 | `no_flutter_imports_test.dart` and `layers_test.dart` pass; QA's `grep`: the four files import only `dart:math`, `dart:typed_data`, `characters` and domain files; no clock, zone or `dart:io` in `core/domain/report/` | PASS |
+| 12 | "S06-10 AC12" (2): Part I's six rows grown at once, and b116's two stretching upright rules: each upright rule still meets the rules above and below | PASS |
+| 13 | "S06-10 AC13" (2): `pageOfField` for every field drawn (the date signed on page 9, still with the notice on page 10); `grown` with the block, growth and fields | PASS |
+| 14 | `form_page_file_test.dart` (10): every name of design 6.4's table; the bundled layout's counts; unknown properties, drawn things and footer items skipped; unknown hold, font and face as top, Arial, regular; a blank without `room` one pitch; 26 ways a required number is missing, each refused | PASS |
+
+**The 27 computed blocks** are named in the handoff (b1, b2, b14 to b24,
+b27, b29 to b35, b37, b317 to b320 and b325), as S06-17's
+handoff lists them.
+
+### S06-19 The layout says how a row grows: `room` and `stretch` (round 3)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `pwd_888_measured_test.dart`, "S06-19" AC1 (5), read and run. QA's reader of `pwd_888.json` (`s06_19_check.py`): 167 blanks, each with `room` of at least its pitch (1.149902 em); 31 within half a point of one pitch, the next 0.79 pt over; Part V's box 227.35, the year 47.2, the account number 18.0; Part I's seven 17.22 to 22.2 (the handoff's 19.74, 17.4, 17.46, 21.06, 22.2, 22.2, 17.22; the last 0.03 under the model's 17.25, within the height rule's 1.44 pt, as the criterion allows) | PASS |
+| 2 | "S06-19" AC2 (2). QA's reader: 53 upright rules; 44 `stretch`, in 22 blocks, exactly those whose top end is in the block's top half and bottom end in its bottom half; the other 9 keep `top` (8) or `bottom` (1); sides carry no `hold`; the one band that runs its block's height is `stretch` | PASS |
+| 3 | `generate_form_layout_test.dart`, "S06-19 AC3" (3), and S06-17 AC6's test (the committed files equal the generator's output), run. QA's reader against `448a623`: `parts` and every key but `layout` unchanged; the only changes are 167 `room`s and 44 holds `bottom` to `stretch`; the reference table's 1,865 items, without `room`, `hold` and `words`, equal `448a623`'s item for item, nine pages | PASS |
+| 4 | `[manual]`, QA, 2026-12-10: `tool/forms/README.md` says how `stretch` (step 3) and `room` (step 4) are worked out. A `git archive` of `ee876b8`'s `tool/forms`, the measured file's folder and `app/assets/forms` into `qa-s06-r3-clone/`, the measured file and the logo removed; `python3 -I tool/forms/measure_pwd888.py` on TPWD's three files (SHA-256s `sources.py`'s) wrote both **byte for byte the committed files** (`cmp`); no bytecode written | PASS |
+
+### Observations (round 3; not defects)
+
+14. **The five font files are Debian's copies, not shown to be the
+    release's** (low; for the main session and the owner). S06-10's
+    notes ask for Liberation 2.1.5's release download; the session's
+    proxy refused github.com to the developer and again to QA (HTTP 403).
+    The assets are byte for byte Debian's `fonts-liberation` 1:2.1.5-3 on
+    this machine; each file's name table says 2.1.5 and OFL 1.1, and the
+    sizes are the architect's. AC1 holds as written (sizes and hashes
+    recorded and checked). Not shown: that Debian's files are the
+    tarball's bytes. Recommended: the owner, or a session that can reach
+    github.com, compares the five files with
+    `liberation-fonts-ttf-2.1.5.tar.gz` before v0.6.0 ships; if any
+    differs, replace it with its size and hash (`FormFontFile`, the
+    license file, `font_metrics_test.dart`), as the handoff describes.
+    No test is "(as built)" for it.
+
+**The developers' readings, QA's view** (none is a defect):
+
+| Reading | QA's view |
+| --- | --- |
+| S06-6 reading 1: detail boxes don't check Part II | **Agree:** they carry forward, so they would check Part II every year from last year's answers |
+| S06-6 reading 3: a one-item `item_for` pair changes nothing | **Agree, and pinned** (QA's AC6 test; the architect's round 3 text) |
+| S06-6 reading 8: four texts not in "Texts and labels" | For the analyst; each follows the table's pattern |
+| S06-7 reading 2: a failed share shows "The CSV file couldn't be written." | **Recommend** "The CSV file couldn't be shared." for a share that fails after the file was written (S06-13's pattern); the analyst's call, no observation number since share_plus rarely throws |
+| S06-7 reading 3: Home's button sits under the 3-of-7 card, so it shows only with the plan dashboard | Fits design 6.1 ("opens from Home ... and from Property details"); Property details' row opens the screen with or without a plan. The owner judges the place on the phone (O67) |
+| S06-10 reading 1: TPWD's notice may split | Fits rule 4 and the file's `canSplit`; the architect's if the notice should never divide |
+| S06-10 reading 5: rooms to the hundredth | Agree; the 0.02 pt allowance is below every tolerance of design 6.7 |
+
+### T1 to T3 for the new and changed test files (round 3)
+
+- **T1.** The developers' new files are named for their units
+  (`form_layout_test.dart`, `font_metrics_test.dart`,
+  `printable_text_test.dart`, `form_page_file_test.dart`,
+  `form_values_test.dart`, `fill_rules_test.dart`,
+  `report_advice_test.dart`, `export_names_test.dart`,
+  `report_screen_test.dart`, `csv_export_test.dart`). QA's are its
+  units' QA files (`form_layout_qa_test.dart`, `form_values_qa_test.dart`,
+  new; their units' test files may be changed by S06-8, S06-9 and S06-11
+  meanwhile) or `group('QA …')`s in the unit's file
+  (`year_report_test.dart`, `report_service_test.dart`). The round is in
+  each name.
+- **T2.** No new test-to-test import. QA's new files import `lib/`,
+  packages and `test/support/forms/form_fonts.dart` and
+  `test/support/report_fixtures.dart`.
+- **T3.** Deleted by S06-5 AC10 and S06-7 AC9: QA's "(as built)" tests for
+  observations 11 and 12. Renamed by S06-7 AC8: observation 6's. Renamed
+  by QA (Q233 "No change"): observation 10's. **46** "(as built)" tests
+  remain: Sprint 5's 45, and "QA S06-17 AC7 (round 2, as built,
+  observation 13) …" in `generate_form_layout_qa_test.dart`, which stays
+  until S06-17 AC7's change to `flowForm` (design round 3: with AC8 at the
+  latest, or the next change to the generator) deletes it and puts a
+  test that the block opens no page in its place.
+
+### Review of the code (round 3)
+
+| Rule | Finding |
+| --- | --- |
+| `core/domain/` | `form_layout.dart`, `font_metrics.dart`, `printable_text.dart`, `form_page_spec.dart`, `form_values.dart`, `fill_rules.dart`, `report_advice.dart`, `export_names.dart` and `report_labels.dart` import only `dart:` libraries, `characters` and domain files; no clock, zone or `dart:io` |
+| D10, layers | `features/reports/` imports `core/` and itself; Home and Property details reach the screen by route only |
+| D25, D28, D48 | The route goes through `OpensForProperty`; every wait in the screen is followed by `asked.still` (S05-18's scan) |
+| D6, D54 | The Activity column's seven values are the column's own; "Logged on site" writes "Yes", "No" or blank |
+| D16 | The form's layout reads unknown names, holds, fonts and faces tolerantly; answers it can't read are no answer, kept as stored |
+| Offline, secrets, packages | Nothing in these stories needs the network (the font files are assets; the measuring scripts run by hand). No secret, key or client ID. No package added by these stories (`pdf` and its four are S06-11's, O69) |
+| Dead code | None found in these stories' files. `noEmptyLastPage` is a parameter only tests turn off, as AC2's note asks |
+| Obvious bugs | None found |
+
+### Sprint 6 (v0.6.0) status after round 3
+
+- S06-1, S06-2, S06-3: **Done** (round 1).
+- S06-4: **Done** (round 3: D06-1 fixed).
+- S06-5: **Done** (round 2; AC10 round 3).
+- S06-6, S06-10, S06-19: **Done** (round 3).
+- S06-7: **Done** (round 3); AC7 is the owner's phone check.
+- S06-17: **Done except AC8** (round 2); AC8 waits for O66.
+- S06-8, S06-9, S06-11 to S06-16, S06-18, S06-20: not in this round.
+
+**Open defects:** none.
+
+**For the main session and the owner:** observation 14 (the fonts'
+source, before v0.6.0 ships); S06-7 AC7 on the phone; Q230 (the year in
+bold) is still the owner's. For the analyst: S06-6 reading 8's texts and
+S06-7 readings 1 and 2; the architect's round 3 additions to S06-6 AC6
+and S06-10 AC7 are verified as built.
