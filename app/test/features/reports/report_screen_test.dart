@@ -368,6 +368,50 @@ void main() {
     });
   });
 
+  group('S06-13 AC11: a CSV written but not shared', () {
+    testWidgets('S06-13 AC11: when the share sheet fails after the file is '
+        'written, "The CSV file couldn\'t be shared." shows, not "The CSV '
+        'file couldn\'t be written."; a write that fails still says '
+        '"written"', (tester) async {
+      await seed();
+      await pumpApp(tester);
+      await go(tester, AppRoutes.annualReport(ranch.id, 2026));
+      app.shareSheet.failWith = StateError('No share sheet');
+      await tapExport(tester);
+      await tester.pumpAndSettle();
+      expect(exporter.writes, hasLength(1));
+      expect(find.text("The CSV file couldn't be shared."), findsOneWidget);
+      expect(find.text("The CSV file couldn't be written."), findsNothing);
+      expect(app.shareSheet.shared, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      app.shareSheet.failWith = null;
+      exporter.failWith = const FileSystemException('No space left');
+      await tapExport(tester);
+      await tester.pumpAndSettle();
+      expect(find.text("The CSV file couldn't be written."), findsOneWidget);
+      expect(find.text("The CSV file couldn't be shared."), findsNothing);
+      expect(app.shareSheet.shared, isEmpty);
+    });
+
+    testWidgets('S06-13 AC11: a share sheet that fails after the screen was '
+        'left shows nothing', (tester) async {
+      await seed();
+      await pumpApp(tester);
+      await go(tester, AppRoutes.annualReport(ranch.id, 2026));
+      app.shareSheet
+        ..hold = Completer<void>()
+        ..failWith = StateError('No share sheet');
+      await tapExport(tester);
+      await tester.pump();
+      await go(tester, AppRoutes.plan(ranch.id));
+      app.shareSheet.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  });
+
   group('S06-7 AC6: an export that finishes after the screen was left', () {
     testWidgets('S06-7 AC6: after Back, nothing is shared', (tester) async {
       await seed();

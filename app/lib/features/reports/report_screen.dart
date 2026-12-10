@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,11 +10,17 @@ import '../../core/app/backup.dart' show shareSheetProvider;
 import '../../core/app/report_providers.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/catalog/catalog_provider.dart';
+import '../../core/catalog/county_directory_provider.dart';
 import '../../core/catalog/form_file_provider.dart';
+import '../../core/catalog/form_fonts_provider.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/report_build_service.dart';
+import '../../core/data/repositories/report_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/about_texts.dart' show annualReportFormFailedMessage;
 import '../../core/domain/report/answer_rules.dart';
+import '../../core/domain/report/built_report_texts.dart';
 import '../../core/domain/report/csv_text.dart';
 import '../../core/domain/report/entry_columns.dart';
 import '../../core/domain/report/export_names.dart';
@@ -21,9 +30,13 @@ import '../../core/domain/report/report_advice.dart';
 import '../../core/domain/report/report_labels.dart';
 import '../../core/domain/report/report_review.dart';
 import '../../core/domain/report/year_report.dart';
+import '../../core/platform/document_opener.dart' show DocumentOpenResult;
 import '../../core/widgets/asked.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/system_bar.dart';
 import 'advice_list.dart';
+import 'build_progress.dart';
+import 'built_reports.dart';
 import 'csv_export.dart';
 import 'form_review.dart';
 import 'package_section.dart';
@@ -35,8 +48,11 @@ const exportCsvLabel = 'Export CSV';
 /// The year choice's label: the year selector's (S06-7 AC1).
 const reportYearLabel = 'Year';
 
-/// Shown when the CSV couldn't be written or handed on (S06-7 AC5).
+/// Shown when the CSV couldn't be written (S06-7 AC5).
 const csvExportFailedMessage = "The CSV file couldn't be written.";
+
+/// Shown when the CSV was written but the share sheet failed (S06-13 AC11).
+const csvShareFailedMessage = "The CSV file couldn't be shared.";
 
 /// Shown when the property's year can't be worked out.
 const reportLoadFailedMessage = "This year's report couldn't be loaded.";
@@ -52,8 +68,13 @@ const reportLoadFailedMessage = "This year's report couldn't be loaded.";
 /// build" (the year's advice), "The form" by part with each value's
 /// source, and "The package"; tapping an item opens its editor, and the
 /// menu's "Copy answers from 2025" fills the fields still unanswered. The
-/// screen reads S06-5's model and builds nothing itself (D52). S06-13 adds
-/// the build.
+/// screen reads S06-5's model and lays out nothing itself (D52).
+///
+/// S06-13 adds "Built reports" and "Build PDF" (design 6.1, 6.8): a build
+/// shows "Building the PDF…" with "Stop", and how it ended; while it runs,
+/// it is unsaved work (D43): leaving the screen, or a notification's route
+/// that replaces the stack, asks "Stop building the PDF?" first, and a
+/// build that ends after the screen was left shows nothing (D48).
 ///
 /// [year] is the route's; a year the choice doesn't offer (or none) opens
 /// the latest it does. The route makes the property current
@@ -74,6 +95,33 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
   int? _chosen;
   var _exporting = false;
 
+  /// The build running, if any (S06-13).
+  ReportBuild? _build;
+
+  /// "Stop" was tapped for [_build].
+  var _stopping = false;
+
+  /// Whether a build runs: what the screen's guard reads (D43).
+  final _building = ValueNotifier<bool>(false);
+
+  /// A build in progress is unsaved work (D43, S06-13 AC7): Back and a
+  /// notification's route that replaces the stack ask "Stop building the
+  /// PDF?", and "Stop and leave" stops it.
+  late final _session = FormSession(
+    inputs: () => _building,
+    ask: () => askStopBuilding(context),
+    discard: () async => _build?.stop(),
+  );
+
+  @override
+  void dispose() {
+    // Nothing on screen could stop it any more.
+    _build?.stop();
+    _session.dispose();
+    _building.dispose();
+    super.dispose();
+  }
+
   void _show(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -91,15 +139,128 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     final asked = ask();
     setState(() => _exporting = true);
     try {
-      final file = await exporter.write(name, bytes);
+      final File file;
+      try {
+        file = await exporter.write(name, bytes);
+        if (!asked.still) return;
+      } on Object {
+        if (!asked.still) return;
+        _show(csvExportFailedMessage);
+        return;
+      }
+      // Written, but the share sheet failed (S06-13 AC11).
+      try {
+        await shareSheet.shareFile(file, mimeType: csvMimeType);
+        if (!asked.still) return;
+      } on Object {
+        if (!asked.still) return;
+        _show(csvShareFailedMessage);
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  /// "Build PDF" (S06-13 AC1, AC10): starts [report]'s year's build and
+  /// shows how it ended. A late answer is shown only while this screen's
+  /// route is current (D48, AC7).
+  Future<void> _buildPdf(YearReport report) async {
+    final fonts = ref.read(formFontsProvider).value;
+    if (fonts == null || _build != null) return;
+    final build = ref
+        .read(reportBuilderProvider)
+        .start(
+          ReportBuildRequest(
+            propertyId: widget.propertyId,
+            year: report.year,
+            form: report.form,
+            fonts: fonts,
+            today: ref.read(todayProvider),
+            catalog: ref.read(catalogProvider).value,
+            counties: ref.read(countyDirectoryProvider).value,
+          ),
+        );
+    final asked = ask();
+    setState(() {
+      _build = build;
+      _stopping = false;
+    });
+    _building.value = true;
+    final ReportBuildOutcome outcome;
+    try {
+      outcome = await build.outcome;
+    } finally {
+      _buildEnded(build);
+    }
+    // "Stop and leave" stopped it: the screen is going, and says nothing
+    // (D48), though its route is current until the pop.
+    if (!asked.still || _session.discardStarted) return;
+    _show(switch (outcome) {
+      ReportBuilt(:final pageCount, :final sizeBytes) => pdfBuiltMessage(
+        pages: pageCount,
+        bytes: sizeBytes,
+      ),
+      ReportBuildStopped() => buildStoppedMessage,
+      ReportBuildFailed(timedOut: true) => buildTimedOutMessage,
+      ReportBuildFailed() => buildFailedMessage,
+    });
+  }
+
+  void _buildEnded(ReportBuild build) {
+    if (!identical(_build, build) || !mounted) return;
+    setState(() => _build = null);
+    _building.value = false;
+  }
+
+  /// "Stop" (S06-13 AC10).
+  void _stopBuild() {
+    _build?.stop();
+    setState(() => _stopping = true);
+  }
+
+  /// "Open" (S06-13 AC5): the file goes to the opener; a failure says "This
+  /// file couldn't be opened." while this screen's route is current.
+  Future<void> _open(StoredReport report) async {
+    final files = ref.read(reportFilesProvider);
+    final asked = ask();
+    final result = await files.open(report.row, mimeType: pdfMimeType);
+    if (!asked.still) return;
+    if (result != DocumentOpenResult.opened) _show(pdfOpenFailedMessage);
+  }
+
+  /// "Share" (S06-13 AC5): a copy named "2026 Annual Report - Home
+  /// Ranch.pdf" in the cache folder, earlier copies there deleted first,
+  /// to the share sheet as `application/pdf`; a failure says "The PDF
+  /// couldn't be shared." while this screen's route is current.
+  Future<void> _share(StoredReport report, String propertyName) async {
+    final files = ref.read(reportFilesProvider);
+    final shareSheet = ref.read(shareSheetProvider);
+    final name = reportShareFileName(report.row.year, propertyName);
+    final asked = ask();
+    try {
+      final copy = await files.shareCopy(report.row, name);
       if (!asked.still) return;
-      await shareSheet.shareFile(file, mimeType: csvMimeType);
+      await shareSheet.shareFile(copy, mimeType: pdfMimeType);
       if (!asked.still) return;
     } on Object {
       if (!asked.still) return;
-      _show(csvExportFailedMessage);
-    } finally {
-      if (mounted) setState(() => _exporting = false);
+      _show(pdfShareFailedMessage);
+    }
+  }
+
+  /// "Delete" (S06-13 AC6): "Delete this PDF?" asks; "Delete" soft-deletes
+  /// the row, and the file is left for the sweep.
+  Future<void> _delete(StoredReport report) async {
+    final asked = ask();
+    final delete = await askDeletePdf(context, report.row.createdAt.toLocal());
+    if (!asked.still) return;
+    if (!delete) return;
+    try {
+      await ref.read(reportRepositoryProvider).softDelete(report.id);
+      if (!asked.still) return;
+    } on Object {
+      if (!asked.still) return;
+      _show(pdfDeleteFailedMessage);
     }
   }
 
@@ -222,7 +383,25 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       ),
       _heading(context, thePackageTitle),
       PackageSection(report: report),
-      const SizedBox(height: 24),
+      _heading(context, builtReportsTitle),
+      BuiltReportsList(
+        propertyId: widget.propertyId,
+        year: report.year,
+        onOpen: _open,
+        onShare: (built) => _share(built, report.cover.propertyName),
+        onDelete: _delete,
+      ),
+      const SizedBox(height: 8),
+      if (_build != null)
+        BuildProgress(onStop: _stopping ? null : _stopBuild)
+      else
+        FilledButton.icon(
+          key: const ValueKey('build-pdf'),
+          onPressed: pages == null ? null : () => _buildPdf(report),
+          icon: const Icon(Icons.picture_as_pdf_outlined),
+          label: const Text(buildPdfLabel),
+        ),
+      const SizedBox(height: 8),
     ];
   }
 
@@ -278,6 +457,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
         _YearChoice(
           year: year,
           years: years,
+          // A build is for its year: the year stays while it runs.
+          enabled: _build == null,
           onChosen: (chosen) => setState(() => _chosen = chosen),
         ),
         if (report.value case final loaded?)
@@ -309,9 +490,15 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     required String? title,
     List<Widget> actions = const [],
     required Widget body,
-  }) => Scaffold(
-    appBar: AppBar(title: title == null ? null : Text(title), actions: actions),
-    body: body,
+  }) => DiscardGuard(
+    session: _session,
+    child: Scaffold(
+      appBar: AppBar(
+        title: title == null ? null : Text(title),
+        actions: actions,
+      ),
+      body: body,
+    ),
   );
 }
 
@@ -321,11 +508,13 @@ class _YearChoice extends StatelessWidget {
   const _YearChoice({
     required this.year,
     required this.years,
+    required this.enabled,
     required this.onChosen,
   });
 
   final int year;
   final List<int> years;
+  final bool enabled;
   final ValueChanged<int> onChosen;
 
   @override
@@ -333,6 +522,7 @@ class _YearChoice extends StatelessWidget {
     return PopupMenuButton<int>(
       key: const ValueKey('report-year'),
       tooltip: reportYearLabel,
+      enabled: enabled,
       initialValue: year,
       onSelected: onChosen,
       itemBuilder: (_) => [

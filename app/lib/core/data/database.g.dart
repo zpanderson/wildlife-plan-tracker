@@ -18022,8 +18022,8 @@ class Report extends DataClass implements Insertable<Report> {
   /// The app's version that built it (`appVersion`).
   final String appVersion;
 
-  /// The form's revision as its file gives it ("07/08"); null when the
-  /// form's pages were left out.
+  /// The form's revision as its file gives it ("07/08"). Every build sets
+  /// it (O68); null only in a row this build didn't write.
   final String? formRevision;
 
   /// The package's section keys, in order, as a JSON list.

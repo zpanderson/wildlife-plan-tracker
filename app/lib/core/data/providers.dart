@@ -35,6 +35,7 @@ import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/reminder_repository.dart';
 import 'repositories/report_answer_repository.dart';
+import 'repositories/report_repository.dart';
 import 'repositories/stamped_repository.dart';
 import 'store_lock.dart';
 
@@ -345,5 +346,14 @@ final reportServiceProvider = Provider<ReportService>(
   (ref) => ReportService(
     db: ref.watch(databaseProvider),
     answers: ref.watch(reportAnswerRepositoryProvider),
+  ),
+);
+
+/// The built annual reports (S06-1, S06-13).
+final reportRepositoryProvider = Provider<ReportRepository>(
+  (ref) => ReportRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
   ),
 );

@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show ResultSetImplementation;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../catalog/catalog_provider.dart';
 import '../catalog/county_directory_provider.dart';
@@ -7,10 +12,19 @@ import '../catalog/form_file_provider.dart';
 import '../catalog/form_fonts_provider.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
+import '../data/report_build_service.dart';
+import '../data/report_files.dart';
+import '../data/report_photo_copies.dart';
+import '../data/repositories/report_repository.dart';
 import '../data/watch_providers.dart';
 import '../domain/report/form_layout.dart';
 import '../domain/report/form_values.dart';
 import '../domain/report/year_report.dart';
+import '../platform/display_copy_maker.dart';
+import '../platform/image_size_reader.dart';
+import '../platform/report_share_copy.dart';
+import '../report/pdf/pdf_report_renderer.dart';
+import '../report/report_renderer.dart';
 import 'today.dart';
 
 /// The tables the year's report reads (`ReportService.readInputs`): a
@@ -119,3 +133,60 @@ final earlierAnswersYearProvider = StreamProvider.autoDispose
             ),
           );
     }, retry: (_, _) => null);
+
+/// The renderer a build uses (S06-11): `pdf`'s.
+final reportRendererProvider = Provider<ReportRenderer>(
+  (ref) => const PdfReportRenderer(),
+);
+
+/// The folder of the app's cache where a build's renderer writes its
+/// temporary file (design 6.8, step 3).
+Future<Directory> reportBuildFolder() async =>
+    Directory(p.join((await getTemporaryDirectory()).path, 'report-builds'));
+
+/// Starts the year's PDF builds (S06-13; design 6.8). Widget tests
+/// override it with a fake.
+final reportBuilderProvider = Provider<ReportBuilder>(
+  (ref) => ReportBuildService(
+    inputs: ref.watch(reportServiceProvider),
+    reports: ref.watch(reportRepositoryProvider),
+    store: ref.watch(fileStoreProvider),
+    renderer: ref.watch(reportRendererProvider),
+    workFolder: reportBuildFolder,
+    readAsset: (asset) async {
+      final data = await rootBundle.load(asset);
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    },
+    copies: ReportPhotoCopies(
+      store: ref.watch(fileStoreProvider),
+      copyMaker: ref.watch(displayCopyMakerProvider),
+      sizes: ref.watch(imageSizeReaderProvider),
+      cacheFolder: getTemporaryDirectory,
+    ).make,
+    lock: ref.watch(storeLockProvider),
+  ),
+);
+
+/// The list of built reports for a property and a year (S06-13 AC4; RPT-5):
+/// the latest built first, again whenever the rows change.
+final builtReportsProvider = StreamProvider.autoDispose
+    .family<List<ListedReport>, PropertyYear>(
+      (ref, key) => ref
+          .watch(reportRepositoryProvider)
+          .watchListed(key.propertyId, key.year),
+    );
+
+/// Makes "Share"'s copy of a built report in the cache folder (S06-13
+/// AC5). Widget tests override it.
+final reportShareCopierProvider = Provider<ReportShareCopier>(
+  (ref) => const CacheReportShareCopier(cacheFolder: getTemporaryDirectory),
+);
+
+/// Opens a built report's file and copies it for "Share" (S06-13 AC5).
+final reportFilesProvider = Provider<BuiltReportFiles>(
+  (ref) => BuiltReportFiles(
+    store: ref.watch(fileStoreProvider),
+    opener: ref.watch(documentOpenerProvider),
+    copier: ref.watch(reportShareCopierProvider),
+  ),
+);

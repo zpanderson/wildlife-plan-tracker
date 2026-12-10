@@ -85,3 +85,10 @@ String reportShareFileName(int year, String propertyName) {
   return '$prefix${safeFileNamePart(propertyName, prefix: prefix, suffix: suffix)}'
       '$suffix';
 }
+
+/// Whether [name] is a built report's share name, of any year and property
+/// (S06-13 AC5; design 6.8): "`<year>` Annual Report - `<name>`.pdf". The
+/// next "Share" deletes those from the cache folder, and nothing else: a
+/// CSV export or a backup zip stays.
+bool isReportShareFileName(String name) =>
+    RegExp(r'^\d{4} Annual Report - .+\.pdf$', dotAll: true).hasMatch(name);
