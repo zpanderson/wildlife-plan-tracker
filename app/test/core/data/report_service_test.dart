@@ -439,6 +439,116 @@ void main() {
     });
   });
 
+  group('QA S06-4 AC5 (round 5): the year it takes is a year the copy '
+      'takes from (observation 15)', () {
+    const certificationDate = 'pwd888.certification.date';
+
+    test('QA S06-4 AC5 (round 5): 2025 holding only one answer of a kind '
+        'the copy takes (a carry field, an empty answer, a package choice, '
+        'an item_for pair yes or no) is the year, and the copy takes that '
+        'one answer from it', () async {
+      for (final (key, value) in [
+        (association, 'Hill Country WMA'),
+        (association, ''),
+        (additional, 'Grubbed mesquite.'),
+        (mixture, 'Native grasses'),
+        (document, 'no'),
+        (itemFor, 'yes'),
+        (itemForNo, 'no'),
+      ]) {
+        final g = Fixture();
+        await g.setUp();
+        await g.answer(2024, member, 'yes');
+        await g.answer(2025, key, value);
+        expect(
+          await g.service.latestEarlierYear(form, g.property.id, 2026),
+          2025,
+          reason: '$key $value',
+        );
+        expect(await g.start(2026), (
+          fromYear: 2025,
+          copied: 1,
+        ), reason: '$key $value');
+        expect(await g.year(2026), [(key, value, 2025)], reason: key);
+        await g.data.close();
+      }
+    });
+
+    test('QA S06-4 AC5 (round 5): 2025 holding only answers the copy never '
+        'takes (Part I, Part II, an own box, amounts, dates, the '
+        "certification's date, an item_for pair the form doesn't have, a "
+        "key this build doesn't know, a value its field can't hold, a text "
+        'over its 200 characters from another phone, null, deleted) is '
+        'passed over for 2024; with nothing in 2024 either, there is no '
+        'year', () async {
+      Future<void> seed2025(Fixture g) async {
+        for (final (key, value) in [
+          (ownerName, 'Pat Example'),
+          ('pwd888.part1.phone', '512-555-0100'),
+          (part2, 'yes'),
+          (ownBox, 'yes'),
+          (acres, '40'),
+          (burnDate, 'Feb 3, 2025'),
+          (certificationDate, 'Dec 1, 2025'),
+          (itemForGone, 'yes'),
+          (unknown, 'kept as it is'),
+          (grubber, 'perhaps'),
+          (association, 'x' * 201),
+          (member, null),
+        ]) {
+          await g.answer(2025, key, value);
+        }
+        await g.answer(2025, additional, 'Deleted', deletedAt: reportRowTime);
+      }
+
+      final g = Fixture();
+      await g.setUp();
+      await seed2025(g);
+      expect(
+        await g.service.latestEarlierYear(form, g.property.id, 2026),
+        isNull,
+      );
+      expect(await g.start(2026), isNull);
+      expect(await g.year(2026), isEmpty);
+      await g.answer(2024, member, 'no');
+      expect(
+        await g.service.latestEarlierYear(form, g.property.id, 2026),
+        2024,
+      );
+      expect(await g.start(2026), (fromYear: 2024, copied: 1));
+      expect(await g.year(2026), [(member, 'no', 2024)]);
+      await g.data.close();
+    });
+
+    test('QA S06-4 AC5 (round 5): which rows this year already has does not '
+        'change the year: with 2026 holding the one answer 2025 would '
+        'copy, it is still 2025, which copies nothing; another property\'s '
+        'answers, and a later year\'s, never count', () async {
+      await f.answer(2024, member, 'yes');
+      await f.answer(2025, association, 'From 2025');
+      await f.answer(2026, association, 'Typed in 2026');
+      await f.answer(2027, additional, 'A later year');
+      final other = await f.data.property('Other Ranch');
+      await insertAnswerRow(
+        f.data.db,
+        id: reportAnswerId(other.id, 2025, member),
+        propertyId: other.id,
+        year: 2025,
+        fieldKey: member,
+        value: 'yes',
+      );
+      expect(
+        await f.service.latestEarlierYear(form, f.property.id, 2026),
+        2025,
+      );
+      expect(await f.start(2026), (fromYear: 2025, copied: 0));
+      expect(await f.year(2026), [(association, 'Typed in 2026', null)]);
+      // The other property's answer counts for that property alone.
+      expect(await f.service.latestEarlierYear(form, other.id, 2026), 2025);
+      expect(await f.service.latestEarlierYear(form, other.id, 2025), isNull);
+    });
+  });
+
   group('QA S06-5 AC2 (round 2)', () {
     test("QA S06-5 AC2 (round 2): readInputs reads the tables the report's "
         'provider watches (reportTables), no more and no fewer', () async {
