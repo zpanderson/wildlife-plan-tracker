@@ -43,6 +43,23 @@ change is marked
 are the pass's own findings: how much a row grows (6.7, "answers") and
 the form's upright rules when a row grows (6.4, `stretch`).
 
+**Design pass of 2026-12-08, round 3,** at `sprint-06` commit `7299e09`
+(S06-10 and S06-19 `Ready for QA`; S06-11 blocked on the four packages
+`pdf` brings), with the renderer held on the branch
+`wip/s06-11-pdf-renderer` (commit `deecbfd`). It answers Q233 and Q234
+(QA's round 2, observations 10 and 13) and S06-11's readings 2, 3 and 5
+to 7, and says what the fallback would be if the owner declines the four
+packages. It changes 6.6 (one bullet), 6.7 (the logo's row, rule 7 and a
+new part, "The renderer and `pdf`"), 6.8 (the properties), 8 (D52 and
+D53 amended), 9 (a new part, "Changes proposed on 2026-12-08
+(round 3)"), 10 (Q235, Q236 and the packages) and 12. Each change is
+marked "(Updated on 2026-12-08 (round 3): …)". `pdf`'s source was read
+in the pub cache (3.13.1), and a throwaway spike outside the repository
+built small PDFs with it and read them with `pdffonts`, `pdfinfo` and
+`pdftotext`. Two findings were not asked for: a no-break space in a property's name prints as "€" in
+the PDF's title as built (6.8), and S06-11 AC3's test reads `pdf`'s
+objects where it should read the file (6.7).
+
 References name a file and what to search for, not line numbers. The
 document quotes TPWD's form only as far as it must to name a field; the
 form's full wording enters the repository with S06-2, with TPWD's credit
@@ -1404,6 +1421,21 @@ and the choice is an answer that copies forward.
   key in `catalogKeys`; a value other than `yes` or `no`. A row that
   arrives from another phone with such a key is kept and read as no
   answer (D16).
+- **A pair whose practice the form lists in one item only is accepted,
+  carried and never read** (updated on 2026-12-08 (round 3): Q233, QA's
+  round 2, observation 10; no change to S06-4). For example
+  `pwd888.item_for.brush_management.habitat.brush_management`. Whether a
+  pair is valid asks one thing: does this build's form have that item,
+  listing that catalog key? How many other items list the key is not
+  part of it, for three reasons. Two phones with different revisions of
+  the form (D13) would otherwise disagree about the same row. A revision
+  that later lists the practice in a second item finds the answer
+  already there, and it means what it says. And no screen offers such a
+  pair (S06-9), so one only arrives from another build. What must hold
+  is the reading: **an `item_for` answer is read only for a practice
+  with several candidate items in this build's form.** A practice with
+  one item fills that item as always, whatever the answer says, `no`
+  included (S06-6 AC6).
 - **"Put it here"** writes `yes` for that item. A chosen item offers
   the reverse, which writes `no`.
 
@@ -1490,9 +1522,30 @@ that are Times New Roman.)
 | A label | It starts within 0.5 pt across and its baseline is within 0.25 pt; every word of it is within 0.75 pt; the face and size are the same |
 | A rule, a side border, a shaded band | Its ends and edges within 0.5 pt; its thickness within 0.1 pt; the same gray |
 | A box | Its corners within 0.5 pt; its size within 0.25 pt |
-| The logo | Its box within 0.5 pt; its bytes are the asset's |
+| The logo | Its box within 0.5 pt; its pixels are the asset's (updated on 2026-12-08 (round 3); it said "its bytes are the asset's") |
 | The footer | TPWD's three items, where TPWD's page has them |
 | Nothing else | No mark on a form page that TPWD's page doesn't have |
+
+(Updated on 2026-12-08 (round 3): the logo, S06-11's reading 3.) What
+the row is for is that TPWD's picture is not redrawn, resampled or
+recolored. "Its bytes" holds as far as the layout and the render job:
+the bytes sent to the renderer are the asset's, with the hash the
+form's file gives (6.4). In the PDF it can't hold, for any renderer: a
+PDF has no PNG stream, so the file's signature, chunks and checksums
+never go in, and the asset is a palette PNG, which would also need its
+palette rewritten as a PDF color space. So the PDF holds **the asset's
+pixels: the same 669 by 669, every pixel the same color, stored
+without loss, drawn once, on page 1.** `pdf`'s `PdfImage.file` does
+that (`lib/src/pdf/obj/image.dart`: it decodes the PNG and stores the
+pixels Flate-compressed, with no resampling). It also writes a second
+image, a soft mask, for every decoded picture
+(`PdfRasterBase.fromImage` always asks for four channels); the asset
+has no transparency (its chunks: a two-color palette, black and white,
+and no `tRNS`), so the mask is opaque everywhere and changes nothing
+on the page. Passing the PNG's own compressed data through would save
+nothing a reader can see and cost a PNG reader and an image object of
+the app's own; it is not recommended (section 12). S06-11 AC2 gains
+the check.
 
 Half a point is 0.18 mm. In the spike the worst word started 0.51 pt
 off and no baseline was more than 0.06 pt off (5.7); the wider margin
@@ -1655,6 +1708,20 @@ seven, and for the blank form gives every block the page and top that
   that draws anything are placed where the flow has them and never
   start a page. The form's page count is the page of the last block
   that draws.
+  (Updated on 2026-12-08 (round 3): Q234, QA's round 2, observation
+  13.) **Rule 7 comes before rule 2:** a block after the last one that
+  draws doesn't start a page even when the form's file says it starts
+  one. `layoutForm` is already built that way (`form_layout.dart`,
+  "Rule 2, and rule 7": the forced start is skipped for a trailing
+  block), and that is the flow the app prints with. `flowForm` applies
+  the forced start first and so differs on a form no file has today:
+  it only makes the reference table, and no block of the PWD-888 is in
+  the case (b328 doesn't start a page), so the committed files stay
+  as they are, byte for byte. It follows with one condition the next time the
+  generator runs, S06-17 AC8 at the latest, so the two flows agree on
+  every form before a second form file or a new revision is measured.
+  A chain of `keepWithNext` blocks still never reaches across a forced
+  start, trailing or not.
 
 **Why rule 7, and what it could hide.** By rules 1 to 5 alone the blank
 form has ten pages. Page 9's blocks run to 726.88 pt: TPWD's notice
@@ -1750,6 +1817,89 @@ them later:
   field, the most owners and accounts the forms allow, and 500 entries.
   It must finish within a stated time, and every character of every
   answer must be on the laid-out pages.
+
+**The renderer and `pdf`.** (Updated on 2026-12-08 (round 3): new.
+S06-11's readings 2, 6 and 7, from `pdf` 3.13.1's source and the
+renderer on the branch `wip/s06-11-pdf-renderer`. Reading 3 is in the
+table above and reading 5 in 6.8.)
+
+- **Widths: the app's font object writes them exactly.**
+  `PdfTtfFont._buildType0` (`lib/src/pdf/obj/ttffont.dart`) writes each
+  width in the `/W` array as `(advanceWidth * 1000.0).toInt()`.
+  Liberation has 2,048 units to the em, so almost no width is a whole
+  thousandth (556.15 is written 556), and a viewer moves by `/W`, not
+  by the font program. Every line is then drawn shorter than
+  `FontMetrics` measured it: 0.498 pt at the end of the form's longest
+  label, which fails S06-11 AC3 and uses most of the 0.75 pt a word is
+  allowed. The renderer's `ExactWidthTtfFont` (a `PdfTtfFont` whose
+  `prepare()` rewrites `/W` from the same metrics, to five decimals) is
+  **accepted, with its import of `pdf`'s unexported `PdfNum`.** The
+  format allows any number in `/W`, and poppler reads them: in the
+  spike, `pdftotext -bbox` puts the last word of a 60-character line
+  at 11 pt 0.226 pt further right with exact widths than with `pdf`'s
+  own. A phone's PDF app is S06-11 AC9's check, and PDFium is
+  S06-15's test.
+- **Why not place each word at its own position.** The cause stays:
+  each word still drifts inside itself, and AC3 can't hold as written.
+  It covers the form's pages only, while S06-12's text is laid out by
+  `pdf`'s widgets, which measure with exact widths and would still
+  write cut ones. And it nearly triples the text operators (1,366
+  words for 491 lines) and either puts line splitting in the renderer or changes
+  `PlacedText`, which S06-10 has built and tested. The font object
+  fixes the cause once, for both.
+- **One font object for each face in a document.** S06-12 gives `pdf`'s
+  widgets the same objects the form's pages use: a `pw.Font` whose
+  `buildFont` returns the document's font for that face (public, in
+  `lib/src/widgets/font.dart`). Otherwise each face is embedded twice,
+  once exact and once cut.
+- **What a `pdf` upgrade can do, and what catches it.**
+
+  | What changes in `pdf` | What happens | What catches it |
+  | --- | --- | --- |
+  | `PdfNum` or its file moves or changes | The app doesn't compile | `flutter analyze`, on the upgrade's own commit; minutes to fix |
+  | `/W` is built somewhere else, at another time or in another shape | The override rewrites an object the file no longer uses, and the widths are cut again, silently | Only a test that reads `/W` and `/ToUnicode` **from the written file**. The held test reads `font.widthsObject` and `font.unicodeCMap`, `pdf`'s own objects, and would stay green; AC7's read-back could too, since 0.498 pt is inside 0.75. AC3 changes (section 9) |
+  | `pdf` writes exact widths itself | The override is dead weight | A test that a plain `PdfTtfFont` still writes whole numbers; when it fails, the override goes |
+
+  Two rules keep that small. **`package:pdf/src/` is imported by one
+  file only,** `core/report/pdf/pdf_internals.dart`, which gives the
+  rest what it needs (a number; a text string, 6.8); the layers test
+  holds it beside S06-11 AC1's rule. **`pdf` moves to another version
+  only in a commit of its own** that runs S06-11's tests and AC7's
+  read-back again; the lock file pins it meanwhile. The cut widths are
+  worth reporting to `pdf`'s author, which is the main session's or
+  the owner's to do.
+- **The fonts' names carry a subset tag** (correcting reading 6, which
+  asked QA to read past `pdffonts`' "sub no"). The PDF format requires
+  a subset's name to begin with a tag of six capital letters and a
+  plus sign, different for different subsets in a file (ISO 32000-1,
+  "Font Subsets"; cited from memory, as the standard isn't in the
+  cloud session, and `pdffonts`' "sub" column reads exactly that tag).
+  `pdf` writes the bare name. Viewers draw such a file
+  correctly, but a program that merges, edits or spools PDFs may take
+  an untagged font for the whole font and reuse it by name; two years'
+  reports merged into one file would hold two different subsets called
+  `LiberationSans`. A built report is kept as it is and never built
+  again (6.8), so files built without tags stay without. The fix is
+  public and small: `PdfTtfFont.fontName` is a getter that both
+  `/BaseFont` entries and the descriptor's `/FontName` read, so the
+  app's font class overrides it to give `ABCDEF+LiberationSans`. The
+  tag is six capitals worked out from the font's own name and the
+  characters drawn in it, once, so the five differ, two reports with
+  different characters differ, and the same report gives the same
+  names. In the spike `pdffonts` then says "sub yes" for each.
+- **The producer** (reading 7) is confirmed. `PdfInfo`
+  (`lib/src/pdf/obj/info.dart`) writes a producer it is given followed
+  by its own address in brackets, and its address alone when given
+  none. The renderer sets `/Producer` to the `/Creator` value through
+  `info.params`, which is public, and AC6 holds it. `pdf` still writes
+  its address once as a comment line of the file (`xref.dart`); that
+  is not a property, it helps whoever examines a file, and it stays.
+  The Licenses page lists `pdf` as it does every package.
+- **Photos go in as their JPEG bytes** (`PdfImage.jpegStream`, 6.8),
+  never through a decode: not `PdfImage.file`, and not
+  `pw.MemoryImage`, which hands each picture to the `image` package to
+  find its format. That keeps memory bounded, and it means `image`
+  only ever reads the app's own logo (S06-12).
 
 **Characters.** One pure function replaces a character the fonts lack
 with "?" and returns what it replaced. Which characters a font has is
@@ -1848,6 +1998,30 @@ Tracker 0.6.0") and the subject ("TPWD form PWD 888-W7000 (07/08),
 filled in and printed by Wildlife Plan Tracker, with supporting
 records. Not a TPWD publication."). No owner's name, address or account
 number goes into the properties.
+
+(Updated on 2026-12-08 (round 3): how the properties' text is written;
+S06-11's reading 5.) `pdf` writes a property's text two ways
+(`PdfString._string`, `lib/src/pdf/format/string.dart`), and each goes
+wrong for a name a person can type. The spike built both and read them
+with `pdfinfo`:
+
+| The property's name has | `pdf` writes | A PDF app shows |
+| --- | --- | --- |
+| An emoji, or any character past U+FFFF: "Deer", a deer emoji (U+1F98C), "Ranch" | UTF-16, one code unit at a time, each half of the pair replaced by U+FFFD | "Deer �� Ranch" |
+| A no-break space and nothing outside Latin-1, as pasted text often has | One byte per character | "Home€Ranch": a viewer reads such bytes as PDFDocEncoding, where that byte is the euro sign |
+
+Neither touches a page, and the fix is not to clean the name: **the
+renderer writes the title, creator, producer and subject itself,** each
+as a PDF text string in UTF-16 after its byte order mark, with the
+name's code units as they are (a pair stays a pair; a half without its
+partner becomes U+FFFD). It needs `pdf`'s unexported `PdfString`, the
+second and last thing `pdf_internals.dart` holds (6.7). With it
+`pdfinfo` shows the deer and "Home Ranch". The form's pages are
+not involved: they print "?" for a character the fonts lack, and the
+review screen says so (6.7, "Characters"). Whether the title should
+show the name as typed or as the page prints it is the owner's (Q235);
+as typed is recommended, since the title is the file's own name for
+itself and the share sheet's file name carries the name too.
 
 **Signing** (2026-12-08, O64). The report is signed once, in ink, on
 the form's last page. The app draws no signature and adds no signature
@@ -2291,6 +2465,16 @@ once the owner accepts them.
 | D50, amended | Add: "A `choice` stores the key of one of its options, or empty for neither. Which of several items of the form a plan practice belongs in is an answer for each candidate item, `pwd888.item_for.<catalogKey>.<itemKey>`, `yes` or `no`, copied forward like a detail box. Option keys and these key shapes are permanent." (6.2, 6.6; Q228) | A practice that spans several items is placed in each once and stays there next year; two people's placements for different items both survive. |
 | D54, amended | Add: "The values of a column with a fixed list (Activity, Plan status, Unit, yes or no) are a wire format too: each column writes from its own list, a value is never reworded or translated, and a list only grows." (6.9; QA's observation 6) | A screen label can be reworded, and the app translated, without changing what an export or the Sheet says. |
 | D49, amended | Add: "A row grows as Word's does: by what an answer needs beyond the room its cell has, which the form's file gives for each blank. Pages end by the Word file's rules, with one rule of the app's own: no page is opened for blocks at the form's end that draw nothing. A face of type the app doesn't bundle prints in its family's regular file." (6.4, 6.7; S06-17's readings) | A long answer moves the rest of the form by what Word would move it; the app never prints a form page with only a footer; the fonts can be five or six without a change to the form's file. |
+
+**Proposed on 2026-12-08 by round 3** (updated on 2026-12-08
+(round 3)). Two amendments, neither accepted yet (Q236). D52's holds
+only while the renderer is `pdf`'s (section 10, the four packages);
+D53's holds for any renderer.
+
+| # | Decision | Consequences |
+| --- | --- | --- |
+| D52, amended | Add: "Where the renderer needs a part of `pdf` that `pdf` doesn't export, the import is in one file of `core/report/pdf/`, and each such use is held by a test that reads the built file, not `pdf`'s objects. `pdf` changes version only in a commit of its own that runs those tests and the read-back again." (6.7, "The renderer and `pdf`") | An upgrade can't quietly change what a report's file holds, and what to check when `pdf` moves is one file and its tests. |
+| D53, amended | Add: "The width the PDF holds for each character is the font file's, exactly, on the form's pages and in the evidence sections alike, from one embedded subset for each face, named with a subset tag. The file's own properties are written as UTF-16 text." (6.7, 6.8; S06-11's readings 2, 5 and 6) | What is measured is what every viewer draws; a program that merges or prints reports can't mistake one subset for another; a property's name reads in a PDF app as it was typed. |
 
 ## 9. Proposed stories
 
@@ -2994,6 +3178,102 @@ and their tests; no Sprint 6 story shares them.
    only be restored with v0.6.0 or later; an older version may call it
    damaged. Update the app before restoring." `[manual]`
 
+### Changes proposed on 2026-12-08 (round 3)
+
+(Updated on 2026-12-08 (round 3): new.) For the analyst to apply to
+`docs/backlog/sprint-06.md`. All are Sprint 6. The S06-11 and S06-12
+changes apply once the owner approves the four packages; if not, see
+section 10.
+
+**Q233 and Q234** are closed: Q233 "No change"; Q234 "Yes, and
+`layoutForm` already does".
+
+**S06-4 Answers** (no code change)
+
+- QA's test "QA S06-4 AC5 (round 2, as built, observation 10) …" in
+  `report_service_test.dart` loses "(as built)" (T3). The developer's
+  line in "S06-4 AC2, Q228 (b): an item_for answer is refused …" ("An
+  item that is the practice's only one is a pair the form has")
+  stands.
+
+**S06-6 Working out the form** (`Todo`)
+
+- AC6 gains: given an `item_for` answer, `yes` or `no`, for a practice
+  whose catalog key is in one item's `catalogKeys` only, then the form
+  is what it is without that answer: the practice fills its one item,
+  and no item is marked "may belong here". `[unit]`
+
+**S06-10 The form's pages** (`Ready for QA`; the code already does it)
+
+- AC7, rule 7, gains: an empty block at the form's end that the form's
+  file marks as starting a page opens no page, and the page count is
+  still the page of the last block that draws (a small layout). QA may
+  add the test in its round of S06-10. `[unit]`
+
+**S06-17 The form's page, measured**
+
+- AC7 gains, built with AC8 at the latest or with the next change to
+  `tool/generate_form_layout.dart`: `flowForm` skips a forced page
+  start for a block after the last one that draws, as `layoutForm`
+  does (one condition); the generator still gives the committed
+  `pwd_888.json` and `pwd_888_reference.json` byte for byte (AC6's
+  test). The fixing change deletes QA's "QA S06-17 AC7 (round 2, as
+  built, observation 13) …" in `generate_form_layout_qa_test.dart` and
+  puts in its place a test that the block opens no page (T3). `[unit]`
+
+**S06-11 The PDF: the form's pages** (blocked; these change the held
+renderer and its tests)
+
+- AC1 gains: and no file but `core/report/pdf/pdf_internals.dart`
+  imports `package:pdf/src/`. That file holds the two things the
+  renderer needs that `pdf` doesn't export: a number (for `/W`) and a
+  text string (for the properties).
+- AC2 gains, fonts: each embedded font is named, in both of its
+  `/BaseFont` entries and its descriptor's `/FontName`, by the bundled
+  file's PostScript name after a tag of six capital letters and a plus
+  sign; the five tags differ; and the same job built twice gives the
+  same names. It replaces the held test's "the base fonts are the five
+  names".
+- AC2 gains, logo: the PDF's logo is one picture, 669 by 669, drawn
+  once; its pixels read from the file are the asset's, pixel for
+  pixel; and its mask is opaque everywhere. It replaces 6.7's "its
+  bytes are the asset's" for the PDF.
+- AC3, rewritten: given sample strings in each of the five faces, when
+  the file is built, then the widths **the file holds** (each font's
+  `/W` array and `/ToUnicode` map, read from the file's bytes) give
+  each string `FontMetrics`' width to within 0.001 pt at each size the
+  form uses; and a plain `PdfTtfFont` of `pdf` still writes
+  whole-number widths, in a test named for S06-11's reading 2 that
+  says the app's override goes the day it fails. `[unit]`
+- AC6 gains: the title, creator, producer and subject are written as
+  UTF-16 text strings; a property's name with a no-break space reads
+  back from the file as typed (as built it reads "€"), and so does one
+  with a curly apostrophe. With an emoji it reads back as Q235 is
+  answered: as typed, recommended.
+- AC7's record gains `pdffonts`' lines for the blank form: the five
+  fonts, embedded, "sub yes".
+- Notes for the developer: the app's font class does both jobs (the
+  exact `/W`, and `fontName` with the tag, worked out once from the
+  font's name and the characters drawn; `crypto` is at hand for the
+  hash). `pdf` changes version only in a commit of its own that runs
+  this story's tests and AC7's read-back again. The handoff's reading
+  6 ("QA shouldn't read it as whole fonts") is replaced by the tag.
+
+**S06-12 The PDF: the evidence sections** (`Todo`)
+
+- AC2 gains: the built package holds one font program for each bundled
+  file drawn with, shared by the form's pages and the sections (five,
+  or six with Q230, never ten), each with exact widths and its tag.
+- Notes for the developer: `pdf`'s widgets get the document's own font
+  objects through a `pw.Font` whose `buildFont` returns them. Photos
+  go in with `PdfImage.jpegStream`, never `PdfImage.file` or
+  `pw.MemoryImage` (6.7); AC5's size check already shows the bytes
+  pass through.
+
+**CLAUDE.md's stack table** (the main session's edit, if the owner
+approves): `pdf`'s row names the four packages it brings and that the
+app imports none of them.
+
 ### Also for the analyst
 
 - `core/domain/annual_report.dart` keeps its name; new code is in
@@ -3085,6 +3365,88 @@ that fits several of TPWD's items can be put in more than one, and
 stays there next year (D50); and the words an export writes in its
 Activity and similar columns never change (D54).
 *Recommendation: yes to all four.*
+
+(Updated on 2026-12-08 (round 3): Q235 and Q236 are new; the analyst
+may renumber them. The question the main session is asking about
+`pdf`'s four packages gets the architect's recommendation here, and
+what declining would mean.)
+
+**Q235. When a property's name has an emoji in it, should the PDF's
+title show the name as you typed it?** The title is what a PDF app
+shows as the document's name; it is not printed on any page. The
+form's pages can't print an emoji: they print "?" in its place, and
+the review screen says so before the build. As built, the title would
+show two "�" marks where the emoji is.
+*Recommendation: yes, as typed, emoji and all. The other choice is
+the title as the page prints it, with "?". Either way the two marks
+go, and so does a second fault found on the way: a name with a
+no-break space in it, as pasted text often has, would show "€" in the
+title (6.8).*
+
+**Q236. Accept the amendments to D52 and D53 (section 8)?** In short:
+what the app uses from inside `pdf` sits in one file and is held by
+tests that read the built PDF, and `pdf` is only upgraded on purpose
+(D52); the PDF's letter widths are exactly the fonts', each font is
+embedded once and named as the PDF format asks, and the file's
+properties are written so that any name reads right (D53).
+*Recommendation: yes to both.*
+
+**The four packages `pdf` brings: barcode, qr, bidi and image.**
+*Recommendation: approve them.* What was checked, in the pub cache:
+
+- `pdf` and `printing` are on the approved list (CLAUDE.md).
+  `pdf`'s `pubspec.yaml` requires the four whatever it is used for,
+  and `printing` is built on `pdf`.
+- All four are plain Dart: their sources have no native code, no
+  plugin and no network call. `image` can read and write picture
+  files when a caller asks it to; the app never asks. Their licenses
+  are Apache 2.0 (barcode), a BSD-style text (qr) and MIT (bidi,
+  image).
+- The app imports none of them. In `pdf`, barcode and qr are reached
+  only from its barcode widget, which the app never draws; bidi from
+  its text handling for right-to-left scripts; image from the places
+  that decode a picture. With photos passed as their JPEG bytes
+  (6.7), image only ever reads the app's own logo.
+
+**If you decline them: a PDF writer of the app's own.** It would live
+in `core/report/pdf/` behind the same `ReportRenderer` (D52), so for
+the form's pages nothing outside that folder changes. It is not
+designed here; the sizes are estimates, not built.
+
+- **What it must write:** the file's structure, straight to the file
+  (objects, the cross-reference table, compression with `dart:io`);
+  pages of text, filled rectangles and pictures; for each font a
+  subset of the TrueType file (accented letters are built from parts,
+  which a subset must follow), its font dictionaries, widths and the
+  map back to text; JPEG photos as they are and the logo's PNG
+  decoded; the properties; bookmarks.
+- **How big:** about 1,300 to 1,500 lines with as many again of tests.
+  For scale, `pdf`'s font reader and subset writer alone are 1,092
+  lines, and its core without widgets 12,931.
+- **S06-12 changes too.** The evidence sections are designed on
+  `pdf`'s page lists (paragraphs that cross pages, the index inserted
+  afterwards, "Page 12 of 38"). Without `pdf` they need a second
+  layout of the app's own, perhaps 800 to 1,200 lines more, and D53's
+  second half is rewritten. In stories: S06-11 built again and S06-12
+  designed again, about three stories where there is one, and v0.6.0
+  later by that much.
+- **What it risks.** The font subset is where such writers go wrong,
+  and a wrong one shows as missing or wrong letters in some viewers
+  only; the tests here read with poppler, and with PDFium after
+  S06-15, not with Acrobat or an appraisal district's printer. Every
+  later need (the map page, links, a tagged PDF) is the app's to
+  write. And the team maintains it for good, where `pdf` has years of
+  use behind it.
+- **A cheaper form of it:** embed the five fonts whole. The riskiest
+  part goes, and every report grows by about 1.07 MB (the five files
+  compressed, measured), against 80 KB for a blank form today.
+- **What it would give:** no outside code between the report and its
+  file, and none of the workarounds of 6.7 and 6.8. That is not
+  enough to choose it over four plain-Dart packages.
+- **Not recommended either way:** a cut-down copy of `pdf` kept in the
+  repository, or empty stand-ins for the four through
+  `dependency_overrides`. The first brings the same code in with
+  nobody maintaining it; the second can break at any `pdf` release.
 
 ### Decided in this revision, for you to overturn
 
@@ -3291,3 +3653,12 @@ Not recommended:
 - **Machine names as CSV headers.** The file is for a person with a
   spreadsheet; the headers are just as permanent either way.
 - **Blocking a build until 3 of 7 is met** (NFR-15).
+- **Refusing an `item_for` answer because its practice has one item
+  on this revision of the form** (6.6; 2026-12-08, round 3).
+- **Placing each word of the form at its own position** to hide
+  `pdf`'s cut widths (6.7; 2026-12-08, round 3). The font object fixes
+  the cause, for the evidence sections too.
+- **Passing the logo's PNG data straight into the PDF** (6.7;
+  2026-12-08, round 3). The pixels are what must match.
+- **A PDF writer of the app's own,** unless the owner declines the
+  packages `pdf` brings (section 10; 2026-12-08, round 3).
