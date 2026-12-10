@@ -1,20 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_routes.dart';
 import '../../core/app/backup.dart' show shareSheetProvider;
 import '../../core/app/report_providers.dart';
+import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/catalog/form_file_provider.dart';
+import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/about_texts.dart' show annualReportFormFailedMessage;
+import '../../core/domain/report/answer_rules.dart';
 import '../../core/domain/report/csv_text.dart';
 import '../../core/domain/report/entry_columns.dart';
 import '../../core/domain/report/export_names.dart';
+import '../../core/domain/report/form_definition.dart';
+import '../../core/domain/report/form_values.dart';
+import '../../core/domain/report/report_advice.dart';
 import '../../core/domain/report/report_labels.dart';
+import '../../core/domain/report/report_review.dart';
 import '../../core/domain/report/year_report.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/system_bar.dart';
+import 'advice_list.dart';
 import 'csv_export.dart';
+import 'form_review.dart';
+import 'package_section.dart';
 
 /// The report screen's button that exports the year's entries (design
 /// 6.1).
@@ -34,7 +46,14 @@ const reportLoadFailedMessage = "This year's report couldn't be loaded.";
 /// property's name under it, its year choice offers the year selector's
 /// years for the property (`selectableYears`), and "Export CSV" writes the
 /// year's entries from the year's report (S06-5's model) and opens the
-/// share sheet. S06-8 adds the review, S06-13 the build.
+/// share sheet.
+///
+/// S06-8 and S06-9 add the review, top to bottom (design 6.1): "Before you
+/// build" (the year's advice), "The form" by part with each value's
+/// source, and "The package"; tapping an item opens its editor, and the
+/// menu's "Copy answers from 2025" fills the fields still unanswered. The
+/// screen reads S06-5's model and builds nothing itself (D52). S06-13 adds
+/// the build.
 ///
 /// [year] is the route's; a year the choice doesn't offer (or none) opens
 /// the latest it does. The route makes the property current
@@ -84,6 +103,129 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     }
   }
 
+  /// Runs an answer's [write] (S06-9 AC4, AC7): shows the message it
+  /// returns, or "The answers couldn't be saved." when it is refused or
+  /// fails. A late answer is used only while this screen's route is current
+  /// (D48, AC6): after the screen was left, nothing is shown.
+  Future<void> _writeAnswers(Future<String?> Function() write) async {
+    final asked = ask();
+    try {
+      final message = await write();
+      if (!asked.still) return;
+      if (message != null) _show(message);
+    } on Object {
+      if (!asked.still) return;
+      _show(answersSaveFailedMessage);
+    }
+  }
+
+  /// "Start from 2025's answers" and the menu's "Copy answers from 2025"
+  /// (S06-9 AC4): one service call that copies the latest earlier year's
+  /// carried answers into the fields still unanswered.
+  void _copyAnswers(YearReport report) => _writeAnswers(
+    () => ref
+        .read(reportServiceProvider)
+        .startFromYear(report.form, widget.propertyId, report.year)
+        .then(
+          (copied) => copied == null
+              ? null
+              : copiedAnswersMessage(
+                  copied: copied.copied,
+                  fromYear: copied.fromYear,
+                ),
+        ),
+  );
+
+  /// "Keep" on a copied answer (S06-9 AC4): its mark is cleared.
+  void _keep(YearReport report, FilledField field) => _writeAnswers(
+    () => ref
+        .read(reportAnswerRepositoryProvider)
+        .keepAnswer(
+          report.form,
+          propertyId: widget.propertyId,
+          year: report.year,
+          fieldKey: field.key,
+        )
+        .then((_) => null),
+  );
+
+  /// "Put it here" ([here]) or "Take it out" (S06-9 AC7): `yes` or `no` to
+  /// [item]'s `item_for` answer for [candidate]'s practice.
+  void _place(
+    YearReport report,
+    FormItem item,
+    ItemCandidate candidate,
+    bool here,
+  ) {
+    final catalogKey = candidate.practice.catalogKey;
+    if (catalogKey == null) return;
+    _writeAnswers(
+      () => ref
+          .read(reportAnswerRepositoryProvider)
+          .writeAnswer(
+            report.form,
+            propertyId: widget.propertyId,
+            year: report.year,
+            fieldKey: itemForKey(report.form, catalogKey, item.key),
+            value: here ? answerYes : answerNo,
+          )
+          .then((_) => null),
+    );
+  }
+
+  Widget _heading(BuildContext context, String text) => Padding(
+    padding: const EdgeInsets.only(top: 24, bottom: 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+  );
+
+  /// The year's review (S06-8, S06-9) and "Export CSV".
+  List<Widget> _review(BuildContext context, YearReport report) {
+    final key = (propertyId: widget.propertyId, year: report.year);
+    final pages = ref.watch(yearFormPagesProvider(key));
+    final earlier = ref.watch(earlierAnswersYearProvider(key)).value;
+    final today = ref.watch(todayProvider);
+    final filled = report.filledForm;
+    final advice = reportAdvice(
+      report,
+      today: today,
+      unprintable: pages == null
+          ? const []
+          : unprintablePlaces(report.form, pages.unprintable),
+      formPages: pages?.pageCount,
+      longAnswers: pages == null ? 0 : longAnswerCount(pages),
+      pdfBytes: estimatedPdfBytes(report),
+    );
+    final router = GoRouter.of(context);
+    return [
+      _heading(context, beforeYouBuildTitle),
+      ReportAdviceList(advice: advice),
+      _heading(context, theFormTitle),
+      FormReview(
+        filled: filled,
+        year: report.year,
+        pastYear: report.year < today.year,
+        signPage: pages == null ? null : signPage(pages, report.form),
+        offerFromYear: earlier != null && !yearHasAnswers(report)
+            ? earlier
+            : null,
+        actions: FormReviewActions(
+          openItem: (item) => router.push(
+            AppRoutes.reportItem(widget.propertyId, report.year, item.key),
+          ),
+          editPropertyDetails: () =>
+              router.push(AppRoutes.propertyDetails(widget.propertyId)),
+          keep: (field) => _keep(report, field),
+          place: (item, candidate, here) =>
+              _place(report, item, candidate, here),
+          startFrom: (_) => _copyAnswers(report),
+        ),
+      ),
+      _heading(context, thePackageTitle),
+      PackageSection(report: report),
+      const SizedBox(height: 24),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final years = ref.watch(propertyYearsProvider(widget.propertyId));
@@ -117,7 +259,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
               key: const ValueKey('report-property-name'),
               style: theme.textTheme.titleMedium,
             ),
-          const SizedBox(height: 24),
+          ..._review(context, loaded),
           OutlinedButton.icon(
             key: const ValueKey('export-csv'),
             onPressed: _exporting ? null : () => _exportCsv(loaded),
@@ -138,6 +280,26 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
           years: years,
           onChosen: (chosen) => setState(() => _chosen = chosen),
         ),
+        if (report.value case final loaded?)
+          if (ref
+                  .watch(
+                    earlierAnswersYearProvider((
+                      propertyId: widget.propertyId,
+                      year: loaded.year,
+                    )),
+                  )
+                  .value
+              case final from?)
+            PopupMenuButton<int>(
+              key: const ValueKey('report-menu'),
+              onSelected: (_) => _copyAnswers(loaded),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: from,
+                  child: Text(copyAnswersFromLabel(from)),
+                ),
+              ],
+            ),
       ],
       body: body,
     );

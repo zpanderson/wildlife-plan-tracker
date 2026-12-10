@@ -1,5 +1,8 @@
 // S06-7 AC1, AC2, AC5, AC6: the report screen's route and shell, and
-// "Export CSV" (reports design 6.1, 6.9; D25, D28, D48).
+// "Export CSV" (reports design 6.1, 6.9; D25, D28, D48). S06-8 AC1, AC6,
+// AC7, AC9 and S06-9 AC4, AC6: the review's advice, package, updates and
+// layout, and "Start from last year" (design 6.1, 6.6, 6.10). "The form"
+// itself is form_review_test.dart's.
 import 'dart:async';
 import 'dart:io';
 
@@ -12,7 +15,14 @@ import 'package:wildlife_plan_tracker/core/app/current_property.dart';
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
+import 'package:wildlife_plan_tracker/core/data/attachment_service.dart'
+    show PreparedDocument;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart'
+    show PropertyFields;
+import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
@@ -21,6 +31,8 @@ import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
 import '../../support/csv_export_fakes.dart';
 import '../../support/late_answer_scan.dart';
+import '../../support/photo_widget_helpers.dart' show preparedPhoto;
+import '../../support/report_review_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
 
@@ -105,6 +117,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// "Export CSV" is after the review (S06-8): scrolled into view.
+  Future<void> scrollToExport(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text(exportCsvLabel),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// "Export CSV", scrolled into view and tapped.
+  Future<void> tapExport(WidgetTester tester) async {
+    await scrollToExport(tester);
+    await tester.tap(find.text(exportCsvLabel));
+  }
+
+  /// The property's name under the title (the review's Part I repeats it
+  /// as the tract's name, S06-8).
+  Finder propertyName(String name) => find.descendant(
+    of: find.byKey(const ValueKey('report-property-name')),
+    matching: find.text(name),
+    matchRoot: true,
+  );
+
   Future<List<String>> yearChoices(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('report-year')));
     await tester.pumpAndSettle();
@@ -132,7 +168,8 @@ void main() {
         find.byKey(const ValueKey('report-property-name')),
         findsOneWidget,
       );
-      expect(find.text('Home Ranch'), findsOneWidget);
+      expect(propertyName('Home Ranch'), findsOneWidget);
+      await scrollToExport(tester);
       expect(find.text(exportCsvLabel), findsOneWidget);
     });
 
@@ -163,7 +200,7 @@ void main() {
       );
       expect(find.byType(ReportScreen), findsOneWidget);
       expect(title('2026 annual report'), findsOneWidget);
-      expect(find.text('Other Place'), findsOneWidget);
+      expect(propertyName('Other Place'), findsOneWidget);
       expect(container(tester).read(currentPropertyIdProvider), other.id);
     });
 
@@ -265,7 +302,7 @@ void main() {
       );
       await app.entries.softDelete(deleted.id);
       await go(tester, AppRoutes.annualReport(ranch.id, 2026));
-      await tester.tap(find.text(exportCsvLabel));
+      await tapExport(tester);
       // The real file system answers outside the test's fake time.
       for (var i = 0; i < 100 && app.shareSheet.shared.isEmpty; i++) {
         await tester.runAsync(
@@ -299,7 +336,7 @@ void main() {
       await seed();
       await pumpApp(tester);
       await go(tester, AppRoutes.annualReport(other.id, 2026));
-      await tester.tap(find.text(exportCsvLabel));
+      await tapExport(tester);
       await tester.pumpAndSettle();
       final write = exporter.writes.single;
       expect(write.fileName, '2026 entries - Other Place.csv');
@@ -315,13 +352,17 @@ void main() {
       await pumpApp(tester);
       exporter.failWith = const FileSystemException('No space left');
       await go(tester, AppRoutes.annualReport(ranch.id, 2026));
-      await tester.tap(find.text(exportCsvLabel));
+      await tapExport(tester);
       await tester.pumpAndSettle();
       expect(find.text("The CSV file couldn't be written."), findsOneWidget);
       expect(app.shareSheet.shared, isEmpty);
-      // The button works again.
+      // The button works again, once the message (over the screen's last
+      // button since S06-8's review) has gone.
       exporter.failWith = null;
-      await tester.tap(find.text(exportCsvLabel));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      await tapExport(tester);
       await tester.pumpAndSettle();
       expect(app.shareSheet.shared, hasLength(1));
     });
@@ -333,7 +374,7 @@ void main() {
       await pumpApp(tester);
       await go(tester, AppRoutes.annualReport(ranch.id, 2026));
       exporter.hold = Completer<void>();
-      await tester.tap(find.text(exportCsvLabel));
+      await tapExport(tester);
       await tester.pump();
       expect(exporter.writes, hasLength(1));
       container(tester).read(routerProvider).pop();
@@ -354,7 +395,7 @@ void main() {
         exporter
           ..hold = Completer<void>()
           ..failWith = fail ? const FileSystemException('gone') : null;
-        await tester.tap(find.text(exportCsvLabel));
+        await tapExport(tester);
         await tester.pump();
         await go(tester, AppRoutes.plan(ranch.id));
         exporter.hold!.complete();
@@ -368,7 +409,7 @@ void main() {
       exporter
         ..hold = null
         ..failWith = null;
-      await tester.tap(find.text(exportCsvLabel));
+      await tapExport(tester);
       await tester.pumpAndSettle();
       expect(app.shareSheet.shared, hasLength(1));
     });
@@ -383,6 +424,472 @@ void main() {
       expect(scan.waits, greaterThan(0));
       expect(scan.problems, isEmpty);
       expect(scan.exemptions, isEmpty);
+    });
+  });
+
+  // ------------------------------------------------ S06-8 and S06-9 (review)
+
+  Future<ReviewWorld> review(WidgetTester tester, {int year = 2026}) async {
+    final w = ReviewWorld();
+    await w.seedRanch();
+    await w.pump(tester);
+    await w.push(tester, AppRoutes.annualReport(w.ranch.id, year));
+    return w;
+  }
+
+  Finder advice() => find.byKey(const ValueKey('report-advice'));
+
+  Future<void> backToTop(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('report-property-name')),
+      -500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('S06-8 AC1: "Before you build"', () {
+    testWidgets('S06-8 AC1: the year\'s advice is listed under "Before you '
+        'build", each item with its source or "Recommendation", the form\'s '
+        'revision last', (tester) async {
+      await review(tester);
+      expect(find.text('Before you build'), findsOneWidget);
+      final texts = textsIn(tester, advice());
+      // Sourced: the text, then "Source: <title>".
+      final met = texts.indexOf(
+        '1 of 7 activities is met for 2026. At least 3 are needed.',
+      );
+      expect(met, isNonNegative);
+      expect(texts[met + 1], startsWith('Source: '));
+      // A Recommendation: its label, the text, "Based on: <title>".
+      final reading = texts.indexOf(
+        'Habitat control is checked in Part II, but the app reads it as In '
+        'progress.',
+      );
+      expect(reading, isNonNegative);
+      expect(texts[reading - 1], 'Recommendation');
+      expect(texts[reading + 1], startsWith('Based on: '));
+      // A note: the text alone.
+      expect(
+        texts,
+        contains(
+          'Your plan\'s "Riparian and wetland management" could go under '
+          'more than one item. Choose where it goes in Part IV.',
+        ),
+      );
+      expect(
+        texts.last,
+        "These pages are the app's copy of TPWD's form PWD 888-W7000 "
+        "(07/08), not TPWD's file. Check with your appraisal district that "
+        'it accepts them.',
+      );
+    });
+
+    testWidgets('S06-8 AC1: nothing on the screen is disabled because of the '
+        'advice', (tester) async {
+      await review(tester);
+      expect(textsIn(tester, advice()), isNotEmpty);
+      final scrollable = find.byType(Scrollable).first;
+      // Every button and tile, from the top of the screen to its end.
+      for (var i = 0; i < 200; i++) {
+        for (final button in tester.widgetList<ButtonStyleButton>(
+          find.descendant(
+            of: find.byType(ReportScreen),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        )) {
+          expect(button.enabled, isTrue, reason: '${button.child}');
+        }
+        for (final tile in tester.widgetList<ListTile>(
+          find.descendant(
+            of: find.byType(ReportScreen),
+            matching: find.byType(ListTile),
+          ),
+        )) {
+          expect(tile.enabled, isTrue);
+          expect(tile.onTap, isNotNull);
+        }
+        final position = tester.state<ScrollableState>(scrollable).position;
+        if (position.pixels >= position.maxScrollExtent) break;
+        await tester.drag(scrollable, const Offset(0, -400));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text(exportCsvLabel), findsOneWidget);
+    });
+  });
+
+  group('S06-8 AC6: "The package"', () {
+    testWidgets('S06-8 AC6: its sections, how many photos and documents, and '
+        'about how big the PDF will be', (tester) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      final entry = await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: w.practices[0],
+        date: DateTime.utc(2026, 6, 1),
+        amount: 2,
+      );
+      await PhotoRepository(
+        w.app.db,
+        clock: w.app.clock,
+        currentUserId: () async => 'local:test-user',
+      ).addAll([
+        for (var i = 0; i < 10; i++)
+          preparedPhoto(w.ranch.id, name: 'IMG_$i.jpg'),
+      ], entryId: entry.id);
+      await w.app.documents.addAttached(
+        [
+          PreparedDocument(
+            id: newId(),
+            propertyId: w.ranch.id,
+            kind: DocumentKind.receipt,
+            fileName: 'Feed store.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 1200000,
+            contentHash: null,
+          ),
+        ],
+        propertyId: w.ranch.id,
+        entryId: entry.id,
+      );
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await showInReview(tester, find.byKey(const ValueKey('report-package')));
+      expect(find.text('The package'), findsOneWidget);
+      expect(
+        find.text(
+          'Sections: Form, Cover and index, Summary, Work by activity, '
+          'Photos, Supporting documents',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('10 photos, 1 document'), findsOneWidget);
+      // 150 KB and 250 KB a photo: 2.65 MB.
+      expect(find.text('About 3 MB'), findsOneWidget);
+    });
+
+    testWidgets('S06-8 AC6: a year with no work, photos or documents', (
+      tester,
+    ) async {
+      final w = await review(tester, year: 2025);
+      expect(w.ranch.name, 'Home Ranch');
+      await showInReview(tester, find.byKey(const ValueKey('report-package')));
+      expect(
+        find.text('Sections: Form, Cover and index, Summary'),
+        findsOneWidget,
+      );
+      expect(find.text('0 photos, 0 documents'), findsOneWidget);
+      expect(find.text('About 1 MB'), findsOneWidget);
+    });
+  });
+
+  group('S06-8 AC7: the screen follows the rows', () {
+    testWidgets('S06-8 AC7: an entry, an answer and a property detail that '
+        'change while the screen is open show at once', (tester) async {
+      final w = await review(tester);
+      Finder value(String key) => find.byKey(ValueKey('report-value-$key'));
+      String shown(String key) => tester.widget<Text>(value(key)).data!;
+
+      // An entry.
+      await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: w.practices[0],
+        date: DateTime.utc(2026, 4, 2),
+        amount: 7.5,
+      );
+      await tester.pumpAndSettle();
+      await showInReview(
+        tester,
+        value('pwd888.habitat.brush_management.acres'),
+      );
+      expect(shown('pwd888.habitat.brush_management.acres'), '20');
+
+      // An answer.
+      await w.answer(2026, {'pwd888.part3.association_name': 'Llano Co-op'});
+      await tester.pumpAndSettle();
+      await backToTop(tester);
+      await showInReview(tester, value('pwd888.part3.association_name'));
+      expect(shown('pwd888.part3.association_name'), 'Llano Co-op');
+
+      // A property detail.
+      await w.app.properties.update(
+        w.ranch.id,
+        const PropertyFields(name: 'Home Ranch', county: 'Burnet'),
+      );
+      await tester.pumpAndSettle();
+      await backToTop(tester);
+      await showInReview(tester, value('pwd888.part1.majority_county'));
+      expect(shown('pwd888.part1.majority_county'), 'Burnet');
+    });
+  });
+
+  group('S06-8 AC9: 320 dp wide at 200% text', () {
+    for (final year in [2026, 2025]) {
+      testWidgets('S06-8 AC9: nothing overflows and every target is at least '
+          '48 dp, from the top of the screen to its end ($year)', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(640, 1600);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final w = ReviewWorld();
+        await w.seedRanch();
+        await w.answer(2025, {'pwd888.part3.member': 'yes'});
+        await w.app.logWork(
+          propertyId: w.ranch.id,
+          practice: w.practices[1],
+          date: DateTime.utc(2026, 5, 2),
+          amount: 3,
+        );
+        await w.pump(tester);
+        await w.push(tester, AppRoutes.annualReport(w.ranch.id, year));
+        expect(tester.takeException(), isNull);
+        final scrollable = find.byType(Scrollable).first;
+        // Each closed group is opened once it shows, so its tiles are
+        // checked too.
+        final opened = <Key>{};
+        var steps = 0;
+        for (var i = 0; i < 300; i++) {
+          steps++;
+          for (final tile in tester.widgetList<ExpansionTile>(
+            find.byType(ExpansionTile),
+          )) {
+            final key = tile.key!;
+            if (!opened.add(key)) continue;
+            final header = find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(ListTile),
+            );
+            if (!tester
+                .getRect(header.first)
+                .overlaps(tester.getRect(scrollable))) {
+              opened.remove(key);
+              continue;
+            }
+            await tester.ensureVisible(header.first);
+            await tester.pumpAndSettle();
+            await tester.tap(header.first);
+            await tester.pumpAndSettle();
+          }
+          await expectReviewGuidelines(tester, '$year, step $i');
+          expect(tester.takeException(), isNull);
+          final position = tester.state<ScrollableState>(scrollable).position;
+          if (position.pixels >= position.maxScrollExtent) break;
+          await tester.drag(scrollable, const Offset(0, -500));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text(exportCsvLabel), findsOneWidget);
+        // Each of Part IV's seven activities had a closed group, opened.
+        expect(opened, hasLength(7));
+        expect(steps, greaterThan(20));
+      });
+    }
+  });
+
+  group('S06-9 AC4: "Start from last year"', () {
+    testWidgets('S06-9 AC4: "Start from 2025\'s answers" shows only when the '
+        'year has no answers and an earlier year has (2025, the latest '
+        'with answers)', (tester) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      Finder offer() => find.byKey(const ValueKey('report-start-offer'));
+      // No earlier answers: no offer, no menu.
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await showInReview(tester, find.text('The form'));
+      expect(offer(), findsNothing);
+      expect(find.byKey(const ValueKey('report-menu')), findsNothing);
+      // 2025's answers: offered, from 2025, with its line.
+      await w.answer(2025, {'pwd888.part3.member': 'yes'});
+      await tester.pumpAndSettle();
+      await showInReview(tester, offer());
+      expect(
+        find.descendant(
+          of: offer(),
+          matching: find.text("Start from 2025's answers"),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: offer(),
+          matching: find.text(
+            'Copies what usually stays the same: Part III, practice details '
+            'and Additional Information.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      // An answer of 2026: no longer offered.
+      await w.answer(2026, {'pwd888.part3.association_name': 'Co-op'});
+      await tester.pumpAndSettle();
+      expect(offer(), findsNothing);
+      // 2025's own screen: 2024 has nothing, so no offer there.
+      w.container(tester).read(routerProvider).pop();
+      await tester.pumpAndSettle();
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2025));
+      await showInReview(tester, find.text('The form'));
+      expect(offer(), findsNothing);
+    });
+
+    testWidgets('S06-9 AC4: tapping it copies the answers, says "Copied 2 '
+        'answers from 2025.", marks each "Copied from 2025" and the advice '
+        'counts them', (tester) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      await w.answer(2025, {
+        'pwd888.part3.member': 'yes',
+        'pwd888.part3.association_name': 'Llano Co-op',
+        // Not carried: Part I's override and an item's own box.
+        'pwd888.part1.phone': '512-555-0100',
+        'pwd888.habitat.brush_management.checked': 'yes',
+      });
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await tapInReview(
+        tester,
+        find.byKey(const ValueKey('report-start-from')),
+      );
+      expect(find.text('Copied 2 answers from 2025.'), findsOneWidget);
+      expect(await w.storedAnswers(2026), {
+        'pwd888.part3.member': ('yes', 2025),
+        'pwd888.part3.association_name': ('Llano Co-op', 2025),
+      });
+      expect(find.byKey(const ValueKey('report-start-offer')), findsNothing);
+      for (final key in ['member', 'association_name']) {
+        await showInReview(
+          tester,
+          find.byKey(ValueKey('report-source-pwd888.part3.$key')),
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(ValueKey('report-source-pwd888.part3.$key')),
+              )
+              .data,
+          'Copied from 2025',
+        );
+      }
+      await backToTop(tester);
+      await showInReview(tester, advice());
+      expect(
+        find.text("2 answers copied from 2025 haven't been looked at."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('S06-9 AC4: one answer copied says "Copied 1 answer from '
+        '2025."', (tester) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      await w.answer(2025, {'pwd888.part3.member': 'no'});
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await tapInReview(
+        tester,
+        find.byKey(const ValueKey('report-start-from')),
+      );
+      expect(find.text('Copied 1 answer from 2025.'), findsOneWidget);
+    });
+
+    testWidgets('S06-9 AC4: the menu\'s "Copy answers from 2025" fills only '
+        'the fields still unanswered; with nothing left it says "No answers '
+        'to copy from 2025."', (tester) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      await w.answer(2025, {
+        'pwd888.part3.member': 'yes',
+        'pwd888.part3.association_name': 'Llano Co-op',
+      });
+      await w.answer(2026, {'pwd888.part3.member': 'no'});
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      expect(find.byKey(const ValueKey('report-start-offer')), findsNothing);
+      Future<void> copyFromMenu() async {
+        await tester.tap(find.byKey(const ValueKey('report-menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Copy answers from 2025'));
+        await tester.pumpAndSettle();
+      }
+
+      await copyFromMenu();
+      expect(find.text('Copied 1 answer from 2025.'), findsOneWidget);
+      expect(await w.storedAnswers(2026), {
+        'pwd888.part3.member': ('no', null),
+        'pwd888.part3.association_name': ('Llano Co-op', 2025),
+      });
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await copyFromMenu();
+      expect(find.text('No answers to copy from 2025.'), findsOneWidget);
+    });
+  });
+
+  group('S06-9 AC5, AC6: a copy refused, or answering late', () {
+    testWidgets('S06-9 AC5: a refused copy says "The answers couldn\'t be '
+        'saved."', (tester) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      await w.answer(2025, {'pwd888.part3.member': 'yes'});
+      w.service.refuse = true;
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await tapInReview(
+        tester,
+        find.byKey(const ValueKey('report-start-from')),
+      );
+      expect(find.text("The answers couldn't be saved."), findsOneWidget);
+      expect(await w.storedAnswers(2026), isEmpty);
+    });
+
+    testWidgets('S06-9 AC6: a copy that finishes after the screen was left '
+        'shows nothing', (tester) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      await w.answer(2025, {'pwd888.part3.member': 'yes'});
+      w.service.hold = Completer<void>();
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await tapInReview(
+        tester,
+        find.byKey(const ValueKey('report-start-from')),
+      );
+      w.container(tester).read(routerProvider).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(ReportScreen), findsNothing);
+      w.service.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      // The copy itself was written: only the screen's answer is dropped.
+      expect(await w.storedAnswers(2026), {
+        'pwd888.part3.member': ('yes', 2025),
+      });
+    });
+
+    testWidgets('S06-9 AC6: with the Plan screen opened over it, a copy that '
+        'finishes shows nothing', (tester) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      await w.answer(2025, {'pwd888.part3.member': 'yes'});
+      w.service
+        ..hold = Completer<void>()
+        ..refuse = true;
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await tapInReview(
+        tester,
+        find.byKey(const ValueKey('report-start-from')),
+      );
+      await w.push(tester, AppRoutes.plan(w.ranch.id));
+      w.service.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      w.container(tester).read(routerProvider).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(ReportScreen), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
   });
 }

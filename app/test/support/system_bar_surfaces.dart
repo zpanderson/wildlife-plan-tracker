@@ -70,7 +70,8 @@ import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.da
 import 'package:wildlife_plan_tracker/features/properties/properties_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
-import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
+    show beforeYouBuildTitle;
 import 'package:wildlife_plan_tracker/features/schedule/agenda_screen.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chore_editor.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chores_screen.dart';
@@ -518,13 +519,28 @@ final barSurfaces = <BarSurface>[
       await push((w) => AppRoutes.importPlan(w.other.id))(tester, w);
     },
   ),
-  // S06-7 AC1 (2026-12-08): the report screen for the year, its "Export
-  // CSV" built once the year's report is worked out.
+  // S06-7 AC1 (2026-12-08): the report screen for the year, its review
+  // built once the year's report is worked out ("Export CSV" is after the
+  // review since S06-8, so it isn't built at first).
   BarSurface(
     'Annual report',
     "route '/properties/:propertyId/annual-report'",
-    shows: find.text(exportCsvLabel),
+    shows: find.text(beforeYouBuildTitle),
     open: push((w) => AppRoutes.annualReport(w.property.id, 2026)),
+  ),
+  // S06-9 AC8 (2026-12-10): an item's editor, its Save built once the
+  // year's report is worked out.
+  BarSurface(
+    'Annual report: an item\'s editor',
+    "route '/properties/:propertyId/annual-report' > 'items/:itemKey'",
+    shows: find.byKey(const ValueKey('item-editor-save')),
+    open: push(
+      (w) => AppRoutes.reportItem(
+        w.property.id,
+        2026,
+        'habitat.prescribed_burning',
+      ),
+    ),
   ),
   BarSurface(
     'Plan',
