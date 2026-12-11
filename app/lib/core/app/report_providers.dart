@@ -174,8 +174,6 @@ final reportBuilderProvider = Provider<ReportBuilder>(
   ),
 );
 
-/// The list of built reports for a property and a year (S06-13 AC4; RPT-5):
-/// the latest built first, again whenever the rows change.
 /// Whether a build puts attached PDFs' pages in (S06-15 AC8): true unless
 /// the PDF reader is [NoPdfPages]. The review's advice counts PDFs as
 /// "Sent separately" only when it is false, so it says what the build does.
@@ -183,11 +181,16 @@ final pdfsGoInProvider = Provider<bool>(
   (ref) => ref.watch(pdfPagesProvider) is! NoPdfPages,
 );
 
+/// The list of built reports for a property and a year (S06-13 AC4; RPT-5):
+/// the latest built first, again whenever the rows change. A failed read is
+/// its error until the rows change and a read succeeds (S06-22 AC3): no
+/// retry, as for the other watched rows.
 final builtReportsProvider = StreamProvider.autoDispose
     .family<List<ListedReport>, PropertyYear>(
       (ref, key) => ref
           .watch(reportRepositoryProvider)
           .watchListed(key.propertyId, key.year),
+      retry: noRetry,
     );
 
 /// Makes "Share"'s copy of a built report in the cache folder (S06-13

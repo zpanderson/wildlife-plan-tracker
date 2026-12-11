@@ -13,6 +13,12 @@ import '../../core/domain/report/built_report_texts.dart';
 /// filed" in its place. What the buttons do is the screen's ([onOpen],
 /// [onShare], [onDelete], [onMarkFiled], [onNotFiled]), so its route
 /// checks every late answer in one place (D48).
+///
+/// Until the list's first read arrives it shows nothing (S06-22 AC4); a
+/// failed read shows "The built reports couldn't be loaded." until a read
+/// succeeds (S06-22 AC3). The report screen keeps the list's provider
+/// alive while it is open, so the list drawn again after scrolling back is
+/// there in its first frame (S06-22 AC2).
 class BuiltReportsList extends ConsumerWidget {
   const BuiltReportsList({
     super.key,
@@ -35,11 +41,22 @@ class BuiltReportsList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final listed = ref
-        .watch(builtReportsProvider((propertyId: propertyId, year: year)))
-        .value;
-    if (listed == null) return const SizedBox.shrink();
+    final read = ref.watch(
+      builtReportsProvider((propertyId: propertyId, year: year)),
+    );
     final theme = Theme.of(context);
+    if (read.hasError) {
+      return Padding(
+        key: const ValueKey('built-reports-failed'),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          builtReportsLoadFailedMessage,
+          style: theme.textTheme.bodyMedium,
+        ),
+      );
+    }
+    final listed = read.value;
+    if (listed == null) return const SizedBox.shrink();
     if (listed.isEmpty) {
       return Padding(
         key: const ValueKey('built-reports-none'),

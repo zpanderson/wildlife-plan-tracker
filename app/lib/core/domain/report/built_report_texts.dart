@@ -5,7 +5,13 @@
 library;
 
 import '../formatting.dart';
-import '../plan_document.dart' show formatFileSize;
+import '../plan_document.dart'
+    show
+        fileNotOnPhoneMessage,
+        fileOpenFailedMessage,
+        formatFileSize,
+        noAppToOpenMessage,
+        storedFileType;
 import 'report_properties.dart' show appVersionName;
 
 /// The report screen's last part (S06-13 AC4; design 6.1).
@@ -68,6 +74,10 @@ String builtReportDetails({
 /// The list with no report built for [year] (AC4).
 String noPdfBuiltText(int year) => 'No PDF built for $year yet.';
 
+/// "Built reports" when its list can't be read (S06-22 AC3; observation
+/// 20): the pattern of "This year's report couldn't be loaded.".
+const builtReportsLoadFailedMessage = "The built reports couldn't be loaded.";
+
 /// A built report's buttons (AC5, AC6).
 const openLabel = 'Open';
 const shareLabel = 'Share';
@@ -105,8 +115,18 @@ const notFiledLabel = 'Not filed';
 /// the analyst, S06-14's handoff).
 const filedOnFailedMessage = "The filing date couldn't be saved.";
 
-/// "Open" fails (AC5): the documents' text.
-const pdfOpenFailedMessage = "This file couldn't be opened.";
+/// "Open" fails (S06-13 AC5, S06-22 AC1): the documents section's three
+/// texts, by what failed. The file isn't on this phone:
+const pdfNotOnPhoneMessage = fileNotOnPhoneMessage;
+
+/// No app on this phone opens PDFs: "No app on this phone can open PDF
+/// files. Install one from the Play Store and try again."
+final pdfNoAppToOpenMessage = noAppToOpenMessage(
+  storedFileType('', pdfMimeType)?.typeName,
+);
+
+/// Any other failure.
+const pdfOpenFailedMessage = fileOpenFailedMessage;
 
 /// "Share" fails (AC5).
 const pdfShareFailedMessage = "The PDF couldn't be shared.";

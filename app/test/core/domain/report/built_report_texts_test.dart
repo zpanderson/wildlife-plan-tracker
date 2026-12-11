@@ -1,7 +1,9 @@
 // S06-13 AC4, AC6, AC10: the texts of the list of built reports, "Delete
 // this PDF?" and a finished build (core/domain/report/built_report_texts
-// .dart; "Texts and labels" in docs/backlog/sprint-06.md).
+// .dart; "Texts and labels" in docs/backlog/sprint-06.md). S06-22 AC1 and
+// AC3: "Open"'s three texts and the list's failed read.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_document.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/built_report_texts.dart';
 
 void main() {
@@ -59,6 +61,27 @@ void main() {
     expect(filedOnTitle, 'Filed on');
     expect(filedOnText(DateTime.utc(2027, 1, 15)), 'Filed Jan 15, 2027');
     expect(notFiledLabel, 'Not filed');
+  });
+
+  test('S06-22 AC1: "Open"\'s texts are the documents section\'s: not on '
+      'this phone, no app that opens PDFs, any other failure', () {
+    expect(pdfNotOnPhoneMessage, 'This file is no longer on this phone.');
+    expect(pdfNotOnPhoneMessage, fileNotOnPhoneMessage);
+    expect(
+      pdfNoAppToOpenMessage,
+      'No app on this phone can open PDF files. Install one from the Play '
+      'Store and try again.',
+    );
+    expect(pdfNoAppToOpenMessage, noAppToOpenMessage('PDF'));
+    expect(pdfOpenFailedMessage, "This file couldn't be opened.");
+    expect(pdfOpenFailedMessage, fileOpenFailedMessage);
+  });
+
+  test('S06-22 AC3: "The built reports couldn\'t be loaded."', () {
+    expect(
+      builtReportsLoadFailedMessage,
+      "The built reports couldn't be loaded.",
+    );
   });
 
   // QA Sprint 6 round 7 (2026-12-11): S06-14 AC1 as reworded on

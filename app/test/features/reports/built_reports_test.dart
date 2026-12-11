@@ -4,6 +4,11 @@
 // version, app version, pages and size, the latest first; "Open" to the
 // opener, "Share" a copy named for the share sheet, "Delete" after asking,
 // the file left for the sweep.
+//
+// S06-22 (observation 20, S06-13's reading 2): "Open"'s three messages by
+// what failed, the list kept while the screen is open (no jump when it
+// scrolls back into view), and its failed read.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,15 +17,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
+import 'package:wildlife_plan_tracker/core/data/report_files.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/platform/document_opener.dart';
+import 'package:wildlife_plan_tracker/core/platform/report_share_copy.dart';
+import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
 import '../../support/discard_helpers.dart';
 import '../../support/feature_helpers.dart' show enterPickerDate;
 import '../../support/report_build_fakes.dart';
 import '../../support/report_review_helpers.dart';
 import '../../support/report_rows.dart' show reportColumns, storedRows;
+import '../../support/test_app.dart' show TestApp;
 import '../../support/test_dates.dart';
 
 void main() {
@@ -156,35 +167,6 @@ void main() {
       expect(w.app.opener.calls.single.path, storedPath(built));
       expect(w.app.opener.calls.single.mimeType, 'application/pdf');
       expect(find.byType(SnackBar), findsNothing);
-    });
-
-    testWidgets('S06-13 AC5: an open that fails, finds no app, or finds no '
-        'file on this phone says "This file couldn\'t be opened."', (
-      tester,
-    ) async {
-      await w.seedRanch();
-      final built = await recordTestBuild(w.app, w.ranch.id);
-      final missing = await recordTestBuild(w.app, w.ranch.id, onPhone: false);
-      await openReport(tester);
-      for (final result in [
-        DocumentOpenResult.failed,
-        DocumentOpenResult.noAppToOpen,
-      ]) {
-        w.app.opener.result = result;
-        await tapInRow(tester, built, 'Open');
-        expect(
-          find.text("This file couldn't be opened."),
-          findsOneWidget,
-          reason: '$result',
-        );
-        await tester.pump(const Duration(seconds: 5));
-        await tester.pumpAndSettle();
-      }
-      w.app.opener.result = DocumentOpenResult.opened;
-      final calls = w.app.opener.calls.length;
-      await tapInRow(tester, missing, 'Open');
-      expect(find.text("This file couldn't be opened."), findsOneWidget);
-      expect(w.app.opener.calls, hasLength(calls));
     });
 
     testWidgets('S06-13 AC5: "Share" copies the stored file as "2026 Annual '
@@ -444,6 +426,276 @@ void main() {
     });
   });
 
+  group('S06-22 AC1: "Open"\'s messages, by what failed', () {
+    testWidgets('S06-22 AC1: a file not on this phone says "This file is no '
+        'longer on this phone."; no app that opens PDFs says "No app on '
+        'this phone can open PDF files. Install one from the Play Store and '
+        'try again."; any other failure says "This file couldn\'t be '
+        'opened."', (tester) async {
+      await w.seedRanch();
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      final missing = await recordTestBuild(w.app, w.ranch.id, onPhone: false);
+      await openReport(tester);
+      const notOnPhone = 'This file is no longer on this phone.';
+      const noApp =
+          'No app on this phone can open PDF files. Install one from the '
+          'Play Store and try again.';
+      const failed = "This file couldn't be opened.";
+      Future<void> expectOnly(String message, String why) async {
+        for (final text in const [notOnPhone, noApp, failed]) {
+          expect(
+            find.text(text),
+            text == message ? findsOneWidget : findsNothing,
+            reason: '$why: $text',
+          );
+        }
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }
+
+      // Not on this phone: the opener isn't asked.
+      await tapInRow(tester, missing, 'Open');
+      expect(w.app.opener.calls, isEmpty);
+      await expectOnly(notOnPhone, 'not on this phone');
+
+      // The opener answers "file not found" (the file went after the check).
+      w.app.opener.result = DocumentOpenResult.fileNotFound;
+      await tapInRow(tester, built, 'Open');
+      await expectOnly(notOnPhone, 'the opener finds no file');
+
+      w.app.opener.result = DocumentOpenResult.noAppToOpen;
+      await tapInRow(tester, built, 'Open');
+      await expectOnly(noApp, 'no app');
+
+      w.app.opener.result = DocumentOpenResult.failed;
+      await tapInRow(tester, built, 'Open');
+      await expectOnly(failed, 'another failure');
+
+      w.app.opener.result = DocumentOpenResult.opened;
+      await tapInRow(tester, built, 'Open');
+      expect(find.byType(SnackBar), findsNothing);
+      expect(w.app.opener.calls, hasLength(4));
+    });
+
+    testWidgets('S06-22 AC1: an answer that comes after the screen was left '
+        'shows nothing (D48)', (tester) async {
+      await w.seedRanch();
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      final files = _HeldReportFiles(w.app, copier);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...w.overrides,
+            reportBuilderProvider.overrideWithValue(builder),
+            reportFilesProvider.overrideWithValue(files),
+          ],
+          child: const WildlifePlanTrackerApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      for (final result in [
+        DocumentOpenResult.fileNotFound,
+        DocumentOpenResult.noAppToOpen,
+        DocumentOpenResult.failed,
+      ]) {
+        files.held = Completer<DocumentOpenResult>();
+        await tapInRow(tester, built, 'Open');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(ReportScreen), findsNothing);
+        files.held!.complete(result);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$result');
+        expect(find.byType(SnackBar), findsNothing, reason: '$result');
+        await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      }
+    });
+  });
+
+  group('S06-22 AC2 to AC4: the list while it loads', () {
+    final buildButton = find.byKey(const ValueKey('build-pdf'));
+    final exportButton = find.byKey(const ValueKey('export-csv'));
+
+    testWidgets('S06-22 AC2: when "Built reports" scrolls out of view and '
+        'back, its rows are drawn in the first frame and "Build PDF" and '
+        '"Export CSV" are where they are once the list has arrived, at 320 '
+        'dp and 200% text', (tester) async {
+      tester.view.physicalSize = const Size(640, 1600);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await w.seedRanch();
+      final older = await recordTestBuild(w.app, w.ranch.id);
+      w.app.now = w.app.now.add(const Duration(minutes: 1));
+      final newer = await recordTestBuild(w.app, w.ranch.id);
+      await openReport(tester);
+      // At 320 dp and 200% text the review is long: "Export CSV" is its
+      // last line. Scroll until it is there once everything has settled.
+      for (var i = 0; i < 10 && exportButton.evaluate().isEmpty; i++) {
+        await tester.scrollUntilVisible(
+          exportButton,
+          1000,
+          scrollable: find.byType(Scrollable).first,
+          maxScrolls: 1000,
+        );
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(exportButton);
+      await tester.pumpAndSettle();
+      expect(row(newer), findsOneWidget);
+      expect(row(older), findsOneWidget);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      final end = position.pixels;
+      final buildAt = tester.getTopLeft(buildButton);
+      final exportAt = tester.getTopLeft(exportButton);
+
+      for (var round = 1; round <= 2; round++) {
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        // Out of view, and out of the tree.
+        expect(
+          find.byKey(const ValueKey('built-reports'), skipOffstage: false),
+          findsNothing,
+          reason: 'round $round',
+        );
+
+        position.jumpTo(end);
+        await tester.pump();
+        // The first frame it is drawn again.
+        expect(row(newer), findsOneWidget, reason: 'round $round');
+        expect(row(older), findsOneWidget, reason: 'round $round');
+        expect(tester.getTopLeft(buildButton), buildAt, reason: '$round');
+        expect(tester.getTopLeft(exportButton), exportAt, reason: '$round');
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(buildButton), buildAt, reason: '$round');
+        expect(tester.getTopLeft(exportButton), exportAt, reason: '$round');
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    /// The app with the ranch's report screen for 2026 open, its list of
+    /// built reports read from [reads].
+    Future<void> openWithReads(
+      WidgetTester tester,
+      StreamController<List<ListedReport>> reads,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...w.overrides,
+            reportBuilderProvider.overrideWithValue(builder),
+            reportShareCopierProvider.overrideWithValue(copier),
+            builtReportsProvider.overrideWith((ref, key) => reads.stream),
+          ],
+          child: const WildlifePlanTrackerApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+    }
+
+    testWidgets('S06-22 AC3: a failed read shows "The built reports '
+        'couldn\'t be loaded." under "Built reports" in place of the list; '
+        '"Build PDF" and "Export CSV" stay usable; the list comes back when '
+        'a read succeeds', (tester) async {
+      await w.seedRanch();
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      final reads = StreamController<List<ListedReport>>.broadcast();
+      addTearDown(reads.close);
+      await openWithReads(tester, reads);
+      reads.add([(report: built, planVersionNumber: null)]);
+      await tester.pumpAndSettle();
+      await showInReview(tester, row(built));
+
+      const failed = "The built reports couldn't be loaded.";
+      reads.addError(StateError('The database failed'));
+      await tester.pumpAndSettle();
+      await showInReview(tester, find.text(failed));
+      expect(
+        tester.getTopLeft(find.text(failed)).dy,
+        greaterThan(tester.getTopLeft(find.text('Built reports')).dy),
+      );
+      expect(row(built), findsNothing);
+      expect(find.text('No PDF built for 2026 yet.'), findsNothing);
+
+      // "Export CSV" writes the year's entries.
+      await tapInReview(tester, exportButton);
+      expect(w.csv.writes, hasLength(1));
+      expect(find.byType(SnackBar), findsNothing);
+      // "Build PDF" builds.
+      await showInReview(tester, buildButton);
+      await tester.tap(buildButton);
+      await tester.pump();
+      expect(builder.requests, hasLength(1));
+      builder.last.end(const ReportBuildStopped());
+      await tester.pumpAndSettle();
+      expect(find.text('Stopped. No PDF was saved.'), findsOneWidget);
+      expect(find.text(failed), findsOneWidget);
+
+      reads.add([(report: built, planVersionNumber: null)]);
+      await tester.pumpAndSettle();
+      await showInReview(tester, row(built));
+      expect(find.text(failed), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('S06-22 AC3: a failed read of the stored rows shows the '
+        'text; a read that succeeds once the rows change brings the list '
+        'back', (tester) async {
+      await w.seedRanch();
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      final repository = _FailingReportRepository(w.app);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...w.overrides,
+            reportBuilderProvider.overrideWithValue(builder),
+            reportShareCopierProvider.overrideWithValue(copier),
+            reportRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: const WildlifePlanTrackerApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      repository.failing = true;
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      const failed = "The built reports couldn't be loaded.";
+      await showInReview(tester, find.text(failed));
+      expect(row(built), findsNothing);
+
+      repository.failing = false;
+      final newer = await recordTestBuild(w.app, w.ranch.id);
+      await tester.pumpAndSettle();
+      await showInReview(tester, row(built));
+      expect(row(newer), findsOneWidget);
+      expect(find.text(failed), findsNothing);
+    });
+
+    testWidgets('S06-22 AC4: on the first read when the screen opens, '
+        'nothing shows under "Built reports" until it arrives', (tester) async {
+      await w.seedRanch();
+      final reads = StreamController<List<ListedReport>>.broadcast();
+      addTearDown(reads.close);
+      await openWithReads(tester, reads);
+      await showInReview(tester, exportButton);
+      final heading = tester.getBottomLeft(find.text('Built reports')).dy;
+      final buildTop = tester.getTopLeft(buildButton).dy;
+      expect(find.text('No PDF built for 2026 yet.'), findsNothing);
+      expect(find.text("The built reports couldn't be loaded."), findsNothing);
+      expect(find.byKey(const ValueKey('built-reports')), findsNothing);
+      // The heading's padding and the gap above "Build PDF" only.
+      expect(buildTop - heading, lessThanOrEqualTo(8 + 8));
+
+      reads.add(const []);
+      await tester.pumpAndSettle();
+      await showInReview(tester, find.text('No PDF built for 2026 yet.'));
+    });
+  });
+
   // QA Sprint 6 round 7 (2026-12-11): S06-14 AC1 as reworded on
   // 2026-12-11: the picker's first day (the build's local date, or today
   // when the phone's clock is behind it), a day across the year's end, a
@@ -637,4 +889,36 @@ void main() {
 String formatUtcDate(DateTime moment) {
   final utc = moment.toUtc();
   return formatDate(DateTime.utc(utc.year, utc.month, utc.day));
+}
+
+/// "Open"'s files, answering only when a test completes [held].
+class _HeldReportFiles extends BuiltReportFiles {
+  _HeldReportFiles(TestApp app, ReportShareCopier copier)
+    : super(store: app.store, opener: app.opener, copier: copier);
+
+  Completer<DocumentOpenResult>? held;
+
+  @override
+  Future<DocumentOpenResult> open(Report row, {required String mimeType}) =>
+      held!.future;
+}
+
+/// The app's report repository, whose list of built reports fails each
+/// read while [failing].
+class _FailingReportRepository extends ReportRepository {
+  _FailingReportRepository(TestApp app)
+    : super(
+        app.db,
+        clock: app.clock,
+        currentUserId: () async => 'local:test-user',
+      );
+
+  var failing = false;
+
+  @override
+  Stream<List<ListedReport>> watchListed(String propertyId, int year) => super
+      .watchListed(propertyId, year)
+      .map(
+        (listed) => failing ? throw StateError('The database failed') : listed,
+      );
 }
