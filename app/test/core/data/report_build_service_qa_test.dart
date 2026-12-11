@@ -25,9 +25,14 @@ import 'package:wildlife_plan_tracker/core/data/report_attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/report_photo_copies.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/display_copy.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_type.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
@@ -448,5 +453,154 @@ void main() {
       },
       timeout: const Timeout(Duration(minutes: 3)),
     );
+  });
+
+  // QA Sprint 6 round 9 (2026-12-11): S06-23 AC1 and AC2 with the year's
+  // 60 photos as rows in the database (three entries of 20, the most an
+  // entry takes), read by the build's own `buildYearReport` and handed by
+  // the service to the app's `ReportPhotoCopies.make`. The developer's
+  // tests hand `make` a `YearReport` of their own; these close the step
+  // from the rows to the copies.
+  group('QA S06-23 AC1, AC2 (round 9): 60 photos stored on the year\'s '
+      'entries', () {
+    /// Stores 60 camera JPEGs on three entries of 2026 (20 each), each with
+    /// its display copy in the store; the photos' ids, in the entries'
+    /// order and each entry's positions.
+    Future<List<String>> sixtyPhotos() async {
+      final photos = PhotoRepository(
+        data.db,
+        clock: data.stamps.clock,
+        currentUserId: data.stamps.currentUserId,
+      );
+      final ids = <String>[];
+      for (var e = 0; e < 3; e++) {
+        final entry = await data.entries.add(
+          EntryFields(
+            propertyId: ranch.id,
+            activity: Activity.habitatControl,
+            startDate: DateTime.utc(2026, 2, 3 + e),
+            description: 'Cleared trail ${e + 1}',
+          ),
+        );
+        final prepared = [
+          for (var n = 0; n < 20; n++)
+            PreparedPhoto(
+              id: newId(),
+              propertyId: ranch.id,
+              origin: PhotoOrigin.camera,
+              fileName: 'IMG_${e * 20 + n + 1}.jpg',
+              type: PhotoType.jpeg,
+              sizeBytes: 3000000,
+              contentHash: (e * 20 + n).toRadixString(16).padLeft(64, 'a'),
+              size: PixelSize(2048, 1536),
+              displaySizeBytes: 64,
+              galleryCopy: GalleryCopyState.saved,
+            ),
+        ];
+        final rows = await photos.addAll(prepared, entryId: entry.id);
+        for (final row in rows) {
+          final key = FileKey(
+            kind: FileKind.photoDisplay,
+            propertyId: ranch.id,
+            rowId: row.id,
+            extension: 'jpg',
+          );
+          File(p.join(root.path, key.relativePath))
+            ..parent.createSync(recursive: true)
+            ..writeAsBytesSync(headerJpeg(2048, 1536, payload: 64));
+          ids.add(row.id);
+        }
+      }
+      expect(ids, hasLength(60));
+      return ids;
+    }
+
+    ReportCopiesMaker copiesWith(HeldCopyMaker maker) => ReportPhotoCopies(
+      store: store,
+      copyMaker: maker,
+      sizes: HeaderSizeReader(),
+      cacheFolder: () async => cache,
+    ).make;
+
+    test('QA S06-23 AC1 (round 9): "Stop" while the third of 60 stored '
+        'photos is copied: no fourth copy starts, the build waits for the '
+        'third, then ends stopped; no render, no row, no file, the '
+        'copies\' folder gone', () async {
+      final ids = await sixtyPhotos();
+      final held = HeldCopyMaker(holdAt: 3);
+      final build = service(
+        _Then.write,
+        copies: copiesWith(held),
+      ).start(reportBuildRequest(ranch.id));
+      await held.holding;
+      expect(copyFolders(), hasLength(1));
+      build.stop();
+      var ended = false;
+      unawaited(build.outcome.then((_) => ended = true));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(ended, isFalse, reason: 'the copy in progress ends first');
+      expect(held.started, hasLength(3));
+
+      held.release();
+      expect(await build.outcome, isA<ReportBuildStopped>());
+      final started = [for (final t in held.started) p.basename(t)];
+      expect(started, hasLength(3), reason: '$started');
+      expect(started.toSet(), hasLength(3));
+      for (final name in started) {
+        expect(name, startsWith('photo_'));
+        expect(
+          ids,
+          contains(name.substring(6, name.length - 4)),
+          reason: '$name is a stored photo',
+        );
+      }
+      expect(seen(), isNull, reason: 'the render never ran');
+      expect(copyFolders(), isEmpty);
+      // The display copies are the store's own files; nothing else kept.
+      expect(await data.db.select(data.db.reports).get(), isEmpty);
+      expect(
+        filesUnder(root).where((f) => !f.contains('photo')),
+        isEmpty,
+        reason: '${filesUnder(root)}',
+      );
+      expect(filesUnder(work), isEmpty);
+    });
+
+    test('QA S06-23 AC1 (round 9): "Stop" while the first copy is made: '
+        'that copy alone, then stopped', () async {
+      await sixtyPhotos();
+      final held = HeldCopyMaker(holdAt: 1);
+      final build = service(
+        _Then.write,
+        copies: copiesWith(held),
+      ).start(reportBuildRequest(ranch.id));
+      await held.holding;
+      build.stop();
+      held.release();
+      expect(await build.outcome, isA<ReportBuildStopped>());
+      expect(held.started, hasLength(1));
+      expect(seen(), isNull);
+      expect(copyFolders(), isEmpty);
+    });
+
+    test('QA S06-23 AC2 (round 9): not stopped, the 60 stored photos are '
+        'copied, then their thumbnails, each once; the render sees the '
+        'folder and the PDF is kept', () async {
+      final ids = await sixtyPhotos();
+      final maker = HeldCopyMaker();
+      final outcome = await service(
+        _Then.write,
+        copies: copiesWith(maker),
+      ).start(reportBuildRequest(ranch.id)).outcome;
+      expect(outcome, isA<ReportBuilt>());
+      final started = [for (final t in maker.started) p.basename(t)];
+      final photos = started.where((n) => n.startsWith('photo_')).toList();
+      expect(photos, [for (final id in ids) 'photo_$id.jpg']);
+      expect(started.take(60), photos, reason: 'the photos first');
+      expect(started.skip(60).every((n) => n.startsWith('thumbnail_')), isTrue);
+      expect(seen(), hasLength(1));
+      expect(copyFolders(), isEmpty);
+      expect(await data.db.select(data.db.reports).get(), hasLength(1));
+    });
   });
 }

@@ -360,6 +360,45 @@ void main() {
         );
       },
     );
+
+    // QA Sprint 6 round 9 (2026-12-11): S06-22 moved the documents
+    // section's two open texts to `plan_document.dart`; the Entry screen
+    // still says them in the same words.
+    group('QA S06-22 (round 9): the documents section\'s open texts', () {
+      testWidgets('QA S06-22 AC1 (round 9): a file not on this phone, the '
+          'opener\'s "file not found" and any other failure say the '
+          'documents section\'s words on the Entry screen', (tester) async {
+        final (photos, entry, rows) = await entryWithFiles(withPhotos: false);
+        await photos.pump(tester);
+        await pushTo(tester, AppRoutes.entry(entry.id));
+        const notOnPhone = 'This file is no longer on this phone.';
+        const failed = "This file couldn't be opened.";
+        Future<void> tapFile(String expected) async {
+          await tester.ensureVisible(find.text('Feed store.pdf'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Feed store.pdf'));
+          await tester.pumpAndSettle();
+          expect(find.text(expected), findsOneWidget);
+          for (final other in [notOnPhone, failed]) {
+            if (other != expected) expect(find.text(other), findsNothing);
+          }
+          ScaffoldMessenger.of(tester.element(find.byType(Scaffold).last))
+              .removeCurrentSnackBar();
+          await tester.pumpAndSettle();
+        }
+
+        // Not stored: the opener isn't asked.
+        await tapFile(notOnPhone);
+        expect(photos.app.opener.calls, isEmpty);
+
+        await photos.app.store.save(rows[1].fileKey!, pickedFile('x.pdf'));
+        photos.app.opener.result = DocumentOpenResult.fileNotFound;
+        await tapFile(notOnPhone);
+        photos.app.opener.result = DocumentOpenResult.failed;
+        await tapFile(failed);
+        expect(photos.app.opener.calls, hasLength(2));
+      });
+    });
   });
 
   group('S03-18 AC8: leaving with new files', () {

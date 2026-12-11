@@ -6159,7 +6159,7 @@ tool/test_shards.dart --shard k --of 3 --run`, one at a time: shard 1,
 
 ### S06-22 "Built reports": "Open"'s messages, and the list while it loads (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 9: AC1 to AC4 pass; the developer's readings 1 and 2 fit AC3 and AC1; observations 26 to 28)
 Traces: RPT-1, RPT-5, NFR-15, D10, D48; S02-10 AC7 (the documents'
 messages)
 
@@ -6305,7 +6305,7 @@ screen's `ref.listen`, S06-22 AC2's test fails at the first frame's rows
 
 ### S06-23 "Stop" between photo copies (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 9: AC1 and AC2 pass; QA's tests add the 60 photos as stored rows; the owner's phone step times "Stop" again)
 Traces: RPT-1, D53 (isolate and stop); design 6.8 (step 2)
 
 (New on 2026-12-11: QA's round 6, observation 19.) Either developer,
@@ -6765,6 +6765,17 @@ except AC8). No defect.
 | 23 | **PDFium reads words up to 0.495 pt left of where pdftotext does** (the handoff's reading 5, confirmed). On the blank form, PDFium's word start less pdftotext's is between -0.495 and +0.000 pt for all 1,366 words (1,072 negative, 135 zero, 159 under 0.0001). So the read-back test's 0.75 pt word limit is effectively asymmetric where PDFium reads short: a word drawn up to about 1.2 pt right of its place could pass there, and one drawn 0.26 pt left fail. QA's probes (a mid-line word moved 0.8 pt right; a label 0.6 pt; a baseline 0.3 pt; one word changed) were all caught. Low | No change needed. When the layout changes, QA runs `tool/forms/read_back.py` (pdftotext) beside the test as a cross-check. No "(as built)" test. **Closed, no change** (2026-12-11), as QA proposes: the test's limits stay, and QA's cross-check with `read_back.py` goes with every story that changes the form's `layout` (the next is S06-17 AC8, when Q226's PDF arrives) |
 | 24 | **"About N MB" and the 20 MB advice before a build leave out attached PDFs**, which now go in at up to 50 MB each (design 6.8: the estimate counts photos only; the review reads no PDF). After the build the real size shows and the advice is right. `documents.size_bytes` (nullable) holds most PDFs' sizes. Low | The analyst: whether the estimate adds the stored size of each PDF on this phone (a pure change in `report_review.dart` with `ReportDocument` gaining the size), or stays as designed. No "(as built)" test. **Decided (2026-12-11): changed, optional.** S06-25: with PDFs going in, the estimate adds each PDF's stored size (none for an unknown size, one over 50 MB, or one not on this phone), and each image document counts as a photo does, since those print as pages too and are also left out as built. Each attached PDF can now add up to 50 MB, so "About 1 MB" may stand for a file of 40, and the number on screen should be honest; the change is pure and small. It doesn't hold v0.6.0: the 20 MB is advice (NFR-15), which blocks nothing either way, and after the build the real size shows with the same advice |
 | 25 | **A PDFium insert that passes the time limit keeps running.** `ReportAttachedPdfs.insert` gives false at the render's time limit (3 min) and the build renders again "Sent separately", but `PdfiumPdfPages.insert` can't be stopped and may later write `<id>.pages.pdf.part` and rename it to `<id>.pages.pdf` in the cache's `report-builds` folder, after the build's cleanup; nothing sweeps that folder. Only a PDF that takes PDFium over 3 minutes does it. Low | The analyst, for a later story: sweep `report-builds` when a build starts (no build runs at once with another), or have the adapter check a stop flag before the rename. No "(as built)" test. **Decided (2026-12-11): changed, optional, a stop flag, not a sweep** (design 6.8 and 9, round 4). S06-24: `PdfPages.insert` takes a `stopped` check, which the PDFium adapter reads after each file is opened, in each chunk's write and last before the rename; `ReportAttachedPdfs.insert` sets it at the time limit and deletes the target when the adapter's future ends; the build passes "Stop" in too. The flag ends the work and leaves no file, where a sweep leaves it until the next build and must be sure nothing still writes there. It doesn't hold v0.6.0: as built, the rare case leaves a file in the cache, never a wrong report or a row |
+
+## QA round 9's observations 26 to 28
+
+From `docs/qa/sprint-06-report.md`, round 9 (2026-12-11): S06-22 and
+S06-23 Done. No defect.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| 26 | **A store that throws reads differently on two screens.** On the report screen `BuiltReportFiles.open` answers `failed` ("This file couldn't be opened.") when the file store itself throws (the app's folder can't be found); the documents section's `openDocumentItem` treats the same throw as "This file is no longer on this phone.". Each fits its AC (S06-22 AC1's "any other failure"); S06-22's reading 3 holds for the opener's answers, not this case. Rare. Low | No change suggested. No "(as built)" test |
+| 27 | **Tests that fail a provider's read with an `Error` can't see Riverpod's retry.** Riverpod 3's default retry passes over `Error`s, so with S06-22's `retry: noRetry` taken out the developer's AC3 tests (a `StateError`) still pass. Drift's failures are exceptions (`SqliteException`), which it retries. QA's "QA S06-22 AC3 (round 9) …" (`report_providers_test.dart`) fails the read with an exception and pins the one read. Low | The developers: fail watched rows with an `Exception` in future tests. No "(as built)" test |
+| 28 | **"Texts and labels" still reads "As built (S06-13) …" for S06-22's two rows** ("The list of built reports can't be read": "As built (S06-13) it shows nothing"; "Open" fails: "As built (S06-13) every failure shows the last; S06-22 splits them"). Both are history now that S06-22 is Done. Low | The analyst, a tidy at the release |
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 
