@@ -78,8 +78,9 @@ void main() {
       'practices',
     });
     // S03-32 AC3: version 4, which changes only `source`.
-    expect(doc['version'], 4);
-    expect(doc['updated'], '2026-12-02');
+    // S06-16 AC1: version 5 adds two practices, on 2026-12-10.
+    expect(doc['version'], 5);
+    expect(doc['updated'], '2026-12-10');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
         'key',
@@ -201,7 +202,8 @@ void main() {
       practices.add({...practicesOf(doc).first, 'name': 'Copy'});
       expect(
         () => parseCatalog(jsonEncode(doc)),
-        formatErrorWith(['grazing_management', 'index 49', 'duplicate']),
+        // S06-16: 51 practices from version 5, so the copy is index 51.
+        formatErrorWith(['grazing_management', 'index 51', 'duplicate']),
       );
     });
 
@@ -375,7 +377,8 @@ void main() {
       rebuilt.addAll(list.map((p) => p.key));
     }
     expect(rebuilt.toSet(), catalog.practices.map((p) => p.key).toSet());
-    expect(rebuilt, hasLength(49));
+    // S06-16: 51 practices from version 5.
+    expect(rebuilt, hasLength(51));
   });
 
   test('QA S01-3: the parsed catalog cannot be changed by callers', () {

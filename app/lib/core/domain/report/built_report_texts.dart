@@ -1,6 +1,7 @@
-/// The texts of building, keeping, opening, sharing and deleting the year's
-/// PDF (S06-13; "Texts and labels" in `docs/backlog/sprint-06.md`). Pure:
-/// a built report's date comes in as a local date.
+/// The texts of building, keeping, opening, sharing, deleting and marking
+/// as filed the year's PDF (S06-13, S06-14; "Texts and labels" in
+/// `docs/backlog/sprint-06.md`). Pure: a built report's date comes in as a
+/// local date, and the day it was filed as a work date.
 library;
 
 import '../formatting.dart';
@@ -82,6 +83,27 @@ abstract final class DeletePdfTexts {
   static const delete = 'Delete';
   static const cancel = 'Cancel';
 }
+
+// --------------------------------------------------------- filed (S06-14)
+
+/// A built report's button that records the day it was filed (S06-14
+/// AC1; design 6.1).
+const markAsFiledLabel = 'Mark as filed';
+
+/// The title of "Mark as filed"'s date picker (S06-14 AC1).
+const filedOnTitle = 'Filed on';
+
+/// A filed report's line (S06-14 AC1): "Filed Jan 15, 2027", for the
+/// work date [filedOn] (D2).
+String filedOnText(DateTime filedOn) => 'Filed ${formatDate(filedOn)}';
+
+/// A filed report's button that clears the day (S06-14 AC1).
+const notFiledLabel = 'Not filed';
+
+/// "Mark as filed" or "Not filed" whose write fails. Not in "Texts and
+/// labels": the pattern of "The PDF couldn't be deleted." (a question for
+/// the analyst, S06-14's handoff).
+const filedOnFailedMessage = "The filing date couldn't be saved.";
 
 /// "Open" fails (AC5): the documents' text.
 const pdfOpenFailedMessage = "This file couldn't be opened.";

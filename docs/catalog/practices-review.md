@@ -140,6 +140,50 @@ their addresses and "retrieved 2026-11-30", and nothing meant for the
 team. No practice changes, `format` stays 1, and no key is added or
 removed (D13).
 
+## Changes in version 5 (checked on 2026-12-10)
+
+Version 5 (2026-12-10, S06-16) adds the two practices the annual report
+form, PWD-888, has lines for and the catalog lacked. Each was checked on
+2026-12-10 with the method at the top of this file, against TPWD's
+documents retrieved that day: the seven complete guidelines and PWD-885
+(table above), the EP/XT Appendix A: Supplemental Food, and the
+Trans-Pecos Appendix A: Habitat Control
+(https://tpwd.texas.gov/landwater/land/private/agricultural_land/tp2010/Appendix%20A%20Habitat%20Control.pdf).
+`tool/catalog/check_links.dart` found all 19 addresses answering 200
+without a redirect.
+
+They are added at the end of the file, with new permanent keys (D6). No
+existing key or entry changes, `format` stays 1, and `source` is
+unchanged. The form's file names them in its two items' `catalogKeys`
+(`habitat.fence_modification`, `food.transition_management`).
+
+| Key | Name | Unit | Window | Frequency | TPWD source | Finding |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fence_modification` | Fence modification | miles | Jan–Dec | Once | Trans-Pecos Appendix A: Habitat Control, p. 4, "Fence Modification"; PWD-885, p. 3 | Matches: "a minimum of 20% of the designated fencing must be modified annually", so once a year; no window. PWD-885 asks for "Miles of fencing that will be modified" and "Miles replaced", so miles. |
+| `tame_grass_transition` | Transition management of tame grass monocultures | acres | Jan–Dec | Once | EP/XT Appendix A: Supplemental Food, p. 3, "Transition Management of Tame Grass Monocultures"; PWD-885, p. 7 | Matches: "A minimum of 25 percent of the designated area must be treated annually to qualify", so once a year, in acres; no window. |
+
+Noted, without changing the defaults:
+
+- **Fence modification is described only in the Trans-Pecos edition**
+  (complete PDF, pp. 42, 48 and 51): under Habitat Control, and again,
+  "identical", under Supplemental Water and Supplemental Food, where it
+  "can not qualify under more than one Activity". The other six editions
+  name it only in Appendix C's plan overview ("HC: Fence Modification",
+  "SF: Fence Modification"). PWD-885 and PWD-888 put it under Habitat
+  Control, and so does the catalog.
+- **Fence modification's intensity:** "a 100-yard gap installed for every
+  ½ mile of net-wire fence that exists within the range of the target
+  species" (pronghorn antelope and bighorn sheep), and "A fence
+  modification project will qualify for 5 years". The catalog has no
+  intensity field (LOG-13 is Later).
+- **Tame grass transition:** the six other editions say "Annually
+  overseed improved grass pastures with locally adapted legumes (e.g.,
+  clovers, vetches, peas)", with the same 25 percent. High Plains and
+  Rolling Plains head it "Transition of Improved Grass Monocultures"
+  (complete PDF, p. 52) and add Texas Tech Management Note No. 15 for CRP
+  lands. No edition gives a planting window for it, so Jan–Dec stands;
+  Appendix N's September and October planting is for food plots.
+
 ## Notes kept out of practices.json
 
 Version 3's `source` also said the following, which isn't for the About
@@ -214,7 +258,8 @@ Practices TPWD describes that the catalog lacks. They are not added this
 sprint.
 
 - **Supplemental food:** "Transition Management of Tame Grass Monocultures"
-  (EP/XT Appendix A: Supplemental Food, p. 3).
+  (EP/XT Appendix A: Supplemental Food, p. 3). Added in version 5 as
+  `tame_grass_transition` (S06-16, "Changes in version 5").
 - **Supplemental shelter:** bat boxes. TPWD's heading is "Nest Boxes, Bat
   Boxes", and the catalog's `nest_boxes` names only nest boxes.
 - **Supplemental water:** roof rainwater harvesting (part of

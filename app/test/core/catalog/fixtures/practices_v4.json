@@ -1,0 +1,659 @@
+{
+  "format": 1,
+  "version": 4,
+  "updated": "2026-12-02",
+  "source": "Texas Parks and Wildlife Department: Comprehensive Wildlife Management Planning Guidelines for each ecoregion (https://tpwd.texas.gov/landwater/land/private/agricultural_land/), Appendix A of the Edwards Plateau and Cross Timbers & Prairies edition (https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/) and form PWD-885 (https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf), retrieved 2026-11-30.",
+  "practices": [
+    {
+      "key": "grazing_management",
+      "activity": "habitatControl",
+      "name": "Grazing management",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 1 (\"Grazing Management\")",
+      "references": [
+        { "title": "Appendix A: Habitat Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "prescribed_burning",
+      "activity": "habitatControl",
+      "name": "Prescribed burning",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 12, "endMonth": 3 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 2 (\"Prescribed Burning\")",
+      "references": [
+        { "title": "Appendix A: Habitat Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "range_reseeding",
+      "activity": "habitatControl",
+      "name": "Range reseeding",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 2 (\"Range Enhancement (Range Reseeding)\")",
+      "references": [
+        { "title": "Appendix A: Habitat Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "brush_management",
+      "activity": "habitatControl",
+      "name": "Brush management",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 8, "endMonth": 2 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 3 (\"Brush Management\")",
+      "references": [
+        { "title": "Appendix A: Habitat Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf#page=3" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "forest_management",
+      "activity": "habitatControl",
+      "name": "Forest management",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Pineywoods guidelines, Appendix A: Habitat Control, p. 3 (\"Timber Management\")",
+      "references": [
+        { "title": "Appendix A Habitat Control (Pineywoods)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/pwood2010/Appendix%20A%20Habitat%20Control.pdf#page=3" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "riparian_wetland_management",
+      "activity": "habitatControl",
+      "name": "Riparian and wetland management",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 4 (\"Riparian Management and Enhancement\")",
+      "references": [
+        { "title": "Appendix A: Habitat Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf#page=4" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "species_of_concern_habitat",
+      "activity": "habitatControl",
+      "name": "Protecting habitat for species of concern",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 5 (\"Habitat Protection for Species of Concern\")",
+      "references": [
+        { "title": "Appendix A: Habitat Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf#page=5" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "exotic_invasive_control",
+      "activity": "habitatControl",
+      "name": "Controlling exotic or invasive species",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 5 (\"Prescribed Control of Native, Exotic and Feral Species\")",
+      "references": [
+        { "title": "Appendix A: Habitat Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf#page=5" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "wildlife_restoration",
+      "activity": "habitatControl",
+      "name": "Wildlife restoration",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 6 (\"Wildlife Restoration\")",
+      "references": [
+        { "title": "Appendix A: Habitat Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf#page=6" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "pond_construction",
+      "activity": "erosionControl",
+      "name": "Pond construction",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Erosion Control, p. 1 (\"Pond Construction and Major Repair\")",
+      "references": [
+        { "title": "Appendix A: Erosion Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_erosion_control.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "gully_shaping",
+      "activity": "erosionControl",
+      "name": "Gully shaping",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Erosion Control, p. 1 (\"Gully Shaping\")",
+      "references": [
+        { "title": "Appendix A: Erosion Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_erosion_control.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "bank_revegetation",
+      "activity": "erosionControl",
+      "name": "Revegetating stream, pond or wetland banks",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Erosion Control, p. 1 (\"Streamside, Pond, and Wetland Revegetation\")",
+      "references": [
+        { "title": "Appendix A: Erosion Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_erosion_control.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "critical_area_planting",
+      "activity": "erosionControl",
+      "name": "Planting critical areas",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Erosion Control, p. 2 (\"Plant Establishment on Critical Areas\")",
+      "references": [
+        { "title": "Appendix A: Erosion Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_erosion_control.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "dike_levee_management",
+      "activity": "erosionControl",
+      "name": "Dike or levee management",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Erosion Control, p. 2 (\"Dike/Levee Construction/Management\")",
+      "references": [
+        { "title": "Appendix A: Erosion Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_erosion_control.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "water_diversion",
+      "activity": "erosionControl",
+      "name": "Water diversion",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Erosion Control, p. 3 (\"Establish Water Diversion\")",
+      "references": [
+        { "title": "Appendix A: Erosion Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_erosion_control.pdf#page=3" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "predator_management",
+      "activity": "predatorControl",
+      "name": "Coyote and other predator management",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Predator Control, p. 1 (\"Predator Management\")",
+      "references": [
+        { "title": "Appendix A: Predator Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_predator_control.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "predator_control_pre_fawning",
+      "activity": "predatorControl",
+      "name": "Predator control, pre-fawning",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 2, "endMonth": 5 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Predator Control, p. 1 (\"Predator Management\")",
+      "references": [
+        { "title": "Appendix A: Predator Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_predator_control.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "feral_hog_control",
+      "activity": "predatorControl",
+      "name": "Feral hog control",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Predator Control, p. 1 (\"Predator Management\")",
+      "references": [
+        { "title": "Appendix A: Predator Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_predator_control.pdf#page=1" },
+        { "title": "Wild Pigs", "url": "https://tpwd.texas.gov/huntwild/wild/nuisance/feral_hogs/" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "fire_ant_control",
+      "activity": "predatorControl",
+      "name": "Fire ant control",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Predator Control, p. 1 (\"Imported Red Fire Ant Control\")",
+      "references": [
+        { "title": "Appendix A: Predator Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_predator_control.pdf#page=1" },
+        { "title": "Appendix P Managing Red Imported Fire Ants in Wildlife Areas", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20P%20Managing%20Red%20Imported%20Fire%20Ants%20in%20Wildlife%20Areas.pdf" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "cowbird_control",
+      "activity": "predatorControl",
+      "name": "Cowbird control",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 3, "endMonth": 5 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Predator Control, p. 1 (\"Control of Cowbirds\")",
+      "references": [
+        { "title": "Appendix Q Trapping Brown-headed Cowbirds to Control Songbird Nest Parasitism", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20Q%20Trapping%20Brown-headed%20Cowbirds%20to%20Control%20Songbird%20Nest%20Parasitism.pdf#page=3" },
+        { "title": "Appendix A: Predator Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_predator_control.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "grackle_starling_sparrow_control",
+      "activity": "predatorControl",
+      "name": "Grackle, starling and house sparrow control",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Predator Control, p. 1 (\"Grackle/Starling/House Sparrows Control\")",
+      "references": [
+        { "title": "Appendix A: Predator Control (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_predator_control.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "troughs_and_drinkers",
+      "activity": "supplementalWater",
+      "name": "Wildlife troughs and drinkers",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Water, p. 1 (\"Wildlife Watering Facilities\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Water (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_water.pdf#page=1" },
+        { "title": "Appendix O Wildlife Watering Facilities", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20O%20Wildlife%20Watering%20Facilities.pdf" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "well_windmill_overflow",
+      "activity": "supplementalWater",
+      "name": "Well or windmill overflow",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Water, p. 1 (\"Well/Troughs/Windmill Overflow/Other\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Water (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_water.pdf#page=1" },
+        { "title": "Appendix O Wildlife Watering Facilities", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20O%20Wildlife%20Watering%20Facilities.pdf" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "marsh_wetland_development",
+      "activity": "supplementalWater",
+      "name": "Marsh or wetland development",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Water, p. 1 (\"Marsh/Wetland Restoration or Development\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Water (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_water.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "spring_development",
+      "activity": "supplementalWater",
+      "name": "Spring development",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Water, p. 2 (\"Spring Development and/or Enhancement\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Water (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_water.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "pond_tank_improvements",
+      "activity": "supplementalWater",
+      "name": "Pond and tank improvements",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Water, p. 1 (\"Well/Troughs/Windmill Overflow/Other\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Water (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_water.pdf#page=1" },
+        { "title": "Appendix O Wildlife Watering Facilities", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20O%20Wildlife%20Watering%20Facilities.pdf" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "water_source_checks",
+      "activity": "supplementalWater",
+      "name": "Water source checks",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 5, "endMonth": 9 },
+      "defaultFrequency": { "kind": "monthly" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Water, p. 1 (\"Wildlife Watering Facilities\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Water (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_water.pdf#page=1" },
+        { "title": "Appendix O Wildlife Watering Facilities", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20O%20Wildlife%20Watering%20Facilities.pdf" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "food_plots_warm_season",
+      "activity": "supplementalFood",
+      "name": "Warm-season food plots",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 4, "endMonth": 5 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Food, p. 1 (\"Food Plots\")",
+      "references": [
+        { "title": "Appendix N Food Plots for White-tailed Deer in Central Texas", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20N%20Food%20Plots%20for%20White-tailed%20Deer%20in%20Central%20Texas.pdf#page=4" },
+        { "title": "Appendix A: Supplemental Food (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_food.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "food_plots_cool_season",
+      "activity": "supplementalFood",
+      "name": "Cool-season food plots",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 9, "endMonth": 10 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Food, p. 1 (\"Food Plots\")",
+      "references": [
+        { "title": "Appendix N Food Plots for White-tailed Deer in Central Texas", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20N%20Food%20Plots%20for%20White-tailed%20Deer%20in%20Central%20Texas.pdf#page=4" },
+        { "title": "Appendix A: Supplemental Food (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_food.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "feeders_and_minerals",
+      "activity": "supplementalFood",
+      "name": "Feeders and mineral supplements",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "weekly" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Food, p. 2 (\"Feeders and Mineral Supplementation\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Food (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_food.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "tame_pasture_old_fields_cropland",
+      "activity": "supplementalFood",
+      "name": "Managing tame pasture, old fields and cropland",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Food, p. 3 (\"Managing Tame Pasture, Old Fields and Croplands\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Food (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_food.pdf#page=3" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "forage_grazing_burning_reseeding",
+      "activity": "supplementalFood",
+      "name": "Grazing, burning or reseeding for forage",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Food, p. 1 (\"Grazing Management\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Food (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_food.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "nest_boxes",
+      "activity": "supplementalShelter",
+      "name": "Nest box setup and cleaning",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 2 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Shelter, p. 1 (\"Nest Boxes, Bat Boxes\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Shelter (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_shelter.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "brush_piles_slash",
+      "activity": "supplementalShelter",
+      "name": "Brush piles and slash",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Shelter, p. 1 (\"Brush Piles and Slash Retention\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Shelter (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_shelter.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "fence_line_management",
+      "activity": "supplementalShelter",
+      "name": "Fence-line management",
+      "defaultUnit": "miles",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Shelter, p. 1 (\"Fence Line Management\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Shelter (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_shelter.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "hay_meadow_pasture_cover",
+      "activity": "supplementalShelter",
+      "name": "Managing hay meadows and pasture for cover",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Shelter, p. 2 (\"Hay Meadow, Pasture and Cropland Management for Wildlife\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Shelter (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_shelter.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "half_cutting",
+      "activity": "supplementalShelter",
+      "name": "Half-cutting trees or shrubs",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Shelter, p. 2 (\"Half-cutting Trees or Shrubs\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Shelter (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_shelter.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "woody_cover_planting",
+      "activity": "supplementalShelter",
+      "name": "Planting woody cover",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Shelter, p. 3 (\"Woody Plant/Shrub Establishment\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Shelter (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_shelter.pdf#page=3" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "snags",
+      "activity": "supplementalShelter",
+      "name": "Keeping snags",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Shelter, p. 3 (\"Natural Cavity/Snag Development\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Shelter (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_shelter.pdf#page=3" },
+        { "title": "Appendix S The Value of Dead and Down Wood", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20S%20The%20Value%20of%20Dead%20and%20Down%20Wood.pdf" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "spotlight_counts",
+      "activity": "census",
+      "name": "Spotlight counts",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 8, "endMonth": 10 },
+      "defaultFrequency": { "kind": "times", "count": 3 },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Census, p. 1 (\"Spotlight Counts\")",
+      "references": [
+        { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=1" },
+        { "title": "Appendix L Conducting White-tailed Deer Spotlight Surveys in Central Texas", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20L%20Conducting%20White-tailed%20Deer%20Spotlight%20Surveys%20in%20Central%20Texas.pdf#page=2" },
+        { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=9" }
+      ]
+    },
+    {
+      "key": "incidental_observations",
+      "activity": "census",
+      "name": "Incidental observations",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, p. 34 (\"Standardized Incidental Observations\")",
+      "references": [
+        { "title": "Edwards Plateau and Cross Timbers & Prairies (complete)", "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0788.pdf#page=34" },
+        { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=9" }
+      ]
+    },
+    {
+      "key": "stand_counts",
+      "activity": "census",
+      "name": "Stand counts",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "times", "count": 5 },
+      "tpwdRef": "PWD-885, p. 9 (\"Stand counts of deer\")",
+      "references": [
+        { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=9" },
+        { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "aerial_counts",
+      "activity": "census",
+      "name": "Aerial counts",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Census, p. 1 (\"Aerial Counts\")",
+      "references": [
+        { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "track_scent_stations",
+      "activity": "census",
+      "name": "Track counts and scent stations",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, p. 34 (\"Track Counts\")",
+      "references": [
+        { "title": "Edwards Plateau and Cross Timbers & Prairies (complete)", "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0788.pdf#page=34" },
+        { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=9" }
+      ]
+    },
+    {
+      "key": "daylight_herd_composition",
+      "activity": "census",
+      "name": "Daylight herd composition counts",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "times", "count": 3 },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Census, p. 1 (\"Daylight Deer Herd/Wildlife Composition Counts/Photo Stations\")",
+      "references": [
+        { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=1" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "harvest_records",
+      "activity": "census",
+      "name": "Harvest records",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 11, "endMonth": 1 },
+      "defaultFrequency": { "kind": "ongoing" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Census, p. 2 (\"Harvest Data Collection/Record Keeping\")",
+      "references": [
+        { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "browse_surveys",
+      "activity": "census",
+      "name": "Browse surveys",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 12, "endMonth": 2 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Census, p. 2 (\"Browse Utilization Surveys\")",
+      "references": [
+        { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=2" },
+        { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=9" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "nongame_species_surveys",
+      "activity": "census",
+      "name": "Nongame and protected species surveys",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Census, p. 2 (\"Census and Monitoring of Nongame Wildlife Species\")",
+      "references": [
+        { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=2" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "camera_survey",
+      "activity": "census",
+      "name": "Game-camera survey",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 8, "endMonth": 9 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Census, p. 1 (\"Daylight Deer Herd/Wildlife Composition Counts/Photo Stations\")",
+      "references": [
+        { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=1" },
+        { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=10" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    }
+  ]
+}

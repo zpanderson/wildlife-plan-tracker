@@ -47,5 +47,9 @@ https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendi
 # Pineywoods Appendix A: Habitat Control, for forest (timber) management.
 https://tpwd.texas.gov/landwater/land/private/agricultural_land/pwood2010/Appendix%20A%20Habitat%20Control.pdf
 
+# Trans-Pecos Appendix A: Habitat Control, for fence modification (S06-16,
+# retrieved 2026-12-10).
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/tp2010/Appendix%20A%20Habitat%20Control.pdf
+
 # TPWD's page on feral hogs.
 https://tpwd.texas.gov/huntwild/wild/nuisance/feral_hogs/

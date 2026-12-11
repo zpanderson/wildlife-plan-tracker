@@ -8,11 +8,20 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart'
     show newId;
+import 'package:wildlife_plan_tracker/core/data/write/change_sink.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/stored_files.dart';
 
 import '../../support/report_rows.dart';
+import '../../support/test_dates.dart';
 import 'data_test_helpers.dart';
+
+class _RecordingSink implements ChangeSink {
+  final changes = <RowChange>[];
+
+  @override
+  Future<void> rowChanged(RowChange change) async => changes.add(change);
+}
 
 void main() {
   late TestData data;
@@ -333,6 +342,145 @@ void main() {
         (await ReportFileStates(data.db).allIncludingDeleted()).single,
         row,
       );
+    });
+  });
+
+  group('S06-14 AC1: "Mark as filed" writes filed_on alone', () {
+    /// The `reports` columns a "Mark as filed" may change: filed_on and
+    /// the stamp.
+    const written = {'filed_on', 'updated_at', 'updated_by'};
+
+    Future<List<Map<String, Object?>>> unwritten() async => [
+      for (final row in await storedRows(data.db, 'reports', reportColumns))
+        {
+          for (final MapEntry(:key, :value) in row.entries)
+            if (!written.any((c) => key.endsWith('_$c'))) key: value,
+        },
+    ];
+
+    test('S06-14 AC1: setFiledOn writes the work date to filed_on, stamps '
+        'the row and reports filed_on alone to the change sink; every other '
+        'column of the row, and every other row, is as it was', () async {
+      final sink = _RecordingSink();
+      final filing = ReportRepository(
+        data.db,
+        clock: data.stamps.clock,
+        currentUserId: data.stamps.currentUserId,
+        changeSink: sink,
+      );
+      final id = newId();
+      await insertReportRow(data.db, id: id, propertyId: property.id);
+      await insertReportRow(data.db, id: newId(), propertyId: property.id);
+      final before = await unwritten();
+      data.stamps.now = DateTime.utc(2027, 1, 20, 12);
+      final stored = await filing.setFiledOn(id, DateTime.utc(2027, 1, 15));
+      expect(stored.row.filedOn, '2027-01-15');
+      expect(stored.filedOn, DateTime.utc(2027, 1, 15));
+      expect(stored.row.updatedAt, data.stamps.stamp.at);
+      expect(stored.row.updatedBy, data.stamps.user);
+      expect(await unwritten(), before);
+      final change = sink.changes.single;
+      expect(change.kind, RowChangeKind.update);
+      expect(change.rowId, id);
+      expect(change.before, {'filed_on': null});
+      expect(change.after, {'filed_on': '2027-01-15'});
+      // A local date with no time is the same work date.
+      sink.changes.clear();
+      await filing.setFiledOn(id, DateTime(2027, 1, 15));
+      expect(sink.changes, isEmpty);
+    });
+
+    test('S06-14 AC1: setFiledOn(null), "Not filed", clears filed_on alone; '
+        'the same value again writes nothing and keeps the stamp', () async {
+      final id = newId();
+      await insertReportRow(
+        data.db,
+        id: id,
+        propertyId: property.id,
+        filedOn: '2027-01-15',
+      );
+      final before = await unwritten();
+      data.stamps.now = DateTime.utc(2027, 2, 1, 12);
+      final cleared = await reports.setFiledOn(id, null);
+      expect(cleared.row.filedOn, isNull);
+      expect(cleared.filedOn, isNull);
+      expect(cleared.row.updatedAt, data.stamps.stamp.at);
+      expect(await unwritten(), before);
+      final stamped = await storedRows(data.db, 'reports', reportColumns);
+      data.stamps.advance(const Duration(hours: 1));
+      await reports.setFiledOn(id, null);
+      expect(await storedRows(data.db, 'reports', reportColumns), stamped);
+    });
+
+    test("S06-14 AC1: today's local date is accepted and the next day is "
+        'refused, at a moment near midnight whose UTC date differs '
+        '(observation 85); a time of day is refused; nothing is written '
+        'then', () async {
+      final id = newId();
+      await insertReportRow(data.db, id: id, propertyId: property.id);
+      final offset = DateTime(2027, 1, 20).timeZoneOffset;
+      data.stamps.now = localMoment(
+        2027,
+        1,
+        20,
+        offset.isNegative ? 23 : 0,
+        30,
+      );
+      final today = localDate(data.stamps.now);
+      expect(today, DateTime.utc(2027, 1, 20));
+      final before = await storedRows(data.db, 'reports', reportColumns);
+      await expectLater(
+        reports.setFiledOn(id, DateTime.utc(2027, 1, 21)),
+        throwsArgumentError,
+      );
+      await expectLater(
+        reports.setFiledOn(id, DateTime.utc(2027, 1, 15, 9)),
+        throwsArgumentError,
+      );
+      expect(await storedRows(data.db, 'reports', reportColumns), before);
+      await reports.setFiledOn(id, today);
+      expect(
+        (await ReportFileStates(data.db).allIncludingDeleted()).single.filedOn,
+        '2027-01-20',
+      );
+    });
+
+    test('S06-14 AC1: a deleted or missing report is refused with a '
+        'StateError and nothing is written', () async {
+      await insertReportRow(
+        data.db,
+        id: 'gone',
+        propertyId: property.id,
+        deletedAt: reportRowTime,
+      );
+      final before = await storedRows(data.db, 'reports', reportColumns);
+      data.stamps.now = DateTime.utc(2027, 1, 20, 12);
+      await expectLater(
+        reports.setFiledOn('gone', DateTime.utc(2027, 1, 15)),
+        throwsStateError,
+      );
+      await expectLater(
+        reports.setFiledOn('none', DateTime.utc(2027, 1, 15)),
+        throwsStateError,
+      );
+      expect(await storedRows(data.db, 'reports', reportColumns), before);
+    });
+
+    test("S06-14 AC1: a stored filed_on that isn't a real date is read as "
+        'not filed, with the text kept; readFiledOn never throws', () async {
+      await insertReportRow(
+        data.db,
+        id: 'odd',
+        propertyId: property.id,
+        filedOn: '2027-13-45',
+      );
+      final listed = (await reports.getYear(property.id, 2026)).single;
+      expect(listed.filedOn, isNull);
+      expect(listed.row.filedOn, '2027-13-45');
+      for (final text in [null, '', '2027-1-15', '2027-02-30', 'x']) {
+        expect(readFiledOn(text), isNull, reason: text);
+      }
+      expect(readFiledOn('2027-01-15'), DateTime.utc(2027, 1, 15));
     });
   });
 }

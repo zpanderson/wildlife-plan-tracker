@@ -543,7 +543,7 @@
         {
           "key": "habitat.fence_modification",
           "title": "Fence Modification",
-          "catalogKeys": [],
+          "catalogKeys": ["fence_modification"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 76, "fill": {"rule": "workLogged"}},
             {"key": "pronghorn", "kind": "check", "label": "pronghorn antelope", "group": "Target species:", "wordField": 77, "carry": true},
@@ -1372,7 +1372,7 @@
         {
           "key": "food.transition_management",
           "title": "Transition management of tame grass monocultures",
-          "catalogKeys": [],
+          "catalogKeys": ["tame_grass_transition"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 309, "fill": {"rule": "workLogged"}},
             {"key": "overseed", "kind": "check", "label": "Overseed 25% of tame grass pastures with locally adapted legumes", "wordField": 310, "carry": true},

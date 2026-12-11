@@ -52,4 +52,12 @@ void main() {
       'PDF built: 38 pages, 4.2 MB.',
     );
   });
+
+  test('S06-14 AC1: "Mark as filed", "Filed on", "Filed Jan 15, 2027" for '
+      'the work date, and "Not filed"', () {
+    expect(markAsFiledLabel, 'Mark as filed');
+    expect(filedOnTitle, 'Filed on');
+    expect(filedOnText(DateTime.utc(2027, 1, 15)), 'Filed Jan 15, 2027');
+    expect(notFiledLabel, 'Not filed');
+  });
 }

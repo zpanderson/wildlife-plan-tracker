@@ -66,6 +66,9 @@ final expectedRows = <(String, Activity, String, PracticeUnit, (int, int), Frequ
   ('browse_surveys', Activity.census, 'Browse surveys', PracticeUnit.each, (12, 2), Frequency.once),
   ('nongame_species_surveys', Activity.census, 'Nongame and protected species surveys', PracticeUnit.each, (1, 12), Frequency.once),
   ('camera_survey', Activity.census, 'Game-camera survey', PracticeUnit.each, (8, 9), Frequency.once),
+  // S06-16 AC1: version 5 adds the form's two practices, at the end.
+  ('fence_modification', Activity.habitatControl, 'Fence modification', PracticeUnit.miles, (1, 12), Frequency.once),
+  ('tame_grass_transition', Activity.supplementalFood, 'Transition management of tame grass monocultures', PracticeUnit.acres, (1, 12), Frequency.once),
 ];
 // dart format on
 
@@ -125,10 +128,11 @@ void main() {
   // S02-3 AC4 and AC6: version 2, checked against TPWD on 2026-11-30.
   // S02-22 AC4: version 3 changes warm-season food plots' window.
   // S03-32 AC3: version 4 changes only `source`, on 2026-12-02.
-  test('S01-3 AC1: the bundled file parses to 49 practices with metadata', () {
-    expect(catalog.practices, hasLength(49));
-    expect(catalog.version, 4);
-    expect(catalog.updated, '2026-12-02');
+  // S06-16 AC1: version 5 adds two practices (51), on 2026-12-10.
+  test('S01-3 AC1: the bundled file parses to 51 practices with metadata', () {
+    expect(catalog.practices, hasLength(51));
+    expect(catalog.version, 5);
+    expect(catalog.updated, '2026-12-10');
     expect(catalog.source.trim(), isNotEmpty);
   });
 
@@ -138,11 +142,12 @@ void main() {
         activity: catalog.forActivity(activity).length,
     };
     expect(counts, {
-      Activity.habitatControl: 9,
+      // S06-16 AC1: fence modification and tame grass transition.
+      Activity.habitatControl: 10,
       Activity.erosionControl: 6,
       Activity.predatorControl: 6,
       Activity.supplementalWater: 6,
-      Activity.supplementalFood: 5,
+      Activity.supplementalFood: 6,
       Activity.supplementalShelter: 7,
       Activity.census: 10,
     });
@@ -204,7 +209,8 @@ void main() {
     final others = catalog.practices.where(
       (p) => !calendarWindows.containsKey(p.key),
     );
-    expect(others, hasLength(38));
+    // S06-16 AC1: version 5's two practices are year-round (40).
+    expect(others, hasLength(40));
     const tpwdWindows = {'cowbird_control', 'browse_surveys'};
     expect(catalog.byKey('cowbird_control')!.defaultWindow, TimingWindow(3, 5));
     expect(catalog.byKey('browse_surveys')!.defaultWindow, TimingWindow(12, 2));
@@ -247,7 +253,7 @@ void main() {
   test(
     'S01-3 AC6: every practice matches the catalog table, in file order',
     () {
-      expect(expectedRows, hasLength(49));
+      expect(expectedRows, hasLength(51));
       expect(
         catalog.practices.map((p) => p.key).toList(),
         expectedRows.map((r) => r.$1).toList(),

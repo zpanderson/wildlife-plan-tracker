@@ -17,8 +17,10 @@ import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/platform/document_opener.dart';
 
 import '../../support/discard_helpers.dart';
+import '../../support/feature_helpers.dart' show enterPickerDate;
 import '../../support/report_build_fakes.dart';
 import '../../support/report_review_helpers.dart';
+import '../../support/report_rows.dart' show reportColumns, storedRows;
 import '../../support/test_dates.dart';
 
 void main() {
@@ -124,6 +126,8 @@ void main() {
         'Open',
         'Share',
         'Delete',
+        // S06-14 AC1: a report not filed has "Mark as filed".
+        'Mark as filed',
       ]);
       expect(textsIn(tester, row(older)).take(2), [
         'Built Dec 8, 2026',
@@ -271,6 +275,172 @@ void main() {
       );
       expect(w.app.store.deleted, isEmpty);
       expect(find.byType(SnackBar), findsNothing);
+    });
+  });
+
+  group('S06-14 AC1: "Mark as filed"', () {
+    /// The `reports` columns other than filed_on and the stamp, of every
+    /// row, as stored.
+    Future<List<Map<String, Object?>>> unwritten() async => [
+      for (final row in await storedRows(w.app.db, 'reports', reportColumns))
+        {
+          for (final MapEntry(:key, :value) in row.entries)
+            if (!const [
+              'filed_on',
+              'updated_at',
+              'updated_by',
+            ].any((c) => key.endsWith('_$c')))
+              key: value,
+        },
+    ];
+
+    Future<String?> filedOn(StoredReport report) async =>
+        (await rows()).singleWhere((r) => r.id == report.id).filedOn;
+
+    testWidgets('S06-14 AC1: "Mark as filed" opens a date picker titled '
+        '"Filed on" on today, the local date of a moment near midnight '
+        '(observation 85), with no future day; OK writes today to '
+        'filed_on alone, and the row shows "Filed Jan 20, 2027" and "Not '
+        'filed" in place of "Mark as filed"', (tester) async {
+      await w.seedRanch();
+      w.app.now = localMoment(2027, 1, 10, 10);
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      final other = await recordTestBuild(w.app, w.ranch.id);
+      final offset = DateTime(2027, 1, 20).timeZoneOffset;
+      final moment = localMoment(2027, 1, 20, offset.isNegative ? 23 : 0, 30);
+      w.app.now = moment;
+      await openReport(tester);
+      final before = await unwritten();
+
+      await tapInRow(tester, built, 'Mark as filed');
+      expect(find.text('Filed on'), findsOneWidget);
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(localDateText(moment), 'Jan 20, 2027');
+      expect(picker.initialDate, DateTime(2027, 1, 20));
+      expect(picker.lastDate, DateTime(2027, 1, 20));
+      expect(picker.firstDate, DateTime(2027, 1, 10));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(await filedOn(built), '2027-01-20');
+      expect(await filedOn(other), isNull);
+      expect(await unwritten(), before);
+      final stored = (await rows()).singleWhere((r) => r.id == built.id);
+      expect(stored.updatedAt, moment.toUtc());
+      final untouched = (await rows()).singleWhere((r) => r.id == other.id);
+      expect(untouched.updatedAt, untouched.createdAt);
+      await showInReview(tester, row(built));
+      expect(textsIn(tester, row(built)), [
+        'Built Jan 10, 2027',
+        'No plan in effect · App 0.6.0 · 38 pages · 4.2 MB',
+        'Filed Jan 20, 2027',
+        'Open',
+        'Share',
+        'Delete',
+        'Not filed',
+      ]);
+      if (offset != Duration.zero) {
+        expect(find.text('Filed ${formatUtcDate(moment)}'), findsNothing);
+      }
+      expect(inRow(other, 'Mark as filed'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('S06-14 AC1: an earlier day typed in the picker is filed; a '
+        'future day is refused by the picker and nothing is written; "Not '
+        'filed" clears filed_on alone and "Mark as filed" is back', (
+      tester,
+    ) async {
+      await w.seedRanch();
+      w.app.now = localMoment(2027, 1, 10, 10);
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      w.app.now = localMoment(2027, 1, 20, 10);
+      await openReport(tester);
+      final before = await unwritten();
+
+      // A future day: the picker says so and stays open.
+      await tapInRow(tester, built, 'Mark as filed');
+      await tester.tap(find.byTooltip('Switch to input'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.byType(TextField),
+        ),
+        '01/21/2027',
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(find.text('Out of range.'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await filedOn(built), isNull);
+
+      await tapInRow(tester, built, 'Mark as filed');
+      await enterPickerDate(tester, DateTime(2027, 1, 15));
+      expect(await filedOn(built), '2027-01-15');
+      await showInReview(tester, row(built));
+      expect(inRow(built, 'Filed Jan 15, 2027'), findsOneWidget);
+      expect(inRow(built, 'Mark as filed'), findsNothing);
+
+      await tapInRow(tester, built, 'Not filed');
+      expect(await filedOn(built), isNull);
+      expect(await unwritten(), before);
+      expect(inRow(built, 'Mark as filed'), findsOneWidget);
+      expect(inRow(built, 'Not filed'), findsNothing);
+      expect(
+        find.byKey(ValueKey('built-report-filed-${built.id}')),
+        findsNothing,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('S06-14 AC1: "Cancel" in the picker writes nothing', (
+      tester,
+    ) async {
+      await w.seedRanch();
+      w.app.now = localMoment(2027, 1, 20, 10);
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      await openReport(tester);
+      final before = await storedRows(w.app.db, 'reports', reportColumns);
+      await tapInRow(tester, built, 'Mark as filed');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await storedRows(w.app.db, 'reports', reportColumns), before);
+      expect(inRow(built, 'Mark as filed'), findsOneWidget);
+    });
+
+    testWidgets('S06-14 AC1: a refused write of "Mark as filed" or "Not '
+        'filed" says "The filing date couldn\'t be saved." and changes '
+        'nothing', (tester) async {
+      await w.seedRanch();
+      w.app.now = localMoment(2027, 1, 20, 10);
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      final filed = await recordTestBuild(w.app, w.ranch.id);
+      await w.app.db.customStatement(
+        "UPDATE reports SET filed_on = '2027-01-15' WHERE id = ?",
+        [filed.id],
+      );
+      await openReport(tester);
+      await w.app.db.customStatement(
+        'CREATE TRIGGER refuse_filed BEFORE UPDATE OF filed_on ON reports '
+        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+      );
+      final before = await storedRows(w.app.db, 'reports', reportColumns);
+
+      await tapInRow(tester, built, 'Mark as filed');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text("The filing date couldn't be saved."), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      await tapInRow(tester, filed, 'Not filed');
+      expect(find.text("The filing date couldn't be saved."), findsOneWidget);
+      expect(await storedRows(w.app.db, 'reports', reportColumns), before);
     });
   });
 }

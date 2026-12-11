@@ -264,6 +264,36 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     }
   }
 
+  /// "Mark as filed" (S06-14 AC1): the "Filed on" picker, on today, with
+  /// no future day; the day picked is written to `filed_on` alone. A
+  /// failed write says "The filing date couldn't be saved." while this
+  /// screen's route is current (D48).
+  Future<void> _markFiled(StoredReport report) async {
+    ref.read(todayProvider.notifier).refresh();
+    final today = ref.read(todayProvider);
+    final asked = ask();
+    final day = await pickFiledOn(
+      context,
+      builtOn: report.row.createdAt.toLocal(),
+      today: today,
+    );
+    if (!asked.still || day == null) return;
+    await _writeFiledOn(report, day);
+  }
+
+  /// Writes built report [report]'s `filed_on` (S06-14 AC1): [day], or
+  /// null for "Not filed".
+  Future<void> _writeFiledOn(StoredReport report, DateTime? day) async {
+    final asked = ask();
+    try {
+      await ref.read(reportRepositoryProvider).setFiledOn(report.id, day);
+      if (!asked.still) return;
+    } on Object {
+      if (!asked.still) return;
+      _show(filedOnFailedMessage);
+    }
+  }
+
   /// Runs an answer's [write] (S06-9 AC4, AC7): shows the message it
   /// returns, or "The answers couldn't be saved." when it is refused or
   /// fails. A late answer is used only while this screen's route is current
@@ -390,6 +420,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
         onOpen: _open,
         onShare: (built) => _share(built, report.cover.propertyName),
         onDelete: _delete,
+        onMarkFiled: _markFiled,
+        onNotFiled: (built) => _writeFiledOn(built, null),
       ),
       const SizedBox(height: 8),
       if (_build != null)
