@@ -11,6 +11,7 @@ import 'dart:math' as math;
 
 import '../formatting.dart';
 import 'answer_rules.dart';
+import 'attached_pdfs.dart';
 import 'form_definition.dart';
 import 'form_layout.dart';
 import 'form_values.dart';
@@ -144,9 +145,35 @@ int longAnswerCount(FormPages pages) =>
 const photoBytesEstimate = 250 * 1000;
 const baseBytesEstimate = 150 * 1000;
 
-/// The PDF's estimated size for [report], in bytes.
-int estimatedPdfBytes(YearReport report) =>
-    baseBytesEstimate + photoBytesEstimate * report.photos.length;
+/// The PDF's estimated size for [report], in bytes: "The package"'s
+/// "About N MB" and the advice's size before a build, both from here
+/// (S06-25 AC5).
+///
+/// [baseBytesEstimate], [photoBytesEstimate] for each photo and each image
+/// document on this phone (it prints as a page, copied as a photo is,
+/// S06-12 AC6), and, when [pdfsGoIn] (`pdfsGoInProvider`, S06-15 AC8),
+/// the stored size of each attached PDF whose pages a build tries to put
+/// in (`attachablePdfs`). A PDF adds nothing when its stored size isn't
+/// known or is over [attachedPdfSizeLimit] (it is listed, never opened,
+/// S06-15 AC3). Reads no file (design 6.8): a PDF that turns out damaged
+/// or locked is counted, so the estimate errs high.
+int estimatedPdfBytes(YearReport report, {required bool pdfsGoIn}) {
+  final imageDocuments = report.documents
+      .where((item) => item.mark == ReportDocumentMark.page)
+      .length;
+  var bytes =
+      baseBytesEstimate +
+      photoBytesEstimate * (report.photos.length + imageDocuments);
+  if (pdfsGoIn) {
+    for (final pdf in attachablePdfs(report)) {
+      if (pdf.sizeBytes case final size?
+          when size >= 0 && size <= attachedPdfSizeLimit) {
+        bytes += size;
+      }
+    }
+  }
+  return bytes;
+}
 
 /// A section's name in "The package" (S06-8 AC6); null for the sections
 /// no report has yet (census, the map, expenses).

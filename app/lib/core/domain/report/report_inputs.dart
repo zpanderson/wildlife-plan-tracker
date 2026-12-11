@@ -187,6 +187,7 @@ final class ReportDocument {
     this.mimeType,
     required this.addedOn,
     required this.isOnPhone,
+    this.sizeBytes,
   });
 
   final String id;
@@ -196,6 +197,12 @@ final class ReportDocument {
   final DocumentKind kind;
   final String fileName;
   final String? mimeType;
+
+  /// The file's size as stored (`documents.size_bytes`), read tolerantly
+  /// (D16, D17): null when it isn't known or isn't a whole number of bytes
+  /// of zero or more. The size before a build counts it for a PDF that
+  /// goes in (S06-25); nothing reads the file for it.
+  final int? sizeBytes;
 
   /// The local calendar date it was added on (`created_at`).
   final DateTime addedOn;
