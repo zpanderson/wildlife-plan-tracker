@@ -426,6 +426,75 @@ void main() {
     ]);
   });
 
+  test('S06-15 AC8: with PDFs put in, the advice counts only the documents '
+      'that still can\'t go into the PDF; with no PDF reader, the PDFs '
+      'too, as built', () {
+    final entry = workEntry('g1', _d(4, 1), practice: gully);
+    ReportDocument document(String id, String name, {bool onPhone = true}) =>
+        ReportDocument(
+          id: id,
+          entryId: 'g1',
+          kind: DocumentKind.receipt,
+          fileName: name,
+          addedOn: _d(4, 1),
+          isOnPhone: onPhone,
+        );
+    YearReport yearWith(List<ReportDocument> documents) => reportOf(
+      practices: [brush, gully, hogs, fence],
+      entries: [entry],
+      completions: [
+        for (final key in ['gully', 'hogs', 'fence'])
+          CompletionInfo(practiceKey: key, year: 2026),
+      ],
+      documents: documents,
+    );
+    final mixed = yearWith([
+      document('d1', 'receipt.pdf'),
+      document('d2', 'invoice.pdf'),
+      document('d3', 'letter.docx'),
+      document('d4', 'notes.rtf'),
+      document('d5', 'page.jpg'),
+    ]);
+    expect(_texts(reportAdvice(mixed, today: reportToday, pdfsGoIn: true)), [
+      "2 documents can't be put into the PDF and will be listed as \"Sent "
+          'separately".',
+      revisionText,
+    ]);
+    // With no PDF reader (NoPdfPages), as built: the two PDFs too.
+    expect(_texts(reportAdvice(mixed, today: reportToday)), [
+      "4 documents can't be put into the PDF and will be listed as \"Sent "
+          'separately".',
+      revisionText,
+    ]);
+    final onlyPdfs = yearWith([
+      document('d1', 'receipt.pdf'),
+      document('d2', 'invoice.pdf'),
+    ]);
+    expect(_texts(reportAdvice(onlyPdfs, today: reportToday, pdfsGoIn: true)), [
+      revisionText,
+    ]);
+    // A document not on this phone, a PDF or not, is counted by its own
+    // note alone.
+    final away = yearWith([
+      document('d1', 'receipt.pdf', onPhone: false),
+      document('d3', 'letter.docx', onPhone: false),
+      document('d2', 'invoice.pdf'),
+    ]);
+    for (final pdfsGoIn in [true, false]) {
+      expect(
+        _texts(reportAdvice(away, today: reportToday, pdfsGoIn: pdfsGoIn)),
+        [
+          "2 documents aren't on this phone and will only be listed.",
+          if (!pdfsGoIn)
+            "1 document can't be put into the PDF and will be listed as "
+                '"Sent separately".',
+          revisionText,
+        ],
+        reason: 'pdfsGoIn: $pdfsGoIn',
+      );
+    }
+  });
+
   test("S06-6 AC8: characters that won't print: a Recommendation naming "
       'each character once with where it is, "and 3 more places" after '
       'five', () {

@@ -3,12 +3,22 @@
 // putting them, unchanged, into the built report in the pages the renderer
 // left for them.
 //
-// The adapter over PDFium is `pdfrx_engine`'s (O64), and only it imports
-// `package:pdfrx` or `package:pdfrx_engine` (S06-15 AC4, the layers test).
-// Until those packages are in the app, [NoPdfPages] is the provider's: it
-// reads no PDF, so every attached PDF stays listed as "Sent separately",
-// as before S06-15.
+// The adapter over PDFium is [PdfiumPdfPages], with `pdfrx` (its Flutter
+// half, which bundles PDFium in the APK) and `pdfrx_engine` (its Dart half,
+// named directly as O29 named geocoding_android; O64). This is the only
+// file under lib/ that imports either (S06-15 AC4, the layers test).
+// Where PDFium doesn't load, it reads as [NoPdfPages] does: no PDF, so every
+// attached PDF stays listed as "Sent separately".
+//
+// pdfrx 3.7.0 and pdfrx_engine 0.10.7 bring pdfium_dart, pdfium_flutter,
+// rxdart and synchronized (approved by the owner, O72).
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
+import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import '../domain/report/attached_pdfs.dart';
 
@@ -104,7 +114,7 @@ abstract interface class PdfPages {
 
 /// [PdfPages] with no PDF reader: every PDF is [PdfNotReadReason
 /// .unavailable] and nothing is put in, so attached PDFs are listed as
-/// "Sent separately". The app's until `pdfrx` is added (S06-15).
+/// "Sent separately".
 final class NoPdfPages implements PdfPages {
   const NoPdfPages();
 
@@ -120,6 +130,124 @@ final class NoPdfPages implements PdfPages {
   }) async => false;
 }
 
-/// The attached PDFs' reader the build uses (S06-15). Tests override it
-/// with `FakePdfPages` (`test/support/pdf_page_fakes.dart`).
-final pdfPagesProvider = Provider<PdfPages>((ref) => const NoPdfPages());
+/// [PdfPages] over PDFium, with `pdfrx_engine` (design 5.6).
+///
+/// [count] opens the file without a password: one that needs a password is
+/// [PdfNotReadReason.password]; one PDFium can't open, or with no pages,
+/// is [PdfNotReadReason.damaged]. [insert] opens the rendered file and each
+/// attached PDF, sets the rendered file's page list to its own pages with
+/// each place's pages swapped for the attached PDF's (pdfrx imports them
+/// with PDFium's `FPDF_ImportPagesByIndex` and deletes the empty pages,
+/// so the other pages, and the bookmarks that point at them, stay), and
+/// saves it with `saveTo` a chunk at a time to a staging file renamed to
+/// [target] once whole. PDFium is loaded once, at the first call; when it
+/// doesn't load, every call is as [NoPdfPages]'s.
+///
+/// pdfrx keeps its own files (its font cache) in [cacheFolder], the app's
+/// temporary folder unless given. It is set before pdfrx is initialized,
+/// so pdfrx never asks `path_provider` for it itself: under `flutter test`
+/// `path_provider` has no implementation, and PDFium would not load.
+final class PdfiumPdfPages implements PdfPages {
+  PdfiumPdfPages({Future<Directory> Function()? cacheFolder})
+    : _cacheFolder = cacheFolder ?? getTemporaryDirectory;
+
+  final Future<Directory> Function() _cacheFolder;
+
+  Future<bool>? _loading;
+
+  /// Whether PDFium loaded. Never throws.
+  Future<bool> _loaded() => _loading ??= () async {
+    try {
+      Pdfrx.cacheDirectoryPath ??= (await _cacheFolder()).path;
+      await pdfrxFlutterInitialize();
+      return true;
+    } on Object {
+      return false;
+    }
+  }();
+
+  @override
+  Future<PdfPageCount> count(String path) async {
+    if (!await _loaded()) {
+      return const PdfPagesNotRead(PdfNotReadReason.unavailable);
+    }
+    PdfDocument? document;
+    try {
+      document = await PdfDocument.openFile(path);
+      final pages = document.pages.length;
+      return pages > 0
+          ? PdfPagesCounted(pages)
+          : const PdfPagesNotRead(PdfNotReadReason.damaged);
+    } on PdfPasswordException {
+      return const PdfPagesNotRead(PdfNotReadReason.password);
+    } on Object {
+      return const PdfPagesNotRead(PdfNotReadReason.damaged);
+    } finally {
+      await _disposeQuietly(document);
+    }
+  }
+
+  @override
+  Future<bool> insert({
+    required String source,
+    required String target,
+    required List<PdfPagesInsert> inserts,
+  }) async {
+    if (!await _loaded()) return false;
+    final opened = <PdfDocument>[];
+    final staging = File('$target.part');
+    try {
+      final report = await PdfDocument.openFile(source);
+      opened.add(report);
+      final pages = [...report.pages];
+      for (final insert in inserts) {
+        final attached = await PdfDocument.openFile(insert.path);
+        opened.add(attached);
+        final place = insert.place;
+        final from = place.firstPage - 1;
+        if (attached.pages.length != place.pageCount ||
+            from < 0 ||
+            from + place.pageCount > pages.length) {
+          return false;
+        }
+        pages.replaceRange(from, from + place.pageCount, attached.pages);
+      }
+      report.pages = pages;
+      final out = await staging.open(mode: FileMode.write);
+      try {
+        await report.saveTo((chunk, position) async {
+          await out.writeFrom(chunk);
+          return chunk.length;
+        });
+        await out.flush();
+      } finally {
+        await out.close();
+      }
+      await staging.rename(target);
+      return true;
+    } on Object {
+      return false;
+    } finally {
+      for (final document in opened.reversed) {
+        await _disposeQuietly(document);
+      }
+      try {
+        if (await staging.exists()) await staging.delete();
+      } on FileSystemException {
+        // Left for the cache's own cleanup.
+      }
+    }
+  }
+}
+
+Future<void> _disposeQuietly(PdfDocument? document) async {
+  try {
+    await document?.dispose();
+  } on Object {
+    // Nothing more to free.
+  }
+}
+
+/// The attached PDFs' reader the build uses (S06-15): PDFium's. Tests
+/// override it with `FakePdfPages` (`test/support/pdf_page_fakes.dart`).
+final pdfPagesProvider = Provider<PdfPages>((ref) => PdfiumPdfPages());

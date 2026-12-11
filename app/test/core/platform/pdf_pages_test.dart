@@ -1,7 +1,9 @@
 // S06-15: the attached PDFs' reader behind its interface (core/platform/
-// pdf_pages.dart; D10). Until `pdfrx` is in the app the provider gives
-// `NoPdfPages`, which reads no PDF and puts nothing in, so every attached
-// PDF stays listed as "Sent separately" (the story's fallback, O64).
+// pdf_pages.dart; D10): the provider gives PDFium's; `NoPdfPages` reads no
+// PDF and puts nothing in, so every attached PDF stays listed as "Sent
+// separately" (O64), and PDFium's reader does the same when PDFium doesn't
+// load.
+// PDFium itself is tested in pdf_pages_pdfium_test.dart.
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,12 +12,15 @@ import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 
 void main() {
-  test('S06-15: the provider gives the reader with no PDFium; it counts no '
-      'PDF and puts no pages in, and writes nothing', () async {
+  test('S06-15: the provider gives PDFium\'s reader', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final pages = container.read(pdfPagesProvider);
-    expect(pages, isA<NoPdfPages>());
+    expect(container.read(pdfPagesProvider), isA<PdfiumPdfPages>());
+  });
+
+  test('S06-15: the reader with no PDFium counts no PDF, puts no pages in, '
+      'and writes nothing', () async {
+    const pages = NoPdfPages();
     expect(
       await pages.count('/nowhere/receipt.pdf'),
       const PdfPagesNotRead(PdfNotReadReason.unavailable),
@@ -37,5 +42,30 @@ void main() {
       isFalse,
     );
     expect(dir.listSync().map((f) => f.path), [source.path]);
+  });
+
+  test('S06-15 AC2: when PDFium doesn\'t load, PDFium\'s reader counts no '
+      'PDF and puts no pages in, so the build goes on with them "Sent '
+      'separately"', () async {
+    var asked = 0;
+    final pages = PdfiumPdfPages(
+      cacheFolder: () async {
+        asked++;
+        throw const FileSystemException('No cache folder');
+      },
+    );
+    expect(
+      await pages.count('/nowhere/receipt.pdf'),
+      const PdfPagesNotRead(PdfNotReadReason.unavailable),
+    );
+    expect(
+      await pages.insert(
+        source: '/nowhere/report.pdf',
+        target: '/nowhere/with-pages.pdf',
+        inserts: const [],
+      ),
+      isFalse,
+    );
+    expect(asked, 1, reason: 'loaded once, not at every call');
   });
 }

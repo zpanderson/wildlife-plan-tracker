@@ -12,6 +12,7 @@ library;
 import '../activity.dart';
 import '../advice.dart';
 import '../three_of_seven.dart';
+import 'attached_pdfs.dart';
 import 'form_definition.dart';
 import 'form_values.dart';
 import 'printable_text.dart';
@@ -99,7 +100,10 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 /// that won't print with where they are; [formPages] the pages the form
 /// will have and [longAnswers] how many answers are longer than their
 /// blanks (S06-10's layout); [pdfBytes] the PDF's size, estimated, or the
-/// built file's when [built].
+/// built file's when [built]. [pdfsGoIn] is whether the build puts attached
+/// PDFs' pages in (S06-15 AC8: the app's PDF reader is PDFium's); then
+/// only the other documents that can't go in (Word, ODT, RTF and text
+/// files) are counted as "Sent separately".
 List<Advice> reportAdvice(
   YearReport report, {
   required DateTime today,
@@ -108,6 +112,7 @@ List<Advice> reportAdvice(
   int longAnswers = 0,
   int? pdfBytes,
   bool built = false,
+  bool pdfsGoIn = false,
 }) {
   final filled = report.filledForm;
   final year = report.year;
@@ -149,7 +154,7 @@ List<Advice> reportAdvice(
           'than one item. Choose where it goes in Part IV.',
         ),
     ?_photos(report),
-    ..._documents(report),
+    ..._documents(report, pdfsGoIn: pdfsGoIn),
     ?_unprintable(unprintable),
     ?_size(pdfBytes, built: built),
     ?_length(formPages, longAnswers),
@@ -241,11 +246,19 @@ Advice? _photos(YearReport report) {
   );
 }
 
-List<Advice> _documents(YearReport report) {
+List<Advice> _documents(YearReport report, {required bool pdfsGoIn}) {
   int count(ReportDocumentMark mark) =>
       report.documents.where((d) => d.mark == mark).length;
   final missing = count(ReportDocumentMark.missing);
-  final separate = count(ReportDocumentMark.sentSeparately);
+  // A PDF the build will put in isn't foreseen as damaged, locked or too
+  // big: the review reads no PDF (design 6.8).
+  final separate = report.documents
+      .where(
+        (d) =>
+            d.mark == ReportDocumentMark.sentSeparately &&
+            !(pdfsGoIn && isPdfDocument(d.document)),
+      )
+      .length;
   return [
     if (missing > 0)
       Advice.note(

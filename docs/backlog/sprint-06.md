@@ -4456,7 +4456,7 @@ late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
-Status: In progress (the four packages were approved on 2026-12-10, O72; the PDFium adapter on `wip/s06-15-pdfrx` is to be applied and tested)
+Status: Ready for QA (2026-12-11: the PDFium adapter applied and tested, PDFium loads under `flutter test`; AC8 built; AC6 is CI's measurement and AC7 the main session's edit)
 Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7
 
 Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
@@ -4690,6 +4690,154 @@ passed and 8 skipped (all passed; the skips are the suite's own).
 PDF of several pages (opens in the phone's PDF app; its pages match the
 original), a password-protected PDF ("Sent separately"), and the APK's
 size before and after (AC6).
+
+**Handoff (developer, 2026-12-11)**
+
+Built on `823a967`, with the bundle of `4a221ef` and AC8 (the analyst's,
+`3264a2e`).
+
+*Packages.* `flutter pub add pdfrx pdfrx_engine` resolved **`pdfrx`
+3.7.0** and **`pdfrx_engine` 0.10.7** (espresso3389.jp, both published
+2026-12-11, one release after the bundle's 3.6.0 and 0.10.6; the
+difference is dark-mode rendering only). They bring exactly O72's four
+and nothing else new: **`pdfium_dart` 0.4.4** and **`pdfium_flutter`
+0.4.4** (espresso3389.jp), **`rxdart` 0.28.0** (fluttercommunity.dev) and
+**`synchronized` 3.6.1+2** (tekartik.com); their other dependencies were
+already in the lock. The lock's Flutter floor goes from 3.47.0 to 3.50.0
+(CI pins 3.50.1). Two dev dependencies, both already in the lock, now
+named: **`pdfium_dart` ^0.4.4** (O72) and **`ffi` ^2.2.0** (2.2.0,
+dart.dev), for the read-back below, which calls PDFium directly. CLAUDE.md's
+stack table (AC7) is the main session's: it needs `pdfrx`, `pdfrx_engine`,
+the four, and `ffi` (dev, dart.dev; the read-back's).
+
+*What changed* (paths under `app/`)
+
+- `lib/core/platform/pdf_pages.dart`: the bundle's `PdfiumPdfPages`,
+  which compiled as written; the provider gives it. One fix: pdfrx's
+  `pdfrxFlutterInitialize` asks `path_provider` for its cache folder, which
+  has no implementation under `flutter test`, so PDFium never loaded. The
+  adapter now takes `cacheFolder` (default `getTemporaryDirectory`, as
+  `GalGallerySaver` does) and sets `Pdfrx.cacheDirectoryPath` before it
+  initializes pdfrx.
+- AC8: `report_advice.dart`'s `reportAdvice(…, pdfsGoIn:)` (default
+  false): when true, the "can't be put into the PDF" count leaves out
+  `isPdfDocument` documents. `report_providers.dart`'s `pdfsGoInProvider`
+  (true unless the reader is `NoPdfPages`), passed by `report_screen.dart`.
+  No new text; `ReportDocumentMark` and the package's counts unchanged.
+- `pubspec.yaml`, `pubspec.lock`.
+- Tests: `test/core/platform/pdf_pages_pdfium_test.dart` (new, the
+  bundle's, with the cache folder; AC1 made stronger: each attached
+  page's text and size are its file's, every other page's text and size
+  and every bookmark's title and page are the rendered file's, and the
+  title, creator and subject are kept; AC2's password case added),
+  `pdf_pages_test.dart` (the bundle's, plus the reader when PDFium doesn't
+  load), `test/core/report/pdf/pdf_report_renderer_pdfium_test.dart`
+  (new, S06-11 AC7's read-back), `test/support/pdfium_words.dart` (new: a
+  PDF's words with their start and baseline, from PDFium's
+  `FPDFText_GetCharOrigin`, which `pdfrx_engine` doesn't give),
+  `test/support/pdf_password.dart` (new: a one-page PDF with user
+  password "secret", RC4 40-bit, standard security handler revision 2;
+  poppler's `pdfinfo` and `pdftotext` open it with "secret" or the owner
+  password and refuse it with none or a wrong one), S06-15 AC8 in
+  `report_advice_test.dart` and `report_providers_test.dart`.
+
+*Per criterion*
+
+- AC1: done. With PDFium, a rendered report's three empty pages take a
+  3-page A5 PDF's pages: text and size the attached file's own, the
+  report's other pages and bookmarks unchanged.
+- AC2: done. A cut file and a text file are `damaged`; a real
+  password-protected PDF is `password`, its insert gives false and leaves
+  no file, and the reader goes on counting. PDFium not loading reads as
+  `NoPdfPages` (tested). The fake's tests stay as they were.
+- AC3, AC4: as on 2026-12-10 (the layers test passes with the packages
+  in).
+- AC5: **PDFium loads under `flutter test` on this machine.**
+  `pdfium_dart`'s build hook fetched PDFium `chromium/8125` for linux-x64
+  (`libpdfium.so`, 8,049,768 bytes) from github.com
+  (`bblanchon/pdfium-binaries`) through the proxy, with no refusal, and
+  compiled its small gate library (`libpdfrx_pdfium_gate.so`) with the
+  machine's clang. So no test skips: a machine whose download fails fails
+  `flutter test`'s build outright (as sqlite3's hook would), so nothing
+  could skip without anyone noticing. S06-11 AC7's read-back is now a test, `tool/forms/read_back.py`
+  in Dart with the same tolerances, matching and "nothing else": the
+  blank form, 9 Letter pages, 491 lines and 1,366 words, the same count
+  page by page as QA's round 4 run, 0 problems; worst label start 0.130
+  pt (limit 0.5), baseline 0.000 pt (0.25), word 0.495 pt (0.75). The
+  filled form: 11 answer lines and marks, 36 words, 0 problems ("Mary
+  O’Brien", three X's, the three-line answer); worst word 0.243 pt. Given
+  the filled form as the blank, it fails on "Mary" and "O’Brien" (no
+  label of the table). `pdffonts`' lines stay QA's (S06-11 AC2's tests
+  hold the fonts).
+- AC6: not measurable here (no Android SDK), and CI's artifact download
+  was refused (`productionresultssa7.blob.core.windows.net`, HTTP 403).
+  **Before:** CI's `app-debug-apk` artifact for `823a967` is 108,307,637
+  bytes (the Actions API's `size_in_bytes`, the measure the 2026-12-10
+  handoff used for `c8445dd`, 108,288,030); the v0.5.0 release APK is
+  78,748,556 bytes. **How CI measures it:** the `app-debug-apk`
+  artifact's `size_in_bytes` (`gh api
+  'repos/{owner}/{repo}/actions/artifacts?name=app-debug-apk'`) for the
+  commit that adds this change, against `823a967`'s; and, on an
+  unzipped artifact, `unzip -l app-debug.apk 'lib/*/libpdfium.so'
+  'lib/*/libpdfrx_pdfium_gate.so'`, the libraries pdfrx adds per ABI
+  (the same files go into the release APK). For the release notes, the
+  v0.6.0 APK against v0.5.0's 78,748,556 bytes, with the same `unzip -l`
+  line for PDFium's share (the sprint's other changes are in the rest).
+  Estimate: PDFium is 8.0 MB on linux-x64; with three ABIs in the
+  release APK, expect growth on the order of 20 MB.
+- AC7: the main session's (versions above).
+- AC8: done, [unit]: two PDFs, a Word file, an RTF file and a photo of a
+  page give "2 documents can't be put into the PDF…" with PDFs going in,
+  4 without (as built); only PDFs give no such note; documents not on
+  the phone are counted by their own note alone; the provider is true
+  with PDFium's reader and false with `NoPdfPages`.
+
+*CI's needs* (read from `.github/workflows/ci.yml`; not run here)
+
+- Test jobs: the hook downloads PDFium for linux-x64 from github.com and
+  compiles the gate library with the host's C compiler; `ubuntu-latest`
+  has clang and gcc, and github.com is reachable (sqlite3's hook already
+  downloads from there). Nothing to add.
+- Build and release jobs: the hook downloads PDFium for each Android ABI
+  and compiles the gate library with the Android NDK. It is the first
+  hook in this app that compiles C for Android (sqlite3 downloads;
+  objective_c is Apple only). Flutter finds the NDK through
+  `ANDROID_NDK_HOME`, `ANDROID_NDK_PATH` or `ANDROID_NDK_ROOT`, then the
+  newest `ndk/` in the SDK; `ubuntu-latest` has NDKs and sets
+  `ANDROID_NDK_HOME`, so nothing should need adding. If the first CI build
+  says no NDK, install `flutter.ndkVersion`'s (28.2.13676358) with
+  `sdkmanager` in both build jobs. The existing retry covers a failed
+  download.
+
+*Readings*
+
+4. **The producer.** PDFium's page import sets `/Producer` to "PDFium",
+   and PDFium has no call that sets it back. A build with attached pages
+   says "PDFium" where S06-11 AC6 and design 6.8 want the app's text; the
+   title, creator and subject are kept. Pinned by "S06-15 (as built, the
+   handoff's reading 4)" in `pdf_pages_pdfium_test.dart`. A fix would
+   append an update to the file that rewrites `/Info` (hand-written PDF
+   objects). That is the analyst's or architect's decision; I didn't do it.
+5. **PDFium places words a little short.** In the read-back, words drift
+   left along a line, always negative, up to 0.495 pt at a long line's
+   end (pdftotext: 0.170 pt). The pattern fits PDFium keeping a CID
+   font's `/W` widths as whole numbers, the cut D53's exact widths avoid.
+   It is within 0.75 pt. PDFium-based viewers (Chrome's, Android's
+   `PdfRenderer`) may draw the form the same way.
+6. Reading 2 of 2026-12-10 is AC8 (built). Reading 3 stands.
+
+*Verify*: `flutter analyze` (no issues); `dart format
+--set-exit-if-changed lib test tool` (0 changed); the three committed
+shards, one after another: shard 1 of 3, 3,641 passed and 9
+skipped; shard 2 of 3, 3,490 passed; shard 3 of 3, 3,486 passed and 3
+skipped (all passed; the skips are the suite's own, none S06-15's).
+
+*Phone checks*: (1) attach a PDF of several pages to an entry, build the
+year's PDF, open it in the phone's PDF app: the pages follow the
+documents list, match the original, and "Page n of N" counts them; (2) a
+password-protected PDF: listed "Sent separately", the build finishes;
+(3) a Word file and two PDFs: "Before you build" counts 1 (AC8); (4) the
+APK's size before and after (AC6), from CI.
 
 ### S06-16 The catalog: the form's two missing practices (data, optional)
 
