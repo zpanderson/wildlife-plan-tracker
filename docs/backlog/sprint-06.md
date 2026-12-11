@@ -5051,9 +5051,40 @@ empty block that starts a page still opens one) is for S06-10's
 full-height upright rules (S06-19's). Details:
 `docs/qa/sprint-06-report.md`, round 2.
 
+**Handoff (developer, 2026-12-11: AC7's `flowForm` sentence, Q234)**
+
+Built on `178e368`. AC7's added sentence holds; AC8 still waits for O66
+(the owner's PDF), so the Status line is unchanged.
+
+- `app/tool/generate_form_layout.dart`: `flowForm` works out `trailing`
+  (a block after the last one that draws) before rule 2, and a forced
+  page start is skipped for such a block (`&& !trailing`), the one
+  condition `layoutForm` has (design 6.7, rule 7 before rule 2). Its doc
+  comment says so.
+- The generator, run again (`dart run tool/generate_form_layout.dart`):
+  `assets/forms/pwd_888.json` and `test/support/forms/pwd_888_reference.json`
+  are byte for byte the committed files (`cmp`), and AC6's tests pass:
+  b328, the form's one trailing block, doesn't start a page, so the blank
+  form doesn't move.
+- `app/test/tool/generate_form_layout_qa_test.dart`: QA's "QA S06-17 AC7
+  (round 2, as built, observation 13) …" is deleted (T3) and, in its
+  place, "S06-17 AC7 (Q234, observation 13): a block after the last one
+  that draws opens no page, even one that starts a page (rule 7 before
+  rule 2), as layoutForm": two trailing empty blocks that start a page
+  stay on page 1 at 172 and 186 pt; an empty block that starts a page
+  before a block that draws still opens one, and so does a later block
+  that draws (one condition, not a general skip).
+- Probe: `&& !trailing` taken out of rule 2: the new test fails and the
+  QA file's other three pass; put back. Both generator test files pass
+  (19 tests).
+- Runs: with S06-18's, on the same tree (S06-18's handoff): `flutter
+  analyze` no issues, `dart format` 0 changed, the three shards 3,356, 3,599
+  and 3,633 passed (`generate_form_layout_qa_test.dart` in shard 1,
+  `generate_form_layout_test.dart` in shard 2).
+
 ### S06-18 `MapFilter.showing` goes (optional)
 
-Status: Todo (optional; S05-29, moved from v0.5.0 on 2026-12-07, O61)
+Status: Ready for QA (optional; S05-29, moved from v0.5.0 on 2026-12-07, O61)
 Traces: MAP-9, S03-13 AC5, S04-31, S04-38, D21; map-history design 6.3; v0.5.0 QA observations 39 and 50; S05-25 AC1
 
 S05-29 as written in `sprint-05.md`, renumbered; its criteria and notes
@@ -5078,6 +5109,91 @@ are unchanged and are not repeated here, except in short:
 
 - `sprint-05.md`, "S05-29", has the full notes. It shares no file with
   any Sprint 6 story; whoever is free takes it.
+
+**Handoff (developer, 2026-12-11)**
+
+Built on `178e368`. No schema, text, route, stored name or package
+change; `lib/` loses one method.
+
+*What changed*
+
+- `app/lib/core/domain/map/map_filter.dart`: `MapFilter.showing` and its
+  doc comment are gone (AC1). Nothing in `lib/` called it. `hidesByYear`
+  (which `visibleFeatures` uses), `showingOverTime` and
+  `MapFilterTexts.showing` (in `features/map/filters_sheet.dart`, the
+  count's text) are unchanged.
+- `app/test/core/domain/map/map_views_test.dart` (the file of
+  `showingInView`, T1): a helper `featureOf` (a feature with no placement
+  rows, so on today's map and there in every year) and two groups, each
+  with a dated note: "S06-18: "Show" (S03-13 AC5, S04-31, S04-38) through
+  showingInView" (13 tests) and "QA S04-38 (round 10): "Show" over the
+  filter table, through showingInView" (6 tests).
+- The four files S05-29 names lose their 19 `showing` tests, and each
+  file's header says where they went (dated). None is left empty, so none
+  is deleted: `map_filter_show_test.dart` keeps S04-31 AC3's three
+  `hides` tests, `map_filter_show_year_test.dart` S04-38's `hidesByYear`
+  test, `map_legend_test.dart` its other S03-13 tests and
+  `map_filter_show_year_round10_qa_test.dart` its two `visibleFeatures`
+  table tests. Each still imports `feature` from `map_filter_test.dart`,
+  so `test/test_imports_allowed.txt` is unchanged (the new tests import
+  only `test/support/`, T2).
+
+*AC2: each old test and its rewrite.* No twin: no test of
+`showingInView`, `showingOverTime` or `showingOnDate` had the same
+arrangement (S05-2 AC8's and S05-3 AC8's use other filters, features and
+years), so all 19 are rewritten against `showingInView`. Where the old
+test's feature is there in the chosen year with no work logged, the
+rewrite expects design 6.3's rule: the year stays and "Only features with
+work logged" goes off, where `showing` set "Any year" (marked "design
+6.3" in the name).
+
+| Old test (file) | Rewrite in `map_views_test.dart` |
+| --- | --- |
+| S04-31 AC1: "Show" … sets "Any year", so a new feature shows (`map_filter_show_test`) | S04-31 AC1 (S06-18, design 6.3): with a year set … keeps the year, the switch goes off, and it shows |
+| S04-31 AC1: a year that alone hides the feature is cleared | S04-31 AC1 (S06-18, design 6.3): a year that alone hides the feature stays; only the switch goes off |
+| S04-31 AC2: with no year set, "Show" does as before | S04-31 AC2 (S06-18): same expectations |
+| S04-31 AC3: after "Show", the feature is no longer hidden | S04-31 AC3 (S06-18): same expectations |
+| S04-38 AC1 ×3: a year with work is kept; only features with work come back; a "No activity" gate (`map_filter_show_year_test`) | S04-38 AC1 (S06-18) ×3: same expectations |
+| S04-38 AC2: work in other years only sets "Any year" | S04-38 AC2 (S06-18, design 6.3): the year stays and the switch goes off |
+| S04-38 AC2: a new feature with no work gets "Any year" (Q121) | S04-38 AC2 (S06-18, design 6.3): keeps the year, switch off, with years missing or empty |
+| S04-38 AC2: with no year set, nothing changes the year | S04-38 AC2 (S06-18): same expectations |
+| S03-13 AC5 ×2: activity and type shown again; "No activity" (O10) (`map_legend_test`) | S03-13 AC5 (S06-18) ×2: same expectations |
+| S03-13 AC5, S04-31 AC1: the year is no longer kept | S03-13 AC5, S04-31 AC1 (S06-18, design 6.3): the year stays, the switch goes off, the feature shows |
+| QA S04-38 AC1, AC2: the 300-filter table (`map_filter_show_year_round10_qa_test`) | QA S04-38 AC1, AC2 (round 10; S06-18, design 6.3): the year is always kept; the switch goes off exactly when the feature has no work in it (both counted, each over 100); the rest as before, and a second "Show" changes nothing |
+| QA S04-38 reading 3: hidden only by the year gets "Any year" | … reading 3 (round 10; S06-18, design 6.3): the filter with the switch off |
+| QA S04-38 reading 2: with no years given, S04-31's "Any year" | … reading 2 (round 10; S06-18, design 6.3): with no work logged (`{}` and an empty set), activity and type shown, the year kept, the switch off when a year is set |
+| QA S04-38: an entry linked to two features (O9) | QA S04-38 (round 10; S06-18): same expectations |
+| QA S04-38: the year before or after never keeps the year | QA S04-38 (round 10; S06-18, design 6.3): the year stays; the switch goes off without work in it and stays on with it |
+| QA S04-38 AC3: the saved filter's JSON names | QA S04-38 AC3 (round 10; S06-18): same expectations |
+
+*AC3, the probe:* `showingInView` ending in `.withActivity(feature.activity,
+shown: false)` (the feature's activity left hidden): `map_views_test.dart`
+fails 25 tests, all 19 rewrites and S05-3 AC8's six; put back.
+
+*How to verify:* from `app/`, `flutter test
+test/core/domain/map/map_views_test.dart` and the four files above, and
+`grep -rn "\.showing(" lib test` finds nothing but `MapFilterTexts`.
+
+*Runs* (2026-12-11, from `app/`): `flutter analyze` no issues; `dart format --set-exit-if-changed lib test
+tool` 0 changed; the committed shards in UTC (`TZ=UTC dart run
+tool/test_shards.dart --shard k --of 3 --run`), one at a time: shard 1 of
+3, 3,356 passed, 3 skipped (holds `map_filter_show_year_round10_qa_test.dart`
+and `generate_form_layout_qa_test.dart`); shard 2 of 3, 3,599 passed, 1
+skipped (`map_filter_show_year_test.dart`, `map_legend_test.dart`,
+`generate_form_layout_test.dart`); shard 3 of 3, 3,633 passed, 8 skipped
+(`map_filter_show_test.dart`, `map_views_test.dart`). 10,588 passed in
+all. Logs in the session's scratchpad (`dev2-s06-1718-shard1.log` to `3`).
+
+*Readings*
+
+1. Three of the four files are now named for a function that is gone
+   (`map_filter_show_test.dart` holds `hides` tests,
+   `map_filter_show_year_test.dart` a `hidesByYear` test) or for a round
+   (`…_round10_qa_test.dart`). AC2 deletes only files left empty, so they
+   stay; they could merge into `map_filter_test.dart` (and a
+   `map_filter_qa_test.dart`) with the next story that touches
+   `map_filter.dart`, which would also drop four lines from the import
+   allow-list.
 
 ### S06-19 The layout says how a row grows: `room` and `stretch` (data)
 

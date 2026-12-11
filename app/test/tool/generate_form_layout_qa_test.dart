@@ -93,14 +93,29 @@ void main() {
       expect(flowed.last.top, 72 + 600 + 40 + 14);
     });
 
-    test('QA S06-17 AC7 (round 2, as built, observation 13): an empty block '
-        'at the end that starts a page still opens one, which rule 7 says '
-        'it never does', () {
+    // Replaces QA's "(round 2, as built, observation 13)" test, which
+    // pinned the opposite; observation 13 is fixed (2026-12-10, Q234, T3).
+    test('S06-17 AC7 (Q234, observation 13): a block after the last one '
+        'that draws opens no page, even one that starts a page (rule 7 '
+        'before rule 2), as layoutForm', () {
       final flowed = flowForm([
         block('a', 100),
         block('empty section', 14, startsPage: true, draws: false),
+        block('empty 2', 14, startsPage: true, draws: false),
       ]);
-      expect([for (final f in flowed) f.page], [1, 2]);
+      expect(
+        [for (final f in flowed) (f.page, f.top)],
+        [(1, 72.0), (1, 172.0), (1, 186.0)],
+      );
+      // One condition: an empty block that starts a page before a block
+      // that draws still opens one, as does a block that draws.
+      final inside = flowForm([
+        block('a', 100),
+        block('empty section', 14, startsPage: true, draws: false),
+        block('b', 10),
+        block('section', 10, startsPage: true),
+      ]);
+      expect([for (final f in inside) f.page], [1, 2, 2, 3]);
     });
   });
 }

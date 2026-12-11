@@ -35,6 +35,33 @@ MapFeatureInfo feeder(
   placements: rows,
 );
 
+/// A [type] feature [id] with no placement rows: on today's map and there
+/// in every year, with a point, line or area of its kind (S06-18's
+/// rewrites of `MapFilter.showing`'s tests). With [unreadable], a shape
+/// this version can't read.
+MapFeatureInfo featureOf(
+  String id,
+  MapFeatureType type, {
+  Activity? activity,
+  bool unreadable = false,
+}) => MapFeatureInfo(
+  id: id,
+  type: type,
+  name: id,
+  activity: activity,
+  geometry: unreadable
+      ? null
+      : switch (type.kind) {
+          GeometryKind.point => spot(1),
+          GeometryKind.line => LineGeometry([
+            GeoPoint(30.001, -97.999),
+            GeoPoint(30.009, -97.991),
+          ]),
+          GeometryKind.area => outline(1),
+        },
+  unreadableReason: unreadable ? 'Unknown geometry type "Circle"' : null,
+);
+
 /// The ids in [shown], with each one's shape.
 Map<String, Geometry?> drawnIn(List<PlaceShown<MapFeatureInfo>> shown) => {
   for (final item in shown) item.item.id: item.item.geometry,
@@ -685,6 +712,503 @@ void main() {
       expect(lineOn(day(2024, 6, 14)), 'Here from Jun 14, 2024 to Mar 1, 2025');
       expect(lineOn(day(2025, 3, 2)), 'Removed Apr 1, 2026');
       expect(featuresIn(MapShown.on(day(2026, 4, 1)), [moved]), isEmpty);
+    });
+  });
+
+  // S06-18 (S05-29), 2026-12-11: `MapFilter.showing` (S04-38's "Show") is
+  // gone. Its tests in map_filter_show_test.dart (S04-31),
+  // map_filter_show_year_test.dart (S04-38) and map_legend_test.dart
+  // (S03-13 AC5) are rewritten here against `showingInView`, design 6.3's
+  // "Show". Each feature has no placement rows, so it is on today's map and
+  // there in every year: where a year is set, the year stays, and with no
+  // work logged in it "Only features with work logged" goes off, where
+  // `showing` set "Any year".
+  group(
+    'S06-18: "Show" (S03-13 AC5, S04-31, S04-38) through showingInView',
+    () {
+      final feeder = featureOf(
+        'feeder',
+        MapFeatureType.feeder,
+        activity: Activity.supplementalFood,
+      );
+      final oldFeeder = featureOf(
+        'old-feeder',
+        MapFeatureType.feeder,
+        activity: Activity.supplementalFood,
+      );
+      final gate = featureOf('gate', MapFeatureType.gate);
+      final years = {
+        'feeder': {2025, 2026},
+        'old-feeder': {2025},
+      };
+
+      MapFilter show(
+        MapFilter filter,
+        MapFeatureInfo feature, [
+        Map<String, Set<int>> years = const {},
+      ]) => showingInView(
+        filter,
+        feature,
+        entryYearsByFeature: years,
+        currentYear: 2026,
+      );
+
+      test('S04-31 AC1 (S06-18, design 6.3): with a year set, "Show" shows '
+          'the activity and type again; a feature there that year with no '
+          'work keeps the year, the switch goes off, and it shows', () {
+        final filter = MapFilter(
+          hiddenActivities: [Activity.supplementalFood, Activity.census],
+          hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
+          year: 2026,
+        );
+        expect(visibleFeatures([feeder], filter, const {}), isEmpty);
+        final shown = show(filter, feeder);
+        expect(
+          shown,
+          MapFilter(
+            hiddenActivities: [Activity.census],
+            hiddenTypes: [MapFeatureType.gate],
+            year: 2026,
+            onlyWithWork: false,
+          ),
+        );
+        expect(visibleFeatures([feeder], shown, const {}), [feeder]);
+      });
+
+      test('S04-31 AC1 (S06-18, design 6.3): a year that alone hides the '
+          'feature stays; only the switch goes off, and nothing else '
+          'changes', () {
+        expect(
+          show(MapFilter(year: 2025), gate),
+          MapFilter(year: 2025, onlyWithWork: false),
+        );
+        expect(
+          show(MapFilter(hideNoActivity: true, year: 2025), gate),
+          MapFilter(year: 2025, onlyWithWork: false),
+        );
+      });
+
+      test('S04-31 AC2 (S06-18): with no year set, "Show" shows the activity '
+          '(or "No activity") and type again, keeps the rest, and any year '
+          'stays', () {
+        final filter = MapFilter(
+          hiddenActivities: [Activity.supplementalFood, Activity.census],
+          hideNoActivity: true,
+          hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
+        );
+        expect(
+          show(filter, feeder),
+          MapFilter(
+            hiddenActivities: [Activity.census],
+            hideNoActivity: true,
+            hiddenTypes: [MapFeatureType.gate],
+          ),
+        );
+        expect(
+          show(filter, gate),
+          MapFilter(
+            hiddenActivities: [Activity.supplementalFood, Activity.census],
+            hiddenTypes: [MapFeatureType.feeder],
+          ),
+        );
+        expect(show(MapFilter.none(), feeder), MapFilter.none());
+      });
+
+      test('S04-31 AC3 (S06-18): after "Show", the feature is no longer '
+          'hidden', () {
+        final filter = MapFilter(
+          hiddenTypes: [MapFeatureType.feeder],
+          hideNoActivity: true,
+          year: 2026,
+        );
+        expect(filter.hides(feeder, const {}), isTrue);
+        expect(show(filter, feeder).hides(feeder, const {}), isFalse);
+        expect(filter.hides(gate, const {}), isTrue);
+        expect(show(filter, gate).hides(gate, const {}), isFalse);
+      });
+
+      test('S04-38 AC1 (S06-18): hidden by its activity and type under 2026, '
+          'a feeder with 2026 work: "Show" shows the activity and type and '
+          'keeps 2026 with the switch on; the rest stays hidden', () {
+        final filter = MapFilter(
+          hiddenActivities: [Activity.supplementalFood, Activity.census],
+          hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
+          year: 2026,
+        );
+        expect(filter.hides(feeder, years), isTrue);
+        expect(filter.hidesByYear(feeder, years), isFalse);
+        final shown = show(filter, feeder, years);
+        expect(
+          shown,
+          MapFilter(
+            hiddenActivities: [Activity.census],
+            hiddenTypes: [MapFeatureType.gate],
+            year: 2026,
+          ),
+        );
+        expect(shown.hides(feeder, years), isFalse);
+      });
+
+      test('S04-38 AC1 (S06-18): after "Show", only features with work that '
+          'year come back: a feeder with only 2025 work and a gate with none '
+          'stay hidden', () {
+        final filter = MapFilter(
+          hiddenActivities: [Activity.supplementalFood],
+          hideNoActivity: true,
+          year: 2026,
+        );
+        expect(
+          visibleFeatures([feeder, oldFeeder, gate], filter, years),
+          isEmpty,
+        );
+        final shown = show(filter, feeder, years);
+        expect(shown, MapFilter(hideNoActivity: true, year: 2026));
+        expect(visibleFeatures([feeder, oldFeeder, gate], shown, years), [
+          feeder,
+        ]);
+      });
+
+      test('S04-38 AC1 (S06-18): a "No activity" gate with 2026 work, hidden '
+          'by "No activity" under 2026: "No activity" is shown again and '
+          '2026 kept', () {
+        expect(
+          show(MapFilter(hideNoActivity: true, year: 2026), gate, const {
+            'gate': {2026},
+          }),
+          MapFilter(year: 2026),
+        );
+      });
+
+      test('S04-38 AC2 (S06-18, design 6.3): work in other years only: the '
+          'year stays and the switch goes off, where it was "Any year"', () {
+        final filter = MapFilter(
+          hiddenActivities: [Activity.supplementalFood, Activity.census],
+          year: 2026,
+        );
+        expect(filter.hidesByYear(oldFeeder, years), isTrue);
+        final shown = show(filter, oldFeeder, years);
+        expect(
+          shown,
+          MapFilter(
+            hiddenActivities: [Activity.census],
+            year: 2026,
+            onlyWithWork: false,
+          ),
+        );
+        expect(shown.hides(oldFeeder, years), isFalse);
+      });
+
+      test('S04-38 AC2 (S06-18, design 6.3): a feature with no work in any '
+          'year (a new feature, Q121) keeps the year and the switch goes '
+          'off, whether its years are missing or empty', () {
+        final filter = MapFilter(
+          hiddenTypes: [MapFeatureType.feeder],
+          year: 2026,
+        );
+        final newFeeder = featureOf(
+          'new-feeder',
+          MapFeatureType.feeder,
+          activity: Activity.supplementalFood,
+        );
+        final expected = MapFilter(year: 2026, onlyWithWork: false);
+        expect(show(filter, newFeeder, years), expected);
+        expect(show(filter, newFeeder), expected);
+        expect(
+          show(filter, newFeeder, const {'new-feeder': <int>{}}),
+          expected,
+        );
+        expect(expected.hides(newFeeder, years), isFalse);
+      });
+
+      test('S04-38 AC2 (S06-18): with no year set, nothing changes the '
+          'year', () {
+        final filter = MapFilter(hiddenActivities: [Activity.supplementalFood]);
+        expect(show(filter, feeder, years), MapFilter.none());
+        expect(filter.hidesByYear(feeder, years), isFalse);
+        expect(filter.hidesByYear(gate, years), isFalse);
+      });
+
+      test("S03-13 AC5 (S06-18): shows the feature's activity and type again, "
+          'and keeps the rest', () {
+        final filter = MapFilter(
+          hiddenActivities: [Activity.supplementalFood, Activity.census],
+          hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
+        );
+        final shown = show(filter, feeder);
+        expect(shown.hiddenActivities, {Activity.census});
+        expect(shown.hiddenTypes, {MapFeatureType.gate});
+        expect(visibleFeatures([feeder], shown, const {}), [feeder]);
+      });
+
+      test('S03-13 AC5 (S06-18): for a feature with no activity, shows "No '
+          'activity" (O10)', () {
+        final filter = MapFilter(
+          hideNoActivity: true,
+          hiddenTypes: [MapFeatureType.gate],
+        );
+        expect(show(filter, gate), MapFilter.none());
+      });
+
+      test('S03-13 AC5, S04-31 AC1 (S06-18, design 6.3): with a year and no '
+          'work logged, the year stays and the switch goes off, so the '
+          'feature shows', () {
+        final filter = MapFilter(
+          hiddenActivities: [Activity.supplementalFood],
+          year: 2026,
+        );
+        final shown = show(filter, feeder);
+        expect(shown, MapFilter(year: 2026, onlyWithWork: false));
+        expect(visibleFeatures([feeder], shown, const {}), [feeder]);
+      });
+    },
+  );
+
+  // S06-18 (S05-29), 2026-12-11: QA round 10's (v0.4.0) "Show" tests of
+  // S04-38, from map_filter_show_year_round10_qa_test.dart, rewritten
+  // against `showingInView` (design 6.3). Its features have no placement
+  // rows, so each is on today's map and there in every year: the year
+  // always stays, and "Only features with work logged" goes off exactly
+  // when the feature has no work in it.
+  group('QA S04-38 (round 10): "Show" over the filter table, through '
+      'showingInView', () {
+    final features = [
+      featureOf(
+        'feeder',
+        MapFeatureType.feeder,
+        activity: Activity.supplementalFood,
+      ),
+      featureOf(
+        'plot',
+        MapFeatureType.foodPlot,
+        activity: Activity.supplementalFood,
+      ),
+      featureOf('camera', MapFeatureType.gameCamera, activity: Activity.census),
+      featureOf(
+        'route',
+        MapFeatureType.spotlightRoute,
+        activity: Activity.census,
+      ),
+      featureOf('gate', MapFeatureType.gate),
+      featureOf('photo', MapFeatureType.photoPoint),
+      featureOf(
+        'other',
+        MapFeatureType.otherPoint,
+        activity: Activity.supplementalWater,
+      ),
+      featureOf(
+        'unreadable-worked',
+        MapFeatureType.feeder,
+        activity: Activity.supplementalFood,
+        unreadable: true,
+      ),
+      featureOf('unreadable-idle', MapFeatureType.gate, unreadable: true),
+    ];
+    final years = <String, Set<int>>{
+      'feeder': {2024, 2025, 2026},
+      'plot': {2024},
+      'camera': {2026},
+      'route': {2025, 2026},
+      'photo': {2025},
+      'other': {2026},
+      'unreadable-worked': {2026},
+      'elsewhere': {2026},
+    };
+    final filters = [
+      for (final activities in <Set<Activity>>[
+        {},
+        {Activity.supplementalFood},
+        {Activity.census},
+        {
+          Activity.supplementalFood,
+          Activity.census,
+          Activity.supplementalWater,
+        },
+        Activity.values.toSet(),
+      ])
+        for (final noActivity in [false, true])
+          for (final types in <Set<MapFeatureType>>[
+            {},
+            {MapFeatureType.feeder},
+            {MapFeatureType.gate, MapFeatureType.foodPlot},
+            {MapFeatureType.otherPoint, MapFeatureType.spotlightRoute},
+            MapFeatureType.values.toSet(),
+          ])
+            for (final year in <int?>[null, 2023, 2024, 2025, 2026, 2027])
+              MapFilter(
+                hiddenActivities: activities,
+                hideNoActivity: noActivity,
+                hiddenTypes: types,
+                year: year,
+              ),
+    ];
+
+    MapFilter show(
+      MapFilter filter,
+      MapFeatureInfo feature,
+      Map<String, Set<int>> years,
+    ) => showingInView(
+      filter,
+      feature,
+      entryYearsByFeature: years,
+      currentYear: 2026,
+    );
+
+    test('QA S04-38 AC1, AC2 (round 10; S06-18, design 6.3): for every '
+        'filter and every feature it hides, "Show" brings the feature back, '
+        'keeps the year, turns the switch off exactly when the feature has '
+        'no work in it, hides nothing new, keeps the other hidden '
+        'activities and types, and a second "Show" changes nothing', () {
+      var switchOn = 0;
+      var switchOff = 0;
+      for (final filter in filters) {
+        final before = visibleFeatures(features, filter, years).toSet();
+        for (final f in features.where((f) => filter.hides(f, years))) {
+          final reason = '${f.id} under $filter';
+          final shown = show(filter, f, years);
+          expect(shown.hides(f, years), isFalse, reason: reason);
+          expect(visibleFeatures([f], shown, years), [f], reason: reason);
+          expect(shown.year, filter.year, reason: reason);
+          final year = filter.year;
+          if (year == null) {
+            expect(shown.onlyWithWork, isTrue, reason: reason);
+          } else if (years[f.id]?.contains(year) ?? false) {
+            expect(shown.onlyWithWork, isTrue, reason: reason);
+            switchOn++;
+          } else {
+            expect(shown.onlyWithWork, isFalse, reason: reason);
+            switchOff++;
+          }
+          expect(
+            shown.hiddenActivities,
+            filter.hiddenActivities.difference({?f.activity}),
+            reason: reason,
+          );
+          expect(
+            shown.hideNoActivity,
+            f.activity == null ? false : filter.hideNoActivity,
+            reason: reason,
+          );
+          expect(
+            shown.hiddenTypes,
+            filter.hiddenTypes.difference({f.type}),
+            reason: reason,
+          );
+          final after = visibleFeatures(features, shown, years).toSet();
+          expect(after.containsAll(before), isTrue, reason: reason);
+          expect(show(shown, f, years), shown, reason: reason);
+        }
+      }
+      expect(switchOn, greaterThan(100));
+      expect(switchOff, greaterThan(100));
+    });
+
+    test('QA S04-38 reading 3 (round 10; S06-18, design 6.3): a feature '
+        'hidden only by the year keeps the year, the switch goes off, and '
+        'nothing else changes', () {
+      var cases = 0;
+      for (final filter in filters.where((f) => f.year != null)) {
+        for (final f in features) {
+          if (f.geometry == null || !filter.shows(f)) continue;
+          if (!filter.hides(f, years)) continue;
+          expect(
+            show(filter, f, years),
+            filter.withOnlyWithWork(false),
+            reason: '${f.id} $filter',
+          );
+          cases++;
+        }
+      }
+      expect(cases, greaterThan(0));
+    });
+
+    test('QA S04-38 reading 2 (round 10; S06-18, design 6.3): with no work '
+        'logged at all, "Show" shows the activity and type, keeps the '
+        'year, and turns the switch off when a year is set', () {
+      for (final filter in filters) {
+        for (final f in features) {
+          final base = filter
+              .withActivity(f.activity, shown: true)
+              .withType(f.type, shown: true);
+          final expected = filter.year == null
+              ? base
+              : base.withOnlyWithWork(false);
+          expect(
+            show(filter, f, const {}),
+            expected,
+            reason: '${f.id} under $filter',
+          );
+          expect(show(filter, f, {f.id: <int>{}}), expected);
+        }
+      }
+    });
+
+    test('QA S04-38 (round 10; S06-18): an entry linked to two features '
+        'gives its year to each (O9): "Show" on one keeps the year, and the '
+        'other comes back only when its own activity and type are on '
+        'show', () {
+      final feeder = features.first;
+      final gate = features[4];
+      const linked = {
+        'feeder': {2026},
+        'gate': {2026},
+      };
+      final filter = MapFilter(
+        hiddenActivities: [Activity.supplementalFood],
+        hiddenTypes: [MapFeatureType.gate],
+        year: 2026,
+      );
+      final shown = show(filter, feeder, linked);
+      expect(shown, MapFilter(hiddenTypes: [MapFeatureType.gate], year: 2026));
+      expect(visibleFeatures([feeder, gate], shown, linked), [feeder]);
+      final both = show(shown, gate, linked);
+      expect(both, MapFilter(year: 2026));
+      expect(visibleFeatures([feeder, gate], both, linked), [feeder, gate]);
+    });
+
+    test('QA S04-38 (round 10; S06-18, design 6.3): work in the year before '
+        'or after, not in it, keeps the year and turns the switch off; work '
+        'in it keeps the switch on (year boundary)', () {
+      final feeder = features.first;
+      final filter = MapFilter(
+        hiddenActivities: [Activity.supplementalFood],
+        year: 2026,
+      );
+      for (final other in [
+        {2025},
+        {2027},
+        {2025, 2027},
+        <int>{},
+      ]) {
+        expect(
+          show(filter, feeder, {'feeder': other}),
+          MapFilter(year: 2026, onlyWithWork: false),
+          reason: '$other',
+        );
+      }
+      expect(
+        show(filter, feeder, const {
+          'feeder': {2025, 2026, 2027},
+        }),
+        MapFilter(year: 2026),
+      );
+    });
+
+    test('QA S04-38 AC3 (round 10; S06-18): a kept year writes the same '
+        'JSON names, and a filter saved before S04-38 reads and shows as '
+        'before', () {
+      const stored =
+          '{"hiddenActivities":["supplementalFood","census"],'
+          '"hideNoActivity":true,"hiddenTypes":["feeder"],"year":2026}';
+      final filter = MapFilter.fromJson(stored);
+      final shown = show(filter, features.first, years);
+      // S05-2 AC9 (2026-12-05): the text gains `onlyWithWork` after the
+      // four keys, which keep their names and values (D6).
+      expect(
+        shown.toJson(),
+        '{"hiddenActivities":["census"],"hideNoActivity":true,'
+        '"hiddenTypes":[],"year":2026,"onlyWithWork":true}',
+      );
+      expect(MapFilter.fromJson(shown.toJson()), shown);
     });
   });
 }

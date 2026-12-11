@@ -3,11 +3,13 @@
 // test, so the map's drawing, counts and legend are checked against the
 // rule as it was written before (S03-6 AC11, O9, D16) for every filter
 // combination below: activities, "No activity", types, the year, features
-// with work in several years, and shapes this version can't read. Then
-// "Show" over the same table: the feature comes back, the year is kept
-// exactly when the feature has work in it, nothing else is hidden that
-// wasn't, a second "Show" changes nothing, and the default (no years) is
-// S04-31's "Any year".
+// with work in several years, and shapes this version can't read.
+//
+// S06-18 (S05-29), 2026-12-11: `MapFilter.showing` is gone. This file's
+// "Show" tests (over the same table, reading 2, reading 3, O9, the year
+// boundary and the saved filter's JSON names) are rewritten against
+// `showingInView`, design 6.3's "Show", in map_views_test.dart's
+// "QA S04-38 (round 10)" group.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
@@ -171,166 +173,6 @@ void main() {
           expect(filter.hides(f, years), isFalse);
         }
       }
-    });
-  });
-
-  group('QA S04-38: "Show" over the same table', () {
-    test('QA S04-38 AC1, AC2: for every filter and every feature it hides, '
-        '"Show" brings the feature back, keeps the year exactly when the '
-        'feature has work in it, hides nothing new, keeps the other hidden '
-        'activities and types, and a second "Show" changes nothing', () {
-      var kept = 0;
-      var cleared = 0;
-      for (final filter in filters) {
-        final before = visibleFeatures(features, filter, years).toSet();
-        for (final f in features.where((f) => filter.hides(f, years))) {
-          final reason = '${f.id} under $filter';
-          final shown = filter.showing(f, entryYearsByFeature: years);
-          expect(shown.hides(f, years), isFalse, reason: reason);
-          expect(visibleFeatures([f], shown, years), [f], reason: reason);
-          final hasWork =
-              filter.year != null &&
-              (years[f.id]?.contains(filter.year) ?? false);
-          if (filter.year == null) {
-            expect(shown.year, isNull, reason: reason);
-          } else if (hasWork) {
-            expect(shown.year, filter.year, reason: reason);
-            kept++;
-          } else {
-            expect(shown.year, isNull, reason: reason);
-            cleared++;
-          }
-          expect(
-            shown.hiddenActivities,
-            filter.hiddenActivities.difference({?f.activity}),
-            reason: reason,
-          );
-          expect(
-            shown.hideNoActivity,
-            f.activity == null ? false : filter.hideNoActivity,
-            reason: reason,
-          );
-          expect(
-            shown.hiddenTypes,
-            filter.hiddenTypes.difference({f.type}),
-            reason: reason,
-          );
-          final after = visibleFeatures(features, shown, years).toSet();
-          expect(after.containsAll(before), isTrue, reason: reason);
-          expect(
-            shown.showing(f, entryYearsByFeature: years),
-            shown,
-            reason: reason,
-          );
-        }
-      }
-      expect(kept, greaterThan(100));
-      expect(cleared, greaterThan(100));
-    });
-
-    test('QA S04-38 reading 3: a feature hidden only by the year always '
-        'gets "Any year", and nothing else changes', () {
-      for (final filter in filters.where((f) => f.year != null)) {
-        for (final f in features) {
-          if (f.geometry == null || !filter.shows(f)) continue;
-          if (!filter.hides(f, years)) continue;
-          final shown = filter.showing(f, entryYearsByFeature: years);
-          expect(shown, filter.withYear(null), reason: '${f.id} $filter');
-        }
-      }
-    });
-
-    test('QA S04-38 reading 2: with no years given (the default), "Show" is '
-        "S04-31's: every filter gets \"Any year\"", () {
-      for (final filter in filters) {
-        for (final f in features) {
-          expect(
-            filter.showing(f),
-            filter
-                .withActivity(f.activity, shown: true)
-                .withType(f.type, shown: true)
-                .withYear(null),
-            reason: '${f.id} under $filter',
-          );
-          expect(
-            filter.showing(f, entryYearsByFeature: const {}),
-            filter.showing(f),
-          );
-        }
-      }
-    });
-
-    test('QA S04-38: an entry linked to two features gives its year to '
-        'each (O9): "Show" on one keeps the year, and the other comes back '
-        'only when its own activity and type are on show', () {
-      final feeder = features.first;
-      final gate = features[4];
-      const linked = {
-        'feeder': {2026},
-        'gate': {2026},
-      };
-      final filter = MapFilter(
-        hiddenActivities: [Activity.supplementalFood],
-        hiddenTypes: [MapFeatureType.gate],
-        year: 2026,
-      );
-      final shown = filter.showing(feeder, entryYearsByFeature: linked);
-      expect(shown, MapFilter(hiddenTypes: [MapFeatureType.gate], year: 2026));
-      expect(visibleFeatures([feeder, gate], shown, linked), [feeder]);
-      final both = shown.showing(gate, entryYearsByFeature: linked);
-      expect(both, MapFilter(year: 2026));
-      expect(visibleFeatures([feeder, gate], both, linked), [feeder, gate]);
-    });
-
-    test('QA S04-38: work in the year before or after, not in it, never '
-        'keeps the year (year boundary)', () {
-      final feeder = features.first;
-      final filter = MapFilter(
-        hiddenActivities: [Activity.supplementalFood],
-        year: 2026,
-      );
-      for (final other in [
-        {2025},
-        {2027},
-        {2025, 2027},
-        <int>{},
-      ]) {
-        expect(
-          filter.showing(feeder, entryYearsByFeature: {'feeder': other}).year,
-          isNull,
-          reason: '$other',
-        );
-      }
-      expect(
-        filter
-            .showing(
-              feeder,
-              entryYearsByFeature: const {
-                'feeder': {2025, 2026, 2027},
-              },
-            )
-            .year,
-        2026,
-      );
-    });
-  });
-
-  group('QA S04-38: the saved filter\'s JSON names (D6)', () {
-    test('QA S04-38 AC3: a kept year writes the same four JSON names, and '
-        'a filter saved before S04-38 reads and shows as before', () {
-      const stored =
-          '{"hiddenActivities":["supplementalFood","census"],'
-          '"hideNoActivity":true,"hiddenTypes":["feeder"],"year":2026}';
-      final filter = MapFilter.fromJson(stored);
-      final shown = filter.showing(features.first, entryYearsByFeature: years);
-      // S05-2 AC9 (2026-12-05): the text gains `onlyWithWork` after the
-      // four keys, which keep their names and values (D6).
-      expect(
-        shown.toJson(),
-        '{"hiddenActivities":["census"],"hideNoActivity":true,'
-        '"hiddenTypes":[],"year":2026,"onlyWithWork":true}',
-      );
-      expect(MapFilter.fromJson(shown.toJson()), shown);
     });
   });
 }
