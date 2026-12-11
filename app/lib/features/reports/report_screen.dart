@@ -388,9 +388,11 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     final advice = reportAdvice(
       report,
       today: today,
-      unprintable: pages == null
-          ? const []
-          : unprintablePlaces(report.form, pages.unprintable),
+      // The form's places, then the evidence sections' (S06-21).
+      unprintable: [
+        if (pages != null) ...unprintablePlaces(report.form, pages.unprintable),
+        ...ref.watch(yearSectionsUnprintableProvider(key)),
+      ],
       formPages: pages?.pageCount,
       longAnswers: pages == null ? 0 : longAnswerCount(pages),
       pdfBytes: estimatedPdfBytes(report),

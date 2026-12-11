@@ -20,6 +20,8 @@ import '../data/repositories/report_repository.dart';
 import '../data/watch_providers.dart';
 import '../domain/report/form_layout.dart';
 import '../domain/report/form_values.dart';
+import '../domain/report/printable_text.dart';
+import '../domain/report/report_layout.dart';
 import '../domain/report/year_report.dart';
 import '../platform/display_copy_maker.dart';
 import '../platform/image_size_reader.dart';
@@ -109,6 +111,20 @@ final yearFormPagesProvider = Provider.autoDispose
         return null;
       }
       return layoutForm(report.form, report.filledForm.printedValues, fonts);
+    });
+
+/// The characters the year's evidence sections can't print, with their
+/// places in the package's order (S06-21): `reportUnprintablePlaces` of the
+/// report in the bundled fonts, again whenever the report changes. The
+/// review's advice lists them after the form's. It lays out no page: a
+/// lookup in the fonts for each character of the sections' texts. Empty
+/// while the report or the fonts load, and when either fails.
+final yearSectionsUnprintableProvider = Provider.autoDispose
+    .family<List<UnprintablePlace>, PropertyYear>((ref, key) {
+      final report = ref.watch(yearReportProvider(key)).value;
+      final fonts = ref.watch(formFontsProvider).value;
+      if (report == null || fonts == null) return const [];
+      return reportUnprintablePlaces(report, fonts: fonts);
     });
 
 /// The latest year before the key's year with an answer of the property

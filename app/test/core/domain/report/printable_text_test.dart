@@ -80,4 +80,25 @@ void main() {
       });
     });
   });
+  group(
+    'S06-21 AC5: printable text, built only when something is replaced',
+    () {
+      test('S06-21 AC5: characters the font lacks at the start, at the end, '
+          'side by side and a lone surrogate are each replaced once, with '
+          'where they were', () {
+        const text = '🦌a🦌🦌b\uD800c中';
+        final out = printableText(text, sans);
+        expect(out.text, '?a??b?c?');
+        expect(out.replaced, [
+          const UnprintableCharacter(0, '🦌'),
+          const UnprintableCharacter(3, '🦌'),
+          const UnprintableCharacter(5, '🦌'),
+          const UnprintableCharacter(8, '\uD800'),
+          const UnprintableCharacter(10, '中'),
+        ]);
+        expect(printableText('', sans).text, '');
+        expect(printableText('🦌', sans).text, '?');
+      });
+    },
+  );
 }

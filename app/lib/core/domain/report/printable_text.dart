@@ -34,6 +34,11 @@ final class UnprintableCharacter {
       'U+${character.runes.single.toRadixString(16).toUpperCase().padLeft(4, '0')} at $index';
 }
 
+/// A character that won't print, and where it is: "Brush Management,
+/// Additional Information" on the form (`unprintablePlaces`), "Work by
+/// activity, Feb 3, 2026" in the evidence sections (`layoutReport`, S06-21).
+typedef UnprintablePlace = ({String character, String where});
+
 /// [text] as the font can print it, and what was replaced.
 final class PrintableText {
   PrintableText(this.text, List<UnprintableCharacter> replaced)
@@ -53,18 +58,22 @@ const unprintableReplacement = '?';
 /// what it replaced and where; the rest is unchanged. A typed line break
 /// (`\n`, `\r`) is kept: it starts a line, it isn't printed.
 PrintableText printableText(String text, FontMetrics font) {
-  final out = StringBuffer();
-  final replaced = <UnprintableCharacter>[];
-  var index = 0;
-  for (final rune in text.runes) {
-    final character = String.fromCharCode(rune);
-    if (rune == 0x0A || rune == 0x0D || font.has(rune)) {
-      out.write(character);
-    } else {
-      out.write(unprintableReplacement);
-      replaced.add(UnprintableCharacter(index, character));
-    }
-    index += character.length;
+  // Most texts print whole: they are returned as they are, unbuilt.
+  StringBuffer? out;
+  List<UnprintableCharacter>? replaced;
+  var copied = 0;
+  final runes = text.runes.iterator;
+  while (runes.moveNext()) {
+    final rune = runes.current;
+    if (rune == 0x0A || rune == 0x0D || font.has(rune)) continue;
+    final index = runes.rawIndex;
+    (out ??= StringBuffer())
+      ..write(text.substring(copied, index))
+      ..write(unprintableReplacement);
+    (replaced ??= []).add(UnprintableCharacter(index, runes.currentAsString));
+    copied = index + runes.currentSize;
   }
-  return PrintableText(replaced.isEmpty ? text : out.toString(), replaced);
+  if (out == null) return PrintableText(text, const []);
+  out.write(text.substring(copied));
+  return PrintableText(out.toString(), replaced!);
 }

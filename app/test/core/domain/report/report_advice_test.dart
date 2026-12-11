@@ -1,17 +1,26 @@
 // S06-6 AC8: "Before you build", one Advice for each case of design 6.10's
 // list, with the texts of "Texts and labels" (core/domain/report/
 // report_advice.dart; NFR-15, D55). One test per case; none blocks.
+// S06-21 AC1, AC2: "Characters that won't print" names the evidence
+// sections' places after the form's.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
+import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/printable_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
+import '../../../support/forms/form_fonts.dart';
 import '../../../support/report_fixtures.dart';
 
 DateTime _d(int month, int day, [int year = 2026]) =>
@@ -672,5 +681,197 @@ void main() {
       expect(a.kind, isIn(AdviceKind.values));
       expect(a.level, isNot(AdviceLevel.error));
     }
+  });
+  group("S06-21: the characters that won't print, the evidence sections "
+      'too', () {
+    const deer = '\u{1F98C}';
+
+    /// What the review lists: the form's places, then the sections'.
+    List<UnprintablePlace> placesOf(YearReport report) {
+      final fonts = bundledFormFonts();
+      final pages = layoutForm(
+        report.form,
+        report.filledForm.printedValues,
+        fonts,
+      );
+      return [
+        ...unprintablePlaces(report.form, pages.unprintable),
+        ...reportUnprintablePlaces(report, fonts: fonts),
+      ];
+    }
+
+    /// An entry under [practice], from [start], with [notes].
+    ReportEntry noted(
+      String id,
+      DateTime start,
+      String notes, {
+      PlannedPracticeInfo? practice,
+    }) {
+      final entry = workEntry(
+        id,
+        start,
+        practice: practice,
+        activity: practice == null ? Activity.census : null,
+      );
+      return ReportEntry(
+        info: entry.info,
+        loggedOn: entry.loggedOn,
+        createdAt: entry.createdAt,
+        updatedAt: entry.updatedAt,
+        notes: notes,
+      );
+    }
+
+    ReportPhoto captioned(String caption) => ReportPhoto(
+      id: 'p1',
+      entryId: 'e1',
+      position: 1,
+      origin: PhotoOrigin.camera,
+      caption: caption,
+      includeInReport: true,
+      takenOn: _d(2, 4),
+      addedOn: _d(2, 4),
+      isOnPhone: true,
+    );
+
+    ReportDocument named(String name) => ReportDocument(
+      id: 'd1',
+      entryId: 'e1',
+      kind: DocumentKind.receipt,
+      fileName: name,
+      addedOn: _d(3, 5),
+      isOnPhone: true,
+    );
+
+    test('S06-21 AC1: a 2026 entry starting Feb 3, 2026 whose note holds '
+        '"$deer", and nothing else unprintable: "Some characters can\'t be '
+        'printed and will show as "?": "$deer" in Work by activity, Feb 3, '
+        '2026."', () {
+      final report = reportOf(
+        practices: [brush],
+        entries: [noted('e1', _d(2, 3), 'Saw a $deer', practice: brush)],
+      );
+      final advice = reportAdvice(
+        report,
+        today: reportToday,
+        unprintable: placesOf(report),
+      );
+      expect(advice.where((a) => a.text.startsWith('Some characters')), [
+        const Advice.recommendation(
+          'Some characters can\'t be printed and will show as "?": '
+          '"$deer" in Work by activity, Feb 3, 2026.',
+        ),
+      ]);
+    });
+
+    test("S06-21 AC2: the sections' places follow the form's, in the "
+        "package's order, in S06-6's one format: each character once at its "
+        'first place, up to five, then "and n more places"', () {
+      final cactus = planPractice(
+        'cactus',
+        Activity.habitatControl,
+        catalogKey: 'brush_management',
+        description: 'Prickly pear \u{1F335} control',
+      );
+      final report = reportOf(
+        practices: [cactus],
+        owners: const [ReportOwner(name: 'Pat \u{1F983} Smith')],
+        answers: {_k('part3.association_name'): 'Llano \u{1F41D} Co-op'},
+        entries: [noted('e1', _d(2, 3), 'Counted 12 $deer at the tank')],
+        photos: [captioned('The \u{1F4F7} trap')],
+        documents: [named('Feed \u{1F4C4} receipt.pdf')],
+      );
+      final places = placesOf(report);
+      final form = unprintablePlaces(
+        report.form,
+        layoutForm(
+          report.form,
+          report.filledForm.printedValues,
+          bundledFormFonts(),
+        ).unprintable,
+      );
+      // The owner's name in Part I, the association's in Part III.
+      expect([for (final p in form) p.character], ['\u{1F983}', '\u{1F41D}']);
+      expect(places, [
+        ...form,
+        (character: '\u{1F983}', where: 'Cover and contents'),
+        (character: '\u{1F335}', where: 'Summary'),
+        (character: deer, where: 'Work by activity, Feb 3, 2026'),
+        (character: '\u{1F4F7}', where: 'Photos, Feb 4, 2026'),
+        (character: '\u{1F4C4}', where: 'Supporting documents, Mar 5, 2026'),
+      ]);
+      final advice = reportAdvice(
+        report,
+        today: reportToday,
+        unprintable: places,
+      );
+      // Six characters in seven places: five named, the owner's at the
+      // cover and the document's not.
+      expect(
+        _texts(advice),
+        contains(
+          'Some characters can\'t be printed and will show as "?": '
+          '"\u{1F983}" in ${form[0].where}; "\u{1F41D}" in ${form[1].where}; '
+          '"\u{1F335}" in Summary; "$deer" in Work by activity, Feb 3, 2026; '
+          '"\u{1F4F7}" in Photos, Feb 4, 2026, and 2 more places.',
+        ),
+      );
+    });
+
+    test("S06-21 AC2: with nothing on the form, the five sections' places "
+        "are named in the package's order", () {
+      final cactus = planPractice(
+        'cactus',
+        Activity.habitatControl,
+        catalogKey: 'brush_management',
+        description: 'Prickly pear \u{1F335} control',
+      );
+      // Part I typed over: the cover's name is the only place it prints.
+      final report = buildYearReport(
+        ReportInputs(
+          year: 2026,
+          property: ReportProperty(
+            id: 'property-1',
+            name: 'Home \u{1F3E0} Ranch',
+            county: 'Llano County',
+            totalAcres: 640,
+          ),
+          owners: const [ReportOwner(name: 'Pat Smith')],
+          accounts: const [ReportAccount(number: 'R-0001')],
+          plans: PropertyPlans(
+            versions: [reportVersion],
+            practicesByVersion: {
+              'v1': [cactus],
+            },
+          ),
+          entries: [noted('e1', _d(2, 3), 'Counted 12 $deer at the tank')],
+          photos: [captioned('The \u{1F4F7} trap')],
+          documents: [named('Feed \u{1F4C4} receipt.pdf')],
+          answers: [
+            ReportAnswerInfo(
+              fieldKey: _k('part1.tract_name'),
+              value: 'Home Ranch',
+            ),
+          ],
+          form: pwd888,
+        ),
+        year: 2026,
+        today: reportToday,
+      );
+      final advice = reportAdvice(
+        report,
+        today: reportToday,
+        unprintable: placesOf(report),
+      );
+      expect(
+        _texts(advice),
+        contains(
+          'Some characters can\'t be printed and will show as "?": '
+          '"\u{1F3E0}" in Cover and contents; "\u{1F335}" in Summary; '
+          '"$deer" in Work by activity, Feb 3, 2026; "\u{1F4F7}" in Photos, '
+          'Feb 4, 2026; "\u{1F4C4}" in Supporting documents, Mar 5, 2026.',
+        ),
+      );
+    });
   });
 }

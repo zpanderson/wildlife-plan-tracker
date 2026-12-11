@@ -2,7 +2,8 @@
 // "Export CSV" (reports design 6.1, 6.9; D25, D28, D48). S06-8 AC1, AC6,
 // AC7, AC9 and S06-9 AC4, AC6: the review's advice, package, updates and
 // layout, and "Start from last year" (design 6.1, 6.6, 6.10). "The form"
-// itself is form_review_test.dart's.
+// itself is form_review_test.dart's. S06-21 AC4: the characters that won't
+// print, as the rows change.
 import 'dart:async';
 import 'dart:io';
 
@@ -18,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/attachment_service.dart'
     show PreparedDocument;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart'
     show PropertyFields;
@@ -492,6 +494,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Every button and tile of the screen is enabled, from its top to its
+  /// end (S06-8 AC1).
+  Future<void> expectNothingDisabled(WidgetTester tester) async {
+    final scrollable = find.byType(Scrollable).first;
+    for (var i = 0; i < 200; i++) {
+      for (final button in tester.widgetList<ButtonStyleButton>(
+        find.descendant(
+          of: find.byType(ReportScreen),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      )) {
+        expect(button.enabled, isTrue, reason: '${button.child}');
+      }
+      for (final tile in tester.widgetList<ListTile>(
+        find.descendant(
+          of: find.byType(ReportScreen),
+          matching: find.byType(ListTile),
+        ),
+      )) {
+        expect(tile.enabled, isTrue);
+        expect(tile.onTap, isNotNull);
+      }
+      final position = tester.state<ScrollableState>(scrollable).position;
+      if (position.pixels >= position.maxScrollExtent) break;
+      await tester.drag(scrollable, const Offset(0, -400));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text(exportCsvLabel), findsOneWidget);
+  }
+
   group('S06-8 AC1: "Before you build"', () {
     testWidgets('S06-8 AC1: the year\'s advice is listed under "Before you '
         'build", each item with its source or "Recommendation", the form\'s '
@@ -533,32 +565,7 @@ void main() {
         'advice', (tester) async {
       await review(tester);
       expect(textsIn(tester, advice()), isNotEmpty);
-      final scrollable = find.byType(Scrollable).first;
-      // Every button and tile, from the top of the screen to its end.
-      for (var i = 0; i < 200; i++) {
-        for (final button in tester.widgetList<ButtonStyleButton>(
-          find.descendant(
-            of: find.byType(ReportScreen),
-            matching: find.bySubtype<ButtonStyleButton>(),
-          ),
-        )) {
-          expect(button.enabled, isTrue, reason: '${button.child}');
-        }
-        for (final tile in tester.widgetList<ListTile>(
-          find.descendant(
-            of: find.byType(ReportScreen),
-            matching: find.byType(ListTile),
-          ),
-        )) {
-          expect(tile.enabled, isTrue);
-          expect(tile.onTap, isNotNull);
-        }
-        final position = tester.state<ScrollableState>(scrollable).position;
-        if (position.pixels >= position.maxScrollExtent) break;
-        await tester.drag(scrollable, const Offset(0, -400));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text(exportCsvLabel), findsOneWidget);
+      await expectNothingDisabled(tester);
     });
   });
 
@@ -664,6 +671,41 @@ void main() {
       await backToTop(tester);
       await showInReview(tester, value('pwd888.part1.majority_county'));
       expect(shown('pwd888.part1.majority_county'), 'Burnet');
+    });
+  });
+
+  group("S06-21 AC4: the characters that won't print follow the rows", () {
+    testWidgets('S06-21 AC4: a note that gains or loses an emoji while the '
+        'screen is open changes the advice at once, and nothing on the '
+        'screen is disabled by it', (tester) async {
+      final w = await review(tester);
+      const deerAdvice =
+          'Some characters can\'t be printed and will show as "?": '
+          '"\u{1F98C}" in Work by activity, Feb 3, 2026.';
+      expect(textsIn(tester, advice()), isNot(contains(deerAdvice)));
+
+      EntryFields fields(String notes) => EntryFields(
+        propertyId: w.ranch.id,
+        activity: Activity.census,
+        startDate: DateTime.utc(2026, 2, 3),
+        description: 'Spotlight count',
+        notes: notes,
+      );
+      final entry = await w.app.entries.add(fields('Saw a \u{1F98C}'));
+      await tester.pumpAndSettle();
+      await backToTop(tester);
+      await showInReview(tester, find.text(deerAdvice));
+      final texts = textsIn(tester, advice());
+      expect(texts, contains(deerAdvice));
+      expect(texts[texts.indexOf(deerAdvice) - 1], 'Recommendation');
+      await backToTop(tester);
+      await expectNothingDisabled(tester);
+
+      await w.app.entries.update(entry.id, fields('Saw a deer'));
+      await tester.pumpAndSettle();
+      await backToTop(tester);
+      expect(textsIn(tester, advice()), isNot(contains(deerAdvice)));
+      expect(find.text(deerAdvice), findsNothing);
     });
   });
 

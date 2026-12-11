@@ -34,7 +34,9 @@ import 'attached_pdfs.dart';
 import 'entry_columns.dart';
 import 'fill_rules.dart';
 import 'font_metrics.dart';
+import 'form_definition.dart';
 import 'form_layout.dart';
+import 'form_values.dart';
 import 'printable_text.dart';
 import 'report_inputs.dart';
 import 'report_properties.dart';
@@ -189,6 +191,13 @@ sealed class ReportBlock {
   /// The texts this block puts in a row, a column or a cell: each of them
   /// 200 characters or fewer (D53). A [ReportParagraph] puts none there.
   List<String> get cells;
+
+  /// What `printableText` replaced with "?" in this block's texts, each
+  /// with its place in the package (S06-21): one for each character
+  /// replaced, in the order of its texts. Empty for a block that prints
+  /// none of a person's text, and for the cover's repeats of the
+  /// property's name when Part I prints it ([layoutReport]).
+  List<UnprintablePlace> get unprintable => const [];
 }
 
 /// A paragraph: text that can cross a page, a direct child of the page list
@@ -199,10 +208,14 @@ final class ReportParagraph extends ReportBlock {
     this.style = ReportTextStyle.body,
     this.indent = 0,
     this.closesBox = false,
+    this.unprintable = const [],
   });
 
   final String text;
   final ReportTextStyle style;
+
+  @override
+  final List<UnprintablePlace> unprintable;
 
   /// Its left indent, in points.
   final double indent;
@@ -220,10 +233,17 @@ final class ReportParagraph extends ReportBlock {
 
 /// A heading of the app's own words.
 final class ReportHeading extends ReportBlock {
-  const ReportHeading(this.text, {this.style = ReportTextStyle.subheading});
+  const ReportHeading(
+    this.text, {
+    this.style = ReportTextStyle.subheading,
+    this.unprintable = const [],
+  });
 
   final String text;
   final ReportTextStyle style;
+
+  @override
+  final List<UnprintablePlace> unprintable;
 
   @override
   List<String> get cells => [text];
@@ -242,6 +262,7 @@ final class ReportRow extends ReportBlock {
     this.style = ReportTextStyle.body,
     this.firstStyle = ReportTextStyle.body,
     this.indent = 0,
+    this.unprintable = const [],
   }) : cells = List.unmodifiable(cells),
        flex = List.unmodifiable(flex ?? [for (final _ in cells) 1]) {
     if (this.flex.length != this.cells.length) {
@@ -257,16 +278,26 @@ final class ReportRow extends ReportBlock {
   final double indent;
 
   @override
+  final List<UnprintablePlace> unprintable;
+
+  @override
   String toString() => 'ReportRow($cells)';
 }
 
 /// The index's line for [section]: its title, and its first page, which the
 /// renderer fills in once the pages are known.
 final class ReportIndexLine extends ReportBlock {
-  const ReportIndexLine(this.section, this.title);
+  const ReportIndexLine(
+    this.section,
+    this.title, {
+    this.unprintable = const [],
+  });
 
   final ReportSection section;
   final String title;
+
+  @override
+  final List<UnprintablePlace> unprintable;
 
   @override
   List<String> get cells => [title];
@@ -281,10 +312,14 @@ final class ReportPhotoBlock extends ReportBlock {
     this.photoId,
     this.details, {
     this.missingCopyText = photoNotAddedText,
+    this.unprintable = const [],
   });
 
   final String photoId;
   final String details;
+
+  @override
+  final List<UnprintablePlace> unprintable;
 
   /// What the frame says when the photo's copy couldn't be made.
   final String missingCopyText;
@@ -302,11 +337,15 @@ final class ReportMissingPhoto extends ReportBlock {
     this.details, {
     this.message = photoNotOnPhoneText,
     required this.closed,
+    this.unprintable = const [],
   });
 
   final String photoId;
   final String message;
   final String details;
+
+  @override
+  final List<UnprintablePlace> unprintable;
 
   /// Whether the box ends here (the photo has no caption).
   final bool closed;
@@ -334,9 +373,13 @@ final class ReportDocumentImage extends ReportBlock {
   const ReportDocumentImage(
     this.documentId, {
     this.missingCopyText = imageNotAddedText,
+    this.unprintable = const [],
   });
 
   final String documentId;
+
+  @override
+  final List<UnprintablePlace> unprintable;
 
   /// What the frame says when the image's copy couldn't be made.
   final String missingCopyText;
@@ -437,6 +480,12 @@ final class ReportLayout {
   /// Every block, section by section.
   Iterable<ReportBlock> get blocks => sections.expand((s) => s.blocks);
 
+  /// The characters the sections print as "?", each with its place, in
+  /// the package's order (S06-21): what the blocks keep.
+  List<UnprintablePlace> get unprintable => [
+    for (final block in blocks) ...block.unprintable,
+  ];
+
   /// The attached PDFs' pages (S06-15), in the package's order.
   Iterable<ReportAttachedPages> get attachedPages =>
       blocks.whereType<ReportAttachedPages>();
@@ -456,38 +505,122 @@ final class ReportLayout {
 /// with a count above zero goes in as its pages, after the list and the
 /// image documents' pages, in the list's order, and loses its "Sent
 /// separately". A count for any other document is ignored.
+///
+/// Each block keeps what `printableText` replaced in it, with its place
+/// ([ReportBlock.unprintable], [ReportLayout.unprintable]; S06-21).
 ReportLayout layoutReport(
   YearReport report, {
   required FormPages form,
   required FormFonts fonts,
   required String appVersion,
   Map<String, int> attachedPdfs = const {},
-}) => _ReportLayouter(report, form, fonts, appVersion, attachedPdfs).run();
+}) => _ReportLayouter(
+  report,
+  fonts,
+  formPageCount: form.pageCount,
+  signPage: signPage(form, report.form),
+  appVersion: appVersion,
+  attachedPdfs: attachedPdfs,
+).run();
+
+/// The characters [report]'s evidence sections print as "?" in [fonts],
+/// each with its place, in the package's order (S06-21; design 6.7,
+/// "Characters"): what [layoutReport]'s blocks keep, worked out by the same
+/// code over the same texts in the same faces, without the form's pages.
+///
+/// A place is the section's title, and for an entry's texts in "Work by
+/// activity" its start date ("Work by activity, Feb 3, 2026"; a group's
+/// heading takes its first entry's), for a photo the date of its details
+/// line ("Photos, Feb 4, 2026"), and for a document the date added
+/// ("Supporting documents, Mar 5, 2026"). The property's name counts once,
+/// where the form prints it (Part I): the cover's and the footers' repeats
+/// of it add no place while Part I prints the same name.
+///
+/// What it leaves out of [layoutReport]'s work is the app's own words that
+/// depend on the form's pages and the PDFs' page counts (the form's page
+/// count, the page to sign, "Sent separately"), which print no person's
+/// text. It lays out no page.
+List<UnprintablePlace> reportUnprintablePlaces(
+  YearReport report, {
+  required FormFonts fonts,
+}) => _ReportLayouter(
+  report,
+  fonts,
+  formPageCount: 0,
+  signPage: null,
+  appVersion: '',
+  attachedPdfs: const {},
+).run().unprintable;
 
 final class _ReportLayouter {
   _ReportLayouter(
     this.report,
-    this.form,
-    this.fonts,
-    this.appVersion,
-    Map<String, int> attachedPdfs,
-  ) : _attached = {
-        for (final document in attachablePdfs(report))
-          if (attachedPdfs[document.id] case final pages? when pages > 0)
-            document.id: pages,
-      };
+    this.fonts, {
+    required this.formPageCount,
+    required this.signPage,
+    required this.appVersion,
+    required Map<String, int> attachedPdfs,
+  }) : _attached = {
+         for (final document in attachablePdfs(report))
+           if (attachedPdfs[document.id] case final pages? when pages > 0)
+             document.id: pages,
+       };
 
   final YearReport report;
-  final FormPages form;
   final FormFonts fonts;
+
+  /// The form's pages: the package's first pages (O68).
+  final int formPageCount;
+
+  /// The page to sign, or null when the form has none.
+  final int? signPage;
   final String appVersion;
 
   /// The attached PDFs whose pages go in, by document id.
   final Map<String, int> _attached;
 
-  /// [text] as [style]'s face prints it.
-  String _p(String text, ReportTextStyle style) =>
-      printableText(text, fonts[style.file]).text;
+  /// The place of the texts being laid out (S06-21): "Cover and contents",
+  /// "Work by activity, Feb 3, 2026".
+  var _where = '';
+
+  /// What [_p] replaced since the last block took it ([_take]).
+  final _pending = <UnprintablePlace>[];
+
+  /// [text] as [style]'s face prints it. What it replaces is kept, at
+  /// [_where], for the next block to take; unless [repeat] (the cover's
+  /// repeats of the property's name while Part I prints it, S06-21 AC2).
+  String _p(String text, ReportTextStyle style, {bool repeat = false}) {
+    final printable = printableText(text, fonts[style.file]);
+    if (!repeat) {
+      for (final replaced in printable.replaced) {
+        _pending.add((character: replaced.character, where: _where));
+      }
+    }
+    return printable.text;
+  }
+
+  /// What [_p] replaced for the block being made, which keeps it.
+  List<UnprintablePlace> _take() {
+    if (_pending.isEmpty) return const [];
+    final taken = List<UnprintablePlace>.unmodifiable(_pending);
+    _pending.clear();
+    return taken;
+  }
+
+  /// [section]'s title, then [date] when there is one: "Photos, Feb 4,
+  /// 2026".
+  String _placeOf(ReportSection section, [DateTime? date]) => [
+    reportSectionTitle(section)!,
+    if (date != null) formatDate(date),
+  ].join(', ');
+
+  /// Whether Part I prints the property's name as the cover has it: then
+  /// the cover's and the footers' repeats of it add no place (S06-21 AC2).
+  late final bool _partOnePrintsName = report.filledForm.fields.any(
+    (field) =>
+        field.field.fill?.known == FillRuleName.propertyName &&
+        field.value == report.cover.propertyName,
+  );
 
   late final Map<String, ReportWorkEntry> _entries = {
     for (final entry in report.workEntries) entry.entry.id: entry,
@@ -499,11 +632,18 @@ final class _ReportLayouter {
         if (_section(section) case final blocks?)
           ReportSectionLayout(section, blocks),
     ];
+    assert(_pending.isEmpty, 'Every replaced character is in a block');
     return ReportLayout(
       year: report.year,
-      propertyName: _p(report.cover.propertyName, ReportTextStyle.footer),
-      formPageCount: form.pageCount,
-      signPage: signPage(form, report.form),
+      // The footers repeat the cover's name in the cover's face, so they
+      // add no place of their own.
+      propertyName: _p(
+        report.cover.propertyName,
+        ReportTextStyle.footer,
+        repeat: true,
+      ),
+      formPageCount: formPageCount,
+      signPage: signPage,
       index: [
         for (final section in report.sections)
           if (reportSectionTitle(section) != null) section,
@@ -512,7 +652,12 @@ final class _ReportLayouter {
     );
   }
 
-  List<ReportBlock>? _section(ReportSection section) => switch (section) {
+  List<ReportBlock>? _section(ReportSection section) {
+    _where = reportSectionTitle(section) ?? '';
+    return _blocksOf(section);
+  }
+
+  List<ReportBlock>? _blocksOf(ReportSection section) => switch (section) {
     ReportSection.cover => _cover(),
     ReportSection.summary => _summary(),
     ReportSection.work => _work(),
@@ -527,19 +672,27 @@ final class _ReportLayouter {
   ReportHeading _heading(
     String text, [
     ReportTextStyle style = ReportTextStyle.subheading,
-  ]) => ReportHeading(_p(text, style), style: style);
+    bool repeat = false,
+  ]) {
+    final printed = _p(text, style, repeat: repeat);
+    return ReportHeading(printed, style: style, unprintable: _take());
+  }
 
   ReportParagraph _paragraph(
     String text, {
     ReportTextStyle style = ReportTextStyle.body,
     double indent = 0,
     bool closesBox = false,
-  }) => ReportParagraph(
-    _p(text, style),
-    style: style,
-    indent: indent,
-    closesBox: closesBox,
-  );
+  }) {
+    final printed = _p(text, style);
+    return ReportParagraph(
+      printed,
+      style: style,
+      indent: indent,
+      closesBox: closesBox,
+      unprintable: _take(),
+    );
+  }
 
   /// [text]'s paragraphs: one for each line that isn't blank (a typed line
   /// break starts a paragraph).
@@ -555,18 +708,44 @@ final class _ReportLayouter {
     }
   }
 
+  /// A row of [cells], each printed in its face: the first in
+  /// [firstStyle], the rest in [style].
+  ReportRow _row(
+    List<String> cells, {
+    List<int>? flex,
+    ReportTextStyle style = ReportTextStyle.body,
+    ReportTextStyle firstStyle = ReportTextStyle.body,
+    double indent = 0,
+    bool repeat = false,
+  }) {
+    final printed = [
+      for (final (i, cell) in cells.indexed)
+        _p(cell, i == 0 ? firstStyle : style, repeat: repeat),
+    ];
+    return ReportRow(
+      printed,
+      flex: flex,
+      style: style,
+      firstStyle: firstStyle,
+      indent: indent,
+      unprintable: _take(),
+    );
+  }
+
   /// A fact of the cover: [label] beside the first of [values], each value
-  /// on a row of its own.
-  Iterable<ReportRow> _fact(String label, Iterable<String> values) sync* {
+  /// on a row of its own. [repeat]: the values repeat the property's name.
+  Iterable<ReportRow> _fact(
+    String label,
+    Iterable<String> values, {
+    bool repeat = false,
+  }) sync* {
     var first = true;
     for (final value in values) {
-      yield ReportRow(
-        [
-          first ? _p(label, ReportTextStyle.strong) : '',
-          _p(value, ReportTextStyle.body),
-        ],
+      yield _row(
+        [first ? label : '', value],
         flex: const [1, 2],
         firstStyle: ReportTextStyle.strong,
+        repeat: repeat,
       );
       first = false;
     }
@@ -581,9 +760,15 @@ final class _ReportLayouter {
     final source = formSourceRow(definition);
     return [
       _heading(reportCoverTitle(cover.year), ReportTextStyle.title),
-      _heading(cover.propertyName, ReportTextStyle.subtitle),
+      _heading(
+        cover.propertyName,
+        ReportTextStyle.subtitle,
+        _partOnePrintsName,
+      ),
       const ReportGap(12),
-      ..._fact(coverPropertyLabel, [cover.propertyName]),
+      ..._fact(coverPropertyLabel, [
+        cover.propertyName,
+      ], repeat: _partOnePrintsName),
       ..._fact(coverMajorityCountyLabel, [?cover.majorityCounty]),
       ..._fact(coverAdditionalCountiesLabel, cover.additionalCounties),
       ..._fact(coverAccountsLabel, [
@@ -605,7 +790,7 @@ final class _ReportLayouter {
       for (final sentence in disclaimerParagraphs()) _paragraph(sentence),
       _paragraph(
         formStatementText(
-          formPages: form.pageCount,
+          formPages: formPageCount,
           formNumber: definition.number,
           formRevision: definition.revision,
           appVersion: appVersion,
@@ -617,12 +802,17 @@ final class _ReportLayouter {
       _heading(contentsTitle),
       for (final section in report.sections)
         if (reportSectionTitle(section) case final title?)
-          ReportIndexLine(section, _p(title, ReportTextStyle.body)),
-      if (signPage(form, definition) case final page?) ...[
+          _indexLine(section, title),
+      if (signPage case final page?) ...[
         const ReportGap(6),
         _heading(signPageText(page), ReportTextStyle.strong),
       ],
     ];
+  }
+
+  ReportIndexLine _indexLine(ReportSection section, String title) {
+    final printed = _p(title, ReportTextStyle.body);
+    return ReportIndexLine(section, printed, unprintable: _take());
   }
 
   // ---------------------------------------------------------- the summary
@@ -643,10 +833,7 @@ final class _ReportLayouter {
         ),
         _paragraph(result.statusLine),
         for (final activity in Activity.values)
-          ReportRow([
-            _p(activity.label, ReportTextStyle.body),
-            _p(result.states[activity]!.label, ReportTextStyle.body),
-          ]),
+          _row([activity.label, result.states[activity]!.label]),
       ],
       for (final group in summary.practiceGroups) ...[
         const ReportGap(6),
@@ -656,12 +843,9 @@ final class _ReportLayouter {
             progress.practice.description,
             style: ReportTextStyle.strong,
           ),
-          ReportRow([
-            _p(progress.status.label, ReportTextStyle.body),
-            _p(
-              progress.progressLabel ?? progress.entryCountLabel,
-              ReportTextStyle.body,
-            ),
+          _row([
+            progress.status.label,
+            progress.progressLabel ?? progress.entryCountLabel,
           ], indent: entryIndent),
         ],
       ],
@@ -671,12 +855,9 @@ final class _ReportLayouter {
         _paragraph(retiredPracticesText),
         for (final group in summary.retired) ...[
           _paragraph(group.practice.description, style: ReportTextStyle.strong),
-          ReportRow([
-            _p(group.retired.subtitle, ReportTextStyle.body),
-            _p(
-              retiredProgressLabel(group.retired, report.year, group.entries),
-              ReportTextStyle.body,
-            ),
+          _row([
+            group.retired.subtitle,
+            retiredProgressLabel(group.retired, report.year, group.entries),
           ], indent: entryIndent),
         ],
       ],
@@ -694,6 +875,11 @@ final class _ReportLayouter {
     ];
     ExportPlanStatus? status;
     for (final group in report.work) {
+      // A group's headings are at its first entry's date.
+      _where = _placeOf(
+        ReportSection.work,
+        group.entries.firstOrNull?.exported.startDate,
+      );
       if (group.status != status) {
         status = group.status;
         blocks
@@ -709,13 +895,15 @@ final class _ReportLayouter {
               style: ReportTextStyle.groupHeading,
             ),
           )
-          ..add(ReportRow([_p(group.activity.label, ReportTextStyle.detail)]));
+          // In the face the row prints it in (body), as every text is.
+          ..add(_row([group.activity.label]));
       } else {
         blocks.add(
           _heading(group.activity.label, ReportTextStyle.groupHeading),
         );
       }
       for (final entry in group.entries) {
+        _where = _placeOf(ReportSection.work, entry.exported.startDate);
         blocks
           ..add(const ReportGap(3))
           ..add(_paragraph(entryLineText(entry), style: ReportTextStyle.strong))
@@ -744,27 +932,33 @@ final class _ReportLayouter {
       ),
     ];
     for (final photo in report.photos) {
-      final details = _p(_photoDetails(photo), ReportTextStyle.detail);
+      final date = _photoDate(photo);
+      _where = _placeOf(ReportSection.photos, date);
+      final details = _p(_photoDetails(photo, date), ReportTextStyle.detail);
       final caption = photo.caption?.trim() ?? '';
       blocks.add(const ReportGap(8));
       if (photo.isMissing) {
+        final message = _p(photoNotOnPhoneText, ReportTextStyle.body);
         blocks.add(
           ReportMissingPhoto(
             photo.id,
             details,
-            message: _p(photoNotOnPhoneText, ReportTextStyle.body),
+            message: message,
             closed: caption.isEmpty,
+            unprintable: _take(),
           ),
         );
         if (caption.isNotEmpty) {
           blocks.add(_paragraph(caption, closesBox: true));
         }
       } else {
+        final missingCopy = _p(photoNotAddedText, ReportTextStyle.body);
         blocks.add(
           ReportPhotoBlock(
             photo.id,
             details,
-            missingCopyText: _p(photoNotAddedText, ReportTextStyle.body),
+            missingCopyText: missingCopy,
+            unprintable: _take(),
           ),
         );
         blocks.addAll(_paragraphs(caption));
@@ -773,14 +967,16 @@ final class _ReportLayouter {
     return blocks;
   }
 
+  /// The date of [photo]'s details line, or null when it has none.
+  DateTime? _photoDate(ReportPhoto photo) => photoDate(
+    takenOn: photo.takenOn,
+    entryDate: _entries[photo.entryId]?.entry.info.startDate,
+    addedOn: photo.addedOn,
+  );
+
   /// "Mar 14, 2026 · 30.75102, -98.67541 · Taken in the app": what of these
-  /// the photo has.
-  String _photoDetails(ReportPhoto photo) {
-    final date = photoDate(
-      takenOn: photo.takenOn,
-      entryDate: _entries[photo.entryId]?.entry.info.startDate,
-      addedOn: photo.addedOn,
-    );
+  /// the photo has, [date] its date.
+  String _photoDetails(ReportPhoto photo, DateTime? date) {
     return [
       if (date != null) formatDate(date),
       if (photo.location case final location?) formatCoordinates(location),
@@ -799,6 +995,7 @@ final class _ReportLayouter {
     ];
     for (final item in report.documents) {
       final document = item.document;
+      _where = _placeOf(ReportSection.documents, document.addedOn);
       blocks
         ..add(const ReportGap(4))
         ..add(_paragraph(document.fileName, style: ReportTextStyle.strong))
@@ -829,13 +1026,20 @@ final class _ReportLayouter {
     }
     for (final item in report.documents) {
       if (item.mark != ReportDocumentMark.page) continue;
+      _where = _placeOf(ReportSection.documents, item.document.addedOn);
+      final name = _paragraph(
+        item.document.fileName,
+        style: ReportTextStyle.strong,
+      );
+      final missingCopy = _p(imageNotAddedText, ReportTextStyle.body);
       blocks
         ..add(const ReportPageBreak())
-        ..add(_paragraph(item.document.fileName, style: ReportTextStyle.strong))
+        ..add(name)
         ..add(
           ReportDocumentImage(
             item.document.id,
-            missingCopyText: _p(imageNotAddedText, ReportTextStyle.body),
+            missingCopyText: missingCopy,
+            unprintable: _take(),
           ),
         );
     }
