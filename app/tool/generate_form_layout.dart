@@ -186,9 +186,10 @@ const formTextBottom = 720.0;
 ///    Word does (TPWD's PDF of the PWD-885: "Part IV" at the top of its
 ///    page 2).
 ///
-/// And one more, for the form's end: blocks at the end of the form that
-/// draw nothing (the paragraph holding two one-point fields after TPWD's
-/// notice) never open a page of their own.
+/// And one more, for the form's end (rule 7, checked before rule 2):
+/// blocks at the end of the form that draw nothing (the paragraph holding
+/// two one-point fields after TPWD's notice) never open a page of their
+/// own, not even one that starts a page.
 List<FlowedBlock> flowForm(List<Map<String, Object?>> blocks) {
   double h(int k, {required bool atTop}) {
     final b = blocks[k];
@@ -210,7 +211,10 @@ List<FlowedBlock> flowForm(List<Map<String, Object?>> blocks) {
   var y = formTextTop;
   for (var k = 0; k < blocks.length; k++) {
     final b = blocks[k];
-    if (b['startsPage'] == true && y > formTextTop) {
+    final trailing = k > lastDrawing;
+    // Rule 2, and the form's-end rule: a block after the last that draws
+    // never starts a page, as `layoutForm` (design 6.7, rule 7).
+    if (b['startsPage'] == true && y > formTextTop && !trailing) {
       page++;
       y = formTextTop;
     }
@@ -224,7 +228,6 @@ List<FlowedBlock> flowForm(List<Map<String, Object?>> blocks) {
     for (final (i, j) in group.indexed) {
       need += h(j, atTop: y == formTextTop && i == 0);
     }
-    final trailing = k > lastDrawing;
     if (!trailing && y + need > formTextBottom + 0.01 && y > formTextTop) {
       page++;
       y = formTextTop;

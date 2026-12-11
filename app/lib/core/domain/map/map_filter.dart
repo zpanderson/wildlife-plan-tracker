@@ -174,30 +174,6 @@ final class MapFilter {
     onlyWithWork: on,
   );
 
-  /// This filter with [feature] on show again: the "Show" of S03-13 AC5,
-  /// S04-31 and S04-38. Its activity (or "No activity") and its type are
-  /// shown again, and the other hidden activities and types stay hidden.
-  /// The year becomes any year only when it hides the feature
-  /// ([hidesByYear] with [entryYearsByFeature], the years the map draws
-  /// with): always for a new feature, which has no entries yet (Q121), and
-  /// the year stays for a feature with work logged in it (S04-38, v0.4.0
-  /// observation 26). With no [entryYearsByFeature], the feature has no
-  /// work in any year.
-  MapFilter showing(
-    MapFeatureInfo feature, {
-    Map<String, Set<int>> entryYearsByFeature = const {},
-  }) {
-    final shown = withActivity(
-      feature.activity,
-      shown: true,
-    ).withType(feature.type, shown: true);
-    // S04-38, for the owner to confirm. Going back to S04-31's "Any year"
-    // every time is `return shown.withYear(null);` here.
-    return hidesByYear(feature, entryYearsByFeature)
-        ? shown.withYear(null)
-        : shown;
-  }
-
   /// Whether this filter's year keeps [feature] off the map: a year is set
   /// with "Only features with work logged" on, and [entryYearsByFeature]
   /// (as [visibleFeatures] takes it) has no work on the feature in it. The
