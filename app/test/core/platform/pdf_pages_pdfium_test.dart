@@ -2,7 +2,9 @@
 // first, whether PDFium loads under `flutter test`; then AC1, a rendered
 // report's empty pages swapped for an attached PDF's own, read back with
 // PDFium, and AC2, a damaged file and one that needs a password (written by
-// `test/support/pdf_password.dart`, since `pdf` writes no encryption).
+// `test/support/pdf_password.dart`, since `pdf` writes no encryption); AC9,
+// the built file's properties. S06-24 AC1: an insert told to stop at any of
+// its checks leaves no file.
 //
 // PDFium is the library pdfium_dart's build hook fetches for the host
 // (`flutter test` builds it with the tests). The adapter is given a cache
@@ -39,9 +41,20 @@ void main() {
   tearDownAll(() => cache.deleteSync(recursive: true));
 
   /// A PDF of [count] pages, page k saying "Attached page k", on A5 paper
-  /// (the report's pages are Letter).
-  Future<String> attachedPdf(String name, int count) async {
-    final document = pw.Document();
+  /// (the report's pages are Letter), with a [title], [author] and
+  /// [producer] of its own when given (S06-15 AC9).
+  Future<String> attachedPdf(
+    String name,
+    int count, {
+    String? title,
+    String? author,
+    String? producer,
+  }) async {
+    final document = pw.Document(
+      title: title,
+      author: author,
+      producer: producer,
+    );
     for (var k = 1; k <= count; k++) {
       document.addPage(
         pw.Page(
@@ -213,16 +226,21 @@ void main() {
   });
 
   test(
-    'S06-15 (as built, observation 22; the handoff\'s reading 4): with '
-    'attached pages put in, the producer is "PDFium", not the app\'s',
+    'S06-15 AC9 (observation 22): with attached pages put in, the producer '
+    'is "PDFium" and the other properties are the rendered file\'s',
     () async {
-      // PDFium's page import sets the file's /Producer to "PDFium", and
-      // PDFium has no call that sets it back. The renderer's file says the
-      // app (S06-11 AC6); the file with attached pages doesn't. QA Sprint 6
-      // round 8 (2026-12-11) named it observation 22 (T3), for the analyst
-      // and the architect: S06-11 AC6 and "Texts and labels" (the creator
-      // and producer "Wildlife Plan Tracker 0.6.0") don't hold for such a
-      // file. The fix, or a reworded AC6, deletes or renames this test.
+      // Design 6.8 (round 4; observation 22 closed "No change"): when
+      // attached pages go in, PDFium writes the whole file again and its
+      // page import names itself as the producer. PDFium has a call that
+      // reads a property and none that writes one, and that stands: the
+      // title, creator, subject and creation date are the rendered
+      // file's, and the creator still names the app. Nothing of an
+      // attached PDF's own properties comes in. "PDFium" is PDFium's text,
+      // not the app's, so a change in it shows here, on the commit that
+      // changes `pdfrx`'s version.
+      const ownTitle = 'Attached title Quail Feeder Invoice';
+      const ownAuthor = 'Attached author Jo Vendor';
+      const ownProducer = 'Attached producer Scan-o-matic';
       final source = '${dir.path}/rendered.pdf';
       final rendered = await const PdfReportRenderer().render(
         reportRenderJob(
@@ -232,29 +250,221 @@ void main() {
         ),
         source,
       );
+      final attached = await attachedPdf(
+        'receipt',
+        1,
+        title: ownTitle,
+        author: ownAuthor,
+        producer: ownProducer,
+      );
+      // The attached file does hold its own three.
+      final own = PdfBytes(File(attached).readAsBytesSync());
+      expect(own.strings('Title').join(), contains(ownTitle));
+      expect(own.strings('Author').join(), contains(ownAuthor));
+      expect(own.strings('Producer').join(), contains(ownProducer));
       final target = '${dir.path}/with-pages.pdf';
       expect(
         await pages.insert(
           source: source,
           target: target,
-          inserts: [
-            PdfPagesInsert(
-              await attachedPdf('receipt', 1),
-              rendered.attached.single,
-            ),
-          ],
+          inserts: [PdfPagesInsert(attached, rendered.attached.single)],
         ),
         isTrue,
       );
-      final wrote = PdfBytes(File(source).readAsBytesSync())
-          .strings('Producer');
-      expect(wrote, hasLength(1));
-      expect(wrote.single, startsWith('Wildlife Plan Tracker'));
-      expect(PdfBytes(File(target).readAsBytesSync()).strings('Producer'), [
-        'PDFium',
-      ]);
+      final wrote = PdfBytes(File(source).readAsBytesSync());
+      final kept = PdfBytes(File(target).readAsBytesSync());
+      // The properties are the information dictionary's (an outline item
+      // has a /Title too). The title, creator, subject and creation date
+      // are the rendered file's, read from the bytes; the first three
+      // still UTF-16 text strings (after FE FF), as S06-11 AC6's tests
+      // read them.
+      final wroteInfo = wrote.info;
+      final keptInfo = kept.info;
+      for (final key in ['Title', 'Creator', 'Subject', 'CreationDate']) {
+        expect(wroteInfo[key], isNotNull, reason: key);
+        expect(keptInfo[key], wroteInfo[key], reason: key);
+      }
+      expect(keptInfo['CreationDate'], startsWith('D:'));
+      expect(keptInfo['Creator'], startsWith('Wildlife Plan Tracker'));
+      for (final key in ['Title', 'Creator', 'Subject']) {
+        expect(
+          RegExp('/$key\\s*<\\s*[Ff][Ee]\\s*[Ff][Ff]').hasMatch(kept.infoText),
+          isTrue,
+          reason: key,
+        );
+      }
+
+      // The producer: the rendered file's is the app's, the built file's
+      // PDFium's.
+      expect(wroteInfo['Producer'], startsWith('Wildlife Plan Tracker'));
+      expect(keptInfo['Producer'], 'PDFium');
+      expect(wrote.strings('Producer'), hasLength(1));
+      expect(kept.strings('Producer'), ['PDFium']);
+
+      // No property holds the attached PDF's own title, author or
+      // producer, and the file has no author: its properties are the
+      // rendered file's five keys.
+      expect(keptInfo.keys.toSet(), wroteInfo.keys.toSet());
+      expect(keptInfo.keys.toSet(), {
+        'Title',
+        'Creator',
+        'Producer',
+        'Subject',
+        'CreationDate',
+      });
+      for (final text in [ownTitle, ownAuthor, ownProducer]) {
+        for (final MapEntry(:key, :value) in keptInfo.entries) {
+          expect(value.contains(text), isFalse, reason: '$text in $key');
+        }
+        for (final key in ['Title', 'Author', 'Producer']) {
+          expect(
+            kept.strings(key).any((value) => value.contains(text)),
+            isFalse,
+            reason: '$text in any /$key',
+          );
+        }
+      }
+      expect(kept.hasKey('Author'), isFalse);
+      expect(File('$target.part').existsSync(), isFalse);
     },
   );
+
+  group('S06-24 AC1: an insert that is told to stop leaves no file', () {
+    /// A rendered report with places for two attached PDFs (3 and 2
+    /// pages), and the inserts that fill them.
+    Future<(String, List<PdfPagesInsert>)> twoPdfs() async {
+      final brush = planPractice('brush', Activity.habitatControl);
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        documents: [
+          for (final id in ['d1', 'd2'])
+            ReportDocument(
+              id: id,
+              entryId: 'e1',
+              kind: DocumentKind.receipt,
+              fileName: '$id.pdf',
+              addedOn: DateTime.utc(2026, 3, 5),
+              isOnPhone: true,
+            ),
+        ],
+      );
+      final source = '${dir.path}/rendered.pdf';
+      final rendered = await const PdfReportRenderer().render(
+        reportRenderJob(
+          report,
+          bundledFormFonts(),
+          attachedPdfs: {'d1': 3, 'd2': 2},
+        ),
+        source,
+      );
+      final places = rendered.attached;
+      expect([for (final p in places) p.documentId], ['d1', 'd2']);
+      return (
+        source,
+        [
+          PdfPagesInsert(await attachedPdf('d1', 3), places[0]),
+          PdfPagesInsert(await attachedPdf('d2', 2), places[1]),
+        ],
+      );
+    }
+
+    test('S06-24 AC1: "stopped" turning true at its first read, then its '
+        'second, and so on to the last read a whole insert makes (one run '
+        'each): each run gives false, reads no more, and leaves neither the '
+        'target nor its .part', () async {
+      final (source, inserts) = await twoPdfs();
+      final target = '${dir.path}/with-pages.pdf';
+
+      // A whole insert, never stopped: how many reads it makes.
+      var reads = 0;
+      expect(
+        await pages.insert(
+          source: source,
+          target: target,
+          inserts: inserts,
+          stopped: () {
+            reads++;
+            return false;
+          },
+        ),
+        isTrue,
+      );
+      final whole = reads;
+      final size = File(target).lengthSync();
+      File(target).deleteSync();
+      // After the rendered file and each of the two PDFs is opened, once
+      // per chunk written (64 KiB each), and last before the rename.
+      final chunks = (size + 65535) ~/ 65536;
+      expect(chunks, greaterThan(1), reason: 'a save of several chunks');
+      expect(whole, 3 + chunks + 1);
+
+      for (var stopAt = 1; stopAt <= whole; stopAt++) {
+        var read = 0;
+        expect(
+          await pages.insert(
+            source: source,
+            target: target,
+            inserts: inserts,
+            stopped: () => ++read >= stopAt,
+          ),
+          isFalse,
+          reason: 'stopped at read $stopAt of $whole',
+        );
+        expect(read, stopAt, reason: 'no read after the stop at $stopAt');
+        expect(File(target).existsSync(), isFalse, reason: 'read $stopAt');
+        expect(
+          File('$target.part').existsSync(),
+          isFalse,
+          reason: 'read $stopAt',
+        );
+      }
+      // Nothing else is left in the folder: the rendered file and the
+      // attached PDFs only.
+      expect(
+        [for (final f in dir.listSync()) f.uri.pathSegments.last]..sort(),
+        ['d1.pdf', 'd2.pdf', 'rendered.pdf'],
+      );
+    });
+
+    test(
+      'S06-24 AC1: with no "stopped", or one that is always false, the '
+      'insert is as S06-15 built it: the same pages, text and size',
+      () async {
+        final (source, inserts) = await twoPdfs();
+        final without = '${dir.path}/without.pdf';
+        final never = '${dir.path}/never.pdf';
+        expect(
+          await pages.insert(source: source, target: without, inserts: inserts),
+          isTrue,
+        );
+        expect(
+          await pages.insert(
+            source: source,
+            target: never,
+            inserts: inserts,
+            stopped: () => false,
+          ),
+          isTrue,
+        );
+        final a = await engine.PdfDocument.openFile(without);
+        final b = await engine.PdfDocument.openFile(never);
+        addTearDown(a.dispose);
+        addTearDown(b.dispose);
+        expect(a.pages, hasLength(b.pages.length));
+        for (var i = 0; i < a.pages.length; i++) {
+          expect(
+            await b.pages[i].loadSearchText(ensureLoaded: true),
+            await a.pages[i].loadSearchText(ensureLoaded: true),
+            reason: 'page ${i + 1}',
+          );
+        }
+        expect(File(never).lengthSync(), File(without).lengthSync());
+        expect(File('$without.part').existsSync(), isFalse);
+        expect(File('$never.part').existsSync(), isFalse);
+      },
+    );
+  });
 
   // QA Sprint 6 round 8 (2026-12-11): the adapter with PDFium on the cases
   // the criteria imply: several PDFs in one build, each with pages of its

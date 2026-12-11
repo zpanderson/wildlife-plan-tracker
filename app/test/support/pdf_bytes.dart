@@ -1,7 +1,8 @@
 // A small reader of a built PDF's bytes, for the renderer's tests (S06-11
 // AC2, AC3, AC6): its objects' text with every Flate stream inflated, the
 // strings a key holds, its page boxes, each object by its number, its
-// fonts (names, /W widths and /ToUnicode map) and its pictures. Not a PDF
+// fonts (names, /W widths and /ToUnicode map), its pictures and its
+// information dictionary (S06-15 AC9, as PDFium saves it too). Not a PDF
 // parser: enough to read what `pdf` writes (no object streams; each object
 // `n 0 obj … endobj`, a stream's length a number).
 import 'dart:convert';
@@ -31,6 +32,26 @@ final class PdfBytes {
     for (final m in RegExp('/$key\\s*([(<])').allMatches(text))
       _decodeAt(text, m.end - 1),
   ];
+
+  /// The document information dictionary as text: the object the
+  /// trailer's last `/Info` names (a file saved again names its own), or
+  /// '' when there is none (S06-15 AC9: an outline item's `/Title` is not
+  /// the file's).
+  String get infoText {
+    final refs = RegExp(r'/Info\s+(\d+)\s+0\s+R').allMatches(text);
+    if (refs.isEmpty) return '';
+    return objects[int.parse(refs.last[1]!)]?.head.trim() ?? '';
+  }
+
+  /// The document information dictionary's text entries, decoded as
+  /// [strings] decodes them, by key (without the slash).
+  Map<String, String> get info {
+    final dictionary = infoText;
+    return {
+      for (final m in RegExp(r'/(\w+)\s*([(<])(?!<)').allMatches(dictionary))
+        m[1]!: _decodeAt(dictionary, m.end - 1),
+    };
+  }
 
   /// Whether `/[key]` appears at all.
   bool hasKey(String key) => RegExp('/$key\\b').hasMatch(text);

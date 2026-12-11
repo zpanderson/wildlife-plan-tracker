@@ -4509,7 +4509,7 @@ late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
-Status: Done except AC9 (the test change, "AC9, the test change" below; added on 2026-12-11, observation 22 closed "No change"). QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 the main session's: CI's debug APK grew 11,437,692 bytes with PDFium, the release APK is measured for v0.6.0's release notes
+Status: Ready for QA (AC9 only, the test change, "AC9, the test change" below; added on 2026-12-11, observation 22 closed "No change"). QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 the main session's: CI's debug APK grew 11,437,692 bytes with PDFium, the release APK is measured for v0.6.0's release notes
 Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7, 6.8 (round 4: the producer)
 
 Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
@@ -4927,6 +4927,26 @@ documents list, match the original, and "Page n of N" counts them; (2) a
 password-protected PDF: listed "Sent separately", the build finishes;
 (3) a Word file and two PDFs: "Before you build" counts 1 (AC8); (4) the
 APK's size before and after (AC6), from CI.
+
+**Handoff (developer, 2026-12-11, AC9)**
+
+Only AC9 is for QA. A test change, on `3aa6333`; no file under `lib/`
+changes. In `app/test/core/platform/pdf_pages_pdfium_test.dart` the "(as
+built, observation 22; …)" test is now "S06-15 AC9 (observation 22): with
+attached pages put in, the producer is "PDFium" and the other properties
+are the rendered file's", its comment says what design 6.8 decided
+(round 4), and its attached PDF has a title, an author and a producer of
+its own (`attachedPdf(…, title:, author:, producer:)`, which makes
+`pw.Document(title:, author:, producer:)`). It reads the built file's
+information dictionary (the trailer's `/Info`): title, creator, subject
+and `/CreationDate` equal the rendered file's, the first three still
+`<FEFF…>` UTF-16 strings; the producer is the app's in the rendered file
+and "PDFium" in the built one; the dictionary's keys are the rendered
+file's five; and none of the attached file's three texts is in any of
+them (no `/Author` anywhere). A reader of that dictionary was added to
+`test/support/pdf_bytes.dart` (`infoText`, `info`), because
+`strings('Title')` also finds the bookmarks' titles. AC1's test is
+unchanged. Verify as S06-24's handoff says (same run).
 
 ### S06-16 The catalog: the form's two missing practices (data, optional)
 
@@ -6340,7 +6360,7 @@ shard 3, 254 files, 3,300 passed, 2 skipped (763 files).
 
 ### S06-24 An insert of attached PDFs' pages that is told to stop leaves no file (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-1, D12, D53 (isolate and stop), F7; design 6.8 (steps 3 and 4, round 4)
 
 (New on 2026-12-11: QA's round 8, observation 25; the architect's
@@ -6418,6 +6438,85 @@ PDF doesn't sit in storage after a build that saved nothing.
   built; a sweep by age would be a story of its own.
 - No text, no schema, no package. The time limit is unchanged (the
   render's, S06-11 AC5, 3 minutes).
+
+**Handoff (developer, 2026-12-11)**
+
+Built on `3aa6333`. No text, no schema, no package; no sweep of
+`report-builds`; the time limit is unchanged (the render's, 3 minutes).
+None of S06-21's four files is touched.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/platform/pdf_pages.dart`: `PdfPages.insert` takes `bool
+  Function()? stopped`; `NoPdfPages` takes and ignores it.
+  `PdfiumPdfPages.insert` reads it after the rendered file and after each
+  attached PDF is opened, in each chunk's write (`saveTo`'s callback
+  throws a private `_InsertStopped`, so the save and the insert fail),
+  and last after the staging file is flushed and closed, with no `await`
+  between that check and `staging.rename(target)`. Stopped, it gives
+  false; its `finally` deletes the `.part` as before.
+- `lib/core/data/report_attached_pdfs.dart`: `insert` takes `stopped`
+  and hands the adapter a check that reads it or its own flag, set when
+  `timeLimit` passes. The answer is still false at the limit; the target
+  is deleted then and again when the adapter's future ends (however it
+  ends), without the caller waiting for it.
+- `lib/core/data/report_build_service.dart`: passes `stopped: () =>
+  build._stopped` to the insert (and the library comment's step 3 says
+  so).
+- `test/support/pdf_page_fakes.dart`: `FakePdfPages` records each
+  insert's `stopped`, every value it read (`stoppedReads`), when the last
+  insert ended (`lastInsertEnded`), and can run until `stopped` reads
+  true (`runsUntilStopped`) or write its target late (`writesLateAfter`,
+  `writtenLate`); its header's tense is fixed (the PDFium tests are
+  `pdf_pages_pdfium_test.dart`). `report_attached_pdfs_test.dart`'s
+  `_NeverInserts` gains the parameter (signature only).
+
+*Per criterion*
+
+- AC1 (`pdf_pages_pdfium_test.dart`, group "S06-24 AC1"): with PDFium, a
+  rendered report and two attached PDFs (3 and 2 pages), a whole insert
+  makes 3 + chunks + 1 reads (here several 64 KiB chunks); for each read
+  in turn, a run whose `stopped` turns true there gives false, reads no
+  more, and leaves neither the target nor `.part` (nothing else in the
+  folder). No `stopped`, or one always false: the same pages, text and
+  size. S06-15's AC1, AC2 and AC9 tests and QA's round 8 tests pass
+  unchanged. QA reads the code for "no `await` between the last check
+  and the rename".
+- AC2: `report_attached_pdfs_test.dart`, "S06-24 AC2: a reader whose
+  insert writes its target only after the time limit…" (50 ms limit, a
+  write at 300 ms: false within the limit; the fake's `stopped` read
+  false at its start, true once the limit passed; once it ended no
+  `<id>.pages.pdf` is left), and "…the build's "stopped" is handed on…";
+  `report_build_service_test.dart`, "S06-24 AC2: …the build is rendered
+  again with the PDF listed "Sent separately" (F7)" (a 3 s limit and a
+  write at 4 s, with a fast test renderer that leaves the places: the
+  build is kept from the second render, with no attached pages; the late
+  `<id>.pages.pdf` is gone once the insert ends; the work folder is
+  empty). Fails without the flag or without the second deletion.
+- AC3: `report_build_service_test.dart`, "S06-24 AC3: "Stop" while the
+  attached PDFs' pages are being put in…": a fake insert that runs until
+  `stopped` reads true; "Stop" ends it at its next check, the build ends
+  `ReportBuildStopped` (the screen's "Stopped. No PDF was saved.", as
+  S06-13's tests pin), no file in the work folder or `reports/`, no
+  `reports` or report `file_states` row. Times out without the build's
+  `stopped` passed on.
+
+*How to verify* (from `app/`): `flutter analyze` (no issues); `dart
+format --set-exit-if-changed lib test tool` (0 changed); `flutter test
+test/core/platform/ test/core/data/report*_test.dart test/core/report/`
+(299 passed, 5 skipped); the committed shards, one at a time: shard 1 of
+3, 255 files, 3,844 passed, 4 skipped; shard 2 of 3, 254 files, 3,505
+passed, 6 skipped; shard 3 of 3, 254 files, 3,322 passed, 2 skipped (763
+files, all passed; the skips are the suite's own).
+
+*Assumed or deferred*
+
+- The check is the `saveTo` callback, not pdfrx's
+  `PdfDocumentSaveCancellationToken` (its flag is set, not read from a
+  function). So PDFium's encoding to pdfrx's own spool file
+  (`Directory.systemTemp`/`pdfrx-save-*`, which pdfrx deletes when the
+  save ends) is not interrupted; a stop then is read at the first chunk.
+- The tests wait on real time (a few seconds in the build's AC2 test).
 
 ### S06-25 The size before a build counts attached PDFs and image documents (optional)
 

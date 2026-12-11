@@ -7,6 +7,9 @@
 //
 // S06-23: "Stop" is read before each photo copy, so a build stopped while
 // the copies are made ends once the copy in progress does.
+//
+// S06-24: putting the attached PDFs' pages in is told to stop by "Stop" and
+// by the time limit, and leaves no file either way.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -201,56 +204,56 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 3)));
   });
 
-  group('S06-15: attached PDFs as pages in the build', () {
-    /// An entry of Feb 3, 2026 with a PDF receipt this phone holds (its
-    /// `file_states` row and its file in the store, at the place its ids
-    /// make); the document's id.
-    Future<String> entryWithPdf() async {
-      final entry = await data.entries.add(
-        EntryFields(
-          propertyId: ranch.id,
-          activity: Activity.habitatControl,
-          startDate: DateTime.utc(2026, 2, 3),
-          description: 'Cleared a trail',
-        ),
-      );
-      final document = await data.writer.insert(
-        data.db.documents,
-        DocumentsCompanion(
-          propertyId: Value(ranch.id),
-          logEntryId: Value(entry.id),
-          kind: const Value(DocumentKind.receipt),
-          fileName: const Value('receipt.pdf'),
-          localPath: const Value('documents/somewhere-else.pdf'),
-        ),
-        data.stamps.stamp,
-      );
-      await data.db.customStatement(
-        'INSERT INTO file_states (id, created_at, created_by, updated_at, '
-        'updated_by, file_id, kind, has_original) VALUES (?, ?, ?, ?, ?, ?, '
-        '?, 1)',
-        [
-          newId(),
-          '2026-03-14T10:30:15.123Z',
-          'user-1',
-          '2026-03-14T10:30:15.123Z',
-          'user-1',
-          document.id,
-          'document',
-        ],
-      );
-      final key = FileKey(
-        kind: FileKind.document,
+  /// An entry of Feb 3, 2026 with a PDF receipt this phone holds (its
+  /// `file_states` row and its file in the store, at the place its ids
+  /// make); the document's id.
+  Future<String> entryWithPdf() async {
+    final entry = await data.entries.add(
+      EntryFields(
         propertyId: ranch.id,
-        rowId: document.id,
-        extension: 'pdf',
-      );
-      File(p.join(root.path, key.relativePath))
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync('%PDF-1.7\n');
-      return document.id;
-    }
+        activity: Activity.habitatControl,
+        startDate: DateTime.utc(2026, 2, 3),
+        description: 'Cleared a trail',
+      ),
+    );
+    final document = await data.writer.insert(
+      data.db.documents,
+      DocumentsCompanion(
+        propertyId: Value(ranch.id),
+        logEntryId: Value(entry.id),
+        kind: const Value(DocumentKind.receipt),
+        fileName: const Value('receipt.pdf'),
+        localPath: const Value('documents/somewhere-else.pdf'),
+      ),
+      data.stamps.stamp,
+    );
+    await data.db.customStatement(
+      'INSERT INTO file_states (id, created_at, created_by, updated_at, '
+      'updated_by, file_id, kind, has_original) VALUES (?, ?, ?, ?, ?, ?, '
+      '?, 1)',
+      [
+        newId(),
+        '2026-03-14T10:30:15.123Z',
+        'user-1',
+        '2026-03-14T10:30:15.123Z',
+        'user-1',
+        document.id,
+        'document',
+      ],
+    );
+    final key = FileKey(
+      kind: FileKind.document,
+      propertyId: ranch.id,
+      rowId: document.id,
+      extension: 'pdf',
+    );
+    File(p.join(root.path, key.relativePath))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('%PDF-1.7\n');
+    return document.id;
+  }
 
+  group('S06-15: attached PDFs as pages in the build', () {
     /// [pdf]'s pages' words, each run of white space one space.
     String words(PdfBytes pdf) =>
         pdf.pageTexts.join(' ').replaceAll(RegExp(r'\s+'), ' ');
@@ -358,6 +361,81 @@ void main() {
       final (_, lockedPdf) = await kept();
       expect(words(lockedPdf), contains('Sent separately'));
     }, timeout: const Timeout(Duration(minutes: 3)));
+  });
+
+  group('S06-24: an insert of attached PDFs\' pages that is told to stop', () {
+    /// No `reports` or report `file_states` row, no file under the store's
+    /// `reports/` and none in the work folder (the attached PDF stays in
+    /// the store's `documents/`).
+    Future<void> expectNoReportKept() async {
+      expect(await reportRows(), isEmpty);
+      expect([
+        for (final state in await fileStates())
+          if (state.kind == 'report') state,
+      ], isEmpty);
+      expect(filesUnder(Directory(p.join(root.path, 'reports'))), isEmpty);
+      expect(filesUnder(work), isEmpty);
+    }
+
+    test('S06-24 AC2: an insert that writes its target only after the time '
+        'limit has passed is told to stop, leaves no <id>.pages.pdf once it '
+        'ends, and the build is rendered again with the PDF listed "Sent '
+        'separately" (F7)', () async {
+      final documentId = await entryWithPdf();
+      final pages = FakePdfPages(
+        counts: {'$documentId.pdf': const PdfPagesCounted(2)},
+      )..writesLateAfter = const Duration(seconds: 4);
+      final outcome = await service(
+        renderer: const _PlacingRenderer(),
+        pdfPages: pages,
+        timeLimit: const Duration(seconds: 3),
+      ).start(reportBuildRequest(ranch.id)).outcome;
+      expect(outcome, isA<ReportBuilt>(), reason: _why(outcome));
+      expect(pages.writtenLate, isEmpty, reason: 'kept before the write');
+      final row = (await reportRows()).single;
+      final kept = File(p.join(root.path, 'reports/${ranch.id}/${row.id}.pdf'))
+          .readAsStringSync();
+      // Rendered twice: with the PDF's pages left for it, then without.
+      expect(kept, contains('attached: none'));
+      expect(pages.inserts, hasLength(1));
+      final target = pages.inserts.single.target;
+      expect(target, p.join(work.path, '${row.id}.pages.pdf'));
+
+      await pages.lastInsertEnded;
+      expect(pages.writtenLate, [target]);
+      expect(pages.stoppedReads, [false, true]);
+      for (var i = 0; i < 500 && File(target).existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(filesUnder(work), isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 1)));
+
+    test('S06-24 AC3: "Stop" while the attached PDFs\' pages are being put '
+        'in: the insert ends at its next check, and the build ends stopped '
+        'with no file in the work folder or the store and no row', () async {
+      final documentId = await entryWithPdf();
+      final pages = FakePdfPages(
+        counts: {'$documentId.pdf': const PdfPagesCounted(2)},
+      )..runsUntilStopped = true;
+      final build = service(
+        renderer: const _PlacingRenderer(),
+        pdfPages: pages,
+      ).start(reportBuildRequest(ranch.id));
+      for (var i = 0; i < 1000 && pages.stoppedReads.length < 3; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(pages.stoppedReads, hasLength(greaterThanOrEqualTo(3)));
+      expect(pages.stoppedReads, everyElement(isFalse));
+      build.stop();
+      final outcome = await build.outcome.timeout(const Duration(seconds: 10));
+      expect(outcome, isA<ReportBuildStopped>(), reason: _why(outcome));
+      await pages.lastInsertEnded;
+      // It ended at the check after "Stop", which read true.
+      expect(pages.stoppedReads.last, isTrue);
+      expect(pages.stoppedReads.where((read) => read == true), hasLength(1));
+      expect(pages.inserts, hasLength(1));
+      await expectNoReportKept();
+    }, timeout: const Timeout(Duration(minutes: 1)));
   });
 
   group('S06-13 AC2: a build that is stopped, fails or times out', () {
@@ -606,6 +684,41 @@ final class _MarkingRenderer implements ReportRenderer {
   Future<RenderedReport> render(RenderJob job, String path) async {
     File(marker).writeAsStringSync('rendered');
     return const WritingRenderer().render(job, path);
+  }
+}
+
+/// Writes a small file, as [WritingRenderer] does, saying which attached
+/// PDFs' pages it left places for ("attached: none" without), and leaves
+/// those places right after the form's pages (S06-24's builds: fast, so a
+/// time limit of seconds is the insert's).
+final class _PlacingRenderer implements ReportRenderer {
+  const _PlacingRenderer();
+
+  @override
+  Future<RenderedReport> render(RenderJob job, String path) async {
+    final blocks = [...?job.sections?.attachedPages];
+    final places = <AttachedPagesPlace>[];
+    var next = job.form.pageCount + 1;
+    for (final block in blocks) {
+      places.add(
+        AttachedPagesPlace(
+          documentId: block.documentId,
+          firstPage: next,
+          pageCount: block.pageCount,
+        ),
+      );
+      next += block.pageCount;
+    }
+    final text =
+        '%PDF-1.7\nattached: '
+        '${places.isEmpty ? 'none' : places.map((p) => p.documentId).join(',')}'
+        '\n';
+    File(path).writeAsStringSync(text);
+    return RenderedReport(
+      pageCount: next - 1,
+      bytes: text.length,
+      attached: places,
+    );
   }
 }
 

@@ -124,12 +124,20 @@ final class ReportAttachedPdfs {
   /// [target] is written; false, leaving no [target], when any place has
   /// no file or the pages can't be put in within [timeLimit]. Never
   /// throws.
+  ///
+  /// The reader is told to stop (S06-24) when [stopped] (the build's
+  /// "Stop") is true or once [timeLimit] has passed. The answer is false
+  /// at the limit, without waiting for the reader; when the reader's
+  /// insert then ends, whatever it wrote at [target] is deleted again (a
+  /// rename may be in flight as the limit passes). That clean-up doesn't
+  /// hold the caller.
   Future<bool> insert({
     required String source,
     required String target,
     required List<AttachedPagesPlace> places,
     required Map<String, AttachedPdfFile> files,
     required Duration timeLimit,
+    bool Function()? stopped,
   }) async {
     final inserts = <PdfPagesInsert>[];
     for (final place in places) {
@@ -137,16 +145,41 @@ final class ReportAttachedPdfs {
       if (file == null || file.pageCount != place.pageCount) return false;
       inserts.add(PdfPagesInsert(file.path, place));
     }
+    var timedOut = false;
+    final Future<bool> running;
+    try {
+      running = pages.insert(
+        source: source,
+        target: target,
+        inserts: inserts,
+        stopped: () => timedOut || (stopped?.call() ?? false),
+      );
+    } on Object {
+      await _deleteQuietly(target);
+      return false;
+    }
     var written = false;
     try {
-      written = await pages
-          .insert(source: source, target: target, inserts: inserts)
-          .timeout(timeLimit, onTimeout: () => false);
+      written = await running.timeout(
+        timeLimit,
+        onTimeout: () {
+          timedOut = true;
+          return false;
+        },
+      );
       return written;
     } on Object {
       return false;
     } finally {
-      if (!written) await _deleteQuietly(target);
+      if (!written) {
+        await _deleteQuietly(target);
+        // Once the reader's insert ends, however it ends.
+        unawaited(
+          running
+              .then<void>((_) {}, onError: (Object _) {})
+              .whenComplete(() => _deleteQuietly(target)),
+        );
+      }
     }
   }
 }

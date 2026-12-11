@@ -16,9 +16,10 @@
 /// 3. In a spawned isolate, the renderer writes a temporary file
 ///    (`RenderRun`): "Stop" and the time limit kill it, and the file it was
 ///    writing goes. It leaves empty pages for the attached PDFs, and their
-///    own pages are then put in those places (S06-15). When they can't be
-///    (F7), the file is rendered again with those PDFs listed as "Sent
-///    separately", and the build goes on.
+///    own pages are then put in those places (S06-15), "Stop" and the time
+///    limit read as they go in (S06-24). When they can't be (F7), the file
+///    is rendered again with those PDFs listed as "Sent separately", and
+///    the build goes on.
 /// 4. The file is hashed, moved into the file store under the new row's id
 ///    (a UUID v4 made before the move), and the `reports` row and its
 ///    `file_states` row are written in one transaction (D5).
@@ -357,6 +358,7 @@ class ReportBuildService implements ReportBuilder {
               places: done.attached,
               files: attached,
               timeLimit: timeLimit,
+              stopped: () => build._stopped,
             ) ??
             false;
         if (build._stopped) return const ReportBuildStopped();
