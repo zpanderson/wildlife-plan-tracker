@@ -4,6 +4,10 @@
 // the time limit leaves no row and no file; a second build adds a second
 // row and file. The renderers are S06-13's fakes, run in the isolate
 // `RenderRun` spawns, and once `pdf`'s own (S06-11).
+//
+// S06-23: "Stop" is read before each photo copy, so a build stopped while
+// the copies are made ends once the copy in progress does.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,12 +18,16 @@ import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/report_attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
+import 'package:wildlife_plan_tracker/core/data/report_photo_copies.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/platform/display_copy_maker.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 import 'package:wildlife_plan_tracker/core/report/pdf/pdf_report_renderer.dart';
@@ -29,6 +37,8 @@ import '../../support/form_discard_helpers.dart' show refuseWrites;
 import '../../support/pdf_bytes.dart';
 import '../../support/pdf_page_fakes.dart';
 import '../../support/report_build_fakes.dart';
+import '../../support/report_copy_fakes.dart';
+import '../../support/report_fixtures.dart';
 import 'data_test_helpers.dart';
 
 void main() {
@@ -436,6 +446,124 @@ void main() {
     });
   });
 
+  group('S06-23: "Stop" between photo copies', () {
+    late Directory cache;
+    late String marker;
+    late List<ReportPhoto> photos;
+
+    setUp(() {
+      cache = Directory(p.join(tmp.path, 'cache'));
+      marker = p.join(tmp.path, 'rendered');
+      // 60 photos of one entry, each with its display copy in the store.
+      photos = [
+        for (var n = 1; n <= 60; n++)
+          ReportPhoto(
+            id: '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
+            entryId: 'e1',
+            position: n,
+            origin: PhotoOrigin.camera,
+            mimeType: 'image/jpeg',
+            includeInReport: true,
+            addedOn: DateTime.utc(2026, 2, 3),
+            isOnPhone: true,
+          ),
+      ];
+      for (final photo in photos) {
+        final key = FileKey(
+          kind: FileKind.photoDisplay,
+          propertyId: ranch.id,
+          rowId: photo.id,
+          extension: 'jpg',
+        );
+        File(p.join(root.path, key.relativePath))
+          ..parent.createSync(recursive: true)
+          ..writeAsBytesSync(headerJpeg(2048, 1536, payload: 64));
+      }
+    });
+
+    /// The app's copies maker with [maker], over the cache folder, making
+    /// the copies of a year with the 60 photos (the build's own year has
+    /// none in the database), with the build's "Stop" passed on.
+    ReportCopiesMaker sixtyPhotos(DisplayCopyMaker maker) {
+      final brush = planPractice('brush', Activity.habitatControl);
+      final year = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: photos,
+      );
+      final copies = ReportPhotoCopies(
+        store: store,
+        copyMaker: maker,
+        sizes: HeaderSizeReader(),
+        cacheFolder: () async => cache,
+      );
+      return (report, {required propertyId, stopped}) =>
+          copies.make(year, propertyId: propertyId, stopped: stopped);
+    }
+
+    /// The build folders under the cache's `report_copies`.
+    List<String> copyFolders() {
+      final dir = Directory(p.join(cache.path, 'report_copies'));
+      if (!dir.existsSync()) return const [];
+      return [for (final e in dir.listSync()) p.basename(e.path)];
+    }
+
+    test('S06-23 AC1: a build making the copies of a year with 60 photos, '
+        '"Stop" tapped after the third copy has started: no copy is started '
+        'after the one in progress, the build ends stopped ("Stopped. No PDF '
+        'was saved.") once that copy ends, no render, no row, and the '
+        'copies\' folder is gone (S06-13 AC2)', () async {
+      final held = HeldCopyMaker(holdAt: 3);
+      final running = service(
+        renderer: _MarkingRenderer(marker),
+        copies: sixtyPhotos(held),
+      ).start(reportBuildRequest(ranch.id));
+      await held.holding;
+      expect(copyFolders(), hasLength(1));
+      running.stop();
+      var ended = false;
+      unawaited(running.outcome.then((_) => ended = true));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(ended, isFalse, reason: 'the copy in progress ends first');
+
+      held.release();
+      expect(await running.outcome, isA<ReportBuildStopped>());
+      expect(held.started.map(p.basename), [
+        for (final photo in photos.take(3)) 'photo_${photo.id}.jpg',
+      ]);
+      expect(File(marker).existsSync(), isFalse, reason: 'never rendered');
+      expect(copyFolders(), isEmpty);
+      expect(await reportRows(), isEmpty);
+      expect(await fileStates(), isEmpty);
+      expect(filesUnder(root).where((f) => f.startsWith('reports/')), isEmpty);
+      expect(filesUnder(work), isEmpty);
+    });
+
+    test('S06-23 AC2: a build that isn\'t stopped makes every copy, the same '
+        'files in the same order (S06-12 AC5, AC6), renders with them and '
+        'keeps the PDF; the copies\' folder is gone after', () async {
+      final maker = HeldCopyMaker();
+      final outcome = await service(
+        renderer: _MarkingRenderer(marker),
+        copies: sixtyPhotos(maker),
+      ).start(reportBuildRequest(ranch.id)).outcome;
+      expect(outcome, isA<ReportBuilt>(), reason: _why(outcome));
+      expect(maker.started.map(p.basename), [
+        for (final photo in photos) 'photo_${photo.id}.jpg',
+        for (final photo in photos) 'thumbnail_${photo.id}.jpg',
+      ]);
+      // The render had all 120 copies, each there while it ran.
+      final row = (await reportRows()).single;
+      final kept = File(p.join(root.path, 'reports/${ranch.id}/${row.id}.pdf'))
+          .readAsStringSync();
+      final images = const LineSplitter().convert(kept)[6].split(';');
+      expect(images, hasLength(120));
+      expect(images.every((copy) => copy.endsWith(' true')), isTrue);
+      expect(File(marker).existsSync(), isTrue);
+      expect(copyFolders(), isEmpty);
+    });
+  });
+
   group('S06-13 AC3: a second build of the same year', () {
     test('S06-13 AC3: a second row and file are added; the first row and '
         'file are unchanged', () async {
@@ -465,6 +593,20 @@ void main() {
       expect(listed.map((r) => r.id), [second.id, first.id]);
     });
   });
+}
+
+/// A renderer that marks, at [marker], that a render started, then writes
+/// as [WritingRenderer] does.
+final class _MarkingRenderer implements ReportRenderer {
+  const _MarkingRenderer(this.marker);
+
+  final String marker;
+
+  @override
+  Future<RenderedReport> render(RenderJob job, String path) async {
+    File(marker).writeAsStringSync('rendered');
+    return const WritingRenderer().render(job, path);
+  }
 }
 
 /// What a failed build said, for a failure's message.
