@@ -105,10 +105,17 @@ abstract interface class PdfPages {
   /// its place names. True when [target] is written. False, leaving no
   /// [target], when any file can't be read, a file's page count isn't its
   /// place's, or the file can't be written. Never throws.
+  ///
+  /// [stopped] is read as the insert goes (S06-24): once it is true the
+  /// insert ends at its next check and gives false, leaving no [target]
+  /// and nothing of its own. A check can't interrupt the reader inside
+  /// one call, so a slow step may still run on; it then ends without a
+  /// file.
   Future<bool> insert({
     required String source,
     required String target,
     required List<PdfPagesInsert> inserts,
+    bool Function()? stopped,
   });
 }
 
@@ -127,6 +134,7 @@ final class NoPdfPages implements PdfPages {
     required String source,
     required String target,
     required List<PdfPagesInsert> inserts,
+    bool Function()? stopped,
   }) async => false;
 }
 
@@ -142,6 +150,11 @@ final class NoPdfPages implements PdfPages {
 /// saves it with `saveTo` a chunk at a time to a staging file renamed to
 /// [target] once whole. PDFium is loaded once, at the first call; when it
 /// doesn't load, every call is as [NoPdfPages]'s.
+///
+/// [insert]'s `stopped` (S06-24) is read after each file is opened, before
+/// each chunk is written to the staging file, and last after the staging
+/// file is closed, with nothing awaited between that check and the
+/// rename: stopped, it gives false and the staging file is deleted.
 ///
 /// pdfrx keeps its own files (its font cache) in [cacheFolder], the app's
 /// temporary folder unless given. It is set before pdfrx is initialized,
@@ -192,17 +205,21 @@ final class PdfiumPdfPages implements PdfPages {
     required String source,
     required String target,
     required List<PdfPagesInsert> inserts,
+    bool Function()? stopped,
   }) async {
+    bool isStopped() => stopped?.call() ?? false;
     if (!await _loaded()) return false;
     final opened = <PdfDocument>[];
     final staging = File('$target.part');
     try {
       final report = await PdfDocument.openFile(source);
       opened.add(report);
+      if (isStopped()) return false;
       final pages = [...report.pages];
       for (final insert in inserts) {
         final attached = await PdfDocument.openFile(insert.path);
         opened.add(attached);
+        if (isStopped()) return false;
         final place = insert.place;
         final from = place.firstPage - 1;
         if (attached.pages.length != place.pageCount ||
@@ -216,6 +233,8 @@ final class PdfiumPdfPages implements PdfPages {
       final out = await staging.open(mode: FileMode.write);
       try {
         await report.saveTo((chunk, position) async {
+          // Stopped: the save fails, and so does the insert.
+          if (isStopped()) throw const _InsertStopped();
           await out.writeFrom(chunk);
           return chunk.length;
         });
@@ -223,6 +242,9 @@ final class PdfiumPdfPages implements PdfPages {
       } finally {
         await out.close();
       }
+      // The last check: nothing is awaited between it and the rename, so a
+      // stop read here leaves no target.
+      if (isStopped()) return false;
       await staging.rename(target);
       return true;
     } on Object {
@@ -238,6 +260,11 @@ final class PdfiumPdfPages implements PdfPages {
       }
     }
   }
+}
+
+/// An insert's save ended by its `stopped` check (S06-24).
+final class _InsertStopped implements Exception {
+  const _InsertStopped();
 }
 
 Future<void> _disposeQuietly(PdfDocument? document) async {

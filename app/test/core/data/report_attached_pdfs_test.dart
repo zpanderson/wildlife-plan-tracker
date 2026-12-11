@@ -5,6 +5,9 @@
 // out, so listed as "Sent separately", and the others go on (AC2, AC3,
 // F7); and the pages put into the rendered file in the places it left
 // (AC1). The reader is S06-15's fake: no PDF is read here.
+//
+// S06-24 AC2: the insert is told to stop once its time limit passes, and
+// a target the reader writes after the limit is deleted when it ends.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -304,6 +307,54 @@ void main() {
       expect(File(target).existsSync(), isTrue);
     });
 
+    test('S06-24 AC2: a reader whose insert writes its target only after '
+        'the time limit has passed: false at the limit; the reader is told '
+        'to stop once the limit passes; once its insert ends, no '
+        '<id>.pages.pdf is left', () async {
+      final work = Directory('${root.path}/report-builds')..createSync();
+      target = '${work.path}/report-1.pages.pdf';
+      pages.writesLateAfter = const Duration(milliseconds: 300);
+      final clock = Stopwatch()..start();
+      expect(
+        await insert(timeLimit: const Duration(milliseconds: 50)),
+        isFalse,
+      );
+      // The answer came at the limit, not when the reader ended.
+      expect(clock.elapsed, lessThan(const Duration(milliseconds: 300)));
+      expect(pages.writtenLate, isEmpty);
+      expect(File(target).existsSync(), isFalse);
+
+      await pages.lastInsertEnded;
+      expect(pages.writtenLate, [target]);
+      // Its "stopped" read false as it began, true once the limit passed.
+      expect(pages.stoppedReads, [false, true]);
+      await _until(() => !File(target).existsSync());
+      expect(File(target).existsSync(), isFalse);
+      expect(work.listSync(), isEmpty);
+    });
+
+    test('S06-24 AC2: the build\'s "stopped" is handed on, read with the '
+        'limit\'s: a reader that runs until it reads true ends when the '
+        'build is stopped, and gives false and no target', () async {
+      pages.runsUntilStopped = true;
+      var stopped = false;
+      final running = attached.insert(
+        source: source.path,
+        target: target,
+        places: const [place],
+        files: const {'d1': file},
+        timeLimit: const Duration(minutes: 3),
+        stopped: () => stopped,
+      );
+      await _until(() => pages.stoppedReads.length >= 3);
+      expect(pages.stoppedReads, everyElement(isFalse));
+      stopped = true;
+      expect(await running, isFalse);
+      expect(pages.stoppedReads.last, isTrue);
+      expect(pages.stoppedReads.where((read) => read == true), hasLength(1));
+      expect(File(target).existsSync(), isFalse);
+    });
+
     test('S06-15 AC1 (F7): a place with no file, or whose page count isn\'t '
         'the file\'s, puts nothing in; a reader that fails, throws or '
         'doesn\'t finish in time gives false and leaves no target', () async {
@@ -350,6 +401,14 @@ void main() {
   });
 }
 
+/// Waits, a few milliseconds at a time for up to 5 seconds, until [done]
+/// is true (a clean-up that runs once a reader's insert ends).
+Future<void> _until(bool Function() done) async {
+  for (var i = 0; i < 500 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
 /// A reader whose insert never finishes.
 final class _NeverInserts extends FakePdfPages {
   @override
@@ -357,5 +416,6 @@ final class _NeverInserts extends FakePdfPages {
     required String source,
     required String target,
     required List<PdfPagesInsert> inserts,
+    bool Function()? stopped,
   }) => Completer<bool>().future;
 }
