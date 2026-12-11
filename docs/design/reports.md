@@ -60,6 +60,22 @@ built small PDFs with it and read them with `pdffonts`, `pdfinfo` and
 the PDF's title as built (6.8), and S06-11 AC3's test reads `pdf`'s
 objects where it should read the file (6.7).
 
+**Design pass of 2026-12-11, round 4,** at `sprint-06` commit `5177c3f`
+(QA's round 8 merged; every story `Done` but the phone checks). It
+decides QA's observation 22 (a build with attached PDFs' pages says
+"PDFium" as its producer; S06-15's reading 4) and says which fix fits
+observation 25 (an insert that outlives the time limit). It changes 6.8
+(the properties, and one paragraph after the build's steps) and 9 (a
+new part, "Changes proposed on 2026-12-11 (round 4)"). Each change is
+marked "(Updated on 2026-12-11 (round 4): …)". No decision changes and
+nothing is for the owner to decide. A throwaway test outside the
+repository ran the app's PDFium adapter (`pdfrx_engine` 0.10.7) on two
+stand-ins for the rendered file (`pdf`'s PDF 1.5 and 1.4 output) with
+three kinds of attached PDF, and its output, and QA's round 8 file
+(the real renderer's, after PDFium), were read byte by byte and with
+`pdfinfo` and `pdftotext`; the scripts and files are in the session's
+scratchpad under `arch-obs22-work/`.
+
 References name a file and what to search for, not line numbers. The
 document quotes TPWD's form only as far as it must to name a field; the
 form's full wording enters the repository with S06-2, with TPWD's credit
@@ -1992,6 +2008,24 @@ record to sign), a drawn signature, PDF/A and tags for screen readers
 A late answer is used only while the screen that asked is current (D44,
 D48): the screen's route is the token.
 
+(Updated on 2026-12-11 (round 4): an insert that outlives the time
+limit; QA's round 8, observation 25.) **Putting the attached pages in
+is told to stop, as the render is.** Steps 3 and 4 promise that a build
+which ends leaves nothing behind, and the render keeps the promise
+because its isolate is killed. PDFium's insert runs in `pdfrx`'s own
+worker, which the build can't kill, so today a time limit only stops
+waiting for it: the insert goes on and may put `<id>.pages.pdf` into
+`report-builds` after the build has cleaned up. The fix that fits is a
+stop flag the adapter reads, not a sweep of the folder: the flag ends
+the work and leaves no file, where a sweep leaves the file (the report
+and up to 50 MB for each PDF) until the next build, which may be next
+year, and has to be sure nothing is still writing there. The flag also
+lets "Stop" end an insert at its next check; as built, "Stop" is read
+only when the insert returns. The outline is in section 9, round 4. A
+flag can't interrupt PDFium inside one call (`pdfrx_engine` says the
+same of its own save token), so a slow insert may still run on; it then
+ends without a file.
+
 **The PDF's properties** (2026-12-08). The file says in its own
 properties what no form page says: the title ("2026 Wildlife Management
 Annual Report - Home Ranch"), the program that made it ("Wildlife Plan
@@ -2023,6 +2057,82 @@ review screen says so (6.7, "Characters"). Whether the title should
 show the name as typed or as the page prints it is the owner's (Q235);
 as typed is recommended, since the title is the file's own name for
 itself and the share sheet's file name carries the name too.
+
+(Updated on 2026-12-11 (round 4): the producer of a build with attached
+PDFs' pages; QA's round 8, observation 22; S06-15's reading 4.) **A
+build with attached PDFs' pages says "PDFium" as its producer, and that
+stands.** When attached pages go in (S06-15), PDFium writes the whole
+file again, and its page import sets `/Producer` to "PDFium". PDFium
+has a call that reads a property (`FPDF_GetMetaText`, in `pdfium_dart`'s
+bindings) and none that writes one. Everything else comes through:
+
+| Property | A build with no attached pages | A build with attached pages in |
+| --- | --- | --- |
+| Title, subject, creation date | The renderer's | The same text, the title and subject still UTF-16 |
+| Creator | "Wildlife Plan Tracker 0.6.0" | The same, still UTF-16 |
+| Producer | "Wildlife Plan Tracker 0.6.0" | "PDFium" (PDFium's own six plain letters) |
+
+Nothing of an attached PDF's own properties comes in (the spike's
+attached files had a title and a producer of their own; neither is
+anywhere in the built file), so "no owner's name" above still holds.
+
+Why it is accepted, not fixed:
+
+- **It is true, and it is what the two fields mean.** In a PDF the
+  creator is the program a document comes from and the producer is the
+  program that wrote the PDF's bytes. A page Chrome saves as a PDF
+  names the browser as its creator and "Skia/PDF", its PDF library, as
+  its producer. The app's name was put in the producer of a plain build
+  in round 3 only to keep `pdf`'s address out of it (6.7, reading 7).
+- **Hardly anyone sees it.** It is not on a page. A district gets
+  paper or an attachment. A phone's PDF app shows the file's name or
+  its title. A desktop reader shows the producer only in its
+  properties window, beside the application, which still reads
+  "Wildlife Plan Tracker 0.6.0". (This is how those apps are known to
+  behave, not something this pass checked on a device; nothing rests on
+  it.)
+- **Nothing stored or read back depends on it.** The app never reads a
+  PDF's properties. Its own record of what built a file is
+  `reports.app_version` (D51). The hash is taken after the pages go in
+  either way (D12). D55's "the PDF's properties say what the pages are
+  too" is the subject and the creator, both kept. O70's UTF-16 rule is
+  for text a person can type, and O71's for the title and subject;
+  neither covers PDFium's own word.
+- **The fix is worse than the flaw.** The fix would append an update to
+  the file after PDFium's save: a new Info object, a one-entry table
+  and a trailer with `/Prev`. The spike built it in Python and it
+  works: 464 bytes on a small file, 1,263 on QA's 16-page one, and
+  `pdfinfo` then gives the app as the producer. PDFium's full save, as
+  the adapter calls it (`saveTo`, not incremental), wrote one classic
+  table and trailer with no xref stream and no object stream in every
+  case tried: a source with an xref stream (the renderer's kind, PDF
+  1.5), a classic source (1.4), an attached PDF whose objects sit in an
+  object stream behind an xref stream, and one with an incremental
+  update and its own Info. QA's round 8 file, made from the real
+  renderer's, has the same shape. But:
+  1. It puts hand-written file structure on the end of the one file
+     the owner signs and files, for a field nobody reads.
+  2. **The readers at hand can't tell a right tail from a wrong one.**
+     With the new table's offsets 3 and 40 bytes off, `pdfinfo` printed
+     no warning and PDFium counted the pages: both repair a file
+     silently. Only tests that check every offset against the bytes
+     would hold it, and a strict reader (Acrobat's repair prompt, a
+     portal's checker) can't run in CI.
+  3. It rests on the shape of PDFium's output (a classic table, the
+     Info object found through it, `/Producer(PDFium)` as written),
+     which is true of 0.10.7 and promised by nobody. The code would
+     have to leave the file alone when the shape is not the one it
+     expects, and then the criteria need "or PDFium" all the same.
+  4. It is a story, a QA round and a check in a desktop reader in the
+     days before the release, where accepting it is wording and a
+     test's name.
+
+It can be revisited in any release: nothing stored depends on it, and a
+report already built keeps the file it has (D51). If the owner ever
+wants the app's name there, the story is: one pure function that makes
+the update from the file's tail; the file left as it is, never a failed
+build, when the tail isn't the expected shape; tests that read each
+offset from the bytes; and a look in Acrobat. It is not recommended.
 
 **Signing** (2026-12-08, O64). The report is signed once, in ink, on
 the form's last page. The app draws no signature and adds no signature
@@ -3274,6 +3384,100 @@ renderer and its tests)
 **CLAUDE.md's stack table** (the main session's edit, if the owner
 approves): `pdf`'s row names the four packages it brings and that the
 app imports none of them.
+
+### Changes proposed on 2026-12-11 (round 4)
+
+(Updated on 2026-12-11 (round 4): new.) For the analyst to apply to
+`docs/backlog/sprint-06.md`. All but the last are Sprint 6 and are
+wording, plus one test's name and expectations; no app code changes.
+The last is a later story. Nothing here needs the owner: the
+producer's text was this design's (6.8), not an owner's decision, and
+O70 and O71 stand as they are. The main session may say it in a
+sentence of v0.6.0's release notes ("A report with attached PDFs'
+pages names PDFium, which put the pages in, as its PDF producer; its
+creator is still the app").
+
+**Observation 22** is closed "No change": a build with attached PDFs'
+pages says "PDFium" as its producer (6.8).
+
+**"Texts and labels", "The PDF"**: the row "Its creator and producer"
+becomes two rows.
+
+| Where | Text | Source |
+| --- | --- | --- |
+| Its creator | "Wildlife Plan Tracker 0.6.0" (the version without the build number), in every build | Design 6.8 |
+| Its producer | The creator's text, "Wildlife Plan Tracker 0.6.0", in a build with no attached PDFs' pages. "PDFium" when attached PDFs' pages are in (S06-15): PDFium then writes the file and names itself. It is PDFium's text, not the app's, and a test pins it, so a change shows on the commit that changes `pdfrx`'s version. (Updated on 2026-12-11: observation 22; design 6.8, round 4.) | Design 6.8 |
+
+**S06-11 The PDF: the form's pages** (stays `Done`)
+
+- AC6's first sentence gains, after "account number.": "In a build
+  with attached PDFs' pages (S06-15 AC9) the title, creator, subject
+  and creation date are the same and the producer is "PDFium" (design
+  6.8, round 4; observation 22)."
+- AC6's bullet "Written as UTF-16" begins "**The renderer writes** the
+  title, creator, producer and subject as PDF text strings in UTF-16
+  …" (was "The title, creator, producer and subject are written as …"),
+  and gains at its end: "After PDFium's save (S06-15) the title,
+  creator and subject are still UTF-16 text strings with the same
+  text; the producer is then PDFium's own "PDFium"."
+
+**S06-15 Attached PDFs as pages** (stays `Done`)
+
+- A new criterion, AC9: "Given a build with attached PDFs' pages, then
+  the file's title, creator, subject and creation date are the
+  rendered file's, read from the file's bytes, the first three still
+  UTF-16 text strings; its producer is "PDFium"; and no property holds
+  anything from an attached PDF's own properties (its title, author or
+  producer). [unit]" (Design 6.8, round 4; observation 22.)
+- The test "S06-15 (as built, observation 22; the handoff's reading 4):
+  with attached pages put in, the producer is "PDFium", not the app's"
+  in `pdf_pages_pdfium_test.dart` becomes "S06-15 AC9 (observation 22):
+  with attached pages put in, the producer is "PDFium" and the other
+  properties are the rendered file's" (T3: closed "No change", so it
+  loses "(as built)"), and its comment says what 6.8 decided. It gains
+  AC9's other expectations: its attached PDF is given a title, an
+  author and a producer of its own (`pw.Document(title:, author:,
+  producer:)`), and none of the three texts is in the built file's
+  properties; the title, creator, subject and creation date read back
+  equal to the rendered file's. The spike saw this hold for an
+  attached file's title and producer (its author sits in the same
+  object, which PDFium doesn't copy), and `pdfinfo` shows QA's round 8
+  file with the rendered file's title, creator, subject and date. QA's
+  next report then lists 45 "(as built)" tests.
+- In "QA round 8's observations 22 to 25", row 22's "Where it goes"
+  becomes "**Closed, no change** (design 6.8, round 4): accepted, with
+  S06-11 AC6, "Texts and labels" and S06-15 AC9 saying so", and row
+  25's names the later story below. S06-15's Status line drops
+  "observation 22 … before the release".
+
+**Observation 25: a later story, optional** (after v0.6.0; the files
+are `core/platform/pdf_pages.dart`, `core/data/report_attached_pdfs.dart`
+and `core/data/report_build_service.dart`, with
+`test/support/pdf_page_fakes.dart`). "An insert that is told to stop
+leaves no file":
+
+1. `PdfPages.insert` takes `bool Function()? stopped`, as
+   `ReportPhotoCopies.make` does (S06-23). `PdfiumPdfPages.insert`
+   reads it after each file is opened, in each chunk's write (or
+   through `saveTo`'s `PdfDocumentSaveCancellationToken`) and last
+   before the rename, with no `await` between that check and the
+   rename. Stopped, it gives false and leaves neither the target nor
+   its `.part`. `[unit]`, with PDFium.
+2. `ReportAttachedPdfs.insert` sets the flag when its time limit
+   passes, and deletes the target again when the adapter's future
+   ends, not only at the limit (a rename may be in flight as the limit
+   passes). Given a fake whose insert writes its target after the
+   limit, then no `<id>.pages.pdf` is left once it ends, and the build
+   is rendered again with the PDFs "Sent separately" as now. `[unit]`
+3. The build passes "Stop" in as well (`() => build._stopped`): given
+   "Stop" during an insert, then the insert ends at its next check and
+   the build ends stopped with no file and no row. `[unit]`
+
+No sweep of `report-builds` is asked for. One would also clear what a
+build killed with the app leaves (S06-13's readings 3 to 5, closed "as
+built": Android clears the cache), and if that is ever wanted it is a
+story of its own that deletes by age, since the folder may hold a
+running build's files.
 
 ### Also for the analyst
 
