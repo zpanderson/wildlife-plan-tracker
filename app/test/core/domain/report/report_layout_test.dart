@@ -4,7 +4,9 @@
 // the cover's facts and index (AC2), its RPT-11 sentences, statement and
 // credit lines, and no text of the app calling the form official (AC3),
 // the summary and "Work by activity" as the model has them (AC4), the
-// photos (AC5) and the documents (AC6). D52, D53; design 6.7.
+// photos (AC5) and the documents (AC6). D52, D53; design 6.7. S06-21 AC1,
+// AC2, AC3, AC5: the characters the sections print as "?", with their
+// places, kept by the blocks and worked out without the form's pages.
 import 'dart:io';
 
 import 'package:analyzer/dart/analysis/utilities.dart';
@@ -17,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
@@ -26,6 +29,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/printable_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
@@ -931,6 +935,303 @@ void main() {
       expect(attachedPdfSizeLimit, 50000000);
     });
   });
+
+  group("S06-21: the sections' characters that won't print", () {
+    const deer = '\u{1F98C}';
+    const owner = 'Pat \u{1F983} Smith';
+    final cactus = planPractice(
+      'cactus',
+      Activity.habitatControl,
+      catalogKey: 'brush_management',
+      description: 'Prickly pear \u{1F335} control',
+    );
+
+    /// S06-21 AC2's report: a character the fonts lack in a practice's
+    /// description, an owner's name, a photo's caption, a document's name
+    /// and a note, each its own.
+    YearReport plantedReport() => reportOf(
+      practices: [cactus],
+      owners: const [ReportOwner(name: owner)],
+      entries: [
+        noted(
+          workEntry('e1', DateTime.utc(2026, 2, 3), activity: Activity.census),
+          'Counted 12 $deer at the tank',
+        ),
+      ],
+      photos: [
+        photoOf(
+          'p1',
+          entryId: 'e1',
+          caption: 'The \u{1F4F7} trap',
+          takenOn: DateTime.utc(2026, 2, 4),
+        ),
+      ],
+      documents: [
+        documentOf('d1', 'Feed \u{1F4C4} receipt.pdf', entryId: 'e1'),
+      ],
+    );
+
+    test('S06-21 AC1: a note\'s character is placed at its entry\'s start '
+        'date, "Work by activity, Feb 3, 2026"', () {
+      final report = reportOf(
+        practices: [brush],
+        entries: [
+          noted(
+            workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush),
+            'Saw a $deer by the tank',
+          ),
+        ],
+      );
+      final places = reportUnprintablePlaces(report, fonts: bundledFormFonts());
+      expect(places, [
+        (character: deer, where: 'Work by activity, Feb 3, 2026'),
+      ]);
+      expect(laid(report).unprintable, places);
+    });
+
+    test('S06-21 AC2: each section\'s place as "Texts and labels" gives it, '
+        'in the package\'s order: "Cover and contents", "Summary", "Work by '
+        'activity, Feb 3, 2026", "Photos, Feb 4, 2026", "Supporting '
+        'documents, Mar 5, 2026"', () {
+      final report = plantedReport();
+      final places = reportUnprintablePlaces(report, fonts: bundledFormFonts());
+      expect(places, [
+        (character: '\u{1F983}', where: 'Cover and contents'),
+        (character: '\u{1F335}', where: 'Summary'),
+        (character: deer, where: 'Work by activity, Feb 3, 2026'),
+        (character: '\u{1F4F7}', where: 'Photos, Feb 4, 2026'),
+        (character: '\u{1F4C4}', where: 'Supporting documents, Mar 5, 2026'),
+      ]);
+      expect(laid(report).unprintable, places);
+    });
+
+    test('S06-21 AC2: a practice\'s description in "Work by activity" is at '
+        'its group\'s first entry; a document\'s name and its entry\'s line '
+        'are at the date it was added; a photo with no date taken is at its '
+        'entry\'s, as its details line gives', () {
+      final report = reportOf(
+        practices: [cactus],
+        entries: [
+          workEntry('e2', DateTime.utc(2026, 3, 9), practice: cactus),
+          workEntry('e1', DateTime.utc(2026, 2, 3), practice: cactus),
+        ],
+        photos: [
+          ReportPhoto(
+            id: 'p1',
+            entryId: 'e2',
+            position: 1,
+            origin: null,
+            caption: 'Property photo $deer',
+            includeInReport: true,
+            addedOn: DateTime.utc(2026, 4, 7),
+            isOnPhone: false,
+          ),
+        ],
+        documents: [documentOf('d1', 'Scan $deer.jpg', entryId: 'e1')],
+      );
+      final places = reportUnprintablePlaces(report, fonts: bundledFormFonts());
+      final first = report.work.single.entries.first.exported.startDate;
+      expect(places, [
+        (character: '\u{1F335}', where: 'Summary'),
+        (
+          character: '\u{1F335}',
+          where: 'Work by activity, ${formatDate(first)}',
+        ),
+        // Each entry's line names its practice.
+        (character: '\u{1F335}', where: 'Work by activity, Feb 3, 2026'),
+        (character: '\u{1F335}', where: 'Work by activity, Mar 9, 2026'),
+        // No date taken: the entry's.
+        (character: deer, where: 'Photos, Mar 9, 2026'),
+        // The list's name, its entry's line, and the image's page.
+        (character: deer, where: 'Supporting documents, Mar 5, 2026'),
+        (character: '\u{1F335}', where: 'Supporting documents, Mar 5, 2026'),
+        (character: deer, where: 'Supporting documents, Mar 5, 2026'),
+      ]);
+    });
+
+    test("S06-21 AC2: the property's name counts once, where the form "
+        "prints it (Part I): the cover's title and the footers add no "
+        "place; when Part I is typed over, the cover's name is a place", () {
+      final named = buildYearReport(
+        ReportInputs(
+          year: 2026,
+          property: ReportProperty(
+            id: 'property-1',
+            name: 'Home $deer Ranch',
+            totalAcres: 640,
+          ),
+          owners: const [ReportOwner(name: 'Pat Smith')],
+          accounts: const [ReportAccount(number: 'R-0001')],
+          plans: PropertyPlans(
+            versions: [reportVersion],
+            practicesByVersion: {
+              'v1': [brush],
+            },
+          ),
+          form: pwd888,
+        ),
+        year: 2026,
+        today: reportToday,
+      );
+      final layout = laid(named);
+      expect(layout.propertyName, 'Home ? Ranch');
+      expect(
+        texts(blocksOf(layout, ReportSection.cover)),
+        containsAll(['Home ? Ranch']),
+      );
+      expect(layout.unprintable, isEmpty);
+      expect(
+        reportUnprintablePlaces(named, fonts: bundledFormFonts()),
+        isEmpty,
+      );
+      // The form counts it, at Part I's tract name.
+      final form = layoutForm(
+        named.form,
+        named.filledForm.printedValues,
+        bundledFormFonts(),
+      );
+      expect(form.unprintable.keys, contains('pwd888.part1.tract_name'));
+
+      // Part I typed over: the cover's name is the only place it prints.
+      final typedOver = buildYearReport(
+        ReportInputs(
+          year: 2026,
+          property: ReportProperty(
+            id: 'property-1',
+            name: 'Home $deer Ranch',
+            totalAcres: 640,
+          ),
+          owners: const [ReportOwner(name: 'Pat Smith')],
+          accounts: const [ReportAccount(number: 'R-0001')],
+          plans: PropertyPlans(
+            versions: [reportVersion],
+            practicesByVersion: {
+              'v1': [brush],
+            },
+          ),
+          answers: const [
+            ReportAnswerInfo(
+              fieldKey: 'pwd888.part1.tract_name',
+              value: 'Home Ranch',
+            ),
+          ],
+          form: pwd888,
+        ),
+        year: 2026,
+        today: reportToday,
+      );
+      // The subtitle and the "Property" fact.
+      expect(reportUnprintablePlaces(typedOver, fonts: bundledFormFonts()), [
+        (character: deer, where: 'Cover and contents'),
+        (character: deer, where: 'Cover and contents'),
+      ]);
+    });
+
+    test('S06-21 AC3: with a character the fonts lack planted in every text '
+        'a person can type on S06-12 AC1\'s worst case, the places counted '
+        'are exactly where the sections\' blocks print "?"', () {
+      final fonts = bundledFormFonts();
+      // Nothing of the worst case prints "?" without the planted character.
+      final plain = buildYearReport(
+        worstCaseInputs(),
+        year: 2026,
+        today: reportToday,
+      );
+      final plainLayout = laid(plain);
+      expect(texts(plainLayout.blocks).where((t) => t.contains('?')), isEmpty);
+      expect(plainLayout.unprintable, isEmpty);
+
+      final report = buildYearReport(
+        worstCaseInputs(plant: deer),
+        year: 2026,
+        today: reportToday,
+      );
+      final form = layoutForm(
+        report.form,
+        report.filledForm.printedValues,
+        fonts,
+      );
+      final layout = layoutReport(
+        report,
+        form: form,
+        fonts: fonts,
+        appVersion: '0.6.0+7',
+      );
+      final name = report.cover.propertyName;
+      final printedName = printableText(
+        name,
+        fonts[ReportTextStyle.body.file],
+      ).text;
+      expect(printedName, startsWith('?'));
+      var repeats = 0;
+      for (final section in layout.sections) {
+        for (final block in section.blocks) {
+          final marks = texts([block])
+              .fold(0, (n, t) => n + '?'.allMatches(t).length);
+          // The cover's repeats of the property's name, which Part I prints.
+          if (section.section == ReportSection.cover &&
+              texts([block]).contains(printedName)) {
+            repeats++;
+            expect(block.unprintable, isEmpty);
+            continue;
+          }
+          expect(block.unprintable, hasLength(marks), reason: '$block');
+          for (final place in block.unprintable) {
+            expect(place.character, deer);
+            expect(place.where, startsWith(section.title), reason: '$block');
+          }
+        }
+      }
+      // The subtitle and the "Property" fact; Part I counts the name.
+      expect(repeats, 2);
+      expect(form.unprintable.keys, contains('pwd888.part1.tract_name'));
+      expect(layout.propertyName, printedName);
+      // Every place of the screen's function is a place of the blocks, and
+      // the other way round, in the same order.
+      expect(reportUnprintablePlaces(report, fonts: fonts), layout.unprintable);
+      final shapes = RegExp(
+        r'^(Cover and contents|Summary|'
+        r'(Work by activity|Photos|Supporting documents), '
+        r'[A-Z][a-z]{2} \d{1,2}, 2026)$',
+      );
+      for (final place in layout.unprintable) {
+        expect(shapes.hasMatch(place.where), isTrue, reason: place.where);
+      }
+      expect(
+        {for (final place in layout.unprintable) place.where.split(',').first},
+        {
+          'Cover and contents',
+          'Summary',
+          'Work by activity',
+          'Photos',
+          'Supporting documents',
+        },
+      );
+    });
+
+    test("S06-21 AC5: on S06-12 AC1's worst case with a character planted "
+        'in every typed text, the places are worked out within 1 second, '
+        "without the form's pages", () {
+      final report = buildYearReport(
+        worstCaseInputs(plant: deer),
+        year: 2026,
+        today: reportToday,
+      );
+      final fonts = bundledFormFonts();
+      // The review works the form out first (its Part I, its advice).
+      report.filledForm;
+      final clock = Stopwatch()..start();
+      final places = reportUnprintablePlaces(report, fonts: fonts);
+      clock.stop();
+      // ignore: avoid_print
+      print(
+        'S06-21 AC5: ${places.length} places in '
+        '${clock.elapsedMilliseconds} ms',
+      );
+      expect(places, isNotEmpty);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+  });
 }
 
 /// [length] characters of words, starting with [start].
@@ -946,14 +1247,20 @@ String longest(int length, [String start = '']) {
 /// 500 entries (400 planned, 100 unplanned) with 2,000-character notes of
 /// several paragraphs, 20 map features of 100-character names each, two
 /// captioned photos and a document of 255 characters' name each.
-ReportInputs worstCaseInputs() {
+///
+/// With [plant] (S06-21 AC3), every text a person can type starts with it
+/// in place of its first characters, so none grows longer.
+ReportInputs worstCaseInputs({String plant = ''}) {
+  String typed(String text) =>
+      plant.isEmpty ? text : '$plant${text.substring(plant.length)}';
+
   final practices = [
     for (final activity in Activity.values)
       for (var i = 0; i < 3; i++)
         planPractice(
           '${activity.name}-$i',
           activity,
-          description: longest(200, '${activity.name} $i '),
+          description: typed(longest(200, '${activity.name} $i ')),
           target: 100,
         ),
   ];
@@ -963,16 +1270,16 @@ ReportInputs worstCaseInputs() {
         MapFeatureInfo(
           id: 'f$i',
           type: MapFeatureType.feeder,
-          name: longest(100, 'Feature $i '),
+          name: typed(longest(100, 'Feature $i ')),
           geometry: spot(i),
           placements: [place('f$i-p', null, spot(i))],
         ),
       ),
   ];
   final notes = [
-    longest(600, 'First '),
-    longest(600, 'Second '),
-    longest(797, 'Third '),
+    typed(longest(600, 'First ')),
+    typed(longest(600, 'Second ')),
+    typed(longest(797, 'Third ')),
   ].join('\n');
   final entries = [
     for (var i = 0; i < 500; i++)
@@ -990,14 +1297,14 @@ ReportInputs worstCaseInputs() {
             endDate: start.add(const Duration(days: 3)),
             amount: 9999999.99,
             unit: planned ? practice.unit : null,
-            description: planned ? null : longest(200, 'Unplanned '),
+            description: planned ? null : typed(longest(200, 'Unplanned ')),
           ),
           loggedOn: start.add(const Duration(days: 40)),
           createdAt: created,
           updatedAt: created,
           hours: 9999,
           costCents: 999999999,
-          performedBy: longest(100),
+          performedBy: typed(longest(100)),
           notes: notes,
           loggedLatitude: 30.5,
           loggedLongitude: -98.5,
@@ -1010,29 +1317,29 @@ ReportInputs worstCaseInputs() {
     year: 2026,
     property: ReportProperty(
       id: 'property-1',
-      name: longest(100, 'Ranch '),
-      county: longest(100, 'County '),
+      name: typed(longest(100, 'Ranch ')),
+      county: typed(longest(100, 'County ')),
       additionalCounties: [
-        for (var i = 0; i < 10; i++) longest(100, 'Other county $i '),
+        for (var i = 0; i < 10; i++) typed(longest(100, 'Other county $i ')),
       ],
       totalAcres: 99999999.99,
     ),
     owners: [
       for (var i = 0; i < 50; i++)
         ReportOwner(
-          name: longest(100, 'Owner $i '),
-          street: longest(200),
-          city: longest(100),
-          state: 'TX',
-          zip: '12345-6789',
-          phone: '512-555-0144',
+          name: typed(longest(100, 'Owner $i ')),
+          street: typed(longest(200)),
+          city: typed(longest(100)),
+          state: typed('TX'),
+          zip: typed('12345-6789'),
+          phone: typed('512-555-0144'),
         ),
     ],
     accounts: [
       for (var i = 0; i < 50; i++)
         ReportAccount(
-          number: longest(30, 'R-$i-'),
-          countyName: longest(100, 'County $i '),
+          number: typed(longest(30, 'R-$i-')),
+          countyName: typed(longest(100, 'County $i ')),
         ),
     ],
     plans: PropertyPlans(
@@ -1049,7 +1356,7 @@ ReportInputs worstCaseInputs() {
             entryId: entry.id,
             position: p,
             origin: PhotoOrigin.gallery,
-            caption: longest(200, 'Caption ${entry.id} $p '),
+            caption: typed(longest(200, 'Caption ${entry.id} $p ')),
             includeInReport: true,
             addedOn: entry.info.startDate,
             location: GeoPoint(30.5, -98.5),
@@ -1062,7 +1369,7 @@ ReportInputs worstCaseInputs() {
           id: '${entry.id}-doc',
           entryId: entry.id,
           kind: DocumentKind.receipt,
-          fileName: '${longest(250, 'Receipt ${entry.id} ')}.jpeg',
+          fileName: '${typed(longest(250, 'Receipt ${entry.id} '))}.jpeg',
           addedOn: entry.info.startDate,
           isOnPhone: true,
         ),

@@ -1,6 +1,6 @@
 // S06-5: core/app/report_providers.dart, the year's report for a property
 // and a year, worked out again when its rows change (S06-8 AC7 relies on
-// it).
+// it). S06-21: the characters its evidence sections can't print.
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,14 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_fonts_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/printable_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 
+import '../../support/forms/form_fonts.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
 
@@ -167,5 +170,62 @@ void main() {
     );
     addTearDown(none.dispose);
     expect(none.read(pdfsGoInProvider), isFalse);
+  });
+
+  group("S06-21: the sections' characters that won't print", () {
+    test('S06-21 AC4, AC5: the places follow a note that gains and loses '
+        "an emoji, worked out without the form's pages", () async {
+      final property = await app.addProperty('Home Ranch');
+      final key = (propertyId: property.id, year: 2026);
+      container = ProviderContainer(
+        overrides: [
+          ...app.overrides,
+          formDefinitionProvider.overrideWith((ref) async => form),
+          formFontsProvider.overrideWith((ref) async => bundledFormFonts()),
+          // No page of the form is laid out to find them.
+          yearFormPagesProvider.overrideWith(
+            (ref, key) => throw StateError('The form was laid out'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final places = <List<UnprintablePlace>>[];
+      container.listen(
+        yearSectionsUnprintableProvider(key),
+        (_, next) => places.add(next),
+        fireImmediately: true,
+      );
+
+      /// Settles until [ok] holds of the latest places, for 3 seconds at
+      /// most: the report is read and worked out again off this test's
+      /// turn.
+      Future<void> until(bool Function(List<UnprintablePlace>) ok) async {
+        for (var i = 0; i < 100; i++) {
+          if (places.isNotEmpty && ok(places.last)) return;
+          await settle();
+        }
+      }
+
+      await container.read(formFontsProvider.future);
+      await until((p) => true);
+      expect(places.last, isEmpty);
+
+      EntryFields fields(String notes) => EntryFields(
+        propertyId: property.id,
+        activity: Activity.census,
+        startDate: DateTime.utc(2026, 2, 3),
+        description: 'Spotlight count',
+        notes: notes,
+      );
+      final entry = await app.entries.add(fields('Counted 12 \u{1F98C}'));
+      await until((p) => p.isNotEmpty);
+      expect(places.last, [
+        (character: '\u{1F98C}', where: 'Work by activity, Feb 3, 2026'),
+      ]);
+
+      await app.entries.update(entry.id, fields('Counted 12 deer'));
+      await until((p) => p.isEmpty);
+      expect(places.last, isEmpty);
+    });
   });
 }

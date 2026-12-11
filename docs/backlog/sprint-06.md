@@ -5922,7 +5922,7 @@ passed, 3 skipped; shard 2 of 3, 247 files, 3,331 passed; shard 3 of 3,
 
 ### S06-21 "Characters that won't print": the evidence sections too (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-9, NFR-15, D52, D53; design 6.7 ("Characters"), 6.10
 
 (New on 2026-12-10: S06-12's reading 7.) Either developer, after S06-12
@@ -5983,6 +5983,90 @@ in "Work by activity" without a word.
   characters against `FontMetrics` is a lookup per character.
 - No new text but the places, which are in "Texts and labels"
   ("Before you build", "Characters that won't print").
+
+**Handoff (developer, 2026-12-11)**
+
+Built on `60e38d5`. No schema change, no package, no generated code, no
+new text but the places. Nothing in `core/data/report_photo_copies.dart`,
+`core/data/report_build_service.dart` or `core/report/` changed. S06-15's
+`pdfsGoIn` and `pdfsGoInProvider` and S06-22's screen and provider
+changes are kept as they were.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/domain/report/report_layout.dart`: every block that prints
+  text keeps what `printableText` replaced in it, each with its place
+  (`ReportBlock.unprintable`; `ReportLayout.unprintable` lists them in
+  the package's order). The layouter records the place as it goes:
+  "Cover and contents", "Summary", "Work by activity, Feb 3, 2026" (an
+  entry's start date), "Photos, Feb 4, 2026" (the date of the photo's
+  details line), "Supporting documents, Mar 5, 2026" (the date added).
+  New `reportUnprintablePlaces(report, fonts:)` runs the same layouter
+  without the form's pages (the form's page count, the page to sign and
+  the attached PDFs' counts only change the app's own words) and returns
+  the blocks' places: one source for the screen and the PDF (AC3). The
+  cover's subtitle and "Property" fact and the footers repeat the
+  property's name and add no place while Part I prints the same name.
+  "Work by activity"'s activity line under a practice is now checked in
+  the face it prints in (body), not the italic one; the PDF is unchanged.
+- `lib/core/domain/report/printable_text.dart`: the `UnprintablePlace`
+  type moved here (`report_advice.dart` exports it, so its users are
+  unchanged). `printableText` builds a new text only when it replaces a
+  character; the same results (a test pins them on the old and the new
+  code), about a third faster on the worst case.
+- `lib/core/domain/report/report_advice.dart`: the type's move and the
+  doc of `unprintable` (the form's places, then the sections'). The
+  format is S06-6's, unchanged.
+- `lib/core/app/report_providers.dart`: `yearSectionsUnprintableProvider`
+  (property and year): `reportUnprintablePlaces` of the year's report in
+  the bundled fonts, again whenever the report changes. It reads neither
+  the form's pages nor the renderer.
+- `lib/features/reports/report_screen.dart`: the advice's `unprintable`
+  is the form's places, then the provider's.
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `core/domain/report/report_advice_test.dart`, "S06-21 AC1" (1): the advice is `Some characters can't be printed and will show as "?": "🦌" in Work by activity, Feb 3, 2026.`, through the form's layout and the sections' places. `core/domain/report/report_layout_test.dart`, "S06-21 AC1" (1): the place, and that the screen's function and `layoutReport`'s blocks agree |
+| 2 | `report_layout_test.dart`, "S06-21 AC2" (3): the five places in the package's order; a practice's description in a "Work by activity" heading (its group's first entry), on each entry's line and on a document's entry line, a document's name in the list and on its image's page, a photo's date from its entry; the property's name: no place while Part I prints it (the form counts it at Part I's tract name), the cover's place when Part I is typed over. `report_advice_test.dart`, "S06-21 AC2" (2): with the form's two places first, `"🦃" in <Part I>; "🐝" in <Part III>; "🌵" in Summary; "🦌" in Work by activity, Feb 3, 2026; "📷" in Photos, Feb 4, 2026, and 2 more places.`; and with nothing on the form, all five sections' places named in one advice |
+| 3 | `report_layout_test.dart`, "S06-21 AC3" (1): S06-12 AC1's worst case with "🦌" in place of the first character of every text a person can type (`worstCaseInputs(plant:)`): without it, no block prints "?"; with it, every block keeps exactly as many places as it prints "?", each at its section, but the two cover repeats of the property's name, which Part I counts; `reportUnprintablePlaces` equals `layoutReport`'s blocks' places, in order; every place has one of the five shapes and all five sections have places |
+| 4 | `features/reports/report_screen_test.dart`, "S06-21 AC4" (1): with the screen open, an entry whose note holds "🦌" adds the Recommendation at once; every button and tile is enabled from the top to the end (S06-8 AC1's check, now a helper both use); the note edited to "deer" removes it. It fails without the screen's change (checked once, then put back). `core/app/report_providers_test.dart`, "S06-21 AC4, AC5" (1): the provider follows the note both ways |
+| 5 | `report_layout_test.dart`, "S06-21 AC5" (1): the worst case's 14,703 places within 1 second (106 to 400 ms here). `report_providers_test.dart`, "S06-21 AC4, AC5": the provider works with the form's pages provider set to throw, so it lays out no page. `printable_text_test.dart`, "S06-21 AC5" (1): `printableText`'s results at the start, at the end, side by side and for a lone surrogate |
+
+`report_layout_test.dart`'s `worstCaseInputs` gained `plant` (empty by
+default, so S06-12's tests are as they were). S06-8 AC1's "nothing on
+the screen is disabled" loop moved into a helper of
+`report_screen_test.dart`, with the same checks.
+
+*Readings*
+
+1. **The property's name** adds no place while Part I prints the same
+   name (the cover and the footers print it in Part I's face, Liberation
+   Sans regular, so they lack the same characters). When Part I's tract
+   name is typed over, the cover's name is a "Cover and contents" place,
+   so the advice still covers every "?" (AC3).
+2. **A practice's description prints in several places**: the summary,
+   the heading of its group in "Work by activity" (placed at the group's
+   first entry), each of its entries' lines, and the entry line under a
+   document. Each is a place, so one emoji in a description used by many
+   entries gives a long "and n more places". The places are distinct
+   (character, place) pairs, as S06-6 built.
+3. **"Work by activity"'s headings** before any entry (a status title, a
+   group's heading) take the group's first entry's date; the section's
+   own title is "Work by activity" alone (the app's words, never "?").
+4. **The screen works the places out on its isolate** when the report
+   changes (the blocks, no page): about 0.1 to 0.4 s on the worst case
+   here, as the build's own step 1 does with `layoutReport`.
+
+*Runs* (2026-12-11): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` 0 changed; the affected tests
+(`test/core/domain/report/`, `test/core/report/`,
+`test/core/app/report_providers_test.dart`, `test/features/reports/`):
++459, all passed. The committed shards from `app/`, `dart run
+tool/test_shards.dart --shard k --of 3 --run`, one at a time: shard 1,
+255 files, +3841 ~4; shard 2, 254 files, +3504 ~6; shard 3, 254 files,
++3320 ~2; all passed (763 files).
 
 ### S06-22 "Built reports": "Open"'s messages, and the list while it loads (optional)
 

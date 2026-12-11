@@ -19,6 +19,8 @@ import 'printable_text.dart';
 import 'report_inputs.dart';
 import 'year_report.dart';
 
+export 'printable_text.dart' show UnprintablePlace;
+
 /// The pages of TPWD's blank form (design 6.7).
 const blankFormPages = 9;
 
@@ -28,10 +30,6 @@ const mailSizeLimitBytes = 20 * 1000 * 1000;
 /// How many characters the "won't print" advice names before "and 3 more
 /// places" ("Texts and labels").
 const unprintableShown = 5;
-
-/// A character that won't print, and where it is: "Brush Management,
-/// Additional Information".
-typedef UnprintablePlace = ({String character, String where});
 
 /// The characters [unprintable] lists (`FormPages.unprintable`, by field
 /// key) with where each is on [form]: the item's title, then the field's
@@ -97,7 +95,9 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 /// form's revision, always last.
 ///
 /// [today] is today's local calendar date. [unprintable] are the characters
-/// that won't print with where they are; [formPages] the pages the form
+/// that won't print with where they are, in the package's order: the
+/// form's ([unprintablePlaces]), then the evidence sections'
+/// (`reportUnprintablePlaces`, S06-21); [formPages] the pages the form
 /// will have and [longAnswers] how many answers are longer than their
 /// blanks (S06-10's layout); [pdfBytes] the PDF's size, estimated, or the
 /// built file's when [built]. [pdfsGoIn] is whether the build puts attached
