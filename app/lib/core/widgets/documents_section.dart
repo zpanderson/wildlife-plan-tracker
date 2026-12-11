@@ -310,8 +310,8 @@ Future<void> openDocumentItem(
     DocumentOpenResult.noAppToOpen => noAppToOpenMessage(
       storedFileType(item.fileName, item.mimeType)?.typeName,
     ),
-    DocumentOpenResult.fileNotFound => 'This file is no longer on this phone.',
-    DocumentOpenResult.failed => "This file couldn't be opened.",
+    DocumentOpenResult.fileNotFound => fileNotOnPhoneMessage,
+    DocumentOpenResult.failed => fileOpenFailedMessage,
   };
   if (message != null) {
     messenger.showSnackBar(SnackBar(content: Text(message)));

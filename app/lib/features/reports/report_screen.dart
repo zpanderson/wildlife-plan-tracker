@@ -218,14 +218,23 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     setState(() => _stopping = true);
   }
 
-  /// "Open" (S06-13 AC5): the file goes to the opener; a failure says "This
-  /// file couldn't be opened." while this screen's route is current.
+  /// "Open" (S06-13 AC5, S06-22 AC1): the file goes to the opener; a
+  /// failure says why, in the documents section's words, while this
+  /// screen's route is current (D48): "This file is no longer on this
+  /// phone.", "No app on this phone can open PDF files. …" or "This file
+  /// couldn't be opened.".
   Future<void> _open(StoredReport report) async {
     final files = ref.read(reportFilesProvider);
     final asked = ask();
     final result = await files.open(report.row, mimeType: pdfMimeType);
     if (!asked.still) return;
-    if (result != DocumentOpenResult.opened) _show(pdfOpenFailedMessage);
+    final message = switch (result) {
+      DocumentOpenResult.opened => null,
+      DocumentOpenResult.fileNotFound => pdfNotOnPhoneMessage,
+      DocumentOpenResult.noAppToOpen => pdfNoAppToOpenMessage,
+      DocumentOpenResult.failed => pdfOpenFailedMessage,
+    };
+    if (message != null) _show(message);
   }
 
   /// "Share" (S06-13 AC5): a copy named "2026 Annual Report - Home
@@ -448,6 +457,14 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       );
     }
     final year = offeredYear(years, _chosen ?? widget.year ?? years.first);
+    // "Built reports" leaves the tree when it scrolls out of view; held
+    // here, its list stays read while the screen is open, so it is drawn
+    // again in its first frame and "Build PDF" below it doesn't jump
+    // (S06-22 AC2). Its first read starts with the screen's.
+    ref.listen(
+      builtReportsProvider((propertyId: widget.propertyId, year: year)),
+      (_, _) {},
+    );
     final report = ref.watch(
       yearReportProvider((propertyId: widget.propertyId, year: year)),
     );

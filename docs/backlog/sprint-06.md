@@ -5838,7 +5838,7 @@ in "Work by activity" without a word.
 
 ### S06-22 "Built reports": "Open"'s messages, and the list while it loads (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-1, RPT-5, NFR-15, D10, D48; S02-10 AC7 (the documents'
 messages)
 
@@ -5893,6 +5893,94 @@ tap the wrong button.
   before.
 - QA's round 6 test that scrolls until "Build PDF" stays may then be
   simplified; it isn't an "(as built)" test.
+
+**Handoff (developer, 2026-12-11)**
+
+Built on `b86e1af`. No schema change, no package, no generated code.
+Nothing in `core/platform/pdf_pages.dart`, `core/domain/report/report_advice.dart`,
+`core/data/report_build_service.dart` or `core/report/` changed (S06-15's
+files). Every text is from "Texts and labels"; no text changed anywhere
+else.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/domain/plan_document.dart`: the documents section's two
+  literal texts as `fileNotOnPhoneMessage` ("This file is no longer on
+  this phone.") and `fileOpenFailedMessage` ("This file couldn't be
+  opened."), beside `noAppToOpenMessage`.
+  `lib/core/widgets/documents_section.dart` and `lib/core/widgets/plan_files.dart`
+  use them in place of their literals (same words), so the three screens
+  read one source.
+- `lib/core/domain/report/built_report_texts.dart`: `pdfNotOnPhoneMessage`,
+  `pdfNoAppToOpenMessage` (`noAppToOpenMessage` with the type name
+  `storedFileType` gives `application/pdf`: "PDF") and
+  `pdfOpenFailedMessage` (kept, the third case), each the documents
+  section's; `builtReportsLoadFailedMessage` ("The built reports couldn't
+  be loaded.").
+- `lib/features/reports/report_screen.dart`: `_open` maps
+  `DocumentOpenResult` as `documents_section.dart` does (AC1), after its
+  route check (D48). The screen's `build` holds `builtReportsProvider` for
+  its property and year with a `ref.listen` (AC2, the first of QA's two
+  ways): the list stays read while the screen is open, so "Built reports"
+  drawn again after scrolling back has its rows in its first frame. A
+  listen, not a watch, so a change to the list rebuilds only the list. Its
+  first read starts with the screen's, not when the list is scrolled to.
+- `lib/features/reports/built_reports.dart`: a failed read shows "The
+  built reports couldn't be loaded." (key `built-reports-failed`) in the
+  list's place (AC3); before the first read, nothing, as built (AC4).
+- `lib/core/app/report_providers.dart`: `builtReportsProvider` has
+  `retry: noRetry`, as the other watched rows (D01-1): Riverpod's default
+  retry would read a failing list again for up to half a minute. Drift's
+  watch stream stays open after a failed read, so the list comes back
+  with the next change to the rows (AC3).
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `features/reports/built_reports_test.dart`, "S06-22 AC1" (2): a report not on this phone (the opener not asked) and the opener's `fileNotFound` say "This file is no longer on this phone."; `noAppToOpen` says "No app on this phone can open PDF files. Install one from the Play Store and try again."; `failed` says "This file couldn't be opened."; each alone; `opened` says nothing. Each of the three answered after the screen was left (Back) shows nothing and throws nothing. `core/domain/report/built_report_texts_test.dart`, "S06-22 AC1" (1): the three texts, and that they are the documents section's |
+| 2 | `built_reports_test.dart`, "S06-22 AC2" (1): at 320 dp and 200% text with two reports, scrolled to "Export CSV"; twice, jumped to the top (the list out of the tree) and back: in the first frame both rows are there and "Build PDF" and "Export CSV" are where they were, and still there once settled. Without the `ref.listen` it fails at the first frame's rows |
+| 3 | `built_reports_test.dart`, "S06-22 AC3" (2): a read that fails after the rows were shown: the text under "Built reports", no rows, no "No PDF built for 2026 yet."; "Export CSV" writes and "Build PDF" builds (its end's message shows); the next read brings the rows back. And on the stored rows (a repository whose list fails while set): the text, then a new build's row change brings both rows back. `built_report_texts_test.dart`, "S06-22 AC3" (1) |
+| 4 | `built_reports_test.dart`, "S06-22 AC4" (1): until the first read, nothing under "Built reports" (no rows, no "No PDF built for 2026 yet.", no failed text; "Build PDF" only the heading's gap and its own below the heading); then "No PDF built for 2026 yet." |
+
+S06-13's test "an open that fails, finds no app, or finds no file on this
+phone says "This file couldn't be opened."" pinned what S06-22 AC1
+changes ("Texts and labels": "S06-22 splits them"); it is replaced by
+S06-22 AC1's test, which keeps its checks (the opener not asked for a
+file not here; the failed case's text). No other test changed. QA's
+round 6 test that scrolls until "Build PDF" stays
+(`report_screen_qa_test.dart`) is left as it is: it passes, and it is
+QA's file.
+
+*Readings*
+
+1. **A failed read after rows were shown replaces them** with the text
+   (Riverpod keeps the last rows in its error, but AC3 says "in place of
+   the list"), and the rows come back with the next read that succeeds,
+   which for the stored rows is the next change to them (a build, a
+   delete, "Mark as filed"). Nothing reads again on its own (no retry),
+   as for every watched list of the app.
+2. **The opener's own "file not found"** (the file gone between the
+   check and the opener) reads "This file is no longer on this phone.",
+   as in the documents section.
+3. **The documents section's texts moved to constants**, same words, so
+   the same failure reads the same on the three screens.
+
+*Runs* (2026-12-11): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` 0 changed; the committed shards
+from `app/`, `dart run tool/test_shards.dart --shard k --of 3 --run`,
+one at a time: shard 1, 254 files, +3442 ~4; shard 2, 254 files, +3805
+~5; shard 3, 253 files, +3381 ~3; all passed (761 files). Without the
+screen's `ref.listen`, S06-22 AC2's test fails at the first frame's rows
+(checked once, then put back).
+
+*Phone check*
+
+1. Build a PDF, then scroll "Built reports" out of view and back slowly:
+   "Build PDF" doesn't move. 2. Uninstall or disable every PDF app, then
+   "Open": "No app on this phone can open PDF files. …". The failed read
+   can't be made on a phone; the widget tests check it.
+
 
 ### S06-23 "Stop" between photo copies (optional)
 
