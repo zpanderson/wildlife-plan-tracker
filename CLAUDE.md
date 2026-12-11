@@ -113,8 +113,9 @@ Agents do not commit. The main session does:
 | Backup and restore (Sprint 3) | archive (writing and reading the zip) and share_plus (the share sheet), approved by the owner on 2026-11-30 provided each is still actively maintained when added (if not, ask the owner) |
 | Report fonts and form (Sprint 6) | Assets, not packages. Liberation Sans (regular, bold, italic, bold italic) and Liberation Serif (regular) 2.1.5, SIL Open Font License 1.1, in `assets/fonts/` with the license in `assets/licenses/` (S06-10, O65). TPWD's PWD-888 wording and logo in `assets/forms/`, credited to TPWD (S06-2, O63) |
 | PDF report (Sprint 6, S06-11; O69) | pdf 3.13.1, with the four packages it requires, approved by the owner on 2026-12-08: barcode, qr, bidi and image. The app imports none of the four; only `core/report/pdf/` imports `pdf` |
+| Attached PDFs as report pages (Sprint 6, S06-15; O72) | pdfrx 3.7.0 and pdfrx_engine 0.10.7 (PDFium), with the four packages they require, approved by the owner on 2026-12-10: pdfium_dart, pdfium_flutter, rxdart and synchronized. In `lib/`, only `core/platform/pdf_pages.dart` imports them. Tests (dev only) also name pdfium_dart and ffi (dart.dev) to read words back through PDFium |
 | Form measuring scripts (dev only, run by hand, never in CI; O65) | Python 3 in `tool/forms/` with pdfminer.six, and Pillow for `overlay.py`'s pictures (O69), pinned in `tool/forms/requirements.txt`. TPWD's Word and PDF files are fetched by address and checked by SHA-256, never committed (S06-17) |
-| Later sprints | geolocator, image_picker, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
+| Later sprints | geolocator, image_picker, printing, google_sign_in, googleapis, workmanager, google_mlkit_text_recognition |
 
 Add packages with `flutter pub add <name>` so the latest compatible version is
 pinned in `pubspec.lock`. Package policy (set by the owner on 2026-11-29):
