@@ -204,4 +204,131 @@ void main() {
       });
     }
   });
+
+  // QA Sprint 6 round 7 (2026-12-11): the catalog's checks applied to the
+  // two new entries (each break refused), the new keys against every key
+  // the app has known, and a plan that has fence modification in its own
+  // words beside the catalog's (the handoff's reading 6).
+  group('QA S06-16 (round 7)', () {
+    /// Version 5 with [change] made to its practice [key].
+    String broken(String key, void Function(Map<String, Object?>) change) {
+      final doc = jsonDecode(v5Text) as Map<String, Object?>;
+      change(practicesOf(doc).singleWhere((p) => p['key'] == key));
+      return jsonEncode(doc);
+    }
+
+    List<Map<String, Object?>> refs(Map<String, Object?> p) =>
+        (p['references']! as List<Object?>).cast<Map<String, Object?>>();
+
+    for (final key in added.keys) {
+      test('QA S06-16 AC2 (round 7): $key, broken, is refused by the '
+          "parser's checks: an address not TPWD's, a title over 100 "
+          'characters, an address repeated, no links, a duplicate key', () {
+        expect(() => parseCatalog(v5Text), returnsNormally);
+        expect(
+          () => parseCatalog(
+            broken(key, (p) => refs(p).first['url'] = 'https://example.com/'),
+          ),
+          throwsFormatException,
+        );
+        expect(
+          () => parseCatalog(
+            broken(key, (p) => refs(p).first['title'] = 'x' * 101),
+          ),
+          throwsFormatException,
+        );
+        expect(
+          () => parseCatalog(
+            broken(key, (p) => refs(p).first['title'] = 'x' * 100),
+          ),
+          returnsNormally,
+        );
+        expect(
+          () => parseCatalog(
+            broken(key, (p) => refs(p).last['url'] = refs(p).first['url']),
+          ),
+          throwsFormatException,
+        );
+        expect(
+          () => parseCatalog(broken(key, (p) => p['references'] = <Object?>[])),
+          throwsFormatException,
+        );
+        final doc = jsonDecode(v5Text) as Map<String, Object?>;
+        final list = doc['practices']! as List<Object?>;
+        list.add({
+          ...practicesOf(doc).singleWhere((p) => p['key'] == key),
+          'name': 'Copy',
+        });
+        expect(() => parseCatalog(jsonEncode(doc)), throwsFormatException);
+      });
+    }
+
+    test('QA S06-16 AC1 (round 7): the new keys are in no earlier version '
+        '(3 or 4), name no form item, and their names differ from every '
+        "other practice's, the nearest (fence-line management, tame "
+        'pasture) included', () {
+      final v3 = jsonDecode(
+        File('test/core/catalog/fixtures/practices_v3.json').readAsStringSync(),
+      ) as Map<String, Object?>;
+      for (final doc in [v3, v4]) {
+        final keys = {for (final p in practicesOf(doc)) p['key']};
+        for (final key in added.keys) {
+          expect(keys, isNot(contains(key)));
+        }
+      }
+      final itemKeys = {for (final i in pwd888.allItems) i.key};
+      for (final key in added.keys) {
+        expect(itemKeys, isNot(contains(key)));
+      }
+      final catalog = parseCatalog(v5Text);
+      final names = [
+        for (final p in catalog.practices) p.name.toLowerCase().trim(),
+      ];
+      expect(names.toSet(), hasLength(names.length));
+      expect(
+        catalog.byKey('fence_line_management')!.name,
+        isNot(catalog.byKey('fence_modification')!.name),
+      );
+      // Every catalog key is on one form item or listed as not on it.
+      final onForm = {for (final i in pwd888.allItems) ...i.catalogKeys};
+      for (final p in catalog.practices) {
+        expect(
+          onForm.contains(p.key) || pwd888.catalogNotOnForm.contains(p.key),
+          isTrue,
+          reason: p.key,
+        );
+      }
+    });
+
+    test('QA S06-16 AC3 (round 7): a plan with fence modification in its '
+        "own words and the catalog's: the catalog's fills the item, the "
+        'own words stay a line of their own (nothing migrates); with no '
+        'work, the item lists the practice and its box is clear', () {
+      final catalog = parseCatalog(v5Text);
+      final entry = catalog.byKey('fence_modification')!;
+      final fromCatalog = planPractice(
+        'c',
+        entry.activity,
+        catalogKey: 'fence_modification',
+        description: entry.name,
+        unit: entry.defaultUnit,
+      );
+      final ownWords = planPractice(
+        'o',
+        Activity.habitatControl,
+        description: 'Fence modification',
+        unit: PracticeUnit.miles,
+        order: 1,
+      );
+      final idle = reportOf(practices: [fromCatalog, ownWords]).filledForm;
+      final item = idle.items.singleWhere(
+        (i) => i.item.key == 'habitat.fence_modification',
+      );
+      expect(item.practices, [fromCatalog]);
+      expect(item.hasWork, isFalse);
+      expect(item.box!.isChecked, isFalse);
+      expect(idle.ownLines.map((l) => l.practice), [ownWords]);
+      expect(idle.ownLines.single.reason, OwnLineReason.ownWords);
+    });
+  });
 }

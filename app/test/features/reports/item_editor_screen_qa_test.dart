@@ -12,6 +12,9 @@
 // past 200, Back with no change, a long app value typed into) and the
 // counter "12/2,000" (S06-9 AC1 as updated): emoji count one each, the
 // limit exactly, its colors and what a screen reader hears.
+//
+// QA Sprint 6 round 7 (2026-12-11): observation 18's test is no longer
+// "(as built)": the analyst closed it "No change" (T3).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -270,7 +273,9 @@ void main() {
       );
     });
 
-    testWidgets('QA S06-9 AC1 (round 5, as built, observation 18): 2,000 '
+    // Observation 18 was closed "No change" on 2026-12-11, so this test
+    // lost "(as built)" in QA round 7 (T3).
+    testWidgets('QA S06-9 AC1 (round 5, observation 18): 2,000 '
         'characters and a space read "2,001/2,000" in the error\'s color, '
         'but no error shows and Save writes the 2,000 characters: the '
         'counter counts the space typed, the check the trimmed text', (

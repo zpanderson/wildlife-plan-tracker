@@ -483,4 +483,109 @@ void main() {
       expect(readFiledOn('2027-01-15'), DateTime.utc(2027, 1, 15));
     });
   });
+
+  // QA Sprint 6 round 7 (2026-12-11): S06-14 AC1 as reworded on
+  // 2026-12-11: the repository refuses only a future day (the picker's
+  // range alone holds the first day), across the year's end, and writes
+  // over a stored date or an unreadable text.
+  group('QA S06-14 AC1 (round 7): setFiledOn', () {
+    Future<String?> stored(String id) async => (await ReportFileStates(
+      data.db,
+    ).allIncludingDeleted()).singleWhere((r) => r.id == id).filedOn;
+
+    test('QA S06-14 AC1 (round 7): a day before the build, and years '
+        'before it, are accepted: the repository refuses only a future '
+        'day', () async {
+      final id = newId();
+      await insertReportRow(
+        data.db,
+        id: id,
+        propertyId: property.id,
+        createdAt: '2027-01-10T15:00:00.000Z',
+      );
+      data.stamps.now = DateTime.utc(2027, 1, 20, 12);
+      await reports.setFiledOn(id, DateTime.utc(2027, 1, 9));
+      expect(await stored(id), '2027-01-09');
+      await reports.setFiledOn(id, DateTime.utc(2001, 3, 4));
+      expect(await stored(id), '2001-03-04');
+    });
+
+    test("QA S06-14 AC1 (round 7): across the year's end, half an hour "
+        'into Jan 1, 2027 local time, Dec 31, 2026 and Jan 1 are accepted '
+        'and Jan 2 is refused with nothing written', () async {
+      final id = newId();
+      await insertReportRow(data.db, id: id, propertyId: property.id);
+      data.stamps.now = localMoment(2027, 1, 1, 0, 30);
+      await reports.setFiledOn(id, DateTime.utc(2026, 12, 31));
+      expect(await stored(id), '2026-12-31');
+      await reports.setFiledOn(id, DateTime.utc(2027, 1, 1));
+      expect(await stored(id), '2027-01-01');
+      final before = await storedRows(data.db, 'reports', reportColumns);
+      await expectLater(
+        reports.setFiledOn(id, DateTime.utc(2027, 1, 2)),
+        throwsArgumentError,
+      );
+      // A local midnight is a date with no time of day; still a future day.
+      await expectLater(
+        reports.setFiledOn(id, DateTime(2027, 1, 2)),
+        throwsArgumentError,
+      );
+      // A millisecond past midnight is a time of day.
+      await expectLater(
+        reports.setFiledOn(id, DateTime.utc(2026, 12, 31, 0, 0, 0, 1)),
+        throwsArgumentError,
+      );
+      expect(await storedRows(data.db, 'reports', reportColumns), before);
+    });
+
+    test('QA S06-14 AC1 (round 7): another day over a filed date reports '
+        'both to the change sink; over a text that isn\'t a real date it '
+        'writes, and "Not filed" clears such a text', () async {
+      final sink = _RecordingSink();
+      final filing = ReportRepository(
+        data.db,
+        clock: data.stamps.clock,
+        currentUserId: data.stamps.currentUserId,
+        changeSink: sink,
+      );
+      await insertReportRow(
+        data.db,
+        id: 'filed',
+        propertyId: property.id,
+        filedOn: '2027-01-15',
+      );
+      await insertReportRow(
+        data.db,
+        id: 'odd',
+        propertyId: property.id,
+        filedOn: '2027-13-45',
+      );
+      await insertReportRow(
+        data.db,
+        id: 'odd-cleared',
+        propertyId: property.id,
+        filedOn: '2027-02-30',
+      );
+      data.stamps.now = DateTime.utc(2027, 1, 20, 12);
+
+      await filing.setFiledOn('filed', DateTime.utc(2027, 1, 18));
+      expect(sink.changes.single.before, {'filed_on': '2027-01-15'});
+      expect(sink.changes.single.after, {'filed_on': '2027-01-18'});
+
+      sink.changes.clear();
+      final replaced = await filing.setFiledOn(
+        'odd',
+        DateTime.utc(2027, 1, 19),
+      );
+      expect(replaced.filedOn, DateTime.utc(2027, 1, 19));
+      expect(sink.changes.single.before, {'filed_on': '2027-13-45'});
+      expect(sink.changes.single.after, {'filed_on': '2027-01-19'});
+
+      sink.changes.clear();
+      await filing.setFiledOn('odd-cleared', null);
+      expect(await stored('odd-cleared'), isNull);
+      expect(sink.changes.single.before, {'filed_on': '2027-02-30'});
+      expect(sink.changes.single.after, {'filed_on': null});
+    });
+  });
 }
