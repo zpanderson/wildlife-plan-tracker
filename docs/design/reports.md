@@ -445,7 +445,8 @@ sections keep the block rule as written.
 foundations review's 5.6: the mapping is "added by the reports pass").
 Section 7 lines them up: 42 catalog practices have one place on the
 form (a few share an item), five could go in several items, two have
-none, and two of the form's practices aren't in the catalog. A practice
+none, and two of the form's practices weren't in the catalog (S06-16
+added them in catalog version 5). A practice
 in the plan's own words (`catalogKey` null in `planned_practices.dart`)
 has no place either.
 
@@ -2342,7 +2343,7 @@ the year's answers, and they copy forward.
 | Prescribed Burning (`habitat.prescribed_burning`) | `prescribed_burning` | Acres (`loggedAmount`, acres); the burn date (`workDates`) | — |
 | Range Enhancement (Range Reseeding) (`habitat.range_enhancement`) | `range_reseeding` | Acres; the date | Seeding method; mixture; fertilized; weed control |
 | Brush Management (`habitat.brush_management`) | `brush_management` | Acres | Mechanical and its nine methods; chemical, kind and rate; design, width and length |
-| Fence Modification (`habitat.fence_modification`) | none | — | Target species; technique, gap widths and miles |
+| Fence Modification (`habitat.fence_modification`) | `fence_modification` (catalog version 5, S06-16) | — | Target species; technique, gap widths and miles |
 | Riparian management and enhancement (`habitat.riparian_management`) | `riparian_wetland_management` (may belong here) | — | Fencing; deferment and its season; vegetation and species |
 | Wetland enhancement (`habitat.wetland_enhancement`) | `riparian_wetland_management` (may belong here) | — | Its four boxes |
 | Habitat Protection for species of concern (`habitat.species_of_concern`) | `species_of_concern_habitat` | — | Its seven boxes |
@@ -2387,7 +2388,7 @@ Information" line)
 | Food plots (`food.food_plots`) | `food_plots_warm_season` (also checks "Warm season annual crops"), `food_plots_cool_season` (also checks "Cool season annual crops") | Size (`loggedAmount`, acres, both practices) | Fenced; irrigated; what was planted in each of the four plantings |
 | Feeders and mineral supplementation (`food.feeders_minerals`) | `feeders_and_minerals` | Number of feeders (`featureCount`, feeder) | Purpose; species; feed, mineral and feeder types; mineral dispensing and locations; year round, or when |
 | Managing tame pasture, old fields and croplands (`food.tame_pasture`) | `tame_pasture_old_fields_cropland` | — | Its three boxes |
-| Transition management of tame grass monocultures (`food.transition_management`) | none | — | Overseeding; species planted |
+| Transition management of tame grass monocultures (`food.transition_management`) | `tame_grass_transition` (catalog version 5, S06-16) | — | Overseeding; species planted |
 
 **6. Supplemental shelter**
 
@@ -2421,7 +2422,7 @@ Information" line)
 
 | Gap | Which | How it is shown |
 | --- | --- | --- |
-| On the form, not in the catalog | Fence Modification; Transition management of tame grass monocultures | The user can check them and fill them in on the review screen. S06-16 proposes adding both to the catalog |
+| On the form, not in the catalog | None since catalog version 5 (S06-16, 2026-12-11), which added `fence_modification` and `tame_grass_transition`. Before it: Fence Modification; Transition management of tame grass monocultures | The user can check them and fill them in on the review screen |
 | In the catalog, no item on the form | `forest_management`, `pond_tank_improvements` (the form's only pond item is under erosion control) | On a line of their own under their activity, marked "Not on TPWD's list for this activity" (6.6) |
 | In the plan's own words (`catalogKey` null) | Any | The same line of their own |
 | One catalog practice, several items | `riparian_wetland_management`; `forage_grazing_burning_reseeding`; `nongame_species_surveys`; `predator_management` and `predator_control_pre_fawning` | "May belong here" on each candidate; on its own line until the user puts it in one or more of them, each an `item_for` answer (6.6; updated on 2026-12-08, Q228) |
