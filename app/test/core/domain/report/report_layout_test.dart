@@ -27,6 +27,7 @@ import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/font_metrics.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/printable_text.dart';
@@ -1230,6 +1231,154 @@ void main() {
       );
       expect(places, isNotEmpty);
       expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+  });
+
+  // QA Sprint 6 round 10 (2026-12-11): S06-21 AC3 holds the advice to the
+  // PDF, so every text must be checked in the face the renderer prints it
+  // in (`pdf_report_sections.dart`'s `_block` and `_footer`). The bundled
+  // sans faces have the same characters, so a face mixed up can't show with
+  // them; here one face at a time is given Liberation Serif's characters,
+  // which lack U+263F, planted in every typed text.
+  group('QA S06-21 AC3 (round 10): each text is checked in the face it '
+      'prints in', () {
+    /// The texts of [block] as the renderer prints them, each with its face.
+    List<(String, ReportTextStyle)> printedTexts(ReportBlock block) =>
+        switch (block) {
+          ReportParagraph(:final text, :final style) => [(text, style)],
+          ReportHeading(:final text, :final style) => [(text, style)],
+          ReportRow(:final cells, :final style, :final firstStyle) => [
+            for (final (i, cell) in cells.indexed)
+              (cell, i == 0 ? firstStyle : style),
+          ],
+          ReportIndexLine(:final title) => [(title, ReportTextStyle.body)],
+          ReportPhotoBlock(:final details, :final missingCopyText) => [
+            (details, ReportTextStyle.detail),
+            (missingCopyText, ReportTextStyle.body),
+          ],
+          ReportMissingPhoto(:final message, :final details) => [
+            (message, ReportTextStyle.body),
+            (details, ReportTextStyle.detail),
+          ],
+          ReportDocumentImage(:final missingCopyText) => [
+            (missingCopyText, ReportTextStyle.body),
+          ],
+          _ => const [],
+        };
+
+    test('QA S06-21 AC3 (round 10): the four Liberation Sans faces have the '
+        'same characters, and every activity label prints whole in each, so '
+        '"Work by activity"\'s activity line checked in the body face, not '
+        'the italic one, prints the same', () {
+      final fonts = bundledFormFonts();
+      final regular = fonts[FormFontFile.sansRegular].codePoints.toSet();
+      for (final file in [
+        FormFontFile.sansBold,
+        FormFontFile.sansItalic,
+        FormFontFile.sansBoldItalic,
+      ]) {
+        expect(fonts[file].codePoints.toSet(), regular, reason: file.fileName);
+      }
+      for (final style in ReportTextStyle.values) {
+        expect(style.file, isNot(FormFontFile.serifRegular), reason: '$style');
+      }
+      for (final activity in Activity.values) {
+        for (final style in ReportTextStyle.values) {
+          expect(
+            printableText(activity.label, fonts[style.file]).replaced,
+            isEmpty,
+            reason: '${activity.label} in $style',
+          );
+        }
+      }
+    });
+
+    test('QA S06-21 AC3 (round 10): with one face lacking a planted '
+        'character, every block prints each text as its own face does, and '
+        'keeps one place for each "?" it prints', () {
+      const plant = '☿';
+      final bundled = bundledFormFonts();
+      expect(bundled[FormFontFile.sansRegular].has(plant.runes.single), true);
+      expect(bundled[FormFontFile.serifRegular].has(plant.runes.single), false);
+      final report = buildYearReport(
+        worstCaseInputs(plant: plant),
+        year: 2026,
+        today: reportToday,
+      );
+      final form = layoutForm(
+        report.form,
+        report.filledForm.printedValues,
+        bundled,
+      );
+      ReportLayout layoutIn(FormFonts fonts) =>
+          layoutReport(report, form: form, fonts: fonts, appVersion: '0.6.0+7');
+      // In the bundled faces the planted character prints everywhere.
+      final whole = layoutIn(bundled);
+      expect(whole.unprintable, isEmpty);
+      final wholeBlocks = whole.blocks.toList();
+      for (final block in wholeBlocks) {
+        // The helper reads every text the block has.
+        expect(
+          [for (final (text, _) in printedTexts(block)) text]..sort(),
+          [
+            ...texts([block]),
+          ]..sort(),
+          reason: '$block',
+        );
+      }
+
+      for (final lacking in [
+        FormFontFile.sansRegular,
+        FormFontFile.sansBold,
+        FormFontFile.sansItalic,
+      ]) {
+        final fonts = FormFonts({
+          for (final file in FormFontFile.values)
+            file: file == lacking
+                ? bundled[FormFontFile.serifRegular]
+                : bundled[file],
+        });
+        final layout = layoutIn(fonts);
+        final blocks = layout.blocks.toList();
+        expect(blocks, hasLength(wholeBlocks.length));
+        final name = report.cover.propertyName;
+        var places = 0;
+        for (final (i, block) in blocks.indexed) {
+          final want = printedTexts(wholeBlocks[i]);
+          final got = printedTexts(block);
+          expect(got, hasLength(want.length), reason: '$block');
+          var marks = 0;
+          for (final (k, (text, style)) in got.indexed) {
+            expect(style, want[k].$2, reason: '$block');
+            expect(
+              text,
+              printableText(want[k].$1, fonts[style.file]).text,
+              reason: '${lacking.name}: $block, text $k in $style',
+            );
+            marks += '?'.allMatches(text).length;
+          }
+          // The cover's repeats of the property's name, which Part I counts.
+          final repeat = want.any((t) => t.$1 == name);
+          expect(
+            block.unprintable,
+            hasLength(repeat ? 0 : marks),
+            reason: '${lacking.name}: $block',
+          );
+          places += block.unprintable.length;
+        }
+        expect(
+          layout.propertyName,
+          printableText(name, fonts[ReportTextStyle.footer.file]).text,
+        );
+        expect(layout.unprintable, hasLength(places));
+        expect(
+          reportUnprintablePlaces(report, fonts: fonts),
+          layout.unprintable,
+          reason: lacking.name,
+        );
+        // Each face is used for some typed text.
+        expect(places, greaterThan(0), reason: lacking.name);
+      }
     });
   });
 }
