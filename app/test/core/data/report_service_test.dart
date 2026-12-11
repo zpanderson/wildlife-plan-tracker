@@ -1290,4 +1290,66 @@ void readInputsTests() {
       }
     });
   });
+
+  // QA Sprint 6 round 11 (2026-12-11): what SQLite really holds when text,
+  // fractions, signs, exponents and out-of-range numbers are written to
+  // documents.size_bytes (INTEGER affinity converts what it can), and that
+  // every other field of every document reads as with no size at all.
+  group('QA S06-25 AC3 (round 11): stored sizes as SQLite keeps them', () {
+    List<Object?> fields(ReportDocument d) => [
+      d.id,
+      d.entryId,
+      d.kind,
+      d.fileName,
+      d.mimeType,
+      d.addedOn,
+      d.isOnPhone,
+    ];
+
+    test('QA S06-25 AC3 (round 11): text SQLite turns into a whole number '
+        'reads as it; text it keeps, a fraction, a negative, NaN, infinity '
+        'and a number past 2^63 read as null; the documents, their order '
+        'and their other fields are as with no size', () async {
+      final baseline = (await read()).documents;
+      expect(baseline.map((d) => d.sizeBytes), everyElement(isNull));
+      final cases = <(Object?, int?)>[
+        (' 8000000 ', 8000000),
+        ('+8000000', 8000000),
+        ('8e6', 8000000),
+        ('8000000.0', 8000000),
+        (-0.0, 0),
+        (1e16, 10000000000000000),
+        (9007199254740993, 9007199254740993),
+        ('-8000000', null),
+        ('8000000.5', null),
+        ('1e20', null),
+        (9.3e18, null),
+        ('0x10', null),
+        ('12abc', null),
+        (' ', null),
+        ('８０００', null),
+        ('x' * 10000, null),
+        (double.nan, null),
+        (double.infinity, null),
+        (double.negativeInfinity, null),
+      ];
+      for (final (stored, expected) in cases) {
+        // Every document of the year at once, so no row escapes the read.
+        await p.db.customStatement('UPDATE documents SET size_bytes = ?', [
+          stored,
+        ]);
+        final documents = (await read()).documents;
+        expect(
+          [for (final d in documents) d.sizeBytes],
+          [for (final _ in baseline) expected],
+          reason: 'stored $stored',
+        );
+        expect(
+          [for (final d in documents) fields(d)],
+          [for (final d in baseline) fields(d)],
+          reason: 'stored $stored',
+        );
+      }
+    });
+  });
 }
