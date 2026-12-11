@@ -2619,3 +2619,252 @@ into the PDF.
 architect, before the release:** observation 22 (the producer of a build
 with attached PDFs against S06-11 AC6). **For the analyst:**
 observations 24 and 25. Observations 14, 16 and 21 still stand.
+
+## Round 9: S06-22 and S06-23
+
+On 2026-12-11, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard 5177c3f` ("Merge QA Sprint 6 round 8 into
+sprint-06"; `git log -1` checked before any change). S06-22 is `0045bdf`
+(merged as `60e38d5`), S06-23 is `3fdf708` (merged as `4fcb591`). QA
+touched no file under `app/lib/`, `app/assets/` or `app/tool/`: each
+probe below changed one line and was restored with `git checkout` (`git
+status` shows neither folder changed). In `docs/backlog/sprint-06.md` QA
+changed only the Status lines of S06-22 and S06-23 and added round 9's
+observations. S06-21 was being built by another developer at the same
+time and is not in this round.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-22 "Built reports": "Open"'s messages, and the list while it loads (optional) | 4 | 4 | 0 | 0 | Done |
+| S06-23 "Stop" between photo copies (optional) | 2 | 2 | 0 | 0 | Done |
+
+- **Both stories pass; no defect.** "Open" says the documents section's
+  three texts by what failed, and nothing once the screen is left (D48).
+  "Built reports" is in its place in the first frame it is drawn again,
+  with "Build PDF" and "Export CSV" unmoved, at 320 dp and 200% text. A
+  failed read shows "The built reports couldn't be loaded." and the next
+  rows bring the list back. "Stop" while the copies are made ends the
+  build once the copy in progress ends; a build that isn't stopped makes
+  the same copies in the same order.
+- **The shared texts keep their words.** `fileNotOnPhoneMessage` and
+  `fileOpenFailedMessage` are character for character the two literals
+  they replace in `documents_section.dart` and `plan_files.dart` (the
+  diff, read). Before this round no test pinned the documents section's
+  (`openDocumentItem`'s) "not on this phone" and "couldn't be opened"
+  texts; QA's new test does, on the Entry screen. The import wizard's
+  (`openPlanDocument`) are pinned by "QA S01-8 AC12" and
+  `plan_files_qa_test.dart`, which pass.
+- **The merge lost nothing.** Against round 7's side (`ad4c094`), the
+  only lines gone from `built_reports_test.dart` are S06-13's replaced
+  test, and from `built_report_texts_test.dart` one header line
+  (rewritten); against the developer's side (`0045bdf`), both files only
+  gained round 7's tests. S06-22's groups come first, then round 7's QA
+  group. `builtReportsProvider` has its own doc comment again, right
+  above it and after `pdfsGoInProvider`'s, which now starts "Whether a
+  build puts attached PDFs' pages in" (round 8's review note, closed).
+- **S06-23's 60 photos, from the rows.** The developer's build test
+  hands the real `make` a `YearReport` of its own. QA added the step from
+  the database: 60 photos stored through `lib/`'s `PhotoRepository` on
+  three entries (20 each, the most an entry takes), read by the build's
+  own `buildYearReport` (no test file imported; T2 didn't stand in the
+  way). Stopped during the third copy, the build waits for it, starts no
+  fourth and ends stopped with nothing kept.
+- **No defect. Three observations, 26 to 28.** QA added 5 tests in three
+  existing files (`group('QA …')`s).
+
+### Results of analyze and test (round 9)
+
+Run from `app/` after `git reset --hard 5177c3f`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Nothing (codegen is up to date). Afterward, only QA's three changed test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test tool` | 1,240 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests | **10,670 passed, 12 skipped, all passed** (763 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 255 files, 3,844 passed, 4 skipped (22:17), with `report_photo_copies_test.dart`, `report_providers_test.dart` and `entry_documents_test.dart`. Shard 2: 254 files, 3,508 passed, 6 skipped (26:22), with `report_build_service_qa_test.dart` and `built_report_texts_test.dart`. Shard 3: 254 files, 3,318 passed, 2 skipped (29:19), with `report_build_service_test.dart`, `built_reports_test.dart` and `report_screen_qa_test.dart`. Round 8's 10,652 plus 18: S06-22's 7 (6 new, S06-13's one replaced, and 2 texts), S06-23's 6 and QA's 5. The 12 skipped are round 8's 12. Each shard ran alone, one after another, with no other `flutter` command of QA's running; each ends "All tests passed!" and no test is reported failed |
+
+Logs are in the session's scratchpad with the prefix `qa-s06-r9-`.
+
+**Probes.** Each changed one line, ran the named tests, and was restored
+with `git checkout` (none is in the tree):
+
+| Change | Tests | Result |
+| --- | --- | --- |
+| P1. `report_screen.dart`: the screen's `ref.listen` made dead (`if (DateTime.now().year < 0) ref.listen(…)`) | `built_reports_test.dart`, `report_screen_qa_test.dart` | 2 fail: "S06-22 AC2 …" and the first "S06-22 AC3 …" (its broadcast reads are missed while the list is out of the tree); round 6's 320 dp test passes |
+| P2. `built_reports.dart`: `if (read.hasError)` made `if (false)` | `built_reports_test.dart` | 2 fail: both "S06-22 AC3" tests |
+| P3. `report_screen.dart`: `fileNotFound` says `pdfOpenFailedMessage` | `built_reports_test.dart` | 1 fails: "S06-22 AC1: a file not on this phone says …" |
+| P4. `report_providers.dart`: `retry: noRetry` removed | `built_reports_test.dart`, `report_providers_test.dart` (before QA's test) | All pass: the developer's tests fail the read with a `StateError`, and Riverpod's default retry passes over an `Error` (observation 27) |
+| P4b. The same, with QA's new test | `report_providers_test.dart`, `built_reports_test.dart` | 1 fails: "QA S06-22 AC3 (round 9) …": read 2 times, not 1 |
+| P5. `report_screen.dart`: `_open`'s `if (!asked.still) return;` removed | `built_reports_test.dart` | 1 fails: "S06-22 AC1: an answer that comes after the screen was left shows nothing (D48)" |
+| P6. `report_photo_copies.dart`: `stop()` always false | `report_photo_copies_test.dart`, `report_build_service_test.dart`, `report_build_service_qa_test.dart` | 7 fail: the four `make` tests of "S06-23" (AC1 ×3, and AC2's one check per picture), the build's "S06-23 AC1", and QA's two AC1 tests; both build-level AC2 tests pass |
+| P7. `report_build_service.dart`: step 2 passes `stopped: null` | the same three | 3 fail: the build's "S06-23 AC1" and QA's two AC1 tests; the `make` tests pass |
+| P8. `report_photo_copies.dart`: the thumbnails' check removed | the same three | 2 fail: "S06-23 AC1: "Stop" is read before each picture …" and the `make` AC2 test (7 checks, not 8) |
+| P9. `report_photo_copies.dart`: the photos' check removed | the same three | 7 fail, as P6 |
+
+### S06-22 "Built reports": "Open"'s messages, and the list while it loads (round 9)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `built_reports_test.dart`, "S06-22 AC1" (2), read and run: a report not on this phone says "This file is no longer on this phone." with the opener not asked (the fake opener's default answer is "opened", so the text is `BuiltReportFiles.open`'s own `fileNotFound`); the opener's `fileNotFound` says the same; `noAppToOpen` says "No app on this phone can open PDF files. Install one from the Play Store and try again."; `failed` says "This file couldn't be opened."; each alone; `opened` says nothing; each of the three answered after Back shows nothing and throws nothing (D48). `built_report_texts_test.dart`, "S06-22 AC1": the three texts as literals and as the documents section's. Code read: `_open` maps all four `DocumentOpenResult`s with an exhaustive `switch`, after `asked.still`. Matches "Texts and labels" ("Open" fails, S06-22 AC1). QA round 9: "QA S06-22 AC1 (round 9) …" (`entry_documents_test.dart`): the Entry screen's documents section says the same two texts for a file not stored (opener not asked), the opener's `fileNotFound` and `failed`. Probes P3, P5 | PASS |
+| 2 | "S06-22 AC2" (1), read and run: 320 dp (640 × 1600 at 2.0) and 200% text, two reports, scrolled to "Export CSV"; twice, jumped to the top (the list's key out of the tree, `skipOffstage: false`) and back: in the first frame (`pump()`, not settled) both rows are there and "Build PDF" and "Export CSV" are at their settled places, and still there once settled. Code read: `build` holds `builtReportsProvider` for the shown property and year with `ref.listen` (after the years are known; a new year listens to its own key, and the old one is let go). Probe P1 | PASS |
+| 3 | "S06-22 AC3" (2), read and run: the text under the "Built reports" heading in place of the rows, no "No PDF built for 2026 yet."; "Export CSV" writes and "Build PDF" builds (its end's message shows) with the text still there; the next read brings the rows back; and on the stored rows, a repository whose list fails, then a new build's row change brings both rows back. `built_report_texts_test.dart`, "S06-22 AC3". Drift's watch stream stays open after a failed read (drift 2.35.4's `QueryStream.fetchAndEmitData` adds the error to its listeners and reads again on the next table change; `watchListed` is a plain `map`). QA round 9: "QA S06-22 AC3 (round 9) …" (`report_providers_test.dart`): a failed read (an exception, as drift's) is the provider's error, not loading, read once in 1.2 s (no retry), and the next rows replace it. Probes P2, P4, P4b | PASS |
+| 4 | "S06-22 AC4" (1), read and run: until the first read, no rows, no "No PDF built for 2026 yet.", no failed text, and "Build PDF" at most the heading's padding and its own gap (16) below the heading; then "No PDF built for 2026 yet.". Code read: `read.value == null` and no error draws `SizedBox.shrink()` | PASS |
+
+**The replaced S06-13 test.** S06-13's "an open that fails, finds no app,
+or finds no file on this phone says "This file couldn't be opened."" made
+three checks: (a) `failed` says "This file couldn't be opened."; (b)
+`noAppToOpen` says it too; (c) a report not on this phone, with the
+opener set to answer "opened", says it, and the opener isn't asked. (a) is
+kept word for word; (b) is what S06-22 AC1 changes ("Texts and labels":
+"S06-22 splits them"), and is now its own text; (c) is kept with its new
+text, the opener at its default "opened" and `opener.calls` empty, and
+the new test adds the opener's own `fileNotFound`, the "only one text"
+check, `opened` saying nothing and D48 for all three. Nothing was lost.
+
+**The developer's readings.**
+
+1. *A failed read after rows were shown replaces them until the next
+   change.* Fits AC3 ("in place of the list", "the list comes back when a
+   read succeeds"; AC3 doesn't say when a read is made). Leaving the
+   screen and coming back also reads afresh: the provider is
+   `autoDispose`, and the screen's listen goes with the screen. A read
+   that fails on the phone can't be made; the widget tests check it.
+2. *A file that goes between the check and the opener reads "no longer on
+   this phone".* Fits AC1: at the time of the open the file isn't on this
+   phone, and `openDocumentItem` and `openPlanDocument` map the opener's
+   `fileNotFound` the same way. Observation 26 is the one case where the
+   screens still differ.
+3. *The documents section's texts moved to constants, same words.*
+   Confirmed (above).
+
+The round 6 test that scrolls until "Build PDF" stays
+(`report_screen_qa_test.dart`, "QA S06-13 (round 6): two built reports
+…") passes with and without the listen (P1). It isn't "(as built)"; QA
+leaves it as it is, since it checks overflow and touch targets, not the
+jump.
+
+### S06-23 "Stop" between photo copies (round 9)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_build_service_test.dart`, "S06-23 AC1" (1), read and run: the build's real `ReportPhotoCopies.make` with `HeldCopyMaker(holdAt: 3)` over 60 photos with display copies in the store; "Stop" while copy 3 is held; the outcome waits (not ended after 100 ms), then is `ReportBuildStopped`; exactly photos 1 to 3 started; the renderer's marker absent; no `reports` or `file_states` row, nothing under `reports/` or the work folder; `report_copies` empty. `report_photo_copies_test.dart`, "S06-23" (3 for AC1): `make` alone with 60 photos (3 started and returned, the folder deleted with them); stopped during each of 6 copies in turn (photos, thumbnails, documents: exactly that many started and returned); stopped before the first (none). "Stopped. No PDF was saved." for `ReportBuildStopped`: `build_progress_test.dart` and `report_screen_qa_test.dart` (S06-13's), run in the shards. Code read: `stop()` before each photo, thumbnail and document, before the "missing" and "not a page" skips; `return done()` inside the `try`, so the folder goes back to the service, whose `finally` deletes it after `if (build._stopped) return const ReportBuildStopped();`. QA round 9: "QA S06-23 AC1 (round 9) …" (2) in `report_build_service_qa_test.dart`, with the 60 photos as rows (below). Probes P6, P7, P9 | PASS |
+| 2 | `report_photo_copies_test.dart`, "S06-23 AC2": `make` with a `stopped` that is always false against `make` without one: the same requests (source, target name, size, quality) in the same order (3 photos, 3 thumbnails, 2 documents), the same files, sizes and bytes; 8 checks for 8 pictures. `report_build_service_test.dart`, "S06-23 AC2": 60 photos then 60 thumbnails started in order, the render had all 120 on disk, the PDF kept, the folder gone. S06-12 AC5 and AC6's own tests in `report_photo_copies_test.dart` are unchanged (the diff only adds after them) and pass. QA round 9: "QA S06-23 AC2 (round 9) …": the 60 stored photos copied once each in the entries' order, then thumbnails only, the render ran, one row. Probe P8 | PASS |
+
+**The signature change.** `FolderCopies.call` (`report_build_fakes.dart`)
+gained the optional `bool Function()? stopped` and nothing else. In QA's
+round 6 file, `throwing` gained the parameter only; `held` gained it and
+passes it on to the real `make` (`stopped: stopped`), one step more than a
+signature. It changes nothing there: `held` waits for `make` to end before
+the test taps "Stop", so `stopped` is false for every check. No
+expectation changed in either file (the diff, read), and "QA S06-13 AC2
+(round 6): "Stop" while the copies are being made …" passes, run alone and
+in shard 2. The typedef's `stopped` is optional, so `report_providers.dart`'s
+tear-off fits unchanged.
+
+**The 60 photos.** The developer's build test gives the real `make` a
+`YearReport` of 60 photos and ignores the build's own (photo-less) year,
+so the service's part (passing "Stop") and `make`'s part are real, but
+the step from the rows to the copies is not in that test. As AC1 is
+written ("a build making the copies of a year with 60 photos"), the
+developer's tests prove it: nothing in the stop logic depends on where
+the year came from, and S06-12's tests cover the rows-to-copies step. QA
+closed the remaining gap anyway, without a test file import: 60 photos
+added through `lib/`'s `PhotoRepository.addAll` with `PreparedPhoto`s
+built in the test (three entries of 20, `maxPhotosPerTarget`), each
+display copy in the store. "QA S06-23 AC1 (round 9): "Stop" while the
+third of 60 stored photos is copied …" holds the third copy: the build
+hasn't ended after 200 ms, three copies started, each a stored photo's;
+then stopped, the render never ran (the round 6 renderer's notes absent),
+the copies' folder gone, no `reports` row, nothing in the store but the
+photos' own files, the work folder empty. A second test stops during the
+first copy (one started). No further test is needed.
+
+**The probe the main session named** (P6: the stop check out of `make`):
+AC1's tests fail, the developer's four and QA's two; so does the `make`
+AC2 test, which counts the checks.
+
+### Observations (round 9; not defects)
+
+26. **A store that throws reads differently on two screens** (low). On
+    the report screen `BuiltReportFiles.open` answers `failed` ("This
+    file couldn't be opened.") when the file store itself throws (for
+    example the app's folder can't be found); the documents section's
+    `openDocumentItem` treats the same throw as "This file is no longer
+    on this phone.". Each fits its own AC (S06-22 AC1's "any other
+    failure"); the developer's reading 3 ("the same failure reads the
+    same on the three screens") holds for the opener's answers, not for
+    this case. Rare: `LocalFileStore` throws only when the documents
+    folder can't be found. No change suggested; no "(as built)" test.
+27. **Tests that fail a provider's read with an `Error` can't see
+    Riverpod's retry** (low; for the developers). Riverpod 3's default
+    retry passes over `Error`s, so with S06-22's `retry: noRetry` taken
+    out, the developer's AC3 tests (a `StateError`) still pass (P4).
+    Drift's failures are exceptions (`SqliteException`), which it does
+    retry. QA's new provider test fails the read with an exception and
+    pins the one read (P4b). For future tests of watched rows: fail them
+    with an `Exception`. No "(as built)" test.
+28. **"Texts and labels" still reads "As built (S06-13) …" for the two
+    S06-22 rows** (low; for the analyst). "The list of built reports
+    can't be read" says "As built (S06-13) it shows nothing", and "Open"
+    fails says "As built (S06-13) every failure shows the last; S06-22
+    splits them". Both are now history; a tidy at the release.
+
+### T1 to T3 for the new and changed test files (round 9)
+
+- **T1.** QA's tests are `group('QA …')`s in their units' test files:
+  `report_build_service_qa_test.dart` (the build service's QA file: the
+  60 stored photos, 3 tests), `report_providers_test.dart` (the
+  providers: the built list's failed read, 1) and
+  `entry_documents_test.dart` (the Entry screen's documents section,
+  nested in its "S03-18 AC5 to AC7" group to use its setup, 1). The
+  round is in each name.
+- **T2.** QA's new imports are `dart:async`, and `lib/`'s
+  `photo_repository.dart`, `display_copy.dart`, `photo_labels.dart`,
+  `photo_type.dart`, `prepared_photo.dart` and `report_repository.dart`.
+  No test file imports another; `test/test_imports_allowed.txt` is
+  unchanged. The developer's new imports are `lib/` and `test/support/`
+  (`report_copy_fakes.dart`, `report_fixtures.dart`, `test_app.dart`).
+- **T3.** S06-22 and S06-23 add no "(as built)" test; S06-22 AC4's test
+  ("nothing shows … until it arrives") pins what AC4 asks, so it is not
+  one. **46** "(as built)" tests remain, as after round 8: Sprint 5's
+  45, as listed in its report, and observation 22's, until the analyst
+  and the architect decide it.
+
+### Review of the code (round 9)
+
+| Rule | Finding |
+| --- | --- |
+| D48 | `_open` checks `asked.still` after the await, before any text (P5) |
+| D10, layers | `built_report_texts.dart` (core/domain) imports only `plan_document.dart` in core/domain; the screen imports `document_opener.dart` for the enum only, as before. `report_photo_copies.dart` and the service gain no import |
+| NFR-15 | Nothing blocks: the failed list leaves "Build PDF" and "Export CSV" usable (AC3) |
+| Offline, secrets | No network, package, key or client ID |
+| Dead code, wording | `pdfOpenFailedMessage` stays for the third case, used. The `ReportCopiesMaker` and `make` doc comments say what `stopped` does. `builtReportsProvider`'s doc comment restored (round 8's note). American spelling throughout |
+| Obvious bugs | None found. A stop during the copies returns the partial folder inside the `try`, so the service's `finally` deletes it; a stop before the first picture makes an empty folder, deleted the same way |
+
+### Sprint 6 (v0.6.0) status after round 9
+
+- S06-1 to S06-20: as after round 8.
+- S06-21: not in this round (being built).
+- S06-22: **Done** (round 9).
+- S06-23: **Done** (round 9).
+
+**Open defects:** none.
+
+**The owner's phone steps for S06-22 and S06-23** (not acceptance
+criteria; after round 6's and round 8's steps): (1) with two built PDFs,
+on a small phone with large text, scroll "Built reports" out of view and
+back, slowly and quickly: "Build PDF" and "Export CSV" don't move; (2)
+with every PDF app disabled, "Open" says "No app on this phone can open
+PDF files. Install one from the Play Store and try again."; (3) round 6's
+step 4 again: on a year with many photos, tap "Stop" while "Building the
+PDF…" is making the copies, and time it to "Stopped. No PDF was saved.":
+about one photo's copy, not the whole year's. The failed read of the list
+and a file gone between the check and the opener can't be made on a
+phone; the widget tests check them.
+
+**For the owner:** nothing to decide. **For the analyst:** observation 28
+(and still 24 and 25). **For the developers:** observation 27. **For the
+analyst and the architect, before the release:** observation 22, still
+open. Observations 14, 16, 21 and 26 stand.

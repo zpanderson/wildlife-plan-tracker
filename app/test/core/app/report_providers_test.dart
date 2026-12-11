@@ -1,6 +1,7 @@
 // S06-5: core/app/report_providers.dart, the year's report for a property
 // and a year, worked out again when its rows change (S06-8 AC7 relies on
 // it).
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
@@ -168,4 +170,65 @@ void main() {
     addTearDown(none.dispose);
     expect(none.read(pdfsGoInProvider), isFalse);
   });
+
+  // QA Sprint 6 round 9 (2026-12-11): S06-22 AC3's provider. A failed read
+  // is the list's error and is not read again on its own (`retry:
+  // noRetry`, as the app's other watched rows, D01-1); the next value of
+  // the rows' stream brings the list back.
+  group('QA S06-22 AC3 (round 9): builtReportsProvider after a failed '
+      'read', () {
+    test('QA S06-22 AC3 (round 9): a failed read is the error, read once '
+        '(no retry), and the next rows replace it', () async {
+      final rows = StreamController<List<ListedReport>>();
+      addTearDown(rows.close);
+      final repository = _CountingReportRepository(app, rows.stream);
+      final container = ProviderContainer(
+        overrides: [
+          ...app.overrides,
+          reportRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+      final seen = <AsyncValue<List<ListedReport>>>[];
+      container.listen(
+        builtReportsProvider((propertyId: 'p1', year: 2026)),
+        (_, next) => seen.add(next),
+        fireImmediately: true,
+      );
+      // An exception, as drift's own (`SqliteException`): Riverpod's default
+      // retry passes over an `Error`, so a `StateError` couldn't tell.
+      rows.addError(const FileSystemException('QA: the database failed'));
+      // Riverpod's default retry would read again after 200 ms, then more.
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      expect(repository.reads, 1);
+      expect(seen.last.hasError, isTrue);
+      expect(seen.last.isLoading, isFalse);
+
+      rows.add(const []);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(seen.last.hasError, isFalse);
+      expect(seen.last.value, isEmpty);
+      expect(repository.reads, 1);
+    });
+  });
+}
+
+/// The app's report repository, whose list of built reports is [rows],
+/// counting how often it is asked for it.
+class _CountingReportRepository extends ReportRepository {
+  _CountingReportRepository(TestApp app, this.rows)
+    : super(
+        app.db,
+        clock: app.clock,
+        currentUserId: () async => 'local:test-user',
+      );
+
+  final Stream<List<ListedReport>> rows;
+  var reads = 0;
+
+  @override
+  Stream<List<ListedReport>> watchListed(String propertyId, int year) {
+    reads++;
+    return rows;
+  }
 }
