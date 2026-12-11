@@ -385,6 +385,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       formPages: pages?.pageCount,
       longAnswers: pages == null ? 0 : longAnswerCount(pages),
       pdfBytes: estimatedPdfBytes(report),
+      pdfsGoIn: ref.watch(pdfsGoInProvider),
     );
     final router = GoRouter.of(context);
     return [

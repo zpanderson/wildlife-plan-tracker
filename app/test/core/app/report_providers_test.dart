@@ -14,6 +14,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repo
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
+import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
@@ -153,5 +154,18 @@ void main() {
         isNot(contains(ReportSection.work)),
       );
     });
+  });
+
+  test('S06-15 AC8: PDFs go in with PDFium\'s reader, the app\'s, and not '
+      'with NoPdfPages', () {
+    final app = ProviderContainer();
+    addTearDown(app.dispose);
+    expect(app.read(pdfPagesProvider), isA<PdfiumPdfPages>());
+    expect(app.read(pdfsGoInProvider), isTrue);
+    final none = ProviderContainer(
+      overrides: [pdfPagesProvider.overrideWithValue(const NoPdfPages())],
+    );
+    addTearDown(none.dispose);
+    expect(none.read(pdfsGoInProvider), isFalse);
   });
 }
