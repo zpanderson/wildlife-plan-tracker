@@ -39,6 +39,10 @@ Sources:
   section 9's "Changes proposed on 2026-12-11 (round 4)"); and
   `docs/qa/sprint-06-report.md`, rounds 7 and 8 (observations 21 to 25
   and round 7's review of the code).
+- (Added on 2026-12-11, the last backlog pass.)
+  `docs/qa/sprint-06-report.md`, rounds 9 to 11 (observations 26 to 36
+  and QA's view of the readings), and the handoffs of S06-21, S06-24
+  and S06-25.
 
 **What this plan rests on.** D49 to D55 are accepted (O65), with five
 bundled font files and the form's measuring scripts in Python, run by
@@ -140,6 +144,32 @@ that names the Drive file. Round 7's two notes on the code are decided
 gains items 23 and 24. No new question for the owner; nothing stored
 changes.
 
+(Updated on 2026-12-11 for QA's rounds 9 to 11 and the last backlog
+pass, at `sprint-06` commit `09989c9`.) Every story is `Done`. S06-17 is
+`Done` except AC8, which waits for O66. Observations 26 to 36 are
+settled in the tables of QA's rounds 9 to 11, and none needs a fix
+before the release, so there is no new story:
+
+- **"No change":** 26, 30 (S06-21 AC2 gains a sentence on the cover's
+  repeats of Part I, as built and tested), 31, and 34 (the per-stage
+  time limits stand; no build-wide deadline).
+- **No code change:** 27, a test rule for later sprints.
+- **Tidied in this pass:** 28.
+- **Later stories, in "Out of scope for v0.6.0":** 29, 35 (tolerant
+  reads of `documents.size_bytes`, with the sync design pass), 36 (a
+  missing photo adds nothing to the estimate), and 33 (pdfrx's save
+  token, only if the owner's phone step finds "Stop" slow).
+- **With observation 16's phone run:** 32.
+
+The readings of S06-21, S06-24 and S06-25 are decided ("Developers'
+readings from S06-21, S06-24 and S06-25"). S06-24's readings 1 and 2
+are corrected, there and in its handoff. "Texts and labels" now states
+v0.6.0 as built in every row. "Gaps and readings of the design", 10,
+says the 3 minutes limits each stage. "Release conditions" is rewritten
+to the current state, and the new "For the release notes" lists every
+sentence the notes need. No new question for the owner; nothing stored
+changes.
+
 **Story numbers.** S06-1 to S06-17 keep the design's numbers, so its
 cross-references hold. S06-18 is S05-29, moved from v0.5.0. S05-17 is
 not carried as a story ("Carried from Sprint 5", below, says why).
@@ -229,6 +259,7 @@ assets.
 | v0.6.0 QA round 4, observations 15 to 17; the readings of S06-8, S06-9, S06-11, S06-12 and S06-20 | "QA round 4's defect and observations 15 to 17" and "Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20", below; S06-21 (optional) (added on 2026-12-10) |
 | v0.6.0 QA rounds 5 and 6, observations 18 to 20; the readings of S06-13, S06-14, S06-15 and S06-16 | "QA round 5's observation 18", "QA round 6's observations 19 and 20" and "Developers' readings from S06-13 to S06-16", below; S06-22 and S06-23 (optional), S06-15 AC8 (added on 2026-12-11) |
 | v0.6.0 QA rounds 7 and 8, observations 21 to 25 and round 7's review of the code; the architect's round 4 (observation 22 closed "No change"; a stop flag for observation 25) | "QA round 7's observation 21" and "QA round 8's observations 22 to 25", below; "Texts and labels" ("The PDF"), S06-11 AC6, S06-15 AC9; S06-24 and S06-25 (optional); "Out of scope for v0.6.0" (added on 2026-12-11) |
+| v0.6.0 QA rounds 9 to 11, observations 26 to 36; the readings of S06-21, S06-24 and S06-25 | "QA round 9's observations 26 to 28", "QA round 10's observations 29 to 32", "QA round 11's observations 33 to 36" and "Developers' readings from S06-21, S06-24 and S06-25", below; S06-21 AC2's sentence; "Texts and labels"; "Out of scope for v0.6.0"; "Release conditions" and "For the release notes" (added on 2026-12-11, the last backlog pass) |
 
 ## Build order
 
@@ -451,7 +482,7 @@ app" where they need to say what the pages are.
 | The screen's year choice (S06-7 AC1) | "Year" (the year selector's label) | Existing |
 | The screen's parts, top to bottom (S06-8 AC1 to AC6, S06-13 AC4) | "Before you build", "The form", "The package", "Built reports" | Design 6.1 |
 | The form's part headings and item titles (S06-8 AC2) | As the form's file gives them (`parts`) | The form |
-| The link beside each Part I line but the year's (S06-8 AC2; updated on 2026-12-10: the year isn't in Property details, so its line has no link; S06-8's reading 4, corrected in S06-9's next fix) | "Edit in Property details" | Analyst |
+| The link beside each Part I line but the year's, which has none because the year isn't in Property details (S06-8 AC2; updated on 2026-12-10: S06-8's reading 4; tidied on 2026-12-11: as built in S06-9's fix) | "Edit in Property details" | Analyst |
 | A value's source (S06-8 AC3) | "From your log", "From the map", "From property details", "You wrote this", "Copied from 2025". None for a value the report itself gives (the year, Part V's attachments): no sixth source (updated on 2026-12-10: as built, S06-8's reading 2) | Design 6.1 |
 | A Part II box's reading (S06-8 AC2, S06-6 AC4) | "Met"; "In progress: 40 of 60 acres" (an activity with one practice in progress that has an amount; otherwise "In progress"); "Not started"; "Not in plan" | Design 6.1 (`ActivityState`); the "otherwise" is the analyst's |
 | Part II's hint for unplanned work, or work outside the plan's years, alone (S06-6 AC4) | "Unplanned work logged; it may not count until the plan is amended." | Design 6.6 (the period added) |
@@ -460,7 +491,7 @@ app" where they need to say what the pages are.
 | A candidate item for a practice with several (S06-6 AC6, S06-8 AC4, S06-9 AC7) | "Your plan's "Riparian and wetland management" may belong here."; button "Put it here"; on an item the practice was put in, button "Take it out" (updated on 2026-12-08 for Q228), with the practice's description (the plan's words) above it, so two practices put in one item can be told apart (updated on 2026-12-10: as built, S06-8's reading 1) | Design 6.6; the buttons are the analyst's |
 | The line on a past year (S06-8 AC5) | "Owner and property details are today's. Change a line here if it was different in 2024." | Design 6.6 |
 | Part V on the screen (S06-8 AC2 and AC8) | "The signature and date are left blank, for you to sign in ink." (AC2); "Sign and date: page 9" (AC8: the page that draws the date's blank) | Analyst (design 6.1's sense); design 6.7 and 7 |
-| The package part (S06-8 AC6) | "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents"; "31 photos, 4 documents", "1 photo, 1 document", "0 photos, 0 documents"; "About 12 MB", in whole megabytes, rounded, at least 1, so "About 1 MB" for any estimate under 1.5 MB (updated on 2026-12-10: the forms for one and none and the rounding, as built, S06-8's reading 1). As built the estimate counts the photos only; with S06-25 (optional) it adds the attached PDFs that go in and the image documents (added on 2026-12-11: observation 24) | Analyst |
+| The package part (S06-8 AC6) | "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents"; "31 photos, 4 documents", "1 photo, 1 document", "0 photos, 0 documents"; "About 12 MB", in whole megabytes, rounded, at least 1, so "About 1 MB" for any estimate under 1.5 MB (updated on 2026-12-10: the forms for one and none and the rounding, as built, S06-8's reading 1). The estimate is 150 KB, plus 250 KB for each photo (one not on this phone too) and for each image document in the package and on this phone, plus the stored size of each attached PDF that goes in: on this phone, in the package, and with a known size of at most 50 MB. It reads no file (S06-25; added on 2026-12-11: observation 24; tidied on 2026-12-11 for v0.6.0 as built. Observation 36 leaves the missing photo's 250 KB for a later change) | Analyst |
 | The screen's buttons (S06-7, S06-13) | "Build PDF", "Export CSV" | Design 6.1 |
 | The screen when the form's file can't be loaded (S06-7) | "The annual report form couldn't be loaded." (About's text, below) | Analyst |
 | The screen when the year's report can't be worked out for any other reason, such as a database error (S06-7) | "This year's report couldn't be loaded." (updated on 2026-12-10: as built in S06-7, its reading 1) | Analyst |
@@ -471,11 +502,11 @@ app" where they need to say what the pages are.
 | --- | --- | --- |
 | The item editor's title | The item's title, from the form's file | The form |
 | The item editor's button (AC2) | "Save" (added on 2026-12-10: as built, S06-9's reading 2) | Existing (the other editors) |
-| A box of several lines, its counter (AC1) | "12/2,000": user-perceived characters, then the limit with its comma, as "Use 2,000 characters or fewer" writes it. As built it is Flutter's own "12/2000"; S06-9's next fix sets it (added on 2026-12-10: S06-9's reading 2). It counts the text as typed, spaces at its ends included, and turns the error's color past the limit, while Save checks the trimmed text: 2,000 characters and a trailing space read "2,001/2,000" in red, with no error under the field, and save the 2,000 (updated on 2026-12-11: as built, observation 18 closed "No change") | Analyst |
+| A box of several lines, its counter (AC1) | "12/2,000": user-perceived characters, then the limit with its comma, as "Use 2,000 characters or fewer" writes it (added on 2026-12-10: S06-9's reading 2; tidied on 2026-12-11: as built in S06-9's fix, in place of Flutter's own "12/2000"). It counts the text as typed, spaces at its ends included, and turns the error's color past the limit, while Save checks the trimmed text: 2,000 characters and a trailing space read "2,001/2,000" in red, with no error under the field, and save the 2,000 (updated on 2026-12-11: as built, observation 18 closed "No change") | Analyst |
 | The editor when it can't load (AC1) | "This year's report couldn't be loaded."; when the form's file is what failed, "The annual report form couldn't be loaded." (added on 2026-12-10: as built, S06-9's reading 2; the report screen's two texts) | Analyst |
 | A field with an answer, its button (AC3) | "Use the app's value" | Design 6.1 |
 | A copied answer, its line and button (AC4) | "Copied from 2025"; "Keep" | Design 6.1 |
-| The offer when the year has no answers and an earlier year has an answer that "Start from last year" copies (AC4; updated on 2026-12-10: observation 15, S06-9's next fix) | Button "Start from 2025's answers", with the line "Copies what usually stays the same: Part III, practice details and Additional Information." | Design 6.1 (button); analyst (line) |
+| The offer when the year has no answers and an earlier year has an answer that "Start from last year" copies (AC4; updated on 2026-12-10: observation 15; tidied on 2026-12-11: as built in S06-9's fix) | Button "Start from 2025's answers", with the line "Copies what usually stays the same: Part III, practice details and Additional Information." | Design 6.1 (button); analyst (line) |
 | The screen's menu (AC4) | "Copy answers from 2025" | Design 6.1 |
 | After copying (AC4) | "Copied 37 answers from 2025." / "Copied 1 answer from 2025." / "No answers to copy from 2025." | Analyst |
 | A field over its length (AC1; S06-4 AC2) | "Use 200 characters or fewer" / "Use 2,000 characters or fewer" (`tooLongMessage`) | Existing |
@@ -500,9 +531,9 @@ is the text alone.
 | Copied answers not looked at | "4 answers copied from 2025 haven't been looked at." / "1 answer copied from 2025 hasn't been looked at." | Note | Analyst |
 | A practice may belong in one of several items (while none of its candidates is answered `yes`) | "Your plan's "Riparian and wetland management" could go under more than one item. Choose where it goes in Part IV." (updated on 2026-12-08: with Q228's answer it can go in several, so "Choose one" became "Choose where it goes") | Note | Analyst |
 | Photos not on this phone | "3 photos aren't on this phone. They print as a box with their caption." / "1 photo isn't on this phone. It prints as a box with its caption." (updated on 2026-12-10: the form for one, as built in S06-6) | Note | Analyst (design 6.7's case) |
-| Documents not on this phone, or that can't go into the PDF | "2 documents aren't on this phone and will only be listed." / "1 document isn't on this phone and will only be listed." / "2 documents can't be put into the PDF and will be listed as "Sent separately"." / "1 document can't be put into the PDF and will be listed as "Sent separately"." (updated on 2026-12-10: the forms for one, as built in S06-6). "Can't be put into the PDF" counts the documents on this phone that are neither an image nor, once S06-15's PDFium reader is in, a PDF: Word, ODT, RTF and text files. While the app reads no PDF (`NoPdfPages`, or S06-15 slipping) it counts PDFs too, as built. A PDF that turns out damaged, locked or over 50 MB is only known at the build, and is then listed "Sent separately" in the PDF; the advice doesn't count it (updated on 2026-12-11: S06-15's reading 2, S06-15 AC8) | Note | Analyst |
-| Characters that won't print | "Some characters can't be printed and will show as "?": "☐" in Brush Management, Additional Information." With several: each character once, with the first place it is, joined with "; ", up to five characters; then ", and 1 more place" or ", and 3 more places", counting every place of a character that isn't the one named, and every place of the characters after the fifth; then the period. So one character in three places reads `"☐" in Brush Management, Additional Information, and 2 more places.` (Updated on 2026-12-10: the format as built in S06-6, its reading 9, which replaces "and 3 more places after five".) With S06-21 (optional), the evidence sections' places follow the form's, in the package's order: "Cover and contents", "Summary", "Work by activity, Feb 3, 2026" (the entry's start date), "Photos, Feb 4, 2026" (the date of the photo's details line), "Supporting documents, Mar 5, 2026" (the date added). (Added on 2026-12-10: S06-12's reading 7.) | Recommendation | Analyst (design 6.7's case) |
-| Over 20 MB | "The PDF will be about 26 MB. Many mail services refuse files over 20 MB." (after a build, "The PDF is 26 MB. …"). Before a build it reads "About N MB"'s estimate, which leaves out attached PDFs and image documents until S06-25 (optional); after a build, the file's real size (added on 2026-12-11: observation 24). Advice only, never a block (NFR-15) | Recommendation | Analyst (design 6.7) |
+| Documents not on this phone, or that can't go into the PDF | "2 documents aren't on this phone and will only be listed." / "1 document isn't on this phone and will only be listed." / "2 documents can't be put into the PDF and will be listed as "Sent separately"." / "1 document can't be put into the PDF and will be listed as "Sent separately"." (updated on 2026-12-10: the forms for one, as built in S06-6). "Can't be put into the PDF" counts the documents on this phone that are neither an image nor a PDF: Word, ODT, RTF and text files, since PDFium puts attached PDFs' pages in. A PDF that turns out damaged, locked or over 50 MB is only known at the build, and is then listed "Sent separately" in the PDF; the advice doesn't count it (updated on 2026-12-11: S06-15's reading 2, S06-15 AC8; tidied on 2026-12-11: v0.6.0 ships S06-15, and only tests use `NoPdfPages`, with which PDFs are counted too) | Note | Analyst |
+| Characters that won't print | "Some characters can't be printed and will show as "?": "☐" in Brush Management, Additional Information." With several: each character once, with the first place it is, joined with "; ", up to five characters; then ", and 1 more place" or ", and 3 more places", counting every place of a character that isn't the one named, and every place of the characters after the fifth; then the period. So one character in three places reads `"☐" in Brush Management, Additional Information, and 2 more places.` (Updated on 2026-12-10: the format as built in S06-6, its reading 9, which replaces "and 3 more places after five".) The evidence sections' places follow the form's, in the package's order: "Cover and contents", "Summary", "Work by activity, Feb 3, 2026" (the entry's start date; a group's heading takes its first entry's), "Photos, Feb 4, 2026" (the date of the photo's details line), "Supporting documents, Mar 5, 2026" (the date added). (Added on 2026-12-10: S06-12's reading 7; built in S06-21.) The property's name counts once, at Part I's tract name: the cover's title, its "Property" fact and the footers add no place while Part I prints the same name, and the cover's name is a "Cover and contents" place when Part I's is typed over. The cover's other repeats of Part I (owners, counties, accounts) are "Cover and contents" places of their own. (Updated on 2026-12-11: as built, S06-21's readings 1 and 3; observation 30 closed "No change".) | Recommendation | Analyst (design 6.7's case) |
+| Over 20 MB | "The PDF will be about 26 MB. Many mail services refuse files over 20 MB." (after a build, "The PDF is 26 MB. …"). Before a build it reads "About N MB"'s estimate ("The package", above, which counts the attached PDFs that go in and the image documents, S06-25); after a build, the file's real size. "Over" is more than 20,000,000 bytes (added on 2026-12-11: observation 24; tidied on 2026-12-11: as built in S06-25). Advice only, never a block (NFR-15) | Recommendation | Analyst (design 6.7) |
 | Answers longer than their blanks change the form's length | "Three answers are longer than their blanks. The form will have 10 pages, not 9." (numbers in words up to ten, as the design's example); for one, "One answer is longer than its blank. The form will have 10 pages, not 9." (updated on 2026-12-10: the form for one, as built in S06-6). Shown only when the form has more pages than nine | Note | Design 6.10 |
 | The form's revision, always (every report prints the form, O68) | "These pages are the app's copy of TPWD's form PWD 888-W7000 (07/08), not TPWD's file. Check with your appraisal district that it accepts them." | Note, last in the list | Design 6.10 |
 
@@ -512,22 +543,22 @@ is the text alone.
 | --- | --- | --- |
 | While building (S06-13 AC10) | "Building the PDF…", with "Stop" | Analyst; "Stop" design 6.1 |
 | Leaving while it builds (S06-13 AC7) | Title "Stop building the PDF?"; "The PDF isn't finished. Leaving stops it."; buttons "Keep building", "Stop and leave" | Analyst |
-| After "Stop" (S06-13 AC10) | "Stopped. No PDF was saved." As built, "Stop" tapped while the photo copies are made shows it once every copy is made; with S06-23 (optional), once the picture being copied is done (added on 2026-12-11: observation 19) | Analyst |
+| After "Stop" (S06-13 AC10) | "Stopped. No PDF was saved." "Stop" tapped while the photo copies are made shows it once the picture being copied is done (S06-23), and while attached PDFs' pages are put in, once the insert reaches its next check (S06-24) (added on 2026-12-11: observation 19; tidied on 2026-12-11: as built in S06-23 and S06-24) | Analyst |
 | A failed build (S06-13 AC10) | "The PDF couldn't be built." | Analyst |
-| A build stopped by the time limit (S06-13 AC10) | "The PDF took too long to build and was stopped." | Analyst |
+| A build stopped by the time limit (S06-13 AC10) | "The PDF took too long to build and was stopped." Shown when a render passes its 3-minute limit. An insert of attached PDFs' pages that passes its own 3-minute limit isn't shown as a failure: the PDF is rendered again with those PDFs listed "Sent separately", under a 3-minute limit of its own (F7). (Added on 2026-12-11: as built, observation 34.) | Analyst |
 | A finished build (S06-13 AC10) | "PDF built: 38 pages, 4.2 MB." | Analyst |
 | A built report's row (S06-13 AC4) | "Built Dec 8, 2026"; under it "Plan version 2 · App 0.6.0 · 38 pages · 4.2 MB"; with no plan, "No plan in effect · …" | Analyst |
 | Its buttons (S06-13 AC5, AC6; S06-14 AC1) | "Open", "Share", "Delete"; "Mark as filed" | Design 6.1 |
 | No report built yet (S06-13 AC4) | "No PDF built for 2026 yet." | Analyst |
-| The list of built reports can't be read (S06-22 AC3) | "The built reports couldn't be loaded." under "Built reports". As built (S06-13) it shows nothing. (Added on 2026-12-11: observation 20.) | Analyst (the pattern of "This year's report couldn't be loaded.") |
+| The list of built reports can't be read (S06-22 AC3) | "The built reports couldn't be loaded." under "Built reports", in place of the list; the list comes back with the next read that succeeds. Before the first read, nothing shows under "Built reports" (S06-22 AC4). (Added on 2026-12-11: observation 20; tidied on 2026-12-11: as built in S06-22, observation 28.) | Analyst (the pattern of "This year's report couldn't be loaded.") |
 | "Delete"'s dialog (S06-13 AC6) | Title "Delete this PDF?"; "The PDF built on Dec 8, 2026 will be removed from this phone."; buttons "Delete", "Cancel" | Analyst |
 | A refused or failed delete (S06-13 AC6) | "The PDF couldn't be deleted." (Added on 2026-12-11: as built, S06-13's reading 1.) | Analyst (the pattern of "The entry couldn't be deleted.") |
-| "Open" fails (S06-13 AC5; S06-22 AC1) | The documents section's three, by what failed: a file not on this phone, "This file is no longer on this phone."; no app that opens PDFs, "No app on this phone can open PDF files. Install one from the Play Store and try again." (`noAppToOpenMessage`); any other failure, "This file couldn't be opened." As built (S06-13) every failure shows the last; S06-22 splits them. (Updated on 2026-12-11: S06-13's reading 2.) | Existing (`documents_section.dart`, `plan_document.dart`) |
+| "Open" fails (S06-13 AC5; S06-22 AC1) | The documents section's three, by what failed: a file not on this phone, "This file is no longer on this phone."; no app that opens PDFs, "No app on this phone can open PDF files. Install one from the Play Store and try again." (`noAppToOpenMessage`); any other failure, "This file couldn't be opened.", which here includes a file store that throws (the app's folder can't be found), where the documents section says "This file is no longer on this phone." (Updated on 2026-12-11: S06-13's reading 2; tidied on 2026-12-11: as built in S06-22, observations 26, closed "No change", and 28.) | Existing (`documents_section.dart`, `plan_document.dart`) |
 | "Share" fails (S06-13 AC5) | "The PDF couldn't be shared." | Analyst |
 | The shared PDF's name (S06-13 AC5) | "2026 Annual Report - Home Ranch.pdf" | Design 6.8 |
 | The CSV's name (S06-7 AC2) | "2026 entries - Home Ranch.csv" | Design 6.9 |
 | A failed CSV (S06-7 AC5) | "The CSV file couldn't be written." | Analyst |
-| A CSV written but not shared (the share sheet fails; S06-13 AC11) | "The CSV file couldn't be shared." As built in S06-7 a failed share shows "The CSV file couldn't be written."; S06-13 splits the two, beside "The PDF couldn't be shared." (Added on 2026-12-10: S06-7's reading 2.) | Analyst |
+| A CSV written but not shared (the share sheet fails; S06-13 AC11) | "The CSV file couldn't be shared.", beside "The PDF couldn't be shared."; "The CSV file couldn't be written." is for a file that wasn't written (S06-7 AC5). (Added on 2026-12-10: S06-7's reading 2; tidied on 2026-12-11: as built in S06-13.) | Analyst |
 | "Mark as filed"'s date (S06-14 AC1) | Date picker titled "Filed on"; today by default; its days run from the build's local date (today, if the phone's clock is behind it) to today; the row then shows "Filed Jan 15, 2027" and a button "Not filed" that clears it (updated on 2026-12-11: the first day, as built, S06-14's reading 2) | Analyst |
 | A refused or failed write of "Mark as filed" or "Not filed" (S06-14 AC1) | "The filing date couldn't be saved." (Added on 2026-12-11: as built, S06-14's reading 1.) | Analyst (the pattern of "The answers couldn't be saved.") |
 | A built report's row, "1 page" | Never shown: every report prints the form's nine pages, so the row always reads "38 pages". (Added on 2026-12-11: as built, S06-13's reading 2.) | Analyst |
@@ -555,9 +586,9 @@ is the text alone.
 | A photo's source (S06-12 AC5) | "Taken in the app", "From the gallery" | Existing (PHO-10), design 6.7 |
 | A photo's details line, under its picture (S06-12 AC5) | "Feb 4, 2026 · 30.75102, -98.67541 · Taken in the app": the date taken, else the entry's date, else the date added; a part with no value is left out with its " · ". The caption is the paragraph under it (added on 2026-12-10: as built, S06-12's reading 4) | Analyst |
 | A photo this phone doesn't hold (S06-12 AC5) | "This photo wasn't on the phone that built the report." | Design 6.7 (the period added) |
-| A picture this phone holds whose report copy couldn't be made (S06-12 AC5, AC6) | In its frame, "This photo couldn't be added to the report." / for an image document, "This image couldn't be added to the report." A thumbnail without a copy stays an empty frame, with no words: it is a fifth of a row, and the advice and the photo's own entry say the rest. (Added on 2026-12-10: S06-12's reading 5; S06-12's next fix.) | Analyst |
+| A picture this phone holds whose report copy couldn't be made (S06-12 AC5, AC6) | In its frame, "This photo couldn't be added to the report." / for an image document, "This image couldn't be added to the report." A thumbnail without a copy stays an empty frame, with no words: it is a fifth of a row, and the advice and the photo's own entry say the rest. (Added on 2026-12-10: S06-12's reading 5; tidied on 2026-12-11: as built in S06-12's fix.) | Analyst |
 | The documents list, a document's lines (S06-12 AC6) | Its name; then "Receipt · Mar 5, 2026" (the kind's label and the date added), with " · Sent separately" when it is one; then its entry, "Feb 3, 2026 · Brush management". (Added on 2026-12-10: as built, S06-12's reading 3.) | Analyst |
-| A document this phone doesn't hold, in the list (S06-12 AC6) | " · Not on the phone that built the report", in place of " · Sent separately" (it prints as neither a page nor a file sent). As built it has no mark; S06-12's next fix adds it. (Added on 2026-12-10: S06-12's reading 3.) | Analyst (the pattern of the missing photo's sentence) |
+| A document this phone doesn't hold, in the list (S06-12 AC6) | " · Not on the phone that built the report", in place of " · Sent separately" (it prints as neither a page nor a file sent). (Added on 2026-12-10: S06-12's reading 3; tidied on 2026-12-11: as built in S06-12's fix.) | Analyst (the pattern of the missing photo's sentence) |
 | A document not put into the PDF (S06-12 AC6, S06-15 AC2) | "Sent separately" | Design 6.7 |
 | The app's footer, from the cover on (S06-12 AC2) | "Home Ranch · 2026 · Page 12 of 38" | Design 6.7 |
 | The form's own footer | "PWD 888-W7000 (07/08)", the page number, and "." as the measured file has them | The form |
@@ -6064,7 +6095,14 @@ in "Work by activity" without a word.
    advice and its one format (S06-6's reading 9: each character once, at
    its first place, up to five, then ", and n more places"). The
    property's name counts once, where the form prints it (Part I); the
-   cover's title and the footers repeat it and add no place. [unit]
+   cover's title and the footers repeat it and add no place. (Updated on
+   2026-12-11: observation 30 closed "No change". The cover's "Property"
+   fact repeats the name too and adds no place. When Part I's tract name
+   is typed over, the cover's name is a "Cover and contents" place. The
+   cover's other repeats of Part I, the owners' names, the counties and
+   the accounts, are "Cover and contents" places of their own, as AC3
+   counts every place that prints "?". This states what was built and
+   tested; no test changes.) [unit]
 3. Given S06-12 AC1's worst-case report with one character the fonts
    lack planted in every text a person can type, then the places the
    advice counts are exactly the places the PDF's sections print "?"
@@ -6602,6 +6640,20 @@ files, all passed; the skips are the suite's own).
   save ends) is not interrupted; a stop then is read at the first chunk.
 - The tests wait on real time (a few seconds in the build's AC2 test).
 
+*Corrected by the analyst on 2026-12-11* (QA round 11, observations 33
+and 34; "Developers' readings from S06-21, S06-24 and S06-25"). The
+first bullet's reason is only partly right. In pdfrx_engine 0.10.7,
+`PdfDocumentSaveCancellationToken` is a plain class whose
+`throwIfCancelled` is called in each block PDFium writes to the spool,
+so a subclass that reads `stopped` would end the encoding partway. The
+callback runs only once the encoding is done. The callback was one of
+the two ways the notes allowed; the token is a later story only if a
+phone finds "Stop" slow. And a build can take three time limits, not
+two: the render's, the insert's and, when the insert runs out, F7's
+second render's, 3 minutes each. Before them come up to 30 s for each
+PDF's page count and the photo copies. That is about 9.5 minutes at
+worst with one PDF. The per-stage limits stand.
+
 ### S06-25 The size before a build counts attached PDFs and image documents (optional)
 
 Status: Done (QA Sprint 6 round 11: AC1 to AC5 pass; the developer's two readings confirmed, observations 35 and 36 for the analyst)
@@ -6949,9 +7001,12 @@ S06-23 Done. No defect.
 
 | # | What | Where it goes |
 | --- | --- | --- |
-| 26 | **A store that throws reads differently on two screens.** On the report screen `BuiltReportFiles.open` answers `failed` ("This file couldn't be opened.") when the file store itself throws (the app's folder can't be found); the documents section's `openDocumentItem` treats the same throw as "This file is no longer on this phone.". Each fits its AC (S06-22 AC1's "any other failure"); S06-22's reading 3 holds for the opener's answers, not this case. Rare. Low | No change suggested. No "(as built)" test |
-| 27 | **Tests that fail a provider's read with an `Error` can't see Riverpod's retry.** Riverpod 3's default retry passes over `Error`s, so with S06-22's `retry: noRetry` taken out the developer's AC3 tests (a `StateError`) still pass. Drift's failures are exceptions (`SqliteException`), which it retries. QA's "QA S06-22 AC3 (round 9) …" (`report_providers_test.dart`) fails the read with an exception and pins the one read. Low | The developers: fail watched rows with an `Exception` in future tests. No "(as built)" test |
-| 28 | **"Texts and labels" still reads "As built (S06-13) …" for S06-22's two rows** ("The list of built reports can't be read": "As built (S06-13) it shows nothing"; "Open" fails: "As built (S06-13) every failure shows the last; S06-22 splits them"). Both are history now that S06-22 is Done. Low | The analyst, a tidy at the release |
+| 26 | **A store that throws reads differently on two screens.** On the report screen `BuiltReportFiles.open` answers `failed` ("This file couldn't be opened.") when the file store itself throws (the app's folder can't be found); the documents section's `openDocumentItem` treats the same throw as "This file is no longer on this phone.". Each fits its AC (S06-22 AC1's "any other failure"); S06-22's reading 3 holds for the opener's answers, not this case. Rare. Low | No change suggested. No "(as built)" test. **Decided (2026-12-11): "No change".** When the store itself throws, the file may still be there. "This file couldn't be opened." is true either way, where "no longer on this phone" may not be. The documents section's older reading (S02-10's) belongs to no Sprint 6 story, and changing it would change three screens for a case that happens only when `LocalFileStore` can't find the app's documents folder. "Texts and labels" ("Open" fails) records the difference |
+| 27 | **Tests that fail a provider's read with an `Error` can't see Riverpod's retry.** Riverpod 3's default retry passes over `Error`s, so with S06-22's `retry: noRetry` taken out the developer's AC3 tests (a `StateError`) still pass. Drift's failures are exceptions (`SqliteException`), which it retries. QA's "QA S06-22 AC3 (round 9) …" (`report_providers_test.dart`) fails the read with an exception and pins the one read. Low | The developers: fail watched rows with an `Exception` in future tests. No "(as built)" test. **Decided (2026-12-11): no code change; a test rule for later sprints.** S06-22's one read is pinned by QA's test, which fails the read with an exception. The rule goes into the next sprint's backlog beside the test rules ("Out of scope for v0.6.0") |
+| 28 | **"Texts and labels" still reads "As built (S06-13) …" for S06-22's two rows** ("The list of built reports can't be read": "As built (S06-13) it shows nothing"; "Open" fails: "As built (S06-13) every failure shows the last; S06-22 splits them"). Both are history now that S06-22 is Done. Low | The analyst, a tidy at the release. **Done (2026-12-11, the last backlog pass).** Both rows now state v0.6.0's behavior, and every other row of "Texts and labels" was read for wording that said "as built … until" an optional story, or "with S06-NN (optional)", or "the next fix". Those rows were rewritten too, each dated: Part I's link, "The package", the counter, the offer, the documents' and characters' advice, "Over 20 MB", "Stop", the time limit, the CSV's share, and the pictures and documents not on the phone |
+
+**T3:** none of 26 to 28 has an "(as built)" test. (Added on
+2026-12-11.)
 
 ## QA round 10's observations 29 to 32
 
@@ -6960,10 +7015,10 @@ No defect.
 
 | # | What | Where it goes |
 | --- | --- | --- |
-| 29 | **The footers' `repeat: true` isn't what keeps them out.** In `_ReportLayouter.run`, `assert(_pending.isEmpty, …)` comes before the footers' `_p(report.cover.propertyName, …, repeat: true)`, and nothing takes what that call records. With `repeat: false` every test passes and the places are the same (QA's probe J). Harmless today; the flag only states the intent. Low | The developers, the next time `report_layout.dart` is touched: move the assert after the footers' `_p`, so a record nothing takes is caught there too. No "(as built)" test |
-| 30 | **The cover's other repeats of Part I count; the property's name doesn't.** The owners' names, the counties and the accounts print in Part I and again on the cover, and each adds a "Cover and contents" place beside its Part I place; only the property's name counts once (AC2 says so for the name alone). The advice names each character once, so this only adds 1 to "and n more places". AC3 holds either way (every "?" is counted). Low | The analyst: keep ("No change"; AC2 as written), or treat the cover's repeats of Part I's other answers as the name is. No "(as built)" test |
-| 31 | **While the form's pages aren't known, a character in the property's name is named nowhere.** The cover's repeats add no place while Part I prints the name (reading 1), and the screen adds the form's places only once `yearFormPagesProvider` has a value: while it is worked out, or if it fails, the advice leaves the name's character out. The build lays out the same form, so a form that fails fails the build too. Momentary on the screen. Low | No change suggested. No "(as built)" test |
-| 32 | **The screen's isolate now does two passes when the report changes.** S06-21's places (reading 4: 146 to 173 ms on QA's host for the worst case; the developer's 106 to 400 ms) run beside observation 16's `layoutForm`, on each change of the report while the report screen is in the navigation stack. AC5 (1 second in CI; no page laid out) holds. Low | Observation 16's phone run (the owner's phone steps, round 10's step 2): if the two show as a stall, both move off the screen's isolate together. No "(as built)" test |
+| 29 | **The footers' `repeat: true` isn't what keeps them out.** In `_ReportLayouter.run`, `assert(_pending.isEmpty, …)` comes before the footers' `_p(report.cover.propertyName, …, repeat: true)`, and nothing takes what that call records. With `repeat: false` every test passes and the places are the same (QA's probe J). Harmless today; the flag only states the intent. Low | The developers, the next time `report_layout.dart` is touched: move the assert after the footers' `_p`, so a record nothing takes is caught there too. No "(as built)" test. **Decided (2026-12-11): a later tidy; no change for v0.6.0.** Today the flag only states the intent, and every place is right (QA's probe J). The next story that changes `report_layout.dart` moves the assert ("Out of scope for v0.6.0") |
+| 30 | **The cover's other repeats of Part I count; the property's name doesn't.** The owners' names, the counties and the accounts print in Part I and again on the cover, and each adds a "Cover and contents" place beside its Part I place; only the property's name counts once (AC2 says so for the name alone). The advice names each character once, so this only adds 1 to "and n more places". AC3 holds either way (every "?" is counted). Low | The analyst: keep ("No change"; AC2 as written), or treat the cover's repeats of Part I's other answers as the name is. No "(as built)" test. **Decided (2026-12-11): "No change"; S06-21 AC2 says so.** The owners' names, the counties and the accounts on the cover are places where the PDF prints "?", and AC3 holds the advice to every such place. The name is the one exception, because it repeats in every page's footer and in the cover's title, where counting would swamp the count. Treating the other repeats as the name is treated would need each cover fact compared with its Part I text. They can differ: the cover always names an account's county, and a Part I answer can be typed over. All that would save is 1 in "and n more places", since the advice already names each character once. S06-21 AC2 gains a sentence saying so, and names the cover's "Property" fact, which repeats the name too (updated on 2026-12-11). No test changes: S06-21 AC3's test already holds every cover place but the name's two |
+| 31 | **While the form's pages aren't known, a character in the property's name is named nowhere.** The cover's repeats add no place while Part I prints the name (reading 1), and the screen adds the form's places only once `yearFormPagesProvider` has a value: while it is worked out, or if it fails, the advice leaves the name's character out. The build lays out the same form, so a form that fails fails the build too. Momentary on the screen. Low | No change suggested. No "(as built)" test. **Decided (2026-12-11): "No change",** as QA suggests. The gap lasts only until `yearFormPagesProvider` has a value. A form that fails to lay out fails the build too, so no PDF prints that "?" unless the advice has named it |
+| 32 | **The screen's isolate now does two passes when the report changes.** S06-21's places (reading 4: 146 to 173 ms on QA's host for the worst case; the developer's 106 to 400 ms) run beside observation 16's `layoutForm`, on each change of the report while the report screen is in the navigation stack. AC5 (1 second in CI; no page laid out) holds. Low | Observation 16's phone run (the owner's phone steps, round 10's step 2): if the two show as a stall, both move off the screen's isolate together. No "(as built)" test. **Decided (2026-12-11): no change for v0.6.0; the phone run decides.** AC5 holds, and only a phone can show whether the two passes stall. If round 10's step 2 shows a stall, a story in the next sprint moves both off the screen's isolate together ("Out of scope for v0.6.0") |
 
 **T3:** none of 29 to 32 has an "(as built)" test. (Added on
 2026-12-11.)
@@ -6975,10 +7030,37 @@ S06-24 and S06-25 Done. No defect.
 
 | # | What | Where it goes |
 | --- | --- | --- |
-| 33 | **S06-24's reading 1: pdfrx's save token could stop PDFium's own encoding, and the callback can't.** The developer read "Stop" in `saveTo`'s callback, which S06-24's notes allow. In pdfrx_engine 0.10.7 that callback is called only once PDFium has written the whole file to pdfrx's spool (`pdf_document_save.dart`: "Native PDFium finishes encoding before invoking this callback"). The token, though, is checked in each block PDFium writes to the spool (`pdfium_file_write.dart`, `writeAndSignal`), so it would end the encoding partway. The reading's reason ("its flag is set, not read from a function") is only partly right: `PdfDocumentSaveCancellationToken` is a plain class, and a subclass whose `throwIfCancelled` reads `stopped` would work, since 0.10.7 calls `throwIfCancelled`. Either way no file is left, because pdfrx deletes its `pdfrx-save-*` folder when the save ends. All that changes is how soon "Stop" or the limit takes effect while a large PDF is encoded. Low | The analyst: no change for v0.6.0. If the owner's phone step (S06-24's "Stop" during a large PDF's pages) is slow, a later story can add the token. No "(as built)" test |
-| 34 | **S06-24's reading 2: a build can take three time limits, not two.** First the render (3 min), then the insert (its own 3 min). If the insert runs out of time, F7 renders the file again with a 3-minute limit of its own (`_render` calls itself with the job without attached pages, and `RenderRun.start` gets `timeLimit` again). Before these come the page counts (30 s for each PDF, `attachedPdfReadLimit`) and the photo copies. With one PDF that is about 9.5 minutes at worst. This fits S06-24, whose notes say the limit is unchanged, and S06-13 AC2. Since S06-24, "Stop" ends every stage promptly, so nobody has to sit out the limits. Low | The analyst: correct the reading to three limits, and decide whether a build-wide deadline is wanted (a later story) or the per-stage limits stand. No "(as built)" test |
-| 35 | **S06-25's reading 1, confirmed: the app's other reads of `documents` fail on a text `size_bytes`.** QA checked it with a temporary test, since deleted. `DocumentRepository.getById` on a row whose `size_bytes` is 'abc' throws `FormatException` ("Invalid radix-10 number"), and on 1.5 it reads 1. `watchForProperty`, `withoutContentHash`, `allIncludingDeleted` and `PlanDocumentRepository.documentsFor` map the same typed row. The column has no CHECK, and `PRAGMA integrity_check` doesn't check types, so a restored backup (or, later, sync) can bring such a value in; the app itself only writes whole numbers. The report reads through `readInputs`, which now reads it tolerantly. A side note: `readStoredSizeBytes`'s whole-`double` branch can't be reached through SQLite, because INTEGER affinity stores every whole REAL within 64 bits as an INTEGER. What stays REAL is a fraction, an infinity or a number past 2^63, and those read as null anyway. Harmless. Low | The analyst: whether a later story makes those reads tolerant too (D16, D17), or a restore checks the column. No "(as built)" test |
-| 36 | **S06-25's reading 2: a photo not on this phone still adds 250,000 bytes, while an image document not on this phone adds nothing** (AC4). For each missing photo the estimate errs high by 250 KB, which is the safe side for advice that warns. The two rules differ only because AC4 says so for documents, while S06-8's estimate counted every photo. Low | The analyst: whether a missing photo should add nothing too (one line in `estimatedPdfBytes`, plus S06-8 AC6's wording), or it stays as it is. No "(as built)" test |
+| 33 | **S06-24's reading 1: pdfrx's save token could stop PDFium's own encoding, and the callback can't.** The developer read "Stop" in `saveTo`'s callback, which S06-24's notes allow. In pdfrx_engine 0.10.7 that callback is called only once PDFium has written the whole file to pdfrx's spool (`pdf_document_save.dart`: "Native PDFium finishes encoding before invoking this callback"). The token, though, is checked in each block PDFium writes to the spool (`pdfium_file_write.dart`, `writeAndSignal`), so it would end the encoding partway. The reading's reason ("its flag is set, not read from a function") is only partly right: `PdfDocumentSaveCancellationToken` is a plain class, and a subclass whose `throwIfCancelled` reads `stopped` would work, since 0.10.7 calls `throwIfCancelled`. Either way no file is left, because pdfrx deletes its `pdfrx-save-*` folder when the save ends. All that changes is how soon "Stop" or the limit takes effect while a large PDF is encoded. Low | The analyst: no change for v0.6.0. If the owner's phone step (S06-24's "Stop" during a large PDF's pages) is slow, a later story can add the token. No "(as built)" test. **Decided (2026-12-11): the reading is corrected; no change for v0.6.0; the token is a later story only if the phone step is slow.** The correction is in "Developers' readings from S06-21, S06-24 and S06-25" (S06-24, 1) and S06-24's handoff. The callback was one of the two ways S06-24's notes allowed, so AC1 holds. Nothing is left on the phone either way, and the owner can leave at any time. So the token is worth its reliance on pdfrx's internals only if round 11's step 2 shows "Stop" taking much longer than a few seconds on a large PDF. The story's outline is in "Out of scope for v0.6.0" |
+| 34 | **S06-24's reading 2: a build can take three time limits, not two.** First the render (3 min), then the insert (its own 3 min). If the insert runs out of time, F7 renders the file again with a 3-minute limit of its own (`_render` calls itself with the job without attached pages, and `RenderRun.start` gets `timeLimit` again). Before these come the page counts (30 s for each PDF, `attachedPdfReadLimit`) and the photo copies. With one PDF that is about 9.5 minutes at worst. This fits S06-24, whose notes say the limit is unchanged, and S06-13 AC2. Since S06-24, "Stop" ends every stage promptly, so nobody has to sit out the limits. Low | The analyst: correct the reading to three limits, and decide whether a build-wide deadline is wanted (a later story) or the per-stage limits stand. No "(as built)" test. **Decided (2026-12-11): the reading is corrected, and the per-stage limits stand; no build-wide deadline, no story.** The correction is in "Developers' readings from S06-21, S06-24 and S06-25" (S06-24, 2), S06-24's handoff and "Gaps and readings of the design", 10: three 3-minute limits, the render's, the insert's and F7's second render's, after up to 30 s for each PDF's page count and the photo copies, which no limit bounds. That is about 9.5 minutes at worst with one PDF. Each limit is there to end a stage that hangs, not to set how long the owner waits. Since S06-23 and S06-24, "Stop" ends every stage at its next check, and leaving asks first (D43). A deadline across the stages would stop a slow build that is still making progress on an older phone, save nothing, and need its own text and a time chosen before any device check. The constants are corrected after the device checks (S06-11 AC9, S06-12 AC7) |
+| 35 | **S06-25's reading 1, confirmed: the app's other reads of `documents` fail on a text `size_bytes`.** QA checked it with a temporary test, since deleted. `DocumentRepository.getById` on a row whose `size_bytes` is 'abc' throws `FormatException` ("Invalid radix-10 number"), and on 1.5 it reads 1. `watchForProperty`, `withoutContentHash`, `allIncludingDeleted` and `PlanDocumentRepository.documentsFor` map the same typed row. The column has no CHECK, and `PRAGMA integrity_check` doesn't check types, so a restored backup (or, later, sync) can bring such a value in; the app itself only writes whole numbers. The report reads through `readInputs`, which now reads it tolerantly. A side note: `readStoredSizeBytes`'s whole-`double` branch can't be reached through SQLite, because INTEGER affinity stores every whole REAL within 64 bits as an INTEGER. What stays REAL is a fraction, an infinity or a number past 2^63, and those read as null anyway. Harmless. Low | The analyst: whether a later story makes those reads tolerant too (D16, D17), or a restore checks the column. No "(as built)" test. **Decided (2026-12-11): a later story; no release-notes sentence.** Every read of `documents` will map `size_bytes` through one tolerant reader, as `readInputs` does, so a stray value reads as an unknown size (D16, D17). Whether a restore or a merge also refuses or cleans such values is the sync design pass's project-wide question on INTEGER columns (observation 3), so the two go together. That comes before the sync sprint's first merge of rows, and before v1.0 at the latest (O15) ("Out of scope for v0.6.0", with the methods, what fails and the tests). It doesn't hold v0.6.0. No app version writes anything but a whole number there, so such a value takes a hand-edited backup or, later, another writer. Then the documents' screens can't read the row, and the start-up sweep and hash backfill do nothing (both are guarded, and the sweep reads the rows before it deletes anything), but no data is lost and the report still builds. For the same reason the release notes say nothing: no file the app writes holds such a value, and a sentence would give the reader nothing to do. QA's side note (the whole-`double` branch SQLite never reaches) is harmless: no change |
+| 36 | **S06-25's reading 2: a photo not on this phone still adds 250,000 bytes, while an image document not on this phone adds nothing** (AC4). For each missing photo the estimate errs high by 250 KB, which is the safe side for advice that warns. The two rules differ only because AC4 says so for documents, while S06-8's estimate counted every photo. Low | The analyst: whether a missing photo should add nothing too (one line in `estimatedPdfBytes`, plus S06-8 AC6's wording), or it stays as it is. No "(as built)" test. **Decided (2026-12-11): a later change; v0.6.0 as built.** A missing photo prints as a box with its caption, with no picture, so it should add nothing, as a missing image document doesn't. One rule is easier to explain than two. It doesn't hold v0.6.0: the estimate errs high, the safe side for advice that warns, and the real size shows after the build. Photos missing from this phone are rare until sync, and then common, so the change goes with the per-photo constant's correction after S06-12 AC7's device check, and in the sync sprint at the latest ("Out of scope for v0.6.0"). "Texts and labels" ("The package") records v0.6.0's rule |
+
+**T3:** none of 33 to 36 has an "(as built)" test; 45 remain, all Sprint
+5's (QA round 11). (Added on 2026-12-11.)
+
+## Developers' readings from S06-21, S06-24 and S06-25
+
+From the handoffs of 2026-12-11, with QA's view. S06-21's are numbered
+as its handoff numbers them and were checked in QA's round 10. S06-24's
+are numbered as QA's round 11 numbers them: its handoff's "Assumed or
+deferred" holds 1 and 3, and QA's round 11 records 2 and 4 as the
+developer's too. S06-25's are numbered as its handoff numbers them
+("Readings for the analyst") and were checked in QA's round 11. None
+changes what is stored, a text, a decision or a package, and none needs
+the owner. (Added on 2026-12-11, the last backlog pass.)
+
+| Reading | What | Decision |
+| --- | --- | --- |
+| S06-21, 1 | The property's name adds no place while Part I prints the same name: the cover's title, its "Property" fact and the footers print it in Part I's face. When Part I's tract name is typed over, the cover's name is a "Cover and contents" place | **Accepted** (QA round 10: fits AC2 word for word, and AC3, since each "?" there is a "?" in Part I, which the form's places name). The cover's other repeats of Part I are observation 30 and the name's place while the form's pages aren't known is observation 31, both "No change". S06-21 AC2 now names the "Property" fact and the cover's other repeats (observation 30) |
+| S06-21, 2 | A practice's description counts each place it prints (the summary, its group's heading, each entry's line, a document's entry line), so one emoji there may give a long "and n more places" | **Accepted** (QA round 10: fits AC3 and "Texts and labels"). Places are distinct (character, place) pairs, and the advice names the character once, at its first place |
+| S06-21, 3 | "Work by activity"'s headings before any entry take the group's first entry's date; the section's own title is the app's words | **Accepted** (QA round 10). The heading is on that entry's page, and its place merges with the entry's in the advice. "Texts and labels" ("Characters that won't print") says so |
+| S06-21, 4 | The screen works the places out on its isolate when the report changes, about 0.1 to 0.4 s for the worst case | **Accepted** (QA round 10: fits AC5, 146 to 173 ms on QA's host, no page laid out). Beside observation 16's layout this is observation 32, judged on the owner's phone run (round 10, step 2). A stall moves both off the isolate ("Out of scope for v0.6.0") |
+| S06-24, 1 | The stop is read in `saveTo`'s callback, not through pdfrx's `PdfDocumentSaveCancellationToken` ("its flag is set, not read from a function"), so PDFium's encoding to pdfrx's spool isn't interrupted, and a stop then is read at the first chunk | **Accepted, its reason corrected** (QA round 11, observation 33). S06-24's notes allowed either way, so AC1 holds. But in pdfrx_engine 0.10.7 the token isn't only a flag that is set. It is a plain class, and 0.10.7 calls its `throwIfCancelled` in each block PDFium writes to the spool (`pdfium_file_write.dart`, `writeAndSignal`), so a subclass that reads `stopped` would end the encoding partway. The callback runs only once the encoding is done. Either way no file is left: pdfrx deletes its `pdfrx-save-*` folder when the save ends. Only how soon "Stop" or the limit takes effect during a large PDF's encoding differs. The token is a later story only if the owner's phone step finds it slow ("Out of scope for v0.6.0") |
+| S06-24, 2 | The insert has its own 3-minute limit after the render's, so a build can take about two limits | **Corrected** (QA round 11, observation 34): three limits, not two. They are the render's (3 min), the insert's (3 min) and, when the insert runs out, F7's second render's (3 min: `_render` calls itself with the job without attached pages, and `RenderRun.start` takes `timeLimit` again). Before them come each PDF's page count (up to 30 s each, `attachedPdfReadLimit`) and the photo copies, which no limit bounds. That is about 9.5 minutes at worst with one PDF. It is as S06-24's notes say (the limit unchanged) and as S06-13 AC2 allows. The per-stage limits stand; no build-wide deadline (observation 34). "Gaps and readings of the design", 10, and "Texts and labels" (the time limit's message) say so |
+| S06-24, 3 | The tests wait on real time, about 4 s in the build's AC2 test | **Accepted** (QA round 11). The limit has to cover a real render isolate, so a 3 s limit with a write at 4 s is reasonable. The three files ran in about 20 s, and the render started in time in every run, shard 3 included |
+| S06-24, 4 | AC2's build test proves "Sent separately" through a fake renderer's marker | **Accepted** (QA round 11). The marker shows that the kept file came from the job without attached pages. That this job lists the PDFs "Sent separately" is S06-15's F7 test, with the real renderer, on the same branch of `_render` |
+| S06-25, 1 | `document_repository.dart` and `plan_document_repository.dart` still read `size_bytes` typed, so text there fails them | **Confirmed** (QA round 11, observation 35): a later story, with the sync design pass's question on INTEGER columns. No release-notes sentence ("Out of scope for v0.6.0"; "For the release notes") |
+| S06-25, 2 | A photo counts in the estimate even when it isn't on this phone, so the estimate errs high | **Confirmed** (QA round 11, observation 36): as built for v0.6.0. A missing photo adding nothing is a later change ("Out of scope for v0.6.0") |
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 
@@ -7075,7 +7157,13 @@ What a reader might expect here, and where it goes instead.
 | A `typeof` CHECK on INTEGER columns (`page_count` and `size_bytes` take text and fractions; v0.6.0 QA round 1, observation 3) | D8, D16 | The sync design pass: a project-wide question, not one table's (added on 2026-12-08) |
 | The 99-character comment line in `file_sweep.dart` (v0.6.0 QA round 1, observation 8) | — | The next story that changes `file_sweep.dart` (added on 2026-12-08) |
 | Which build is the year's Drive file when several are marked filed (v0.6.0 QA round 7, observation 21): design 6.8's "for the build marked filed, or the latest when none is" assumes one | RPT-3 (Drive half), SYN-7, D12 | The sync sprint's story that names the Drive file. Recommended: the latest `filed_on`, then the latest built; none filed, the latest built. v0.6.0 lets several builds be filed, as built (added on 2026-12-11) |
-| Stale doc comments: `filedOnFailedMessage`'s in `built_report_texts.dart` (QA round 7's review). (`pdfsGoInProvider`'s, which sat under `builtReportsProvider`'s doc comment in `report_providers.dart` (QA round 8's review), was fixed in the S06-22 merge, `60e38d5`.) | — | The next story that changes the file. `pdf_page_fakes.dart`'s header (round 8's review) goes with S06-24 (added on 2026-12-11) |
+| Stale doc comments: `filedOnFailedMessage`'s in `built_report_texts.dart` (QA round 7's review). (`pdfsGoInProvider`'s, which sat under `builtReportsProvider`'s doc comment in `report_providers.dart` (QA round 8's review), was fixed in the S06-22 merge, `60e38d5`.) | — | The next story that changes the file. `pdf_page_fakes.dart`'s header (round 8's review) went with S06-24 and is fixed (QA round 11) (added on 2026-12-11; updated on 2026-12-11) |
+| Tolerant reads of `documents.size_bytes` everywhere (v0.6.0 QA round 11, observation 35; S06-25's reading 1). Only `readInputs` reads the column tolerantly (S06-25). `DocumentRepository`'s `getById`, `watchForProperty`, `withoutContentHash` and `allIncludingDeleted`, and `PlanDocumentRepository.documentsFor`, map the typed row. Text such as 'abc' throws `FormatException`, and 1.5 reads as 1. So such a row would stop the documents section, plan imports and discards that read it, and the start-up file sweep and content hash backfill. Both start-up passes are guarded, and the sweep reads the rows before it deletes anything, so nothing is lost; they just do nothing until the row is fixed. The story: every read of `documents` maps `size_bytes` through one tolerant reader (`readStoredSizeBytes` moved into `core/data/mappers.dart`, or a column converter), so anything but a whole number of zero or more reads as null, an unknown size, as the report does. Tests: rows with 'abc', '', 1.5, -1 and a blob read through each of the five methods with the rest of the row intact, and `FileSweep.run` and `ContentHashBackfill.run` complete with such a row. Whether the whole-`double` branch, which SQLite never reaches (QA's side note), stays is the developer's choice. Whether a restore or a merge also refuses or cleans such values is the sync design pass's question on INTEGER columns (observation 3's row, above) | D16, D17, O15, SYN-10 | Before the sync sprint's first merge of rows, and before v1.0 at the latest, with observation 3's design question. No app version writes such a value: it takes a hand-edited backup or, later, another writer. So it doesn't hold v0.6.0 and adds no sentence to the release notes (added on 2026-12-11) |
+| A photo not on this phone adds nothing to the size before a build (v0.6.0 QA round 11, observation 36; S06-25's reading 2). As built it adds `photoBytesEstimate`, 250 KB, while an image document not on this phone adds nothing (S06-25 AC4). A missing photo prints as a box with its caption, text and no picture. The change: `estimatedPdfBytes` counts only the photos whose copy is on this phone; "Texts and labels" ("The package") and S06-25 AC4's sentence say so. Tests: a year with photos missing gives the estimate without them, beside S06-25 AC4's image document | RPT-1, NFR-15 | With the per-photo constant's correction after S06-12 AC7's device check ("Gaps and readings of the design", 10), and in the sync sprint at the latest. With sync, photos taken on another phone are often not on this one, and 250 KB each would warn of 20 MB falsely. In v0.6.0 the estimate errs high, which is the safe side for advice that warns (added on 2026-12-11) |
+| pdfrx's save token for a prompter "Stop" while PDFium encodes a large PDF (v0.6.0 QA round 11, observation 33; S06-24's reading 1). As built, `PdfiumPdfPages.insert` reads `stopped` in `saveTo`'s callback, which pdfrx_engine 0.10.7 calls only once PDFium has encoded the whole file to its spool. A subclass of `PdfDocumentSaveCancellationToken` whose `throwIfCancelled` reads `stopped`, passed to `saveTo`, is checked in each block PDFium writes to the spool (`pdfium_file_write.dart`, `writeAndSignal`), so the encoding ends partway. The callback's check stays. Test: with PDFium, a stop that turns true during the encoding ends the insert before the first chunk reaches the callback, leaving neither the target, its `.part` nor a `pdfrx-save-*` folder. The token's behavior is pdfrx's, not public API, so the test is what shows a change on the commit that upgrades `pdfrx` | RPT-1, D53 | Only if the owner's phone step (QA round 11, step 2: "Stop" during a large PDF's pages) takes much longer than a few seconds. Either way no file is left, since pdfrx deletes its spool (added on 2026-12-11) |
+| The review's form layout and the sections' places off the screen's isolate (v0.6.0 QA round 4, observation 16, and round 10, observation 32): after a short wait, or in an isolate, both together | RPT-9 | Only if the owner's phone run (QA round 10, step 2) shows a stall when the report is worked out again. As built, S06-21 AC5 holds (146 to 173 ms for the worst case's places on QA's host) (added on 2026-12-11) |
+| `_ReportLayouter.run`'s `assert(_pending.isEmpty, …)` moved after the footers' `_p(…, repeat: true)`, so a place recorded and never taken is caught there too (v0.6.0 QA round 10, observation 29). No behavior changes | — | The next story that changes `report_layout.dart` (added on 2026-12-11) |
+| A test rule: a test that fails a watched provider's read uses an `Exception`, not an `Error`, because Riverpod 3's default retry passes over an `Error` and so can't be seen (v0.6.0 QA round 9, observation 27). QA's "QA S06-22 AC3 (round 9) …" pins S06-22's one read | — | The next sprint's backlog repeats it beside the test rules (added on 2026-12-11) |
 | Everything else in `sprint-05.md`'s out of scope table (the "More" chip's strip, a sideways layout, an undo for "Remove this change", the flutter_map upgrade, "Ready for v1.0", MAP-7, restoring a deleted feature, the map rows marked "later") | see `sprint-05.md` | As that table says |
 | Not recommended (design 12): answers drawn over pictures of TPWD's pages; LibreOffice's PDF as the page to match; the form built from `pdf`'s rows, columns and tables; shipping Arial or Times New Roman; a logo from TPWD's website; a second signature page; calling the copy official; answers as JSON in one row or a column per field; storing the worked-out form; building a past year over its old file; one wide table with a notes column; `pdf`'s built-in fonts; a screenshot as the PDF; fillable fields; machine names as CSV headers; blocking a build until 3 of 7 is met | — | — |
 
@@ -7119,6 +7207,18 @@ architect closed it "No change". Observations 21 and 23 to 25 and round
 7's notes on the code are decided ("QA round 7's observation 21", "QA
 round 8's observations 22 to 25"): no new text, nothing stored, no
 package, and S06-24 and S06-25 are optional. Q240 is still the next
+number.
+
+(Updated on 2026-12-11, QA's rounds 9 to 11 and the last backlog pass.)
+No new question. Observations 26 to 36 and the readings of S06-21,
+S06-24 and S06-25 are decided without the owner: none changes what is
+stored, a text, a decision or a package, and none needs a fix before
+the release. The release notes' sentences are listed in "For the
+release notes". **Q230, Q231 and Q237 to Q239 ship with their
+assumptions** unless the owner says otherwise before the release. Each
+assumption is what v0.6.0 does, and each other answer is a small change
+in a later version. **Q232 is answered, or its assumption accepted,
+before the release** ("Release conditions"). Q240 is still the next
 number.
 
 | # | For | Question | Recommended | Assumption meanwhile |
@@ -7194,85 +7294,139 @@ design's.
 
 ## Release conditions
 
-v0.6.0 ships when S06-1 to S06-13, S06-17, S06-19 and S06-20 are `Done`
-with no defect open, S06-17 AC8 excepted (open until Q226's PDF
-arrives), and Q232 is answered or its assumption accepted. (Updated on
-2026-12-08 for the design pass: Q228 is answered by the architect, and
-the D50 amendment that records it is Q232.)
+(Rewritten on 2026-12-11, the last backlog pass of Sprint 6, after QA's
+round 11. The conditions of 2026-12-08 to 2026-12-11 on what was
+required, optional or could slip are met: every story shipped, and
+nothing slipped.)
 
-- **Planned, may slip to the next release** (O64): S06-15. Attached PDFs
-  are then listed as "Sent separately", and the release notes say so.
-- **Optional:** S06-14 ("Mark as filed", O68), S06-16, S06-18 and
-  S06-21 ("Characters that won't print" in the evidence sections; added
-  on 2026-12-10). Any not `Done` when the rest is moves to the next
-  release; nothing depends on them.
-- **Optional** (added on 2026-12-11): S06-22 ("Built reports": "Open"'s
-  three messages, no jump, a failed read said) and S06-23 ("Stop"
-  between photo copies). Neither loses or misreports data: as built,
-  "Open" says it failed, the list is right once drawn, and a stopped
-  build saves nothing, only later. So neither holds v0.6.0, and either
-  not `Done` moves to the next release. S06-23 may also be dropped by
-  the owner if phone step 4 (QA's round 6) shows "Stop" answering in a
-  second or two.
-- **S06-15 AC8** (added on 2026-12-11) goes with S06-15: required if
-  S06-15 ships (so the advice doesn't call a PDF that goes in "Sent
-  separately"), and slips with it.
-- **S06-15 AC9** (added on 2026-12-11: observation 22 closed "No
-  change") goes with S06-15 as AC8 does: a test's new name and
-  expectations, required if S06-15 ships, so S06-11 AC6's sentence on
-  attached PDFs' pages is held by a test at the release.
-- **Optional** (added on 2026-12-11: QA's round 8, observations 25 and
-  24): S06-24 (an insert of attached PDFs' pages that is told to stop
-  leaves no file; design 6.8, round 4) and S06-25 (the size before a
-  build counts attached PDFs and image documents). **Neither holds
-  v0.6.0:** as built, an insert that outlives the time limit may leave
-  one file in the cache in a rare case, never a wrong report or a row;
-  and the estimate is advice (NFR-15), which the real size after the
-  build corrects. Like S06-22 and S06-23, either not `Done` when the
-  rest is moves to the next release.
-- **What may slip, only by the owner's decision, in this order:**
-  S06-15, then S06-12's documents (the section is then the list alone).
-  The match with TPWD's page does not slip, and neither does the form:
-  every report prints it (O68). (Updated on 2026-12-08 for O68.)
-- **Manual criteria recorded before the release** (QA's, in the cloud):
-  S06-2 AC7 (the second reader), S06-11 AC7 (the read-back) and AC8 (the
-  nine overlay pictures), S06-17 AC1, AC3 and AC5, and S06-19 AC4.
-  S06-20 AC5 is the main session's, at the release. (Updated on
-  2026-12-08.)
-- **Manual criteria recorded when the owner sends them** (they don't hold
-  a story's other criteria or the release): S06-1 AC9 (upgrading v0.5.0
-  on the phone), S06-7 AC7, S06-11 AC8 (the owner's comparison) and AC9,
-  S06-12 AC7, S06-13 AC9 (the district's answer), S06-15 AC6 (the APK's
-  size, from CI's build).
-- **The release notes** (the main session's) say, a sentence each, what
-  design 6.7 lists under "Where 'identical' does not hold": the
-  typeface (Liberation, with Arial's widths), half a point rather than
-  exactly, a checked box keeps its size, long answers may break a word
-  differently from Word, the 27 computed blocks (14 rows and 13
-  paragraphs) and the breaks of pages 1 to 3 and the end of page 9
-  until Word's own page arrives (Q226), the year printed lighter than
-  Word's bold if the owner keeps five font files (Q230), a long account
-  number moving Part I's table down by its whole growth where Word
-  would use 1.8 pt of it first, the app never printing a form page with
-  only a footer on it (rule 7; Q231), and the PDF isn't tagged for
-  screen readers. They call the pages "TPWD's form PWD-888, printed by
-  the app", never official, and tell the owner to check with their
-  appraisal district that it accepts them. They give the APK's growth
-  if S06-15 is in. (Updated on 2026-12-08 for the design pass: the
-  computed blocks, the year, the account number and the empty page.)
-- **The release notes also say** (S06-20 AC5; QA's round 1,
-  observation 1): "A backup made with v0.6.0 can only be restored with
-  v0.6.0 or later; an older version may call it damaged. Update the app
-  before restoring." v0.5.0 can't be changed: it calls a v0.6.0 backup
-  that holds a built report damaged (D56, proposed). (Added on
-  2026-12-08.)
-- **The release notes may say** (the main session's choice; design 9,
-  round 4), if S06-15 ships: "A report with attached PDFs' pages names
-  PDFium, which put the pages in, as its PDF producer; its creator is
-  still the app." (Added on 2026-12-11: observation 22.)
-- The main session bumps the version to 0.6.0 in `app/pubspec.yaml`,
-  writes `docs/releases/v0.6.0.md`, merges `sprint-06` to `main` and runs
-  the release (CLAUDE.md).
+**Where things stand.** Every story, S06-1 to S06-25, is `Done`, with no
+defect open (QA round 11). S06-17 is `Done` except AC8, which stays open
+until the owner's PDF of the blank form saved from Word arrives (O66,
+Q226); v0.6.0 ships without it, and the release notes say so ("For the
+release notes", item 7). The planned S06-15 is in, so attached PDFs'
+pages go into the report, and its AC8 and AC9 with it. The optional
+S06-14, S06-16, S06-18 and S06-21 to S06-25 are in too. No fix is needed
+before the release: QA's observations 26 to 36 are settled without one
+(rounds 9 to 11's tables).
+
+**What remains before the release is the main session's:**
+
+1. **S06-15 AC6:** the release APK's size, v0.6.0's against v0.5.0's
+   78,748,556 bytes, with PDFium's share (`unzip -l` of the libraries,
+   S06-15's handoff), recorded in S06-15's handoff and in the release
+   notes. CI's debug APK grew 11,437,692 bytes with PDFium (QA round 8).
+2. **S06-20 AC5:** the backup sentence in the release notes, recorded at
+   the release.
+3. **Q232:** the owner's answer, or the owner's acceptance of its
+   assumption (D56 and the amendments to D49, D50 and D54, as built).
+   D50's values become a wire format (D6) when v0.6.0 ships, so this
+   comes before the merge.
+4. Then the release (CLAUDE.md): the version 0.6.0 in `app/pubspec.yaml`,
+   `docs/releases/v0.6.0.md` written from "For the release notes",
+   below, the merge of `sprint-06` to `main`, and the Release run.
+
+**The owner's questions that ship with their assumptions** unless the
+owner says otherwise before the release: Q230 (five font files: the
+year prints in Liberation Serif regular, and the notes say so), Q231 (no
+form page with only a footer on it, and the notes say so), Q237 (an
+emoji between two words leaves a space: "Deer Ranch"), Q238 (a name that
+is only emoji gives the title without the dash) and Q239 (symbols typed
+as text are kept in the title). None changes anything stored; each other
+answer is a small change in a later version (Open questions).
+
+**Also "before v0.6.0 ships" by the record, and the owner's.** Neither
+is a story's criterion, and neither is in the main session's list
+above; the main session asks the owner whether each is done or waived
+before the Release run:
+
+- observation 14 (QA round 3): the five font files compared with the
+  Liberation 2.1.5 release tarball, from a machine that can reach
+  github.com (S06-10's handoff says how to replace one that differs);
+- O67: the owner's phone review of Sprint 6's texts ("Texts and labels",
+  which now states v0.6.0 as built in every row).
+
+**Manual criteria recorded before the release** (QA's, in the cloud):
+S06-2 AC7, S06-11 AC7 and AC8 (QA's pictures), S06-17 AC1, AC3 and AC5,
+and S06-19 AC4 are recorded (QA rounds 1 to 4).
+
+**Recorded when the owner sends them; they don't hold the release:**
+S06-1 AC9 (upgrading v0.5.0 on the phone), S06-7 AC7, S06-11 AC8 (the
+owner's comparison) and AC9, S06-12 AC7, S06-13 AC9 (the district's
+answer); the owner's phone steps of QA's rounds 6 and 8 to 11; and
+"Phone checks carried from Sprint 5". Three of those steps can start a
+later story ("Out of scope for v0.6.0"): round 10's step 2 (observations
+16 and 32: a stall moves both passes off the screen's isolate), round
+11's step 2 (observation 33: a slow "Stop" during a large PDF's pages
+adds pdfrx's save token), and S06-12 AC7's timing (the per-photo
+constant, with observation 36).
+
+## For the release notes
+
+(Added on 2026-12-11, the last backlog pass.) Every sentence the backlog
+requires in `docs/releases/v0.6.0.md`, in one list. The main session
+writes the notes from it. Item 1's words are fixed by S06-20 AC5. The
+other items' words are a draft that the main session may rephrase, but
+not their facts. No sentence calls the app's copy of the form
+"official" (design 9; "Texts and labels", "One rule for every text").
+
+1. **The backup sentence** (S06-20 AC5, verbatim; QA round 1,
+   observation 1): "A backup made with v0.6.0 can only be restored with
+   v0.6.0 or later; an older version may call it damaged. Update the app
+   before restoring."
+2. **What the form's pages are** (design 9; RPT-11): "The annual report
+   starts with TPWD's form PWD-888, printed by the app: filled in from
+   your plan, your log and your answers, and laid out page for page as
+   TPWD's Word form. It is not a TPWD publication."
+3. **The appraisal district** (design 6.10): "Before you file the
+   report, check with your appraisal district that it accepts these
+   pages."
+4. **Where "identical" does not hold** (design 6.7, a sentence each;
+   items 4a to 4i):
+   - 4a. **The typeface:** "The form prints in the Liberation fonts,
+     whose letters are exactly as wide as Arial's and Times New Roman's,
+     so lines break where Word's do; the letter shapes differ a little."
+   - 4b. **Half a point:** "Words and lines sit within about half a
+     point of where Word puts them, not exactly there: Word rounds each
+     letter to its printer's grid."
+   - 4c. **A checked box:** "A checked box keeps the blank form's size,
+     and its label stays put; in Word, typing an X makes the box
+     narrower and moves the label 2.7 points to the left."
+   - 4d. **Long answers:** "Where an answer runs to several lines, a
+     line may end one word earlier or later than Word's would."
+   - 4e. **The computed blocks:** "Most of the form is measured from
+     TPWD's own PDF of its sister form, PWD-885. 27 blocks (14 table rows
+     in Parts II, III and V and 13 paragraphs around them), the page
+     breaks of pages 1 to 3 and the end of page 9 are worked out by rule
+     until a PDF of the blank form saved by Word itself measures them."
+   - 4f. **The year's weight** (Q230's assumption: v0.6.0 has five font
+     files): "The year on the form's first page prints in regular type,
+     where Word prints it in bold."
+   - 4g. **A long account number:** "When a long account number wraps,
+     Part I's table moves down by the number's whole growth; Word would
+     first use the 1.8 points of space above the table."
+   - 4h. **An empty last page** (rule 7; Q231's assumption): "The app
+     never prints a form page with nothing on it but its footer. Whether
+     Word's blank form ends with such a page is not known yet."
+   - 4i. **Screen readers:** "The PDF isn't tagged for screen readers,
+     and the Word form's help texts aren't in it."
+5. **The APK's growth** (S06-15 AC6): "The app is N MB larger than
+   v0.5.0 (78.7 MB), mostly because it now carries PDFium, which puts
+   attached PDFs' pages into the report." N and PDFium's share are
+   measured from the v0.6.0 release APK (S06-15's handoff says how).
+6. **The producer** (optional, the main session's choice; design 9,
+   round 4; observation 22): "A report with attached PDFs' pages names
+   PDFium, which put the pages in, as its PDF producer; its creator is
+   still the app."
+7. **The measurement still to come** (S06-17 AC8, "Until then this
+   criterion is open and the release notes say so"): covered by 4e and
+   4h, which say what waits for Word's own PDF. No other sentence is
+   needed.
+
+**Observation 35 adds no sentence.** No database or backup the app
+writes, in any version, holds anything but a whole number in a
+document's `size_bytes`. Only a hand-edited file could, and the report
+reads it anyway, so a sentence would only alarm readers and tell them
+nothing to do. The later story is in "Out of scope for v0.6.0".
 
 ## Gaps and readings of the design
 
@@ -7324,7 +7478,14 @@ Q235 by O71 and Q236 by O70; Q237 to Q239 are the owner's.)
     in CI for each worst-case layout, 20 s for the worst-case render, a
     3-minute build limit, 50 MB per attached PDF, and 250 KB a photo for
     the size estimate; each one constant, corrected after the device
-    checks.
+    checks. (Updated on 2026-12-11: QA's round 11, observation 34. As
+    built, the 3 minutes, `renderTimeLimit`, limits each stage, not the
+    build. It applies to the render, to the insert of attached PDFs'
+    pages, and, when the insert runs out, to F7's second render. Before
+    them each PDF's page count has up to 30 s (`attachedPdfReadLimit`),
+    and the photo copies have no limit of their own. A build with one
+    PDF can take about 9.5 minutes at worst. The per-stage limits stand,
+    with no build-wide deadline ("QA round 11's observations 33 to 36").)
 11. **Where the generator lives:** "a generator in `tool/`" and "Dart,
     like the map's", whose generators are in `app/tool/`. Read:
     `app/tool/generate_form_layout.dart`, with the Python scripts in the
@@ -7406,7 +7567,10 @@ Q235 by O71 and Q236 by O70; Q237 to Q239 are the owner's.)
     print as pages too. S06-25 (optional) adds both, from
     `documents.size_bytes` and the photo's estimate. For the
     architect's next pass: 6.7's sentence. The backlog is the record
-    meanwhile.
+    meanwhile. (Updated on 2026-12-11: S06-25 is `Done`. A photo not on
+    this phone still adds 250 KB, while an image document not on this
+    phone adds nothing. That is observation 36, a later change ("Out of
+    scope for v0.6.0").)
 24. **The Drive file of a year with several filed builds** (design 6.8,
     "Opening and sharing"; 2026-12-11, QA's round 7, observation 21).
     The Drive name is worked out "for the build marked filed, or the
