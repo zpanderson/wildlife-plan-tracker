@@ -1764,3 +1764,402 @@ version check after unpacking is unchanged (its hostile test passes).
 **For the main session:** S06-20 AC5's sentence in
 `docs/releases/v0.6.0.md` at the release. **For the analyst:**
 observation 18. Observations 14 and 16 still stand.
+
+## Round 6: S06-12, S06-13 and S06-11 AC6 (the retest of step 1)
+
+On 2026-12-10 and 2026-12-11, in its own git worktree, with Flutter
+3.50.1 at `/opt/flutter` and no Android SDK, after `git fetch -q origin
+sprint-06` and `git reset --hard 5cede4f` ("Merge QA Sprint 6 round 5
+into sprint-06"; `git log -1` checked before any change). The stories are
+these commits: S06-12, `44c8301` (merged as `b40213c`); S06-13, `f55441c`
+(merged as `40eb611`); the analyst's corrections to S06-11 AC6 and S06-12
+AC5 and AC6 ("the next fix"), `0dc6c63` (merged as `c8445dd`). QA touched
+no file under `app/lib/`; in `docs/backlog/sprint-06.md` it changed only
+the Status lines of S06-11, S06-12 and S06-13 and added round 6's
+observations.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-12 The PDF: the evidence sections | 7 | 6 | 0 | 1 (AC7, the owner's phone) | Done (AC7 a phone check) |
+| S06-13 Build, keep, open, share and delete | 11 | 10 | 0 | 1 (AC9, the owner and the appraisal district) | Done (AC9 the owner's; the phone steps below) |
+| S06-11 AC6, step 1 as corrected | 1 of 9 | 1 | 0 | 0 | Done (round 4; AC6 retested; AC9 a phone check, now possible) |
+
+- **S06-12's next fix holds**, read back from built PDFs with `pdftotext`,
+  `pdffonts`, `pdfimages` and `pdfinfo`: a photo this phone holds whose
+  copy wasn't made prints "This photo couldn't be added to the report." in
+  its frame, above its own details; an image document's frame says "This
+  image couldn't be added to the report."; a document this phone doesn't
+  hold is listed "Receipt · Mar 5, 2026 · Not on the phone that built the
+  report", never "Sent separately", with no page; a thumbnail without a
+  copy is an empty frame. Both copies are asked at quality 75. The package
+  holds five font programs (never ten), each tagged, embedded, subset, and
+  with every `/W` width the bundled file's (QA's own pdfminer check, which
+  fails when a face is swapped). The photos go in only as JPEG streams,
+  each byte for byte its copy, once.
+- **S06-13's build** makes the copies before the render and deletes them
+  after it whether the build is kept, stopped (during the copies or the
+  render), fails (the render, the copies maker, or the rows' write) or
+  reaches the time limit (QA's six tests with the app's own copies maker,
+  and the developer's). A build that ends after the screen was left shows
+  nothing, however it was left and however it ends (D48); leaving during a
+  build asks "Stop building the PDF?" (D43). AC11's "The CSV file couldn't
+  be shared." holds. **The developer's change to QA's round 4 test is
+  right:** the report screen is the seventh `FormSession`, and it meets
+  each of the scan's checks.
+- **S06-11 AC6's step 1, as corrected, holds:** a cluster that (a) or (b)
+  takes goes whole with U+FE0E after it. QA's round 4 test over 4,000
+  names is renamed and made stricter (its "unless U+FE0E follows it" could
+  no longer happen), and a new test runs every such code point of the
+  emoji ranges with U+FE0E.
+- **No defect. Two observations, 19 and 20** (both low). QA added 15 tests
+  (none "(as built)") in two new files and two existing ones, and changed
+  one.
+
+### Results of analyze and test (round 6)
+
+Run from `app/` after `git reset --hard 5cede4f`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Empty: codegen is up to date. Afterward, only QA's four test files (two new) and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test tool` | 1,229 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests | **10,582 passed, 12 skipped; 1 timed out under load and passed alone** (758 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 253 files, 3,237 passed, 3 skipped, all passed (13:12), with `report_build_service_test.dart`, `report_layout_test.dart`, `built_reports_test.dart` and QA's `report_screen_qa_test.dart`. Shard 2: 253 files, 3,781 passed, 1 skipped, **1 failed** (34:23, the machine at a load of about 9 with other agents' runs): `entry_location_round14c_qa_test.dart`'s "QA S03-19 AC3 (D03-191): phone A's backup … restores it with backupServiceProvider …" hit the 30-second test timeout; the file, which this round's commits don't touch, was rerun alone at once and passed (9 tests, about 1 s; `qa-s06-r6-shard2-rerun.log`). Shard 2 holds `report_properties_test.dart`, `report_photo_copies_test.dart`, `form_session_qa_test.dart` and `report_screen_test.dart`. Shard 3: 252 files, 3,564 passed, 8 skipped, all passed (23:00), with `report_build_service_qa_test.dart`, `pdf_report_sections_test.dart`, `build_progress_test.dart` and `backup_service_test.dart`. The 12 skipped are round 5's 12. Each shard ran alone, with no other `flutter` command of QA's running (shard 1 ran on 2026-12-10; a usage stop came between it and shards 2 and 3, run on 2026-12-11 on the same unchanged tree) |
+| Another time zone | Not run this round: QA's new tests read no clock and no zone; the developer ran the changed date tests with `TZ=Australia/Sydney` |
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+`qa-s06-r6-shard1.log` to `qa-s06-r6-shard3.log`, with
+`qa-s06-r6-shardk-files.txt` for each shard's file list and `.start` and
+`.end` for its times (Unix seconds); `qa-s06-r6-setup.log`,
+`qa-s06-r6-analyze.log`, `qa-s06-r6-format.log`; QA's new tests' runs,
+`qa-s06-r6-qa-properties1.log`, `qa-s06-r6-qa-build1.log`,
+`qa-s06-r6-qa-sections1.log`, `qa-s06-r6-qa-screen1.log` to
+`qa-s06-r6-qa-screen7.log` (the first expected one "Stop" where the screen
+gives two, see below; 3 to 6 are the 320 dp test's scrolling, observation
+20); the probes, `qa-s06-r6-probes.py` and `qa-s06-r6-probes2.py` (run in
+`qa-s06-r6-probe/app`, a copy of `app/` with QA's tests, whose `lib/` was
+changed for each probe and changed back, and checked equal to the
+worktree's after; the worktree's `lib/` never), `qa-s06-r6-probes-1-7.log`,
+`qa-s06-r6-probes-8-9.log`, and `qa-s06-r6-probe1.log` to
+`qa-s06-r6-probe9.log` with each change as `qa-s06-r6-probek.diff`; the
+PDFs, below.
+
+**The PDFs read back (S06-12 AC2, AC5, AC6).** QA's generator
+(`qa-s06-r6-sample_test.dart`, the developer's sample with QA's variants,
+copied into `test/` for one run and deleted, `qa-s06-r6-sample.log`) built
+three PDFs of one report (18 work entries with notes and one unplanned,
+12 photos and one not on the phone, a PDF, a scanned page, a Word file and
+a PDF not on the phone; the JPEG copies are the developer's Pillow ones,
+copied to `qa-s06-r6-copies/`):
+
+| PDF | Pages | Bytes | Copies | Size check (AC5) |
+| --- | --- | --- | --- | --- |
+| `qa-s06-r6-sample.pdf`, every copy | 22 | 1,504,335 | 25, 1,393,211 bytes | 106,381 + 1,393,211 = 1,499,592: 0.32% off |
+| `qa-s06-r6-sample-gaps.pdf`, no copy of photo 2, photo 5's thumbnail or the scanned page | 22 | 1,311,565 | 22, 1,200,858 bytes | 106,381 + 1,200,858 = 1,307,239: 0.33% off |
+| `qa-s06-r6-sample-photo-free.pdf`, no copies | 22 | 106,381 | 0 | |
+
+- `pdfinfo` (`qa-s06-r6-poppler.log`): the title "2026 Wildlife
+  Management Annual Report - Home Ranch", the subject, creator and
+  producer of "Texts and labels", PDF 1.7, 22 pages.
+- `pdffonts`: in each, five fonts, CID TrueType, Identity-H, emb yes, sub
+  yes, uni yes, five different tags (PUOKUX+LiberationSans-Bold,
+  NMQGGV+LiberationSerif, GAUZHX+LiberationSans-BoldItalic,
+  NXBDJR+LiberationSans, EKHRHR+LiberationSans-Italic).
+  `qa-s06-r6-fonts.py` (pdfminer, and `tool/forms/form_fonts.py`'s `hmtx`
+  reader; `qa-s06-r6-fonts.log`): each font's two `/BaseFont` and its
+  `/FontName` equal; five `/FontFile2` programs; every `/W` width, through
+  its `/ToUnicode` map, the bundled file's advance within 3.75e-06 of a
+  thousandth (75, 67, 63, 28 and 12 widths). With Bold's file swapped for
+  Regular's, it fails on 20 widths (`qa-s06-r6-fonts-negative.log`).
+- `pdfimages -list`: the logo (an image and its soft mask) and 25 JPEG
+  (`DCTDecode`) images in the first, 22 in the gaps PDF, none in the
+  photo-free one; no JPEG has a mask. `pdfimages -j` extracts 25 (and 22)
+  files, each byte for byte one of the copies (by MD5), no two alike; the
+  three missing from the gaps PDF are exactly photo 2's copy, photo 5's
+  thumbnail and the scan's copy.
+- `pdftotext` (`qa-s06-r6-sample.txt`, `qa-s06-r6-sample-gaps.txt`,
+  `qa-s06-r6-footers-bookmarks.log`): page 10 is the cover and index
+  ("Photos 15", "Supporting documents 21", "Sign and date: page 9"); pages
+  1 to 9 have no app footer and pages 10 to 22 exactly one, "Home Ranch ·
+  2026 · Page n of 22"; "Signature" only on page 9; the six bookmarks at
+  pages 1, 10, 11, 12, 15 and 21 (read with pdfminer). In the gaps PDF,
+  page 16 has photo 2's frame with "This photo couldn't be added to the
+  report." above "Feb 5, 2026 · 30.75200, -98.67200 · From the gallery"
+  and its caption, then photo 8 drawn, then the box "This photo wasn't on
+  the phone that built the report."; page 21 lists "Old receipt.pdf",
+  "Receipt · Mar 5, 2026 · Not on the phone that built the report", and
+  the PDF and the Word file "Sent separately"; page 22 is "Contractor
+  invoice scan.jpg" and "This image couldn't be added to the report.".
+  With every copy, no page says "couldn't be added". Pages 12, 16 and 22
+  of the gaps PDF are pictured at 50 dpi (`qa-s06-r6-gaps-p12-12.png`,
+  `qa-s06-r6-gaps-p16-16.png`, `qa-s06-r6-gaps-p22-22.png`): the frames
+  are gray rules with the sentence centered; the thumbnails sit under
+  their entries.
+
+**QA's tests (15 new, 1 changed, none skipped, none "(as built)")**, all
+run, formatted, filed by unit (T1), importing only `lib/`, packages,
+`test/support/` and, in the service's QA file, `data_test_helpers.dart`
+as the service's test file does (T2):
+
+- `test/core/domain/report/report_properties_test.dart`: QA's round 4
+  test over 4,000 names is renamed "QA S06-11 AC6 (round 4, retested in
+  round 6): … it holds no U+FE0E, U+FE0F, keycap mark, skin tone or tag
+  character; and no character in it shows as an emoji by default or is a
+  pictograph past U+FFFF" (it ended "… unless U+FE0E follows it"), and its
+  last check now fails on any such character, U+FE0E or not, and on any
+  U+FE0E left. `group('QA S06-11 AC6 (round 6): a cluster (a) or (b) takes
+  goes whole, U+FE0E or not')` (2): every code point from U+00A0 to U+33FF
+  and from U+1F000 to U+1FFFF that (a) or (b) takes (over 1,000; the deer,
+  the watch, U+1FC00, a flag's letter and a skin tone among them), with
+  U+FE0E after it, also twice or with a skin tone, before, between and
+  after words and alone, goes whole ("Ranch", "Oak Hollow", the empty
+  text) and run twice gives the same text; every pictograph of the Basic
+  Multilingual Plane they don't take ("™", "☺", "❤", "©", "®" and the
+  rest) is kept without its U+FE0E, and the title holds it.
+- `test/core/data/report_build_service_qa_test.dart` (new, the build
+  service's QA file), `group('QA S06-13 AC1, AC2 (round 6): the report
+  copies, made before the render and gone after it')` (6), with the app's
+  `ReportPhotoCopies.make` over the test's cache folder and a renderer
+  that notes, in the render isolate, the `report_copies/build_…` folders
+  it sees: kept (one folder during the render, none after, the row
+  written); "Stop" during the render; a render that fails and one that
+  reaches the time limit; a render whose `reports` or `file_states` row is
+  refused (failed, the moved file deleted); "Stop" while the copies are
+  made (stopped, the render never runs); a copies maker that throws
+  (failed, no render). Each leaves no row, no file in the store or the
+  work folder, and no copies folder.
+- `test/features/reports/report_screen_qa_test.dart` (new, the report
+  screen's QA file) (6): Back, "Stop and leave", and a build that ends
+  only afterwards, kept, failed, timed out or stopped: nothing shows and
+  nothing is thrown; the same after a notification's route that replaces
+  the stack; a navigation that replaces the screen without asking stops
+  the build, and its later end shows nothing and throws nothing; after
+  "Keep building" the build's end still shows "PDF built: 38 pages, 4.2
+  MB." and Back then leaves without asking; after a failed or stopped
+  build, Back and a notification's route ask nothing; and (not a
+  criterion) at 320 dp and 200% text, two built reports, "Build PDF", the
+  progress with "Stop" and the question meet the 48 dp and labeled-target
+  guidelines, with nothing overflowing. "Stop and leave" stops a build
+  that hasn't ended twice, from the screen's discard and again from its
+  dispose; the service ignores a second "Stop" (the developer's AC2 test
+  calls it twice), so the test expects at least one.
+- `test/core/report/pdf/pdf_report_sections_test.dart`, `group('QA S06-12
+  AC5, AC6 (round 6): some copies made, some not')` (1), read back from
+  the file: with photo 1's copy and photo 2's thumbnail made but not photo
+  2's copy or photo 1's thumbnail, and "second.jpg"'s copy made but not
+  "scan.jpg"'s, only photo 2's frame and scan.jpg's page say they
+  couldn't be added, each with its own details or name; the others are
+  drawn, each drawn copy one JPEG stream, byte for byte. The developer's
+  tests have every copy or none, so a renderer that drew some other copy
+  for a picture without its own would pass them (probe 1).
+
+**Probes** (in the scratch copy, each change alone, then changed back):
+
+| Change to `app/lib/` | Tests | Result |
+| --- | --- | --- |
+| 1. `pdf_report_sections.dart`: a photo without its own copy draws another photo's copy | `pdf_report_sections_test.dart` | 1 fails: QA's round 6 mixed test (the developer's 15 pass) |
+| 2. `report_build_service.dart`: the copies never deleted | `report_build_service_test.dart`, `report_build_service_qa_test.dart` | 7 fail: QA's six, the developer's AC1 test and AC2 copies test |
+| 3. `report_build_service.dart`: the copies deleted before the render | the same | 5 fail: QA's four that look at the copies during the render, the developer's AC1 test |
+| 4. `report_screen.dart`: a build's end shown while the screen is mounted, whether or not its route is current (D48 undone) | `build_progress_test.dart`, `report_screen_qa_test.dart` | 1 fails: the developer's "S06-13 AC7 (D48)" (another screen over the report screen). QA's late ends are caught first by the discard or the dispose |
+| 5. `report_properties.dart`: a cluster holding U+FE0E is never an emoji (step 1 before its correction) | `report_properties_test.dart` | 6 fail: QA's renamed round 4 test and its round 6 test, the developer's three new AC6 tests and "run twice" |
+| 6. `report_screen.dart`: a failed CSV share says "written" (AC11 undone) | `report_screen_test.dart` | 1 fails: "S06-13 AC11 …" |
+| 7. `report_build_service.dart`: no "Stop" check between the copies and the render | `report_build_service_qa_test.dart` | 0 fail: an equivalent change, since `_render` checks "Stop" before it starts the render |
+| 8. `report_screen.dart`: "Stop and leave" not checked before the message (`discardStarted` removed) | `build_progress_test.dart`, `report_screen_qa_test.dart` | 3 fail: the developer's three AC7 "Stop and leave" tests |
+| 9. `report_screen.dart`: a build's end after the screen is gone calls `setState` (`mounted` removed) | the same | 4 fail: the developer's "a build still running when the screen goes is stopped" and QA's three late-end tests |
+
+### S06-12 The PDF: the evidence sections (round 6)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_layout_test.dart`, "S06-12 AC1" (5), read and run: design 6.7's order; notes one paragraph per paragraph, descriptions, captions and file names paragraphs, never cells; the worst case (50 owners and accounts, 21 practices, 500 entries of 2,000-character notes, 20 features each) has no cell over 200 user-perceived characters, laid out within 5 s; the check finds one over 200; "?" for a character the fonts lack. `pdf_report_sections_test.dart`: twelve 2,000-character notes, one crossing a page, every word on the pages; every `MultiPage(` in `core/report/pdf/` passes `maxPages:` (`blockMaxPages`, 10). `pdf_report_sections.dart` read: paragraphs are `Text(overflow: span)` in padding only | PASS |
+| 2 | `pdf_report_sections_test.dart`, "S06-12 AC2" (4), and `report_layout_test.dart` (4), read and run: the cover on page 10, the index's page numbers, "Sign and date: page 9" (`signPage`, the certification date's page, not the last), the bookmarks, TPWD's footer only on the form's pages and one app footer from page 10, no signature page; five fonts, five programs, ten `/BaseFont`, five tags, every width within 1e-5 of a thousandth; `drawReport`'s document holds exactly the form's five `ExactWidthTtfFont`s. QA's read-back of three built PDFs (above): five font programs, embedded and subset, tagged, exact widths by QA's own pdfminer check; the footers, the index and the bookmarks | PASS |
+| 3 | `report_layout_test.dart`, "S06-12 AC3" (3), and the PDF's "S06-12 AC3": `disclaimerParagraphs()` (also `about_texts_test.dart`), the statement with the real page range (a grown form too), TPWD's two credit lines, in order; the analyzer scan of `lib/`'s string literals finds no "official", and finds a planted one. QA: page 10 of its PDFs, in order | PASS |
+| 4 | `report_layout_test.dart`, "S06-12 AC4" (4): the summary from the model; each entry a line under its group's heading with its notes, then its thumbnails; `entryLineText` for each `LoggedSiteStatus`, "Logged on site" for on site only, never "No". QA: page 12's picture | PASS |
+| 5 | `report_copies_test.dart` (2): 1,280 px, 320 px, `reportCopyJpegQuality` 75. `report_photo_copies_test.dart` (3): every request at quality 75 (both sizes), from the display copy (the original without one), in `<cache>/report_copies/build_…`, deleted after, the originals' and display copies' bytes and times unchanged; a failed copy or a missing file leaves nothing. `report_layout_test.dart`, "S06-12 AC5" (3): the details line (a part with no value left out), "This photo couldn't be added to the report." carried by the photo, the missing photo's box. `pdf_report_sections_test.dart`, "S06-12 AC5" (4): each copy one `DCTDecode` image byte for byte, no mask, the size within 5% (0.2%); each photo without a copy prints the sentence above its details, the missing photo keeps its own sentence, a thumbnail none; none with every copy; the scan for `PdfImage.jpegStream` only (the logo's `PdfImage.file` aside) and no `MemoryImage`. `CompressDisplayCopyMaker` read: it passes the quality it is given and writes JPEG only. QA: the mixed test; probe 1; the read-back (0.32%, 0.33%; 25 JPEG streams, each a copy) | PASS |
+| 6 | `report_layout_test.dart`, "S06-12 AC6" (3), and `pdf_report_sections_test.dart` (2): the list (name; kind, date, "Sent separately" for PDF, Word, ODT, RTF and text; the entry), the image's page; "Receipt · Mar 5, 2026 · Not on the phone that built the report" for a document not on the phone (a PDF and an image), never "Sent separately", no page; "scan.jpg This image couldn't be added to the report.". `report_photo_copies_test.dart`, "S06-12 AC6": an image document's 1,280 px copy, none for a PDF. QA: the mixed test; the gaps PDF's pages 21 and 22 | PASS |
+| 7 | `[manual, Needs device]`: the owner's phone (the steps below). On this host the developer's "500 entries render in the render isolate" ran in shard 3 | Needs device |
+
+### S06-13 Build, keep, open, share and delete (round 6)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_build_service_test.dart`, "S06-13 AC1" (4), read and run: the row (UUID v4, year, plan version, `0.6.0+7`, `07/08`, `["form","cover","summary"]`, pages, the stored file's size and SHA-256), the `file_states` row (kind `report`, has the original, queued), the file at `reports/<propertyId>/<id>.pdf`, rendered in the "report render" isolate into `<work>/<id>.pdf` with the sections and a copy present during the render; the copies and the temporary file gone; a null plan version with no plan; a refused `file_states` row leaves no `reports` row and no file; `pdf`'s own renderer: the form's 9 pages and more, the row's pages the file's. `report_build_service.dart` read: design 6.8's steps in order (inputs in one transaction; copies on the main isolate; render in a spawned isolate to a temporary file; SHA-256 off the main isolate; the file into the store and the two rows under the store lock). QA: the copies made by the app's own maker are there during the render and gone after a kept build; probes 2 and 3 | PASS |
+| 2 | Same file, "S06-13 AC2" (6): the copies gone after a stopped, failed and timed-out build; "Stop" during and before the render; a renderer that throws; the time limit; a missing property; a refused `reports` row: no row, no `file_states` row, no file in the store or the work folder. QA's five more: "Stop" during the render, a failed render, the time limit, a refused `reports` or `file_states` row after the render (the moved file deleted), "Stop" while the copies are made, a copies maker that throws: each leaves no row, no file and no copies folder | PASS |
+| 3 | Same file, "S06-13 AC3": a second row and file; the first row equal and its file byte for byte; listed newest first | PASS |
+| 4 | `built_reports_test.dart`, "S06-13 AC4" (2): "No PDF built for 2026 yet." under "Built reports" after "The package"; two builds newest first with "Built Dec 8, 2026" (the local date of a moment near midnight) and "Plan version 1 · App 0.6.0 · 38 pages · 4.2 MB" or "No plan in effect · App 0.6.1 · 9 pages · 1.2 MB"; another year's and a deleted one not listed. `built_report_texts_test.dart` (3), `report_repository_test.dart` "S06-13 AC4". QA: at 320 dp and 200% text (observation 20) | PASS |
+| 5 | `built_reports_test.dart`, "S06-13 AC5" (4): "Open" gives the stored path and `application/pdf`; a failed open, no app and no file say "This file couldn't be opened."; "Share" copies as "2026 Annual Report - Home Ranch.pdf" and shares the copy as `application/pdf`; a failed copy, a file not here and a failed share sheet say "The PDF couldn't be shared.". `report_share_copy_test.dart` (3): the copy in the cache folder, earlier report copies deleted first and a CSV, a zip, another PDF and a folder kept; a failed copy leaves nothing. `export_names_test.dart`, "S06-13 AC5" | PASS |
+| 6 | `built_reports_test.dart`, "S06-13 AC6": "Delete this PDF?" with the date; "Cancel" keeps it; "Delete" sets `deleted_at` and the store keeps the file. `report_repository_test.dart`, "S06-13 AC6". `file_sweep.dart` read: a deleted report's file goes 30 days later (S06-1) | PASS |
+| 7 | `build_progress_test.dart`, "S06-13 AC7" (6): the app bar's and system back ask "Stop building the PDF?"; "Keep building" stays, "Stop and leave" stops and leaves with no message; with no build, no question; a notification's Home route asks, "Keep building" drops it, "Stop and leave" stops and goes Home; a build that ends while the plan screen is over the report screen shows nothing, and the report is listed back on it (D48); a screen removed without asking stops its build. QA: late ends after "Stop and leave", after a notification's route and after a navigation that asks nothing, kept, failed, timed out or stopped, show nothing and throw nothing; after "Keep building" the message shows; after a build, Back asks nothing. `form_session_qa_test.dart`: the developer's change confirmed (below). Probes 4, 8 and 9 | PASS |
+| 8 | `backup_service_test.dart`, "S06-13 AC8": a build by the service, a backup after it, a restore into an empty app: the `reports` row and its file back, every row and file as the source's (shard 3) | PASS |
+| 9 | `[manual, Needs device]`: the owner builds the real year, signs page 9, shows it to the appraisal district beside TPWD's blank form, and records what it says (Q220, O62) | Needs device (the owner's) |
+| 10 | `build_progress_test.dart`, "S06-13 AC10" (5): the request (the property, 2026, the form, today, the catalog); "Building the PDF…" with "Stop" in place of "Build PDF", the year choice off; "Stop" and "Stopped. No PDF was saved."; "Stop" off once tapped; "The PDF couldn't be built."; "The PDF took too long to build and was stopped."; "PDF built: 38 pages, 4.2 MB." with the new report first. QA: after a failed or stopped build nothing asks; observation 19 | PASS |
+| 11 | `report_screen_test.dart`, "S06-13 AC11" (2): a written CSV whose share sheet fails says "The CSV file couldn't be shared." and not "written"; a failed write still says "written"; a share failing after the screen was left shows nothing. `report_screen.dart` read: the write and the share caught apart, each late answer checked by the route. Probe 6 | PASS |
+
+**The developer's change to QA's round 4 test** (`form_session_qa_test.dart`,
+"QA S06-9 (round 4): every form in lib/ that makes a FormSession (seven,
+the item editor and, from S06-13, the report screen among them) …"), read
+in `f55441c`: the pinned list gains `lib/features/reports/report_screen.dart`
+with a comment naming S06-13 AC7 and D43, and the name says "seven";
+nothing else changed. QA's search of `lib/` finds exactly seven `=
+FormSession(`, and `report_screen.dart` has one `FormSession(`, a
+`DiscardGuard(` given `session: _session`, `_session.dispose();`, no
+`endOfFrame` and no `leave()`, as the scan requires. Confirmed; the test
+ran in shard 2.
+
+### S06-11 AC6, step 1 as corrected (round 6)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 6 | `report_properties.dart` read: (a) and (b) no longer look for U+FE0E; a kept cluster only loses its emoji marks. `report_properties_test.dart`, read and run (the developer's 19): "Ranch", a deer and U+FE0E (with and without the space, with a skin tone) gives "Ranch"; "Ranch", ⌚ and U+FE0E; U+1FC00 then U+FE0E; "™" then U+FE0E still "™"; run twice. QA: the round 4 test renamed and made stricter, and the round 6 group over every code point (a) or (b) takes; probe 5 fails six. The rest of S06-11 stands (round 4) | PASS |
+
+### Observations (round 6; not defects)
+
+19. **"Stop" waits for the photo copies** (low; for the developer, and for
+    S06-12 AC7's phone check). The build looks at "Stop" before and after
+    step 2 (`ReportPhotoCopies.make`), not during it, and the render's
+    time limit covers step 3 only. So "Stop" tapped while the copies are
+    made shows "Stopped. No PDF was saved." only once every copy is made,
+    and "Stop" is off meanwhile. With S06-12 AC7's 60 photos, each copied
+    twice by `flutter_image_compress`, that may take seconds. The outcome
+    is right (QA's test "'Stop' while the copies are being made" passes:
+    no render, no row, the copies gone). If the phone check finds it slow,
+    `make` could stop between pictures. No "(as built)" test: QA's test
+    holds either way.
+20. **"Built reports" is empty for a moment each time it comes back into
+    view** (low; for the developer). `BuiltReportsList` watches an
+    `autoDispose` stream and draws nothing (`SizedBox.shrink`) until its
+    first value, so when the list scrolls out of the review's lazy list
+    and back, "Build PDF" and "Export CSV" below it jump down by the
+    list's height a frame later. QA's 320 dp test at 200% text found
+    "Build PDF" at the bottom of the screen, and a frame later it was
+    pushed out of view (the list of two is about 800 dp tall there), so
+    the test scrolls until it stays. A failed read of the list also shows
+    nothing, not even "No PDF built for 2026 yet.". If wanted: keep the
+    list's provider alive while the screen is open, or keep the last
+    value while it loads. The phone steps below look for the jump.
+
+**The developers' readings, QA's view.** S06-12's readings are settled
+("Developers' readings…"). S06-13: reading 1 ("The PDF couldn't be
+deleted.") follows the entries' pattern; reading 2 (one message for every
+failed "Open") is the analyst's choice, and the documents' two texts would
+say more; readings 3 and 5 (a build killed with the app leaves its copies
+folder and temporary file in the cache until Android clears it) are
+reasonable, since neither is in the store or a backup; reading 4 (the move
+is a copy) is safe under the store lock; reading 6 matches AC1 (the rows'
+write isn't stopped half-way); reading 7 matches D43 and D48 (QA's
+late-end tests).
+
+### T1 to T3 for the new and changed test files (round 6)
+
+- **T1.** QA's tests are in their units' files: the build service's new
+  QA file (`report_build_service_qa_test.dart`), the report screen's new
+  QA file (`report_screen_qa_test.dart`), and `group('QA …')`s in
+  `report_properties_test.dart` and `pdf_report_sections_test.dart`, the
+  units' test files. The round is in each name; no file is named for a
+  round.
+- **T2.** No new test-to-test import: the service's QA file imports
+  `data_test_helpers.dart`, a helper (not a `_test.dart` file, so not
+  what the S05-23 scan counts), as `report_build_service_test.dart` does;
+  the rest import `test/support/` only. `test_imports_test.dart` ran in
+  the shards.
+- **T3.** No "(as built)" test added or deleted this round: **47**
+  remain, as after round 5. Of Sprint 6's, observation 13's
+  (`generate_form_layout_qa_test.dart`) stays until S06-17 AC7's
+  `flowForm` change, and observation 18's
+  (`item_editor_screen_qa_test.dart`) until it is closed; the other 45
+  are Sprint 5's, as listed in its report.
+
+### Review of the code (round 6)
+
+| Rule | Finding |
+| --- | --- |
+| `core/domain/` | `report_layout.dart`, `report_copies.dart` and `built_report_texts.dart` are pure: no `dart:io`, no clock, no zone; dates come in |
+| D10, layers | No new import across features; `pdf` only in `core/report/pdf/`; `layers_test.dart` ran in the shards |
+| D5, D12, D51, design 6.8 | The row's id is a UUID v4 made before the file moves under it; the path from the ids; the two rows in one transaction under the store lock; a file moved and not recorded is deleted; the temporary file goes in every case |
+| D43, D48 | The build is the screen's unsaved work through its `FormSession`; every late answer (the build, Open, Share, Delete, the CSV) checks the route; `setState` after a wait checks `mounted`. A second "Stop", from the dispose after "Stop and leave", is ignored by the service |
+| D53, design 6.7 | One font object per face shared by the form and the sections; photos as JPEG streams read from the copies when the file is written; `maxPages` on every `MultiPage` |
+| Offline, secrets, packages | Nothing needs the network. No secret, key or client ID. No package added (`pubspec.yaml` and `pubspec.lock` unchanged) |
+| Dead code, wording | None found. `ReportBuild.stop()`'s doc says "Does nothing once it has ended"; it also does nothing when called again before then, which the screen relies on (worth a word in the doc) |
+| Obvious bugs | None found |
+
+### The owner's phone steps (round 6): S06-11 AC9, S06-12 AC7 and S06-13
+
+About 15 minutes, in this order, on the v0.6.0 build. Write down as you
+go: the phone and its Android version, the property and its 2026 entries
+and photos, each time, the peak memory, the PDF app and the printer.
+S06-12 AC7 asks for a year with 500 entries and 60 photos: use such a
+year if the phone has one (for example restored from a backup made for
+the test); otherwise use the real year and record its counts.
+
+1. **Ready.** With a computer, run `adb shell dumpsys meminfo
+   com.wildlifeplantracker.app` once and note "TOTAL PSS" (without adb,
+   skip the memory readings).
+2. **The answers (S06-11 AC9).** Open the property's Annual report for
+   2026. In Part I write an owner's name with a curly apostrophe
+   (O’Brien), check a box in Part II, and write three lines in Part V.
+3. **The list.** Scroll to the end: "Built reports" says "No PDF built
+   for 2026 yet.". Watch whether "Build PDF" and "Export CSV" jump down
+   when the list appears (observation 20).
+4. **Stop (S06-13 AC10).** Tap "Build PDF", then "Stop" at once:
+   "Stopped. No PDF was saved." and no new row. Note the seconds from
+   "Stop" to the message (observation 19).
+5. **Build and measure (S06-11 AC9, S06-12 AC7).** Tap "Build PDF" and
+   time it to "PDF built: N pages, X MB."; during the build run `dumpsys
+   meminfo` two or three times and keep the highest "TOTAL PSS". Note the
+   pages and the size.
+6. **Build again (S06-13 AC3, AC4).** Two rows, the newer first, each
+   "Built <date>" and "Plan version n · App 0.6.0 · N pages · X MB".
+7. **Leaving (S06-13 AC7).** Start a build and press Back: "Stop building
+   the PDF?". Tap "Keep building": it finishes with "PDF built: …". Start
+   another, press Back, tap "Stop and leave": the screen closes and no
+   message shows on the screen below; open the report again: no new row.
+   If a reminder is due, start a build and tap its notification: the
+   question comes first.
+8. **Open (S06-11 AC9, S06-12).** Tap "Open" on the newest: the PDF app
+   shows the form's nine pages with the logo on page 1, O’Brien, the X
+   and the three lines; page 10 is the cover with the contents' page
+   numbers and "Sign and date: page 9"; the bookmarks; each page from 10
+   ends "<property> · 2026 · Page n of N"; the work with its thumbnails;
+   the photos with their details and captions; the documents' list
+   ("Sent separately", "Not on the phone that built the report").
+9. **Share and print (S06-13 AC5, S06-11 AC9).** Tap "Share" and choose
+   Gmail: the attachment is "2026 Annual Report - <property>.pdf"; discard
+   the draft. Share again; in Files (if it shows the app's cache) only one
+   copy is there. Print the PDF at 100% (not "fit to page"): the borders
+   and page numbers are on the paper.
+10. **Delete (S06-13 AC6).** Tap "Delete" on the older row: "Delete this
+    PDF?" with its date; "Delete": the row goes.
+11. **Backup (S06-13 AC8).** Make a backup and restore it: the built
+    report is back in the list and opens.
+12. **CSV (S06-13 AC11, optional).** If the phone allows it, "Export CSV"
+    with no app able to receive it: "The CSV file couldn't be shared.".
+
+Then, separately, **S06-13 AC9 (the owner):** build the real 2026 year,
+sign page 9, show it to the appraisal district beside TPWD's blank form,
+and record what the district says (Q220, O62).
+
+### Sprint 6 (v0.6.0) status after round 6
+
+- S06-1, S06-2, S06-3: **Done** (round 1).
+- S06-4: **Done** (round 3; AC5's year retested in round 5).
+- S06-5: **Done** (round 2; AC10 round 3).
+- S06-6, S06-10, S06-19: **Done** (round 3).
+- S06-7: **Done** (round 3); AC7 is the owner's phone check.
+- S06-8: **Done** (round 4; AC2's year line retested in round 5).
+- S06-9: **Done** (round 5).
+- S06-11: **Done** (round 4; AC6's step 1 retested in round 6); AC8's
+  comparison is the owner's, AC9 the owner's phone check (now possible).
+- S06-12: **Done** (round 6); AC7 the owner's phone check.
+- S06-13: **Done** (round 6); AC9 the owner's, and the phone steps above.
+- S06-17: **Done except AC8** (round 2); AC8 waits for O66.
+- S06-20: **Done** (round 5); AC5 is the main session's, in the release
+  notes.
+- S06-14 to S06-16, S06-18, S06-21: not in this round.
+
+**Open defects:** none.
+
+**For the owner:** the phone steps above, and S06-13 AC9. **For the
+developer and the analyst:** observations 19 and 20. Observations 14, 16
+and 18 still stand.

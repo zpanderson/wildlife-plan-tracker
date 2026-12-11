@@ -3064,7 +3064,7 @@ session's scratchpad (`dev2-s06-1910-shard1.log`, `shard2b.log`,
 
 ### S06-11 The PDF: the form's pages
 
-Status: Done (QA Sprint 6 round 4: AC1 to AC7 pass; AC8's pictures are in the QA report and the owner compares page 1 and a practice page with TPWD's form; AC9 a phone check once S06-13's "Build PDF" exists)
+Status: Done (QA Sprint 6 round 4: AC1 to AC7 pass; AC6's corrected step 1 passes in round 6; AC8's pictures are in the QA report and the owner compares page 1 and a practice page with TPWD's form; AC9 a phone check, now possible with S06-13's "Build PDF")
 Traces: RPT-1, RPT-2, RPT-9, RPT-11, D10, D49, D52 and D53 (as amended, O70), D55, O69, O71; design 6.5, 6.7, 6.8
 
 Adds `pdf` (approved; CLAUDE.md "Later sprints"). The packages it brings
@@ -3674,7 +3674,7 @@ S06-12's next fix. Paths under `app/`.
 
 ### S06-12 The PDF: the evidence sections
 
-Status: Ready for QA (2026-12-10: AC1 to AC6 built with tests; AC7 needs the owner's phone and S06-13. See Developer 2's handoff of 2026-12-10)
+Status: Done (QA Sprint 6 round 6: AC1 to AC6 pass, with the 2026-12-10 changes to AC2, AC5 and AC6; AC7 a phone check; observation 19)
 Traces: RPT-2 (as O64 changes it), RPT-11, PHO-4, PHO-10, LOG-8, LOG-14, D52, D53, D55, O64; design 6.7, 6.10
 
 **Acceptance criteria**
@@ -4038,7 +4038,7 @@ The analyst's corrections to AC5 and AC6 ("The next fix", items 1 and
 
 ### S06-13 Build, keep, open, share and delete
 
-Status: Ready for QA (2026-12-10; AC9 needs the owner and the appraisal district)
+Status: Done (QA Sprint 6 round 6: AC1 to AC8, AC10 and AC11 pass; AC9 the owner's, with the appraisal district; the phone steps are in the QA report; observations 19 and 20)
 Traces: RPT-1, RPT-3, RPT-5, D3, D5, D12, D43, D44, D48, D51; design 6.8
 
 As a landowner, I want to build the year's PDF, keep each one I build and
@@ -5777,6 +5777,16 @@ S06-20 Done; S06-8 AC2 and S06-4 AC5, as updated, pass. No defect.
 | # | What | Where it goes |
 | --- | --- | --- |
 | 18 | The box's counter counts the text as typed (AC1: "the user-perceived characters typed") and turns the error's color past the limit, but the length check counts the trimmed text (S06-4 AC2): 2,000 characters and a trailing space read "2,001/2,000" in red with no error under the field, and Save writes the 2,000 characters. Low; Save is right | The analyst: keep (close "No change"), or color the counter by the check (`maxLengthError`) rather than by the count. QA's "QA S06-9 AC1 (round 5, as built, observation 18) …" (`item_editor_screen_qa_test.dart`) loses "(as built)" if "No change", and is deleted by the story that changes the color (T3) |
+
+## QA round 6's observations 19 and 20
+
+From `docs/qa/sprint-06-report.md`, round 6 (2026-12-11): S06-12 and
+S06-13 Done; S06-11 AC6's corrected step 1 passes. No defect.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| 19 | The build looks at "Stop" before and after making the photo copies (S06-12's `ReportPhotoCopies.make`, design 6.8 step 2), not during it, and the render's time limit covers the render only. "Stop" tapped while the copies are made shows "Stopped. No PDF was saved." only once every copy is made ("Stop" is off meanwhile); with S06-12 AC7's 60 photos that may take seconds. The outcome is right: no render, no row, the copies deleted. Low | S06-12 AC7's phone check times it (QA's phone steps, step 4). The developer, if it is slow: let `make` stop between pictures. QA's test "QA S06-13 AC2 (round 6): "Stop" while the copies are being made …" holds either way; no "(as built)" test |
+| 20 | `BuiltReportsList` watches an `autoDispose` stream and draws nothing until its first value, so each time "Built reports" scrolls back into view, "Build PDF" and "Export CSV" below it jump down by the list's height a frame later (seen in QA's 320 dp, 200% text test). A failed read of the list shows nothing, not even "No PDF built for 2026 yet.". Low | The developer: keep the list's provider alive while the screen is open, or keep the last value while loading; or keep it ("No change"). QA's phone steps, step 3, look for the jump. No "(as built)" test |
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 
