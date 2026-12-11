@@ -579,6 +579,80 @@ void main() {
     });
   });
 
+  // QA Sprint 6 round 6 (2026-12-10): the frames' sentences go by each
+  // picture's own copy, read back from the file, when some copies are made
+  // and others aren't (the developer's tests have all or none).
+  group('QA S06-12 AC5, AC6 (round 6): some copies made, some not', () {
+    test('QA S06-12 AC5, AC6 (round 6): only the photo and the image whose '
+        'own copy is missing print their sentence, each above its own '
+        'details or under its own name; the others are drawn; a missing '
+        'thumbnail says nothing; each drawn copy is one JPEG stream', () async {
+      final report = sample(
+        moreDocuments: [
+          ReportDocument(
+            id: 'd4',
+            entryId: 'e1',
+            kind: DocumentKind.receipt,
+            fileName: 'second.jpg',
+            addedOn: DateTime.utc(2026, 3, 6),
+            isOnPhone: true,
+          ),
+        ],
+      );
+      final all = sampleImages();
+      final images = ReportImages(
+        // p2's photo copy and p1's thumbnail weren't made; p2's thumbnail
+        // and p1's photo were.
+        photos: {'p1': all.photos['p1']!},
+        thumbnails: {'p2': all.thumbnails['p2']!},
+        // scan.jpg's copy wasn't made; second.jpg's was.
+        documents: {'d4': copyOf('d4', 1280, 990, 90000)},
+      );
+      final pdf = await build(report, images: images, name: 'mixed');
+      final pages = bodies(pdf);
+      final photosAt = pages.indexWhere((t) => t.startsWith('Photos'));
+      final documentsAt = pages.indexWhere(
+        (t) => t.startsWith('Supporting documents'),
+      );
+      final photos = pages.sublist(photosAt, documentsAt).join(' ');
+      const photoSentence = "This photo couldn't be added to the report.";
+      const imageSentence = "This image couldn't be added to the report.";
+      // p1 (captioned "North pile") is drawn; p2 (no caption) is the frame.
+      expect(photoSentence.allMatches(photos), hasLength(1));
+      expect(photos, contains('Feb 3, 2026 · Taken in the app North pile'));
+      expect(
+        photos,
+        isNot(contains('$photoSentence Feb 3, 2026 · Taken in the app North')),
+      );
+      expect(
+        photos,
+        contains(
+          'North pile $photoSentence Feb 3, 2026 · Taken in the app '
+          "This photo wasn't on the phone that built the report.",
+        ),
+      );
+      expect(
+        pages.sublist(0, photosAt).join(' '),
+        isNot(contains("couldn't be added")),
+      );
+      final documentPages = pages.sublist(documentsAt + 1);
+      expect(documentPages, ['scan.jpg $imageSentence', 'second.jpg']);
+      // The drawn copies: p1, p2's thumbnail and second.jpg, once each.
+      final jpegs = pdf.images.values
+          .where((o) => o.head.contains('/DCTDecode'))
+          .toList();
+      expect(jpegs, hasLength(images.all.length));
+      for (final copy in images.all) {
+        final bytes = File(copy.path).readAsBytesSync();
+        expect(
+          jpegs.where((o) => _same(o.data!, bytes)),
+          hasLength(1),
+          reason: copy.path,
+        );
+      }
+    });
+  });
+
   group('S06-12: pictures go in as their JPEG bytes', () {
     test('S06-12: core/report/pdf/ makes pictures with PdfImage.jpegStream '
         'only, but for the form\'s logo; nothing in lib/ uses '

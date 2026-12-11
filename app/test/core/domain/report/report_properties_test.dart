@@ -336,11 +336,14 @@ void main() {
         ].join(),
     ];
 
-    test('QA S06-11 AC6 (round 4): for 4,000 names, the text run twice is '
-        'the same; its only white space is single spaces between other '
-        'characters; it holds no U+FE0F, keycap mark, skin tone or tag '
-        'character; and no character in it shows as an emoji by default '
-        'unless U+FE0E follows it', () {
+    // Round 6: step 1 as corrected on 2026-12-10 takes a cluster that (a)
+    // or (b) takes whole, U+FE0E or not, so the last check no longer
+    // allows such a character before U+FE0E, and U+FE0E is never kept.
+    test('QA S06-11 AC6 (round 4, retested in round 6): for 4,000 names, the '
+        'text run twice is the same; its only white space is single spaces '
+        'between other characters; it holds no U+FE0E, U+FE0F, keycap mark, '
+        'skin tone or tag character; and no character in it shows as an '
+        'emoji by default or is a pictograph past U+FFFF', () {
       for (final name in names) {
         final reason = name.runes
             .map((r) => 'U+${r.toRadixString(16).toUpperCase()}')
@@ -354,7 +357,8 @@ void main() {
         );
         for (final rune in text.runes) {
           expect(
-            rune == 0xFE0F ||
+            rune == 0xFE0E ||
+                rune == 0xFE0F ||
                 rune == 0x20E3 ||
                 (rune >= 0x1F3FB && rune <= 0x1F3FF) ||
                 (rune >= 0xE0020 && rune <= 0xE007F),
@@ -362,17 +366,13 @@ void main() {
             reason: reason,
           );
         }
-        final runes = text.runes.toList();
-        for (var i = 0; i < runes.length; i++) {
-          final rune = runes[i];
-          if (has(emojiPresentation, rune) ||
-              (has(pictographic, rune) && rune > 0xFFFF)) {
-            expect(
-              i + 1 < runes.length && runes[i + 1] == 0xFE0E,
-              isTrue,
-              reason: reason,
-            );
-          }
+        for (final rune in text.runes) {
+          expect(
+            has(emojiPresentation, rune) ||
+                (has(pictographic, rune) && rune > 0xFFFF),
+            isFalse,
+            reason: reason,
+          );
         }
       }
     });
@@ -396,6 +396,85 @@ void main() {
               : '2026 Wildlife Management Annual Report - $text',
         );
         expect(title, isNot(endsWith('-')));
+      }
+    });
+  });
+
+  // QA Sprint 6 round 6 (2026-12-10): step 1 as corrected, over every code
+  // point of the ranges that hold emoji, each written by code point.
+  group('QA S06-11 AC6 (round 6): a cluster (a) or (b) takes goes whole, '
+      'U+FE0E or not', () {
+    RegExp property(String name) => RegExp('^\\p{$name}\$', unicode: true);
+    final emojiPresentation = property('Emoji_Presentation');
+    final pictographic = property('Extended_Pictographic');
+    bool has(RegExp property, int rune) =>
+        property.hasMatch(String.fromCharCode(rune));
+    final runes = [
+      for (var r = 0x00A0; r <= 0x33FF; r++) r,
+      for (var r = 0x1F000; r <= 0x1FFFF; r++) r,
+    ];
+    bool taken(int r) =>
+        has(emojiPresentation, r) || (has(pictographic, r) && r > 0xFFFF);
+
+    test('QA S06-11 AC6 (round 6): every code point that (a) or (b) takes, '
+        'with U+FE0E after it (and a skin tone, or U+FE0E twice), goes whole '
+        'before, between and after words; the text run twice is the same', () {
+      final takenRunes = runes.where(taken).toList();
+      // The ranges hold the deer, the watch, U+1FC00 and every flag's
+      // letters (sanity: the tables are the SDK's).
+      expect(
+        takenRunes,
+        containsAll([0x1F98C, 0x231A, 0x1FC00, 0x1F1FA, 0x1F3FD]),
+      );
+      expect(takenRunes.length, greaterThan(1000));
+      for (final r in takenRunes) {
+        final e = String.fromCharCode(r);
+        final reason = 'U+${r.toRadixString(16).toUpperCase()}';
+        // A skin tone after a letter is a mark of that letter's cluster
+        // ("a" then a skin tone gives "a", step 2), so it is tried alone and
+        // after a space only.
+        final skinTone = r >= 0x1F3FB && r <= 0x1F3FF;
+        for (final (name, want) in [
+          ('Ranch $e︎', 'Ranch'),
+          if (!skinTone) ('Ranch$e︎', 'Ranch'),
+          ('$e︎ Ranch', 'Ranch'),
+          ('Oak $e︎ Hollow', 'Oak Hollow'),
+          if (!skinTone) ('Oak$e︎︎Hollow', 'Oak Hollow'),
+          ('Ranch $e︎\u{1F3FD}', 'Ranch'),
+          ('$e︎', ''),
+        ]) {
+          final text = propertyText(name);
+          expect(text, want, reason: '$reason in "$name"');
+          expect(propertyText(text), text, reason: reason);
+        }
+      }
+    });
+
+    test('QA S06-11 AC6 (round 6): a pictograph of the Basic Multilingual '
+        'Plane that (a) and (b) don\'t take (such as "™", "☺", '
+        '"❤") is kept, without its U+FE0E, and run twice gives the same '
+        'text', () {
+      final kept = [
+        for (final r in runes)
+          if (has(pictographic, r) && !taken(r)) r,
+      ];
+      expect(kept, containsAll([0x2122, 0x263A, 0x2764, 0x00A9, 0x00AE]));
+      for (final r in kept) {
+        final c = String.fromCharCode(r);
+        final reason = 'U+${r.toRadixString(16).toUpperCase()}';
+        final text = propertyText('Ranch $c︎');
+        expect(text, 'Ranch $c', reason: reason);
+        expect(propertyText(text), text, reason: reason);
+        expect(
+          reportProperties(
+            year: 2026,
+            propertyName: '$c︎ Ranch',
+            form: bundledForm(),
+            appVersion: '0.6.0+7',
+          ).title,
+          '2026 Wildlife Management Annual Report - $c Ranch',
+          reason: reason,
+        );
       }
     });
   });
