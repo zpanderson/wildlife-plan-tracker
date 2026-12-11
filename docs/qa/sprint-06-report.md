@@ -3119,3 +3119,293 @@ the unit test times it.
 **For the owner:** nothing to decide. **For the analyst:** observation 30
 (and still 28). **For the developers:** observation 29.
 Observations 14, 16 (with 32), 21, 26 and 31 stand.
+
+## Round 11: S06-15 AC9, S06-24 and S06-25
+
+On 2026-12-11, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard 5f55816` ("Merge S06-25 into sprint-06"; `git log
+-1` checked before any change). S06-15 AC9 and S06-24 are `1982218`
+(merged as `45e04dc`), S06-25 is `928c6be` (merged as `5f55816`). QA
+touched no file under `app/lib/`, `app/assets/` or `app/tool/`. Each
+probe below changed one line (or, for AC9's, only the test) and was
+restored with `git checkout`, and `git status` shows neither folder
+changed. In `docs/backlog/sprint-06.md` QA changed only the Status lines
+of S06-15, S06-24 and S06-25 and added round 11's observations. QA round
+10 (S06-21) ran at the same time in another worktree and is not in this
+round. Observations are numbered from 33, which leaves 29 to 32 for round
+10.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-15 Attached PDFs as pages (AC9 only) | 1 | 1 | 0 | 0 | Done (AC6 stays the main session's, at the release) |
+| S06-24 An insert of attached PDFs' pages that is told to stop leaves no file (optional) | 3 | 3 | 0 | 0 | Done |
+| S06-25 The size before a build counts attached PDFs and image documents (optional) | 5 | 5 | 0 | 0 | Done |
+
+- **All three pass, and there is no defect.** A build with attached
+  pages keeps the rendered file's title, creator, subject and creation
+  date, and none of the attached PDF's own properties. The producer is
+  "PDFium". An insert that is stopped, or runs past its time limit,
+  leaves no file, and "Stop" now ends it at its next check. "About N MB"
+  and the 20 MB advice count the attached PDFs that go in and the image
+  documents on the phone, and the two numbers come from one function.
+- **AC9's test catches a leak.** QA changed the built file's
+  information dictionary in the test, never in `lib/`, before the test
+  read it. The test failed for every change: the attached PDF's title in
+  `/Title`, its author added as `/Author`, its producer in `/Producer`,
+  its title under a new key (`/Keywords`), the creation date's year, and
+  the title written as Latin-1 instead of UTF-16.
+- **S06-24's checks are each pinned.** Taking any of the four PDFium
+  checks out, the time-limit flag, the build's "Stop", the second
+  deletion or the first one makes a test fail. QA read the code: no
+  `await` sits between the last check and `staging.rename(target)`.
+- **S06-25's tolerant read holds against what SQLite really stores.**
+  QA wrote 19 values to every document's `size_bytes` (text with spaces,
+  a plus sign or an exponent, fractions, negatives, NaN, the infinities,
+  numbers past 2^53 and 2^63, full-width digits, 10,000 characters). Each
+  reads as SQLite's INTEGER affinity leaves it. The documents, their
+  order and every other field read as they do with no size.
+- **Four observations, 33 to 36,** all on the developers' readings and
+  all for the analyst. QA added 3 tests, as `group('QA …')`s in two
+  existing files.
+
+### Results of analyze and test (round 11)
+
+Run from `app/` after `git reset --hard 5f55816`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Only QA's two changed test files and the two docs: codegen is up to date |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --set-exit-if-changed lib test tool` | 1,240 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests | **10,705 passed, 12 skipped, all passed** (763 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 255 files, 3,853 passed, 4 skipped (20:36), with `report_attached_pdfs_test.dart` and `report_screen_test.dart`. Shard 2: 254 files, 3,518 passed, 6 skipped (13:50), with `report_review_test.dart` (QA's 2). Shard 3: 254 files, 3,334 passed, 2 skipped (16:00), with `pdf_pages_pdfium_test.dart`, `report_build_service_test.dart` and `report_service_test.dart` (QA's 1). Against round 9's 10,670: S06-21's, S06-24's and S06-25's tests and QA's 3 (S06-21 is merged at `5f55816`; round 10 verifies it). The 12 skipped are round 9's 12. Each shard ran alone, one after another, with no other `flutter` command of QA's running; each ends "All tests passed!" and no test is reported failed |
+
+Logs are in the session's scratchpad with the prefix `qa-s06-r11-`.
+
+**Probes.** Each changed one line and ran the named tests. P1 to P10 were
+restored with `git checkout`; none is in the tree.
+
+| Change | Tests | Result |
+| --- | --- | --- |
+| P1. AC9: the built file's `/Title` replaced with the attached PDF's title (in the test, before `PdfBytes` reads it) | "S06-15 AC9 …" | Fails: the title isn't the rendered file's |
+| P2. AC9: `/Author (Attached author Jo Vendor)` added to the built file's information dictionary | "S06-15 AC9 …" | Fails: the keys are six, not the rendered file's five |
+| P3. AC9: `/Producer (PDFium)` replaced with the attached PDF's producer | "S06-15 AC9 …" | Fails: the producer isn't "PDFium" |
+| P4. AC9: `/Keywords` holding the attached PDF's title added | "S06-15 AC9 …" | Fails: six keys |
+| P5. AC9: `/CreationDate`'s year 2026 made 2025 | "S06-15 AC9 …" | Fails: the date isn't the rendered file's |
+| P6. AC9: `/Title` written as a Latin-1 literal with the same words | "S06-15 AC9 …" | Fails: the title isn't a UTF-16 string |
+| P7. `pdf_pages.dart`: the check after the rendered file opens removed | `pdf_pages_pdfium_test.dart`, `report_attached_pdfs_test.dart`, `report_build_service_test.dart` | 1 fails: "S06-24 AC1: "stopped" turning true at its first read …" (5 reads, not 6) |
+| P7b. The same, for the check after each attached PDF opens | the same | 1 fails, as P7 (4 reads: two PDFs) |
+| P7c. The same, for the check in each chunk's write | the same | 1 fails, as P7 (4 reads: two chunks) |
+| P7d. The same, for the last check before the rename | the same | 1 fails, as P7 (5 reads) |
+| P8. `report_attached_pdfs.dart`: `timedOut = true;` removed (the time-limit flag) | `report_attached_pdfs_test.dart`, `report_build_service_test.dart` | 2 fail: both "S06-24 AC2" tests (`stoppedReads` is `[false, false]`) |
+| P9. `report_attached_pdfs.dart`: the second deletion made `.whenComplete(() {})` | the same | 2 fail: both "S06-24 AC2" tests (the late `<id>.pages.pdf` is left) |
+| P9b. `report_attached_pdfs.dart`: the first deletion (at the limit) removed | the same | 1 fails: "S06-15 AC1 (F7): … a reader that fails, throws or doesn't finish in time gives false and leaves no target" |
+| P10. `report_build_service.dart`: `stopped: () => build._stopped,` removed | the same | 1 fails: "S06-24 AC3 …" (times out) |
+| P10b. `report_attached_pdfs.dart`: the build's `stopped` not handed on (`stopped: () => timedOut`) | the same | 2 fail: "S06-24 AC2: the build's "stopped" is handed on …" and "S06-24 AC3 …" |
+
+On P7 to P7d: each run fails on the count of reads (`3 + chunks + 1`, here
+6). With one check gone, the loop that stops at each read in turn never
+reaches the missing place, so the count is what pins each check. That is
+enough: the count names the places, and the comment above it says which
+they are.
+
+### S06-15 Attached PDFs as pages: AC9 (round 11)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 9 | `pdf_pages_pdfium_test.dart`, "S06-15 AC9 (observation 22): with attached pages put in, the producer is "PDFium" and the other properties are the rendered file's", read and run with PDFium. The test name has lost "(as built)" (T3), and its comment says what design 6.8 decided in round 4. The attached PDF is made with `attachedPdf('receipt', 1, title:, author:, producer:)`, and the test first checks that the attached file holds all three. Of the built file, read from its bytes: title, creator, subject and `/CreationDate` equal the rendered file's; the first three are `<FE FF …>` strings; the creator starts "Wildlife Plan Tracker"; the producer is the app's in the rendered file and "PDFium" in the built one (one `/Producer` in each). The keys are the rendered file's five, none of the three attached texts is in any property or in any `/Title`, `/Author` or `/Producer` in the file, there is no `/Author` at all, and no `.part` is left. QA's run printed the built file's dictionary: `<</CreationDate(D:2026…Z)/Creator<FEFF…>/Producer(PDFium)/Subject<FEFF…>/Title<FEFF…>>>`. Probes P1 to P6 | PASS |
+
+**The helpers.** In `test/support/pdf_bytes.dart`, `infoText` takes the
+object that the last `/Info n 0 R` names (a file saved again names its
+own) and returns that object's dictionary only, so an outline item's
+`/Title` is never read as the file's. `info` reads that dictionary's
+string entries (`(…)` or `<…>`, not `<<`) and decodes them as `strings`
+does. Two limits, neither of which matters here. `/Info` is searched in
+the file's text, inflated streams included. And an information
+dictionary inside an object stream would read as ''. PDFium's save, like
+`pdf`'s, writes it as a plain object, and if that ever changed, the
+test's `isNotNull` checks would fail loudly instead of passing. AC1's
+test is unchanged (the diff shows only the shared `attachedPdf` helper's
+new named parameters, which default to none).
+
+**The "(as built)" count.** Observation 22's test has lost "(as built)",
+and no other test name in `pdf_pages_pdfium_test.dart` holds it. **45**
+"(as built)" tests remain: Sprint 5's 45, as listed in its report.
+
+### S06-24 An insert of attached PDFs' pages that is told to stop leaves no file (round 11)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `pdf_pages_pdfium_test.dart`, group "S06-24 AC1" (2), read and run with PDFium. The setup is a rendered report and two attached PDFs (3 and 2 pages). A whole insert makes 3 + chunks + 1 reads of `stopped`, more than one 64 KiB chunk, so 6 here. For each read in turn, a run whose `stopped` turns true there gives false, reads no more, and leaves neither the target nor `.part`; the folder then holds only the rendered file and the two PDFs. With no `stopped`, or one always false, the pages, their text and the file's size are the same. S06-15's AC1, AC2 and AC9 tests, and round 8's QA tests, pass unchanged. Code read: in `PdfiumPdfPages.insert` the last check is `if (isStopped()) return false;` right before `await staging.rename(target);`, with no `await` between them, after `out.flush()` and `out.close()`. A stop in a chunk throws the private `_InsertStopped`, which fails the save and the insert (`on Object`), and the `finally` deletes the `.part`. Probes P7 to P7d | PASS |
+| 2 | `report_attached_pdfs_test.dart`, "S06-24 AC2" (2), read and run. The limit is 50 ms and the fake writes its target at 300 ms. The answer is false in under 300 ms, and the fake's `stopped` read `[false, true]`. Once the insert ends, its late `report-1.pages.pdf` is gone and the work folder is empty. The build's `stopped` is handed on and read alongside the limit. `report_build_service_test.dart`, "S06-24 AC2: …" (a 3 s limit and a write at 4 s, with `_PlacingRenderer`): the build is `ReportBuilt` from the second render ("attached: none"), the late write came after the keep, `stoppedReads` is `[false, true]`, and once the insert ends the work folder is empty. "Sent separately" in that second render: S06-15's "S06-15 AC2, AC3 (F7): when the pages can't be put in, the file is rendered again with the PDF listed as "Sent separately" …" (real renderer, same code path) passes. Probes P8, P9, P9b | PASS |
+| 3 | `report_build_service_test.dart`, "S06-24 AC3 …", read and run. The fake insert runs until `stopped` reads true, and reads false at least 3 times. Then "Stop": the outcome is `ReportBuildStopped` within 10 s, the last read is true and it is the only true one, there is one insert, and there are no `reports` or report `file_states` rows and no file under `reports/` or the work folder. "Stopped. No PDF was saved." for `ReportBuildStopped` is S06-13's text (`build_progress_test.dart`, `report_screen_qa_test.dart`), which passes in the shards. Code read: `_render` checks `if (build._stopped) return const ReportBuildStopped();` right after the insert returns. Probes P10, P10b | PASS |
+
+**The developer's four readings** (against the ACs and design 6.8 and 9,
+round 4):
+
+1. *`saveTo`'s callback, not pdfrx's cancellation token, so PDFium's
+   temporary copy can't be stopped partway.* This fits AC1 and the
+   design, which allow either ("in each chunk's write (or through
+   `saveTo`'s `PdfDocumentSaveCancellationToken`)"). Its premise is only
+   partly right, though: in pdfrx_engine 0.10.7 the token is checked in
+   each block PDFium writes to the spool, and a subclass can read
+   `stopped`. Observation 33. No file is left either way.
+2. *The insert has its own 3-minute limit after the render's, so a
+   build can take about two limits.* The limit is unchanged, as the
+   story's notes say, so this fits. But it is three limits when the
+   insert runs out, since F7's second render has its own. Observation 34.
+3. *The tests wait on real time, about 4 s.* This fits. In the build's
+   AC2 test the limit has to cover a real spawned render isolate, so 3 s
+   with a write at 4 s is reasonable, and the three S06-24 test files
+   ran in about 20 s together. The risk of a flake is low: the render has to start
+   within 3 s, and it did in every run here, including in shard 3.
+4. *AC2's build test proves "Sent separately" through a fake renderer's
+   marker.* This fits. The marker shows that the kept file came from the
+   job without attached pages. That job listing the PDFs "Sent
+   separately" is S06-15's F7 test, with the real renderer, on the same
+   branch of `_render` (`put` false, then `withoutAttached`).
+
+**Review of the code.** The second deletion waits for the adapter's
+future in an `unawaited(…whenComplete…)`, so the build isn't held, and it
+deletes only `<id>.pages.pdf`. F7's second render writes `<id>.pdf`, a
+different file, so a late deletion can't remove it. A late insert reads
+the rendered file while F7 deletes and rewrites `<id>.pdf`. PDFium
+already has it open, and on Linux and Android an open file that is
+deleted stays readable, so the insert reads the old file and then ends
+at its next check. `NoPdfPages` takes `stopped` and ignores it. The
+header of `pdf_page_fakes.dart` now says where the PDFium tests are
+(round 8's note, closed). No package, schema or text, no network, and no
+secrets.
+
+### S06-25 The size before a build counts attached PDFs and image documents (round 11)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_review_test.dart`, "S06-25 AC1 …", read and run: two PDFs on the phone of 8,000,000 and 14,000,000 bytes (one named `Survey.PDF`) and 4 photos give 23,150,000 bytes, "About 23 MB", and the advice "The PDF will be about 23 MB. Many mail services refuse files over 20 MB.". QA round 11: "QA S06-25 AC1 (round 11): PDFs that bring the estimate to exactly 20,000,000 bytes give no size advice; one byte more gives …": 20,000,000 gives no advice, and 20,000,001 gives "about 20 MB" (`bytes <= mailSizeLimitBytes`) | PASS |
+| 2 | "S06-25 AC2 …": with `pdfsGoIn: false`, 1,150,000 bytes, "About 1 MB", and no advice starting "The PDF will be about" | PASS |
+| 3 | `report_review_test.dart`, "S06-25 AC3" (5): sizes null, -1 and -8,000,000 add nothing and 0 adds zero; 50,000,001 adds nothing and 50,000,000 adds its size; a PDF not on this phone adds nothing; an entry's PDF answered `no` adds nothing, and a property's own adds only when answered `yes` (not answered, it adds nothing); Word, ODT, RTF and text files add nothing. `report_service_test.dart`, "S06-25 AC3" (4): what is stored is passed on, odd values read as null with the read going on, `'8000000'` and `8000000.0` read as 8,000,000, and `readStoredSizeBytes` on its own. QA round 11: "QA S06-25 AC3 (round 11): text SQLite turns into a whole number reads as it; …" writes 19 values to every document's `size_bytes`. `' 8000000 '`, `'+8000000'`, `'8e6'`, `'8000000.0'`, -0.0, 1e16 and 9,007,199,254,740,993 read as whole numbers. `'-8000000'`, `'8000000.5'`, `'1e20'`, 9.3e18, `'0x10'`, `'12abc'`, `' '`, full-width digits, 10,000 x's, NaN and both infinities read as null. In every case the documents, their order and their id, entry, kind, name, MIME type, date and "on this phone" are as with no size. "QA S06-25 AC3, AC4 (round 11): the PDFs counted are exactly attachablePdfs …": a PDF known by its MIME type alone (`scan`) or by its name alone (`Invoice.Pdf`, no MIME) counts, and `notes.pdf.docx` adds nothing. Code read: `estimatedPdfBytes` adds sizes only for `attachablePdfs(report)` (`sentSeparately` and `isPdfDocument`), only when known and within `0..attachedPdfSizeLimit` | PASS |
+| 4 | "S06-25 AC4 …": two images on the phone add 2 × 250,000, whether or not PDFs go in, and one not on the phone (`missing`) adds nothing. QA round 11 (the AC3, AC4 test): a 9,000,000-byte JPEG document adds 250,000, never its stored size; 30 PDFs at exactly 50,000,000 add up without loss ("About 1,501 MB") | PASS |
+| 5 | `report_screen_test.dart`, "S06-25 AC5" (2), read and run through the app: the AC1 year stored with `addAttached` and four photos. With the default reader `pdfsGoInProvider` is true, "package-size" reads "About 23 MB" and the advice holds the 23 MB text. With `NoPdfPages` it reads "About 1 MB" and there is no size advice. Code read: `_review` watches `pdfsGoInProvider` once and passes the same value to `estimatedPdfBytes` and `reportAdvice`, and `PackageSection` (now a `ConsumerWidget`) passes `ref.watch(pdfsGoInProvider)` to the same `estimatedPdfBytes` | PASS |
+
+**The changed expectation.** In the S06-25 commit, the only test lines
+removed or changed are these. In `report_review_test.dart`, S06-8 AC6's
+two `estimatedPdfBytes(report)` calls now pass `pdfsGoIn` both ways, with
+the same number (31 photos and no documents, so 7,900,000 and "About 8
+MB"). In `report_screen_test.dart`, S06-8 AC6's widget test has a
+1,200,000-byte `Feed store.pdf` on the phone in its setup, unchanged by
+this commit, so with PDFs going in it now reads "About 4 MB"
+(150,000 + 10 × 250,000 + 1,200,000 = 3,850,000) instead of "About 3 MB".
+That change is the one this story makes (AC1, S06-8 AC6's PDF now
+counts), and its sections and "10 photos, 1 document" are unchanged.
+Nothing else moved.
+
+**The tolerant read.** `readInputs` now reads `documents` with
+`selectOnly`, with the seven columns the report uses and `size_bytes` as
+`DriftAny`. The filter (no deleted rows, the property's, ordered by id)
+and the rule for which documents belong (an entry's in the year; the
+property's own except `planSource`) are as before (the diff, read). A
+text `size_bytes` used to fail the whole read (`int.parse`) and now reads
+as null.
+
+**The developer's two readings, for the analyst:**
+
+1. *`document_repository.dart` and `plan_document_repository.dart` still
+   read `size_bytes` typed.* Confirmed by a temporary test, since
+   deleted: `getById` throws `FormatException` on `'abc'` and reads 1.5
+   as 1. Observation 35.
+2. *Missing photos still count, so the estimate errs high.* Confirmed
+   (`report.photos.length`, missing ones included), while AC4 leaves out
+   an image document not on this phone. Observation 36.
+
+### Observations (round 11; not defects)
+
+33. **S06-24's reading 1: pdfrx's save token could stop PDFium's own
+    encoding, and the callback can't** (low; for the analyst). In
+    pdfrx_engine 0.10.7, `saveTo`'s callback is called only once PDFium
+    has written the whole file to pdfrx's spool, while the token is
+    checked in each block PDFium writes (`pdfium_file_write.dart`,
+    `writeAndSignal`). A subclass of the plain class
+    `PdfDocumentSaveCancellationToken` whose `throwIfCancelled` reads
+    `stopped` would end the encoding partway. Either way no file is left,
+    because pdfrx deletes its `pdfrx-save-*` folder when the save ends.
+    Only how soon "Stop" takes effect on a large PDF differs. No change
+    for v0.6.0. A later story could add the token if the owner's phone
+    step finds the stop slow. No "(as built)" test.
+34. **S06-24's reading 2: a build can take three time limits, not two**
+    (low; for the analyst). The render, the insert and, when the insert
+    runs out, F7's second render each have 3 minutes. Before them come
+    the page counts (30 s for each PDF) and the photo copies. That is
+    about 9.5 minutes at worst with one PDF. It fits the story (the limit
+    is unchanged), and "Stop" ends every stage promptly. The analyst can
+    correct the reading and decide whether a build-wide deadline is
+    wanted. No "(as built)" test.
+35. **S06-25's reading 1, confirmed: the app's other reads of `documents`
+    fail on a text `size_bytes`** (low; for the analyst).
+    `DocumentRepository.getById` throws `FormatException` on `'abc'` and
+    reads 1.5 as 1. `watchForProperty`, `withoutContentHash`,
+    `allIncludingDeleted` and `PlanDocumentRepository.documentsFor` map
+    the same typed row. The column has no CHECK, and `PRAGMA
+    integrity_check` doesn't check types, so a restored backup (or, later,
+    sync) can bring such a value in. A side note: `readStoredSizeBytes`'s
+    whole-`double` branch can't be reached through SQLite, because
+    INTEGER affinity stores every whole REAL within 64 bits as an INTEGER.
+    It is harmless. No "(as built)" test.
+36. **S06-25's reading 2: a photo not on this phone still adds 250,000
+    bytes, while an image document not on this phone adds nothing**
+    (low; for the analyst). The estimate errs high, which is the safe
+    side for advice that warns. The analyst can decide whether a missing
+    photo should add nothing too (one line, plus S06-8 AC6's wording). No
+    "(as built)" test.
+
+### T1 to T3 for the new and changed test files (round 11)
+
+- **T1.** QA's tests are `group('QA …')`s in their units' test files:
+  `report_review_test.dart` ("QA S06-25 (round 11): the size before a
+  build, its edges", 2 tests) and `report_service_test.dart` ("QA S06-25
+  AC3 (round 11): stored sizes as SQLite keeps them", 1 test, inside
+  `readInputsTests` to use its fixture). The round is in each name. No
+  file was added, so the shards' file counts are unchanged.
+- **T2.** QA added no import. No test file imports another, and
+  `test/test_imports_allowed.txt` is unchanged. The developers' new
+  imports are all `lib/` or `dart:`: `advice.dart`, `document_kind.dart`,
+  `attached_pdfs.dart` and `report_advice.dart` in
+  `report_review_test.dart`, `pdf_pages.dart` (`NoPdfPages`,
+  `pdfPagesProvider`) in `report_screen_test.dart`, and `dart:typed_data`
+  in `report_service_test.dart`.
+- **T3.** S06-15 AC9 renamed observation 22's test (it lost "(as
+  built)"), and S06-24 and S06-25 add no "(as built)" test. **45**
+  "(as built)" tests remain: Sprint 5's 45, as listed in its report,
+  each kept for the reason given there.
+
+### Sprint 6 (v0.6.0) status after round 11
+
+- S06-1 to S06-14, S06-16 to S06-20, S06-22 and S06-23: as after round 9.
+- S06-15: **Done** (round 11: AC9 passes; AC6 is the main session's, at
+  the release).
+- S06-21: round 10's.
+- S06-24: **Done** (round 11).
+- S06-25: **Done** (round 11).
+
+**Open defects:** none.
+
+**The owner's phone steps for S06-15 AC9, S06-24 and S06-25** (not
+acceptance criteria; after round 8's and round 9's steps):
+
+1. Build a year with an attached PDF that has a title of its own, and
+   open the built PDF's properties in a PDF app. The title, creator and
+   subject are the app's ("2026 Wildlife Management Annual Report - …",
+   "Wildlife Plan Tracker 0.6.0", the subject line), the producer is
+   "PDFium", and there is no author.
+2. With a large scanned PDF (tens of MB) attached, tap "Stop" while
+   "Building the PDF…" puts its pages in, and time how long it takes to
+   reach "Stopped. No PDF was saved.". It should take seconds; if it
+   takes much longer, note it for observation 33.
+3. On the report screen, with two PDFs attached (for example 8 and 14
+   MB), "The package" says "About 23 MB" (with 4 photos) and "Before you
+   build" warns about 20 MB. After the build, compare the real size the
+   list shows.
+
+**For the owner:** nothing to decide. **For the analyst:** observations
+33 to 36. **For the main session:** S06-15 AC6, the release APK's size,
+at the release. Observations 14, 16, 21, 26 and 28 stand.

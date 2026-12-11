@@ -4509,7 +4509,7 @@ late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
-Status: Ready for QA (AC9 only, the test change, "AC9, the test change" below; added on 2026-12-11, observation 22 closed "No change"). QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 the main session's: CI's debug APK grew 11,437,692 bytes with PDFium, the release APK is measured for v0.6.0's release notes
+Status: Done (QA Sprint 6 round 11: AC9 passes; observation 22 closed "No change", its test renamed). QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 the main session's: CI's debug APK grew 11,437,692 bytes with PDFium, the release APK is measured for v0.6.0's release notes
 Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7, 6.8 (round 4: the producer)
 
 Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
@@ -6444,7 +6444,7 @@ shard 3, 254 files, 3,300 passed, 2 skipped (763 files).
 
 ### S06-24 An insert of attached PDFs' pages that is told to stop leaves no file (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 11: AC1 to AC3 pass; the developer's four readings fit, with observations 33 and 34 for the analyst)
 Traces: RPT-1, D12, D53 (isolate and stop), F7; design 6.8 (steps 3 and 4, round 4)
 
 (New on 2026-12-11: QA's round 8, observation 25; the architect's
@@ -6604,7 +6604,7 @@ files, all passed; the skips are the suite's own).
 
 ### S06-25 The size before a build counts attached PDFs and image documents (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 11: AC1 to AC5 pass; the developer's two readings confirmed, observations 35 and 36 for the analyst)
 Traces: RPT-1, RPT-2 (section 8), PHO-5, NFR-15; design 6.7 ("Size"), 6.8
 
 (New on 2026-12-11: QA's round 8, observation 24.) Either developer,
@@ -6967,6 +6967,18 @@ No defect.
 
 **T3:** none of 29 to 32 has an "(as built)" test. (Added on
 2026-12-11.)
+
+## QA round 11's observations 33 to 36
+
+From `docs/qa/sprint-06-report.md`, round 11 (2026-12-11): S06-15 (AC9),
+S06-24 and S06-25 Done. No defect.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| 33 | **S06-24's reading 1: pdfrx's save token could stop PDFium's own encoding, and the callback can't.** The developer read "Stop" in `saveTo`'s callback, which S06-24's notes allow. In pdfrx_engine 0.10.7 that callback is called only once PDFium has written the whole file to pdfrx's spool (`pdf_document_save.dart`: "Native PDFium finishes encoding before invoking this callback"). The token, though, is checked in each block PDFium writes to the spool (`pdfium_file_write.dart`, `writeAndSignal`), so it would end the encoding partway. The reading's reason ("its flag is set, not read from a function") is only partly right: `PdfDocumentSaveCancellationToken` is a plain class, and a subclass whose `throwIfCancelled` reads `stopped` would work, since 0.10.7 calls `throwIfCancelled`. Either way no file is left, because pdfrx deletes its `pdfrx-save-*` folder when the save ends. All that changes is how soon "Stop" or the limit takes effect while a large PDF is encoded. Low | The analyst: no change for v0.6.0. If the owner's phone step (S06-24's "Stop" during a large PDF's pages) is slow, a later story can add the token. No "(as built)" test |
+| 34 | **S06-24's reading 2: a build can take three time limits, not two.** First the render (3 min), then the insert (its own 3 min). If the insert runs out of time, F7 renders the file again with a 3-minute limit of its own (`_render` calls itself with the job without attached pages, and `RenderRun.start` gets `timeLimit` again). Before these come the page counts (30 s for each PDF, `attachedPdfReadLimit`) and the photo copies. With one PDF that is about 9.5 minutes at worst. This fits S06-24, whose notes say the limit is unchanged, and S06-13 AC2. Since S06-24, "Stop" ends every stage promptly, so nobody has to sit out the limits. Low | The analyst: correct the reading to three limits, and decide whether a build-wide deadline is wanted (a later story) or the per-stage limits stand. No "(as built)" test |
+| 35 | **S06-25's reading 1, confirmed: the app's other reads of `documents` fail on a text `size_bytes`.** QA checked it with a temporary test, since deleted. `DocumentRepository.getById` on a row whose `size_bytes` is 'abc' throws `FormatException` ("Invalid radix-10 number"), and on 1.5 it reads 1. `watchForProperty`, `withoutContentHash`, `allIncludingDeleted` and `PlanDocumentRepository.documentsFor` map the same typed row. The column has no CHECK, and `PRAGMA integrity_check` doesn't check types, so a restored backup (or, later, sync) can bring such a value in; the app itself only writes whole numbers. The report reads through `readInputs`, which now reads it tolerantly. A side note: `readStoredSizeBytes`'s whole-`double` branch can't be reached through SQLite, because INTEGER affinity stores every whole REAL within 64 bits as an INTEGER. What stays REAL is a fraction, an infinity or a number past 2^63, and those read as null anyway. Harmless. Low | The analyst: whether a later story makes those reads tolerant too (D16, D17), or a restore checks the column. No "(as built)" test |
+| 36 | **S06-25's reading 2: a photo not on this phone still adds 250,000 bytes, while an image document not on this phone adds nothing** (AC4). For each missing photo the estimate errs high by 250 KB, which is the safe side for advice that warns. The two rules differ only because AC4 says so for documents, while S06-8's estimate counted every photo. Low | The analyst: whether a missing photo should add nothing too (one line in `estimatedPdfBytes`, plus S06-8 AC6's wording), or it stays as it is. No "(as built)" test |
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 

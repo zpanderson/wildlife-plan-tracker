@@ -509,4 +509,130 @@ void main() {
       }
     });
   });
+
+  // QA Sprint 6 round 11 (2026-12-11): the estimate's edges the criteria
+  // imply: the 20 MB advice's boundary reached by PDFs alone, and the PDFs
+  // counted being exactly those a build tries to put in.
+  group('QA S06-25 (round 11): the size before a build, its edges', () {
+    ReportPhoto photo(String id) => ReportPhoto(
+      id: id,
+      entryId: 'b1',
+      position: 1,
+      origin: null,
+      includeInReport: true,
+      addedOn: _d(3, 1),
+      isOnPhone: true,
+    );
+    ReportDocument document(
+      String id,
+      String fileName,
+      String? mimeType, {
+      bool isOnPhone = true,
+      int? sizeBytes,
+    }) => ReportDocument(
+      id: id,
+      entryId: 'b1',
+      kind: DocumentKind.receipt,
+      fileName: fileName,
+      mimeType: mimeType,
+      addedOn: _d(3, 2),
+      isOnPhone: isOnPhone,
+      sizeBytes: sizeBytes,
+    );
+    YearReport yearOf(List<ReportDocument> documents) => reportOf(
+      practices: [brush],
+      entries: [workEntry('b1', _d(3, 1), practice: brush, amount: 12.5)],
+      photos: [for (var i = 0; i < 4; i++) photo('p$i')],
+      documents: documents,
+    );
+    const base = 150000 + 4 * 250000;
+
+    test('QA S06-25 AC1 (round 11): PDFs that bring the estimate to exactly '
+        '20,000,000 bytes give no size advice; one byte more gives "The PDF '
+        'will be about 20 MB. …"', () {
+      for (final (extra, advised) in [(0, false), (1, true)]) {
+        final year = yearOf([
+          document('a', 'a.pdf', 'application/pdf', sizeBytes: 8000000),
+          document(
+            'b',
+            'b.pdf',
+            'application/pdf',
+            sizeBytes: 20000000 - base - 8000000 + extra,
+          ),
+        ]);
+        final bytes = estimatedPdfBytes(year, pdfsGoIn: true);
+        expect(bytes, 20000000 + extra);
+        expect(aboutSizeText(bytes), 'About 20 MB');
+        final texts = [
+          for (final a in reportAdvice(
+            year,
+            today: reportToday,
+            pdfBytes: bytes,
+            pdfsGoIn: true,
+          ))
+            a.text,
+        ];
+        expect(
+          texts.contains(
+            'The PDF will be about 20 MB. Many mail services refuse files '
+            'over 20 MB.',
+          ),
+          advised,
+          reason: 'estimate $bytes',
+        );
+      }
+    });
+
+    test('QA S06-25 AC3, AC4 (round 11): the PDFs counted are exactly '
+        'attachablePdfs: a PDF known by its MIME type alone or by its name '
+        'alone counts; a picture document adds a photo\'s estimate, never its '
+        'stored size; a Word file named like a PDF adds nothing; many PDFs '
+        'at the limit add up without loss', () {
+      final year = yearOf([
+        document('mime', 'scan', 'application/pdf', sizeBytes: 1000000),
+        document('name', 'Invoice.Pdf', null, sizeBytes: 2000000),
+        document('jpg', 'receipt.jpg', 'image/jpeg', sizeBytes: 9000000),
+        document(
+          'word',
+          'notes.pdf.docx',
+          'application/vnd.openxmlformats-officedocument.'
+              'wordprocessingml.document',
+          sizeBytes: 4000000,
+        ),
+        document(
+          'away',
+          'away.pdf',
+          'application/pdf',
+          isOnPhone: false,
+          sizeBytes: 5000000,
+        ),
+      ]);
+      expect(
+        {for (final pdf in attachablePdfs(year)) pdf.id},
+        {'mime', 'name'},
+      );
+      expect(
+        estimatedPdfBytes(year, pdfsGoIn: true),
+        base + photoBytesEstimate + 1000000 + 2000000,
+      );
+      expect(
+        estimatedPdfBytes(year, pdfsGoIn: false),
+        base + photoBytesEstimate,
+      );
+
+      // Thirty PDFs of exactly 50,000,000 bytes: 1.5 GB, "About 1,501 MB".
+      final many = yearOf([
+        for (var i = 0; i < 30; i++)
+          document(
+            'pdf$i',
+            'p$i.pdf',
+            'application/pdf',
+            sizeBytes: attachedPdfSizeLimit,
+          ),
+      ]);
+      final bytes = estimatedPdfBytes(many, pdfsGoIn: true);
+      expect(bytes, base + 30 * attachedPdfSizeLimit);
+      expect(aboutSizeText(bytes), 'About 1,501 MB');
+    });
+  });
 }
