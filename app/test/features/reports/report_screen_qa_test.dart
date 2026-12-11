@@ -6,6 +6,10 @@
 // nothing anywhere and throws nothing; "Keep building" keeps the build's
 // own message; and once a build has ended, Back asks nothing. The builder
 // is S06-13's fake, which the test ends.
+//
+// QA Sprint 6 round 7 (2026-12-11), S06-14: "Mark as filed", a filed
+// row's line and "Not filed", and the "Filed on" picker at 320 dp and
+// 200% text.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -259,6 +263,69 @@ void main() {
       expect(tester.takeException(), isNull);
       await expectReviewGuidelines(tester, 'the question');
       await tester.tap(dialogButton('Stop and leave'));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  // QA Sprint 6 round 7 (2026-12-11): S06-14's row parts at the same 320
+  // dp and 200% text (its phone check's step 4 on the host): a filed row's
+  // "Filed …" line and "Not filed", a row's "Mark as filed", and the
+  // "Filed on" picker.
+  group('QA S06-14 (round 7): "Mark as filed" at 320 dp and 200% text', () {
+    testWidgets('QA S06-14 (round 7): a filed row with "Filed Jan 15, 2027" '
+        'and "Not filed", a row with "Mark as filed", and the "Filed on" '
+        'picker: nothing overflows and every target is at least 48 dp and '
+        'labeled', (tester) async {
+      tester.view.physicalSize = const Size(640, 1600);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester);
+      final filed = await recordTestBuild(w.app, w.ranch.id);
+      await w.app.db.customStatement(
+        "UPDATE reports SET filed_on = '2027-01-15' WHERE id = ?",
+        [filed.id],
+      );
+      w.app.now = w.app.now.add(const Duration(minutes: 1));
+      final open = await recordTestBuild(w.app, w.ranch.id);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      final scrollable = find.byType(Scrollable).first;
+      Future<void> reach(Finder finder, double step) async {
+        for (var i = 0; i < 10 && finder.evaluate().isEmpty; i++) {
+          await tester.scrollUntilVisible(
+            finder,
+            step,
+            scrollable: scrollable,
+            maxScrolls: 1000,
+          );
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      final notFiled = find.descendant(
+        of: find.byKey(ValueKey('built-report-${filed.id}')),
+        matching: find.text('Not filed'),
+      );
+      await reach(notFiled, 1000);
+      expect(find.text('Filed Jan 15, 2027'), findsOneWidget);
+      await expectReviewGuidelines(tester, 'the filed row');
+      final markFiled = find.descendant(
+        of: find.byKey(ValueKey('built-report-${open.id}')),
+        matching: find.text('Mark as filed'),
+      );
+      await reach(markFiled, -300);
+      await expectReviewGuidelines(tester, 'the row not filed');
+      await tester.tap(markFiled);
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(find.text('Filed on'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectReviewGuidelines(tester, 'the picker');
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
     });
   });

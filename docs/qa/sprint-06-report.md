@@ -2163,3 +2163,211 @@ and record what the district says (Q220, O62).
 **For the owner:** the phone steps above, and S06-13 AC9. **For the
 developer and the analyst:** observations 19 and 20. Observations 14, 16
 and 18 still stand.
+
+## Round 7: S06-14, S06-16 and observation 18's test
+
+On 2026-12-11, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard 3264a2e` ("Merge Sprint 6 backlog: readings and
+observations 18 to 20"; `git log -1` checked before any change). S06-14
+and S06-16 are one commit, `33714f1` (merged as `823a967`), built on
+`40eb611`; the criteria are as the analyst updated them on 2026-12-11
+(S06-14 AC1's first day and failed-write message, S06-16 AC2's
+references). QA touched no file under `app/lib/` or `app/assets/` (the
+probes below changed one line at a time and were restored with `git
+checkout`; `git status` shows neither folder changed). In
+`docs/backlog/sprint-06.md` it changed only the Status lines of S06-14
+and S06-16 and added round 7's observation. S06-15 and S06-18 were being
+worked on at the same time by others and are not in this round.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-14 Mark as filed (optional) | 1 | 1 | 0 | 0 | Done (the handoff's phone check is the owner's, with round 6's steps) |
+| S06-16 The catalog: the form's two missing practices (optional) | 4 | 4 | 0 | 0 | Done |
+
+- **S06-14 holds, as reworded.** "Mark as filed" opens Flutter's date
+  picker titled "Filed on", on today's local date, with no later day;
+  its first day is the build's local date (also when the build's UTC
+  date differs, run in UTC, `Australia/Sydney` and `America/Chicago`),
+  or today when the phone's clock is behind the build. OK writes the
+  work date to `filed_on` alone (the stamp aside), the row shows "Filed
+  Jan 15, 2027" and "Not filed", and "Not filed" clears it. A write the
+  repository refuses (a future day once the clock moved back while the
+  picker was open; a report deleted meanwhile) or the database refuses
+  says "The filing date couldn't be saved." and changes nothing. The
+  repository refuses only a future day, a time of day, and a deleted or
+  missing report: a day before the build is accepted, and a stored date
+  before the build, after today, or not a real date is shown as stored
+  (the last as not filed).
+- **S06-16 holds.** Version 5 is version 4 with the two practices
+  appended: QA's own structural comparison (Python, outside the tests)
+  finds every version 4 entry equal and in place, the top level changed
+  only in `version` and `updated`, `format` and `source` equal; the
+  version 4 fixture is byte for byte `33714f1^`'s file. `pwd_888.json`
+  differs from `33714f1^`'s only in the two items' `catalogKeys`. The
+  links: QA ran `tool/catalog/check_links.dart` on **2026-12-11**: 19
+  URLs, 19 answered 200 without a redirect (`qa-s06-r7-check-links.log`).
+  QA read the cited pages of the three TPWD PDFs with `pdftotext`: each
+  practice's heading is on the page its `tpwdRef` and its `#page=` name,
+  and the review's quoted rates (20% of the fencing, 25 percent of the
+  area, annually) are TPWD's words.
+- **Observation 18's test** is renamed "QA S06-9 AC1 (round 5,
+  observation 18) …" (T3); it passes unchanged otherwise.
+- **No defect. One observation, 21** (low). QA added 14 tests (none
+  "(as built)") as `group('QA …')`s in five existing files, and renamed
+  one.
+
+### Results of analyze and test (round 7)
+
+Run from `app/` after `git reset --hard 3264a2e`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Only QA's renamed test (made before codegen): codegen is up to date. Afterward, only QA's six test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test tool` | 1,236 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests | **10,635 passed, 12 skipped, all passed** (761 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 254 files, 3,452 passed, 4 skipped (32:17), with `built_reports_test.dart`, `report_screen_qa_test.dart`, `catalog_tpwd_test.dart` and S05-18's late-answer scan (`late_answer_scan_test.dart`). Shard 2: 254 files, 3,792 passed, 5 skipped (33:21), with `report_repository_test.dart`, `built_report_texts_test.dart`, `item_editor_screen_qa_test.dart`, `catalog_test.dart`, `pwd_888_bundled_test.dart` (S06-2 AC3) and `form_values_test.dart` (S06-6 AC9). Shard 3: 253 files, 3,391 passed, 3 skipped (33:52), with `catalog_v5_test.dart`, `catalog_qa_test.dart`, `catalog_tpwd_qa_test.dart` and `test_imports_test.dart` (T2). The 12 skipped are round 6's 12. Each shard ran alone, one after another, with no other `flutter` command of QA's running (the machine at a load of about 7 to 8 with other agents' runs). 761 files, not round 6's 758: S06-16's `catalog_v5_test.dart` and S06-15's `report_attached_pdfs_test.dart` and `pdf_pages_test.dart`, merged before `3264a2e` |
+| Another time zone | `built_reports_test.dart`, `report_repository_test.dart` and `built_report_texts_test.dart` with QA's tests, under `TZ=Australia/Sydney` and `TZ=America/Chicago`: 40 tests each, all passed (`qa-s06-r7-dates-*.log`). Before the shards, four of QA's changed files (all but the report screen's QA file) ran in UTC: 52 tests, all passed |
+
+Logs are in the session's scratchpad with the prefix `qa-s06-r7-`.
+
+**Probes.** Each changed one line, ran the named tests, and was
+restored with `git checkout` (none is in the tree):
+
+| Change | Tests | Result |
+| --- | --- | --- |
+| 1. `built_reports.dart`: the picker's first day is today, not the build's date | `built_reports_test.dart` (Sydney) | 4 fail: QA's near-midnight and year-end tests, the developer's two AC1 picker tests |
+| 2. `built_reports.dart`: no first day of today when the clock is behind the build (`if (first.isAfter(last)) first = last;` removed) | `built_reports_test.dart` | 1 fails: QA's "when the phone's clock is behind the build's date …" (the developer's tests don't reach it) |
+| 3. `report_screen.dart`: the build's UTC date for the first day (`.toLocal()` removed) | `built_reports_test.dart` (Sydney) | 3 fail: QA's near-midnight and year-end tests, the developer's first AC1 test |
+| 4. `report_repository.dart`: no refusal of a future day | `report_repository_test.dart`, `built_reports_test.dart` | 3 fail: QA's year-end test and its "clock moved back" widget test, the developer's near-midnight test |
+| 5. `report_repository.dart`: `readFiledOn` takes "2027-02-30" as Mar 2 (no round trip) | the same | 2 fail: QA's "stored as stored" widget test, the developer's unreadable-text test |
+| 6. `practices.json`: one version 4 name changed; `pwd_888.json`: fence modification's `catalogKeys` emptied | `catalog_v5_test.dart` | 5 fail: the developer's AC1 entry-by-entry and AC3 item and fill tests, QA's key and own-words tests |
+
+### S06-14 Mark as filed (round 7)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `built_reports_test.dart`, "S06-14 AC1" (4), read and run: "Filed on" on today (the local date of a moment near midnight), first day the build's date, last today; OK writes `2027-01-20` to that row's `filed_on` alone (every other column of both rows as stored, the other row's stamp unchanged) and the row reads "Built Jan 10, 2027", its details, "Filed Jan 20, 2027", "Open", "Share", "Delete", "Not filed"; a typed future day "Out of range." and nothing written; an earlier day filed; "Not filed" clears it; "Cancel" writes nothing; a refused write of either says "The filing date couldn't be saved." and changes nothing. `report_repository_test.dart`, "S06-14 AC1" (5): the change sink gets `filed_on` alone; the same value writes nothing; today accepted, tomorrow and a time of day refused near midnight; deleted and missing refused; "2027-13-45" read as not filed and kept. `built_report_texts_test.dart` (1). `report_screen.dart` and `built_reports.dart` read: `pickFiledOn` clamps the first day to today; `_markFiled` refreshes `todayProvider`, checks the route after the picker (D48) and passes `createdAt.toLocal()`; `_writeFiledOn` catches every failure. QA round 7: `built_reports_test.dart`, "QA S06-14 AC1 (round 7)" (5): a build near midnight whose UTC date differs (first day its local date; the day before "Out of range."; the build's day filed); the clock behind the build (first, last and initial day today; OK files today); a 2026 report built Dec 30 and filed across the year's end (Dec 31, 2026 filed and shown); stored dates shown as stored (before the build, after today, and "2027-13-45" as not filed, then replaced by "Mark as filed"); refused writes (the clock moved back while the picker was open; the report deleted meanwhile). `report_repository_test.dart`, "QA S06-14 AC1 (round 7)" (3): a day before the build and years before accepted; half an hour into Jan 1, Dec 31 and Jan 1 accepted and Jan 2 (UTC or local midnight) refused, a millisecond refused, nothing written; another day over a filed date, over an unreadable text, and "Not filed" of an unreadable text, each with its change-sink values. `built_report_texts_test.dart`, "QA S06-14 AC1 (round 7)" (1). `report_screen_qa_test.dart`, "QA S06-14 (round 7)" (1): a filed row, a row not filed and the picker at 320 dp and 200% text, no overflow, targets at least 48 dp and labeled. All in UTC, Sydney and Chicago. Probes 1 to 5 | PASS |
+
+The handoff's phone check (both themes; the row's buttons wrapping on a
+narrow phone) is not an acceptance criterion; QA's 320 dp test covers the
+wrap on the host. It fits round 6's phone steps after step 6 ("Open",
+"Share" and "Delete"): tap "Mark as filed" on a built report, see "Filed
+on" with today chosen and later days grayed, pick an earlier day, see
+"Filed <day>" and "Not filed", tap "Not filed", and look at both themes.
+
+### S06-16 The catalog: the form's two missing practices (round 7)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `catalog_v5_test.dart`, "S06-16 AC1" (4), read and run: version 5, 2026-12-10, format 1, the same top-level fields and source; against the version 4 fixture every entry equal by its JSON and in order, exactly the two keys added at the end, neither in version 4; each new practice's activity, name, unit, window, frequency, `tpwdRef` and links. QA: the structural comparison above (fixture byte for byte `33714f1^`'s file); "QA S06-16 AC1 (round 7)": the keys in neither version 3 nor 4, no form item named like them, every catalog name distinct (case-folded), every catalog key on one item or in `catalogNotOnForm`. Probe 6 | PASS |
+| 2 | [unit] `catalog_v5_test.dart`, "S06-16 AC2" (1): the parser (with `data_file_checks.dart`'s `checkDataFormat`, and `catalog.dart`'s reference checks) reads version 5; each new practice's three links TPWD's, within 100 characters, none repeated. The catalog's existing tests pass on version 5 (`catalog_test.dart`, `catalog_qa_test.dart`, `catalog_tpwd_test.dart`, `catalog_tpwd_qa_test.dart`, shard runs). QA: "QA S06-16 AC2 (round 7)" (2): for each new key, version 5 broken in that entry is refused (an address not TPWD's, a title of 101 characters, an address repeated, no links, its key twice), and a title of exactly 100 is read. [manual] `tool/catalog/check_links.dart`, run by QA on 2026-12-11: 19 URLs, 19 OK (the developer's run: 2026-12-10, the same 19) | PASS |
+| 3 | `catalog_v5_test.dart`, "S06-16 AC3" (3): each item names its key and no other item does; `catalogNotOnForm` unchanged; a plan practice with either key and work fills its item (box checked, "1 entry, 3 miles, Apr 4, 2026. See Work by activity." or "… 3 acres …"), no candidate, no own line. `pwd_888_bundled_test.dart` "S06-2 AC3" and `form_values_test.dart` "S06-6 AC9" pass unchanged (shard runs). QA: "QA S06-16 AC3 (round 7)": a plan with fence modification from the catalog and in its own words: the catalog's fills the item (no work: listed, box clear), the own words stay a line of their own (`ownWords`), as reading 6 says. Probe 6 | PASS |
+| 4 | [manual] `docs/catalog/practices-review.md`, "Changes in version 5 (checked on 2026-12-10)", read: the two rows in the review's seven columns, the TPWD text behind each default, three notes. QA checked the cited pages with `pdftotext` (Trans-Pecos Appendix A: Habitat Control p. 4 "FENCE MODIFICATION" and "a minimum of 20% of the designated fencing must be modified annually"; EP/XT Appendix A: Supplemental Food p. 3 "TRANSITION MANAGEMENT OF TAME GRASS MONOCULTURES" and "A minimum of 25 percent of the designated area must be treated annually"; PWD-885 p. 3 "Fence Modification … Miles of fencing that will be modified" and p. 7 "Transition management of tame grass monocultures") | PASS |
+
+**The version 4 pins.** Ten test files that pinned the bundled catalog's
+version, date or counts were changed (the handoff's list): QA counted
+each file's removed and added `expect`, `test(` and `testWidgets(` lines:
+every removed one has its replacement (2/2, 3/3, 6/6, 3/3, 2/2, 1/1, 1/1,
+1/1, and `about_catalog_source_test.dart` 1/2, one assertion added), and
+`catalog_v4_test.dart` keeps its 21 assertions, now on the fixture,
+which is byte for byte version 4. No test was skipped or deleted.
+
+**The two keys** (permanent once released, D6), checked against the
+review and TPWD's documents: `fence_modification` is TPWD's heading and
+the form's item key (`habitat.fence_modification`); `tame_grass_transition`
+names the practice by its EP/XT, PWD-885 and PWD-888 title ("Transition
+management of tame grass monocultures"), and High Plains and Rolling
+Plains' "improved grass" wording is the same practice. Both follow the
+catalog's lowercase snake case and collide with nothing. QA finds nothing
+doubtful in either name. Two things for whoever names the next keys:
+`fence_modification` (habitat control) sits beside the older
+`fence_line_management` (supplemental shelter), a different practice
+with distinct names; and the Trans-Pecos edition also lets fence
+modification qualify under supplemental water or food ("can not qualify
+under more than one Activity"), so a later catalog entry for either would
+need its own key, since a key's activity is fixed. Neither needs a change
+now.
+
+### Observations (round 7; not defects)
+
+21. **More than one build of a year can be marked filed** (low; for the
+    analyst, and the sync sprint). "Mark as filed" is on every row, so
+    two 2026 builds can both show "Filed …". Design 6.8 names the Drive
+    file "2026 Annual Report.pdf" "for the build marked filed, or the
+    latest when none is", which assumes one. Nothing in v0.6.0 reads
+    `filed_on` but the row, so nothing goes wrong today; the sync story
+    that names the Drive file needs a rule (for example the latest filed
+    build, or the latest `filed_on`). No "(as built)" test.
+
+**The developers' readings, QA's view.** S06-14 and S06-16's readings
+are settled ("Developers' readings from S06-13 to S06-16", 2026-12-11),
+and QA agrees with each: the failed-write message and the first day are
+now in AC1 and "Texts and labels"; "Not filed" writing at once matches
+D41; the repository's future-day refusal is a data validation (NFR-15).
+S06-16's reading 7 (design 7 still says these two items have no catalog
+practice) is the architect's, "Gaps and readings of the design", 22.
+
+### T1 to T3 for the new and changed test files (round 7)
+
+- **T1.** QA's tests are `group('QA …')`s in their units' test files:
+  `built_reports_test.dart` (the list's rows and the picker),
+  `report_repository_test.dart` (`setFiledOn`),
+  `built_report_texts_test.dart` (the texts), `catalog_v5_test.dart`
+  (version 5) and the report screen's QA file,
+  `report_screen_qa_test.dart` (its 320 dp test, beside round 6's). The
+  round is in each name; no file is named for a round.
+- **T2.** No new import in any test file: QA's tests use what each file
+  already imported (`report_fixtures.dart`, `test_dates.dart`,
+  `feature_helpers.dart`, `report_rows.dart`, all under `test/support/`).
+- **T3.** Observation 18 was closed "No change" (2026-12-11), so its
+  test, in `item_editor_screen_qa_test.dart`, is now "QA S06-9 AC1 (round
+  5, observation 18) …", with a comment saying when and why. No "(as
+  built)" test was added or deleted. **46** remain: Sprint 5's 45, as
+  listed in its report, and observation 13's, "QA S06-17 AC7 (round 2,
+  as built, observation 13) …" (`test/tool/generate_form_layout_qa_test.dart`),
+  which stays until S06-17 AC7's `flowForm` change (built with AC8 at the
+  latest).
+
+### Review of the code (round 7)
+
+| Rule | Finding |
+| --- | --- |
+| `core/domain/` | `built_report_texts.dart` stays pure; `filedOnText` takes a work date |
+| D2, D5, D41 | `setFiledOn` writes `YYYY-MM-DD` through the writer with a companion naming `filed_on` alone, so the change sink gets `filed_on` alone; the picker's local day becomes a date-only UTC value; the build's date is `createdAt.toLocal()` |
+| D16, D17 | `readFiledOn` never throws and never rewrites; a text that isn't a real date reads as not filed and stays until the user marks the report again |
+| D48 | `_markFiled` and `_writeFiledOn` check the route after each wait, as "Delete" does; S05-18's late-answer scan passes (shard runs) |
+| NFR-15 | Only data validations block (a future day, a time of day); the first day is the picker's range, not a validation |
+| D6, D13 | The two keys are new and appended; `format` 1 and `source` unchanged; the form file stays `version` 1 with only `catalogKeys` changed |
+| Offline, secrets, packages | Nothing in the app needs the network (`check_links.dart` is a hand-run tool). No secret, key or client ID. No package added (`pubspec.yaml` and `pubspec.lock` unchanged in `33714f1`) |
+| Dead code, wording | `filedOnFailedMessage`'s doc comment still says the text is "Not in 'Texts and labels'" and a question for the analyst; since 2026-12-11 it is in both, so the comment is stale (a word for the developer's next touch). `readFiledOn` repeats `parseIsoDate` (`data_file_checks.dart`) by a round trip through `DateOnlyConverter`; both agree, so it's not a defect |
+| Obvious bugs | None found |
+
+### Sprint 6 (v0.6.0) status after round 7
+
+- S06-1, S06-2, S06-3: **Done** (round 1).
+- S06-4: **Done** (round 3; AC5's year retested in round 5).
+- S06-5: **Done** (round 2; AC10 round 3).
+- S06-6, S06-10, S06-19: **Done** (round 3).
+- S06-7: **Done** (round 3); AC7 is the owner's phone check.
+- S06-8: **Done** (round 4; AC2's year line retested in round 5).
+- S06-9: **Done** (round 5).
+- S06-11: **Done** (round 4; AC6's step 1 retested in round 6); AC8's
+  comparison is the owner's, AC9 the owner's phone check.
+- S06-12: **Done** (round 6); AC7 the owner's phone check.
+- S06-13: **Done** (round 6); AC9 the owner's, and round 6's phone steps.
+- S06-14: **Done** (round 7); the handoff's phone check fits round 6's
+  steps (above).
+- S06-16: **Done** (round 7).
+- S06-17: **Done except AC8** (round 2); AC8 waits for O66.
+- S06-20: **Done** (round 5); AC5 is the main session's, in the release
+  notes.
+- S06-15, S06-18, S06-21 to S06-23: not in this round.
+
+**Open defects:** none.
+
+**For the owner:** nothing new to decide. The two catalog keys,
+`fence_modification` and `tame_grass_transition`, become permanent when
+v0.6.0 ships (D6); QA found nothing doubtful in them. **For the analyst:**
+observation 21. Observations 14 and 16 still stand.

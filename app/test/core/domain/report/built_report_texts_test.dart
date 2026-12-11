@@ -60,4 +60,15 @@ void main() {
     expect(filedOnText(DateTime.utc(2027, 1, 15)), 'Filed Jan 15, 2027');
     expect(notFiledLabel, 'Not filed');
   });
+
+  // QA Sprint 6 round 7 (2026-12-11): S06-14 AC1 as reworded on
+  // 2026-12-11.
+  group('QA S06-14 AC1 (round 7)', () {
+    test('QA S06-14 AC1 (round 7): the failed write\'s message, and '
+        '"Filed …" for a one-digit day and for the year\'s last day', () {
+      expect(filedOnFailedMessage, "The filing date couldn't be saved.");
+      expect(filedOnText(DateTime.utc(2027, 1, 5)), 'Filed Jan 5, 2027');
+      expect(filedOnText(DateTime.utc(2026, 12, 31)), 'Filed Dec 31, 2026');
+    });
+  });
 }

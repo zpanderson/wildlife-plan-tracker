@@ -4334,7 +4334,7 @@ ran with `TZ=Australia/Sydney`: +34, all passed.
 
 ### S06-14 Mark as filed (optional)
 
-Status: Ready for QA (2026-12-11; optional, O68)
+Status: Done (QA Sprint 6 round 7: AC1 passes, as updated on 2026-12-11; the handoff's phone check fits round 6's phone steps; observation 21)
 Traces: RPT-5, RPT-3 (partly: the filed build is the one a later Reports folder in Drive names, design 6.2), NFR-15, D2, D5, D41, D51, O68; design 6.1, 6.2
 
 (Updated on 2026-12-08 for O68.) The owner dropped "Leave the form pages
@@ -4841,7 +4841,7 @@ APK's size before and after (AC6), from CI.
 
 ### S06-16 The catalog: the form's two missing practices (data, optional)
 
-Status: Ready for QA (2026-12-11; optional. AC2's "resolve in `references.json`" built as the links resolving: reading 1 of the handoff)
+Status: Done (QA Sprint 6 round 7: AC1 to AC4 pass, with AC2 as reworded on 2026-12-11; QA's `check_links.dart` run on 2026-12-11: 19 URLs, all 200 with no redirect)
 Traces: IMP-3, PLN-1, D6, D13; design 7 ("The gaps"), 6.12
 
 As a landowner whose plan includes fence modification or the transition
@@ -6236,6 +6236,15 @@ S06-13 Done; S06-11 AC6's corrected step 1 passes. No defect.
 | --- | --- | --- |
 | 19 | The build looks at "Stop" before and after making the photo copies (S06-12's `ReportPhotoCopies.make`, design 6.8 step 2), not during it, and the render's time limit covers the render only. "Stop" tapped while the copies are made shows "Stopped. No PDF was saved." only once every copy is made ("Stop" is off meanwhile); with S06-12 AC7's 60 photos that may take seconds. The outcome is right: no render, no row, the copies deleted. Low | S06-12 AC7's phone check times it (QA's phone steps, step 4). The developer, if it is slow: let `make` stop between pictures. QA's test "QA S06-13 AC2 (round 6): "Stop" while the copies are being made …" holds either way; no "(as built)" test. **Decided (2026-12-11): changed, optional.** S06-23: `make` looks at "Stop" before each picture, so the message comes once the picture in progress is copied. A grayed "Stop" for tens of seconds reads as a hang, and the change is a few lines; but the outcome is already right, so it doesn't hold v0.6.0. The time limit stays the render's (S06-11 AC5), as built: "the build's time limit" in "Gaps and readings of the design", 10, is that one |
 | 20 | `BuiltReportsList` watches an `autoDispose` stream and draws nothing until its first value, so each time "Built reports" scrolls back into view, "Build PDF" and "Export CSV" below it jump down by the list's height a frame later (seen in QA's 320 dp, 200% text test). A failed read of the list shows nothing, not even "No PDF built for 2026 yet.". Low | The developer: keep the list's provider alive while the screen is open, or keep the last value while loading; or keep it ("No change"). QA's phone steps, step 3, look for the jump. No "(as built)" test. **Decided (2026-12-11): changed, optional.** S06-22 AC2 (no jump) and AC3 ("The built reports couldn't be loaded."). A button that moves as the user reaches for it lands a tap on a row's "Open" or "Delete" ("Delete" asks first, so nothing is lost), and a list that silently shows nothing on a failed read hides the year's builds, while every other failure on the screen says so. Both are small and share their files with "Open"'s messages (S06-13's reading 2), so one story takes the three. Optional: neither loses data |
+
+## QA round 7's observation 21
+
+From `docs/qa/sprint-06-report.md`, round 7 (2026-12-11): S06-14 and
+S06-16 Done; observation 18's test lost "(as built)". No defect.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| 21 | "Mark as filed" is on every built report, so two builds of the same year can both read "Filed …". Design 6.8 names the Drive file "2026 Annual Report.pdf" "for the build marked filed, or the latest when none is", which assumes one. Nothing in v0.6.0 reads `filed_on` but the row, so nothing goes wrong today. Low | The analyst, for the sync sprint's story that names the Drive file: a rule for several filed builds (for example the latest filed build, or the latest `filed_on`), or one filed build a year. No "(as built)" test |
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 
