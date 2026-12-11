@@ -2371,3 +2371,251 @@ practice) is the architect's, "Gaps and readings of the design", 22.
 `fence_modification` and `tame_grass_transition`, become permanent when
 v0.6.0 ships (D6); QA found nothing doubtful in them. **For the analyst:**
 observation 21. Observations 14 and 16 still stand.
+
+## Round 8: S06-15, S06-18 and S06-17 AC7's `flowForm` sentence
+
+On 2026-12-11, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard ad4c094` ("Merge QA Sprint 6 round 7 into
+sprint-06"; `git log -1` checked before any change). S06-15 is `6d19063`
+(merged as `2b6d167`) with the main session's CLAUDE.md edit `b94c16d`;
+S06-18 and S06-17 AC7's sentence are `320ffed` (merged as `b86e1af`). QA
+touched no file under `app/lib/`, `app/assets/` or `app/tool/`: the
+probes below changed one line at a time and were restored with `git
+checkout` (`git status` shows neither folder changed). In
+`docs/backlog/sprint-06.md` QA changed only the Status lines of S06-15,
+S06-17 and S06-18 and added round 8's observations. S06-22 and S06-23
+were being built by others at the same time and are not in this round.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-15 Attached PDFs as pages | 8 | 7 | 0 | 0 (AC6 the main session's) | Done (AC6 the main session's, at the release) |
+| S06-18 `MapFilter.showing` goes (optional) | 3 | 3 | 0 | 0 | Done |
+| S06-17 The form's page, measured: AC7's `flowForm` sentence | 1 | 1 | 0 | 0 | Done except AC8 (unchanged; AC8 waits for O66) |
+
+- **PDFium loads under `flutter test` here.** `pdfium_dart` 0.4.4's
+  build hook fetched `pdfium-linux-x64.tgz` of `chromium/8125` from
+  github.com (`bblanchon/pdfium-binaries`) through the proxy with no
+  refusal, checked it against the SHA-256 pinned in the package
+  (`pdfium_archive_integrity.dart`), and wrote `libpdfium.so` (8,049,768
+  bytes) and the gate library it compiled (`libpdfrx_pdfium_gate.so`,
+  15,952 bytes) into `.dart_tool/hooks_runner/shared/pdfium_dart/` at
+  14:30:26 UTC, during QA's first test run in this worktree. No host was
+  blocked.
+- **S06-15 holds.** QA built a report with four attached PDFs (two A5
+  pages, three landscape A4 pages, one with only an owner password, one
+  with a filled form field) and with PDFium put each file's pages in its
+  own place, unchanged in text and size, the report's pages unchanged;
+  and a whole build through `ReportBuildService` with PDFium's reader: a
+  3-page PDF goes in after the documents list and "Page 13 of 16" counts
+  it, a locked and a cut PDF are listed "Sent separately", the row's
+  pages, size and hash are the kept file's. The password-protected PDF
+  built by `test/support/pdf_password.dart` really is encrypted (poppler,
+  below).
+- **S06-11 AC7's read-back as a test matches QA's round 4 run** page by
+  page (491 lines, 1,366 words on 9 pages) and catches a misplaced word.
+  The developer's 0.495 pt is confirmed (observation 23).
+- **The producer** (the handoff's reading 4) is observation 22: S06-11
+  AC6 as written does not hold for a build with attached PDFs; the
+  analyst and the architect decide before the release.
+- **S06-18's rewrites keep every old case's meaning**: 19 tests removed,
+  19 rewritten, the same arrangements and every assertion kept or, where
+  design 6.3 differs from S04-38's rule, replaced as S05-29 AC2 says.
+- **No defect. Four observations, 22 to 25.** QA added 6 tests in three
+  existing files (`group('QA …')`s) and renamed one.
+
+### Results of analyze and test (round 8)
+
+Run from `app/` after `git reset --hard ad4c094`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Only QA's three changed test files (codegen is up to date). Afterward, only those and the two docs |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --output=none --set-exit-if-changed lib test tool` | 1,240 files, 0 changed (with QA's tests) |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests | **10,652 passed, 12 skipped, all passed** (763 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 255 files, 3,838 passed, 4 skipped (28:34), with `layers_test.dart` and `generate_form_layout_test.dart`. Shard 2: 254 files, 3,503 passed, 6 skipped (26:41), with `report_build_service_qa_test.dart` and `map_views_test.dart`. Shard 3: 254 files, 3,311 passed, 2 skipped (29:10), with `pdf_pages_pdfium_test.dart`. The 12 skipped are round 7's 12, moved between shards by the two new files. Each shard ran alone, one after another, with no other `flutter` command of QA's running (the machine at a load of about 8 with other agents' runs). 763 files, not round 7's 761: S06-15's `pdf_pages_pdfium_test.dart` and `pdf_report_renderer_pdfium_test.dart`. No test skipped for PDFium |
+
+Logs are in the session's scratchpad with the prefix `qa-s06-r8-`.
+
+**Probes.** Each changed one line (P3 and the rxdart check added
+imports), ran the named tests, and was restored with `git checkout`
+(none is in the tree):
+
+| Change | Tests | Result |
+| --- | --- | --- |
+| P1. `report_attached_pdfs.dart`: the 50 MB check removed | `report_attached_pdfs_test.dart` | 1 fails: "S06-15 AC3: a file over 50 MB is listed, never opened …" |
+| P2. `pdf_pages.dart`: `PdfPasswordException` read as damaged | `pdf_pages_pdfium_test.dart` | 1 fails: "S06-15 AC2: a PDF that needs a password is password …" |
+| P3. `report_attached_pdfs.dart` imports `pdfrx_engine` | `layers_test.dart` | 1 fails: "S06-15 AC4: no file under lib/ but core/platform/pdf_pages.dart imports …" |
+| P4. `report_advice.dart`: PDFs left out of the count whatever `pdfsGoIn` says | `report_advice_test.dart` | 2 fail: "S06-15 AC8 …" and "S06-6 AC8 …" |
+| P4b. `pdfsGoInProvider` always true | `report_providers_test.dart` | 1 fails: "S06-15 AC8: PDFs go in with PDFium's reader …" |
+| P5. `pdf_pages.dart`: each place one page late (`from = place.firstPage`) | `pdf_pages_pdfium_test.dart` | 2 fail: "S06-15 AC1 …" and the producer test (the insert gives false) |
+| P6. `map_views.dart`: `showingInView` ends in `.withActivity(feature.activity, shown: false)` (S06-18 AC3's probe) | `map_views_test.dart` and the four S05-29 files | 25 fail, all in `map_views_test.dart`: the 19 rewrites and S05-3 AC8's six, as the handoff says |
+| P7. `pdf_pages.dart`: only the first insert applied (`inserts.take(1)`) | `pdf_pages_pdfium_test.dart` | 1 fails: QA's four-PDF test (the developer's tests have one PDF each) |
+| P8. `report_attached_pdfs.dart`: `insert` gives false after writing | `report_build_service_qa_test.dart`, `report_build_service_test.dart` | 2 fail: QA's PDFium build and the developer's "S06-15 AC1: the PDF's pages are counted before the render …" |
+| P9. `tool/generate_form_layout.dart`: `&& !trailing` taken out of rule 2 | `generate_form_layout_qa_test.dart`, `generate_form_layout_test.dart` | 1 fails: "S06-17 AC7 (Q234, observation 13) …"; 18 pass. The generator run with the rule out still writes the committed files byte for byte (b328 doesn't start a page) |
+| Read-back A. `pwd_888.json`: block b2's label 0.6 pt right | `pdf_report_renderer_pdfium_test.dart` | The blank-form test fails: "page 1 block b2 … starts 0.600 pt off" (1 problem) |
+| Read-back B. b2's baseline 0.3 pt lower | the same | Fails: each of b2's 15 words "baseline 0.300 pt off" |
+| Read-back C. b2's "Submit" spelled "Sumbit" | the same | Fails: "Submit" not read back, "Sumbit" "is no label of the table" (1,365 words) |
+| Read-back D. `pdfium_words.dart`: one word on page 2 read 0.8 pt right (the line's first, then its second) | the same | Fails both times: "Check" 0.800 pt off and its line's start; "the" 0.775 pt off |
+| rxdart, synchronized, pdfium_dart and pdfium_flutter imported in `report_attached_pdfs.dart` | `flutter analyze`, `layers_test.dart` | analyze: four "isn't a dependency" infos (`depend_on_referenced_packages`); the layers test names `pdfium_dart` and `pdfium_flutter` only (hence QA's new rxdart and synchronized check) |
+
+### S06-15 Attached PDFs as pages (round 8)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `pdf_pages_pdfium_test.dart`, "S06-15 AC1" (PDFium): a rendered report's three empty pages take a 3-page A5 PDF's, each page's text and size the file's, every other page's text and size and every bookmark's title and page the rendered file's, title, creator and subject kept. `report_layout_test.dart` (3), `pdf_report_sections_test.dart` (2), `report_attached_pdfs_test.dart` (counting in the list's order; each place its file; F7), `report_build_service_test.dart` (the pages counted before the render, the row counting them, the fake asked for the right place), read and run. QA round 8: "QA S06-15 AC1, AC2 (round 8): four PDFs in one build …" (places back to back, in the list's order, the last on the file's last page; every page's text and size checked); "QA S06-15 AC1, AC2, AC3 (round 8): a 3-page PDF, a locked PDF and a cut PDF …" (`report_build_service_qa_test.dart`, the whole build with PDFium: row 16 pages = 13 + 3, the three pages last and A5, the list's page says "Page 13 of 16", every app page's footer "of 16", hash and size the kept file's, no work file). QA's own file (scratchpad `qa-s06-r8-merge/`): `pdftotext` reads pages 14 to 16 "Attached page 1" to "3" with no footer, page 13 "Page 13 of 16", the contents' "Supporting documents 13"; the catalog (`/PageMode`, `/Outlines`, `/Version`) and `/Info` are the rendered file's but for the producer (observation 22). A filled form field's value reads back with `pdftotext` after the insert (PDFium's page text leaves it out). Probes P5, P7, P8 | PASS |
+| 2 | `pdf_pages_pdfium_test.dart`: a cut file and a text file are `damaged`; `pdf_password.dart`'s PDF is `password`, its insert gives false, no target or `.part`, and the reader goes on; `pdf_pages_test.dart`: PDFium not loading reads as no reader; `report_attached_pdfs_test.dart` and `report_build_service_test.dart` (a failed insert renders again "Sent separately" and keeps the build). QA round 8: the build above lists the locked and the cut PDF "Sent separately" and keeps the build; "QA S06-15 AC2 (round 8): an empty file, a PDF header alone, a missing file and a folder are damaged …"; "… a place past the file's end, a missing or damaged attached file, and a missing rendered file each give false and leave no file …"; a PDF with only an owner password opens with none and goes in (it isn't "needs a password"). **The password PDF is really encrypted:** QA wrote `passwordPdf()`'s bytes to a file; `pdfinfo` with no password and with a wrong one: "Command Line Error: Incorrect password"; with `-upw secret`: "Encrypted: yes (print:yes copy:yes change:no addNotes:no algorithm:RC4)"; `pdftotext` with the user or the owner password prints "Locked receipt"; the text is not in the file's bytes, and the trailer names `/Encrypt 6 0 R` (`qpdf` is not installed). Probe P2 | PASS |
+| 3 | `report_attached_pdfs_test.dart`, "S06-15 AC3" (3), read and run: the path from the property's and the document's ids (a stored name `../../../etc/passwd.pdf`, an id that isn't a UUID and a property id with `../` never read); over 50,000,000 bytes never counted, exactly 50,000,000 counted; a reader that throws, one that never answers (the read limit), a missing file, a folder and a link each left out and the rest counted. QA's build test stores `local_path` elsewhere and the file is still found by its ids. Code read: `_read` builds `FileKey(document, propertyId, documentId, 'pdf')`, refuses a link or folder (`followLinks: false`), checks the size before `count`. Probe P1 | PASS |
+| 4 | `layers_test.dart`, "S06-15 AC4" (4), read and run: the rule on `lib/` (pdfrx, pdfrx_engine, pdfium_dart, pdfium_flutter, only in the adapter); the check fails on imports, exports and a conditional import elsewhere; `directiveUris` returns every `if (…)` address, spread over lines; the planted `import 'a.dart' if (dart.library.io) 'package:pdf/src/…';` fails S06-11 AC1's rule outside `pdf_internals.dart`. QA's search of `lib/`: only `core/platform/pdf_pages.dart` imports `package:pdfrx/` and `package:pdfrx_engine/`; nothing imports `pdfium_dart`, `pdfium_flutter`, `rxdart` or `synchronized`. Probe P3 | PASS |
+| 5 | Found out and recorded: PDFium loads under `flutter test` here (above) and in CI (the main session: run 48802863015 on `ad4c094`, the six test shards passed). The read-back is a test: `pdf_report_renderer_pdfium_test.dart` (2) with `test/support/pdfium_words.dart`, read and run. **Against QA's round 4 `read_back.py`:** QA ran `tool/write_form_pdf.dart` and `read_back.py` again on `ad4c094` (the same 80,573-byte blank form): page by page 30/138, 67/194, 42/119, 57/144, 81/197, 50/130, 63/149, 66/136, 35/159 lines/words, 0 problems, worst start 0.038, baseline 0.000, word 0.170 pt. The test's own per-page lines (printed by read-back probe A's failure) are the same nine pairs; its worst start 0.130, baseline 0.000, word 0.495 pt; the filled form 11 lines and marks, 36 words. Read-back probes A to D: a moved label, a moved baseline, a changed word and a single word moved 0.8 pt are each caught | PASS |
+| 6 | The main session's, from CI: run 48802863015 on `ad4c094` passed every job; Gradle installed NDK 28.2 by itself during `assembleDebug` (no workflow change). The `app-debug-apk` artifact (`size_in_bytes`): 108,306,385 bytes on `b86e1af` (before PDFium), 119,744,077 bytes on `ad4c094` (with it): +11,437,692 bytes, about 11.4 MB (the developer estimated about 20 MB). The release APK's before and after (v0.5.0: 78,748,556 bytes) is measured at the release and goes in v0.6.0's release notes | The main session's (open until the release notes) |
+| 7 | `b94c16d` read: the row names pdfrx 3.7.0 and pdfrx_engine 0.10.7 with pdfium_dart, pdfium_flutter, rxdart and synchronized, "approved by the owner on 2026-12-10" (O72), says only `core/platform/pdf_pages.dart` imports them in `lib/`, and the dev-only pdfium_dart and ffi; pdfrx leaves the "Later sprints" row. Against `pubspec.yaml` (`pdfrx: ^3.7.0`, `pdfrx_engine: ^0.10.7`; dev `pdfium_dart: ^0.4.4`, `ffi: ^2.2.0`) and `pubspec.lock` (pdfrx 3.7.0 and pdfrx_engine 0.10.7 direct main; pdfium_dart 0.4.4 direct dev; pdfium_flutter 0.4.4, rxdart 0.28.0, synchronized 3.6.1+2 transitive; ffi 2.2.0 direct dev): all match. The lock's Flutter floor is now 3.50.0 (CI pins 3.50.1). The imports: as AC4. QA round 8: "QA S06-15 AC7 (round 8)" (2) in `layers_test.dart` holds rxdart and synchronized to the row too | PASS |
+| 8 | `report_advice_test.dart`, "S06-15 AC8", and `report_providers_test.dart`, "S06-15 AC8", read and run: two PDFs, a Word file, an RTF file and a photo of a page give "2 documents can't be put into the PDF and will be listed as "Sent separately"." with PDFs going in and 4 with `NoPdfPages`; PDFs only, no such note; a document not on the phone counted by its own note alone; the provider true with PDFium's reader, false with `NoPdfPages`. `report_screen.dart` passes `ref.watch(pdfsGoInProvider)`. Probes P4, P4b | PASS |
+
+**The developer's reading 5, confirmed.** QA dumped PDFium's words of the
+blank form (through `pdfium_words.dart`, in a throwaway test, deleted)
+and matched each with `pdftotext -bbox`'s word of the same text and
+line: all 1,366 matched; PDFium's start less pdftotext's is between
+-0.495 and +0.000 pt (1,072 negative, 135 zero, 159 of +0.00001); the
+largest are on page 9 ("Use" -0.495, "etc." -0.473) and page 2
+("wildlife" -0.431). Observation 23 says what it means for the test.
+
+### S06-18 `MapFilter.showing` goes (round 8)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `map_filter.dart` read: `showing` and its comment gone; `hidesByYear` (used by `visibleFeatures`) and `showingOverTime` stay; `MapFilterTexts.showing` stays in `features/map/filters_sheet.dart`. `grep -rn "showing(" lib test` finds only `MapFilterTexts.showing` and the three `showingInView`/`showingOverTime`/`showingOnDate` | PASS |
+| 2 | QA compared the 19 removed tests (`git show 320ffed`) with the 19 in `map_views_test.dart`: map_filter_show_test 4 (S04-31 AC1 ×2, AC2, AC3's "after Show"), map_filter_show_year_test 6, map_legend_test 3, the round 10 QA file 6. Each rewrite has its old arrangement (the round 10 table is the same nine features, eight work-year rows and 300 filters; the new `featureOf` differs from `feature` only in its points' coordinates and has no placement rows, so each feature is there in every year) and keeps every assertion, except where S05-29 AC2 says design 6.3 replaces S04-38's rule: "sets Any year" (`year` null, `MapFilter.none()`) becomes "the year stays and the switch goes off" (`year` kept, `onlyWithWork: false`) in S04-31 AC1 ×2, S04-38 AC2 ×2, S03-13 AC5's third, and the table's year checks, reading 2, reading 3 and the year boundary. Nothing was weakened: the table now also checks `onlyWithWork` both ways and the year when none is set; reading 2 adds `{f.id: {}}`; reading 3 counts its cases (more than 0); the new-feature test adds that the filter no longer hides it. S04-31 AC2 and AC3, S04-38 AC1 ×3 and its no-year test, S03-13 AC5's first two, O9 and the JSON names test assert exactly what they did. The four files keep 3, 1, 12 and 2 tests (none empty, none deleted), each with a dated header note. No test imports changed (T2) | PASS |
+| 3 | Probe P6 (the handoff's probe): 25 fail, the 19 rewrites and S05-3 AC8's six | PASS |
+
+The developer's reading 1 (three file names now name a function that's
+gone, or a round) is right; merging them on the next touch of
+`map_filter.dart` fits T1. Nothing for now.
+
+### S06-17 AC7's `flowForm` sentence (round 8)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 7 (the 2026-12-10 sentence, Q234) | `tool/generate_form_layout.dart` read: `trailing` (a block after the last that draws) is worked out before rule 2 and a forced page start is skipped for it (`&& !trailing`), the one condition `layoutForm` has (`form_layout.dart`: `if (block.startsPage && _y > _textTop && !trailing) _newPage();`). QA ran `dart run tool/generate_form_layout.dart`: `pwd_888.json` (SHA-256 `016ea145…`) and `pwd_888_reference.json` (`5445c781…`) are byte for byte the committed files, and AC6's tests pass. QA's "(round 2, as built, observation 13)" test is gone; in its place "S06-17 AC7 (Q234, observation 13): a block after the last one that draws opens no page …" (two trailing empty forced starts stay on page 1 at 172 and 186 pt; an empty forced start before a drawing block, and a drawing forced start, still open pages: `[1, 2, 2, 3]`). Probe P9: with the rule undone, that test fails and the other 18 of the two generator files pass | PASS |
+
+S06-17 stays **Done except AC8** (O66); its Status line now says AC7's
+sentence passes in round 8.
+
+### Observations (round 8; not defects)
+
+22. **A build with attached PDFs says "PDFium" as its producer**
+    (medium; for the analyst and the architect, before the release). The
+    handoff's reading 4, confirmed with `pdfinfo` on QA's file: Creator
+    "Wildlife Plan Tracker 0.6.0", Producer "PDFium"; title, subject,
+    creation date and the catalog kept. **Does it break an AC as
+    written?** Yes, S06-11 AC6, for those builds only: AC6 says "Given a
+    built PDF, then its properties are design 6.8's", and "Texts and
+    labels" (cited by S06-11 and design 6.8) gives the creator and the
+    producer as "Wildlife Plan Tracker 0.6.0", as AC6's UTF-16 bullet
+    lists the producer among the app's four properties. S06-11's own
+    tests build no attached PDF, so they pass; S06-15's criteria say
+    nothing of the properties, so S06-15 is not failed for it. Nothing
+    private leaks, and the creator still names the app and its version.
+    **To decide:** (a) accept it, and say so in S06-11 AC6, "Texts and
+    labels" and design 6.8 (the producer is "PDFium" when attached PDFs'
+    pages are in), and the test loses "(as built)"; or (b) fix it with an
+    appended update that rewrites `/Info` after PDFium's save and before
+    the hash (hand-written PDF objects; a story with its tests), and the
+    fixing story deletes the test. The test is now "S06-15 (as built,
+    observation 22; the handoff's reading 4) …" in
+    `pdf_pages_pdfium_test.dart`.
+23. **PDFium reads words up to 0.495 pt left of pdftotext** (low). The
+    developer's reading 5, confirmed (above). Since PDFium's error is
+    one-sided, the read-back test's 0.75 pt word limit is asymmetric at
+    the worst places: a word drawn up to about 1.2 pt right of its place
+    could pass there, and one 0.26 pt left would fail. QA's probes were
+    all caught. No change; when the layout changes, QA runs
+    `read_back.py` (pdftotext) beside the test as a cross-check. No
+    "(as built)" test.
+24. **"About N MB" and the 20 MB advice before a build leave out
+    attached PDFs** (low; for the analyst). Design 6.8 estimates from
+    the photos alone, which was right while PDFs were only listed; each
+    attached PDF can now add up to 50 MB. After the build the real size
+    shows. `documents.size_bytes` (nullable) holds most PDFs' sizes, so
+    the estimate could add them. No "(as built)" test.
+25. **A PDFium insert past the time limit keeps running** (low; for the
+    analyst). `ReportAttachedPdfs.insert` gives false at the render's
+    time limit and the build renders again, but PDFium's insert can't be
+    stopped and may later rename its staging file to `<id>.pages.pdf` in
+    the cache's `report-builds` folder, after the build's cleanup;
+    nothing sweeps that folder. Only a PDF that takes PDFium over 3
+    minutes does it. A sweep at a build's start, or a stop flag checked
+    before the rename, would close it. No "(as built)" test.
+
+### T1 to T3 for the new and changed test files (round 8)
+
+- **T1.** QA's tests are `group('QA …')`s in their units' test files:
+  `pdf_pages_pdfium_test.dart` (the PDFium adapter: four PDFs in one
+  build, the failures that leave no file, files that are never a
+  count), `report_build_service_qa_test.dart` (the build service's QA
+  file: a whole build with PDFium's reader) and `layers_test.dart` (the
+  stack table's rxdart and synchronized). The round is in each name.
+- **T2.** QA's new imports are packages, `lib/` and `test/support/`
+  (`pdf_password.dart` in the build service's QA file). No test file
+  imports another; `test/test_imports_allowed.txt` is unchanged.
+- **T3.** The developer's "S06-15 (as built, the handoff's reading 4)"
+  is renamed "S06-15 (as built, observation 22; the handoff's reading
+  4) …", with a comment on what decides it. Observation 13's "(round 2,
+  as built, observation 13)" test was deleted by S06-17 AC7's change, as
+  T3 says. **46** "(as built)" tests remain: Sprint 5's 45, as listed in
+  its report, and observation 22's, which stays until the analyst and
+  the architect decide it (accepted: it loses "(as built)"; fixed: the
+  fix deletes it).
+
+### Review of the code (round 8)
+
+| Rule | Finding |
+| --- | --- |
+| D10, layers | Only `core/platform/pdf_pages.dart` imports pdfrx and pdfrx_engine; `report_attached_pdfs.dart` (core/data) and `attached_pdfs.dart` (core/domain, pure) use the interface. `report_advice.dart` stays pure (told `pdfsGoIn`) |
+| D12, F7 | The attached file's path is made from ids; size before opening; count under a read limit; any throw leaves the PDF listed; a failed insert renders again and keeps the build. Every PDFium call is in `try`, and documents are disposed in `finally` |
+| Offline, secrets | Nothing in the app needs the network: PDFium is bundled in the APK. Only the build hook downloads, at build time, checked by the package's pinned SHA-256. No secret, key or client ID |
+| Packages | O72's four and nothing else new; `pdfium_dart` (O72) and `ffi` (dart.dev) as dev dependencies for the read-back; CLAUDE.md's row matches (AC7) |
+| Dead code, wording | In `report_providers.dart`, `pdfsGoInProvider` was put between `builtReportsProvider`'s doc comment and its declaration: the new provider's doc now starts "The list of built reports for a property and a year …", and `builtReportsProvider` has none. A word for the developer's next touch of the file (not a defect). `pdf_page_fakes.dart`'s header still says "the PDFium adapter's own tests come with `pdfrx`", now true (stale tense only) |
+| Obvious bugs | None found. Observation 25 (an insert past the time limit) is a leftover file in the cache in a rare case, not a wrong report |
+
+### Sprint 6 (v0.6.0) status after round 8
+
+- S06-1, S06-2, S06-3: **Done** (round 1).
+- S06-4: **Done** (round 3; AC5's year retested in round 5).
+- S06-5: **Done** (round 2; AC10 round 3).
+- S06-6, S06-10, S06-19: **Done** (round 3).
+- S06-7: **Done** (round 3); AC7 is the owner's phone check.
+- S06-8: **Done** (round 4; AC2's year line retested in round 5).
+- S06-9: **Done** (round 5).
+- S06-11: **Done** (round 4; AC6's step 1 retested in round 6); AC8's
+  comparison is the owner's, AC9 the owner's phone check. Observation
+  22 decides whether AC6 is reworded for builds with attached PDFs.
+- S06-12: **Done** (round 6); AC7 the owner's phone check.
+- S06-13: **Done** (round 6); AC9 the owner's, and round 6's phone steps.
+- S06-14: **Done** (round 7).
+- S06-15: **Done** (round 8); AC6 the main session's, in v0.6.0's
+  release notes; the handoff's phone checks (1) to (3) are below.
+- S06-16: **Done** (round 7).
+- S06-17: **Done except AC8** (round 2; AC7's sentence round 8); AC8
+  waits for O66.
+- S06-18: **Done** (round 8).
+- S06-20: **Done** (round 5); AC5 is the main session's, in the release
+  notes.
+- S06-21 to S06-23: not in this round.
+
+**Open defects:** none.
+
+**The owner's phone steps for S06-15** (not acceptance criteria; after
+round 6's steps): (1) attach a PDF of several pages to an entry, build
+the year's PDF, open it in the phone's PDF app: its pages follow the
+documents list, match the original, have no app footer, and "Page n of
+N" on the app's pages counts them; (2) attach a password-protected PDF:
+it is listed "Sent separately" and the build finishes; (3) with a Word
+file and two PDFs, "Before you build" counts 1 document that can't go
+into the PDF.
+
+**For the owner:** nothing to decide now. **For the analyst and the
+architect, before the release:** observation 22 (the producer of a build
+with attached PDFs against S06-11 AC6). **For the analyst:**
+observations 24 and 25. Observations 14, 16 and 21 still stand.
