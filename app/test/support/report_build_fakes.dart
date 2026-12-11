@@ -241,6 +241,7 @@ class FolderCopies {
   Future<ReportCopies> call(
     YearReport report, {
     required String propertyId,
+    bool Function()? stopped,
   }) async {
     final folder = Directory(
       p.join(cache.path, 'report_copies', 'build_${folders.length}'),

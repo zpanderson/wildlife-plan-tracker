@@ -62,18 +62,34 @@ final class ReportPhotoCopies {
   /// picture that can't be copied (not on this phone, a file the copy
   /// maker can't read) has no copy; the PDF prints an empty frame in its
   /// place. Throws only when the cache folder can't be made.
+  ///
+  /// [stopped] is read before each picture (photos, thumbnails, image
+  /// documents; S06-23): once it is true no other copy is started, and the
+  /// copies made so far are returned, in their folder, for the caller to
+  /// delete. The copy in progress is never cut short.
   Future<ReportCopies> make(
     YearReport report, {
     required String propertyId,
+    bool Function()? stopped,
   }) async {
+    bool stop() => stopped?.call() ?? false;
     final parent = Directory('${(await cacheFolder()).path}/report_copies');
     await parent.create(recursive: true);
     final folder = await parent.createTemp('build_');
     final photos = <String, ReportImageCopy>{};
     final thumbnails = <String, ReportImageCopy>{};
     final documents = <String, ReportImageCopy>{};
+    ReportCopies done() => ReportCopies(
+      folder,
+      ReportImages(
+        photos: photos,
+        thumbnails: thumbnails,
+        documents: documents,
+      ),
+    );
     try {
       for (final photo in report.photos) {
+        if (stop()) return done();
         if (photo.isMissing) continue;
         final copy = await _copy(
           await _photoSource(photo, propertyId),
@@ -88,6 +104,7 @@ final class ReportPhotoCopies {
             if (!photo.isMissing) photo.id: photo,
       };
       for (final photo in shown.values) {
+        if (stop()) return done();
         final copy = await _copy(
           await _photoSource(photo, propertyId),
           '${folder.path}/thumbnail_${photo.id}.jpg',
@@ -96,6 +113,7 @@ final class ReportPhotoCopies {
         if (copy != null) thumbnails[photo.id] = copy;
       }
       for (final item in report.documents) {
+        if (stop()) return done();
         if (item.mark != ReportDocumentMark.page) continue;
         final copy = await _copy(
           await _documentSource(item.document, propertyId),
@@ -108,14 +126,7 @@ final class ReportPhotoCopies {
       await ReportCopies(folder, ReportImages.none).delete();
       rethrow;
     }
-    return ReportCopies(
-      folder,
-      ReportImages(
-        photos: photos,
-        thumbnails: thumbnails,
-        documents: documents,
-      ),
-    );
+    return done();
   }
 
   /// The file a photo's copies are made from, with whether it is the

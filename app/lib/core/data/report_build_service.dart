@@ -8,8 +8,9 @@
 ///    form's pages (`layoutForm`) and the evidence sections
 ///    (`layoutReport`, S06-12) are worked out: pure and fast.
 /// 2. On the main isolate, the photos' and picture documents' report
-///    copies are made (`ReportPhotoCopies`, S06-12); they are deleted when
-///    the build ends, however it ends. The attached PDFs' pages are counted
+///    copies are made (`ReportPhotoCopies`, S06-12), "Stop" read before
+///    each picture (S06-23); they are deleted when the build ends, however
+///    it ends. The attached PDFs' pages are counted
 ///    (`ReportAttachedPdfs`, S06-15), and the evidence sections are laid
 ///    out with them, so the index and "Page n of N" count them.
 /// 3. In a spawned isolate, the renderer writes a temporary file
@@ -133,10 +134,13 @@ abstract interface class ReportBuilder {
 List<ReportSection> printedSections(ReportLayout layout) => layout.index;
 
 /// Makes a build's report copies of [report]'s pictures, for the property
-/// [propertyId] (`ReportPhotoCopies.make`, S06-12).
+/// [propertyId] (`ReportPhotoCopies.make`, S06-12). [stopped] is read
+/// before each picture; once it is true no other copy is started and the
+/// copies made so far are returned (S06-23).
 typedef ReportCopiesMaker = Future<ReportCopies> Function(
   YearReport report, {
   required String propertyId,
+  bool Function()? stopped,
 });
 
 /// [ReportBuilder] on the database, the file store and the renderer.
@@ -252,8 +256,13 @@ class ReportBuildService implements ReportBuilder {
     if (build._stopped) return const ReportBuildStopped();
 
     // Step 2: the report copies, on this isolate; gone when the build ends.
-    // Then the attached PDFs' pages, counted (never throws).
-    final made = await copies?.call(report, propertyId: request.propertyId);
+    // "Stop" is read before each picture (S06-23). Then the attached PDFs'
+    // pages, counted (never throws).
+    final made = await copies?.call(
+      report,
+      propertyId: request.propertyId,
+      stopped: () => build._stopped,
+    );
     try {
       if (build._stopped) return const ReportBuildStopped();
       final attached =

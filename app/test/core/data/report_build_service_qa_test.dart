@@ -222,8 +222,13 @@ void main() {
       Future<ReportCopies> held(
         YearReport report, {
         required String propertyId,
+        bool Function()? stopped,
       }) async {
-        final made = await real(report, propertyId: propertyId);
+        final made = await real(
+          report,
+          propertyId: propertyId,
+          stopped: stopped,
+        );
         making.complete();
         await gate.future;
         return made;
@@ -248,6 +253,7 @@ void main() {
       Future<ReportCopies> throwing(
         YearReport report, {
         required String propertyId,
+        bool Function()? stopped,
       }) async => throw const FileSystemException('QA: no cache folder');
 
       final outcome = await service(

@@ -4,16 +4,23 @@
 // entry's thumbnails, and 1,280 px for a document that is an image, in a
 // folder of the cache folder that is deleted after the build; the
 // originals and display copies only read. Design 6.7, 6.8.
+//
+// S06-23: "Stop" is read before each picture (photos, thumbnails, image
+// documents); once it is set no other copy starts, and an unstopped build's
+// copies are as before.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/data/report_photo_copies.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/display_copy.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/platform/display_copy_maker.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 
 import '../../support/report_copy_fakes.dart';
@@ -229,5 +236,200 @@ void main() {
     expect(made.images.photos, isEmpty);
     await made.delete();
     expect(scan.existsSync(), isTrue);
+  });
+  group('S06-23: "Stop" between photo copies', () {
+    /// [n] photos with display copies in the store, each shown by entry e1.
+    List<ReportPhoto> photosInStore(int n) {
+      final photos = [for (var i = 1; i <= n; i++) photo(i)];
+      for (final x in photos) {
+        put(
+          FileKind.photoDisplay,
+          x.id,
+          'jpg',
+          headerJpeg(2048, 1536, payload: 64, seed: x.position),
+        );
+      }
+      return photos;
+    }
+
+    /// [n] image documents in the store, numbered from 101.
+    List<ReportDocument> documentsInStore(int n) {
+      final documents = [
+        for (var i = 101; i <= 100 + n; i++)
+          ReportDocument(
+            id: uuid(i),
+            entryId: 'e1',
+            kind: DocumentKind.receipt,
+            fileName: 'scan$i.jpg',
+            addedOn: DateTime.utc(2026, 3, 5),
+            isOnPhone: true,
+          ),
+      ];
+      for (final d in documents) {
+        put(
+          FileKind.document,
+          d.id,
+          'jpg',
+          headerJpeg(2550, 3300, payload: 64),
+        );
+      }
+      return documents;
+    }
+
+    ReportPhotoCopies withMaker(DisplayCopyMaker maker) => ReportPhotoCopies(
+      store: LocalFileStore(() async => store),
+      copyMaker: maker,
+      sizes: HeaderSizeReader(),
+      cacheFolder: () async => cache,
+    );
+
+    test('S06-23 AC1: 60 photos, "Stop" after the third copy has started: '
+        'no copy is started after the one in progress, which ends; the '
+        'copies made so far are returned and their folder is deleted with '
+        'them', () async {
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: photosInStore(60),
+      );
+      final held = HeldCopyMaker(holdAt: 3);
+      var stopped = false;
+      var ended = false;
+      final making = withMaker(held)
+          .make(report, propertyId: propertyId, stopped: () => stopped)
+          .whenComplete(() => ended = true);
+      await held.holding;
+      stopped = true;
+      // The copy in progress isn't cut short: make waits for it.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(ended, isFalse);
+      held.release();
+      final made = await making;
+
+      expect(held.started.map(p.basename), [
+        for (final n in [1, 2, 3]) 'photo_${uuid(n)}.jpg',
+      ]);
+      expect(made.images.photos.keys, [uuid(1), uuid(2), uuid(3)]);
+      expect(made.images.thumbnails, isEmpty);
+      expect(made.images.documents, isEmpty);
+      expect(made.folder.listSync(), hasLength(3));
+      await made.delete();
+      expect(made.folder.existsSync(), isFalse);
+    });
+
+    test('S06-23 AC1: "Stop" is read before each picture: photos, '
+        'thumbnails and image documents alike', () async {
+      final photos = photosInStore(2);
+      final documents = documentsInStore(2);
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: photos,
+        documents: documents,
+      );
+      final order = [
+        for (final x in photos) 'photo_${x.id}.jpg',
+        for (final x in photos) 'thumbnail_${x.id}.jpg',
+        for (final d in documents) 'document_${d.id}.jpg',
+      ];
+      for (var k = 1; k <= order.length; k++) {
+        final held = HeldCopyMaker(holdAt: k);
+        var stopped = false;
+        final making = withMaker(held)
+            .make(report, propertyId: propertyId, stopped: () => stopped);
+        await held.holding;
+        stopped = true;
+        held.release();
+        final made = await making;
+        expect(
+          held.started.map(p.basename),
+          order.take(k),
+          reason: 'stopped during copy $k',
+        );
+        expect(made.images.all, hasLength(k), reason: 'copy $k');
+        await made.delete();
+      }
+    });
+
+    test('S06-23 AC1: "Stop" before the first picture: no copy is '
+        'started', () async {
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: photosInStore(2),
+        documents: documentsInStore(1),
+      );
+      final made = await copies.make(
+        report,
+        propertyId: propertyId,
+        stopped: () => true,
+      );
+      expect(maker.requests, isEmpty);
+      expect(made.images.all, isEmpty);
+      await made.delete();
+      expect(made.folder.existsSync(), isFalse);
+    });
+
+    test('S06-23 AC2: a build that isn\'t stopped makes the same files as '
+        'before, in the same order (S06-12 AC5, AC6)', () async {
+      final photos = photosInStore(3);
+      final documents = documentsInStore(2);
+      final report = reportOf(
+        practices: [brush],
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: photos,
+        documents: documents,
+      );
+      final before = await copies.make(report, propertyId: propertyId);
+      final beforeRequests = [...maker.requests];
+      maker.requests.clear();
+      var checks = 0;
+      final after = await copies.make(
+        report,
+        propertyId: propertyId,
+        stopped: () {
+          checks++;
+          return false;
+        },
+      );
+
+      // One check before each of the 8 pictures.
+      expect(checks, 8);
+      List<Object> described(
+        List<
+          ({String sourcePath, String targetPath, PixelSize size, int quality})
+        >
+        requests,
+      ) => [
+        for (final r in requests)
+          (r.sourcePath, p.basename(r.targetPath), r.size, r.quality),
+      ];
+      expect(described(maker.requests), described(beforeRequests));
+      expect(maker.requests.map((r) => p.basename(r.targetPath)), [
+        for (final x in photos) 'photo_${x.id}.jpg',
+        for (final x in photos) 'thumbnail_${x.id}.jpg',
+        for (final d in documents) 'document_${d.id}.jpg',
+      ]);
+      List<Object> files(ReportCopies made) => [
+        for (final (kind, copies) in [
+          ('photos', made.images.photos),
+          ('thumbnails', made.images.thumbnails),
+          ('documents', made.images.documents),
+        ])
+          for (final MapEntry(:key, :value) in copies.entries)
+            (
+              kind,
+              key,
+              p.basename(value.path),
+              value.width,
+              value.height,
+              value.bytes,
+              base64Encode(File(value.path).readAsBytesSync()),
+            ),
+      ];
+      expect(files(after), files(before));
+      await before.delete();
+      await after.delete();
+    });
   });
 }

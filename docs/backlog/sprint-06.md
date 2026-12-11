@@ -6132,7 +6132,7 @@ screen's `ref.listen`, S06-22 AC2's test fails at the first frame's rows
 
 ### S06-23 "Stop" between photo copies (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-1, D53 (isolate and stop); design 6.8 (step 2)
 
 (New on 2026-12-11: QA's round 6, observation 19.) Either developer,
@@ -6170,6 +6170,84 @@ promptly, so that I'm not left waiting with a grayed button.
   next build starts afresh.
 - QA's round 6 test "'Stop' while the copies are being made" holds
   either way and stays.
+
+**Handoff (developer, 2026-12-11)**
+
+Built on 2026-12-11, on `b94c16d`. No screen, no text, no package, no
+schema; nothing changes for a build that isn't stopped.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/data/report_photo_copies.dart`: `make` takes an optional
+  `bool Function()? stopped`, read before each picture (each photo's
+  copy, each thumbnail, each document; before the "missing" and "not a
+  page" skips too). Once it is true no other copy starts and `make`
+  returns the copies made so far in their folder (the notes' first
+  choice: no stop error of its own). The copy in progress is never cut
+  short. Without `stopped`, `make` is as before.
+- `lib/core/data/report_build_service.dart`: the `ReportCopiesMaker`
+  typedef gains the same optional `stopped`; step 2 passes
+  `stopped: () => build._stopped`. The existing check after `make` then
+  returns `ReportBuildStopped`, and the existing `finally` deletes the
+  copies (`ReportCopies.delete`). The time limit is unchanged (the
+  render's). `core/app/report_providers.dart` is untouched: its
+  `ReportPhotoCopies(...).make` tear-off still fits the typedef.
+- Tests' copies makers gain the parameter, since a function without it no
+  longer fits the typedef: `test/support/report_build_fakes.dart`
+  (`FolderCopies.call`) and, in
+  `test/core/data/report_build_service_qa_test.dart`, the local `held`
+  (now passes `stopped` on to the real `make`) and `throwing` makers of
+  QA's round 6 tests. Signatures only: no expectation changed, and
+  "'Stop' while the copies are being made" stays and passes (it stops
+  after `make` has ended, so the stop check isn't reached).
+- `test/support/report_copy_fakes.dart`: `HeldCopyMaker`, a
+  `HeaderJpegCopyMaker` that notes each copy when it starts and holds
+  copy number `holdAt` until released.
+
+*Tests* (both ACs fail with the check taken out of `make`)
+
+- AC1: `test/core/data/report_build_service_test.dart`, group "S06-23":
+  "S06-23 AC1: a build making the copies of a year with 60 photos, "Stop"
+  tapped after the third copy has started: …": the build's real
+  `ReportPhotoCopies.make` (a held copy maker, the 60 photos' display
+  copies in the store), "Stop" while copy 3 is held; the outcome waits
+  for that copy, then is `ReportBuildStopped`; exactly 3 copies started
+  (photos 1 to 3); the renderer never ran (a marker it writes is absent);
+  no `reports` or `file_states` row, no file under `reports/` or the work
+  folder; the `report_copies/build_…` folder is gone. The screen shows
+  "Stopped. No PDF was saved." for `ReportBuildStopped`, as S06-13's
+  tests pin (`build_progress_test.dart`). In
+  `test/core/data/report_photo_copies_test.dart`, group "S06-23": the
+  same with `make` alone (60 photos, stop during copy 3: three started,
+  three returned, folder deleted with them), "Stop" read before each
+  picture (stopped during each of 6 copies in turn: 2 photos, 2
+  thumbnails, 2 documents; exactly that many started), and "Stop" before
+  the first picture (none started).
+- AC2: "S06-23 AC2: a build that isn't stopped makes every copy, …"
+  (build test: 60 photos and 60 thumbnails started in order, the render
+  had all 120, each on disk, the PDF kept, the folder gone after), and
+  "S06-23 AC2: a build that isn't stopped makes the same files as before,
+  in the same order (S06-12 AC5, AC6)" (`make` with a `stopped` that is
+  always false against `make` without one: same requests in the same
+  order, same files, sizes and bytes; one check per picture).
+
+*How to verify* (from `app/`): `flutter analyze` (no issues);
+`dart format --set-exit-if-changed lib test tool` (0 changed); `flutter
+test test/core/data/ test/core/report/ test/features/reports/` (1,772
+passed, 1 skipped); the committed shards, one at a time (`dart run
+tool/test_shards.dart --shard N --of 3 --run`): shard 1, 255 files,
+3,840 passed, 4 skipped; shard 2, 254 files, 3,498 passed, 6 skipped;
+shard 3, 254 files, 3,300 passed, 2 skipped (763 files).
+
+*Assumed or deferred*
+
+- The build test's year of 60 photos is a `YearReport` the test's copies
+  maker hands to the real `make` (the database year has no photos):
+  seeding 60 photo rows would need `photo_test_helpers.dart`, a test
+  file, which T2 forbids importing. The service's part (passing "Stop"
+  on) and `make`'s part are both real.
+- On the phone: "Stop" while the copies are made now shows the message
+  once the copy in progress ends (QA's phone step 4 may time it again).
 
 ## Carried from Sprint 5
 

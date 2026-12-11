@@ -5,6 +5,7 @@
 // bytes are what its size check counts.
 //
 // Imports only `lib/` and packages (T2).
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -75,6 +76,46 @@ final class HeaderJpegCopyMaker implements DisplayCopyMaker {
       ..parent.createSync(recursive: true)
       ..writeAsBytesSync(bytes);
     return bytes.length;
+  }
+}
+
+/// A [DisplayCopyMaker] that makes copies as [HeaderJpegCopyMaker] does,
+/// noting each copy's target in [started] when it starts, and holds copy
+/// number [holdAt] (counted from 1; none when null) until [release]:
+/// [holding] completes when that copy starts (S06-23).
+final class HeldCopyMaker implements DisplayCopyMaker {
+  HeldCopyMaker({this.holdAt});
+
+  final int? holdAt;
+  final maker = HeaderJpegCopyMaker(bytesFor: (_) => 64);
+  final started = <String>[];
+  final _holding = Completer<void>();
+  final _gate = Completer<void>();
+
+  /// Completes when copy number [holdAt] has started.
+  Future<void> get holding => _holding.future;
+
+  /// Lets the held copy end.
+  void release() => _gate.complete();
+
+  @override
+  Future<int?> make({
+    required String sourcePath,
+    required String targetPath,
+    required PixelSize size,
+    int quality = displayCopyJpegQuality,
+  }) async {
+    started.add(targetPath);
+    if (started.length == holdAt) {
+      _holding.complete();
+      await _gate.future;
+    }
+    return maker.make(
+      sourcePath: sourcePath,
+      targetPath: targetPath,
+      size: size,
+      quality: quality,
+    );
   }
 }
 
