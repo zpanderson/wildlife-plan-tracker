@@ -3,7 +3,8 @@
 // AC7, AC9 and S06-9 AC4, AC6: the review's advice, package, updates and
 // layout, and "Start from last year" (design 6.1, 6.6, 6.10). "The form"
 // itself is form_review_test.dart's. S06-21 AC4: the characters that won't
-// print, as the rows change.
+// print, as the rows change. S06-25 AC5: "The package" and the advice
+// give the same size before a build.
 import 'dart:async';
 import 'dart:io';
 
@@ -28,6 +29,8 @@ import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
+import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart'
+    show NoPdfPages, pdfPagesProvider;
 import 'package:wildlife_plan_tracker/features/reports/csv_export.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
@@ -615,8 +618,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('10 photos, 1 document'), findsOneWidget);
-      // 150 KB and 250 KB a photo: 2.65 MB.
-      expect(find.text('About 3 MB'), findsOneWidget);
+      // 150 KB, 250 KB a photo and, since PDFs go in, the PDF's stored
+      // 1.2 MB (S06-25): 3.85 MB.
+      expect(find.text('About 4 MB'), findsOneWidget);
     });
 
     testWidgets('S06-8 AC6: a year with no work, photos or documents', (
@@ -631,6 +635,95 @@ void main() {
       );
       expect(find.text('0 photos, 0 documents'), findsOneWidget);
       expect(find.text('About 1 MB'), findsOneWidget);
+    });
+  });
+
+  group('S06-25 AC5: "The package" and the advice give the same size', () {
+    /// Home Ranch's 2026 with 4 photos and two PDFs on this phone of
+    /// 8,000,000 and 14,000,000 bytes, its report open; with [noPdfPages],
+    /// the PDF reader is `NoPdfPages`.
+    Future<void> openYear(
+      WidgetTester tester, {
+      required bool noPdfPages,
+    }) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      final entry = await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: w.practices[0],
+        date: DateTime.utc(2026, 6, 1),
+        amount: 2,
+      );
+      await PhotoRepository(
+        w.app.db,
+        clock: w.app.clock,
+        currentUserId: () async => 'local:test-user',
+      ).addAll([
+        for (var i = 0; i < 4; i++)
+          preparedPhoto(w.ranch.id, name: 'IMG_$i.jpg'),
+      ], entryId: entry.id);
+      await w.app.documents.addAttached(
+        [
+          for (final (name, size) in [
+            ('Survey.pdf', 8000000),
+            ('Scan.pdf', 14000000),
+          ])
+            PreparedDocument(
+              id: newId(),
+              propertyId: w.ranch.id,
+              kind: DocumentKind.other,
+              fileName: name,
+              mimeType: 'application/pdf',
+              sizeBytes: size,
+              contentHash: null,
+            ),
+        ],
+        propertyId: w.ranch.id,
+        entryId: entry.id,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...w.overrides,
+            if (noPdfPages)
+              pdfPagesProvider.overrideWithValue(const NoPdfPages()),
+          ],
+          child: const WildlifePlanTrackerApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      expect(container(tester).read(pdfsGoInProvider), !noPdfPages);
+    }
+
+    const tooBig =
+        'The PDF will be about 23 MB. Many mail services refuse files over '
+        '20 MB.';
+
+    testWidgets('S06-25 AC5: with PDFs going in, "About 23 MB" and "The PDF '
+        'will be about 23 MB."', (tester) async {
+      await openYear(tester, noPdfPages: false);
+      expect(textsIn(tester, advice()), contains(tooBig));
+      await showInReview(tester, find.byKey(const ValueKey('report-package')));
+      expect(find.text('4 photos, 2 documents'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('package-size'))).data,
+        'About 23 MB',
+      );
+    });
+
+    testWidgets('S06-25 AC5: with NoPdfPages, "About 1 MB" and no size '
+        'advice', (tester) async {
+      await openYear(tester, noPdfPages: true);
+      final texts = textsIn(tester, advice());
+      expect(texts, isNot(contains(tooBig)));
+      expect(texts, isNot(contains(startsWith('The PDF will be about'))));
+      await showInReview(tester, find.byKey(const ValueKey('report-package')));
+      expect(find.text('4 photos, 2 documents'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('package-size'))).data,
+        'About 1 MB',
+      );
     });
   });
 

@@ -2,6 +2,7 @@
 // design 6.6; D1, D5, D50), and S06-5 AC2 and AC9, the year's inputs
 // (readInputs; design 6.5; D37, D51).
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart'
     show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
@@ -1202,6 +1203,91 @@ void readInputsTests() {
       expect(report.cover.planVersion, inputs.plans.versions.single);
       // The feature photo was taken in 2026: not in 2025's appendix.
       expect([for (final x in report.photos) x.id], [ids['lastYearPhoto']]);
+    });
+  });
+
+  group('S06-25 AC3: a document\'s stored size, read tolerantly', () {
+    Future<void> storeSize(String id, Object? stored) => p.db.customStatement(
+      'UPDATE documents SET size_bytes = ? WHERE id = ?',
+      [stored, id],
+    );
+
+    test('S06-25 AC3: readInputs passes on a whole number of bytes of zero or '
+        'more as stored', () async {
+      await storeSize(ids['notOnPhone']!, 14000000);
+      await storeSize(ids['own']!, 0);
+      final inputs = await read();
+      expect(
+        {for (final d in inputs.documents) d.id: d.sizeBytes},
+        {ids['receipt']: null, ids['notOnPhone']: 14000000, ids['own']: 0},
+      );
+    });
+
+    test('S06-25 AC3: a stored size that isn\'t a whole number of bytes of '
+        'zero or more reads as null, and the read goes on', () async {
+      for (final stored in <Object?>[
+        null,
+        -1,
+        1.5,
+        -2.0,
+        'abc',
+        '',
+        Uint8List.fromList([1, 2]),
+      ]) {
+        await storeSize(ids['notOnPhone']!, stored);
+        final inputs = await read();
+        expect(
+          {for (final d in inputs.documents) d.id: d.sizeBytes},
+          {ids['receipt']: null, ids['notOnPhone']: null, ids['own']: null},
+          reason: 'stored $stored',
+        );
+        // The rest of the document is read as before.
+        final document = inputs.documents.firstWhere(
+          (d) => d.id == ids['notOnPhone'],
+        );
+        expect(document.fileName, 'invoice.pdf');
+        expect(document.entryId, ids['e2']);
+        expect(document.kind, DocumentKind.receipt);
+        expect(document.isOnPhone, isFalse);
+      }
+    });
+
+    test('S06-25 AC3: text or a fraction SQLite stores as a whole number '
+        '(INTEGER affinity) reads as that number', () async {
+      for (final stored in <Object>['8000000', 8000000.0]) {
+        await storeSize(ids['notOnPhone']!, stored);
+        final inputs = await read();
+        expect(
+          inputs.documents
+              .firstWhere((d) => d.id == ids['notOnPhone'])
+              .sizeBytes,
+          8000000,
+          reason: 'stored $stored',
+        );
+      }
+    });
+
+    test('S06-25 AC3: readStoredSizeBytes reads only a whole number of zero or '
+        'more, and never throws', () {
+      expect(readStoredSizeBytes(0), 0);
+      expect(readStoredSizeBytes(14000000), 14000000);
+      expect(readStoredSizeBytes(8000000.0), 8000000);
+      expect(readStoredSizeBytes(0.0), 0);
+      for (final stored in <Object?>[
+        null,
+        -1,
+        -0.5,
+        1.5,
+        double.nan,
+        double.infinity,
+        1e300,
+        'abc',
+        '8000000',
+        Uint8List(0),
+        BigInt.one,
+      ]) {
+        expect(readStoredSizeBytes(stored), isNull, reason: 'stored $stored');
+      }
     });
   });
 }

@@ -6604,7 +6604,7 @@ files, all passed; the skips are the suite's own).
 
 ### S06-25 The size before a build counts attached PDFs and image documents (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-1, RPT-2 (section 8), PHO-5, NFR-15; design 6.7 ("Size"), 6.8
 
 (New on 2026-12-11: QA's round 8, observation 24.) Either developer,
@@ -6669,6 +6669,83 @@ e-mail.
 - The constants stay one place each: `photoBytesEstimate`,
   `baseBytesEstimate` (`report_review.dart`), `attachedPdfSizeLimit`
   (`attached_pdfs.dart`), `mailSizeLimitBytes` (`report_advice.dart`).
+
+**Handoff (developer, 2026-12-11)**
+
+Built on 2026-12-11, on `e8b4822`. No new text, no package, no schema;
+nothing stored changes, and the estimate reads no file.
+
+*What changed* (paths under `app/`)
+
+- `lib/core/domain/report/report_inputs.dart`: `ReportDocument` gains
+  `sizeBytes` (`int?`, optional, default null).
+- `lib/core/domain/report/report_review.dart`: `estimatedPdfBytes(report,
+  {required bool pdfsGoIn})`: the base, `photoBytesEstimate` for each
+  photo (as built: every photo of the appendix, a missing one too) and
+  for each document marked `page`, and, when `pdfsGoIn`, the stored size
+  of each of `attachablePdfs(report)` (S06-15's rule: `sentSeparately`
+  and `isPdfDocument`) whose size is known, zero or more and at most
+  `attachedPdfSizeLimit`. A PDF not on this phone is `missing`, one not
+  in the package isn't in `report.documents`: neither is reached.
+- `lib/core/data/report_service.dart`: `readInputs` reads `documents`
+  with `selectOnly` and `size_bytes` as stored (`DriftAny`), so a value
+  that isn't a whole number no longer fails the whole read (the typed
+  row's `int.parse` threw on text and truncated a fraction); the other
+  columns are read as before. New `readStoredSizeBytes(Object?)`: an
+  `int` of zero or more, or a whole finite `double` of zero or more up
+  to 2^53; anything else null. Never throws.
+- `lib/features/reports/report_screen.dart`: `_review` watches
+  `pdfsGoInProvider` once and passes it to both `estimatedPdfBytes` and
+  `reportAdvice`. `lib/features/reports/package_section.dart`:
+  `PackageSection` is a `ConsumerWidget` and passes
+  `ref.watch(pdfsGoInProvider)` to `estimatedPdfBytes`.
+
+*Tests*
+
+- AC1 to AC4: `test/core/domain/report/report_review_test.dart`, group
+  "S06-25": AC1 (23,150,000 bytes, "About 23 MB", and `reportAdvice`
+  holds "The PDF will be about 23 MB. …"), AC2 (`pdfsGoIn: false`:
+  1,150,000, "About 1 MB", no size advice), AC3 (unknown sizes null, -1,
+  -8,000,000 add nothing and 0 adds zero; 50,000,001 adds nothing and
+  50,000,000 adds its size; a PDF not on this phone; an entry's PDF
+  answered `no`, a property's own answered `yes` and not answered; Word,
+  ODT, RTF and text files), AC4 (two images on the phone add
+  2 × 250,000 either way; one not on the phone adds nothing). The
+  existing S06-8 AC6 test now passes `pdfsGoIn` both ways (no
+  documents: the same number).
+- AC3, the read: `test/core/data/report_service_test.dart`, group
+  "S06-25 AC3": sizes passed on as stored (14,000,000 and 0); null, -1,
+  1.5, -2.0, 'abc', '' and a blob read as null with the rest of the
+  document read as before (text 'abc' failed the read before); '8000000'
+  and 8000000.0, which SQLite stores as the integer, read as 8,000,000;
+  `readStoredSizeBytes` on its own.
+- AC5: `test/features/reports/report_screen_test.dart`, group "S06-25
+  AC5": the AC1 year through the app (4 photos, two PDFs attached with
+  8,000,000 and 14,000,000 bytes): with the default PDF reader
+  "package-size" reads "About 23 MB" and the advice holds "The PDF will
+  be about 23 MB. …"; with `NoPdfPages` "About 1 MB" and no size advice.
+- Changed expectation: S06-8 AC6's widget test "its sections, how many
+  photos and documents, …" attaches a 1,200,000-byte PDF on the phone
+  with PDFs going in, so it now reads "About 4 MB" (3,850,000 bytes),
+  not "About 3 MB": the change this story makes.
+
+*Checks*: `flutter analyze` no issues; `dart format --set-exit-if-changed
+lib test tool` clean; the affected tests (`test/core/domain/report/`,
+`test/core/data/report_*_test.dart`, `test/core/app/report_providers_test.dart`,
+`test/features/reports/`) 547 passed. Shards (T4), one at a time: `dart run tool/test_shards.dart --shard 1
+--of 3 --run` (255 files) +3,849 ~4; shard 2 of 3 (254 files) +3,513
+~6; shard 3 of 3 (254 files) +3,329 ~2; all passed.
+
+*Readings for the analyst*
+
+- Only `readInputs` reads `size_bytes` tolerantly. The app's other
+  `documents` reads (`document_repository.dart`,
+  `plan_document_repository.dart`) still map the typed row, so text in
+  `size_bytes` from a restored or synced row would fail them; the build
+  reads its inputs through `readInputs`, so it is covered. A story could
+  make those reads tolerant too.
+- Photos count as built: every photo of the appendix, a missing one
+  (printed as a box with its caption) too; the estimate errs high.
 
 ## Carried from Sprint 5
 

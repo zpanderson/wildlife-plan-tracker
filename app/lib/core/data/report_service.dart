@@ -25,6 +25,25 @@ import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/report_answer_repository.dart';
 
+/// A `documents.size_bytes` value [stored], as SQLite holds it, in bytes:
+/// null unless it is a whole number of zero or more (read tolerantly, D16,
+/// D17; S06-25). The column has no CHECK, and its INTEGER affinity keeps
+/// text that isn't a number, and a fraction, as they were written. Never
+/// throws.
+int? readStoredSizeBytes(Object? stored) => switch (stored) {
+  final int bytes when bytes >= 0 => bytes,
+  final double bytes
+      when bytes.isFinite &&
+          bytes >= 0 &&
+          bytes == bytes.truncateToDouble() &&
+          bytes <= _largestExactDouble =>
+    bytes.toInt(),
+  _ => null,
+};
+
+/// 2^53: the largest whole number a double holds exactly.
+const _largestExactDouble = 9007199254740992.0;
+
 /// What "Start from last year" did (S06-4 AC5): the year it copied from
 /// and how many answers it copied ("Copied 37 answers from 2025.", S06-9).
 typedef CopiedAnswers = ({int fromYear, int copied});
@@ -153,18 +172,39 @@ class ReportService {
             : yearEntryIds.contains(photo.logEntryId))
           photo,
     ];
+    // The columns the report reads, `size_bytes` as stored, so a value
+    // that isn't a whole number reads as null rather than failing the read
+    // (S06-25; D16, D17).
+    final d = db.documents;
+    final storedSize = d.sizeBytes.dartCast<DriftAny>();
     final documents = [
-      for (final document
-          in await (db.select(db.documents)
-                ..where(
-                  (d) => d.propertyId.equals(propertyId) & d.deletedAt.isNull(),
-                )
-                ..orderBy([(d) => OrderingTerm.asc(d.id)]))
+      for (final row
+          in await (db.selectOnly(d)
+                ..addColumns([
+                  d.id,
+                  d.logEntryId,
+                  d.kind,
+                  d.fileName,
+                  d.mimeType,
+                  d.createdAt,
+                  storedSize,
+                ])
+                ..where(d.propertyId.equals(propertyId) & d.deletedAt.isNull())
+                ..orderBy([OrderingTerm.asc(d.id)]))
               .get())
-        if (document.logEntryId == null
-            ? document.kind != DocumentKind.planSource
-            : yearEntryIds.contains(document.logEntryId))
-          document,
+        if (row.read(d.logEntryId) case final entryId
+            when entryId == null
+                ? row.readWithConverter(d.kind) != DocumentKind.planSource
+                : yearEntryIds.contains(entryId))
+          (
+            id: row.read(d.id)!,
+            entryId: entryId,
+            kind: row.readWithConverter(d.kind)!,
+            fileName: row.read(d.fileName)!,
+            mimeType: row.read(d.mimeType),
+            createdAt: row.read(d.createdAt)!,
+            sizeBytes: readStoredSizeBytes(row.read(storedSize)?.rawSqlValue),
+          ),
     ];
     final fileIds = [
       for (final photo in photos) photo.id,
@@ -275,12 +315,13 @@ class ReportService {
         for (final document in documents)
           ReportDocument(
             id: document.id,
-            entryId: document.logEntryId,
+            entryId: document.entryId,
             kind: document.kind,
             fileName: document.fileName,
             mimeType: document.mimeType,
             addedOn: calendarDate(document.createdAt.toLocal()),
             isOnPhone: states[document.id]?.hasOriginal ?? false,
+            sizeBytes: document.sizeBytes,
           ),
       ],
       answers: [

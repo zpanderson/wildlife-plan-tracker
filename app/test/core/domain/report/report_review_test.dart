@@ -3,10 +3,14 @@
 // "Texts and labels").
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/advice.dart';
+import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
@@ -171,8 +175,17 @@ void main() {
         'Photos, Supporting documents',
       );
       // 150 KB and 250 KB a photo.
-      expect(estimatedPdfBytes(report), 150000 + 31 * 250000);
-      expect(aboutSizeText(estimatedPdfBytes(report)), 'About 8 MB');
+      // With no documents, whether PDFs go in changes nothing.
+      for (final pdfsGoIn in [true, false]) {
+        expect(
+          estimatedPdfBytes(report, pdfsGoIn: pdfsGoIn),
+          150000 + 31 * 250000,
+        );
+        expect(
+          aboutSizeText(estimatedPdfBytes(report, pdfsGoIn: pdfsGoIn)),
+          'About 8 MB',
+        );
+      }
       expect(
         packageCountsText(photos: 31, documents: 4),
         '31 photos, 4 '
@@ -273,6 +286,227 @@ void main() {
         'No answers to copy from 2025.',
       );
       expect(answersSaveFailedMessage, "The answers couldn't be saved.");
+    });
+  });
+
+  group('S06-25: the size before a build counts attached PDFs and image '
+      'documents', () {
+    ReportPhoto photo(String id) => ReportPhoto(
+      id: id,
+      entryId: 'b1',
+      position: 1,
+      origin: null,
+      includeInReport: true,
+      addedOn: _d(3, 1),
+      isOnPhone: true,
+    );
+    ReportDocument document(
+      String id, {
+      String? entryId = 'b1',
+      String fileName = 'scan.pdf',
+      String? mimeType = 'application/pdf',
+      bool isOnPhone = true,
+      int? sizeBytes,
+    }) => ReportDocument(
+      id: id,
+      entryId: entryId,
+      kind: DocumentKind.receipt,
+      fileName: fileName,
+      mimeType: mimeType,
+      addedOn: _d(3, 2),
+      isOnPhone: isOnPhone,
+      sizeBytes: sizeBytes,
+    );
+    final entries = [workEntry('b1', _d(3, 1), practice: brush, amount: 12.5)];
+    final photos = [for (var i = 0; i < 4; i++) photo('p$i')];
+    YearReport yearOf(
+      List<ReportDocument> documents, {
+      Map<String, String?> answers = const {},
+    }) => reportOf(
+      practices: [brush],
+      entries: entries,
+      photos: photos,
+      documents: documents,
+      answers: answers,
+    );
+    // The year of AC1 and AC2: 4 photos and two PDFs on this phone.
+    final year = yearOf([
+      document('pdf-a', sizeBytes: 8000000),
+      document('pdf-b', fileName: 'Survey.PDF', sizeBytes: 14000000),
+    ]);
+    const base = 150000 + 4 * 250000;
+    const tooBig = Advice.recommendation(
+      'The PDF will be about 23 MB. Many mail services refuse files over '
+      '20 MB.',
+    );
+
+    test('S06-25 AC1: with PDFs going in, two PDFs of 8,000,000 and '
+        '14,000,000 bytes add their stored sizes: 23,150,000 bytes, "About 23 '
+        'MB", and the advice before a build says so', () {
+      expect(year.documents.map((d) => d.mark), [
+        ReportDocumentMark.sentSeparately,
+        ReportDocumentMark.sentSeparately,
+      ]);
+      final bytes = estimatedPdfBytes(year, pdfsGoIn: true);
+      expect(bytes, 150000 + 4 * 250000 + 22000000);
+      expect(bytes, 23150000);
+      expect(aboutSizeText(bytes), 'About 23 MB');
+      expect(
+        reportAdvice(year, today: reportToday, pdfBytes: bytes, pdfsGoIn: true),
+        contains(tooBig),
+      );
+    });
+
+    test("S06-25 AC2: with NoPdfPages the same year's PDFs are only listed "
+        'and add nothing: 1,150,000 bytes, "About 1 MB", and no size '
+        'advice', () {
+      final bytes = estimatedPdfBytes(year, pdfsGoIn: false);
+      expect(bytes, 1150000);
+      expect(aboutSizeText(bytes), 'About 1 MB');
+      final advice = reportAdvice(
+        year,
+        today: reportToday,
+        pdfBytes: bytes,
+        pdfsGoIn: false,
+      );
+      expect(advice, isNot(contains(tooBig)));
+      expect(
+        advice.map((a) => a.text),
+        isNot(contains(startsWith('The PDF will be about'))),
+      );
+    });
+
+    test('S06-25 AC3: a PDF whose stored size is unknown (null, or not a '
+        'whole number of zero or more) adds nothing', () {
+      for (final size in [null, -1, -8000000]) {
+        expect(
+          estimatedPdfBytes(
+            yearOf([
+              document('pdf-a', sizeBytes: 8000000),
+              document('pdf-b', sizeBytes: size),
+            ]),
+            pdfsGoIn: true,
+          ),
+          base + 8000000,
+          reason: 'size $size',
+        );
+      }
+      // Zero bytes is a stored size; it adds zero.
+      expect(
+        estimatedPdfBytes(
+          yearOf([document('pdf-a', sizeBytes: 0)]),
+          pdfsGoIn: true,
+        ),
+        base,
+      );
+    });
+
+    test('S06-25 AC3: a PDF over attachedPdfSizeLimit (50,000,000 bytes) adds '
+        'nothing; one of exactly 50,000,000 adds its size', () {
+      expect(attachedPdfSizeLimit, 50000000);
+      expect(
+        estimatedPdfBytes(
+          yearOf([document('pdf-a', sizeBytes: 50000001)]),
+          pdfsGoIn: true,
+        ),
+        base,
+      );
+      expect(
+        estimatedPdfBytes(
+          yearOf([document('pdf-a', sizeBytes: 50000000)]),
+          pdfsGoIn: true,
+        ),
+        base + 50000000,
+      );
+    });
+
+    test("S06-25 AC3: a PDF that isn't on this phone adds nothing", () {
+      final report = yearOf([
+        document('pdf-a', sizeBytes: 8000000),
+        document('pdf-b', sizeBytes: 14000000, isOnPhone: false),
+      ]);
+      expect(report.documents.last.mark, ReportDocumentMark.missing);
+      expect(estimatedPdfBytes(report, pdfsGoIn: true), base + 8000000);
+    });
+
+    test("S06-25 AC3: a PDF that isn't in the package adds nothing: an "
+        "entry's document answered no, a property's own not answered yes", () {
+      final documents = [
+        document('pdf-a', sizeBytes: 8000000),
+        document('own-b', entryId: null, sizeBytes: 14000000),
+      ];
+      final entryOut = yearOf(
+        documents,
+        answers: {packageDocumentKey('pdf-a'): answerNo},
+      );
+      expect(entryOut.documents.map((d) => d.document.id), isEmpty);
+      expect(estimatedPdfBytes(entryOut, pdfsGoIn: true), base);
+
+      final ownIn = yearOf(
+        documents,
+        answers: {packageDocumentKey('own-b'): answerYes},
+      );
+      expect(ownIn.documents.map((d) => d.document.id), ['pdf-a', 'own-b']);
+      expect(estimatedPdfBytes(ownIn, pdfsGoIn: true), base + 22000000);
+
+      final ownNotAnswered = yearOf(documents);
+      expect(ownNotAnswered.documents.map((d) => d.document.id), ['pdf-a']);
+      expect(estimatedPdfBytes(ownNotAnswered, pdfsGoIn: true), base + 8000000);
+    });
+
+    test('S06-25 AC3: a Word, ODT, RTF or text file adds nothing, whatever '
+        'its stored size: it is listed only', () {
+      final report = yearOf([
+        document(
+          'word',
+          fileName: 'letter.docx',
+          mimeType: null,
+          sizeBytes: 9000000,
+        ),
+        document('odt', fileName: 'notes.odt', mimeType: null, sizeBytes: 1),
+        document('rtf', fileName: 'notes.rtf', mimeType: null, sizeBytes: 1),
+        document('text', fileName: 'notes.txt', mimeType: null, sizeBytes: 1),
+      ]);
+      expect(
+        report.documents.map((d) => d.mark),
+        everyElement(ReportDocumentMark.sentSeparately),
+      );
+      expect(estimatedPdfBytes(report, pdfsGoIn: true), base);
+    });
+
+    test('S06-25 AC4: each image document on this phone adds what a photo '
+        'adds, whether or not PDFs go in; one not on this phone adds '
+        'nothing', () {
+      final report = yearOf([
+        document(
+          'jpg',
+          fileName: 'receipt.jpg',
+          mimeType: 'image/jpeg',
+          sizeBytes: 3000000,
+        ),
+        document('png', fileName: 'map.png', mimeType: 'image/png'),
+        document(
+          'gone',
+          fileName: 'gone.jpg',
+          mimeType: 'image/jpeg',
+          isOnPhone: false,
+        ),
+      ]);
+      expect(
+        {for (final d in report.documents) d.document.id: d.mark},
+        {
+          'jpg': ReportDocumentMark.page,
+          'png': ReportDocumentMark.page,
+          'gone': ReportDocumentMark.missing,
+        },
+      );
+      for (final pdfsGoIn in [true, false]) {
+        expect(
+          estimatedPdfBytes(report, pdfsGoIn: pdfsGoIn),
+          base + 2 * photoBytesEstimate,
+          reason: 'pdfsGoIn $pdfsGoIn',
+        );
+      }
     });
   });
 }

@@ -385,6 +385,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     final earlier = ref.watch(earlierAnswersYearProvider(key)).value;
     final today = ref.watch(todayProvider);
     final filled = report.filledForm;
+    // One answer for the advice and "The package" (S06-25 AC5).
+    final pdfsGoIn = ref.watch(pdfsGoInProvider);
     final advice = reportAdvice(
       report,
       today: today,
@@ -395,8 +397,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       ],
       formPages: pages?.pageCount,
       longAnswers: pages == null ? 0 : longAnswerCount(pages),
-      pdfBytes: estimatedPdfBytes(report),
-      pdfsGoIn: ref.watch(pdfsGoInProvider),
+      pdfBytes: estimatedPdfBytes(report, pdfsGoIn: pdfsGoIn),
+      pdfsGoIn: pdfsGoIn,
     );
     final router = GoRouter.of(context);
     return [
