@@ -33,6 +33,12 @@ Sources:
   proposed on 2026-12-08 (round 3)"); the owner's answers O69 to O71 in
   `decisions.md`; and Developer 1's readings in S06-6's and S06-7's
   handoffs.
+- (Added on 2026-12-11.) the architect's round 4 of 2026-12-11
+  (`reports.md`, the "Design pass of 2026-12-11, round 4" paragraph,
+  the passages of 6.8 marked "(Updated on 2026-12-11 (round 4): …)" and
+  section 9's "Changes proposed on 2026-12-11 (round 4)"); and
+  `docs/qa/sprint-06-report.md`, rounds 7 and 8 (observations 21 to 25
+  and round 7's review of the code).
 
 **What this plan rests on.** D49 to D55 are accepted (O65), with five
 bundled font files and the form's measuring scripts in Python, run by
@@ -115,6 +121,24 @@ and text files as "can't be put into the PDF"). "Gaps and readings of
 the design" gains item 22 (design 7 and the two new catalog practices),
 for the architect's next pass. No new question for the owner; nothing
 stored changes.
+
+(Updated on 2026-12-11 for the architect's round 4 and QA's rounds 7
+and 8.) Observation 22 is closed "No change" (design 6.8, round 4): a
+build with attached PDFs' pages says "PDFium" as its producer, and the
+title, creator, subject and creation date are the rendered file's.
+"Texts and labels" splits the creator's and the producer's row, S06-11
+AC6 says so (S06-11 stays `Done`), and S06-15 gains AC9, a test's new
+name and expectations (S06-15 is `Done` except AC9). Observation 23 is
+closed "No change". Observations 24 and 25 become two small optional
+stories that don't hold v0.6.0: S06-24 (an insert of attached PDFs'
+pages that is told to stop leaves no file: a stop flag in the PDFium
+adapter, round 4's outline) and S06-25 (the size before a build counts
+the attached PDFs that go in, and the image documents). Observation 21
+(several builds of a year marked filed) goes to the sync sprint's story
+that names the Drive file. Round 7's two notes on the code are decided
+("QA round 7's observation 21"). "Gaps and readings of the design"
+gains items 23 and 24. No new question for the owner; nothing stored
+changes.
 
 **Story numbers.** S06-1 to S06-17 keep the design's numbers, so its
 cross-references hold. S06-18 is S05-29, moved from v0.5.0. S05-17 is
@@ -204,6 +228,7 @@ assets.
 | Q233 and Q234, closed by the architect's round 3 | S06-4 (QA's test renamed), S06-6 AC6, S06-10 AC7, S06-17 AC7 (added on 2026-12-10) |
 | v0.6.0 QA round 4, observations 15 to 17; the readings of S06-8, S06-9, S06-11, S06-12 and S06-20 | "QA round 4's defect and observations 15 to 17" and "Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20", below; S06-21 (optional) (added on 2026-12-10) |
 | v0.6.0 QA rounds 5 and 6, observations 18 to 20; the readings of S06-13, S06-14, S06-15 and S06-16 | "QA round 5's observation 18", "QA round 6's observations 19 and 20" and "Developers' readings from S06-13 to S06-16", below; S06-22 and S06-23 (optional), S06-15 AC8 (added on 2026-12-11) |
+| v0.6.0 QA rounds 7 and 8, observations 21 to 25 and round 7's review of the code; the architect's round 4 (observation 22 closed "No change"; a stop flag for observation 25) | "QA round 7's observation 21" and "QA round 8's observations 22 to 25", below; "Texts and labels" ("The PDF"), S06-11 AC6, S06-15 AC9; S06-24 and S06-25 (optional); "Out of scope for v0.6.0" (added on 2026-12-11) |
 
 ## Build order
 
@@ -245,6 +270,17 @@ observation 20.)
 developer's, after S06-15 is merged or dropped (both change
 `report_build_service.dart`). (Added on 2026-12-11: observation 19.)
 
+**S06-24** (an insert told to stop leaves no file; optional) is either
+developer's, after S06-23 is merged or dropped: both change
+`report_build_service.dart`, and S06-24 passes "Stop" as S06-23's
+`stopped` does. **S06-25** (the size before a build; optional) is
+either developer's, after S06-21 and S06-22 are merged or dropped (all
+three change `report_screen.dart`). The two share no file. (Added on
+2026-12-11: observations 25 and 24.)
+
+**S06-15 AC9** (the test change; added on 2026-12-11) is Developer 2's,
+or whoever is free: one test file, shared with no other story.
+
 **What depends on what** (complete):
 
 - S06-2 needs S06-17's reader (AC4's list of the Word file's fields, AC5's
@@ -282,6 +318,11 @@ developer's, after S06-15 is merged or dropped (both change
   the screen's actions). (Added on 2026-12-11.)
 - S06-23 needs S06-12 and S06-13 `Done`, and S06-15 merged or dropped
   (`report_build_service.dart`). (Added on 2026-12-11.)
+- S06-24 needs S06-15 `Done` and S06-23 merged or dropped
+  (`report_build_service.dart`). (Added on 2026-12-11.)
+- S06-25 needs S06-15 `Done` (`pdfsGoInProvider`, AC8), and S06-21 and
+  S06-22 merged or dropped (`report_screen.dart`). (Added on
+  2026-12-11.)
 
 **Files each story touches** (paths under `app/` unless they start with
 `tool/` or `docs/`). Stories in different columns share no file but those
@@ -312,6 +353,8 @@ named in the last column.
 | S06-21 | `lib/core/domain/report/report_layout.dart` (a record of what `printableText` replaced, and where), `lib/core/domain/report/report_advice.dart`, `lib/core/app/report_providers.dart`, `lib/features/reports/report_screen.dart` (added on 2026-12-10) | After S06-12, S06-13 and S06-15 (if in progress) |
 | S06-22 | `lib/features/reports/built_reports.dart`, `lib/features/reports/report_screen.dart` (`_open`), `lib/core/domain/report/built_report_texts.dart`, `lib/core/app/report_providers.dart` (`builtReportsProvider`), their tests (added on 2026-12-11) | `built_reports.dart` and `report_screen.dart` after S06-14; `report_screen.dart` and `report_providers.dart` with S06-21: whoever lands second rebases |
 | S06-23 | `lib/core/data/report_photo_copies.dart` (`make`), `lib/core/data/report_build_service.dart` (step 2), their tests (added on 2026-12-11) | `report_build_service.dart` after S06-15 |
+| S06-24 | `lib/core/platform/pdf_pages.dart` (`PdfPages.insert`'s `stopped`), `lib/core/data/report_attached_pdfs.dart` (`insert`), `lib/core/data/report_build_service.dart` (passing "Stop"), `test/support/pdf_page_fakes.dart`, their tests (added on 2026-12-11) | `report_build_service.dart` after S06-23 |
+| S06-25 | `lib/core/domain/report/report_inputs.dart` (`ReportDocument.sizeBytes`), `lib/core/data/report_service.dart` (`readInputs`), `lib/core/domain/report/report_review.dart` (`estimatedPdfBytes`), `lib/features/reports/package_section.dart`, `lib/features/reports/report_screen.dart`, their tests (added on 2026-12-11) | `report_screen.dart` after S06-21 and S06-22 |
 
 **Every commit is safe.** Until S06-13 lands, the report screen offers
 "Export CSV" (S06-7) and the review (S06-8, S06-9), and no "Build PDF". A
@@ -417,7 +460,7 @@ app" where they need to say what the pages are.
 | A candidate item for a practice with several (S06-6 AC6, S06-8 AC4, S06-9 AC7) | "Your plan's "Riparian and wetland management" may belong here."; button "Put it here"; on an item the practice was put in, button "Take it out" (updated on 2026-12-08 for Q228), with the practice's description (the plan's words) above it, so two practices put in one item can be told apart (updated on 2026-12-10: as built, S06-8's reading 1) | Design 6.6; the buttons are the analyst's |
 | The line on a past year (S06-8 AC5) | "Owner and property details are today's. Change a line here if it was different in 2024." | Design 6.6 |
 | Part V on the screen (S06-8 AC2 and AC8) | "The signature and date are left blank, for you to sign in ink." (AC2); "Sign and date: page 9" (AC8: the page that draws the date's blank) | Analyst (design 6.1's sense); design 6.7 and 7 |
-| The package part (S06-8 AC6) | "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents"; "31 photos, 4 documents", "1 photo, 1 document", "0 photos, 0 documents"; "About 12 MB", in whole megabytes, rounded, at least 1, so "About 1 MB" for any estimate under 1.5 MB (updated on 2026-12-10: the forms for one and none and the rounding, as built, S06-8's reading 1) | Analyst |
+| The package part (S06-8 AC6) | "Sections: Form, Cover and index, Summary, Work by activity, Photos, Supporting documents"; "31 photos, 4 documents", "1 photo, 1 document", "0 photos, 0 documents"; "About 12 MB", in whole megabytes, rounded, at least 1, so "About 1 MB" for any estimate under 1.5 MB (updated on 2026-12-10: the forms for one and none and the rounding, as built, S06-8's reading 1). As built the estimate counts the photos only; with S06-25 (optional) it adds the attached PDFs that go in and the image documents (added on 2026-12-11: observation 24) | Analyst |
 | The screen's buttons (S06-7, S06-13) | "Build PDF", "Export CSV" | Design 6.1 |
 | The screen when the form's file can't be loaded (S06-7) | "The annual report form couldn't be loaded." (About's text, below) | Analyst |
 | The screen when the year's report can't be worked out for any other reason, such as a database error (S06-7) | "This year's report couldn't be loaded." (updated on 2026-12-10: as built in S06-7, its reading 1) | Analyst |
@@ -459,7 +502,7 @@ is the text alone.
 | Photos not on this phone | "3 photos aren't on this phone. They print as a box with their caption." / "1 photo isn't on this phone. It prints as a box with its caption." (updated on 2026-12-10: the form for one, as built in S06-6) | Note | Analyst (design 6.7's case) |
 | Documents not on this phone, or that can't go into the PDF | "2 documents aren't on this phone and will only be listed." / "1 document isn't on this phone and will only be listed." / "2 documents can't be put into the PDF and will be listed as "Sent separately"." / "1 document can't be put into the PDF and will be listed as "Sent separately"." (updated on 2026-12-10: the forms for one, as built in S06-6). "Can't be put into the PDF" counts the documents on this phone that are neither an image nor, once S06-15's PDFium reader is in, a PDF: Word, ODT, RTF and text files. While the app reads no PDF (`NoPdfPages`, or S06-15 slipping) it counts PDFs too, as built. A PDF that turns out damaged, locked or over 50 MB is only known at the build, and is then listed "Sent separately" in the PDF; the advice doesn't count it (updated on 2026-12-11: S06-15's reading 2, S06-15 AC8) | Note | Analyst |
 | Characters that won't print | "Some characters can't be printed and will show as "?": "☐" in Brush Management, Additional Information." With several: each character once, with the first place it is, joined with "; ", up to five characters; then ", and 1 more place" or ", and 3 more places", counting every place of a character that isn't the one named, and every place of the characters after the fifth; then the period. So one character in three places reads `"☐" in Brush Management, Additional Information, and 2 more places.` (Updated on 2026-12-10: the format as built in S06-6, its reading 9, which replaces "and 3 more places after five".) With S06-21 (optional), the evidence sections' places follow the form's, in the package's order: "Cover and contents", "Summary", "Work by activity, Feb 3, 2026" (the entry's start date), "Photos, Feb 4, 2026" (the date of the photo's details line), "Supporting documents, Mar 5, 2026" (the date added). (Added on 2026-12-10: S06-12's reading 7.) | Recommendation | Analyst (design 6.7's case) |
-| Over 20 MB | "The PDF will be about 26 MB. Many mail services refuse files over 20 MB." (after a build, "The PDF is 26 MB. …") | Recommendation | Analyst (design 6.7) |
+| Over 20 MB | "The PDF will be about 26 MB. Many mail services refuse files over 20 MB." (after a build, "The PDF is 26 MB. …"). Before a build it reads "About N MB"'s estimate, which leaves out attached PDFs and image documents until S06-25 (optional); after a build, the file's real size (added on 2026-12-11: observation 24). Advice only, never a block (NFR-15) | Recommendation | Analyst (design 6.7) |
 | Answers longer than their blanks change the form's length | "Three answers are longer than their blanks. The form will have 10 pages, not 9." (numbers in words up to ten, as the design's example); for one, "One answer is longer than its blank. The form will have 10 pages, not 9." (updated on 2026-12-10: the form for one, as built in S06-6). Shown only when the form has more pages than nine | Note | Design 6.10 |
 | The form's revision, always (every report prints the form, O68) | "These pages are the app's copy of TPWD's form PWD 888-W7000 (07/08), not TPWD's file. Check with your appraisal district that it accepts them." | Note, last in the list | Design 6.10 |
 
@@ -494,7 +537,8 @@ is the text alone.
 | Where | Text | Source |
 | --- | --- | --- |
 | The PDF's title property (S06-11 AC6) | "2026 Wildlife Management Annual Report - Home Ranch", the property's name without its emoji and with its spaces tidied ("Oak Hollow 🦌" gives "… - Oak Hollow"); for a name that is nothing but emoji and spaces, "2026 Wildlife Management Annual Report" (Q238's assumption). (Updated on 2026-12-10 for O71.) | Design 6.8; O71 |
-| Its creator and producer | "Wildlife Plan Tracker 0.6.0" (the version without the build number) | Design 6.8 |
+| Its creator | "Wildlife Plan Tracker 0.6.0" (the version without the build number), in every build | Design 6.8 |
+| Its producer | The creator's text, "Wildlife Plan Tracker 0.6.0", in a build with no attached PDFs' pages. "PDFium" when attached PDFs' pages are in (S06-15): PDFium then writes the file and names itself. It is PDFium's text, not the app's, and a test pins it, so a change shows on the commit that changes `pdfrx`'s version. (Updated on 2026-12-11: observation 22; design 6.8, round 4.) | Design 6.8 |
 | Its subject | "TPWD form PWD 888-W7000 (07/08), filled in and printed by Wildlife Plan Tracker, with supporting records. Not a TPWD publication." | Design 6.8 |
 | The cover's title (S06-12 AC2) | "2026 Wildlife Management Annual Report", with the property's name under it | Analyst |
 | The cover's title and the app's footer: the property's name | As the pages print it, "?" for a character the fonts lack (not O71's title, which leaves emoji out): O71 is about the properties, and the pages print what was typed. "Characters that won't print" names it at Part I's tract name (S06-6 AC8). (Added on 2026-12-10: as built, S06-12's reading 8.) | Design 6.7 |
@@ -3161,11 +3205,16 @@ Developer 2 reworks the held renderer from this text.)
 6. Given a built PDF, then its properties are design 6.8's (title, the
    app and its version, the subject saying the pages are the app's print
    of TPWD's form), and they hold no owner's name, address or account
-   number. [unit] (Updated on 2026-12-10: D53 as amended, O70, and the
-   owner's answer to Q235, O71. It replaces round 3's "with an emoji it
-   reads back as typed".)
-   - **Written as UTF-16.** The title, creator, producer and subject
-     are written as PDF text strings in UTF-16 after a byte order mark,
+   number. In a build with attached PDFs' pages (S06-15 AC9) the title,
+   creator, subject and creation date are the same and the producer is
+   "PDFium" (design 6.8, round 4; observation 22). [unit] (Updated on
+   2026-12-10: D53 as amended, O70, and the owner's answer to Q235,
+   O71. It replaces round 3's "with an emoji it reads back as typed".
+   Updated on 2026-12-11: the sentence on attached PDFs' pages,
+   observation 22 closed "No change".)
+   - **Written as UTF-16.** **The renderer writes** the title, creator,
+     producer and subject as PDF text strings in UTF-16 after a byte
+     order mark,
      with the text's code units as they are (a surrogate pair stays a
      pair; a half without its partner becomes U+FFFD). Read back from
      the file's bytes: a property's name with a curly apostrophe
@@ -3173,7 +3222,11 @@ Developer 2 reworks the held renderer from this text.)
      ("Home Ranch" typed with U+00A0) reads back "Home Ranch" with a
      plain space (as built it read "Home€Ranch"); and "Oak Hollow 🦌"
      reads back "2026 Wildlife Management Annual Report - Oak Hollow".
-     [unit]
+     After PDFium's save (S06-15) the title, creator and subject are
+     still UTF-16 text strings with the same text; the producer is then
+     PDFium's own "PDFium". [unit] (Updated on 2026-12-11: "The renderer
+     writes" and the last sentence; design 6.8, round 4; observation
+     22. The last sentence is tested by S06-15 AC9's test.)
    - **O71: no emoji, and the spaces tidied.** One pure function,
      `propertyText` (in `core/domain/report/report_properties.dart`),
      makes a property's text, in this order:
@@ -4456,8 +4509,8 @@ late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
-Status: Done (QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 the main session's: CI's debug APK grew 11,437,692 bytes with PDFium, the release APK is measured for v0.6.0's release notes; observation 22, the producer, for the analyst and the architect before the release)
-Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7
+Status: Done except AC9 (the test change, "AC9, the test change" below; added on 2026-12-11, observation 22 closed "No change"). QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 the main session's: CI's debug APK grew 11,437,692 bytes with PDFium, the release APK is measured for v0.6.0's release notes
+Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7, 6.8 (round 4: the producer)
 
 Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
 publisher), directly, as O29 did for the address lookup. Both sit behind
@@ -4505,9 +4558,45 @@ listed as "Sent separately".
    built. A document not on this phone is still counted by "… isn't on
    this phone and will only be listed." alone. [unit] (Added on
    2026-12-11: the handoff's reading 2.)
+9. Given a build with attached PDFs' pages, then the file's title,
+   creator, subject and creation date are the rendered file's, read
+   from the file's bytes, the first three still UTF-16 text strings;
+   its producer is "PDFium"; and no property holds anything from an
+   attached PDF's own properties (its title, author or producer).
+   [unit] (Design 6.8, round 4; observation 22.) (Added on 2026-12-11:
+   observation 22 closed "No change"; "AC9, the test change", below.)
 
 **Notes for the developer**
 
+- **AC9, the test change** (added on 2026-12-11: design 6.8 and 9,
+  round 4). A test change only: no file under `lib/` changes. In
+  `test/core/platform/pdf_pages_pdfium_test.dart`:
+  1. The test "S06-15 (as built, observation 22; the handoff's reading
+     4): with attached pages put in, the producer is "PDFium", not the
+     app's" becomes "S06-15 AC9 (observation 22): with attached pages
+     put in, the producer is "PDFium" and the other properties are the
+     rendered file's". T3: observation 22 is closed "No change", so the
+     name loses "(as built)".
+  2. Its comment says what design 6.8 decided (round 4): PDFium writes
+     the whole file again and names itself as the producer, has no call
+     that writes a property, and that stands; the creator still names
+     the app. A change in PDFium's text shows in this test on the
+     commit that changes `pdfrx`'s version.
+  3. Its attached PDF is given a title, an author and a producer of its
+     own (`pw.Document(title:, author:, producer:)`; for example a
+     parameter of the file's `attachedPdf` helper, or a document of the
+     test's own), and none of the three texts is in any of the built
+     file's properties.
+  4. The title, creator, subject and creation date (`/CreationDate`,
+     which AC1's test doesn't read) of the built file, read from its
+     bytes, equal the rendered file's, and the title, creator and
+     subject are still UTF-16 text strings (after `FE FF`), read as
+     S06-11 AC6's tests read them. The producer expectations stay: the
+     rendered file's is the app's, the built file's is "PDFium".
+  5. Nothing else changes; AC1's test keeps its own property check. The
+     next QA report then lists 45 "(as built)" tests. QA's round 7
+     notes on the code are not folded in ("QA round 7's observation
+     21").
 - **Files:** `core/platform/pdf_pages.dart` (interface and adapter),
   `test/support/pdf_page_fakes.dart`, `core/report/pdf/` (appending the
   pages), `report_layout.dart` (the documents section, the index's
@@ -6249,6 +6338,155 @@ shard 3, 254 files, 3,300 passed, 2 skipped (763 files).
 - On the phone: "Stop" while the copies are made now shows the message
   once the copy in progress ends (QA's phone step 4 may time it again).
 
+### S06-24 An insert of attached PDFs' pages that is told to stop leaves no file (optional)
+
+Status: Todo
+Traces: RPT-1, D12, D53 (isolate and stop), F7; design 6.8 (steps 3 and 4, round 4)
+
+(New on 2026-12-11: QA's round 8, observation 25; the architect's
+outline, design 9, round 4.) Either developer, after S06-23 is merged
+or dropped. Optional: if it isn't `Done` when the rest is, it moves to
+the next release, like S06-22 and S06-23, and doesn't hold v0.6.0 (as
+built, a PDF that takes PDFium over 3 minutes may leave one file in the
+cache, never a wrong report or a row).
+
+As a landowner, I want a build that is stopped, or stopped by the time
+limit, to leave nothing behind on the phone, so that a large attached
+PDF doesn't sit in storage after a build that saved nothing.
+
+**Acceptance criteria**
+
+1. Given `PdfiumPdfPages.insert` with PDFium, a rendered report and an
+   attached PDF, when its `stopped` check turns true at its first read,
+   then at its second, and so on to the last read a whole insert makes
+   (one run each), then each run gives false and leaves neither the
+   target nor its `.part`; and given no `stopped`, or one that is
+   always false, then the insert is as S06-15 built it (S06-15's AC1,
+   AC2 and AC9 tests pass unchanged). [unit]
+2. Given `ReportAttachedPdfs.insert` with a fake `PdfPages` whose insert
+   writes its target only after the time limit has passed, when the
+   fake's insert ends, then it was told to stop (its `stopped` read true
+   once the limit passed), no `<id>.pages.pdf` is left in the work
+   folder, and the build is rendered again with the PDFs listed "Sent
+   separately", as now (F7). [unit]
+3. Given a build whose insert of attached PDFs' pages is in progress
+   (a fake insert that runs until it reads `stopped`), when "Stop" is
+   tapped, then the insert ends at its next check, and the build ends
+   stopped (`ReportBuildStopped`, "Stopped. No PDF was saved.") with no
+   file in the work folder or the store and no `reports` or
+   `file_states` row. [unit]
+
+**Notes for the developer**
+
+- **Files:** `core/platform/pdf_pages.dart`: `PdfPages.insert` takes
+  `bool Function()? stopped`, as `ReportPhotoCopies.make` does
+  (S06-23); `NoPdfPages` takes and ignores it. `PdfiumPdfPages.insert`
+  reads it after each file is opened, in each chunk's write (the
+  `saveTo` callback, or through `saveTo`'s
+  `PdfDocumentSaveCancellationToken` if the developer prefers), and
+  last before the rename, with no `await` between that check and
+  `staging.rename` (today `out.flush()` and `out.close()` sit between
+  the save and the rename, so the last check goes after them).
+  Stopped, it gives false, and its `finally` deletes the `.part` as
+  now.
+- `core/data/report_attached_pdfs.dart`: `insert` takes the build's
+  `stopped` and sets a flag of its own when its time limit passes, and
+  hands the adapter a check that reads either. It deletes the target
+  again when the adapter's future ends, not only at the limit (a rename
+  may be in flight as the limit passes): the timeout still answers
+  false at the limit, and the clean-up waits for the adapter's future
+  without holding the build.
+- `core/data/report_build_service.dart`: passes "Stop" in as
+  `() => build._stopped`, as step 2 does since S06-23.
+- `test/support/pdf_page_fakes.dart`: `FakePdfPages` records `stopped`
+  and can hold its insert until it reads true, or write its target
+  late. Its header still says "the PDFium adapter's own tests come with
+  `pdfrx`", true since S06-15 (QA's round 8 review of the code): its
+  tense is fixed while the file is open.
+- Tests: `pdf_pages_pdfium_test.dart` (AC1), `report_attached_pdfs_test.dart`
+  (AC2), `report_build_service_test.dart` (AC3).
+- **A flag can't interrupt PDFium inside one call** (an import, a
+  save's chunk; `pdfrx_engine` says the same of its own save token), so
+  a slow insert may still run on after "Stop" or the limit; it then
+  ends without a file. AC1 tests the places the flag is read; QA reads
+  the code for "no `await` between the last check and the rename".
+- **No sweep of `report-builds`** (design 6.8 and 9, round 4): a sweep
+  leaves the file (the report and up to 50 MB for each PDF) until the
+  next build, which may be next year, and has to be sure nothing is
+  still writing there. S06-13's readings 3 to 5 (a build killed with
+  the app leaves its files in the cache, which Android clears) stay as
+  built; a sweep by age would be a story of its own.
+- No text, no schema, no package. The time limit is unchanged (the
+  render's, S06-11 AC5, 3 minutes).
+
+### S06-25 The size before a build counts attached PDFs and image documents (optional)
+
+Status: Todo
+Traces: RPT-1, RPT-2 (section 8), PHO-5, NFR-15; design 6.7 ("Size"), 6.8
+
+(New on 2026-12-11: QA's round 8, observation 24.) Either developer,
+after S06-21 and S06-22 are merged or dropped (`report_screen.dart`).
+Optional: if it isn't `Done` when the rest is, it moves to the next
+release, like S06-22 and S06-23, and doesn't hold v0.6.0. The 20 MB is
+advice (NFR-15): it blocks nothing either way, and after a build the
+file's real size shows, with the same advice when it is over.
+
+As a landowner attaching scanned PDFs, I want "About N MB" to count
+them, so that I know before a build that the PDF may be too large to
+e-mail.
+
+**Acceptance criteria**
+
+1. Given PDFs go in (`pdfsGoInProvider` true, S06-15 AC8) and a year
+   whose package has 4 photos and two PDFs on this phone whose stored
+   sizes are 8,000,000 and 14,000,000 bytes, when the size before a
+   build is worked out, then it is 150,000 + 4 × 250,000 + 22,000,000 =
+   23,150,000 bytes: "The package" shows "About 23 MB" and "Before you
+   build" shows "The PDF will be about 23 MB. Many mail services refuse
+   files over 20 MB.". [unit]
+2. Given `NoPdfPages` (PDFs don't go in), then the same year's estimate
+   leaves the two PDFs out, as built (1,150,000 bytes, "About 1 MB"),
+   since they are only listed. [unit]
+3. Given PDFs go in, then a PDF adds nothing when its stored size is
+   unknown (`size_bytes` null, or a value that isn't a whole number of
+   bytes of zero or more), when its stored size is over
+   `attachedPdfSizeLimit` (50,000,000 bytes: it is listed, never
+   opened, S06-15 AC3), when it isn't on this phone, or when it isn't
+   in the package (an entry's document answered `no`, a property's own
+   not answered `yes`). [unit]
+4. Given image documents in the package on this phone (`ReportDocumentMark
+   .page`), then each adds what a photo adds (`photoBytesEstimate`):
+   they print as pages, copied as photos are (S06-12 AC6); an image
+   document not on this phone adds nothing. [unit]
+5. Given the report screen, then "The package"'s "About N MB" and the
+   advice's estimate are the same number, from one function both pass
+   `pdfsGoIn` to. [widget]
+
+**Notes for the developer**
+
+- **Files:** `core/domain/report/report_inputs.dart` (`ReportDocument`
+  gains `sizeBytes`, an `int?`), `core/data/report_service.dart`
+  (`readInputs` reads `documents.size_bytes`, tolerantly, D16 and D17:
+  anything but a whole number of zero or more reads as null),
+  `core/domain/report/report_review.dart` (`estimatedPdfBytes(report,
+  pdfsGoIn:)`), `features/reports/package_section.dart` and
+  `report_screen.dart` (both pass `ref.watch(pdfsGoInProvider)`).
+- A PDF counts when its mark is `sentSeparately` and `isPdfDocument`
+  says it is a PDF (S06-15's `attached_pdfs.dart`); a Word, ODT, RTF or
+  text file adds nothing (it is listed only).
+- The estimate reads no file: the review reads no PDF (design 6.8; page
+  counts are read at the build). A PDF that turns out damaged or locked
+  is known only then and is counted meanwhile, so the estimate errs
+  high, the safe side for advice that warns. A PDF's stored size isn't
+  its size in the built file (PDFium copies its pages' objects and
+  drops what they don't use), which is why the screen says "About".
+- No new text; "About N MB"'s rounding and the advice's texts are as
+  built ("Texts and labels"). Nothing stored changes. After a build,
+  the list and its advice use the file's real size, unchanged.
+- The constants stay one place each: `photoBytesEstimate`,
+  `baseBytesEstimate` (`report_review.dart`), `attachedPdfSizeLimit`
+  (`attached_pdfs.dart`), `mailSizeLimitBytes` (`report_advice.dart`).
+
 ## Carried from Sprint 5
 
 - **S05-29 → S06-18** (optional). Small, plumbing, no shared file.
@@ -6410,7 +6648,26 @@ S06-16 Done; observation 18's test lost "(as built)". No defect.
 
 | # | What | Where it goes |
 | --- | --- | --- |
-| 21 | "Mark as filed" is on every built report, so two builds of the same year can both read "Filed …". Design 6.8 names the Drive file "2026 Annual Report.pdf" "for the build marked filed, or the latest when none is", which assumes one. Nothing in v0.6.0 reads `filed_on` but the row, so nothing goes wrong today. Low | The analyst, for the sync sprint's story that names the Drive file: a rule for several filed builds (for example the latest filed build, or the latest `filed_on`), or one filed build a year. No "(as built)" test |
+| 21 | "Mark as filed" is on every built report, so two builds of the same year can both read "Filed …". Design 6.8 names the Drive file "2026 Annual Report.pdf" "for the build marked filed, or the latest when none is", which assumes one. Nothing in v0.6.0 reads `filed_on` but the row, so nothing goes wrong today. Low | The analyst, for the sync sprint's story that names the Drive file: a rule for several filed builds (for example the latest filed build, or the latest `filed_on`), or one filed build a year. No "(as built)" test. **Decided (2026-12-11): the sync sprint; v0.6.0 as built.** Several builds of a year may be marked filed: an owner who files a corrected report has filed twice, and each row says when. Nothing in v0.6.0 reads `filed_on` but its row, so the rule belongs to the sync sprint's story that names the Drive file ("Out of scope for v0.6.0"; "Gaps and readings of the design", 24). The analyst's recommendation to that story: the build with the latest `filed_on`, and of builds filed the same day the latest built; with none filed, the latest built (design 6.8's fallback). A rule of one filed build a year would need a write that clears another row's `filed_on`, which D41's one-field toggle doesn't do, for no gain today |
+
+**QA's round 7 review of the code, two notes** (decided on 2026-12-11).
+Neither is folded into S06-15 AC9's test change, which is one test file
+under `test/core/platform/` and shares no file with either:
+
+- **`filedOnFailedMessage`'s doc comment** (`built_report_texts.dart`)
+  still says the text is "Not in 'Texts and labels'" and a question for
+  the analyst; since 2026-12-11 it is in both. **Left for the next
+  story that changes `built_report_texts.dart`** ("Out of scope for
+  v0.6.0"). S06-22 lists that file and is being built now, so a second
+  hand on it would only make a merge conflict; a doc comment changes no
+  behavior.
+- **`readFiledOn`** (`report_repository.dart`) repeats `parseIsoDate`
+  (`core/catalog/data_file_checks.dart`) by a round trip through
+  `DateOnlyConverter`. **No change:** both agree (QA), `readFiledOn`
+  reads a stored column through the column's own converter and never
+  throws (D16, D17), and `parseIsoDate` is the catalog's reader of data
+  files; calling it from a repository would tie the data layer to the
+  catalog's helper for no change in behavior.
 
 ## QA round 8's observations 22 to 25
 
@@ -6420,10 +6677,10 @@ except AC8). No defect.
 
 | # | What | Where it goes |
 | --- | --- | --- |
-| 22 | **A build with attached PDFs says "PDFium" as its producer** (the handoff's reading 4). PDFium's save writes `/Producer (PDFium)` (pdfinfo: Creator "Wildlife Plan Tracker 0.6.0", Producer "PDFium"); title, creator, subject, creation date and the catalog are kept. As written, S06-11 AC6 ("Given a built PDF, then its properties are design 6.8's") with "Texts and labels" (creator and producer "Wildlife Plan Tracker 0.6.0") and AC6's UTF-16 bullet does not hold for such a file: it is broken for builds with attached PDFs only. Nothing private leaks; the creator still names the app and its version. Medium (it decides whether a written AC is met at release). Pinned by "S06-15 (as built, observation 22; the handoff's reading 4) …" in `pdf_pages_pdfium_test.dart` | **The analyst and the architect, before the release:** either (a) accept it: S06-11 AC6, "Texts and labels" and design 6.8 say the producer is the app's, or "PDFium" when attached PDFs' pages are in, and the test loses "(as built)"; or (b) fix it: after PDFium's save, the app appends an update that rewrites `/Info` (hand-written objects, before the hash), a story with its own tests, and the fixing story deletes the test |
-| 23 | **PDFium reads words up to 0.495 pt left of where pdftotext does** (the handoff's reading 5, confirmed). On the blank form, PDFium's word start less pdftotext's is between -0.495 and +0.000 pt for all 1,366 words (1,072 negative, 135 zero, 159 under 0.0001). So the read-back test's 0.75 pt word limit is effectively asymmetric where PDFium reads short: a word drawn up to about 1.2 pt right of its place could pass there, and one drawn 0.26 pt left fail. QA's probes (a mid-line word moved 0.8 pt right; a label 0.6 pt; a baseline 0.3 pt; one word changed) were all caught. Low | No change needed. When the layout changes, QA runs `tool/forms/read_back.py` (pdftotext) beside the test as a cross-check. No "(as built)" test |
-| 24 | **"About N MB" and the 20 MB advice before a build leave out attached PDFs**, which now go in at up to 50 MB each (design 6.8: the estimate counts photos only; the review reads no PDF). After the build the real size shows and the advice is right. `documents.size_bytes` (nullable) holds most PDFs' sizes. Low | The analyst: whether the estimate adds the stored size of each PDF on this phone (a pure change in `report_review.dart` with `ReportDocument` gaining the size), or stays as designed. No "(as built)" test |
-| 25 | **A PDFium insert that passes the time limit keeps running.** `ReportAttachedPdfs.insert` gives false at the render's time limit (3 min) and the build renders again "Sent separately", but `PdfiumPdfPages.insert` can't be stopped and may later write `<id>.pages.pdf.part` and rename it to `<id>.pages.pdf` in the cache's `report-builds` folder, after the build's cleanup; nothing sweeps that folder. Only a PDF that takes PDFium over 3 minutes does it. Low | The analyst, for a later story: sweep `report-builds` when a build starts (no build runs at once with another), or have the adapter check a stop flag before the rename. No "(as built)" test |
+| 22 | **A build with attached PDFs says "PDFium" as its producer** (the handoff's reading 4). PDFium's save writes `/Producer (PDFium)` (pdfinfo: Creator "Wildlife Plan Tracker 0.6.0", Producer "PDFium"); title, creator, subject, creation date and the catalog are kept. As written, S06-11 AC6 ("Given a built PDF, then its properties are design 6.8's") with "Texts and labels" (creator and producer "Wildlife Plan Tracker 0.6.0") and AC6's UTF-16 bullet does not hold for such a file: it is broken for builds with attached PDFs only. Nothing private leaks; the creator still names the app and its version. Medium (it decides whether a written AC is met at release). Pinned by "S06-15 (as built, observation 22; the handoff's reading 4) …" in `pdf_pages_pdfium_test.dart` | **Closed, no change** (design 6.8, round 4): accepted, with S06-11 AC6, "Texts and labels" and S06-15 AC9 saying so. The test is renamed "S06-15 AC9 (observation 22): …" and gains AC9's expectations (S06-15's notes, "AC9, the test change"). (Decided on 2026-12-11; the options were (a) accept it, or (b) append an update that rewrites `/Info` after PDFium's save. Round 4 chose (a): the fix puts hand-written file structure on the file the owner signs, for a field nobody reads, and the readers at hand can't tell a right tail from a wrong one) |
+| 23 | **PDFium reads words up to 0.495 pt left of where pdftotext does** (the handoff's reading 5, confirmed). On the blank form, PDFium's word start less pdftotext's is between -0.495 and +0.000 pt for all 1,366 words (1,072 negative, 135 zero, 159 under 0.0001). So the read-back test's 0.75 pt word limit is effectively asymmetric where PDFium reads short: a word drawn up to about 1.2 pt right of its place could pass there, and one drawn 0.26 pt left fail. QA's probes (a mid-line word moved 0.8 pt right; a label 0.6 pt; a baseline 0.3 pt; one word changed) were all caught. Low | No change needed. When the layout changes, QA runs `tool/forms/read_back.py` (pdftotext) beside the test as a cross-check. No "(as built)" test. **Closed, no change** (2026-12-11), as QA proposes: the test's limits stay, and QA's cross-check with `read_back.py` goes with every story that changes the form's `layout` (the next is S06-17 AC8, when Q226's PDF arrives) |
+| 24 | **"About N MB" and the 20 MB advice before a build leave out attached PDFs**, which now go in at up to 50 MB each (design 6.8: the estimate counts photos only; the review reads no PDF). After the build the real size shows and the advice is right. `documents.size_bytes` (nullable) holds most PDFs' sizes. Low | The analyst: whether the estimate adds the stored size of each PDF on this phone (a pure change in `report_review.dart` with `ReportDocument` gaining the size), or stays as designed. No "(as built)" test. **Decided (2026-12-11): changed, optional.** S06-25: with PDFs going in, the estimate adds each PDF's stored size (none for an unknown size, one over 50 MB, or one not on this phone), and each image document counts as a photo does, since those print as pages too and are also left out as built. Each attached PDF can now add up to 50 MB, so "About 1 MB" may stand for a file of 40, and the number on screen should be honest; the change is pure and small. It doesn't hold v0.6.0: the 20 MB is advice (NFR-15), which blocks nothing either way, and after the build the real size shows with the same advice |
+| 25 | **A PDFium insert that passes the time limit keeps running.** `ReportAttachedPdfs.insert` gives false at the render's time limit (3 min) and the build renders again "Sent separately", but `PdfiumPdfPages.insert` can't be stopped and may later write `<id>.pages.pdf.part` and rename it to `<id>.pages.pdf` in the cache's `report-builds` folder, after the build's cleanup; nothing sweeps that folder. Only a PDF that takes PDFium over 3 minutes does it. Low | The analyst, for a later story: sweep `report-builds` when a build starts (no build runs at once with another), or have the adapter check a stop flag before the rename. No "(as built)" test. **Decided (2026-12-11): changed, optional, a stop flag, not a sweep** (design 6.8 and 9, round 4). S06-24: `PdfPages.insert` takes a `stopped` check, which the PDFium adapter reads after each file is opened, in each chunk's write and last before the rename; `ReportAttachedPdfs.insert` sets it at the time limit and deletes the target when the adapter's future ends; the build passes "Stop" in too. The flag ends the work and leaves no file, where a sweep leaves it until the next build and must be sure nothing still writes there. It doesn't hold v0.6.0: as built, the rare case leaves a file in the cache, never a wrong report or a row |
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 
@@ -6519,6 +6776,8 @@ What a reader might expect here, and where it goes instead.
 | v0.5.0's three doc comments (observation 70) | — | The next story that changes each file, as `sprint-05.md` says |
 | A `typeof` CHECK on INTEGER columns (`page_count` and `size_bytes` take text and fractions; v0.6.0 QA round 1, observation 3) | D8, D16 | The sync design pass: a project-wide question, not one table's (added on 2026-12-08) |
 | The 99-character comment line in `file_sweep.dart` (v0.6.0 QA round 1, observation 8) | — | The next story that changes `file_sweep.dart` (added on 2026-12-08) |
+| Which build is the year's Drive file when several are marked filed (v0.6.0 QA round 7, observation 21): design 6.8's "for the build marked filed, or the latest when none is" assumes one | RPT-3 (Drive half), SYN-7, D12 | The sync sprint's story that names the Drive file. Recommended: the latest `filed_on`, then the latest built; none filed, the latest built. v0.6.0 lets several builds be filed, as built (added on 2026-12-11) |
+| Stale doc comments: `filedOnFailedMessage`'s in `built_report_texts.dart` (QA round 7's review). (`pdfsGoInProvider`'s, which sat under `builtReportsProvider`'s doc comment in `report_providers.dart` (QA round 8's review), was fixed in the S06-22 merge, `60e38d5`.) | — | The next story that changes the file. `pdf_page_fakes.dart`'s header (round 8's review) goes with S06-24 (added on 2026-12-11) |
 | Everything else in `sprint-05.md`'s out of scope table (the "More" chip's strip, a sideways layout, an undo for "Remove this change", the flutter_map upgrade, "Ready for v1.0", MAP-7, restoring a deleted feature, the map rows marked "later") | see `sprint-05.md` | As that table says |
 | Not recommended (design 12): answers drawn over pictures of TPWD's pages; LibreOffice's PDF as the page to match; the form built from `pdf`'s rows, columns and tables; shipping Arial or Times New Roman; a logo from TPWD's website; a second signature page; calling the copy official; answers as JSON in one row or a column per field; storing the worked-out form; building a past year over its old file; one wide table with a notes column; `pdf`'s built-in fonts; a screenshot as the PDF; fillable fields; machine names as CSV headers; blocking a build until 3 of 7 is met | — | — |
 
@@ -6553,6 +6812,15 @@ and 20", "Developers' readings from S06-13 to S06-16"); the new texts
 "The built reports couldn't be loaded.") are the analyst's under O67,
 "Open"'s two others are the documents section's, and the rest are
 behavior the owner sees on the phone with the texts. Q240 is the next
+number.
+
+(Updated on 2026-12-11, the architect's round 4 and QA's rounds 7 and
+8.) No new question. Observation 22's producer was the design's text
+(6.8), not an owner's decision, and O70 and O71 stand as they are; the
+architect closed it "No change". Observations 21 and 23 to 25 and round
+7's notes on the code are decided ("QA round 7's observation 21", "QA
+round 8's observations 22 to 25"): no new text, nothing stored, no
+package, and S06-24 and S06-25 are optional. Q240 is still the next
 number.
 
 | # | For | Question | Recommended | Assumption meanwhile |
@@ -6651,6 +6919,19 @@ the D50 amendment that records it is Q232.)
 - **S06-15 AC8** (added on 2026-12-11) goes with S06-15: required if
   S06-15 ships (so the advice doesn't call a PDF that goes in "Sent
   separately"), and slips with it.
+- **S06-15 AC9** (added on 2026-12-11: observation 22 closed "No
+  change") goes with S06-15 as AC8 does: a test's new name and
+  expectations, required if S06-15 ships, so S06-11 AC6's sentence on
+  attached PDFs' pages is held by a test at the release.
+- **Optional** (added on 2026-12-11: QA's round 8, observations 25 and
+  24): S06-24 (an insert of attached PDFs' pages that is told to stop
+  leaves no file; design 6.8, round 4) and S06-25 (the size before a
+  build counts attached PDFs and image documents). **Neither holds
+  v0.6.0:** as built, an insert that outlives the time limit may leave
+  one file in the cache in a rare case, never a wrong report or a row;
+  and the estimate is advice (NFR-15), which the real size after the
+  build corrects. Like S06-22 and S06-23, either not `Done` when the
+  rest is moves to the next release.
 - **What may slip, only by the owner's decision, in this order:**
   S06-15, then S06-12's documents (the section is then the list alone).
   The match with TPWD's page does not slip, and neither does the form:
@@ -6687,6 +6968,10 @@ the D50 amendment that records it is Q232.)
   before restoring." v0.5.0 can't be changed: it calls a v0.6.0 backup
   that holds a built report damaged (D56, proposed). (Added on
   2026-12-08.)
+- **The release notes may say** (the main session's choice; design 9,
+  round 4), if S06-15 ships: "A report with attached PDFs' pages names
+  PDFium, which put the pages in, as its PDF producer; its creator is
+  still the app." (Added on 2026-12-11: observation 22.)
 - The main session bumps the version to 0.6.0 in `app/pubspec.yaml`,
   writes `docs/releases/v0.6.0.md`, merges `sprint-06` to `main` and runs
   the release (CLAUDE.md).
@@ -6816,3 +7101,19 @@ Q235 by O71 and Q236 by O70; Q237 to Q239 are the owner's.)
     amount each fills, and the gaps table's row. The backlog and the
     bundled files are the record meanwhile; nothing is built from
     design 7's "none".
+23. **The size before a build** (design 6.7, "Size"; 2026-12-11, QA's
+    round 8, observation 24). The design estimates the PDF's size "from
+    the photos' count", written while PDFs were only listed; since
+    S06-15 each attached PDF can add up to 50 MB, and image documents
+    print as pages too. S06-25 (optional) adds both, from
+    `documents.size_bytes` and the photo's estimate. For the
+    architect's next pass: 6.7's sentence. The backlog is the record
+    meanwhile.
+24. **The Drive file of a year with several filed builds** (design 6.8,
+    "Opening and sharing"; 2026-12-11, QA's round 7, observation 21).
+    The Drive name is worked out "for the build marked filed, or the
+    latest when none is", which assumes one, and S06-14 lets any build
+    be marked filed. For the sync design pass and the sync sprint's
+    story that names the Drive file ("Out of scope for v0.6.0"), with
+    the analyst's recommendation there; nothing in v0.6.0 depends on
+    it.
