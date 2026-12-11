@@ -2868,3 +2868,254 @@ phone; the widget tests check them.
 (and still 24 and 25). **For the developers:** observation 27. **For the
 analyst and the architect, before the release:** observation 22, still
 open. Observations 14, 16, 21 and 26 stand.
+
+## Round 10: S06-21
+
+On 2026-12-11, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git fetch -q origin sprint-06`
+and `git reset --hard 1e15dcb` ("Merge QA Sprint 6 round 9 into
+sprint-06"; `git log -1` checked before any change). S06-21 is `950c49f`
+(merged as `e8b4822`). QA touched no file under `app/lib/`, `app/assets/`
+or `app/tool/`: each probe below changed one line and was restored with
+`git checkout` (`git status` shows neither folder changed). In
+`docs/backlog/sprint-06.md` QA changed only S06-21's Status line and
+added round 10's observations. S06-15 AC9, S06-24 and S06-25 were being
+built by two developers at the same time and are not in this round.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S06-21 "Characters that won't print": the evidence sections too (optional) | 5 | 5 | 0 | 0 | Done |
+
+- **The story passes; no defect.** A character the fonts lack in a note,
+  a caption, a file name, a practice's description or a cover fact is
+  named in "Before you build", after the form's, at the places "Texts and
+  labels" gives, in S06-6's one format. The places come from the same
+  layouter that makes the PDF's blocks: `reportUnprintablePlaces` runs
+  `_ReportLayouter` with no form pages, and each block keeps what its own
+  `printableText` calls replaced.
+- **AC3 holds the advice to the PDF.** Dropping one block's record, or
+  leaving one kind of block out of `ReportLayout.unprintable`, fails the
+  developer's AC1 to AC3 tests (probes A, B, F, G). The developer's AC3
+  test can't see a text checked in the wrong face, because the four
+  Liberation Sans faces have exactly the same characters (QA checked all
+  five files' `cmap`s: the sans faces are equal; Liberation Serif lacks
+  U+263F, U+2641, U+2643 to U+2647 and has U+F004). QA's new test gives
+  one face at a time Serif's characters and plants U+263F in every typed
+  text of the worst case: each block then prints each text exactly as the
+  renderer's face for it (`pdf_report_sections.dart`'s `_block`) prints
+  it, with one place for each "?" (probes L and M, which check a text in
+  the wrong face, fail only that test).
+- **The activity line's face.** "Work by activity"'s activity line under
+  a practice (`ReportRow([label])`, drawn in `firstStyle`, body) was
+  checked in `detail` (italic); it is now checked in body (`_row`, the
+  first cell in `firstStyle`). The PDF is unchanged: the activity labels
+  are the app's words, every one prints whole in every report face, and
+  the sans faces' characters are the same (QA's test pins both).
+- **`printableText` gives the same results.** QA's reference test runs
+  the code it replaced beside it in all five faces: every code point of
+  the Basic Multilingual Plane (lone surrogates included) in runs and
+  alone, every emoji block and a step through the supplementary planes,
+  emoji sequences, U+FE0E and U+FE0F, combining marks, line breaks,
+  S06-11 AC6's and O71's characters, and 20,000 seeded random texts: the
+  same text (the same string when nothing is replaced) and the same
+  replaced characters at the same indexes. Probes P1 to P3 fail it.
+- **No page is laid out to find the places (AC5, observation 16).**
+  `reportUnprintablePlaces` passes `formPageCount: 0` and `signPage:
+  null`, so it calls neither `layoutForm` nor `signPage`; `report_layout.dart`
+  calls no `wrapText` or `flowForm`; `_partOnePrintsName` reads
+  `report.filledForm` (the answers, no layout). The provider reads
+  `yearReportProvider` and `formFontsProvider` only, and works with
+  `yearFormPagesProvider` set to throw (the developer's provider test).
+  The screen's own `yearFormPagesProvider` watch is observation 16's, as
+  before. Timing on this host: 146, 155 and 173 ms for 14,703 places
+  (three runs of "S06-21 AC5"), under the 1 second AC5 sets for CI.
+- **The merge kept both groups.** `report_providers_test.dart` against
+  each side of `1e15dcb`: against round 9's (`a7d0b92`) it only gained
+  S06-21's imports and group; against S06-21's (`950c49f`) it only gained
+  round 9's imports, group and `_CountingReportRepository`. Run alone,
+  "S06-21 AC4, AC5: the places follow a note …" and "QA S06-22 AC3 (round
+  9): a failed read is the error, read once …" both pass.
+- **No defect. Four observations, 29 to 32.** QA added 6 tests: one new
+  QA file and one `group('QA …')`.
+
+### Results of analyze and test (round 10)
+
+Run from `app/` after `git reset --hard 1e15dcb`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Only QA's two test files (codegen is up to date). Afterward, also the two docs |
+| `flutter analyze` | No issues found! (before and with QA's tests) |
+| `dart format --set-exit-if-changed lib test tool` | 1,240 files, 0 changed before QA's tests; 1,241 files, 0 changed with them |
+| `flutter test` (UTC), the committed shards (T4), one at a time, with QA's tests | **10,688 passed, 12 skipped, all passed** (764 files). Shard 1 (`TZ=UTC dart run tool/test_shards.dart --shard 1 --of 3 --run`): 255 files, 3,461 passed, 3 skipped (18:58), with `report_providers_test.dart`, `printable_text_test.dart` and `report_layout_test.dart`. Shard 2: 255 files, 3,807 passed, 1 skipped (17:52), with `report_advice_test.dart` and `report_screen_test.dart`. Shard 3: 254 files, 3,420 passed, 8 skipped (17:16), with `printable_text_qa_test.dart`. Round 9's 10,670 (run before S06-21 was merged) plus 18: S06-21's 12 and QA's 6. The 12 skipped are round 9's 12. QA's new file moves every file after it in the sorted list to the next shard, so the shards' counts differ from round 9's and the developer's. Each shard ran alone, one after another, with no other `flutter` command of QA's running (QA stopped its own first try of shard 1, by PID, before adding its tests); each ends "All tests passed!" and no test is reported failed |
+
+Logs are in the session's scratchpad with the prefix `qa-s06-r10-`.
+
+**Probes.** Each changed one line, ran the named tests, and was restored
+with `git checkout` (none is in the tree). "Layout tests" are
+`report_layout_test.dart` and `report_advice_test.dart`, with QA's tests.
+
+| Change | Tests | Result |
+| --- | --- | --- |
+| P1. `printable_text.dart`: `copied = index + 1` (a surrogate pair's second half copied) | `printable_text_test.dart`, `printable_text_qa_test.dart` | 7 fail: S06-10 AC9's three, S06-21 AC5's, and QA's four |
+| P2. `printable_text.dart`: `\r` no longer kept | the same | 4 fail: S06-10 AC9's line break test and three of QA's |
+| P3. `printable_text.dart`: an unchanged text returned as `text.substring(0)` | the same | 1 fails: QA's sequences test (`same(text)` for the empty text) |
+| A. `report_layout.dart`, `_row`: its places dropped (`_take().take(0).toList()`) | layout tests | 4 fail: S06-21 AC2 ×3 and AC3 |
+| B. `ReportLayout.unprintable` leaves out paragraphs | layout tests | 7 fail: S06-21 AC1 ×2, AC2 ×4, AC3 |
+| E. `_partOnePrintsName` inverted | layout tests | 3 fail: S06-21 AC2 ×2, AC3 |
+| F. `_heading`: its places dropped | layout tests | 1 fails: "S06-21 AC2: the property's name counts once …" (the cover's subtitle when Part I is typed over) |
+| G. `_paragraph`: its first place dropped | layout tests | 7 fail, as B |
+| I. An entry's place without its date | layout tests | 7 fail, as B |
+| J. The footers' `_p` with `repeat: false` | layout tests | All pass, places unchanged: the assert runs before it and nothing takes what it records (observation 29) |
+| K. `ReportMissingPhoto`: its places dropped | layout tests | All pass: its texts are the app's (the date, coordinates, the source, "Not on this phone"), which never hold a character the fonts lack. Not a gap: a typed caption is its own paragraph |
+| L. `_paragraph` checks its text in `detail` (italic) | layout tests | 1 fails: QA's "QA S06-21 AC3 (round 10): with one face lacking a planted character …"; the developer's tests pass (the sans faces are equal) |
+| M. `_row` checks its later cells in `strong` (bold) | layout tests | 1 fails, as L |
+| N. `report_screen.dart`: the provider's places left out of the advice | `report_screen_test.dart`, "S06-21" | 1 fails: "S06-21 AC4 …" (the advice never shows) |
+
+### S06-21 "Characters that won't print": the evidence sections too (round 10)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_advice_test.dart`, "S06-21 AC1" (1), read and run: an entry starting Feb 3, 2026 whose note holds "🦌", the form laid out and the sections' places after it: the one advice is `Some characters can't be printed and will show as "?": "🦌" in Work by activity, Feb 3, 2026.` `report_layout_test.dart`, "S06-21 AC1": the place, and `reportUnprintablePlaces` equals `layoutReport`'s blocks'. Code read: `_where` is `_placeOf(ReportSection.work, entry.exported.startDate)` for each entry, `formatDate`, as the entry's line prints it. Probes B, G, I | PASS |
+| 2 | `report_layout_test.dart`, "S06-21 AC2" (3) and `report_advice_test.dart`, "S06-21 AC2" (2), read and run: the five places in the package's order, as "Texts and labels" gives them ("Cover and contents", "Summary", "Work by activity, Feb 3, 2026", "Photos, Feb 4, 2026", "Supporting documents, Mar 5, 2026"), after the form's two; the advice's one format (five characters named at their first places, "and 2 more places"); with nothing on the form, all five named. The property's name: no place while Part I's tract name prints it (the form counts it there: `pwd888.part1.tract_name` in the form's `unprintable`); the cover's two places when Part I is typed over. Code read: the photo's place uses the date its details line prints (`photoDate`: taken, else its entry's, else added); the document's, `formatDate(addedOn)` as its line prints it; the footers' name is `repeat: true`. Part I's tract name prints in Arial regular, which is `sansRegular`, the face of the cover's subtitle, its "Property" fact and the footers, so they lack the same characters (reading 1). Probes A, E, F | PASS |
+| 3 | `report_layout_test.dart`, "S06-21 AC3" (1), read and run: S06-12 AC1's worst case with "🦌" planted at the start of every typed text (`worstCaseInputs(plant:)`, no text longer): without it no block prints "?"; with it every block keeps as many places as it prints "?", each at its section, but the cover's two repeats of the name, which Part I counts; `reportUnprintablePlaces` equals `layoutReport`'s blocks' places, in order; every place has one of the five shapes and all five sections have places. QA round 10: "QA S06-21 AC3 (round 10)" (2): each text is checked in the face it prints in, by one face at a time lacking a planted character (above), and the sans faces' characters are the same. Probes A, B, E, F, G, I, L, M | PASS |
+| 4 | `report_screen_test.dart`, "S06-21 AC4" (1), read and run: with the screen open, an entry whose note holds "🦌" adds the Recommendation at once, under "Recommendation"; every button and tile is enabled from the top of the screen to "Export CSV" (S06-8 AC1's loop, now the helper `expectNothingDisabled`, used by both tests, with the same checks: the diff, read); the note edited to "deer" removes it. `report_providers_test.dart`, "S06-21 AC4, AC5": the provider follows the note both ways. Code read: the screen's `unprintable` is the form's places (when the pages are known), then `ref.watch(yearSectionsUnprintableProvider(key))`; advice is a Recommendation and nothing reads it to disable anything (NFR-15). Probe N | PASS |
+| 5 | `report_layout_test.dart`, "S06-21 AC5" (1), read and run: the worst case's 14,703 places in 146, 155 and 173 ms here (three runs), the test's limit 1 second. `report_providers_test.dart`, "S06-21 AC4, AC5": the provider works with `yearFormPagesProvider` overridden to throw. Code read: `reportUnprintablePlaces` lays out no page (above). QA round 10: `printable_text_qa_test.dart` (4): `printableText`'s results are the replaced code's. Probes P1 to P3 | PASS |
+
+**The developer's readings.**
+
+1. *The property's name adds no place while Part I prints it.* Fits AC2
+   word for word ("The property's name counts once, where the form prints
+   it (Part I); the cover's title and the footers repeat it and add no
+   place") and AC3: the cover, the "Property" fact and the footers print
+   it in the face Part I's tract name prints in (Liberation Sans regular),
+   so each "?" there is a "?" in Part I, which the form's places name. The
+   typed-over case (the cover's name is a "Cover and contents" place) is
+   not in AC2 but is what AC3 needs; QA agrees with it. Only the name is
+   treated so: the cover's other repeats of Part I (owners, counties,
+   accounts) each add a cover place (observation 30, for the analyst).
+   While the form's pages aren't known, the name's character is named
+   nowhere (observation 31).
+2. *A practice's description counts each place it prints.* Fits AC3
+   ("exactly the places the PDF's sections print "?"") and "Texts and
+   labels" ("counting every place of a character that isn't the one
+   named"). The advice names the character once, at its first place
+   ("Summary"), and the rest is the count, as S06-6 built; places are
+   distinct (character, place) pairs, so entries on the same day add one.
+   A description used by many entries gives a long count; that is the
+   rule as written. Nothing to settle.
+3. *A heading takes its group's first entry's date.* "Texts and labels"
+   gives "Work by activity, Feb 3, 2026" as "the entry's start date" and
+   says nothing of a group's heading, which isn't an entry's text. The
+   first entry's date is the page the heading is on, and since each
+   entry's line names its practice too, the heading's place merges with
+   that entry's in the advice (the same character and place). Fits;
+   nothing to settle. The section's own title is the app's words, never
+   "?".
+4. *The work runs on the screen's isolate, about 0.1 to 0.4 s.* Fits AC5
+   ("within 1 second in CI, and the screen doesn't lay out the sections'
+   pages"): 146 to 173 ms here, no page laid out. It runs beside
+   observation 16's `layoutForm` on each change of the report while the
+   screen is open (observation 32); the phone run times them together.
+
+**The developer's tests, read.** `worstCaseInputs(plant:)` is empty by
+default, so S06-12's worst-case tests are unchanged; with a plant it
+replaces the first code units of each typed text, so no text grows. The
+provider test's `until` loops at most 100 settles and its expectations
+follow, so a value that never comes fails the test, not hangs it.
+
+### Observations (round 10; not defects)
+
+29. **The footers' `repeat: true` isn't what keeps them out** (low; for
+    the developers). In `_ReportLayouter.run`, `assert(_pending.isEmpty,
+    …)` comes before the footers' `_p(report.cover.propertyName, …,
+    repeat: true)`, and nothing takes what that call records. With
+    `repeat: false` every test passes and the places are the same (probe
+    J). Harmless today; the flag only states the intent. The next time
+    `report_layout.dart` is touched, the assert could move after that
+    call, so a record nothing takes is caught there too. No "(as built)"
+    test.
+30. **The cover's other repeats of Part I count; the property's name
+    doesn't** (low; for the analyst). The owners' names, the counties and
+    the accounts print in Part I and again on the cover, and each adds a
+    "Cover and contents" place beside its Part I place; only the
+    property's name counts once, which is what AC2 asks for the name
+    alone. The advice names each character once, so this only adds 1 to
+    "and n more places", and AC3 holds either way. Keep ("No change", AC2
+    as written), or treat the cover's repeats of Part I's other answers as
+    the name is. No "(as built)" test.
+31. **While the form's pages aren't known, a character in the property's
+    name is named nowhere** (low). The cover's repeats add no place while
+    Part I prints the name (reading 1), and the screen adds the form's
+    places only once `yearFormPagesProvider` has a value: while it is
+    worked out, or if it fails, the advice leaves the name's character
+    out. The build lays out the same form, so a form that fails fails the
+    build too; on the screen it is momentary. No change suggested; no
+    "(as built)" test.
+32. **The screen's isolate now does two passes when the report changes**
+    (low; the phone run). S06-21's places (146 to 173 ms here on the
+    worst case; the developer's 106 to 400 ms) run beside observation
+    16's `layoutForm`, on each change of the report while the report
+    screen is in the navigation stack. AC5 holds. If the owner's phone
+    run shows a stall, both move off the screen's isolate together
+    (observation 16's remedy). No "(as built)" test.
+
+### T1 to T3 for the new and changed test files (round 10)
+
+- **T1.** QA's tests are filed by unit: `printable_text_qa_test.dart`
+  (new: `printableText`'s QA file, the reference test, 4 tests in "QA
+  S06-21 AC5 (round 10): printableText as before") and a `group('QA
+  S06-21 AC3 (round 10): each text is checked in the face it prints in')`
+  at the end of `report_layout_test.dart` (2 tests; it uses that file's
+  `worstCaseInputs` and `texts`, so it stays in the file rather than a
+  `report_layout_qa_test.dart` that would have to import them). The round
+  is in each name.
+- **T2.** QA's new imports are `dart:math`, `lib/`'s `font_metrics.dart`
+  and `printable_text.dart`, and `test/support/forms/form_fonts.dart`. No
+  test file imports another; `test/test_imports_allowed.txt` is
+  unchanged. The developer's new imports are `lib/` and `test/support/`
+  (`forms/form_fonts.dart`) only.
+- **T3.** S06-21 adds no "(as built)" test, and neither does QA ("S06-15
+  AC8: … the PDFs too, as built" in `report_advice_test.dart` is S06-15's
+  name for its own behavior, not a T3 "(as built)"; it is unchanged).
+  **46** "(as built)" tests remain, as after round 9: Sprint 5's 45, as
+  listed in its report, and observation 22's in
+  `pdf_pages_pdfium_test.dart` ("S06-15 (as built, observation 22; the
+  handoff's reading 4) …"), which S06-15 AC9's test change renames (being
+  built now).
+
+### Review of the code (round 10)
+
+| Rule | Finding |
+| --- | --- |
+| One source (AC3, design 6.7) | The screen's places and the PDF's come from one `_ReportLayouter`; the only differences between the two runs are the form's page count, the page to sign, the app's version and the attached PDFs' counts, all in the app's own words |
+| D10, layers | `report_layout.dart` (core/domain) gains `form_definition.dart` and `form_values.dart`, both core/domain. `report_providers.dart` (core/app) imports core/domain. `report_advice.dart` re-exports `UnprintablePlace`, so its users are unchanged. The screen imports nothing new |
+| NFR-15 | The advice is a Recommendation; nothing disables on it (AC4) |
+| Offline, secrets | No network, package, key or client ID |
+| Dead code, wording | The footers' `repeat: true` changes nothing (observation 29). The block constructors' `unprintable` defaults to `const []`, so blocks made elsewhere are unchanged. Doc comments say what each place is. American spelling throughout |
+| Obvious bugs | None found. Every `_p` that records is followed by a `_take` in the same block (read, and the assert); a photo's details line and its missing-copy text are taken by the photo's block, a document image's name by its own paragraph |
+
+### Sprint 6 (v0.6.0) status after round 10
+
+- S06-1 to S06-20, S06-22, S06-23: as after round 9.
+- S06-21: **Done** (round 10).
+- S06-15 AC9, S06-24, S06-25: being built; not in this round.
+
+**Open defects:** none.
+
+**The owner's phone steps for S06-21** (not acceptance criteria; after
+round 9's steps): (1) in a 2026 entry's note, type a deer emoji from the
+phone's keyboard, open "Annual report" for 2026: "Before you build" says
+`Some characters can't be printed and will show as "?": "🦌" in Work by
+activity, <the entry's start date>.`; build the PDF and find the "?" in
+that entry's note under "Work by activity"; edit the note back and the
+advice goes. (2) Observation 16's run, with observation 32: on the
+largest year at hand, open "Annual report", edit one of the form's
+answers from the review and save: back on the screen, nothing stalls
+while the report is worked out again. The worst case (500 entries) can't be made by hand;
+the unit test times it.
+
+**For the owner:** nothing to decide. **For the analyst:** observation 30
+(and still 28). **For the developers:** observation 29.
+Observations 14, 16 (with 32), 21, 26 and 31 stand.

@@ -6011,7 +6011,7 @@ passed, 3 skipped; shard 2 of 3, 247 files, 3,331 passed; shard 3 of 3,
 
 ### S06-21 "Characters that won't print": the evidence sections too (optional)
 
-Status: Ready for QA
+Status: Done (QA Sprint 6 round 10: AC1 to AC5 pass; the developer's readings 1 to 4 fit the ACs and "Texts and labels"; observations 29 to 32)
 Traces: RPT-9, NFR-15, D52, D53; design 6.7 ("Characters"), 6.10
 
 (New on 2026-12-10: S06-12's reading 7.) Either developer, after S06-12
@@ -6776,6 +6776,21 @@ S06-23 Done. No defect.
 | 26 | **A store that throws reads differently on two screens.** On the report screen `BuiltReportFiles.open` answers `failed` ("This file couldn't be opened.") when the file store itself throws (the app's folder can't be found); the documents section's `openDocumentItem` treats the same throw as "This file is no longer on this phone.". Each fits its AC (S06-22 AC1's "any other failure"); S06-22's reading 3 holds for the opener's answers, not this case. Rare. Low | No change suggested. No "(as built)" test |
 | 27 | **Tests that fail a provider's read with an `Error` can't see Riverpod's retry.** Riverpod 3's default retry passes over `Error`s, so with S06-22's `retry: noRetry` taken out the developer's AC3 tests (a `StateError`) still pass. Drift's failures are exceptions (`SqliteException`), which it retries. QA's "QA S06-22 AC3 (round 9) …" (`report_providers_test.dart`) fails the read with an exception and pins the one read. Low | The developers: fail watched rows with an `Exception` in future tests. No "(as built)" test |
 | 28 | **"Texts and labels" still reads "As built (S06-13) …" for S06-22's two rows** ("The list of built reports can't be read": "As built (S06-13) it shows nothing"; "Open" fails: "As built (S06-13) every failure shows the last; S06-22 splits them"). Both are history now that S06-22 is Done. Low | The analyst, a tidy at the release |
+
+## QA round 10's observations 29 to 32
+
+From `docs/qa/sprint-06-report.md`, round 10 (2026-12-11): S06-21 Done.
+No defect.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| 29 | **The footers' `repeat: true` isn't what keeps them out.** In `_ReportLayouter.run`, `assert(_pending.isEmpty, …)` comes before the footers' `_p(report.cover.propertyName, …, repeat: true)`, and nothing takes what that call records. With `repeat: false` every test passes and the places are the same (QA's probe J). Harmless today; the flag only states the intent. Low | The developers, the next time `report_layout.dart` is touched: move the assert after the footers' `_p`, so a record nothing takes is caught there too. No "(as built)" test |
+| 30 | **The cover's other repeats of Part I count; the property's name doesn't.** The owners' names, the counties and the accounts print in Part I and again on the cover, and each adds a "Cover and contents" place beside its Part I place; only the property's name counts once (AC2 says so for the name alone). The advice names each character once, so this only adds 1 to "and n more places". AC3 holds either way (every "?" is counted). Low | The analyst: keep ("No change"; AC2 as written), or treat the cover's repeats of Part I's other answers as the name is. No "(as built)" test |
+| 31 | **While the form's pages aren't known, a character in the property's name is named nowhere.** The cover's repeats add no place while Part I prints the name (reading 1), and the screen adds the form's places only once `yearFormPagesProvider` has a value: while it is worked out, or if it fails, the advice leaves the name's character out. The build lays out the same form, so a form that fails fails the build too. Momentary on the screen. Low | No change suggested. No "(as built)" test |
+| 32 | **The screen's isolate now does two passes when the report changes.** S06-21's places (reading 4: 146 to 173 ms on QA's host for the worst case; the developer's 106 to 400 ms) run beside observation 16's `layoutForm`, on each change of the report while the report screen is in the navigation stack. AC5 (1 second in CI; no page laid out) holds. Low | Observation 16's phone run (the owner's phone steps, round 10's step 2): if the two show as a stall, both move off the screen's isolate together. No "(as built)" test |
+
+**T3:** none of 29 to 32 has an "(as built)" test. (Added on
+2026-12-11.)
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 
