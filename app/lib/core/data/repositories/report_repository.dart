@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/plan_rules.dart' show dateOnly;
 import '../../domain/stored_files.dart';
+import '../converters.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
@@ -39,6 +41,25 @@ final class StoredReport {
   final List<String>? sections;
 
   String get id => row.id;
+
+  /// The day it was filed ("Mark as filed", S06-14), as a date-only UTC
+  /// value (D2); null when it isn't filed, or when `row.filedOn` isn't a
+  /// real date (read tolerantly, D16, D17).
+  DateTime? get filedOn => readFiledOn(row.filedOn);
+}
+
+/// The work date of a `reports.filed_on` text [stored], as a date-only UTC
+/// value, or null when it is null or isn't a real `YYYY-MM-DD` date (the
+/// CHECK lets "2026-13-45" through). Never throws.
+DateTime? readFiledOn(String? stored) {
+  if (stored == null) return null;
+  final DateTime date;
+  try {
+    date = const DateOnlyConverter().fromSql(stored);
+  } on FormatException {
+    return null;
+  }
+  return DateOnlyConverter.format(date) == stored ? date : null;
 }
 
 /// The section keys of a `reports.sections` text [stored], in order, or
@@ -104,8 +125,9 @@ typedef ListedReport = ({StoredReport report, int? planVersionNumber});
 /// rows of `reports`.
 ///
 /// Reading is tolerant (D16, D17): every live row is listed, whatever its
-/// sections hold, and a read never rewrites one. Recording a build and
-/// deleting one go through the write path (D5; S06-13).
+/// sections hold, and a read never rewrites one. Recording a build,
+/// deleting one (S06-13) and marking one filed (S06-14) go through the
+/// write path (D5).
 class ReportRepository extends StampedRepository {
   ReportRepository(
     super.db, {
@@ -199,6 +221,44 @@ class ReportRepository extends StampedRepository {
             ),
           );
       return StoredReport(row);
+    });
+  }
+
+  /// "Mark as filed" and "Not filed" (S06-14 AC1; D41): sets built report
+  /// [id]'s `filed_on` to the day [filedOn], a work date (D2), or clears it
+  /// when [filedOn] is null, through the write path (D5). The write names
+  /// that one column, so nothing else changes but the stamp; the same value
+  /// again writes nothing.
+  ///
+  /// Throws an [ArgumentError], writing nothing, when [filedOn] has a time
+  /// of day or is after today's local date by the clock (a future day is a
+  /// validation), and a [StateError] when there is no such report or it is
+  /// deleted.
+  Future<StoredReport> setFiledOn(String id, DateTime? filedOn) async {
+    final String? text;
+    if (filedOn == null) {
+      text = null;
+    } else {
+      text = DateOnlyConverter.format(filedOn);
+      if (dateOnly(filedOn).isAfter(today())) {
+        throw ArgumentError.value(filedOn, 'filedOn', 'is after today');
+      }
+    }
+    final s = await stamp();
+    return db.transaction(() async {
+      final stored = await (db.select(
+        db.reports,
+      )..where((r) => r.id.equals(id))).getSingleOrNull();
+      if (stored == null || stored.deletedAt != null) {
+        throw StateError('No built report $id');
+      }
+      final row = await writer.update(
+        db.reports,
+        id,
+        ReportsCompanion(filedOn: Value(text)),
+        s,
+      );
+      return StoredReport(row!);
     });
   }
 

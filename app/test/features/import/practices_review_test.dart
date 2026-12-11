@@ -152,7 +152,8 @@ void main() {
         );
 
         final expected = diskCatalog().forActivity(Activity.habitatControl);
-        expect(expected, hasLength(9));
+        // S06-16: version 5 adds fence modification (10).
+        expect(expected, hasLength(10));
         final titles = tester
             .widgetList<ListTile>(find.byType(ListTile))
             .map((tile) => (tile.title! as Text).data)

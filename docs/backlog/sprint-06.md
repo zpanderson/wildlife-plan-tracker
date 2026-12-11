@@ -4211,7 +4211,7 @@ ran with `TZ=Australia/Sydney`: +34, all passed.
 
 ### S06-14 Mark as filed (optional)
 
-Status: Todo (optional, O68)
+Status: Ready for QA (2026-12-11; optional, O68)
 Traces: RPT-5, RPT-3 (partly: the filed build is the one a later Reports folder in Drive names, design 6.2), NFR-15, D2, D5, D41, D51, O68; design 6.1, 6.2
 
 (Updated on 2026-12-08 for O68.) The owner dropped "Leave the form pages
@@ -4242,6 +4242,86 @@ that I can tell it from the year's other builds.
 - Needs S06-13 only (its list of built reports and the repository).
 - Optional (O68); if it isn't `Done` when the rest is, it moves to the
   next release.
+
+**Handoff (developer, 2026-12-10)**
+
+Built on `40eb611` (S06-13 merged). No schema change (`filed_on` is
+S06-1's), no package, no generated code. Nothing in `report_layout.dart`,
+`year_report.dart`, `package_section.dart`, `report_properties.dart` or
+`core/report/pdf/` changed. Every text is from "Texts and labels" but the
+failed write's message (reading 1).
+
+*What changed* (paths under `app/`)
+
+- `lib/core/data/repositories/report_repository.dart`:
+  `ReportRepository.setFiledOn(id, DateTime?)`: the work date (D2) as
+  `YYYY-MM-DD`, or null for "Not filed", through the write path (D5) with
+  a companion that names `filed_on` alone (D41), so only `filed_on` and
+  the stamp change and the change sink gets `filed_on` alone; the same
+  value again writes nothing. It refuses (`ArgumentError`, nothing
+  written) a day after today's local date by the clock and a date with a
+  time of day, and (`StateError`) a deleted or missing report.
+  `StoredReport.filedOn` and `readFiledOn` read `filed_on` tolerantly
+  (D16, D17): a text that isn't a real date ("2027-13-45" passes the
+  CHECK) reads as not filed and is kept.
+- `lib/core/domain/report/built_report_texts.dart`: "Mark as filed",
+  "Filed on", "Filed Jan 15, 2027" (`filedOnText`), "Not filed", and the
+  failed write's message.
+- `lib/features/reports/built_reports.dart`: on each row, "Mark as filed"
+  after "Delete"; a filed row shows "Filed Jan 15, 2027" under its
+  details line and "Not filed" in the button's place. `pickFiledOn`:
+  Flutter's date picker with the help text "Filed on", opened on today,
+  its last day today, its first the build's local date (reading 2).
+- `lib/features/reports/report_screen.dart`: the two actions, each late
+  answer checked by the route (D48), as "Delete" is.
+
+*Tests* (under `app/test/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `features/reports/built_reports_test.dart`, "S06-14 AC1" (4): "Mark as filed" opens "Filed on" on today, the local date of a moment near midnight whose UTC date differs (observation 85), first day the build's date, last day today; OK writes `2027-01-20` to that row's `filed_on` alone (every other column of every row as stored, the other report's stamp unchanged), and the row reads "Built Jan 10, 2027", its details, "Filed Jan 20, 2027", "Open", "Share", "Delete", "Not filed"; a typed future day says "Out of range." and writes nothing; a typed earlier day is filed; "Not filed" clears `filed_on` alone and "Mark as filed" is back; "Cancel" writes nothing; a refused write of either says "The filing date couldn't be saved." and changes nothing. `core/data/report_repository_test.dart`, "S06-14 AC1" (5): the write and the change sink's `filed_on` alone; clearing, and the same value again writing nothing; today accepted and tomorrow refused near midnight, a time of day refused; deleted and missing reports refused; an unreadable `filed_on` read as not filed, `readFiledOn` never throwing. `core/domain/report/built_report_texts_test.dart`, "S06-14 AC1" (1) |
+
+S06-13 AC4's row test (`built_reports_test.dart`) pins a row's texts
+whole; it now lists "Mark as filed" after "Delete", with a comment. No
+other test changed.
+
+*Readings and questions*
+
+1. **For the analyst: "The filing date couldn't be saved."** A refused or
+   failed write of "Mark as filed" or "Not filed" needs a message and the
+   table has none; this one follows S06-13's "The PDF couldn't be
+   deleted." (also a question).
+2. **The picker's first day is the build's local date**: a report can't
+   be filed before it was built. If the phone's clock is behind the
+   build's date, the first day is today. The AC names only "no future
+   day"; for the analyst to confirm (or give another first day).
+3. **"Not filed" writes at once**, without asking, as a toggle names its
+   one field (D41). To change the date, "Not filed" and then "Mark as
+   filed".
+4. **The future day is also refused by the repository**, as an entry's
+   start date is: the picker can't offer it, and the write path blocks it
+   (a data validation, NFR-15).
+5. **No surface on S04-43's list**: Flutter's date picker keeps its
+   dialog in a `SafeArea`, as "Change date" (`change_date.dart`).
+
+*Runs* (S06-14 and S06-16 built together in one tree, 2026-12-10 to
+2026-12-11): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` 0 changed; the committed shards from
+`app/`, `dart run tool/test_shards.dart --shard k --of 3 --run`, one at a
+time: shard 1, 253 files, +3600 ~4; shard 2, 252 files, +3436 ~1; shard
+3, 252 files, +3531 ~7; all passed (757 files). The first runs of shards
+1 and 2 failed only on the catalog pins (S06-16's list) and on S05-18's
+late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
+`return`), fixed before the runs above. The changed date tests
+(`built_reports_test.dart`, `report_repository_test.dart`) also ran with
+`TZ=Australia/Sydney`: +25, all passed.
+
+*Phone check*
+
+1. Build a PDF, then tap "Mark as filed": "Filed on", today chosen, later
+   days grayed. 2. Pick an earlier day: the row shows "Filed <day>" and
+   "Not filed". 3. "Not filed": the line goes and "Mark as filed" is back.
+4. Both themes; the row's buttons wrap on a narrow phone.
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
@@ -4303,7 +4383,7 @@ listed as "Sent separately".
 
 ### S06-16 The catalog: the form's two missing practices (data, optional)
 
-Status: Todo (optional)
+Status: Ready for QA (2026-12-11; optional. AC2's "resolve in `references.json`" built as the links resolving: reading 1 of the handoff)
 Traces: IMP-3, PLN-1, D6, D13; design 7 ("The gaps"), 6.12
 
 As a landowner whose plan includes fence modification or the transition
@@ -4335,6 +4415,115 @@ they land on the form's own lines.
   never change (D6).
 - Changes only `parts` in `pwd_888.json`, after S06-17 is `Done`. The
   form file stays at `version` 1 while nothing has shipped.
+
+**Handoff (developer, 2026-12-10)**
+
+Built on `40eb611`. Data and tests; no app code, no package, no schema
+change. **The keys** (permanent once released, D6): `fence_modification`
+and `tame_grass_transition`.
+
+*What changed*
+
+- `app/assets/catalog/practices.json`: version 5, updated 2026-12-10.
+  Two practices added at the end of the file, so no version 4 entry
+  moves: `fence_modification` (habitat control, "Fence modification",
+  miles, Jan–Dec, once a year; "Trans-Pecos guidelines, Appendix A:
+  Habitat Control, p. 4 ("Fence Modification")"; links to that page,
+  PWD-885 p. 3 and the agricultural appraisal page) and
+  `tame_grass_transition` (supplemental food, "Transition management of
+  tame grass monocultures", acres, Jan–Dec, once a year; "Edwards
+  Plateau and Cross Timbers & Prairies guidelines, Appendix A:
+  Supplemental Food, p. 3 ("Transition Management of Tame Grass
+  Monocultures")"; links to that page, PWD-885 p. 7 and the appraisal
+  page). Every version 4 entry is byte for byte as it was; `format` (1),
+  `source` and the top-level fields are unchanged.
+- `app/assets/forms/pwd_888.json`: the two items' `catalogKeys` only
+  (`habitat.fence_modification`: `["fence_modification"]`,
+  `food.transition_management`: `["tame_grass_transition"]`); `version`
+  stays 1, `layout` and `catalogNotOnForm` unchanged.
+- `docs/catalog/practices-review.md`: "Changes in version 5 (checked on
+  2026-12-10)" (AC4), with the two rows in the review's seven-column
+  table, the TPWD text behind each default, and what was noted without
+  changing a default; "Candidates to add" says the transition practice
+  was added.
+- `tool/catalog/tpwd_sources.txt`: the Trans-Pecos Appendix A: Habitat
+  Control address, for the yearly re-check.
+- `app/test/core/catalog/fixtures/practices_v4.json` (new): version 4 as
+  it was, as version 3 was kept when version 4 came.
+
+*Tests* (under `app/test/core/catalog/`)
+
+| AC | Where |
+| --- | --- |
+| 1 | `catalog_v5_test.dart`, "S06-16 AC1" (4): version 5, 2026-12-10, format 1, the same top-level fields and source as version 4; against the version 4 fixture every entry equal field by field and in order, and exactly the two keys added at the end, neither in version 4; each new practice's activity, name, unit, window, frequency, `tpwdRef` and links |
+| 2 | `catalog_v5_test.dart`, "S06-16 AC2" (1): the parser (with `data_file_checks.dart`'s checks) reads it; each new practice's three links are TPWD's, titled within 100 characters, none repeated. The existing catalog checks pass on version 5 (`catalog_test.dart`, `catalog_tpwd_test.dart`, `catalog_tpwd_qa_test.dart`, `catalog_qa_test.dart`). Links: `tool/catalog/check_links.dart` on 2026-12-10, 19 URLs, all 200 with no redirect. See reading 1 |
+| 3 | `catalog_v5_test.dart`, "S06-16 AC3" (3): each item names its key, and no other item does; `catalogNotOnForm` unchanged; a plan practice with either key and work logged fills its item (box checked, "1 entry, 3 miles, Apr 4, 2026. See Work by activity." or "… 3 acres …"), with no candidate and no line of its own (before the change it was a line of its own). `pwd_888_bundled_test.dart` "S06-2 AC3" and `core/domain/report/form_values_test.dart` "S06-6 AC9" pass unchanged |
+| 4 | Recorded: `docs/catalog/practices-review.md`, "Changes in version 5 (checked on 2026-12-10)". TPWD's seven complete guidelines, PWD-885, the EP/XT Appendix A: Supplemental Food and the Trans-Pecos Appendix A: Habitat Control, fetched with `tool/catalog/fetch_tpwd.dart` into a folder outside the repository and read with `pdftotext` |
+
+Tests that pin the bundled catalog's version, date and count were
+brought to version 5, each with an "S06-16" comment, as S02-22 and
+S03-32 did for versions 3 and 4: `catalog_test.dart` (51 practices,
+version 5, 2026-12-10, habitat control 10 and supplemental food 6, 40
+year-round practices outside the calendar, the two rows at the end of
+S01-3's table), `catalog_qa_test.dart` (version, the appended copy's
+index 51, 51 practices), `catalog_provider_test.dart` (51),
+`catalog_tpwd_test.dart` (version and date),
+`catalog_tpwd_qa_test.dart` (version 1's keys then the two new ones; a
+Trans-Pecos `tpwdRef` opens the `tp2010` appendix; the new address,
+checked on 2026-12-10, beside QA's 18), `catalog_v4_test.dart` (reads
+the version 4 fixture), `features/settings/about_catalog_source_test.dart`
+(version 5, with version 4's source), and the bundled version in
+`features/import/catalog_version_qa_test.dart` and
+`features/import/warm_season_window_test.dart`, and habitat control's
+10 practices in `features/import/practices_review_test.dart` ("Add from
+catalog"). No assertion was removed.
+
+*Readings and questions*
+
+1. **For the analyst: AC2's "both references resolve in
+   `references.json`".** A practice's references are its own (title,
+   address) pairs in `practices.json`; nothing in a practice points into
+   `references.json`, whose entries are the advice's sources by id. A
+   pointer would be a new field, which AC1's unchanged `format` rules
+   out. Built as: both practices' references pass the catalog's checks,
+   and every link resolves (`check_links.dart`, above). Please reword
+   AC2, or say what was meant.
+2. **S06-17 isn't `Done`** (AC8 waits for O66). The story says "after
+   S06-17 is `Done`" because both change `pwd_888.json`; this changes two
+   `catalogKeys` lines in `parts` and nothing in `layout`, which AC8
+   would change, so the two don't meet. The main session assigned it now.
+3. **Fence modification is described only in the Trans-Pecos edition**
+   (under Habitat Control, and again under Supplemental Water and
+   Supplemental Food, where it "can not qualify under more than one
+   Activity"); the other six editions name it only in Appendix C's plan
+   overview. The catalog follows PWD-885 and PWD-888: habitat control.
+   Its first link is the Trans-Pecos Appendix A, the catalog's first
+   link from that edition.
+4. **`source` is unchanged**, so About still says "Retrieved Nov 30,
+   2026" for the catalog; the two new practices were retrieved on
+   2026-12-10, which the review records. Changing `source` would change
+   About's row (S03-32 AC4) and needs its words; not done.
+5. **At the end of the file**, the two show last in their activity's
+   list wherever the catalog is offered.
+6. **A plan that already has either practice in its own words** (no
+   catalog key) keeps it that way: it stays a line of its own on the
+   form until the user picks the catalog's practice. Nothing migrates.
+7. **Design text**: `docs/design/reports.md` section 7 ("The form,
+   field by field", Part IV) still says "none" for these two items'
+   catalog practice, and its gaps table that S06-16 proposes adding
+   them; for the architect, if the design should follow.
+
+*Runs* (S06-14 and S06-16 built together in one tree, 2026-12-10 to
+2026-12-11): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` 0 changed; the committed shards from
+`app/`, `dart run tool/test_shards.dart --shard k --of 3 --run`, one at a
+time: shard 1, 253 files, +3600 ~4; shard 2, 252 files, +3436 ~1; shard
+3, 252 files, +3531 ~7; all passed (757 files). The first runs of shards
+1 and 2 failed only on the catalog pins (S06-16's list) and on S05-18's
+late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
+`return`), fixed before the runs above. The changed date tests
+(`built_reports_test.dart`, `report_repository_test.dart`) also ran with
+`TZ=Australia/Sydney`: +25, all passed.
 
 ### S06-17 The form's page, measured
 

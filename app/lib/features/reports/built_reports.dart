@@ -8,9 +8,11 @@ import '../../core/domain/report/built_report_texts.dart';
 /// "Built reports" (S06-13 AC4 to AC6; RPT-5; design 6.1, 6.8): each PDF
 /// built for the year, the latest first, with its date, plan version, app
 /// version, pages and size, and "Open", "Share" and "Delete"; "No PDF
-/// built for 2026 yet." when there is none. What the buttons do is the
-/// screen's ([onOpen], [onShare], [onDelete]), so its route checks every
-/// late answer in one place (D48).
+/// built for 2026 yet." when there is none. S06-14 adds "Mark as filed";
+/// a filed report shows "Filed Jan 15, 2027" under its details and "Not
+/// filed" in its place. What the buttons do is the screen's ([onOpen],
+/// [onShare], [onDelete], [onMarkFiled], [onNotFiled]), so its route
+/// checks every late answer in one place (D48).
 class BuiltReportsList extends ConsumerWidget {
   const BuiltReportsList({
     super.key,
@@ -19,6 +21,8 @@ class BuiltReportsList extends ConsumerWidget {
     required this.onOpen,
     required this.onShare,
     required this.onDelete,
+    required this.onMarkFiled,
+    required this.onNotFiled,
   });
 
   final String propertyId;
@@ -26,6 +30,8 @@ class BuiltReportsList extends ConsumerWidget {
   final ValueChanged<StoredReport> onOpen;
   final ValueChanged<StoredReport> onShare;
   final ValueChanged<StoredReport> onDelete;
+  final ValueChanged<StoredReport> onMarkFiled;
+  final ValueChanged<StoredReport> onNotFiled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,6 +57,8 @@ class BuiltReportsList extends ConsumerWidget {
             onOpen: () => onOpen(item.report),
             onShare: () => onShare(item.report),
             onDelete: () => onDelete(item.report),
+            onMarkFiled: () => onMarkFiled(item.report),
+            onNotFiled: () => onNotFiled(item.report),
           ),
       ],
     );
@@ -63,17 +71,22 @@ class _BuiltReportRow extends StatelessWidget {
     required this.onOpen,
     required this.onShare,
     required this.onDelete,
+    required this.onMarkFiled,
+    required this.onNotFiled,
   });
 
   final ListedReport item;
   final VoidCallback onOpen;
   final VoidCallback onShare;
   final VoidCallback onDelete;
+  final VoidCallback onMarkFiled;
+  final VoidCallback onNotFiled;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final row = item.report.row;
+    final filedOn = item.report.filedOn;
     return Padding(
       key: ValueKey('built-report-${row.id}'),
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -96,6 +109,14 @@ class _BuiltReportRow extends StatelessWidget {
             ),
             style: theme.textTheme.bodySmall,
           ),
+          if (filedOn != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              filedOnText(filedOn),
+              key: ValueKey('built-report-filed-${row.id}'),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
           Wrap(
             spacing: 8,
             children: [
@@ -114,6 +135,18 @@ class _BuiltReportRow extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline),
                 label: const Text(deleteLabel),
               ),
+              if (filedOn == null)
+                TextButton.icon(
+                  onPressed: onMarkFiled,
+                  icon: const Icon(Icons.event_available_outlined),
+                  label: const Text(markAsFiledLabel),
+                )
+              else
+                TextButton.icon(
+                  onPressed: onNotFiled,
+                  icon: const Icon(Icons.event_busy_outlined),
+                  label: const Text(notFiledLabel),
+                ),
             ],
           ),
         ],
@@ -145,4 +178,33 @@ Future<bool> askDeletePdf(BuildContext context, DateTime builtOn) async {
     ),
   );
   return delete ?? false;
+}
+
+/// "Mark as filed"'s date picker (S06-14 AC1): Flutter's date picker
+/// titled "Filed on", opened on [today] (the phone's local date, D2), with
+/// no day after it. Its first day is the local date the report was built,
+/// [builtOn] (a report can't be filed before it exists), or [today] if
+/// that is later. Returns the day picked as a date-only UTC value (a work
+/// date), or null when canceled.
+///
+/// The picker keeps its dialog in a `SafeArea`, so it needs no row on
+/// S04-43's guard list (as "Change date").
+Future<DateTime?> pickFiledOn(
+  BuildContext context, {
+  required DateTime builtOn,
+  required DateTime today,
+}) async {
+  final last = DateTime(today.year, today.month, today.day);
+  var first = DateTime(builtOn.year, builtOn.month, builtOn.day);
+  if (first.isAfter(last)) first = last;
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: last,
+    firstDate: first,
+    lastDate: last,
+    helpText: filedOnTitle,
+  );
+  return picked == null
+      ? null
+      : DateTime.utc(picked.year, picked.month, picked.day);
 }

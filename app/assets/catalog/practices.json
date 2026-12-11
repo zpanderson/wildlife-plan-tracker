@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 4,
-  "updated": "2026-12-02",
+  "version": 5,
+  "updated": "2026-12-10",
   "source": "Texas Parks and Wildlife Department: Comprehensive Wildlife Management Planning Guidelines for each ecoregion (https://tpwd.texas.gov/landwater/land/private/agricultural_land/), Appendix A of the Edwards Plateau and Cross Timbers & Prairies edition (https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/) and form PWD-885 (https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf), retrieved 2026-11-30.",
   "practices": [
     {
@@ -652,6 +652,34 @@
       "references": [
         { "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf#page=1" },
         { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=10" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "fence_modification",
+      "activity": "habitatControl",
+      "name": "Fence modification",
+      "defaultUnit": "miles",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Trans-Pecos guidelines, Appendix A: Habitat Control, p. 4 (\"Fence Modification\")",
+      "references": [
+        { "title": "Appendix A Habitat Control (Trans-Pecos)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/tp2010/Appendix%20A%20Habitat%20Control.pdf#page=4" },
+        { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=3" },
+        { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
+      ]
+    },
+    {
+      "key": "tame_grass_transition",
+      "activity": "supplementalFood",
+      "name": "Transition management of tame grass monocultures",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" },
+      "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Food, p. 3 (\"Transition Management of Tame Grass Monocultures\")",
+      "references": [
+        { "title": "Appendix A: Supplemental Food (Edwards Plateau and Cross Timbers & Prairies)", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_food.pdf#page=3" },
+        { "title": "Wildlife Management Plan for agricultural tax valuation (PWD-885)", "url": "https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf#page=7" },
         { "title": "Agriculture Property Tax Conversion for Wildlife Management", "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/" }
       ]
     }
