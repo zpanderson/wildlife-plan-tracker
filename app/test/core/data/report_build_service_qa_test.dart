@@ -6,20 +6,36 @@
 // copies maker (`ReportPhotoCopies.make` over a cache folder), the
 // renderer in the isolate `RenderRun` spawns noting what the cache held
 // while it ran.
+//
+// QA Sprint 6 round 8 (2026-12-11): S06-15, a build with the app's own
+// reader of attached PDFs, PDFium's (`PdfiumPdfPages`), from the rows to
+// the kept file.
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:pdf/pdf.dart' show PdfPageFormat;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdfrx_engine/pdfrx_engine.dart' as engine;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/report_attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/report_photo_copies.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
+import 'package:wildlife_plan_tracker/core/report/pdf/pdf_report_renderer.dart';
 import 'package:wildlife_plan_tracker/core/report/report_renderer.dart';
 
 import '../../support/form_discard_helpers.dart' show refuseWrites;
+import '../../support/pdf_password.dart';
 import '../../support/report_build_fakes.dart';
 import '../../support/report_copy_fakes.dart';
 import 'data_test_helpers.dart';
@@ -259,5 +275,172 @@ void main() {
       expect(seen(), isNull);
       await expectNothingKept();
     });
+  });
+
+  group('QA S06-15 AC1, AC2, AC3 (round 8): a build with PDFium\'s reader, '
+      'from the rows to the kept file', () {
+    setUpAll(TestWidgetsFlutterBinding.ensureInitialized);
+
+    /// An entry of Feb 3, 2026 with a document named [name] on this phone
+    /// for each of [files] (its `file_states` row, and [bytes] at the place
+    /// its ids make in the store); the documents' ids, in order.
+    Future<List<String>> entryWith(Map<String, List<int>> files) async {
+      final entry = await data.entries.add(
+        EntryFields(
+          propertyId: ranch.id,
+          activity: Activity.habitatControl,
+          startDate: DateTime.utc(2026, 2, 3),
+          description: 'Cleared a trail',
+        ),
+      );
+      final ids = <String>[];
+      for (final MapEntry(key: name, value: bytes) in files.entries) {
+        final document = await data.writer.insert(
+          data.db.documents,
+          DocumentsCompanion(
+            propertyId: Value(ranch.id),
+            logEntryId: Value(entry.id),
+            kind: const Value(DocumentKind.receipt),
+            fileName: Value(name),
+            // Never read (D12): the file's place is made from the ids.
+            localPath: const Value('documents/somewhere-else.pdf'),
+          ),
+          data.stamps.stamp,
+        );
+        await data.db.customStatement(
+          'INSERT INTO file_states (id, created_at, created_by, updated_at, '
+          'updated_by, file_id, kind, has_original) VALUES (?, ?, ?, ?, ?, '
+          '?, ?, 1)',
+          [
+            newId(),
+            '2026-03-14T10:30:15.123Z',
+            'user-1',
+            '2026-03-14T10:30:15.123Z',
+            'user-1',
+            document.id,
+            'document',
+          ],
+        );
+        final key = FileKey(
+          kind: FileKind.document,
+          propertyId: ranch.id,
+          rowId: document.id,
+          extension: 'pdf',
+        );
+        File(p.join(root.path, key.relativePath))
+          ..parent.createSync(recursive: true)
+          ..writeAsBytesSync(bytes);
+        ids.add(document.id);
+      }
+      return ids;
+    }
+
+    Future<ReportBuildOutcome> buildWith(PdfPages pages) =>
+        testReportBuildService(
+          data.db,
+          store: store,
+          work: work,
+          renderer: const PdfReportRenderer(),
+          clock: data.stamps.clock,
+          timeLimit: const Duration(minutes: 3),
+          attachedPdfs: ReportAttachedPdfs(store: store, pages: pages),
+        ).start(reportBuildRequest(ranch.id)).outcome;
+
+    /// The only reports row and its kept file's path.
+    Future<(Report, String)> kept() async {
+      final row = (await data.db.select(data.db.reports).get()).single;
+      final path = p.join(root.path, 'reports/${ranch.id}/${row.id}.pdf');
+      final bytes = File(path).readAsBytesSync();
+      expect(row.sizeBytes, bytes.length);
+      expect(row.contentHash, sha256.convert(bytes).toString());
+      return (row, path);
+    }
+
+    /// Each page's text, white space runs as one space.
+    Future<List<String>> textsOf(engine.PdfDocument pdf) async => [
+      for (final page in pdf.pages)
+        ((await page.loadSearchText(ensureLoaded: true)) ?? '')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim(),
+    ];
+
+    test(
+      'QA S06-15 AC1, AC2, AC3 (round 8): a 3-page PDF, a locked PDF and '
+      'a cut PDF: the 3 pages follow the documents list unchanged and are '
+      'counted by the row and "Page n of N"; the other two are listed '
+      '"Sent separately"; the build is kept and leaves no work file',
+      () async {
+        final receipt = pw.Document();
+        for (var k = 1; k <= 3; k++) {
+          receipt.addPage(
+            pw.Page(
+              pageFormat: PdfPageFormat.a5,
+              build: (_) => pw.Text('Receipt page $k'),
+            ),
+          );
+        }
+        final whole = await receipt.save();
+        await entryWith({
+          'receipt.pdf': whole,
+          'locked.pdf': passwordPdf(),
+          'cut.pdf': whole.sublist(0, whole.length ~/ 2),
+        });
+
+        final plain = await buildWith(const NoPdfPages());
+        expect(plain, isA<ReportBuilt>());
+        final (plainRow, _) = await kept();
+        await data.db.delete(data.db.reports).go();
+        await data.db.customStatement(
+          "DELETE FROM file_states WHERE kind = 'report'",
+        );
+
+        final cache = Directory(p.join(tmp.path, 'pdfium'))..createSync();
+        final outcome = await buildWith(
+          PdfiumPdfPages(cacheFolder: () async => cache),
+        );
+        expect(outcome, isA<ReportBuilt>());
+        final (row, path) = await kept();
+        expect(row.pageCount, plainRow.pageCount + 3);
+        final pdf = await engine.PdfDocument.openFile(path);
+        addTearDown(pdf.dispose);
+        expect(pdf.pages, hasLength(row.pageCount));
+        final texts = await textsOf(pdf);
+        final n = row.pageCount;
+        expect(texts.sublist(n - 3), [
+          'Receipt page 1',
+          'Receipt page 2',
+          'Receipt page 3',
+        ]);
+        for (final page in pdf.pages.sublist(n - 3)) {
+          expect(page.width, closeTo(PdfPageFormat.a5.width, 0.01));
+        }
+        // The documents list, on the page before them: the receipt without
+        // "Sent separately", the locked and the cut PDFs with it; its footer
+        // counts the attached pages.
+        final list = texts[n - 4];
+        expect(list, contains('Supporting documents'));
+        expect(list, contains('Page ${n - 3} of $n'));
+        String line(String name) {
+          final at = list.indexOf(name);
+          expect(at, isNonNegative, reason: name);
+          final next = list.indexOf('.pdf', at + name.length);
+          return list.substring(at, next < 0 ? list.length : next);
+        }
+
+        expect(line('receipt.pdf'), isNot(contains('Sent separately')));
+        expect(line('locked.pdf'), contains('Sent separately'));
+        expect(line('cut.pdf'), contains('Sent separately'));
+        // Every page of the app's has its footer's count of N.
+        for (var k = 9; k < n - 3; k++) {
+          expect(
+            texts[k],
+            contains('Page ${k + 1} of $n'),
+            reason: 'page ${k + 1}',
+          );
+        }
+        expect(filesUnder(work), isEmpty);
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
   });
 }

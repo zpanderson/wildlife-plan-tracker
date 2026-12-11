@@ -260,6 +260,50 @@ import 'package:pdf/widgets.dart' as pw;
     });
   });
 
+  // QA Sprint 6 round 8 (2026-12-11): CLAUDE.md's stack table (S06-15 AC7)
+  // says that in lib/ only the adapter imports pdfrx, pdfrx_engine and the
+  // four packages they bring. AC4's rule holds four of the six; this holds
+  // the other two, rxdart and synchronized (today `flutter analyze`'s
+  // depend_on_referenced_packages also refuses them, while they are only
+  // transitive).
+  group('QA S06-15 AC7 (round 8): rxdart and synchronized, as CLAUDE.md '
+      'says', () {
+    final others = RegExp(r'^package:(rxdart|synchronized)/');
+    List<String> violations(String path, String source) => [
+      for (final uri in directiveUris(source))
+        if (others.hasMatch(uri) && path != pdfPagesAdapter)
+          '$path imports $uri',
+    ];
+
+    test('QA S06-15 AC7 (round 8): no file under lib/ but '
+        'core/platform/pdf_pages.dart imports package:rxdart or '
+        'package:synchronized', () {
+      final sources = libSources('');
+      expect(sources, contains(pdfPagesAdapter));
+      expect([
+        for (final MapEntry(key: path, value: source) in sources.entries)
+          ...violations(path, source),
+      ], isEmpty);
+    });
+
+    test('QA S06-15 AC7 (round 8): the check fails on either imported, '
+        'exported or in a conditional import elsewhere, and allows the '
+        'adapter', () {
+      const planted =
+          "import 'package:rxdart/rxdart.dart';\n"
+          "export 'package:synchronized/synchronized.dart' show Lock;\n"
+          "import 'a.dart' if (dart.library.io) 'package:rxdart/subjects.dart';\n";
+      expect(violations('core/data/report_attached_pdfs.dart', planted), [
+        'core/data/report_attached_pdfs.dart imports package:rxdart/rxdart.dart',
+        'core/data/report_attached_pdfs.dart imports '
+            'package:synchronized/synchronized.dart',
+        'core/data/report_attached_pdfs.dart imports '
+            'package:rxdart/subjects.dart',
+      ]);
+      expect(violations(pdfPagesAdapter, planted), isEmpty);
+    });
+  });
+
   group('S03-24 AC1: a feature imports core/ and itself (D10)', () {
     test(
       'S03-24 AC1: no file under lib/features/<a>/ imports lib/features/<b>/',

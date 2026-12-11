@@ -4456,7 +4456,7 @@ late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
-Status: Ready for QA (2026-12-11: the PDFium adapter applied and tested, PDFium loads under `flutter test`; AC8 built; AC6 is CI's measurement and AC7 the main session's edit)
+Status: Done (QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 the main session's: CI's debug APK grew 11,437,692 bytes with PDFium, the release APK is measured for v0.6.0's release notes; observation 22, the producer, for the analyst and the architect before the release)
 Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7
 
 Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
@@ -4995,7 +4995,7 @@ late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
 
 ### S06-17 The form's page, measured
 
-Status: Done except AC8 (QA Sprint 6 round 2: AC1 to AC7 pass; AC8 waits for O66, the owner's PDF of the blank form saved from Word). AC7's `flowForm` sentence, added on 2026-12-10 (Q234), is built with AC8 at the latest
+Status: Done except AC8 (QA Sprint 6 round 2: AC1 to AC7 pass; AC7's `flowForm` sentence, added on 2026-12-10 (Q234), passes in round 8; AC8 waits for O66, the owner's PDF of the blank form saved from Word)
 Traces: RPT-9, D13, D39, D49, O61, O62, O65, O66 (Q226); design 2, 5.7, 6.4, 6.7
 
 Scripts and data; no app code. Starts on day one (its reader first; S06-2
@@ -5503,7 +5503,7 @@ Built on `178e368`. AC7's added sentence holds; AC8 still waits for O66
 
 ### S06-18 `MapFilter.showing` goes (optional)
 
-Status: Ready for QA (optional; S05-29, moved from v0.5.0 on 2026-12-07, O61)
+Status: Done (QA Sprint 6 round 8: AC1 to AC3 pass; optional; S05-29, moved from v0.5.0 on 2026-12-07, O61)
 Traces: MAP-9, S03-13 AC5, S04-31, S04-38, D21; map-history design 6.3; v0.5.0 QA observations 39 and 50; S05-25 AC1
 
 S05-29 as written in `sprint-05.md`, renumbered; its criteria and notes
@@ -6245,6 +6245,19 @@ S06-16 Done; observation 18's test lost "(as built)". No defect.
 | # | What | Where it goes |
 | --- | --- | --- |
 | 21 | "Mark as filed" is on every built report, so two builds of the same year can both read "Filed …". Design 6.8 names the Drive file "2026 Annual Report.pdf" "for the build marked filed, or the latest when none is", which assumes one. Nothing in v0.6.0 reads `filed_on` but the row, so nothing goes wrong today. Low | The analyst, for the sync sprint's story that names the Drive file: a rule for several filed builds (for example the latest filed build, or the latest `filed_on`), or one filed build a year. No "(as built)" test |
+
+## QA round 8's observations 22 to 25
+
+From `docs/qa/sprint-06-report.md`, round 8 (2026-12-11): S06-15 and
+S06-18 Done; S06-17 AC7's `flowForm` sentence passes (S06-17 stays Done
+except AC8). No defect.
+
+| # | What | Where it goes |
+| --- | --- | --- |
+| 22 | **A build with attached PDFs says "PDFium" as its producer** (the handoff's reading 4). PDFium's save writes `/Producer (PDFium)` (pdfinfo: Creator "Wildlife Plan Tracker 0.6.0", Producer "PDFium"); title, creator, subject, creation date and the catalog are kept. As written, S06-11 AC6 ("Given a built PDF, then its properties are design 6.8's") with "Texts and labels" (creator and producer "Wildlife Plan Tracker 0.6.0") and AC6's UTF-16 bullet does not hold for such a file: it is broken for builds with attached PDFs only. Nothing private leaks; the creator still names the app and its version. Medium (it decides whether a written AC is met at release). Pinned by "S06-15 (as built, observation 22; the handoff's reading 4) …" in `pdf_pages_pdfium_test.dart` | **The analyst and the architect, before the release:** either (a) accept it: S06-11 AC6, "Texts and labels" and design 6.8 say the producer is the app's, or "PDFium" when attached PDFs' pages are in, and the test loses "(as built)"; or (b) fix it: after PDFium's save, the app appends an update that rewrites `/Info` (hand-written objects, before the hash), a story with its own tests, and the fixing story deletes the test |
+| 23 | **PDFium reads words up to 0.495 pt left of where pdftotext does** (the handoff's reading 5, confirmed). On the blank form, PDFium's word start less pdftotext's is between -0.495 and +0.000 pt for all 1,366 words (1,072 negative, 135 zero, 159 under 0.0001). So the read-back test's 0.75 pt word limit is effectively asymmetric where PDFium reads short: a word drawn up to about 1.2 pt right of its place could pass there, and one drawn 0.26 pt left fail. QA's probes (a mid-line word moved 0.8 pt right; a label 0.6 pt; a baseline 0.3 pt; one word changed) were all caught. Low | No change needed. When the layout changes, QA runs `tool/forms/read_back.py` (pdftotext) beside the test as a cross-check. No "(as built)" test |
+| 24 | **"About N MB" and the 20 MB advice before a build leave out attached PDFs**, which now go in at up to 50 MB each (design 6.8: the estimate counts photos only; the review reads no PDF). After the build the real size shows and the advice is right. `documents.size_bytes` (nullable) holds most PDFs' sizes. Low | The analyst: whether the estimate adds the stored size of each PDF on this phone (a pure change in `report_review.dart` with `ReportDocument` gaining the size), or stays as designed. No "(as built)" test |
+| 25 | **A PDFium insert that passes the time limit keeps running.** `ReportAttachedPdfs.insert` gives false at the render's time limit (3 min) and the build renders again "Sent separately", but `PdfiumPdfPages.insert` can't be stopped and may later write `<id>.pages.pdf.part` and rename it to `<id>.pages.pdf` in the cache's `report-builds` folder, after the build's cleanup; nothing sweeps that folder. Only a PDF that takes PDFium over 3 minutes does it. Low | The analyst, for a later story: sweep `report-builds` when a build starts (no build runs at once with another), or have the adapter check a stop flag before the rename. No "(as built)" test |
 
 ## Developers' readings from S06-8, S06-9, S06-11, S06-12 and S06-20
 
