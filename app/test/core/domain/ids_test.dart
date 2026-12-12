@@ -125,4 +125,89 @@ void main() {
       );
     });
   });
+
+  group('S06-1 AC6: a report answer id (D1 wire format)', () {
+    // Worked out with Python's uuid.uuid5 over the netstring name, as the
+    // values above were. Don't update them; restore the format.
+    const propertyId = '8a2c1f4e-3b7d-4e9a-9c1f-2d6e8b4a7c30';
+
+    test('S06-1 AC6: reportAnswerId is derivedId of report_answers, the '
+        'property id, the year in decimal and the field key, pinned by a '
+        'written-out value', () {
+      final id = reportAnswerId(propertyId, 2026, 'pwd888.part3.member');
+      expect(id, 'cbafc03a-3b7a-550c-aed3-6c064576c437');
+      expect(
+        id,
+        derivedId([
+          'report_answers',
+          propertyId,
+          '2026',
+          'pwd888.part3.member',
+        ]),
+      );
+      expect(id, matches(_uuidV5));
+      expect(
+        reportAnswerId('p', 2026, 'k'),
+        'd5daf509-5052-5db8-9187-dd9aaa10a995',
+      );
+    });
+
+    test('S06-1 AC6: the same three give the same id on every call (any '
+        'phone: nothing but the three goes in); each one changes it', () {
+      expect(
+        reportAnswerId(propertyId, 2026, 'pwd888.part3.member'),
+        reportAnswerId(propertyId, 2026, 'pwd888.part3.member'),
+      );
+      expect({
+        reportAnswerId(propertyId, 2026, 'pwd888.part3.member'),
+        reportAnswerId('other', 2026, 'pwd888.part3.member'),
+        reportAnswerId(propertyId, 2025, 'pwd888.part3.member'),
+        reportAnswerId(propertyId, 2026, 'pwd888.part3.name'),
+      }, hasLength(4));
+      // The year and the key are separate parts: 202 and "6k" aren't 2026
+      // and "k".
+      expect(
+        reportAnswerId('p', 202, '6k'),
+        isNot(reportAnswerId('p', 2026, 'k')),
+      );
+      // Another table's id from the same parts differs (table name first).
+      expect(
+        reportAnswerId('p', 2026, 'k'),
+        isNot(practiceCompletionId('p', 'k', 2026)),
+      );
+    });
+  });
+
+  group('QA S06-1 AC6 (round 1): more known report answer ids', () {
+    // Worked out by QA with Python's uuid.uuid5 over the netstring name
+    // (2026-12-08), apart from the developer's two. Don't update them.
+    test('QA S06-1 AC6 (round 1): a nested field key, the next year, and '
+        "a package key (S06-4's) give the ids Python's uuid5 gives", () {
+      const property = '0b6f1f0e-1111-4aaa-8bbb-000000000001';
+      const grubber = 'pwd888.habitat.brush_management.mechanical.grubber';
+      expect(
+        reportAnswerId(property, 2026, grubber),
+        '9156daa7-cb28-5be6-b483-50218a624dd2',
+      );
+      expect(
+        reportAnswerId(property, 2027, grubber),
+        '5c9050de-c0ef-5974-86af-bf55fdd2b6e1',
+      );
+      expect(
+        reportAnswerId(
+          property,
+          2026,
+          'package.document.0b6f1f0e-5555-4aaa-8bbb-000000000001',
+        ),
+        'cd228a10-3ad5-5fff-8c7a-073e2f0341fd',
+      );
+      for (final year in [1, 999, 2026, 10000]) {
+        expect(
+          reportAnswerId(property, year, grubber),
+          matches(_uuidV5),
+          reason: '$year',
+        );
+      }
+    });
+  });
 }

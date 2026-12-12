@@ -230,8 +230,88 @@ bool isBackupEntryName(String name) {
       FileKey.tryParse(name) != null;
 }
 
-/// Checks a zip's listing before anything is read from it (S03-26 AC5).
-/// Throws a [BackupException]:
+/// Checks a backup before anything in it is unpacked, in D56's order
+/// (S06-20, design 6.3), once the zip's own size was checked against the
+/// limit and [entries] were listed (step 1):
+/// 2. [checkBackupManifestEntry]: the manifest and the database are there,
+///    and the manifest's entry is a plain file listed once;
+/// 3. [readManifest] reads the manifest, its size bounded by
+///    [manifestSizeLimit], and it is parsed;
+/// 4. [checkBackupVersion]: a `format` or schema version above this
+///    build's is [BackupProblem.newerVersion], and nothing else is judged;
+/// 5. only then [checkBackupListing] and [checkBackupManifest].
+///
+/// So an older app says a newer backup is from a newer version, whatever
+/// that version added to what a backup may hold, and no safety check is
+/// lost: steps 2 to 4 read one entry of bounded size. Returns the
+/// manifest; throws a [BackupException] with the first problem found.
+Future<BackupManifest> checkBackup(
+  List<ZipEntryInfo> entries, {
+  required Future<List<int>> Function() readManifest,
+  required int schemaVersion,
+  int sizeLimit = backupSizeLimit,
+}) async {
+  checkBackupManifestEntry(entries);
+  final BackupManifest manifest;
+  try {
+    manifest = BackupManifest.parse(utf8.decode(await readManifest()));
+  } on FormatException catch (error) {
+    throw BackupException(BackupProblem.damaged, 'manifest: $error');
+  }
+  checkBackupVersion(manifest, schemaVersion: schemaVersion);
+  checkBackupListing(entries, sizeLimit: sizeLimit);
+  checkBackupManifest(manifest, entries, schemaVersion: schemaVersion);
+  return manifest;
+}
+
+/// Checks what a restore needs before it reads the manifest (S06-20, D56's
+/// step 2), and nothing else of the listing. Throws a [BackupException]:
+/// - [BackupProblem.notBackup] with no manifest or no database;
+/// - [BackupProblem.damaged] when the manifest's entry isn't a plain file
+///   or is listed twice.
+void checkBackupManifestEntry(List<ZipEntryInfo> entries) {
+  final names = {for (final entry in entries) entry.name};
+  if (!names.contains(manifestEntryName) ||
+      !names.contains(databaseEntryName)) {
+    throw const BackupException(BackupProblem.notBackup);
+  }
+  final manifests = [
+    for (final entry in entries)
+      if (entry.name == manifestEntryName) entry,
+  ];
+  if (manifests.length > 1) {
+    throw const BackupException(BackupProblem.damaged, 'twice manifest');
+  }
+  final type = manifests.single.type;
+  if (type != ZipEntryType.file) {
+    throw BackupException(
+      BackupProblem.damaged,
+      '${type.name} $manifestEntryName',
+    );
+  }
+}
+
+/// Compares [manifest]'s `format` and schema version with this build's
+/// [backupFormat] and [schemaVersion] (S06-20, D56's step 4). Throws a
+/// [BackupException] ([BackupProblem.newerVersion]) when either is higher.
+void checkBackupVersion(BackupManifest manifest, {required int schemaVersion}) {
+  if (manifest.format > backupFormat) {
+    throw BackupException(
+      BackupProblem.newerVersion,
+      'format ${manifest.format}',
+    );
+  }
+  if (manifest.schemaVersion > schemaVersion) {
+    throw BackupException(
+      BackupProblem.newerVersion,
+      'schema ${manifest.schemaVersion}',
+    );
+  }
+}
+
+/// Checks a zip's listing before anything but the manifest is read from it
+/// (S03-26 AC5; from S06-20, after [checkBackupVersion]). Throws a
+/// [BackupException]:
 /// - [BackupProblem.notBackup] with no manifest or no database;
 /// - [BackupProblem.damaged] for a name [isBackupEntryName] refuses, an
 ///   entry that isn't a plain file (a link, a folder or anything else) or
@@ -274,8 +354,8 @@ void checkBackupListing(
 
 /// Checks [manifest] against the zip's checked [entries] and this app's
 /// [schemaVersion] (S03-26 AC5). Throws a [BackupException]:
-/// - [BackupProblem.newerVersion] for a schema version above
-///   [schemaVersion];
+/// - [BackupProblem.newerVersion] for a `format` or schema version above
+///   this build's ([checkBackupVersion], which [checkBackup] runs first);
 /// - [BackupProblem.damaged] when the manifest and the zip don't list the
 ///   same files with the same sizes, or the manifest lists one twice.
 void checkBackupManifest(
@@ -283,12 +363,7 @@ void checkBackupManifest(
   List<ZipEntryInfo> entries, {
   required int schemaVersion,
 }) {
-  if (manifest.schemaVersion > schemaVersion) {
-    throw BackupException(
-      BackupProblem.newerVersion,
-      'schema ${manifest.schemaVersion}',
-    );
-  }
+  checkBackupVersion(manifest, schemaVersion: schemaVersion);
   final sizes = {
     for (final entry in entries)
       if (entry.name != manifestEntryName) entry.name: entry.size,

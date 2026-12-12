@@ -1,5 +1,7 @@
 // S03-32 AC3: practices.json version 4 changes only `source`, to the TPWD
 // documents with their addresses and retrieval date (a data revision, D13).
+// S06-16 made the bundled file version 5; version 4 is kept as a fixture,
+// as version 3 was, and these tests read it.
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,7 +20,8 @@ const v4Source =
     '(https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf), '
     'retrieved 2026-11-30.';
 
-final v4Text = File('assets/catalog/practices.json').readAsStringSync();
+final v4Text = File('test/core/catalog/fixtures/practices_v4.json')
+    .readAsStringSync();
 final v4 = jsonDecode(v4Text) as Map<String, Object?>;
 final v3Text = File('test/core/catalog/fixtures/practices_v3.json')
     .readAsStringSync();

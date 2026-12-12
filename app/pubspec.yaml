@@ -2,7 +2,7 @@ name: wildlife_plan_tracker
 description: "Offline-first tracker for a Texas wildlife management plan."
 publish_to: 'none'
 
-version: 0.5.0+6
+version: 0.6.0+7
 
 environment:
   sdk: ^3.14.0
@@ -41,6 +41,9 @@ dependencies:
   geocoding: ^5.0.1
   geocoding_android: ^5.1.0
   path_parsing: ^1.1.0
+  pdf: ^3.13.1
+  pdfrx: ^3.7.0
+  pdfrx_engine: ^0.10.7
 
 dev_dependencies:
   flutter_test:
@@ -50,11 +53,17 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   analyzer: ^14.7.0
   image_picker_platform_interface: ^2.11.2
+  pdfium_dart: ^0.4.4
+  ffi: ^2.2.0
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/catalog/
+    - assets/forms/
+    # The Liberation fonts (S06-10, O65): read as bytes for the form's
+    # pages, never registered as a font family of the app's screens.
+    - assets/fonts/
     - assets/map/
     - assets/licenses/

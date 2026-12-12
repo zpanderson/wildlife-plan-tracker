@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -19,6 +20,10 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart'
+    show itemForSegment;
+import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/domain/report_requirement.dart';
 
 const _common = [
@@ -232,6 +237,29 @@ const sharedTableNames = <String, List<String>>{
     'effective_from',
     'boundary',
   ],
+  // Schema 6 (S06-1 AC2, 2026-12-08; D50, D51).
+  'report_answers': [
+    ..._common,
+    'property_id',
+    'year',
+    'field_key',
+    'value',
+    'copied_from_year',
+  ],
+  'reports': [
+    ..._common,
+    'property_id',
+    'year',
+    'plan_version_id',
+    'app_version',
+    'form_revision',
+    'sections',
+    'page_count',
+    'size_bytes',
+    'content_hash',
+    'filed_on',
+    'drive_file_id',
+  ],
 };
 
 /// Values stored as plain text in a shared column whose CHECK lists them
@@ -244,6 +272,42 @@ const checkedTextValues = <String, List<String>>{
   'photos.taken_at_source': ['exif', 'device'],
   'photos.location_source': ['exif', 'device'],
 };
+
+/// Values stored as plain text in a shared column whose list will grow, so
+/// no CHECK lists them (D17), and no enum holds them yet (S06-1 AC2): wire
+/// names all the same (D6). The form's field keys are listed with the
+/// form's file (S06-2), not here.
+const openTextValues = <String, List<String>>{
+  // A check box's answer (D50; reports design 6.2).
+  'report_answers.value': ['yes', 'no'],
+  // The package's section keys, as a JSON list (D51, D52; design 6.5).
+  'reports.sections': [
+    'form',
+    'cover',
+    'summary',
+    'work',
+    'census',
+    'map',
+    'photos',
+    'documents',
+    'expenses',
+  ],
+};
+
+/// The forms of `report_answers.field_key` that aren't the form's own
+/// fields (S06-4; design 6.2, 6.4 and 6.6 at `76e82ff`, Q228 (b)):
+/// permanent like a field key (D6). `<documentId>` is a document's id,
+/// `<catalogKey>` a catalog practice's key (no dot), `<itemKey>` an item's
+/// key in the form's file. There is no `package.include_form` (O68).
+const answerKeyForms = [
+  'package.document.<documentId>',
+  'pwd888.item_for.<catalogKey>.<itemKey>',
+];
+
+/// A `choice` answered "neither box, on purpose" (design 6.2 at `76e82ff`,
+/// Q228 (a)): stored as the empty value, beside its options' keys (which
+/// `test/support/forms/pwd_888_keys_v1.txt` pins with each choice).
+const emptyChoiceValue = '';
 
 /// The enum values stored by name, by enum.
 const storedEnumNames = <String, List<String>>{
@@ -459,5 +523,61 @@ void main() {
     // The high fence values are listed with the enums (`HighFence`) and in
     // the properties CHECK.
     expect(storedEnumNames['HighFence'], ['yes', 'no', 'partial']);
+  });
+
+  test('S06-1 AC2, D6, D17: the values stored in the open-list columns are '
+      'listed, their columns are listed shared columns, and no CHECK of '
+      'their table lists them', () async {
+    expect(openTextValues.keys, ['report_answers.value', 'reports.sections']);
+    expect(openTextValues['report_answers.value'], ['yes', 'no']);
+    expect(openTextValues['reports.sections'], [
+      'form',
+      'cover',
+      'summary',
+      'work',
+      'census',
+      'map',
+      'photos',
+      'documents',
+      'expenses',
+    ]);
+    for (final MapEntry(key: column, value: values) in openTextValues.entries) {
+      final [table, name] = column.split('.');
+      expect(sharedTableNames[table], contains(name), reason: column);
+      expect(schema[table], contains(name), reason: column);
+      final row = await db
+          .customSelect(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+            variables: [Variable<String>(table)],
+          )
+          .getSingle();
+      final sql = row.read<String>('sql');
+      for (final value in values) {
+        expect(sql, isNot(contains("'$value'")), reason: '$column $value');
+      }
+    }
+  });
+
+  test("S06-4, D6: the answers' stored constants are the listed wire names: "
+      "a box's yes and no, a choice's empty value, and the package's and "
+      "item_for answers' keys", () {
+    expect(checkAnswerValues, openTextValues['report_answers.value']);
+    expect([answerYes, answerNo], ['yes', 'no']);
+    expect(choiceNeither, emptyChoiceValue);
+    final form = parseFormDefinition(
+      File('assets/forms/pwd_888.json').readAsStringSync(),
+    );
+    expect([
+      packageDocumentKey('<documentId>'),
+      itemForKey(form, '<catalogKey>', '<itemKey>'),
+    ], answerKeyForms);
+    expect(packageKeySegment, 'package');
+    expect(itemForSegment, 'item_for');
+  });
+
+  test("S06-5, D6: the report's section keys are the listed wire names", () {
+    expect([
+      for (final section in ReportSection.values) section.name,
+    ], openTextValues['reports.sections']);
   });
 }

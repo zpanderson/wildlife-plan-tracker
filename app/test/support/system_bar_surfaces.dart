@@ -70,6 +70,8 @@ import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.da
 import 'package:wildlife_plan_tracker/features/properties/properties_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
+    show beforeYouBuildTitle;
 import 'package:wildlife_plan_tracker/features/schedule/agenda_screen.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chore_editor.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chores_screen.dart';
@@ -517,6 +519,29 @@ final barSurfaces = <BarSurface>[
       await push((w) => AppRoutes.importPlan(w.other.id))(tester, w);
     },
   ),
+  // S06-7 AC1 (2026-12-08): the report screen for the year, its review
+  // built once the year's report is worked out ("Export CSV" is after the
+  // review since S06-8, so it isn't built at first).
+  BarSurface(
+    'Annual report',
+    "route '/properties/:propertyId/annual-report'",
+    shows: find.text(beforeYouBuildTitle),
+    open: push((w) => AppRoutes.annualReport(w.property.id, 2026)),
+  ),
+  // S06-9 AC8 (2026-12-10): an item's editor, its Save built once the
+  // year's report is worked out.
+  BarSurface(
+    'Annual report: an item\'s editor',
+    "route '/properties/:propertyId/annual-report' > 'items/:itemKey'",
+    shows: find.byKey(const ValueKey('item-editor-save')),
+    open: push(
+      (w) => AppRoutes.reportItem(
+        w.property.id,
+        2026,
+        'habitat.prescribed_burning',
+      ),
+    ),
+  ),
   BarSurface(
     'Plan',
     "route '/properties/:propertyId/plan'",
@@ -652,6 +677,9 @@ final barSurfaces = <BarSurface>[
     shows: find.byType(LicensePage),
     open: (tester, w) async {
       addTearDown(() => rootBundle.evict(materialDesignIconsLicenseAsset));
+      // The fonts' license too (S06-10): a load cached by an earlier test
+      // never finishes in the next.
+      addTearDown(() => rootBundle.evict(liberationFontsLicenseAsset));
       // The page tap lets it pump; it doesn't settle while it gathers.
       await push((_) => AppRoutes.about)(tester, w);
       final row = find.byKey(const ValueKey('about-licenses'));
@@ -1070,6 +1098,11 @@ final barSurfaces = <BarSurface>[
         '_PhotoViewerScreenState._delete',
     'dialog features/schedule/chore_editor.dart _ChoreFormState._delete',
     'dialog features/settings/backup_screen.dart _BackupScreenState._confirm',
+    // S06-13 AC7 (2026-12-10): "Stop building the PDF?", asked before the
+    // report screen is left while a build runs (D43).
+    'dialog features/reports/build_progress.dart askStopBuilding',
+    // S06-13 AC6 (2026-12-10): "Delete this PDF?" on a built report.
+    'dialog features/reports/built_reports.dart askDeletePdf',
   ])
     BarSurface(key, key, clearBy: showDialogSafeArea),
   // S05-10 AC9: a past year's and a date's boxes. They are shown by the

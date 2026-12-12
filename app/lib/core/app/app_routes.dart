@@ -159,6 +159,25 @@ abstract final class AppRoutes {
   static String mapIconPicker(String propertyId, MapSymbol symbol) =>
       '${mapIcons(propertyId)}/${symbol.name}';
 
+  /// The query parameter of [annualReport]'s year.
+  static const reportYearParam = 'year';
+
+  /// The report screen of [propertyId] for [year] (S06-7 AC1), outside the
+  /// shell. Opening it makes the property current (D25, D28); a year the
+  /// property's year choice doesn't offer opens the latest it does.
+  static String annualReport(String propertyId, int year) => Uri(
+    path: '/properties/$propertyId/annual-report',
+    queryParameters: {reportYearParam: '$year'},
+  ).toString();
+
+  /// The editor of the report form's item [itemKey] (such as
+  /// `habitat.brush_management`) for [propertyId]'s [year] (S06-9 AC1),
+  /// over the report screen.
+  static String reportItem(String propertyId, int year, String itemKey) => Uri(
+    path: '/properties/$propertyId/annual-report/items/$itemKey',
+    queryParameters: {reportYearParam: '$year'},
+  ).toString();
+
   /// The guided plan import (S01-8, S01-9).
   static String importPlan(String propertyId) =>
       '/properties/$propertyId/import';

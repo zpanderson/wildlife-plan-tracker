@@ -1,0 +1,490 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/domain/report/form_definition.dart';
+import '../../core/domain/report/form_values.dart';
+import '../../core/domain/report/report_review.dart';
+
+/// The key of Part I's part in the form's file (design 7; permanent, D6):
+/// its lines link to Property details, but the year's.
+const partOneKey = 'part1';
+
+/// What the form review asks the screen to do; the screen does the writes
+/// and checks their late answers (D48).
+final class FormReviewActions {
+  const FormReviewActions({
+    required this.openItem,
+    required this.editPropertyDetails,
+    required this.keep,
+    required this.place,
+    required this.startFrom,
+  });
+
+  /// Opens [item]'s editor (S06-9 AC1).
+  final void Function(FormItem item) openItem;
+
+  /// Opens Property details (S06-8 AC2).
+  final VoidCallback editPropertyDetails;
+
+  /// "Keep" on a copied answer (S06-9 AC4).
+  final void Function(FilledField field) keep;
+
+  /// "Put it here" ([here] true) or "Take it out" for [candidate] in
+  /// [item] (S06-9 AC7).
+  final void Function(FormItem item, ItemCandidate candidate, bool here) place;
+
+  /// "Start from 2025's answers" (S06-9 AC4).
+  final void Function(int year) startFrom;
+}
+
+/// "The form" (S06-8 AC2 to AC5, AC8; S06-9 AC4, AC7, AC9; design 6.1, 7):
+/// the year's form by part, as the PDF will print it. Part I's lines, each
+/// but the year's with "Edit in Property details"; Part II's seven boxes with the app's
+/// reading beside each; Part III; Part IV by activity, the items with work
+/// or an answer first and open, then the practices on a line of their own,
+/// then the rest under "Not done this year (n)", closed; and Part V, whose
+/// certification is not offered: in its place the note that the signature
+/// and date are left for ink, and the page to sign once the pages are laid
+/// out. Every value shows its source. Tapping an item opens its editor.
+class FormReview extends StatelessWidget {
+  const FormReview({
+    super.key,
+    required this.filled,
+    required this.year,
+    required this.pastYear,
+    required this.signPage,
+    required this.offerFromYear,
+    required this.actions,
+  });
+
+  final FilledForm filled;
+  final int year;
+
+  /// Whether the year is before today's: Part I's lines are today's.
+  final bool pastYear;
+
+  /// The page to sign (S06-8 AC8); null until the form's pages are laid
+  /// out.
+  final int? signPage;
+
+  /// The year "Start from 2025's answers" offers to copy from; null when it
+  /// isn't offered (the year has answers, or no earlier year has any).
+  final int? offerFromYear;
+
+  final FormReviewActions actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final from = offerFromYear;
+    return Column(
+      key: const ValueKey('form-review'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (from != null) _StartOffer(year: from, onStart: actions.startFrom),
+        for (final part in filled.parts) _part(context, part),
+      ],
+    );
+  }
+
+  Widget _part(BuildContext context, FilledPart part) {
+    final theme = Theme.of(context);
+    final items = [
+      for (final item in part.items)
+        if (isReviewed(item.item)) item,
+    ];
+    final hasCertification = part.items.any((item) => !isReviewed(item.item));
+    // A part whose one item repeats its title (Parts I, II, III and V) is
+    // headed by that item, which opens its editor.
+    final headedByItem =
+        items.isNotEmpty && items.first.item.title == part.part.title;
+    final children = <Widget>[
+      if (!headedByItem)
+        Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 4),
+          child: Text(
+            part.part.title,
+            key: ValueKey('report-part-${part.part.key}'),
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+    ];
+    if (part.part.activity == null) {
+      for (final item in items) {
+        children.add(_item(context, item, all: true, partKey: part.part.key));
+      }
+      if (part.part.key == partOneKey && pastYear) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              pastYearLineText(year),
+              key: const ValueKey('report-past-year'),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        );
+      }
+    } else {
+      final open = items.where(showsOpen).toList();
+      final closed = items.where((item) => !showsOpen(item)).toList();
+      for (final item in open) {
+        children.add(_item(context, item, all: false, partKey: part.part.key));
+      }
+      for (final line in part.ownLines) {
+        children.add(_OwnLine(line));
+      }
+      if (closed.isNotEmpty) {
+        children.add(
+          ExpansionTile(
+            key: ValueKey('report-not-done-${part.part.key}'),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            title: Text(notDoneThisYearLabel(closed.length)),
+            children: [
+              for (final item in closed)
+                _ItemTile(item.item, onTap: () => actions.openItem(item.item)),
+            ],
+          ),
+        );
+      }
+    }
+    if (hasCertification) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            signInInkText,
+            key: const ValueKey('report-sign-in-ink'),
+            style: theme.textTheme.bodyMedium,
+          ),
+        ),
+      );
+      if (signPage case final page?) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              signPageText(page),
+              key: const ValueKey('report-sign-page'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return Column(
+      key: ValueKey('report-part-view-${part.part.key}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+
+  /// [item]'s tile and its fields: every field when [all] (Parts I to III
+  /// and V), else those that print something or are answered (Part IV).
+  Widget _item(
+    BuildContext context,
+    FilledItem item, {
+    required bool all,
+    required String partKey,
+  }) {
+    final rows = <Widget>[];
+    void walk(List<FormFieldDef> fields, int depth, String? parentLabel) {
+      for (final def in fields) {
+        final field = filled[def.fullKey];
+        if (field != null &&
+            (all ? def.kind != FormFieldKind.unknown : showsField(field))) {
+          rows.add(
+            _FieldRow(
+              field: field,
+              label: fieldLabel(def, item.item, parentLabel: parentLabel),
+              depth: depth,
+              box: _partTwoBox(def.fullKey),
+              onKeep: field.copiedFromYear == null
+                  ? null
+                  : () => actions.keep(field),
+              onEditPropertyDetails:
+                  partKey == partOneKey && def.fill?.known != FillRuleName.year
+                  ? actions.editPropertyDetails
+                  : null,
+            ),
+          );
+        }
+        walk(def.fields, depth + 1, def.label ?? parentLabel);
+      }
+    }
+
+    walk(item.item.fields, 0, null);
+    return Column(
+      key: ValueKey('report-item-view-${item.item.key}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ItemTile(item.item, onTap: () => actions.openItem(item.item)),
+        ...rows,
+        for (final candidate in item.candidates)
+          _Candidate(
+            candidate,
+            onPlace: (here) => actions.place(item.item, candidate, here),
+          ),
+      ],
+    );
+  }
+
+  PartTwoBox? _partTwoBox(String key) {
+    for (final box in filled.partTwo) {
+      if (box.field.key == key) return box;
+    }
+    return null;
+  }
+}
+
+/// "Start from 2025's answers", with its line (S06-9 AC4).
+class _StartOffer extends StatelessWidget {
+  const _StartOffer({required this.year, required this.onStart});
+
+  final int year;
+  final void Function(int year) onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        key: const ValueKey('report-start-offer'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            startFromYearLine,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 4),
+          FilledButton.tonal(
+            key: const ValueKey('report-start-from'),
+            onPressed: () => onStart(year),
+            child: Text(startFromYearLabel(year)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An item's tile: its title from the form's file; tapping it opens the
+/// item's editor (S06-9 AC1).
+class _ItemTile extends StatelessWidget {
+  const _ItemTile(this.item, {required this.onTap});
+
+  final FormItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      key: ValueKey('report-item-${item.key}'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(item.title, style: Theme.of(context).textTheme.titleSmall),
+      trailing: const Icon(Icons.edit_outlined),
+      onTap: onTap,
+    );
+  }
+}
+
+/// One field's value as the PDF will print it, with its source (S06-8
+/// AC3): a box checked or not, a choice's option, a blank's text. Part
+/// II's boxes carry the app's reading and the unplanned work hint (S06-6
+/// AC4); a copied answer "Keep" (S06-9 AC4); Part I's lines "Edit in
+/// Property details" (S06-8 AC2), but the year's: the year is the report's
+/// own value, which Property details doesn't hold.
+class _FieldRow extends StatelessWidget {
+  const _FieldRow({
+    required this.field,
+    required this.label,
+    required this.depth,
+    this.box,
+    this.onKeep,
+    this.onEditPropertyDetails,
+  });
+
+  final FilledField field;
+  final String label;
+  final int depth;
+  final PartTwoBox? box;
+  final VoidCallback? onKeep;
+  final VoidCallback? onEditPropertyDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final def = field.field;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final value = switch (def.kind) {
+      FormFieldKind.text || FormFieldKind.longText => field.value,
+      FormFieldKind.choice => choiceText(def, field.value) ?? '',
+      FormFieldKind.check || FormFieldKind.unknown => '',
+    };
+    final source = valueSourceText(field);
+    final reading = box;
+    return Padding(
+      key: ValueKey('report-field-${field.key}'),
+      padding: EdgeInsets.only(left: 16.0 * depth, top: 4, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (def.kind == FormFieldKind.check)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Semantics(
+                    checked: field.isChecked,
+                    child: Icon(
+                      field.isChecked
+                          ? Icons.check_box_outlined
+                          : Icons.check_box_outline_blank,
+                      key: ValueKey(
+                        'report-box-${field.key}-'
+                        '${field.isChecked ? 'checked' : 'unchecked'}',
+                      ),
+                      size: 20,
+                    ),
+                  ),
+                ),
+              Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+            ],
+          ),
+          if (reading != null)
+            Text(
+              reading.reading,
+              key: ValueKey('report-reading-${reading.activity.name}'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          if (reading != null && reading.unplannedOnly)
+            Text(unplannedWorkHint, style: theme.textTheme.bodyMedium),
+          if (value.isNotEmpty)
+            Text(
+              value,
+              key: ValueKey('report-value-${field.key}'),
+              style: theme.textTheme.bodyLarge,
+            ),
+          if (source != null)
+            Text(
+              source,
+              key: ValueKey('report-source-${field.key}'),
+              style: muted,
+            ),
+          if (onKeep case final keep?)
+            TextButton(
+              key: ValueKey('report-keep-${field.key}'),
+              onPressed: keep,
+              child: const Text(keepLabel),
+            ),
+          if (onEditPropertyDetails case final edit?)
+            TextButton(
+              key: ValueKey('report-edit-details-${field.key}'),
+              onPressed: edit,
+              child: const Text(editInPropertyDetailsLabel),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A practice that may belong in an item (S06-8 AC4, S06-9 AC7): "Your
+/// plan's "…" may belong here." with "Put it here"; once it was put here,
+/// its name with "Take it out".
+class _Candidate extends StatelessWidget {
+  const _Candidate(this.candidate, {required this.onPlace});
+
+  final ItemCandidate candidate;
+  final void Function(bool here) onPlace;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final practice = candidate.practice;
+    return Padding(
+      key: ValueKey('report-candidate-${practice.practiceKey}'),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            candidate.placed
+                ? practice.description
+                : mayBelongHereText(practice.description),
+            style: theme.textTheme.bodyMedium,
+          ),
+          OutlinedButton(
+            onPressed: () => onPlace(!candidate.placed),
+            child: Text(candidate.placed ? takeItOutLabel : putItHereLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A plan practice on a line of its own under its activity (S06-6 AC5,
+/// S06-8 AC4): its box, its description as the plan has it, its amount and
+/// dates, and "Not on TPWD's list for this activity" unless it is a
+/// practice that may belong in several items, not yet put in one.
+class _OwnLine extends StatelessWidget {
+  const _OwnLine(this.line);
+
+  final OwnLinePractice line;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final practice = line.practice;
+    return Padding(
+      key: ValueKey('report-own-line-${practice.practiceKey}'),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Semantics(
+                  checked: line.checked,
+                  child: Icon(
+                    line.checked
+                        ? Icons.check_box_outlined
+                        : Icons.check_box_outline_blank,
+                    size: 20,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  practice.description,
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          if (line.amount.isNotEmpty)
+            Text(line.amount, style: theme.textTheme.bodyLarge),
+          if (line.dates.isNotEmpty)
+            Text(line.dates, style: theme.textTheme.bodyLarge),
+          if (line.checked || line.amount.isNotEmpty || line.dates.isNotEmpty)
+            Text(fromYourLogText, style: muted),
+          if (line.reason != OwnLineReason.severalCandidates)
+            Text(notOnTpwdListLabel, style: theme.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+}

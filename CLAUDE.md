@@ -111,7 +111,11 @@ Agents do not commit. The main session does:
 | Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), native_exif (date and GPS, O21; it replaced exif) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner). image_picker, flutter_image_compress and gal were added in S03-15. exif was not, because it has had no release since 2023-10; the owner chose native_exif instead (O21, 2026-12-01) |
 | Address lookup (Sprint 4, O24, O29) | geocoding and its Android half geocoding_android, named directly (Baseflow, Android's Geocoder), approved by the owner on 2026-12-03. Added in S04-1: geocoding 5.0.1, geocoding_android 5.1.0 (with geocoding_platform_interface 5.0.0). Only `core/platform/address_lookup.dart` imports them |
 | Backup and restore (Sprint 3) | archive (writing and reading the zip) and share_plus (the share sheet), approved by the owner on 2026-11-30 provided each is still actively maintained when added (if not, ask the owner) |
-| Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
+| Report fonts and form (Sprint 6) | Assets, not packages. Liberation Sans (regular, bold, italic, bold italic) and Liberation Serif (regular) 2.1.5, SIL Open Font License 1.1, in `assets/fonts/` with the license in `assets/licenses/` (S06-10, O65). TPWD's PWD-888 wording and logo in `assets/forms/`, credited to TPWD (S06-2, O63) |
+| PDF report (Sprint 6, S06-11; O69) | pdf 3.13.1, with the four packages it requires, approved by the owner on 2026-12-08: barcode, qr, bidi and image. The app imports none of the four; only `core/report/pdf/` imports `pdf` |
+| Attached PDFs as report pages (Sprint 6, S06-15; O72) | pdfrx 3.7.0 and pdfrx_engine 0.10.7 (PDFium), with the four packages they require, approved by the owner on 2026-12-10: pdfium_dart, pdfium_flutter, rxdart and synchronized. In `lib/`, only `core/platform/pdf_pages.dart` imports them. Tests (dev only) also name pdfium_dart and ffi (dart.dev) to read words back through PDFium |
+| Form measuring scripts (dev only, run by hand, never in CI; O65) | Python 3 in `tool/forms/` with pdfminer.six, and Pillow for `overlay.py`'s pictures (O69), pinned in `tool/forms/requirements.txt`. TPWD's Word and PDF files are fetched by address and checked by SHA-256, never committed (S06-17) |
+| Later sprints | geolocator, image_picker, printing, google_sign_in, googleapis, workmanager, google_mlkit_text_recognition |
 
 Add packages with `flutter pub add <name>` so the latest compatible version is
 pinned in `pubspec.lock`. Package policy (set by the owner on 2026-11-29):
@@ -128,6 +132,8 @@ pinned in `pubspec.lock`. Package policy (set by the owner on 2026-11-29):
 ```
 app/                         Flutter project (package: wildlife_plan_tracker)
   assets/catalog/            practices.json, species.json (starter catalog, data not code)
+  assets/forms/              the PWD-888 as data (wording, fields, measured layout) and TPWD's logo
+  assets/fonts/              the report's fonts (Liberation, OFL 1.1)
   lib/
     main.dart, app.dart      entry point, router, theme
     core/app/                app-wide state: route names, current property,
@@ -143,12 +149,15 @@ app/                         Flutter project (package: wildlife_plan_tracker)
                              flutter_map types stay in core/map/surface/
     core/platform/           platform adapters behind interfaces (D10): files,
                              links, documents, network, device id
+    core/report/             the report's renderer and its isolate; only
+                             core/report/pdf/ imports `pdf` (S06-11)
     features/<feature>/      screens and widgets: home, properties, plan,
-                             import, log, schedule, settings. A feature
+                             import, log, schedule, settings, reports. A feature
                              imports core/ and itself, never another feature
                              (D10; test/core/layers_test.dart)
   test/                      mirrors lib/
 docs/                        requirements, backlog, QA reports
+tool/forms/                  Python scripts that measure TPWD's form (run by hand)
 .github/workflows/           CI: analyze, test, build APK
 ```
 

@@ -1,6 +1,10 @@
-// S03-13: the filter changes the sheet makes (AC1, AC5), the "Showing 8 of
+// S03-13: the filter changes the sheet makes (AC1), the "Showing 8 of
 // 12 features" counts (AC2), the legend's rows (AC6), and the activity
 // colors used only from `activityColor` (AC7).
+//
+// S06-18 (S05-29), 2026-12-11: AC5's "Show" tests used `MapFilter.showing`,
+// which is gone; they are rewritten against `showingInView`, design 6.3's
+// "Show", in map_views_test.dart.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -145,45 +149,6 @@ void main() {
         visibleFeatures(features, filter, const {}),
       );
       expect(counts.hidesAny, isFalse);
-    });
-  });
-
-  // Changed on 2026-12-04 by S04-31: `showingActivityAndTypeOf` became
-  // `showing`, which also sets any year (Q121). The first two tests have no
-  // year and expect what they did; the third asserted the year was kept,
-  // which S04-31 AC1 replaces.
-  group('S03-13 AC5: "Show"', () {
-    test("S03-13 AC5: shows the feature's activity and type again, and "
-        'keeps the rest', () {
-      final filter = MapFilter(
-        hiddenActivities: [Activity.supplementalFood, Activity.census],
-        hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
-      );
-      final shown = filter.showing(feeder);
-      expect(shown.hiddenActivities, {Activity.census});
-      expect(shown.hiddenTypes, {MapFeatureType.gate});
-      expect(visibleFeatures([feeder], shown, const {}), [feeder]);
-    });
-
-    test('S03-13 AC5: for a feature with no activity, shows "No activity" '
-        '(O10)', () {
-      final filter = MapFilter(
-        hideNoActivity: true,
-        hiddenTypes: [MapFeatureType.gate],
-      );
-      expect(filter.showing(gate), MapFilter.none());
-    });
-
-    test('S03-13 AC5, S04-31 AC1: the year is no longer kept: "Show" sets '
-        '"Any year" (Q121)', () {
-      final filter = MapFilter(
-        hiddenActivities: [Activity.supplementalFood],
-        year: 2026,
-      );
-      final shown = filter.showing(feeder);
-      expect(shown, MapFilter.none());
-      // A new feature has no entries yet; with any year it shows.
-      expect(visibleFeatures([feeder], shown, const {}), [feeder]);
     });
   });
 

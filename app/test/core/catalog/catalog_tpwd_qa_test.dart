@@ -471,10 +471,23 @@ const checkedLinks = {
   'https://tpwd.texas.gov/huntwild/wild/nuisance/feral_hogs/': 'Wild Pigs',
 };
 
+/// S06-16's one new address, checked with tool/catalog/check_links.dart
+/// on 2026-12-10 (200, no redirect), with TPWD's link text on the
+/// Trans-Pecos guidelines' page.
+const s0616Links = {
+  'https://tpwd.texas.gov/landwater/land/private/agricultural_land/tp2010/Appendix%20A%20Habitat%20Control.pdf':
+      'Appendix A Habitat Control',
+};
+
+/// The practices version 5 adds at the end (S06-16 AC1).
+const version5Keys = ['fence_modification', 'tame_grass_transition'];
+
 void main() {
   test('QA S02-3 AC2: against version 1, no key is removed, renamed or moved, no name, activity or unit changes, and only the four reviewed values differ (with the S02-22 version 3 window)', () {
+    // S06-16 AC1: version 5 adds two practices after version 1's.
     expect(catalog.practices.map((p) => p.key), [
       for (final row in version1) row.$1,
+      ...version5Keys,
     ]);
     final changed = <String, String>{};
     for (final (key, activity, name, unit, start, end, frequency) in version1) {
@@ -549,9 +562,15 @@ void main() {
       if (appendix != null) {
         final activity = appendix[1]!;
         final page = appendix[2]!;
-        expected = ref.startsWith('Pineywoods guidelines')
+        // S06-16: fence modification cites the Trans-Pecos edition.
+        final edition = ref.startsWith('Pineywoods guidelines')
+            ? 'pwood2010'
+            : ref.startsWith('Trans-Pecos guidelines')
+            ? 'tp2010'
+            : null;
+        expected = edition != null
             ? [
-                'pwood2010/Appendix%20A%20'
+                '$edition/Appendix%20A%20'
                     '${activity.replaceAll(' ', '%20')}.pdf#page=$page',
               ]
             : [
@@ -582,16 +601,19 @@ void main() {
     }
   });
 
-  test('QA S02-3 AC8 AC9: every link is one of the 18 addresses QA found answering 200 without a redirect, titled with TPWD\'s own link text (plus the edition for an Appendix A section)', () {
+  test('QA S02-3 AC8 AC9: every link is one of the 18 addresses QA found answering 200 without a redirect (and S06-16\'s one), titled with TPWD\'s own link text (plus the edition for an Appendix A section)', () {
+    final checked = {...checkedLinks, ...s0616Links};
     final seen = <String>{};
     for (final p in catalog.practices) {
       for (final r in p.references) {
         final base = r.url.split('#').first;
         seen.add(base);
-        final tpwd = checkedLinks[base];
+        final tpwd = checked[base];
         expect(tpwd, isNotNull, reason: '${p.key}: ${r.url}');
         final edition = base.contains('/pwood2010/')
             ? ' (Pineywoods)'
+            : base.contains('/tp2010/')
+            ? ' (Trans-Pecos)'
             : base.contains('/epxt2010/app_a_')
             ? ' (Edwards Plateau and Cross Timbers & Prairies)'
             : '';
@@ -603,7 +625,7 @@ void main() {
         }
       }
     }
-    expect(seen, checkedLinks.keys.toSet());
+    expect(seen, checked.keys.toSet());
   });
 
   test('QA S02-3 AC3: the review lists the calendar practices TPWD differs on, and accounts for every one of the 11', () {

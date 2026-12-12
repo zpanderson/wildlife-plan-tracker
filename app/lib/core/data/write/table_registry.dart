@@ -224,7 +224,7 @@ const stampColumns = {'updated_at', 'updated_by'};
 /// The columns [RowWriter] sets when it makes a row.
 const creationColumns = {'id', 'created_at', 'created_by'};
 
-/// The registry of today's schema (version 5). A test fails when a table or
+/// The registry of today's schema (version 6). A test fails when a table or
 /// column in the Drift schema is missing from it, so a schema change updates
 /// it in the same story.
 final tableRegistry = TableRegistry(const [
@@ -756,6 +756,76 @@ final tableRegistry = TableRegistry(const [
       RowRule(
         columns: {'effective_from', 'boundary'},
         rule: 'a row with no date and no shape says nothing and is ignored',
+      ),
+    ],
+  ),
+  // S06-1 (D50; reports design 6.2, 6.11): a year's answers, one row per
+  // property, year and field. The answer and the year it was copied from
+  // merge as one, so a merge can't leave one phone's text marked as
+  // another's copy. An answer is a written, signed statement, so its
+  // earlier values are kept (SYN-4). The app never deletes one.
+  TableSpec(
+    name: 'report_answers',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'year': ColumnRole.setOnce,
+      'field_key': ColumnRole.setOnce,
+      'value': ColumnRole.shared,
+      'copied_from_year': ColumnRole.shared,
+    },
+    groups: [
+      {'value', 'copied_from_year'},
+    ],
+    historyColumns: {'value'},
+    rules: [
+      RowRule(
+        columns: {'id', 'property_id', 'year', 'field_key'},
+        rule:
+            'the id is derivedId([report_answers, property_id, year in '
+            'decimal, field_key]) (reportAnswerId), so there is one row per '
+            'property, year and field',
+      ),
+      RowRule(
+        columns: {'field_key', 'value'},
+        rule:
+            "a row whose field_key this build's form doesn't know, or whose "
+            "value isn't one its field can hold, is kept, read as no answer "
+            'and never rewritten (D16, D17)',
+      ),
+    ],
+  ),
+  // S06-1 (D51; design 6.2, 6.11): one row per PDF built. Everything about
+  // the build is set once; "Mark as filed" and the Drive id are the only
+  // changes. No merge groups, no history beyond the row.
+  TableSpec(
+    name: 'reports',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'year': ColumnRole.setOnce,
+      'plan_version_id': ColumnRole.setOnce,
+      'app_version': ColumnRole.setOnce,
+      'form_revision': ColumnRole.setOnce,
+      'sections': ColumnRole.setOnce,
+      'page_count': ColumnRole.setOnce,
+      'size_bytes': ColumnRole.setOnce,
+      // With the id, the file's identity (D12).
+      'content_hash': ColumnRole.setOnce,
+      'filed_on': ColumnRole.shared,
+      'drive_file_id': ColumnRole.shared,
+    },
+    rules: [
+      RowRule(
+        columns: {'sections'},
+        rule:
+            'sections is a JSON list of section keys; keys this build '
+            "doesn't know are kept, and sections that isn't a list of "
+            'strings is read as unknown and never rewritten (D16, D17)',
       ),
     ],
   ),

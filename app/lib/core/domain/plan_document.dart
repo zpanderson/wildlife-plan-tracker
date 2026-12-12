@@ -207,6 +207,14 @@ String noAppToOpenMessage(String? typeName) {
       'Store and try again.';
 }
 
+/// Shown when a stored file to open isn't on this phone (S02-10 AC7,
+/// S03-18 AC5; S06-22 AC1 for a built report).
+const fileNotOnPhoneMessage = 'This file is no longer on this phone.';
+
+/// Shown when opening a stored file fails for any reason but a missing
+/// file or no app (S02-10 AC7, S03-18 AC5; S06-13 AC5 for a built report).
+const fileOpenFailedMessage = "This file couldn't be opened.";
+
 /// "Document" or "Page photo".
 String planFileKindLabel(PlanFileKind kind) => switch (kind) {
   PlanFileKind.document => 'Document',

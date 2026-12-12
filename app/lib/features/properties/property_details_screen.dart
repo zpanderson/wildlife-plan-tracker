@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/catalog/county_directory.dart';
 import '../../core/catalog/county_directory_provider.dart';
 import '../../core/data/database.dart';
@@ -12,6 +13,7 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/month_day.dart';
 import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
+import '../../core/domain/report/report_labels.dart';
 import '../../core/domain/report_requirement.dart';
 import '../../core/map/saved_imagery_section.dart';
 import '../../core/widgets/advice_view.dart';
@@ -392,6 +394,7 @@ class _AnnualReport extends ConsumerWidget {
     };
     final website = property.appraisalDistrictWebsite;
     final url = website == null ? null : Uri.tryParse(website.trim());
+    final year = ref.watch(propertyShownYearProvider(property.id));
     final showLink =
         url != null &&
         showsDistrictVisitLink(
@@ -417,6 +420,17 @@ class _AnnualReport extends ConsumerWidget {
               onPressed: () => openLink(context, ref, url),
               child: Text(districtVisitLabel(website!.trim())),
             ),
+          ),
+        // The report screen for the selected year (S06-7 AC1).
+        if (year != null)
+          ListTile(
+            key: const ValueKey('details-open-annual-report'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.description_outlined),
+            title: Text(annualReportTitle(year)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () =>
+                context.push(AppRoutes.annualReport(property.id, year)),
           ),
       ],
     );

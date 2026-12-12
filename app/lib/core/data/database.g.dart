@@ -12915,7 +12915,6 @@ class $FileStatesTable extends FileStates
     'kind',
     aliasedName,
     false,
-    check: () => kind.isIn(const ['photo', 'document']),
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
@@ -13191,12 +13190,14 @@ class FileState extends DataClass implements Insertable<FileState> {
   final String updatedBy;
   final DateTime? deletedAt;
 
-  /// The photo's or document's id. UNIQUE, which a local table may have
-  /// (D8 is about shared tables); no foreign key, since it can name either
-  /// table.
+  /// The photo's, document's or report's id. UNIQUE, which a local table
+  /// may have (D8 is about shared tables); no foreign key, since it can
+  /// name any of those tables.
   final String fileId;
 
-  /// `photo` or `document`.
+  /// `photo`, `document` or `report` (S06-1). From schema 6 the CHECK is
+  /// only "not blank" (spaces, tabs and line breaks alone are refused;
+  /// D17), so a later kind needs no rebuild.
   final String kind;
 
   /// Whether this phone has the original, and the display copy.
@@ -16878,6 +16879,1680 @@ class PropertyBoundariesCompanion extends UpdateCompanion<PropertyBoundary> {
   }
 }
 
+class $ReportAnswersTable extends ReportAnswers
+    with TableInfo<$ReportAnswersTable, ReportAnswer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReportAnswersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  @override
+  late final GeneratedColumn<int> year = GeneratedColumn<int>(
+    'year',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fieldKeyMeta = const VerificationMeta(
+    'fieldKey',
+  );
+  @override
+  late final GeneratedColumn<String> fieldKey = GeneratedColumn<String>(
+    'field_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _copiedFromYearMeta = const VerificationMeta(
+    'copiedFromYear',
+  );
+  @override
+  late final GeneratedColumn<int> copiedFromYear = GeneratedColumn<int>(
+    'copied_from_year',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    year,
+    fieldKey,
+    value,
+    copiedFromYear,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'report_answers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReportAnswer> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_yearMeta);
+    }
+    if (data.containsKey('field_key')) {
+      context.handle(
+        _fieldKeyMeta,
+        fieldKey.isAcceptableOrUnknown(data['field_key']!, _fieldKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fieldKeyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    }
+    if (data.containsKey('copied_from_year')) {
+      context.handle(
+        _copiedFromYearMeta,
+        copiedFromYear.isAcceptableOrUnknown(
+          data['copied_from_year']!,
+          _copiedFromYearMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReportAnswer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReportAnswer(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}year'],
+      )!,
+      fieldKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}field_key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      ),
+      copiedFromYear: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}copied_from_year'],
+      ),
+    );
+  }
+
+  @override
+  $ReportAnswersTable createAlias(String alias) {
+    return $ReportAnswersTable(attachedDatabase, alias);
+  }
+}
+
+class ReportAnswer extends DataClass implements Insertable<ReportAnswer> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+  final String propertyId;
+
+  /// The report's year.
+  final int year;
+
+  /// The field's permanent key, such as `pwd888.part3.member`. Never
+  /// blank: spaces, tabs and line breaks alone are refused.
+  final String fieldKey;
+
+  /// The answer; see the class comment.
+  final String? value;
+
+  /// The year "Start from last year" copied the answer from; null once a
+  /// person edits or keeps it.
+  final int? copiedFromYear;
+  const ReportAnswer({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    required this.year,
+    required this.fieldKey,
+    this.value,
+    this.copiedFromYear,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    map['year'] = Variable<int>(year);
+    map['field_key'] = Variable<String>(fieldKey);
+    if (!nullToAbsent || value != null) {
+      map['value'] = Variable<String>(value);
+    }
+    if (!nullToAbsent || copiedFromYear != null) {
+      map['copied_from_year'] = Variable<int>(copiedFromYear);
+    }
+    return map;
+  }
+
+  ReportAnswersCompanion toCompanion(bool nullToAbsent) {
+    return ReportAnswersCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      year: Value(year),
+      fieldKey: Value(fieldKey),
+      value: value == null && nullToAbsent
+          ? const Value.absent()
+          : Value(value),
+      copiedFromYear: copiedFromYear == null && nullToAbsent
+          ? const Value.absent()
+          : Value(copiedFromYear),
+    );
+  }
+
+  factory ReportAnswer.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReportAnswer(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      year: serializer.fromJson<int>(json['year']),
+      fieldKey: serializer.fromJson<String>(json['fieldKey']),
+      value: serializer.fromJson<String?>(json['value']),
+      copiedFromYear: serializer.fromJson<int?>(json['copiedFromYear']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'year': serializer.toJson<int>(year),
+      'fieldKey': serializer.toJson<String>(fieldKey),
+      'value': serializer.toJson<String?>(value),
+      'copiedFromYear': serializer.toJson<int?>(copiedFromYear),
+    };
+  }
+
+  ReportAnswer copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    int? year,
+    String? fieldKey,
+    Value<String?> value = const Value.absent(),
+    Value<int?> copiedFromYear = const Value.absent(),
+  }) => ReportAnswer(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    year: year ?? this.year,
+    fieldKey: fieldKey ?? this.fieldKey,
+    value: value.present ? value.value : this.value,
+    copiedFromYear: copiedFromYear.present
+        ? copiedFromYear.value
+        : this.copiedFromYear,
+  );
+  ReportAnswer copyWithCompanion(ReportAnswersCompanion data) {
+    return ReportAnswer(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      year: data.year.present ? data.year.value : this.year,
+      fieldKey: data.fieldKey.present ? data.fieldKey.value : this.fieldKey,
+      value: data.value.present ? data.value.value : this.value,
+      copiedFromYear: data.copiedFromYear.present
+          ? data.copiedFromYear.value
+          : this.copiedFromYear,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReportAnswer(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('year: $year, ')
+          ..write('fieldKey: $fieldKey, ')
+          ..write('value: $value, ')
+          ..write('copiedFromYear: $copiedFromYear')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    year,
+    fieldKey,
+    value,
+    copiedFromYear,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReportAnswer &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.year == this.year &&
+          other.fieldKey == this.fieldKey &&
+          other.value == this.value &&
+          other.copiedFromYear == this.copiedFromYear);
+}
+
+class ReportAnswersCompanion extends UpdateCompanion<ReportAnswer> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<int> year;
+  final Value<String> fieldKey;
+  final Value<String?> value;
+  final Value<int?> copiedFromYear;
+  final Value<int> rowid;
+  const ReportAnswersCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.year = const Value.absent(),
+    this.fieldKey = const Value.absent(),
+    this.value = const Value.absent(),
+    this.copiedFromYear = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReportAnswersCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    required int year,
+    required String fieldKey,
+    this.value = const Value.absent(),
+    this.copiedFromYear = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId),
+       year = Value(year),
+       fieldKey = Value(fieldKey);
+  static Insertable<ReportAnswer> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<int>? year,
+    Expression<String>? fieldKey,
+    Expression<String>? value,
+    Expression<int>? copiedFromYear,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (year != null) 'year': year,
+      if (fieldKey != null) 'field_key': fieldKey,
+      if (value != null) 'value': value,
+      if (copiedFromYear != null) 'copied_from_year': copiedFromYear,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReportAnswersCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<int>? year,
+    Value<String>? fieldKey,
+    Value<String?>? value,
+    Value<int?>? copiedFromYear,
+    Value<int>? rowid,
+  }) {
+    return ReportAnswersCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      year: year ?? this.year,
+      fieldKey: fieldKey ?? this.fieldKey,
+      value: value ?? this.value,
+      copiedFromYear: copiedFromYear ?? this.copiedFromYear,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (year.present) {
+      map['year'] = Variable<int>(year.value);
+    }
+    if (fieldKey.present) {
+      map['field_key'] = Variable<String>(fieldKey.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (copiedFromYear.present) {
+      map['copied_from_year'] = Variable<int>(copiedFromYear.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReportAnswersCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('year: $year, ')
+          ..write('fieldKey: $fieldKey, ')
+          ..write('value: $value, ')
+          ..write('copiedFromYear: $copiedFromYear, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReportsTable extends Reports with TableInfo<$ReportsTable, Report> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReportsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  @override
+  late final GeneratedColumn<int> year = GeneratedColumn<int>(
+    'year',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _planVersionIdMeta = const VerificationMeta(
+    'planVersionId',
+  );
+  @override
+  late final GeneratedColumn<String> planVersionId = GeneratedColumn<String>(
+    'plan_version_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES plan_versions (id)',
+    ),
+  );
+  static const VerificationMeta _appVersionMeta = const VerificationMeta(
+    'appVersion',
+  );
+  @override
+  late final GeneratedColumn<String> appVersion = GeneratedColumn<String>(
+    'app_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _formRevisionMeta = const VerificationMeta(
+    'formRevision',
+  );
+  @override
+  late final GeneratedColumn<String> formRevision = GeneratedColumn<String>(
+    'form_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sectionsMeta = const VerificationMeta(
+    'sections',
+  );
+  @override
+  late final GeneratedColumn<String> sections = GeneratedColumn<String>(
+    'sections',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pageCountMeta = const VerificationMeta(
+    'pageCount',
+  );
+  @override
+  late final GeneratedColumn<int> pageCount = GeneratedColumn<int>(
+    'page_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sizeBytesMeta = const VerificationMeta(
+    'sizeBytes',
+  );
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+    'size_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentHashMeta = const VerificationMeta(
+    'contentHash',
+  );
+  @override
+  late final GeneratedColumn<String> contentHash = GeneratedColumn<String>(
+    'content_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _filedOnMeta = const VerificationMeta(
+    'filedOn',
+  );
+  @override
+  late final GeneratedColumn<String> filedOn = GeneratedColumn<String>(
+    'filed_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _driveFileIdMeta = const VerificationMeta(
+    'driveFileId',
+  );
+  @override
+  late final GeneratedColumn<String> driveFileId = GeneratedColumn<String>(
+    'drive_file_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    year,
+    planVersionId,
+    appVersion,
+    formRevision,
+    sections,
+    pageCount,
+    sizeBytes,
+    contentHash,
+    filedOn,
+    driveFileId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reports';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Report> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_yearMeta);
+    }
+    if (data.containsKey('plan_version_id')) {
+      context.handle(
+        _planVersionIdMeta,
+        planVersionId.isAcceptableOrUnknown(
+          data['plan_version_id']!,
+          _planVersionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('app_version')) {
+      context.handle(
+        _appVersionMeta,
+        appVersion.isAcceptableOrUnknown(data['app_version']!, _appVersionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appVersionMeta);
+    }
+    if (data.containsKey('form_revision')) {
+      context.handle(
+        _formRevisionMeta,
+        formRevision.isAcceptableOrUnknown(
+          data['form_revision']!,
+          _formRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sections')) {
+      context.handle(
+        _sectionsMeta,
+        sections.isAcceptableOrUnknown(data['sections']!, _sectionsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sectionsMeta);
+    }
+    if (data.containsKey('page_count')) {
+      context.handle(
+        _pageCountMeta,
+        pageCount.isAcceptableOrUnknown(data['page_count']!, _pageCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageCountMeta);
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(
+        _sizeBytesMeta,
+        sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sizeBytesMeta);
+    }
+    if (data.containsKey('content_hash')) {
+      context.handle(
+        _contentHashMeta,
+        contentHash.isAcceptableOrUnknown(
+          data['content_hash']!,
+          _contentHashMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_contentHashMeta);
+    }
+    if (data.containsKey('filed_on')) {
+      context.handle(
+        _filedOnMeta,
+        filedOn.isAcceptableOrUnknown(data['filed_on']!, _filedOnMeta),
+      );
+    }
+    if (data.containsKey('drive_file_id')) {
+      context.handle(
+        _driveFileIdMeta,
+        driveFileId.isAcceptableOrUnknown(
+          data['drive_file_id']!,
+          _driveFileIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Report map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Report(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}year'],
+      )!,
+      planVersionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plan_version_id'],
+      ),
+      appVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_version'],
+      )!,
+      formRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}form_revision'],
+      ),
+      sections: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sections'],
+      )!,
+      pageCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page_count'],
+      )!,
+      sizeBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_bytes'],
+      )!,
+      contentHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_hash'],
+      )!,
+      filedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}filed_on'],
+      ),
+      driveFileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}drive_file_id'],
+      ),
+    );
+  }
+
+  @override
+  $ReportsTable createAlias(String alias) {
+    return $ReportsTable(attachedDatabase, alias);
+  }
+}
+
+class Report extends DataClass implements Insertable<Report> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+  final String propertyId;
+
+  /// The report's year.
+  final int year;
+
+  /// The plan version that counts for the year (`versionForYear`); null
+  /// with no plan in effect.
+  final String? planVersionId;
+
+  /// The app's version that built it (`appVersion`).
+  final String appVersion;
+
+  /// The form's revision as its file gives it ("07/08"). Every build sets
+  /// it (O68); null only in a row this build didn't write.
+  final String? formRevision;
+
+  /// The package's section keys, in order, as a JSON list.
+  final String sections;
+  final int pageCount;
+  final int sizeBytes;
+
+  /// The file's SHA-256 in lowercase hex: with the id, its identity (D12).
+  final String contentHash;
+
+  /// When the report was filed ("Mark as filed"), a work date
+  /// `YYYY-MM-DD` (D2), or null.
+  final String? filedOn;
+
+  /// The file's id in Drive, as `photos.drive_file_id`.
+  final String? driveFileId;
+  const Report({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    required this.year,
+    this.planVersionId,
+    required this.appVersion,
+    this.formRevision,
+    required this.sections,
+    required this.pageCount,
+    required this.sizeBytes,
+    required this.contentHash,
+    this.filedOn,
+    this.driveFileId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    map['year'] = Variable<int>(year);
+    if (!nullToAbsent || planVersionId != null) {
+      map['plan_version_id'] = Variable<String>(planVersionId);
+    }
+    map['app_version'] = Variable<String>(appVersion);
+    if (!nullToAbsent || formRevision != null) {
+      map['form_revision'] = Variable<String>(formRevision);
+    }
+    map['sections'] = Variable<String>(sections);
+    map['page_count'] = Variable<int>(pageCount);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['content_hash'] = Variable<String>(contentHash);
+    if (!nullToAbsent || filedOn != null) {
+      map['filed_on'] = Variable<String>(filedOn);
+    }
+    if (!nullToAbsent || driveFileId != null) {
+      map['drive_file_id'] = Variable<String>(driveFileId);
+    }
+    return map;
+  }
+
+  ReportsCompanion toCompanion(bool nullToAbsent) {
+    return ReportsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      year: Value(year),
+      planVersionId: planVersionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(planVersionId),
+      appVersion: Value(appVersion),
+      formRevision: formRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(formRevision),
+      sections: Value(sections),
+      pageCount: Value(pageCount),
+      sizeBytes: Value(sizeBytes),
+      contentHash: Value(contentHash),
+      filedOn: filedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(filedOn),
+      driveFileId: driveFileId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(driveFileId),
+    );
+  }
+
+  factory Report.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Report(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      year: serializer.fromJson<int>(json['year']),
+      planVersionId: serializer.fromJson<String?>(json['planVersionId']),
+      appVersion: serializer.fromJson<String>(json['appVersion']),
+      formRevision: serializer.fromJson<String?>(json['formRevision']),
+      sections: serializer.fromJson<String>(json['sections']),
+      pageCount: serializer.fromJson<int>(json['pageCount']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      contentHash: serializer.fromJson<String>(json['contentHash']),
+      filedOn: serializer.fromJson<String?>(json['filedOn']),
+      driveFileId: serializer.fromJson<String?>(json['driveFileId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'year': serializer.toJson<int>(year),
+      'planVersionId': serializer.toJson<String?>(planVersionId),
+      'appVersion': serializer.toJson<String>(appVersion),
+      'formRevision': serializer.toJson<String?>(formRevision),
+      'sections': serializer.toJson<String>(sections),
+      'pageCount': serializer.toJson<int>(pageCount),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'contentHash': serializer.toJson<String>(contentHash),
+      'filedOn': serializer.toJson<String?>(filedOn),
+      'driveFileId': serializer.toJson<String?>(driveFileId),
+    };
+  }
+
+  Report copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    int? year,
+    Value<String?> planVersionId = const Value.absent(),
+    String? appVersion,
+    Value<String?> formRevision = const Value.absent(),
+    String? sections,
+    int? pageCount,
+    int? sizeBytes,
+    String? contentHash,
+    Value<String?> filedOn = const Value.absent(),
+    Value<String?> driveFileId = const Value.absent(),
+  }) => Report(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    year: year ?? this.year,
+    planVersionId: planVersionId.present
+        ? planVersionId.value
+        : this.planVersionId,
+    appVersion: appVersion ?? this.appVersion,
+    formRevision: formRevision.present ? formRevision.value : this.formRevision,
+    sections: sections ?? this.sections,
+    pageCount: pageCount ?? this.pageCount,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    contentHash: contentHash ?? this.contentHash,
+    filedOn: filedOn.present ? filedOn.value : this.filedOn,
+    driveFileId: driveFileId.present ? driveFileId.value : this.driveFileId,
+  );
+  Report copyWithCompanion(ReportsCompanion data) {
+    return Report(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      year: data.year.present ? data.year.value : this.year,
+      planVersionId: data.planVersionId.present
+          ? data.planVersionId.value
+          : this.planVersionId,
+      appVersion: data.appVersion.present
+          ? data.appVersion.value
+          : this.appVersion,
+      formRevision: data.formRevision.present
+          ? data.formRevision.value
+          : this.formRevision,
+      sections: data.sections.present ? data.sections.value : this.sections,
+      pageCount: data.pageCount.present ? data.pageCount.value : this.pageCount,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      contentHash: data.contentHash.present
+          ? data.contentHash.value
+          : this.contentHash,
+      filedOn: data.filedOn.present ? data.filedOn.value : this.filedOn,
+      driveFileId: data.driveFileId.present
+          ? data.driveFileId.value
+          : this.driveFileId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Report(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('year: $year, ')
+          ..write('planVersionId: $planVersionId, ')
+          ..write('appVersion: $appVersion, ')
+          ..write('formRevision: $formRevision, ')
+          ..write('sections: $sections, ')
+          ..write('pageCount: $pageCount, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('contentHash: $contentHash, ')
+          ..write('filedOn: $filedOn, ')
+          ..write('driveFileId: $driveFileId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    year,
+    planVersionId,
+    appVersion,
+    formRevision,
+    sections,
+    pageCount,
+    sizeBytes,
+    contentHash,
+    filedOn,
+    driveFileId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Report &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.year == this.year &&
+          other.planVersionId == this.planVersionId &&
+          other.appVersion == this.appVersion &&
+          other.formRevision == this.formRevision &&
+          other.sections == this.sections &&
+          other.pageCount == this.pageCount &&
+          other.sizeBytes == this.sizeBytes &&
+          other.contentHash == this.contentHash &&
+          other.filedOn == this.filedOn &&
+          other.driveFileId == this.driveFileId);
+}
+
+class ReportsCompanion extends UpdateCompanion<Report> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<int> year;
+  final Value<String?> planVersionId;
+  final Value<String> appVersion;
+  final Value<String?> formRevision;
+  final Value<String> sections;
+  final Value<int> pageCount;
+  final Value<int> sizeBytes;
+  final Value<String> contentHash;
+  final Value<String?> filedOn;
+  final Value<String?> driveFileId;
+  final Value<int> rowid;
+  const ReportsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.year = const Value.absent(),
+    this.planVersionId = const Value.absent(),
+    this.appVersion = const Value.absent(),
+    this.formRevision = const Value.absent(),
+    this.sections = const Value.absent(),
+    this.pageCount = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.contentHash = const Value.absent(),
+    this.filedOn = const Value.absent(),
+    this.driveFileId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReportsCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    required int year,
+    this.planVersionId = const Value.absent(),
+    required String appVersion,
+    this.formRevision = const Value.absent(),
+    required String sections,
+    required int pageCount,
+    required int sizeBytes,
+    required String contentHash,
+    this.filedOn = const Value.absent(),
+    this.driveFileId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId),
+       year = Value(year),
+       appVersion = Value(appVersion),
+       sections = Value(sections),
+       pageCount = Value(pageCount),
+       sizeBytes = Value(sizeBytes),
+       contentHash = Value(contentHash);
+  static Insertable<Report> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<int>? year,
+    Expression<String>? planVersionId,
+    Expression<String>? appVersion,
+    Expression<String>? formRevision,
+    Expression<String>? sections,
+    Expression<int>? pageCount,
+    Expression<int>? sizeBytes,
+    Expression<String>? contentHash,
+    Expression<String>? filedOn,
+    Expression<String>? driveFileId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (year != null) 'year': year,
+      if (planVersionId != null) 'plan_version_id': planVersionId,
+      if (appVersion != null) 'app_version': appVersion,
+      if (formRevision != null) 'form_revision': formRevision,
+      if (sections != null) 'sections': sections,
+      if (pageCount != null) 'page_count': pageCount,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (contentHash != null) 'content_hash': contentHash,
+      if (filedOn != null) 'filed_on': filedOn,
+      if (driveFileId != null) 'drive_file_id': driveFileId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReportsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<int>? year,
+    Value<String?>? planVersionId,
+    Value<String>? appVersion,
+    Value<String?>? formRevision,
+    Value<String>? sections,
+    Value<int>? pageCount,
+    Value<int>? sizeBytes,
+    Value<String>? contentHash,
+    Value<String?>? filedOn,
+    Value<String?>? driveFileId,
+    Value<int>? rowid,
+  }) {
+    return ReportsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      year: year ?? this.year,
+      planVersionId: planVersionId ?? this.planVersionId,
+      appVersion: appVersion ?? this.appVersion,
+      formRevision: formRevision ?? this.formRevision,
+      sections: sections ?? this.sections,
+      pageCount: pageCount ?? this.pageCount,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      contentHash: contentHash ?? this.contentHash,
+      filedOn: filedOn ?? this.filedOn,
+      driveFileId: driveFileId ?? this.driveFileId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (year.present) {
+      map['year'] = Variable<int>(year.value);
+    }
+    if (planVersionId.present) {
+      map['plan_version_id'] = Variable<String>(planVersionId.value);
+    }
+    if (appVersion.present) {
+      map['app_version'] = Variable<String>(appVersion.value);
+    }
+    if (formRevision.present) {
+      map['form_revision'] = Variable<String>(formRevision.value);
+    }
+    if (sections.present) {
+      map['sections'] = Variable<String>(sections.value);
+    }
+    if (pageCount.present) {
+      map['page_count'] = Variable<int>(pageCount.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (contentHash.present) {
+      map['content_hash'] = Variable<String>(contentHash.value);
+    }
+    if (filedOn.present) {
+      map['filed_on'] = Variable<String>(filedOn.value);
+    }
+    if (driveFileId.present) {
+      map['drive_file_id'] = Variable<String>(driveFileId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReportsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('year: $year, ')
+          ..write('planVersionId: $planVersionId, ')
+          ..write('appVersion: $appVersion, ')
+          ..write('formRevision: $formRevision, ')
+          ..write('sections: $sections, ')
+          ..write('pageCount: $pageCount, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('contentHash: $contentHash, ')
+          ..write('filedOn: $filedOn, ')
+          ..write('driveFileId: $driveFileId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   late final $PropertiesTable properties = $PropertiesTable(this);
@@ -16907,6 +18582,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $MapFeaturePlacementsTable(this);
   late final $PropertyBoundariesTable propertyBoundaries =
       $PropertyBoundariesTable(this);
+  late final $ReportAnswersTable reportAnswers = $ReportAnswersTable(this);
+  late final $ReportsTable reports = $ReportsTable(this);
   late final Index logEntriesPropertyStart = Index(
     'log_entries_property_start',
     'CREATE INDEX log_entries_property_start ON log_entries (property_id, start_date)',
@@ -16971,6 +18648,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'property_boundaries_property',
     'CREATE INDEX property_boundaries_property ON property_boundaries (property_id)',
   );
+  late final Index reportAnswersPropertyYear = Index(
+    'report_answers_property_year',
+    'CREATE INDEX report_answers_property_year ON report_answers (property_id, year)',
+  );
+  late final Index reportsPropertyYear = Index(
+    'reports_property_year',
+    'CREATE INDEX reports_property_year ON reports (property_id, year)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -16995,6 +18680,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mapSymbolChoices,
     mapFeaturePlacements,
     propertyBoundaries,
+    reportAnswers,
+    reports,
     logEntriesPropertyStart,
     planDocumentsVersionPosition,
     changesTableRow,
@@ -17011,6 +18698,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mapFeaturePlacementsProperty,
     mapFeaturePlacementsFeature,
     propertyBoundariesProperty,
+    reportAnswersPropertyYear,
+    reportsPropertyYear,
   ];
   @override
   DriftDatabaseOptions get options =>

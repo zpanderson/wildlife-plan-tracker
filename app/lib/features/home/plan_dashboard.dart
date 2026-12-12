@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_routes.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/providers.dart';
@@ -9,6 +11,7 @@ import '../../core/domain/coverage.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';
 import '../../core/domain/formatting.dart';
+import '../../core/domain/report/report_labels.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/coverage_banner.dart';
 import '../../core/widgets/status_pill.dart';
@@ -66,6 +69,18 @@ class PlanDashboard extends ConsumerWidget {
           const SizedBox(height: 16),
         ],
         ThreeOfSevenCard(result: threeOfSeven),
+        // The year's annual report, for the year shown (S06-7 AC1).
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            key: const ValueKey('open-annual-report'),
+            onPressed: () =>
+                context.push(AppRoutes.annualReport(propertyId, year)),
+            icon: const Icon(Icons.description_outlined),
+            label: const Text(annualReportLabel),
+          ),
+        ),
         // A caution-level Recommendation based on the 3-of-7 rule, no
         // longer in the error color (S02-19 AC7).
         if (onTrack != null) ...[

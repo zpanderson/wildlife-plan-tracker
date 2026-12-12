@@ -11,8 +11,10 @@ import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/domain/ecoregion.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/map/base_layer.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
 import 'package:wildlife_plan_tracker/core/map/reference_lines.dart';
@@ -105,6 +107,36 @@ final fixtureReferenceLines = ReferenceLinesData(
   lines: [],
 );
 
+/// The annual report form's file (S06-2 AC8), on fixture data.
+final fixtureForm = FormDefinition(
+  format: 1,
+  version: 1,
+  form: 'fixture',
+  number: 'FIX 1',
+  revision: '01/22',
+  source: FormSource(
+    name: 'Fixture agency: Fixture report',
+    publisher: 'Fixture agency',
+    title: 'Fixture report',
+    code: 'FIX-1',
+    url: 'https://forms.example/fixture.doc',
+    sha256: 'a' * 64,
+    retrieved: DateTime.utc(2026, 11, 22),
+    credit: 'Information courtesy Fixture agency © 2022',
+    terms: 'Fixture terms',
+  ),
+  logo: const FormLogo(
+    asset: 'assets/forms/fixture.png',
+    sha256: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    width: 10,
+    height: 10,
+    from: 'Fixture picture',
+    credit: 'Artwork courtesy Fixture agency © 2022',
+  ),
+  catalogNotOnForm: const [],
+  parts: const [],
+);
+
 /// Pumps the About screen alone on fixture data, with [opener] for links.
 /// Each `fail…` flag makes that file fail to load.
 Future<void> pumpAbout(
@@ -115,6 +147,7 @@ Future<void> pumpAbout(
   bool failCatalog = false,
   bool failLayers = false,
   bool failReferenceLines = false,
+  bool failForm = false,
 }) async {
   Future<T> load<T>(bool fail, T value) => fail
       ? Future.error(const FormatException('broken'))
@@ -137,6 +170,9 @@ Future<void> pumpAbout(
         referenceLinesProvider.overrideWith(
           (ref) => load(failReferenceLines, fixtureReferenceLines),
         ),
+        formDefinitionProvider.overrideWith(
+          (ref) => load(failForm, fixtureForm),
+        ),
         linkOpenerProvider.overrideWithValue(opener),
       ],
       child: MaterialApp(
@@ -150,8 +186,10 @@ Future<void> pumpAbout(
   await tester.pumpAndSettle();
 }
 
+// Changed on 2026-12-08 (S06-2 AC8): 5,600 px tall, as About has one more
+// row (the annual report form), so the whole list is still built.
 void useTallScreen(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 4800);
+  tester.view.physicalSize = const Size(1080, 5600);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
 }
@@ -364,6 +402,16 @@ void main() {
           'Retrieved Nov 25, 2026',
           'https://tpwd.texas.gov/fixture/guide/',
           'https://tpwd.texas.gov/fixture/pwd-0.pdf',
+          // Changed on 2026-12-08 (S06-2 AC8, D39): the annual report
+          // form's row, from its file, after the catalog's: its name, its
+          // publisher, its date, its link and its two credit lines.
+          'Fixture report (FIX-1, 01/22) and TPWD\'s logo as the form prints '
+              'it',
+          'Fixture agency',
+          'Retrieved Nov 22, 2026',
+          'https://forms.example/fixture.doc',
+          'Information courtesy Fixture agency © 2022',
+          'Artwork courtesy Fixture agency © 2022',
           'Fixture imagery credit',
           'Retrieved Nov 24, 2026',
           'https://tiles.example/credit',

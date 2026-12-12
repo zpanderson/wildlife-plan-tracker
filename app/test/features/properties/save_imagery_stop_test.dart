@@ -194,6 +194,7 @@ void main() {
           } else {
             expect(find.text('Stopping…'), findsOneWidget);
           }
+          await revealHalfHiddenRow(tester);
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));
           handle.dispose();

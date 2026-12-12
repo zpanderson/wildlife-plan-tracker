@@ -1,0 +1,225 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show ResultSetImplementation;
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../catalog/catalog_provider.dart';
+import '../catalog/county_directory_provider.dart';
+import '../catalog/form_file_provider.dart';
+import '../catalog/form_fonts_provider.dart';
+import '../data/database.dart';
+import '../data/providers.dart';
+import '../data/report_attached_pdfs.dart';
+import '../data/report_build_service.dart';
+import '../data/report_files.dart';
+import '../data/report_photo_copies.dart';
+import '../data/repositories/report_repository.dart';
+import '../data/watch_providers.dart';
+import '../domain/report/form_layout.dart';
+import '../domain/report/form_values.dart';
+import '../domain/report/printable_text.dart';
+import '../domain/report/report_layout.dart';
+import '../domain/report/year_report.dart';
+import '../platform/display_copy_maker.dart';
+import '../platform/image_size_reader.dart';
+import '../platform/pdf_pages.dart';
+import '../platform/report_share_copy.dart';
+import '../report/pdf/pdf_report_renderer.dart';
+import '../report/report_renderer.dart';
+import 'today.dart';
+
+/// The tables the year's report reads (`ReportService.readInputs`): a
+/// change to any of them works the report out again.
+List<ResultSetImplementation<dynamic, dynamic>> reportTables(AppDatabase db) =>
+    [
+      db.properties,
+      db.propertyOwners,
+      db.appraisalAccounts,
+      db.planVersions,
+      db.plannedPractices,
+      db.logEntries,
+      db.entryFeatures,
+      db.mapFeatures,
+      db.mapFeaturePlacements,
+      db.propertyBoundaries,
+      db.practiceCompletions,
+      db.photos,
+      db.documents,
+      db.fileStates,
+      db.reportAnswers,
+    ];
+
+/// The year's report for a property and a year (S06-5; D51, D52): read by
+/// `ReportService.readInputs` and worked out by `buildYearReport` with
+/// today's local date, again whenever one of [reportTables] changes, and
+/// when today or the form, catalog or county directory changes (S06-8
+/// AC7). Null when the property is missing or deleted.
+///
+/// It waits for the form's file; a form that can't be loaded is this
+/// provider's error. The catalog and the county directory are only names
+/// here: while either loads the report waits, and one that fails gives
+/// none (a county code then reads "County 48999").
+final yearReportProvider = StreamProvider.autoDispose
+    .family<YearReport?, PropertyYear>((ref, key) {
+      final form = ref.watch(formDefinitionProvider);
+      final catalog = ref.watch(catalogProvider);
+      final counties = ref.watch(countyDirectoryProvider);
+      final today = ref.watch(todayProvider);
+      final service = ref.watch(reportServiceProvider);
+      final db = ref.watch(databaseProvider);
+      if (form case AsyncError(:final error, :final stackTrace)) {
+        return Stream.error(error, stackTrace);
+      }
+      bool settled(AsyncValue<Object?> value) =>
+          value.hasValue || value.hasError;
+      if (!settled(form) || !settled(catalog) || !settled(counties)) {
+        return const Stream.empty();
+      }
+      Future<YearReport?> read() async {
+        final inputs = await service.readInputs(
+          key.propertyId,
+          key.year,
+          form: form.requireValue,
+          catalog: catalog.value,
+          counties: counties.value,
+        );
+        return inputs == null
+            ? null
+            : buildYearReport(inputs, year: key.year, today: today);
+      }
+
+      return db
+          .customSelect('SELECT 1', readsFrom: reportTables(db).toSet())
+          .watch()
+          .asyncMap((_) => read());
+    }, retry: (_, _) => null);
+
+/// The form's pages for the year's report (S06-8 AC8; S06-10): `layoutForm`
+/// of the form worked out (`printedValues`) in the bundled fonts, again
+/// whenever the report changes. The review reads the page to sign, the
+/// page count and the answers longer than their blanks from it. Null while
+/// the report or the fonts load, when either fails, and when the form's
+/// file has no `layout`.
+final yearFormPagesProvider = Provider.autoDispose
+    .family<FormPages?, PropertyYear>((ref, key) {
+      final report = ref.watch(yearReportProvider(key)).value;
+      final fonts = ref.watch(formFontsProvider).value;
+      if (report == null || fonts == null || report.form.layout == null) {
+        return null;
+      }
+      return layoutForm(report.form, report.filledForm.printedValues, fonts);
+    });
+
+/// The characters the year's evidence sections can't print, with their
+/// places in the package's order (S06-21): `reportUnprintablePlaces` of the
+/// report in the bundled fonts, again whenever the report changes. The
+/// review's advice lists them after the form's. It lays out no page: a
+/// lookup in the fonts for each character of the sections' texts. Empty
+/// while the report or the fonts load, and when either fails.
+final yearSectionsUnprintableProvider = Provider.autoDispose
+    .family<List<UnprintablePlace>, PropertyYear>((ref, key) {
+      final report = ref.watch(yearReportProvider(key)).value;
+      final fonts = ref.watch(formFontsProvider).value;
+      if (report == null || fonts == null) return const [];
+      return reportUnprintablePlaces(report, fonts: fonts);
+    });
+
+/// The latest year before the key's year with an answer of the property
+/// that the copy takes (`ReportService.latestEarlierYear`; S06-4 AC5):
+/// what "Start from 2025's answers"
+/// and "Copy answers from 2025" name (S06-9 AC4). Null when there is none.
+/// Worked out again whenever the answers change.
+final earlierAnswersYearProvider = StreamProvider.autoDispose
+    .family<int?, PropertyYear>((ref, key) {
+      final form = ref.watch(formDefinitionProvider);
+      final service = ref.watch(reportServiceProvider);
+      final db = ref.watch(databaseProvider);
+      if (form case AsyncError(:final error, :final stackTrace)) {
+        return Stream.error(error, stackTrace);
+      }
+      if (!form.hasValue) return const Stream.empty();
+      return db
+          .customSelect('SELECT 1', readsFrom: {db.reportAnswers})
+          .watch()
+          .asyncMap(
+            (_) => service.latestEarlierYear(
+              form.requireValue,
+              key.propertyId,
+              key.year,
+            ),
+          );
+    }, retry: (_, _) => null);
+
+/// The renderer a build uses (S06-11): `pdf`'s.
+final reportRendererProvider = Provider<ReportRenderer>(
+  (ref) => const PdfReportRenderer(),
+);
+
+/// The folder of the app's cache where a build's renderer writes its
+/// temporary file (design 6.8, step 3).
+Future<Directory> reportBuildFolder() async =>
+    Directory(p.join((await getTemporaryDirectory()).path, 'report-builds'));
+
+/// Starts the year's PDF builds (S06-13; design 6.8). Widget tests
+/// override it with a fake.
+final reportBuilderProvider = Provider<ReportBuilder>(
+  (ref) => ReportBuildService(
+    inputs: ref.watch(reportServiceProvider),
+    reports: ref.watch(reportRepositoryProvider),
+    store: ref.watch(fileStoreProvider),
+    renderer: ref.watch(reportRendererProvider),
+    workFolder: reportBuildFolder,
+    readAsset: (asset) async {
+      final data = await rootBundle.load(asset);
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    },
+    copies: ReportPhotoCopies(
+      store: ref.watch(fileStoreProvider),
+      copyMaker: ref.watch(displayCopyMakerProvider),
+      sizes: ref.watch(imageSizeReaderProvider),
+      cacheFolder: getTemporaryDirectory,
+    ).make,
+    attachedPdfs: ReportAttachedPdfs(
+      store: ref.watch(fileStoreProvider),
+      pages: ref.watch(pdfPagesProvider),
+    ),
+    lock: ref.watch(storeLockProvider),
+  ),
+);
+
+/// Whether a build puts attached PDFs' pages in (S06-15 AC8): true unless
+/// the PDF reader is [NoPdfPages]. The review's advice counts PDFs as
+/// "Sent separately" only when it is false, so it says what the build does.
+final pdfsGoInProvider = Provider<bool>(
+  (ref) => ref.watch(pdfPagesProvider) is! NoPdfPages,
+);
+
+/// The list of built reports for a property and a year (S06-13 AC4; RPT-5):
+/// the latest built first, again whenever the rows change. A failed read is
+/// its error until the rows change and a read succeeds (S06-22 AC3): no
+/// retry, as for the other watched rows.
+final builtReportsProvider = StreamProvider.autoDispose
+    .family<List<ListedReport>, PropertyYear>(
+      (ref, key) => ref
+          .watch(reportRepositoryProvider)
+          .watchListed(key.propertyId, key.year),
+      retry: noRetry,
+    );
+
+/// Makes "Share"'s copy of a built report in the cache folder (S06-13
+/// AC5). Widget tests override it.
+final reportShareCopierProvider = Provider<ReportShareCopier>(
+  (ref) => const CacheReportShareCopier(cacheFolder: getTemporaryDirectory),
+);
+
+/// Opens a built report's file and copies it for "Share" (S06-13 AC5).
+final reportFilesProvider = Provider<BuiltReportFiles>(
+  (ref) => BuiltReportFiles(
+    store: ref.watch(fileStoreProvider),
+    opener: ref.watch(documentOpenerProvider),
+    copier: ref.watch(reportShareCopierProvider),
+  ),
+);

@@ -5,6 +5,7 @@ library;
 import 'package:intl/intl.dart';
 
 import 'formatting.dart';
+import 'report/form_definition.dart';
 
 /// The menu item and the screen's title (S03-20 AC1).
 const aboutLabel = 'About';
@@ -29,10 +30,10 @@ final _wholeMegabytes = NumberFormat('#,##0.#', 'en_US');
 String formatStorageLimit(int bytes) =>
     '${_wholeMegabytes.format(bytes / 1000000)} MB';
 
-/// The "Important" section's paragraphs, in order (S03-20 AC2). The last
-/// two (O13) name the imagery provider and the most imagery the phone
-/// keeps, [maxImageryBytes] (`maxTileStoreBytes`).
-List<String> importantParagraphs({required int maxImageryBytes}) => [
+/// RPT-11's three sentences: the first three of "Important" (S03-20 AC2),
+/// which the annual report's cover prints too (S06-12 AC3). One list, so
+/// About and the cover can't drift apart.
+List<String> disclaimerParagraphs() => const [
   "Wildlife Plan Tracker isn't affiliated with or endorsed by the Texas "
       'Parks and Wildlife Department (TPWD).',
   "Using it doesn't guarantee that your appraisal district will approve "
@@ -40,6 +41,14 @@ List<String> importantParagraphs({required int maxImageryBytes}) => [
   'You are responsible for what you submit to your appraisal district. '
       "Check it against your plan, TPWD's guidelines and your district's "
       'requirements.',
+];
+
+/// The "Important" section's paragraphs, in order (S03-20 AC2): RPT-11's
+/// three ([disclaimerParagraphs]), then the rest. The last two (O13) name
+/// the imagery provider and the most imagery the phone keeps,
+/// [maxImageryBytes] (`maxTileStoreBytes`).
+List<String> importantParagraphs({required int maxImageryBytes}) => [
+  ...disclaimerParagraphs(),
   "The app doesn't give tax or legal advice.",
   'Showing or saving map imagery tells the imagery provider, the USGS '
       'National Map, roughly which area the map shows. Nothing else is sent.',
@@ -65,6 +74,30 @@ const countyListFailedMessage = "The county list couldn't be loaded.";
 const ecoregionListFailedMessage = "The ecoregion list couldn't be loaded.";
 const practiceCatalogFailedMessage = "The practice catalog couldn't be loaded.";
 const mapImageryFailedMessage = "The map imagery source couldn't be loaded.";
+
+/// The row of TPWD's annual report form (S06-2 AC8) when its file can't
+/// be loaded.
+const annualReportFormFailedMessage =
+    "The annual report form couldn't be loaded.";
+
+/// About's row for TPWD's annual report form (S06-2 AC8; D39), built from
+/// the form's file: its name ("Wildlife Management Annual Report (PWD-888,
+/// 07/08) and TPWD's logo as the form prints it", without the logo's words
+/// when the file carries no logo), its publisher, and TPWD's credit lines,
+/// the wording's and then the logo's.
+({String name, String publisher, List<String> credits}) formSourceRow(
+  FormDefinition form,
+) {
+  final logo = form.logo;
+  final source = form.source;
+  return (
+    name:
+        '${source.title} (${source.code}, ${form.revision})'
+        "${logo == null ? '' : " and TPWD's logo as the form prints it"}",
+    publisher: source.publisher,
+    credits: [source.credit, ?logo?.credit],
+  );
+}
 
 /// The row of the state outline and county lines (S04-17 AC9) when their
 /// file can't be loaded.

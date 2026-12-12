@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -40,7 +39,8 @@ const _exportWorkPrefix = 'backup-work-';
 /// A backup holds `manifest.json`, a copy of the database made with
 /// `VACUUM INTO`, and every file under the file store's folders whose path
 /// the store would build (S03-23). A restore reads the zip as untrusted
-/// input (F7): it checks the listing, the manifest and the sizes before it
+/// input (F7): it checks the manifest's versions first (D56), then the
+/// listing, the rest of the manifest and the sizes, before it
 /// writes anything, unpacks into a fresh staging folder, checks every
 /// file's size and SHA-256 and the database's integrity and version there,
 /// and only then, once the user confirms, swaps it in ([RestoreSwap]).
@@ -219,22 +219,15 @@ class BackupService {
       throw BackupException(BackupProblem.tooLarge, '$zipSize bytes');
     }
     final entries = await archive.list(zip);
-    checkBackupListing(entries, sizeLimit: sizeLimit);
-    final BackupManifest manifest;
-    try {
-      manifest = BackupManifest.parse(
-        utf8.decode(
-          await archive.read(
-            zip,
-            manifestEntryName,
-            maxBytes: manifestSizeLimit,
-          ),
-        ),
-      );
-    } on FormatException catch (error) {
-      throw BackupException(BackupProblem.damaged, '$error');
-    }
-    checkBackupManifest(manifest, entries, schemaVersion: db.schemaVersion);
+    // "Newer version?" first (S06-20, D56): only the manifest is read
+    // before the rest of the listing is judged.
+    final manifest = await checkBackup(
+      entries,
+      readManifest: () =>
+          archive.read(zip, manifestEntryName, maxBytes: manifestSizeLimit),
+      schemaVersion: db.schemaVersion,
+      sizeLimit: sizeLimit,
+    );
 
     final root = await appFolder();
     final unpacked = manifest.files.fold(0, (sum, file) => sum + file.size);

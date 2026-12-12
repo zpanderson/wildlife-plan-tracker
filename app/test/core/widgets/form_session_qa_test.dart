@@ -12,7 +12,14 @@
 // the form itself until its `go` has run, and never longer: a second call
 // meanwhile returns at once, a `go` that throws still ends it, and a form
 // replaced before its frame runs no `go` and leaves nothing closing.
+//
+// QA Sprint 6 round 4 (2026-12-10), S06-9's change to `save`: a refused
+// write shows its message while the form is open (also after Back said
+// "Saving…"), and nothing once the form has gone; and every form in
+// `lib/` that holds a session, the item editor among them, keeps S05-19's
+// rules.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +29,7 @@ import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/app/notifications.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/widgets/discard_guard.dart';
 
 import '../../support/discard_helpers.dart';
@@ -419,6 +427,122 @@ void main() {
       unawaited(app.remind('/other'));
       await tester.pumpAndSettle();
       expect(find.text('Other'), findsOneWidget);
+    });
+  });
+
+  group('QA S06-9 (round 4): a refused write, with the form open or gone', () {
+    const refusal = WriteRefused(WriteRefusalReason.invalid, 'QA');
+
+    /// Opens the form changed, taps Save and lets it reach the write.
+    Future<(_App, _Steps, FormSession)> writing(WidgetTester tester) async {
+      final steps = _Steps();
+      final app = _App(_Form(steps: steps));
+      final session = await app.open(tester);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      steps.check.complete(true);
+      await tester.pump();
+      expect(session.phase, FormPhase.writing);
+      return (app, steps, session);
+    }
+
+    testWidgets('QA S06-9 AC5 (round 4): a refusal while the form is open '
+        'shows its message; the form stays with its values, editing, '
+        'changed and registered, and Save can be tapped again', (tester) async {
+      final (app, steps, session) = await writing(tester);
+      steps.write.completeError(refusal);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.widgetWithText(SnackBar, 'Not saved'), findsOneWidget);
+      expect(_formShown, findsOneWidget);
+      expect(session.phase, FormPhase.editing);
+      expect(session.canSave, isTrue);
+      expect(session.isChanged, isTrue);
+      expect(app.guards.count, 1);
+      final field = find.descendant(
+        of: find.byKey(const ValueKey('field')),
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(field).controller.text, 'Feeder 2');
+      expect(_log, isEmpty);
+    });
+
+    testWidgets('QA S06-9 AC5 (round 4): Back while the write is held says '
+        '"Saving…" and the form stays; the refusal then shows its message '
+        'over the form', (tester) async {
+      final (_, steps, session) = await writing(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(_savingShown, findsOneWidget);
+      expect(_formShown, findsOneWidget);
+      steps.write.completeError(refusal);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(_savingShown, findsNothing);
+      expect(find.widgetWithText(SnackBar, 'Not saved'), findsOneWidget);
+      expect(_formShown, findsOneWidget);
+      expect(session.phase, FormPhase.editing);
+    });
+
+    testWidgets('QA S06-9 AC6 (round 4): with the stack replaced while the '
+        'write is held (as a restore or a cold start does), the refusal '
+        'that answers afterwards shows nothing on the screen that replaced '
+        'the form, and throws nothing', (tester) async {
+      final (app, steps, _) = await writing(tester);
+      app.router.go('/other');
+      await tester.pumpAndSettle();
+      expect(_formShown, findsNothing);
+      expect(find.text('Other'), findsOneWidget);
+      steps.write.completeError(refusal);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('Not saved'), findsNothing);
+      expect(find.text('Other'), findsOneWidget);
+      expect(_log, isEmpty);
+    });
+
+    test('QA S06-9 (round 4): every form in lib/ that makes a FormSession '
+        '(seven, the item editor and, from S06-13, the report screen among '
+        'them) makes one, gives it to its '
+        "DiscardGuard, disposes it, waits for no frame itself and doesn't "
+        'wait between leave() and its pop or go (S05-19 AC1, D05-1, '
+        'observation 6)', () {
+      final forms = [
+        for (final file in Directory('lib').listSync(recursive: true))
+          if (file is File &&
+              file.path.endsWith('.dart') &&
+              RegExp(r'= FormSession\(').hasMatch(file.readAsStringSync()))
+            file.path.replaceAll(r'\', '/'),
+      ]..sort();
+      expect(forms, [
+        'lib/features/import/practice_editor_screen.dart',
+        'lib/features/log/entry_form_screen.dart',
+        'lib/features/map/feature_form_screen.dart',
+        'lib/features/properties/property_form_screen.dart',
+        'lib/features/reports/item_editor_screen.dart',
+        // S06-13 AC7 (D43): a build in progress is the screen's unsaved
+        // work.
+        'lib/features/reports/report_screen.dart',
+        'lib/features/schedule/chore_editor.dart',
+      ]);
+      for (final path in forms) {
+        final source = File(path).readAsStringSync();
+        expect(
+          RegExp(r'FormSession\(').allMatches(source),
+          hasLength(1),
+          reason: path,
+        );
+        expect(source, contains('DiscardGuard('), reason: path);
+        expect(source, contains('session: _session'), reason: path);
+        expect(source, contains('_session.dispose();'), reason: path);
+        expect(source, isNot(contains('endOfFrame')), reason: path);
+        for (final match in RegExp(
+          r'_session\.leave\(\);\s*(?://[^\n]*\s*)*(\S[^\n]*)',
+        ).allMatches(source)) {
+          expect(match.group(1), isNot(startsWith('await')), reason: path);
+        }
+      }
     });
   });
 }

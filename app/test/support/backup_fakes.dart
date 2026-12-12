@@ -64,9 +64,18 @@ class FakeBackupService implements BackupService {
 class FakeShareSheet implements ShareSheet {
   final shared = <({String path, String mimeType})>[];
 
+  /// When set, each share throws it, sharing nothing (S06-13 AC5, AC11).
+  Object? failWith;
+
+  /// When set, a share waits for it before it answers.
+  Completer<void>? hold;
+
   @override
-  Future<void> shareFile(File file, {required String mimeType}) async =>
-      shared.add((path: file.path, mimeType: mimeType));
+  Future<void> shareFile(File file, {required String mimeType}) async {
+    if (hold case final hold?) await hold.future;
+    if (failWith case final error?) throw error;
+    shared.add((path: file.path, mimeType: mimeType));
+  }
 }
 
 class FakeBackupFilePicker implements BackupFilePicker {

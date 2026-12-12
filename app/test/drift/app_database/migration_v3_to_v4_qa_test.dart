@@ -340,6 +340,10 @@ const _v5Indexes = [
   'property_boundaries_property',
 ];
 
+/// S06-1 (2026-12-08): the tables and indexes version 6 adds.
+const _v6Tables = ['report_answers', 'reports'];
+const _v6Indexes = ['report_answers_property_year', 'reports_property_year'];
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late SchemaVerifier verifier;
@@ -400,13 +404,20 @@ void main() {
     final (_, db) = await upgrade(_everyTable());
     // S05-1 (2026-12-05): the upgrade runs on to version 5, which adds
     // map_feature_placements and property_boundaries and their indexes.
+    // S06-1 (2026-12-08): and on to version 6, which adds report_answers
+    // and reports and their indexes.
     expect(
       await _names(db, 'index'),
-      [..._v3Indexes, 'map_symbol_choices_property', ..._v5Indexes]..sort(),
+      [
+        ..._v3Indexes,
+        'map_symbol_choices_property',
+        ..._v5Indexes,
+        ..._v6Indexes,
+      ]..sort(),
     );
     expect(
       await _names(db, 'table'),
-      [..._v3Tables, 'map_symbol_choices', ..._v5Tables]..sort(),
+      [..._v3Tables, 'map_symbol_choices', ..._v5Tables, ..._v6Tables]..sort(),
     );
     expect(await _names(db, 'trigger'), isEmpty);
   });
@@ -511,9 +522,29 @@ void main() {
     };
     // S05-1 (2026-12-05): today's schema is version 5, which is version 4
     // and S05-1's two tables and their indexes, compared apart from them.
+    // S06-1 (2026-12-08): today's is version 6: S06-1's two tables and
+    // their indexes are left out too, and file_states is compared with
+    // S06-1's one change undone (kind's list CHECK became "not blank").
+    String undoS061(String key, String value) => key != 'file_states'
+        ? value
+        : value
+              .replaceFirst(
+                'kindTEXTNOTNULL,',
+                "kindTEXTNOTNULLCHECK(kindIN('photo','document')),",
+              )
+              .replaceFirst(
+                'CHECK(length(trim(kind,char(9,10,13,32)))>0),',
+                '',
+              );
     Map<String, String> v4Part(Map<String, String> all) => {
       for (final MapEntry(:key, :value) in all.entries)
-        if (!_v5Tables.contains(key) && !_v5Indexes.contains(key)) key: value,
+        if (![
+          ..._v5Tables,
+          ..._v5Indexes,
+          ..._v6Tables,
+          ..._v6Indexes,
+        ].contains(key))
+          key: undoS061(key, value),
     };
     final dump = v4.DatabaseAtV4((await verifier.schemaAt(4)).newConnection());
     addTearDown(dump.close);
@@ -590,8 +621,8 @@ void main() {
 
       final service = phone.service();
       await service.restore(await service.prepareRestore(zip));
-      // S05-1 (2026-12-05): on to version 5.
-      expect(await phone.db.storedSchemaVersion(), 5);
+      // S05-1 (2026-12-05): on to version 5. S06-1 (2026-12-08): on to version 6.
+      expect(await phone.db.storedSchemaVersion(), 6);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       for (final table in _v3Tables) {
         if (table == 'local_settings') continue; // The phone's own.

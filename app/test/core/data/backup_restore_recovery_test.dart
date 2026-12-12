@@ -32,8 +32,9 @@ Matcher _refused(BackupProblem problem) => throwsA(
 File _backupOf(
   String path,
   List<(String, List<int>)> files, {
-  // S04-2: the app's schema is 4. S05-1 (2026-12-05): it is 5.
-  int schemaVersion = 5,
+  // S04-2: the app's schema is 4. S05-1 (2026-12-05): it is 5. S06-1
+  // (2026-12-08): it is 6.
+  int schemaVersion = 6,
 }) {
   final manifest = BackupManifest(
     createdAt: backupTime,
@@ -196,8 +197,9 @@ void main() {
       final staged = p.join(prepared.staging.path, databaseEntryName);
       expect(opened, [staged]);
       final check = AppDatabase(NativeDatabase(File(staged)));
-      // S04-2: on to 4. S05-1 (2026-12-05): on to 5.
-      expect(await check.storedSchemaVersion(), 5);
+      // S04-2: on to 4. S05-1 (2026-12-05): on to 5. S06-1 (2026-12-08):
+      // on to 6.
+      expect(await check.storedSchemaVersion(), 6);
       expect(await check.schemaShape(), await phone.db.schemaShape());
       await check.close();
       await service.restore(prepared);
@@ -414,8 +416,9 @@ void main() {
       expect(opens, 3);
       await expectOldData(phone);
       // Open on the old data.
-      // S04-2: schema 4. S05-1 (2026-12-05): schema 5.
-      expect(await phone.db.storedSchemaVersion(), 5);
+      // S04-2: schema 4. S05-1 (2026-12-05): schema 5. S06-1 (2026-12-08):
+      // schema 6.
+      expect(await phone.db.storedSchemaVersion(), 6);
     });
 
     test('S03-26 AC6 D03-52: an open that fails once after the swap is tried '

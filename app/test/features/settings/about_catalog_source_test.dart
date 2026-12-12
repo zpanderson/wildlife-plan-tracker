@@ -62,8 +62,10 @@ Future<void> pumpAbout(
 
 // Changed on 2026-12-05 (S04-17 AC9): 5,600 px tall, as About has one more
 // row (the state and county lines), so the whole list is still built.
+// Changed on 2026-12-08 (S06-2 AC8): 6,400 px, for the annual report
+// form's row.
 void useTallScreen(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 5600);
+  tester.view.physicalSize = const Size(1080, 6400);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
 }
@@ -88,7 +90,9 @@ void main() {
       'its name, "Retrieved Nov 30, 2026" and its 3 links, which open '
       'through openLink', (tester) async {
     useTallScreen(tester);
-    expect(bundled.version, 4);
+    // S06-16: version 5 keeps version 4's source.
+    expect(bundled.version, 5);
+    expect(bundled.source, v4Source);
     final opener = FakeLinkOpener();
     await pumpAbout(tester, catalog: bundled, opener: opener);
     expect(catalogRow(tester), [v4Source, 'Retrieved Nov 30, 2026', ...links]);

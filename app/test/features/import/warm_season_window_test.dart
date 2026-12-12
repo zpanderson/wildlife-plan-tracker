@@ -29,8 +29,9 @@ void main() {
     (tester) async {
       useTallScreen(tester);
       final catalog = diskCatalog();
-      // Version 3's window, kept by version 4 (S03-32 AC3).
-      expect(catalog.version, 4);
+      // Version 3's window, kept by version 4 (S03-32 AC3) and version 5
+      // (S06-16 AC1).
+      expect(catalog.version, 5);
       expect(
         catalog.byKey('food_plots_warm_season')!.defaultWindow,
         TimingWindow(4, 5),

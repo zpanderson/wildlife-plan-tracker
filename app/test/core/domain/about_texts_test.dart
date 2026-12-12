@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/domain/about_texts.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 
 import '../../support/test_app.dart' show diskCatalog;
 
@@ -30,6 +34,17 @@ void main() {
       importantParagraphs(maxImageryBytes: 1250 * 1000 * 1000)[5],
       contains('up to 1,250 MB,'),
     );
+  });
+
+  test('S06-12 AC3: RPT-11\'s three sentences, which the report\'s cover '
+      'prints, are "Important"\'s first three, from one list', () {
+    expect(disclaimerParagraphs(), hasLength(3));
+    for (final bytes in [1, 500 * 1000 * 1000]) {
+      expect(
+        importantParagraphs(maxImageryBytes: bytes).take(3),
+        disclaimerParagraphs(),
+      );
+    }
   });
 
   test('S03-20 AC2: storage limits read in whole megabytes', () {
@@ -83,5 +98,65 @@ void main() {
       DateTime.utc(2026, 11, 28),
     );
     expect(sourceRetrievedOn('retrieved 2026-02-30', 'soon'), isNull);
+  });
+
+  group('S06-2 AC8: the annual report form\'s row, from the form\'s file', () {
+    final bundled = parseFormDefinition(
+      File('assets/forms/pwd_888.json').readAsStringSync(),
+    );
+
+    test('S06-2 AC8: the bundled form: its name with "and TPWD\'s logo as the '
+        'form prints it", TPWD\'s name and both credit lines, the wording\'s '
+        'first', () {
+      final row = formSourceRow(bundled);
+      expect(
+        row.name,
+        'Wildlife Management Annual Report (PWD-888, 07/08) and TPWD\'s logo '
+        'as the form prints it',
+      );
+      expect(row.publisher, 'Texas Parks and Wildlife Department');
+      expect(row.credits, [
+        'Information courtesy Texas Parks and Wildlife Department © 2008',
+        'Artwork courtesy Texas Parks and Wildlife Department © 2008',
+      ]);
+    });
+
+    test('S06-2 AC8: built from the file: a form with no logo entry names no '
+        'logo and has the wording\'s credit alone; other words in the file '
+        'show as the file has them', () {
+      final source = bundled.source;
+      final noLogo = FormDefinition(
+        format: 1,
+        version: 2,
+        form: 'pwd888',
+        number: 'PWD 888-W7000',
+        revision: '09/27',
+        source: FormSource(
+          name: source.name,
+          publisher: 'Fixture publisher',
+          title: 'Fixture report',
+          code: 'FIX-9',
+          url: source.url,
+          sha256: source.sha256,
+          retrieved: source.retrieved,
+          credit: 'Information courtesy Fixture © 2027',
+          terms: source.terms,
+        ),
+        logo: null,
+        catalogNotOnForm: const [],
+        parts: const [],
+      );
+      final row = formSourceRow(noLogo);
+      expect(row.name, 'Fixture report (FIX-9, 09/27)');
+      expect(row.publisher, 'Fixture publisher');
+      expect(row.credits, ['Information courtesy Fixture © 2027']);
+    });
+
+    test('S06-2 AC8: the failed row\'s message', () {
+      expect(
+        annualReportFormFailedMessage,
+        "The annual report form couldn't be loaded.",
+      );
+    });
   });
 }

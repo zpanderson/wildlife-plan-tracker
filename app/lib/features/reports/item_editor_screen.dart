@@ -1,0 +1,447 @@
+import 'package:flutter/services.dart' show MaxLengthEnforcement;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/app/app_routes.dart';
+import '../../core/app/report_providers.dart';
+import '../../core/catalog/form_file_provider.dart';
+import '../../core/data/providers.dart';
+import '../../core/domain/about_texts.dart' show annualReportFormFailedMessage;
+import '../../core/domain/report/answer_rules.dart';
+import '../../core/domain/report/form_definition.dart';
+import '../../core/domain/report/form_values.dart';
+import '../../core/domain/report/report_review.dart';
+import '../../core/domain/text_input.dart';
+import '../../core/widgets/discard_guard.dart';
+import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/system_bar.dart';
+import 'report_screen.dart' show reportLoadFailedMessage;
+
+/// An item's editor (S06-9 AC1 to AC3, AC5, AC8, AC9; design 6.1; D31,
+/// D41, D42, D45): the fields of item [itemKey] of property [propertyId]'s
+/// form for [year], by kind, each showing the year's answer or else the
+/// app's value. Save writes only the fields that changed, each as its own
+/// answer (S06-4 AC3), and closes; leaving with changes asks first.
+///
+/// The certification's item is never offered (design 7: the date is left
+/// for ink), nor an item the form doesn't have: [notFound] shows instead.
+class ReportItemEditorScreen extends ConsumerWidget {
+  const ReportItemEditorScreen({
+    super.key,
+    required this.propertyId,
+    required this.year,
+    required this.itemKey,
+    required this.notFound,
+  });
+
+  final String propertyId;
+  final int year;
+  final String itemKey;
+
+  /// What shows for an item the editor doesn't offer.
+  final Widget notFound;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final report = ref.watch(
+      yearReportProvider((propertyId: propertyId, year: year)),
+    );
+    final loaded = report.value;
+    if (loaded == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: report.hasError
+              ? Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    ref.watch(formDefinitionProvider).hasError
+                        ? annualReportFormFailedMessage
+                        : reportLoadFailedMessage,
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
+    final filled = loaded.filledForm;
+    final item = filled.items
+        .where((item) => item.item.key == itemKey && isReviewed(item.item))
+        .firstOrNull;
+    if (item == null) return notFound;
+    return _ItemForm(
+      key: ValueKey('item-editor-$itemKey'),
+      propertyId: propertyId,
+      year: year,
+      form: filled.form,
+      item: item,
+      filled: filled,
+    );
+  }
+}
+
+/// One field the editor edits: its definition, where it sits, and what it
+/// opened with.
+final class _Edited {
+  _Edited(this.def, this.depth, this.label, this.opened);
+
+  final FormFieldDef def;
+  final int depth;
+  final String label;
+
+  /// The field as worked out when the editor opened.
+  final FilledField opened;
+}
+
+class _ItemForm extends ConsumerStatefulWidget {
+  const _ItemForm({
+    super.key,
+    required this.propertyId,
+    required this.year,
+    required this.form,
+    required this.item,
+    required this.filled,
+  });
+
+  final String propertyId;
+  final int year;
+  final FormDefinition form;
+
+  /// The item as worked out now: its app values follow the year's rows.
+  final FilledItem item;
+  final FilledForm filled;
+
+  @override
+  ConsumerState<_ItemForm> createState() => _ItemFormState();
+}
+
+class _ItemFormState extends ConsumerState<_ItemForm> {
+  final _formKey = GlobalKey<FormState>();
+
+  /// The item's fields in the form's order, details after the field they
+  /// belong to; fields of a kind this build doesn't know are labels only
+  /// and take no answer.
+  late final List<_Edited> _fields = () {
+    final fields = <_Edited>[];
+    void walk(List<FormFieldDef> defs, int depth, String? parentLabel) {
+      for (final def in defs) {
+        final filled = widget.filled[def.fullKey];
+        if (filled != null) {
+          fields.add(
+            _Edited(
+              def,
+              depth,
+              fieldLabel(def, widget.item.item, parentLabel: parentLabel),
+              filled,
+            ),
+          );
+        }
+        walk(def.fields, depth + 1, def.label ?? parentLabel);
+      }
+    }
+
+    walk(widget.item.item.fields, 0, null);
+    return fields;
+  }();
+
+  /// What each field opened with, by key: its answer, or null for none
+  /// (D41: Save passes it beside what the editor has now).
+  late final Map<String, String?> _opened = {
+    for (final field in _fields)
+      if (_takesAnswer(field.def))
+        field.def.fullKey: field.opened.isAnswered ? field.opened.value : null,
+  };
+
+  /// Each field's answer now; null is "Use the app's value".
+  late final Map<String, String?> _answers = {..._opened};
+
+  /// The blanks' texts, by key.
+  late final Map<String, TextEditingController> _texts = {
+    for (final field in _fields)
+      if (_isText(field.def))
+        field.def.fullKey: TextEditingController(text: field.opened.value),
+  };
+
+  late final _session = FormSession(inputs: _inputs);
+
+  static bool _isText(FormFieldDef def) =>
+      def.kind == FormFieldKind.text || def.kind == FormFieldKind.longText;
+
+  static bool _takesAnswer(FormFieldDef def) =>
+      def.kind != FormFieldKind.unknown;
+
+  @override
+  void dispose() {
+    _session.dispose();
+    for (final controller in _texts.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  /// The editor's raw inputs for "Discard changes?" (D31, D42): each
+  /// field's answer as Save would write it, the blanks as typed.
+  Object? _inputs() => FormInput([
+    for (final key in _opened.keys) _valueOf(key),
+  ], listenables: _texts.values);
+
+  /// Field [key]'s answer now: a blank's text once the user has typed in
+  /// it, else what its box or choice holds; null for the app's value.
+  String? _valueOf(String key) {
+    final answer = _answers[key];
+    if (answer == null) return null;
+    return _texts[key]?.text ?? answer;
+  }
+
+  /// The app's value of field [key] now (the year's rows may have changed
+  /// since the editor opened).
+  String _appValue(String key) {
+    final field = widget.filled[key];
+    if (field == null) return '';
+    return field.isAnswered ? (field.appValue ?? '') : field.value;
+  }
+
+  void _set(String key, String value) => setState(() => _answers[key] = value);
+
+  /// "Use the app's value" (S06-9 AC3): the field shows the app's value,
+  /// and Save writes null.
+  void _useAppValue(String key) {
+    setState(() {
+      _answers[key] = null;
+      _texts[key]?.text = _appValue(key);
+    });
+  }
+
+  void _close() {
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      router.pop();
+    } else {
+      router.go(AppRoutes.annualReport(widget.propertyId, widget.year));
+    }
+  }
+
+  /// Save (S06-9 AC2, AC5): checks the fields, then writes the changed
+  /// ones (S06-4 AC3) and closes. A refused write shows its message and
+  /// the editor stays with what was typed (D45).
+  Future<void> _save() => _session.save(
+    check: () => validateAndReveal(_formKey.currentState!),
+    write: () => ref
+        .read(reportAnswerRepositoryProvider)
+        .saveAnswers(
+          widget.form,
+          propertyId: widget.propertyId,
+          year: widget.year,
+          opened: _opened,
+          values: {for (final key in _opened.keys) key: _valueOf(key)},
+        ),
+    refused: answersSaveFailedMessage,
+    done: (_) {
+      _session.leave();
+      _close();
+    },
+  );
+
+  /// The validation of field [key]'s [text] as typed (NFR-14; S06-4 AC2):
+  /// "Use 200 characters or fewer". Only an answer is checked: while the
+  /// field shows the app's value, which Save doesn't write, its length
+  /// never blocks Save (D06-2).
+  String? _textError(FormFieldDef def, String key, String? text) {
+    final max = def.maxLength;
+    if (max == null || text == null || _answers[key] == null) return null;
+    return maxLengthError(text, max);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final item = widget.item.item;
+    return DiscardGuard(
+      session: _session,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(item.title),
+          actions: [
+            TextButton(
+              key: const ValueKey('item-editor-save'),
+              onPressed: _save,
+              child: const Text(saveAnswersLabel),
+            ),
+          ],
+        ),
+        body: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(item.title, style: theme.textTheme.titleMedium),
+                if (item.note case final note?) ...[
+                  const SizedBox(height: 4),
+                  Text(note, style: theme.textTheme.bodySmall),
+                ],
+                const SizedBox(height: 8),
+                ..._fieldWidgets(context),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _fieldWidgets(BuildContext context) {
+    final theme = Theme.of(context);
+    final widgets = <Widget>[];
+    final groups = <String>{};
+    for (final field in _fields) {
+      final def = field.def;
+      final key = def.fullKey;
+      final indent = EdgeInsets.only(left: 16.0 * field.depth);
+      if (def.group case final group? when groups.add(group)) {
+        widgets.add(
+          Padding(
+            padding: indent.copyWith(top: 8),
+            child: Text(group, style: theme.textTheme.titleSmall),
+          ),
+        );
+      }
+      widgets.add(
+        Padding(
+          key: ValueKey('item-field-$key'),
+          padding: indent.copyWith(top: 4, bottom: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [_input(context, field), ..._underField(context, field)],
+          ),
+        ),
+      );
+    }
+    return widgets;
+  }
+
+  /// The field's input, by kind (S06-9 AC1).
+  Widget _input(BuildContext context, _Edited field) {
+    final def = field.def;
+    final key = def.fullKey;
+    final shown = _answers[key] ?? _appValue(key);
+    switch (def.kind) {
+      case FormFieldKind.check:
+        return CheckboxListTile(
+          key: ValueKey('item-check-$key'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: shown == answerYes,
+          title: Text(field.label),
+          onChanged: (checked) =>
+              _set(key, checked == true ? answerYes : answerNo),
+        );
+      case FormFieldKind.choice:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(field.label),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final option in def.options)
+                  ChoiceChip(
+                    key: ValueKey('item-choice-$key-${option.key}'),
+                    label: Text(option.label),
+                    selected: shown == option.key,
+                    // Tapping the chosen option again chooses neither.
+                    onSelected: (selected) =>
+                        _set(key, selected ? option.key : choiceNeither),
+                  ),
+              ],
+            ),
+          ],
+        );
+      case FormFieldKind.text || FormFieldKind.longText:
+        final long = def.kind == FormFieldKind.longText;
+        return TextFormField(
+          key: ValueKey('item-text-$key'),
+          controller: _texts[key],
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          decoration: InputDecoration(
+            labelText: field.label,
+            border: const OutlineInputBorder(),
+            errorMaxLines: 3,
+          ),
+          minLines: long ? 3 : 1,
+          maxLines: long ? 10 : 3,
+          // The counter of a box of several lines; never a limit while
+          // typing: the error says it (NFR-14).
+          maxLength: long ? def.maxLength : null,
+          maxLengthEnforcement: MaxLengthEnforcement.none,
+          buildCounter: _counter,
+          textCapitalization: TextCapitalization.sentences,
+          validator: (text) => _textError(def, key, text),
+          onChanged: (text) => _set(key, text),
+        );
+      case FormFieldKind.unknown:
+        // A kind this build doesn't know: its label only (D16).
+        return Text(field.label, key: ValueKey('item-unknown-$key'));
+    }
+  }
+
+  /// A box's counter, "12/2,000" (S06-9 AC1): the user-perceived
+  /// characters typed, as Flutter's own counter counts them, then the
+  /// limit with its comma, as "Use 2,000 characters or fewer" writes it.
+  /// A screen reader hears how many are left, as with Flutter's counter.
+  static Widget? _counter(
+    BuildContext context, {
+    required int currentLength,
+    required bool isFocused,
+    required int? maxLength,
+  }) {
+    if (maxLength == null) return null;
+    final theme = Theme.of(context);
+    final over = currentLength > maxLength;
+    return Text(
+      characterCounterText(currentLength, maxLength),
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: over
+            ? theme.colorScheme.error
+            : theme.colorScheme.onSurfaceVariant,
+      ),
+      overflow: TextOverflow.ellipsis,
+      semanticsLabel: MaterialLocalizations.of(context)
+          .remainingTextFieldCharacterCount(
+            (maxLength - currentLength).clamp(0, maxLength),
+          ),
+    );
+  }
+
+  /// Under a field: "Copied from 2025" while its copied answer is as
+  /// opened, and "Use the app's value" while it has an answer.
+  List<Widget> _underField(BuildContext context, _Edited field) {
+    final key = field.def.fullKey;
+    if (!_takesAnswer(field.def)) return const [];
+    final theme = Theme.of(context);
+    final answer = _valueOf(key);
+    final copied = field.opened.copiedFromYear;
+    return [
+      if (copied != null && answer != null && answer == _opened[key])
+        Text(
+          copiedFromText(copied),
+          key: ValueKey('item-copied-$key'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      if (answer != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: ValueKey('item-use-app-$key'),
+            onPressed: () => _useAppValue(key),
+            child: const Text(useAppValueLabel),
+          ),
+        ),
+    ];
+  }
+}

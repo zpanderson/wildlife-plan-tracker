@@ -454,8 +454,8 @@ class FormSession extends ChangeNotifier {
   ///   "Discard changes?", and after "Discard" nothing is written.
   /// - [write] (busy): the write, and any wait it starts first. A refusal
   ///   ([isWriteRefusal]) shows [refused] and calls [onRefused]; the form
-  ///   stays with its values and Save can be tapped again. Any other error
-  ///   goes on.
+  ///   stays with its values and Save can be tapped again. A refusal after
+  ///   the form has gone shows nothing. Any other error goes on.
   /// - [done] (busy) with what [write] returned: where the form goes. It
   ///   calls [leave] just before it pops or goes; the form has left when it
   ///   ends, even with an error.
@@ -500,6 +500,10 @@ class FormSession extends ChangeNotifier {
         saved = await write();
       } catch (error) {
         if (!isWriteRefusal(error)) rethrow;
+        // A refusal that answers after the form has gone shows nothing
+        // (D48, S06-9 AC6): the messenger is the app's, and would show it
+        // over whatever replaced the form.
+        if (!current()) return;
         messenger?.showSnackBar(SnackBar(content: Text(refused)));
         onRefused?.call();
         return;

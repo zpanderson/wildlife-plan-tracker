@@ -88,4 +88,70 @@ void main() {
     expect(isUuid('0b7c6a52-3f1e-4d2a-9c8b-5e4f3a2b1c0d/'), isFalse);
     expect(isUuid('..'), isFalse);
   });
+
+  group('S06-1 AC7: FileKind.report', () {
+    const property = '11111111-2222-4333-8444-555555555555';
+    const row = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
+    test('S06-1 AC7: a built report is reports/<propertyId>/<id>.pdf, and '
+        'tryParse round trips it', () {
+      expect(FileKind.report.extensions, ['pdf']);
+      final key = FileKey(
+        kind: FileKind.report,
+        propertyId: property,
+        rowId: row,
+        extension: 'pdf',
+      );
+      expect(key.relativePath, 'reports/$property/$row.pdf');
+      final parsed = FileKey.tryParse('reports/$property/$row.pdf');
+      expect(parsed, key);
+      expect(parsed!.kind, FileKind.report);
+      expect(parsed.relativePath, key.relativePath);
+    });
+
+    test("S06-1 AC7: tryParse refuses a segment that isn't a checked id, "
+        'another extension, a deeper or shallower path, and the key refuses '
+        'ids that are not UUIDs', () {
+      for (final path in [
+        'reports/not-a-uuid/$row.pdf',
+        'reports/$property/not-a-uuid.pdf',
+        'reports/$property/$row.jpg',
+        'reports/$property/$row.PDF',
+        'reports/$property/$row',
+        'reports/$property/.pdf',
+        'reports/$property/display/$row.pdf',
+        'reports/$row.pdf',
+        'reports/../$property/$row.pdf',
+        'report/$property/$row.pdf',
+      ]) {
+        expect(FileKey.tryParse(path), isNull, reason: path);
+      }
+      expect(
+        () => FileKey(
+          kind: FileKind.report,
+          propertyId: '../x',
+          rowId: row,
+          extension: 'pdf',
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => FileKey(
+          kind: FileKind.report,
+          propertyId: property,
+          rowId: row,
+          extension: 'docx',
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('S06-1 AC7: storedFileFolders includes reports, after the two '
+        'there were', () {
+      expect(storedFileFolders, ['documents', 'photos', 'reports']);
+      expect(reportStem(property, row), 'reports/$property/$row');
+      expect(reportStem('x', row), isNull);
+      expect(reportStem(property, 'x'), isNull);
+    });
+  });
 }

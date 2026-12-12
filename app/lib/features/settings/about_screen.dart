@@ -9,8 +9,10 @@ import '../../core/app_version.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/catalog/county_directory_provider.dart';
 import '../../core/catalog/ecoregion_data_provider.dart';
+import '../../core/catalog/form_file_provider.dart';
 import '../../core/domain/about_texts.dart';
 import '../../core/domain/map/symbol_credits.dart';
+import '../../core/domain/report/form_definition.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/reference_lines_provider.dart';
 import '../../core/map/tile_store.dart' show maxTileStoreBytes;
@@ -68,6 +70,7 @@ class AboutScreen extends ConsumerWidget {
           ..._countySources(ref),
           ..._ecoregionSources(ref),
           ..._catalogSources(ref),
+          ..._formSources(ref),
           ..._imagerySources(ref),
           ..._referenceLineSources(ref),
           // The map icons' credits, from the library's own pictures: no
@@ -152,6 +155,30 @@ class AboutScreen extends ConsumerWidget {
         _ => const [_LoadingRow()],
       };
 
+  /// TPWD's annual report form and its logo (S06-2 AC8; D39, O63): the
+  /// form's name, TPWD's name, the date and address it was retrieved from,
+  /// and TPWD's credit lines, all from the form's file.
+  List<Widget> _formSources(WidgetRef ref) =>
+      switch (ref.watch(formDefinitionProvider)) {
+        AsyncValue(hasValue: true, :final value?) => [_formSourceRow(value)],
+        AsyncValue(hasError: true) => const [
+          _FailedRow(annualReportFormFailedMessage),
+        ],
+        _ => const [_LoadingRow()],
+      };
+
+  Widget _formSourceRow(FormDefinition form) {
+    final row = formSourceRow(form);
+    return _SourceRow(
+      key: const ValueKey('about-annual-report-form'),
+      name: row.name,
+      lines: [row.publisher],
+      retrievedOn: form.source.retrieved,
+      links: [?Uri.tryParse(form.source.url)],
+      notes: row.credits,
+    );
+  }
+
   /// The map imagery's credit, from `base_layer.json`'s default layer.
   List<Widget> _imagerySources(WidgetRef ref) => switch (ref.watch(
     baseLayersProvider,
@@ -212,18 +239,25 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// One source: its name, "Retrieved Nov 30, 2026" and its links, each opening
-/// with [openLink] (its offline message applies).
+/// One source: its name, any [lines] under it (such as its publisher),
+/// "Retrieved Nov 30, 2026", its links, each opening with [openLink] (its
+/// offline message applies), and any [notes] after them (such as the
+/// credit lines its terms require).
 class _SourceRow extends ConsumerWidget {
   const _SourceRow({
+    super.key,
     required this.name,
     required this.retrievedOn,
     required this.links,
+    this.lines = const [],
+    this.notes = const [],
   });
 
   final String name;
   final DateTime? retrievedOn;
   final List<Uri> links;
+  final List<String> lines;
+  final List<String> notes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -235,6 +269,8 @@ class _SourceRow extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(name, style: theme.textTheme.bodyMedium),
+          for (final line in lines)
+            Text(line, style: theme.textTheme.bodyMedium),
           if (date != null)
             Text(
               retrievedLabel(date),
@@ -256,6 +292,8 @@ class _SourceRow extends ConsumerWidget {
                 style: const TextStyle(decoration: TextDecoration.underline),
               ),
             ),
+          for (final note in notes)
+            Text(note, style: theme.textTheme.bodySmall),
         ],
       ),
     );
