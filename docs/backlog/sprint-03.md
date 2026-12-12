@@ -2940,6 +2940,7 @@ round 2b.
 ### S03-27 Drive sharing spike: two accounts, one folder, `drive.file`
 
 Status: In progress (2026-12-12: the prototype and its workflow built; AC5 to AC7 wait for the owner's run)
+Carried to Sprint 7 as S07-18 (`docs/backlog/sprint-07.md`, 2026-12-12).
 Traces: Release phases (Phase 0 spike: "Drive sharing between two accounts under drive.file"), Risks ("A spouse's app can't read a shared folder under the narrow drive.file permission"), SYN-2, SYN-3, SYN-7, SYN-9, USR-4, USR-7, NFR-6; O6 (the spike runs during Sprint 3)
 
 **The owner's setup is done (Q96; main session, 2026-12-12).** The owner
