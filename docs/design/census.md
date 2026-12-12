@@ -4,6 +4,36 @@ Written by the architect on 2026-12-12, at `sprint-07`'s first commit,
 `e43b36e` (v0.6.0 released; schema v6). Line numbers are that commit's;
 every reference also names what to search for.
 
+> **Revision of 2026-12-12 for O75.** The owner accepted D57 to D65 (O74)
+> and answered Q241 against the recommendation: "I think it should just
+> stay in log work for consistency." (O75). So there is no "Census" row
+> on Home, no tab and no Census screen. This revision moves what that
+> screen held and changes nothing that is stored.
+>
+> - **6.1 is rewritten.** A count, an observation, another survey and a
+>   harvest record are logged through "Log work" and its form, and are
+>   listed, opened, changed and deleted as every entry is. A count in
+>   progress is found again by a banner on Home and Entries. The herd
+>   figures show on the count's own entry. Visible acres are managed
+>   from the route's sheet on the map, and the species list from
+>   Property details.
+> - **What follows from it:** finding C10; 6.4 ("The practice", "Entries
+>   made before v0.7.0", "Deletes"); 6.5; a sentence in 6.10; 6.11's row
+>   for charts; 6.12; risks 7 and 14 and the new risks 15 and 16;
+>   section 12; and a sentence each in sections 1, 2 and 7.
+> - **Section 8:** Q240 to Q247 are marked answered (O74 to O81). Q248
+>   is new: whether Home should also show the season's herd figures.
+> - **Section 9:** S07-5, S07-6, S07-7 and S07-12 are rewritten; S07-8
+>   to S07-11 change where their screens are; "other surveys" moved from
+>   S07-10 to S07-7; S07-3 and S07-4 gain a line each; S07-7 now comes
+>   before the forms. No story has gone and none is renumbered.
+> - **No decision is amended.** D57 to D65 stand as accepted. Sections
+>   5, 6.2, 6.3 and 6.6 to 6.9 are as they were: no table, column,
+>   stored word, rule, figure, CSV column or fill rule changes.
+>
+> App code is the same at this revision's commit (`97504e0`) as at
+> `e43b36e`, so the line numbers hold.
+
 Sprint 7 (v0.7.0) builds the MVP part of "Census and wildlife
 observations": survey forms (CEN-1), the spotlight route and its runs
 (CEN-3), the herd figures (CEN-4), harvest records (CEN-6), the species
@@ -40,7 +70,9 @@ route's **visible acres are kept with the route, by date**, as places are
 `species.json` CLAUDE.md lists and the repository doesn't have. The herd
 figures follow TPWD's published method, which pools the season (total
 visible acres divided by total deer) rather than averaging ratios (D60).
-No new package is needed.
+No new package is needed. Since O75, census has no screen of its own: it
+is logged through "Log work" and shown on the entry screens (6.1), which
+suits D57 and changes no table and no decision.
 
 ## 2. What was checked
 
@@ -72,6 +104,16 @@ No new package is needed.
   tabs).
 - **TPWD's guidance,** fetched from tpwd.texas.gov on 2026-12-12 and read
   as data (section 5 and section 13).
+- **For the revision of 2026-12-12 (O75):** `features/log/` (how
+  `/log/new`, `/log/<id>` and `/log/<id>/edit` open, what the Log work
+  form holds and how it saves; `entry_form_screen.dart` was not read
+  line by line), `features/home/`, `features/plan/plan_screen.dart`,
+  `features/properties/property_details_screen.dart` and
+  `map_icons_row.dart`, `features/map/feature_sheet.dart`,
+  `features/reports/report_screen.dart`, `core/widgets/entry_tile.dart`,
+  `log_work_fab.dart` and `schedule_widgets.dart`, the router
+  (`app.dart:350` to `:403`), and every caller of `AppRoutes.logPick`,
+  `logPractice`, `entry` and `editEntry`. Nothing was run.
 - **Two throwaway checks** outside the repository: SQLite's handling of
   text in an INTEGER column with and without a `typeof` CHECK, and TPWD's
   worked examples recomputed (section 6.3).
@@ -235,9 +277,12 @@ and ends at 12:50 AM is right. D64, and Q244.
 
 ### C10. The log feature must open census records without importing them (low)
 
-D10: a feature imports `core/` and itself. Section 6.1 routes by a pure
-function and `AppRoutes`, as the log and map features already reach each
-other.
+D10: a feature imports `core/` and itself. Since O75 this is met by where
+the code is, not by routing: the census forms, the tally and the entry's
+census part are the log feature's own (6.1, 6.12), and which form opens
+is a pure function in `core/domain/census/`. The map's "Visible acres"
+and the properties' "Species" are reached through `AppRoutes`, as the
+log and map features already reach each other.
 
 ## 5. What TPWD asks for
 
@@ -316,50 +361,99 @@ hundredth and is named in the worked examples.
 
 ### 6.1 What the user does
 
-**Where census lives.** Not a fifth tab. Three ways in, none new to learn:
+Rewritten on 2026-12-12 for O75. Each choice has its reason, marked
+*Why*.
 
-1. **"Log work"**, as for any work (LOG-1). After "Pick a practice"
-   (`features/log/pick_practice_screen.dart:128`), a census practice with
-   a form of its own opens that form: "Spotlight counts" the spotlight
-   count, "Incidental observations" an observation, "Harvest records" a
-   harvest record. Which form is one pure function of the practice's
-   `catalogKey` (`censusFormFor`, in `core/domain/census/`), and the route
-   is built in `core/app/app_routes.dart`, so the log feature imports
-   nothing of census (D10). Every other practice opens the Log work form
-   as today; for a census practice that form gains one row, "Add species
-   counts", which makes the entry a survey.
-2. **A "Census" row on Home**, beside "Annual report"
-   (`features/home/plan_dashboard.dart:79`), with the year's state in one
-   line ("2 of 3 spotlight counts · 14.00 acres per deer"). It opens the
-   Census screen, outside the shell, at
-   `/properties/<id>/census?year=<year>`, for the year Home shows.
-3. **Entries.** A census entry is in the Entries tab like any entry. Its
-   tile (`core/widgets/entry_tile.dart`) gains a line ("90 deer: 14 bucks,
-   36 does, 22 fawns, 18 unidentified"), from a pure function. Tapping it
-   opens the census view of that entry; "Edit" there opens the census
-   form. The plain Entry screen and "Edit entry" form never edit a census
-   entry: one function in `core/app/` gives an entry's routes from its
-   kind.
+**Where census lives: in "Log work" and on the entry screens.** There is
+no Census screen, no row on Home and no tab. A count, an observation,
+another survey and a harvest record are logged, listed, opened, changed
+and deleted as every entry is, by the routes every entry has: `/log/new`,
+`/log/<id>` and `/log/<id>/edit` (`app.dart:366`, `:394`, `:399`). One
+route is new: the tally, `/log/<id>/tally`.
 
-**The Census screen** (`features/census/`), for the selected year:
+**Logging one.** "Log work" and "Pick a practice" stay exactly as they
+are (`core/widgets/log_work_fab.dart:22`,
+`features/log/pick_practice_screen.dart:128`). What changes is the form
+that `/log/new` shows (`EntryFormScreen`,
+`features/log/entry_form_screen.dart:70`), by two rules:
 
-- a banner while a count is in progress on this phone: "Count in progress
-  · North Loop · started 9:42 PM" with "Resume";
-- **the season**, one card per deer species counted: counts, visible
-  acres, acres per deer, bucks to does, fawns per doe, last year's beside
-  them, and the advice of 6.6;
-- **Spotlight counts**: the year's runs (date, route, deer, acres per
-  deer), "Start a count" and "Enter a past count";
-- **Observations**, **Harvest records** and **Other surveys**, each a
-  list and an "Add" button;
-- two rows: "Routes and visible acres" and "Species".
+1. **The practice says which form.** "Spotlight counts" opens the count's
+   form, "Incidental observations" the observation's and "Harvest
+   records" the harvest's: `censusFormFor`, one pure function of the
+   practice's `catalogKey`, in `core/domain/census/`. *Why:* picking the
+   practice already said what the work is, so nothing more is asked and
+   a basic record stays within LOG-1's four taps.
+2. **Every other census entry opens the Log work form as today, with one
+   new row at its top: "Add counts or a harvest record".** That is
+   unplanned census work ("Unplanned work", then "Census",
+   `features/log/unplanned_activity_screen.dart:31`), a census practice
+   typed by hand (it has no `catalogKey`), and the catalog's seven other
+   census practices. The row asks which: Spotlight count, Observation,
+   Other survey or Harvest record, and the form then shows that kind's
+   fields. It shows while the form's activity is Census and "Date range"
+   is off; once a kind is added, the activity stays Census. *Why a row,
+   and not a new step after "Pick a practice":* the two pick screens
+   don't change; a spotlight practice typed by hand can still hold a
+   count; and the same row serves an entry made before v0.7.0 (6.4).
 
-**A spotlight count, at night from a truck.** "Start a count" asks three
-things on one sheet, each already filled in: the route (the last one
-used), what it counts toward (the plan's spotlight practice), and the
-observers (the last ones typed). "Start" saves the entry and the survey
-at once, with the start time and where the phone is (LOG-14), and opens
-the tally:
+**The form is chosen at the route, not before it.** Five paths lead to
+`/log/new`, and only one passes "Pick a practice". The others are Home's
+"Scheduled in …" and "Overdue practices" rows and the Agenda's
+(`logPracticeToday`, `core/widgets/schedule_widgets.dart:38`), the map
+sheet's "Log work here" (`features/map/feature_sheet.dart:313`), and a
+chore's notification, whose route is written out in
+`core/domain/reminders/chore_reminders.dart:185` and may have been
+scheduled by v0.6.0. Chosen at the route, each opens the right form with
+no change of its own: "Log work here" on a spotlight route leads to a
+count on that route, and on a stand to a harvest or a sighting there.
+
+**A census form is the Log work form with a census part.** It has the
+same title, the practice as its heading, "Save", the discard question
+(D31, D42) and the entry's own fields. So "Counts toward" is not a
+field: it is the practice that was picked, as for any entry. Three
+things differ: a census form has one date and no "Date range";
+"Performed by" reads "Observers" or "Hunter"; and on a count "Location
+on map" reads "Route" and takes one line. The census part comes first;
+the entry's amount ("Counts as", 6.4), hours, cost and receipts sit
+under "More details". *Why not screens of their own:* an entry's hours,
+cost and receipts stay editable once it has counts; there is one form
+to keep right, not two that drift apart; and whatever an entry gains
+later (a pin, a member, weather) reaches census with no work (D57).
+
+**Entries.** A census entry is in the Entries tab, in Home's "Recent
+entries" and in a map feature's "Log entries" like any entry. Its tile
+(`core/widgets/entry_tile.dart`) gains a line ("90 deer: 14 bucks, 36
+does, 22 fawns, 18 unidentified"), from a pure function. Tapping it
+opens the Entry screen (`/log/<id>`,
+`features/log/entry_screen.dart:36`), the one screen for every entry,
+which gains a census part under the entry's fields: the counts by
+species and class with the times and weather, or the harvest's fields,
+and for a spotlight count the herd figures (below). "Edit entry" opens
+`/log/<id>/edit`, which shows the form for what the entry **has**:
+`censusKindOf`, a pure function of its detail row. A new entry's form
+follows its practice; a saved entry's follows its rows. So a plain entry
+under "Spotlight counts" from last year edits as the plain entry it is,
+with rule 2's row, and gains no survey by being saved. *Why:* because
+the screen at the route chooses, `openEntry` (`entry_tile.dart:17`) and
+its three callers don't change, and no path can open the wrong editor
+(risk 7). "Delete entry" is the Entry screen's (6.4).
+
+**A spotlight count, at night from a truck.** "Log work", then
+"Spotlight counts" (under "Recent" after the first time). The count's
+form opens with three things first, each already filled in: the date
+(today), the route (the last one used, or the one "Log work here"
+named) and the observers (the last ones typed). Under them is **"Start
+counting"**, then the counts table and the rest of the form. "Start
+counting" saves the entry and the survey at once (D62), with the start
+time and where the phone is (LOG-14), and puts the tally in the form's
+place: three taps from Home. It shows while the count's date is today
+and it has no end time. Typing the counts into the table and tapping
+"Save" is how a past count is entered; there is no separate "Enter a
+past count". TPWD's two counting rules show above "Start counting", as
+advice with their source: a group that can't all be identified is
+counted as Unidentified, and deer beyond 250 yards aren't counted.
+
+The tally (`/log/<id>/tally`):
 
 - **Always dark,** whatever the phone's theme: a black ground and dim
   text, built from the app's dark theme. The screen stays on while the
@@ -377,48 +471,137 @@ the tally:
 - **The top line** shows the route, the time since the start and the
   total.
 - **Nothing is confirmed while counting.** "Finish" (top right) asks
-  once, stores the end time and opens the run's form for the weather and
-  notes. Leaving any other way (back, a lock, a call, the app closed)
-  loses nothing: every tap is already a saved row (D58, D62), and the
-  banner offers "Resume".
-- TPWD's two counting rules show once on the start sheet, as advice with
-  their source: a group that can't all be identified is counted as
-  Unidentified, and deer beyond 250 yards aren't counted.
+  once, stores the end time, and shows the count's entry (`/log/<id>`)
+  with its form open on top for the weather and notes. Closing that
+  form, saved or not, leaves the count's entry, which shows this count's
+  figures and the season's. Leaving the tally any other way (back, a
+  lock, a call, the app closed) loses nothing: every tap is already a
+  saved row (D58, D62).
 
-**The run's form** ("Enter a past count", and "Edit" on any run) is an
-ordinary form (D31, D42): date, start and end time, route, counts toward,
-observers, a table of counts by species and class (number fields),
-temperature, wind, cloud cover, weather notes, notes and photos.
+**A count in progress is found again in three places (D62).** A count is
+in progress on this phone while `census.activeRun` (6.10) names a live
+spotlight count with no end time; one pure function says so.
+
+1. **A banner at the top of Home and of Entries:** "Count in progress ·
+   North Loop · started 9:42 PM", with "Continue", which opens the
+   tally. It is one widget in `core/widgets/`, as `LogWorkFab` is for
+   the same two tabs, over a provider in `core/app/`. It shows only
+   while a count is in progress and is not a way in to census. *Why this
+   is the main way:* Home is what the app opens on after it was closed,
+   and the banner doesn't depend on the year or the property the lists
+   are showing. Listing the count first in Entries was the other
+   candidate: that list is the shown year's, in one order (date, then
+   when logged), so a count begun before midnight on Dec 31, or on
+   another property, wouldn't be in it. The banner names the property
+   when it isn't the current one.
+2. **The count's own entry:** its tile carries an "In progress" chip,
+   and its Entry screen has "Continue counting" as its first button.
+3. **A new count's form** shows the same banner while another count is
+   in progress, so "Log work" doesn't quietly start a second count for
+   the same night (6.6's advice on two counts; risk 6). It advises and
+   never blocks.
+
+The app doesn't reopen the tally by itself when it starts: that would
+race a tapped notification's route (D31), and the banner is one tap. If
+the phone only locked, the tally is still on screen when it unlocks.
+
+**The count's form** (a past count, and "Edit entry" on any count) is an
+ordinary form (D31, D42): date, start and end time, route, observers, a
+table of counts by species and class (number fields), temperature, wind,
+cloud cover, weather notes, and the entry's notes, photos and other
+fields.
 
 **An observation:** date (today), "Observed from" (Feeder, Food plot,
 Blind, Vehicle, Other), location on the map (the entry's features),
-species and counts by class, notes, photos. **Another survey:** the same
-form with a "Survey name" and no "Observed from".
+species and counts by class, notes, photos. **Another survey** (from
+rule 2's row): the same form with a "Survey name", proposed from the
+practice's description, and no "Observed from".
 
-**A harvest record, in the field.** Species (the last one used), a sex
-chip, the date (today), a large "Take photo" button, and "Save": four
-taps from Home. "More details" opens age, weight, the antler measurements
-(for a male of a species with antlers), "Lactating" (for a female deer),
-number harvested (1), hunter (the last one typed), location on the map,
-and notes.
+**A harvest record, in the field.** "Log work", then "Harvest records":
+species (the last one used), a sex chip, the date (today), a large "Take
+photo" button, and "Save". Without the photo that is four taps from
+Home: "Log work", the practice, the sex, "Save". "Log work here" on a
+stand sets where it was taken. "More details" opens age, weight, the
+antler measurements (for a male of a species with antlers), "Lactating"
+(for a female deer), number harvested (1), hunter (the last one typed),
+location on the map, and notes.
 
-**Routes and visible acres.** The property's spotlight routes (and any
-other line a run names), each with its length and its visible acres
-today. A route opens "Visible acres": its measurements by date, newest
-first. "Add a measurement" takes either the visible acres as a number, or
-the visibility readings: a list of stops, each "left" and "right" in
-yards, with the app's running total and TPWD's formula shown. A route is
-drawn on the Map tab as today.
+**The herd figures (CEN-4).**
 
-**Species.** The property's list: the species shown in pickers first,
+- **For each count:** on the count's Entry screen, under its counts: the
+  route, its miles and its visible acres with the measurement they come
+  from (risk 5), then acres per deer, bucks to does and fawns per doe,
+  each absent figure with its reason (6.3).
+- **For the season:** on the same screen, under the count's own figures:
+  "2026 season · 3 counts", with the pooled figures (D60) for each deer
+  species counted, last year's beside them, and the season's advice
+  (6.6). The season is the calendar year of the count's date (O77).
+  *Why here:* it is the screen "Finish" leads to, so the season shows
+  beside the count that just changed it, and no screen has to be
+  invented. The year's report stays the year-end place and needs nothing
+  new: its review already shows the season in the form's part 7
+  (`censusSummary`, 6.7; `features/reports/report_screen.dart:408`), and
+  the PDF has the Census section.
+- **Considered and not recommended:** the 3-of-7 card's Census row
+  (`features/home/three_of_seven_card.dart:52`) is one word of state per
+  activity, and a density there would read as part of the rule. Home's
+  practice row (`features/home/practice_row.dart`) belongs to one
+  practice, while the season pools every spotlight count of the year,
+  whichever practice it counts toward and unplanned ones too; and the
+  row has no room for TPWD's note on small acreages (6.6). The plan
+  screen (`features/plan/plan_screen.dart:224`) shows a plan version,
+  not a year. Whether Home should also carry one line is Q248.
+- **D10:** both blocks are widgets of `features/log/`. Their numbers
+  come from one provider in `core/app/` that calls 6.3's functions, the
+  functions the report's section calls (D60, D65). If Q248 puts a line
+  on Home, that widget moves to `core/widgets/` and nothing else
+  changes.
+
+**Routes and visible acres (CEN-3): on the map, with the route.** A
+route is a line feature, so its visible acres are managed from its sheet
+on the Map tab (`features/map/feature_sheet.dart`). A spotlight route's
+sheet gains a line ("420.00 visible acres, from the beginning", or
+"Visible acres not measured yet") and a "Visible acres" button beside
+"Where it's been" (`_Buttons`, `:1072`). The button opens "Visible
+acres" (`/map-features/<id>/visible-acres`, a screen of
+`features/map/`): the route's measurements by date, newest first. "Add a
+measurement" takes either the visible acres as a number, or the
+visibility readings: a list of stops, each "left" and "right" in yards,
+with the app's running total and TPWD's formula shown. The count's form
+reaches the same screen through `AppRoutes`: under "Route", the advice
+"Acres per deer needs the route's visible acres." carries "Add visible
+acres". That is also how a line of another type gets its first
+measurement; its sheet has the button from then on. There is no list of
+routes of its own: the form's "Route" picker lists the property's lines,
+spotlight routes first, each with its miles and its visible acres on the
+count's date, and a route is drawn on the Map tab as today. *Why the
+map:* the route's shape, where it has been and its acres by date are
+then in one place, so a route that was redrawn is seen beside the acres
+that no longer match it (6.5).
+
+**Species (CEN-7): in Property details, and in the picker.** Property
+details gains a "Species" row after "Map icons"
+(`features/properties/property_details_screen.dart:169`), built like it
+(`features/properties/map_icons_row.dart`): "6 listed", opening
+"Species" (`/properties/<id>/species`, a screen of
+`features/properties/`). The list: the species shown in pickers first,
 then the rest of the bundled list, each with a switch, and "Add a
-species" (a name and a kind).
+species" (a name and a kind). *Why not Settings:* the app's settings
+(Reminders, Backup and restore) are the phone's, for every property; the
+species list is one property's shared rows (D59), as its map icons are
+(D27). And no one has to leave a form for it: the forms' picker shows
+the listed species, then "More species" (the rest of the bundled list;
+picking one lists it), then "Add a species".
 
-**Routes** (in `core/app/app_routes.dart`): `census(propertyId, year)`;
-`censusTally(entryId)`; `censusRecord(entryId)` and its `/edit`;
-`newSurvey(propertyId, method, …)`; `newHarvest(propertyId, …)`;
-`censusRoutes(propertyId)`; `routeVisibility(propertyId, featureId)`;
-`censusSpecies(propertyId)`.
+**Routes** (in `core/app/app_routes.dart`). Used as they are:
+`logPractice`, `logUnplannedWork`, `entry`, `editEntry`. New:
+`tally(entryId)`, `routeVisibility(featureId)` and `species(propertyId)`.
+Not built: a census screen's route, a census record's own view and edit
+routes, and "new survey" and "new harvest" routes.
+
+**As for any work,** "Log work" shows once the property has a plan
+(`features/home/home_screen.dart:180`,
+`features/log/entries_screen.dart:78`).
 
 **What the screens follow from the start:** a form session (D42); a Save
 that gives the write path what it opened with (D41, as that decision asks
@@ -718,7 +901,7 @@ work.
 | Fact | Lives on | In the census form it is |
 | --- | --- | --- |
 | Date | `log_entries.start_date` (= `end_date`) | "Date" |
-| What it counts toward | `log_entries.practice_key`, `activity` = `census` | "Counts toward" |
+| What it counts toward | `log_entries.practice_key`, `activity` = `census` | The form's heading: the practice picked in "Log work" (6.1) |
 | Amount toward the plan's target | `log_entries.amount`, `unit` | "Counts as" (below) |
 | Observers, or the hunter | `log_entries.performed_by` | "Observers", "Hunter" |
 | Notes | `log_entries.notes` | "Notes" |
@@ -753,13 +936,14 @@ when the unit is `miles`; otherwise blank. The user can change it under
 "Counts as". It is not worked out again afterwards, so it is a person's
 statement like any entry's amount, not a derived copy.
 
-**The practice.** The form preselects the plan practice in effect on the
-date whose `catalogKey` matches the method (`spotlight_counts`,
-`incidental_observations`, `harvest_records`); with several, or for
-another survey, the user picks among the plan's census practices; with
-none it is unplanned census work (PLN-11), with the entry's "what was
-done" set to the method's fixed words ("Spotlight count", "Incidental
-observation", "Census survey", "Harvest record"). Nothing blocks (NFR-15).
+**The practice** is the one picked in "Log work", as for any entry
+(6.1; revised for O75). It is the form's heading, and the form neither
+chooses nor changes it. A practice's `catalogKey` (`spotlight_counts`,
+`incidental_observations`, `harvest_records`) says which form a new
+entry opens with. For unplanned census work (PLN-11), the entry's "What
+was done" is proposed as the kind's fixed words ("Spotlight count",
+"Incidental observation", "Census survey", "Harvest record") when it is
+empty, and stays the user's. Nothing blocks (NFR-15).
 
 **3 of 7 and the plan.** Nothing changes. `evaluatePractice`
 (`practice_progress.dart:119`) counts the practice's entries and their
@@ -769,9 +953,12 @@ target is In progress until marked Done by hand (LOG-5), as today.
 Unplanned census work is flagged and doesn't count (Q1), as today.
 
 **Entries made before v0.7.0.** A census entry logged as plain work stays
-a plain entry and counts as it did. "Add species counts" on it adds the
-survey row (its id comes from the entry's), so last August's entries can
-get their counts without being entered again and without a migration.
+a plain entry and counts as it did: its "Edit entry" form is the plain
+one, whatever its practice (6.1). The row "Add counts or a harvest
+record" on it adds the detail row (its id comes from the entry's): of
+the practice's kind when the `catalogKey` names one, and of the kind the
+user picks otherwise. So last August's entries can get their counts
+without being entered again and without a migration.
 
 **Edits.** Any field is changed in one place: the date on the entry, the
 weather on the survey. Changing the date to another year moves the run to
@@ -780,9 +967,10 @@ that year's season, and the plan version follows as for any entry.
 **Deletes.** There is one delete: the entry's. `EntryService.softDelete`
 (`entry_service.dart:133`) takes the survey, its lines and the harvest
 record with the photos and documents, all with one `deleted_at` (D3), and
-`restore` brings back the rows that share it. "Delete" on a census screen
-calls the same method. A survey is never deleted apart from its entry in
-v0.7.0.
+`restore` brings back the rows that share it. "Delete entry" on the Entry
+screen is the only way to it (6.1), and its question names the counts
+that go with the entry, as it names the photos today. A survey is never
+deleted apart from its entry in v0.7.0.
 
 **Under sync** (6.10): the detail row can't be doubled (its id is
 derived), no fact can disagree with itself (it has one home), and lines
@@ -796,18 +984,21 @@ only add.
 - **Its length** is worked out from its shape (D18) and shown in miles
   (`lengthLabel`, `geometry.dart:599`). The miles a measurement records
   (`route_miles`, the odometer's) are a person's statement beside it;
-  when the two differ by more than a tenth, the route's screen says so
-  (O18) and blocks nothing.
+  when the two differ by more than a tenth, the route's "Visible acres"
+  screen says so (O18) and blocks nothing.
 - **Its visible acres** are the measurements of 6.2 and the rule of 6.3:
-  entered, or worked out from readings by TPWD's formula. The readings
-  screen shows each step of the arithmetic.
+  entered, or worked out from readings by TPWD's formula. They are
+  managed from the route's sheet on the Map tab, which opens "Visible
+  acres" (6.1; since O75 there is no list of routes apart from the map).
+  The readings screen shows each step of the arithmetic.
 - **A route changed by the map's history.** A run reads the route's shape
   on its own date (D37), so "It changed" on the route in 2027 leaves
   2026's runs their length, and "Fix the outline" corrects every year it
   held, as for any feature (D40). The acres don't follow a shape: they
   are measured. So when the route's latest shape is dated after its
-  latest measurement, the route's screen and the runs after that date
-  advise measuring again; the old acres still apply until then.
+  latest measurement, the route's sheet, its "Visible acres" screen and
+  the runs after that date advise measuring again; the old acres still
+  apply until then.
 - **A route deleted** ("it should never have been on the map", D38) takes
   its measurements with it, and its runs then have no acres. "No longer
   there" keeps both. The remove box already offers "No longer there"
@@ -1079,7 +1270,7 @@ Nothing here is built in Sprint 7; it is what the model is shaped for.
 | Two phones add counts to one run | Each tap is its own line (a UUID v4), so both phones' lines arrive and the totals add (D58) |
 | Two phones change one line's count | One field; the later wins, the earlier is in the history (SYN-4) |
 | One phone lowers a total in the form while another tallies | The form wrote a difference (6.4), so the other phone's lines still add |
-| Two phones make "the" survey for one entry ("Add species counts" twice) | One row: the id is derived from the entry's (D57) |
+| Two phones make "the" survey for one entry ("Add counts or a harvest record" twice) | One row: the id is derived from the entry's (D57) |
 | One phone changes a run's date, another its weather | Different rows and fields; both survive |
 | Two phones change a run's route | Two links arrive; the run reads as having no single route and says so (6.3, 6.6). Nothing is silently wrong |
 | One phone deletes the entry while another adds counts | The entry, the survey and the lines known then share one `deleted_at`. A line that arrives later for a deleted survey is read as not there; the sync pass gives it the survey's `deleted_at` (6.2's rules) |
@@ -1099,7 +1290,8 @@ file of its own.
 `census.activeRun` (the entry's id), never shared, never synced, and in
 `SettingKeys.clearedByRestore` (`local_settings_repository.dart:65`): a
 restored database is another phone's. A value that names no live run is
-ignored and cleared.
+ignored and cleared. It is what the count-in-progress banner reads
+(6.1).
 
 ### 6.11 Later features
 
@@ -1108,7 +1300,7 @@ ignored and cleared.
 | Camera, aerial, nest box, bird point and track surveys (CEN-2) | A new `method` name and form each. Counts by station: a nullable `map_feature_id` on `census_counts` (lines already have their own ids, so a station never collides with a total). Aerial's "percent surveyed" and the like: nullable columns on `census_surveys` | D17 (methods), D58 (lines), D59 |
 | Browse surveys (CEN-2) | Plants and percent use, not animals and counts: a table of its own, hanging off the same `census_surveys` row | D57 |
 | The camera survey's estimate (CEN-5) | Lines by station and class, plus a class for "unique" animals or a nullable `tally_kind`; the estimate is a pure function beside 6.3's | D58, D60 |
-| Charts year over year (CEN-9) | 6.3's functions called once per year; nothing stored | D60 |
+| Charts year over year (CEN-9) | 6.3's functions called once per year; nothing stored. Where they show is that design's question: since O75 there is no Census screen to put them on | D60 |
 | Drive sync (SYN-3, SYN-4) | 6.10 and the registry's rules | D57, D58, D61 |
 | The Sheet's Census and Harvest tabs (SYN-8) | 6.8's two lists, written as raw values | D54, D65 |
 | Where each deer was seen along the route; a route recorded by GPS (NFR-8) | Nullable position columns on `census_counts`; a line's time is already its `created_at`. A recorded route is an ordinary line, simplified before it is stored (`map.md` 3.6) | D58 |
@@ -1125,22 +1317,38 @@ ignored and cleared.
 
 ### 6.12 Layers and packages
 
-**Where the code goes (D10).**
+**Where the code goes (D10).** Revised for O75: there is no
+`features/census/`.
 
 - `core/domain/census/`: the records as plain values, 6.3's rules, 6.6's
-  validations and advice, `censusFormFor`, the entry's census line. Pure
-  Dart.
+  validations and advice, `censusFormFor` (a new entry's form, from its
+  practice), `censusKindOf` (a saved entry's kind, from its detail row),
+  the rule for a count in progress, the entry's census line. Pure Dart.
 - `core/domain/report/`: the two column lists; the section's model.
 - `core/catalog/`: `species.dart` and its provider, as the other files'.
 - `core/data/tables/` and `repositories/`: one each per table;
   `core/data/census_service.dart`. `EntryService` takes the census rows
   in its delete and restore; `FeatureService.softDelete`
   (`feature_service.dart:28`) takes a route's measurements.
-- `core/app/`: the routes, the Census providers, an entry's routes by
-  kind.
+- `core/app/`: the three new routes; the census providers (this phone's
+  count in progress; a year's season figures).
+- `core/widgets/`: what more than one feature shows: the
+  count-in-progress banner (Home and Entries), the entry tile's census
+  line and "In progress" chip (`entry_tile.dart`), and the species
+  picker with "Add a species" (the log forms and the Species screen).
 - `core/platform/screen_awake.dart`: an interface with a fake in tests.
-- `features/census/`: the screens. It imports `core/` and itself;
-  `test/core/layers_test.dart` covers it.
+- `features/log/`: the census parts of the Log work form and of the
+  Entry screen, and the tally, in a folder of their own
+  (`features/log/census/`), one file per kind. The Log work form
+  (`entry_form_screen.dart`, 1,456 lines) gains one place for a census
+  part and is otherwise left alone: the part gives its inputs to the
+  form's one session (D42), and a form with a part saves through
+  `CensusService` (6.4), a form without through `EntryService` as today.
+- `features/map/`: the route sheet's line and button, and "Visible
+  acres".
+- `features/properties/`: the "Species" row and screen.
+- `test/core/layers_test.dart` needs no change: no feature imports
+  another.
 
 **Packages: none new.**
 
@@ -1158,7 +1366,11 @@ ignored and cleared.
 
 ## 7. Proposed decisions
 
-For `docs/design/decisions.md`, under "From the census design".
+**Accepted by the owner on 2026-12-12 (O74)** and recorded in
+`docs/design/decisions.md`, under "From the census design". The revision
+for O75 amends none of them: O75 moves screens, and D57 to D65 are about
+what is stored, how it is worked out and how a count is saved. "The
+screen" in D60 and D65 is now the count's Entry screen.
 
 | # | Decision | Consequences |
 | --- | --- | --- |
@@ -1174,27 +1386,45 @@ For `docs/design/decisions.md`, under "From the census design".
 
 ## 8. For the owner
 
-Numbered from Q240. Each has the recommendation, and what the developers
-assume until it is answered.
+Q240 to Q247 were answered by the owner on 2026-12-12; the answers are
+O74 to O81 in [decisions.md](decisions.md). Q248 is new, from the
+revision for O75, and is the only open question.
+
+**Answered:**
+
+| # | Question | Recommended | The owner's answer |
+| --- | --- | --- | --- |
+| Q240 | Accept D57 to D65? In short: a count or a harvest is a log entry with its counts attached, so nothing is typed twice; every tap of a count is saved at once; a route's visible acres are kept with the route and can be measured again later without changing earlier years; the species list can grow; and the herd figures follow TPWD's published method. | **Yes to all nine** | **O74: Yes to all nine.** |
+| Q241 | Where should census live: a "Census" row on Home that opens its own screen, with counts and harvests also started from "Log work" (recommended), or a fifth tab at the bottom? | The Home row and "Log work": census is busy for a few months a year, and "Log work" is already where work is logged | **O75: Neither.** "I think it should just stay in log work for consistency." Counts, surveys and harvests start from "Log work" and are listed with the other entries. 6.1 is rewritten for it |
+| Q242 | During a spotlight count the screen should stay on. May the app do this with about ten lines of its own Android code, as it already does to read free space (recommended)? The other ways are a package from another publisher, which needs your approval and brings five more, or leaving it to the phone's own screen timeout. | **The app's own code** | **O76: The app's own code.** No new package |
+| Q243 | A year's census is the calendar year, like everything else in the app. So a deer taken on Jan 3, 2027 is in 2027's report, though it belongs to the 2026 hunting season. Is that right for now? | **Yes.** The PWD-888 is for a calendar year. A "hunting season" view can come with the charts (CEN-9) and needs no stored change | **O77: Yes.** |
+| Q244 | A count that starts at 10:40 PM and ends at 12:50 AM: the app would read the end as the next morning and save it, where the general rule blocks "an end before its start". OK? | **Yes.** It belongs to the night it started. Over 6 hours it advises checking the times | **O78: Yes.** |
+| Q245 | For where a deer was taken or seen, is "at Stand 3" (a feature on the map) enough for v0.7.0, with the photo's own position and where the phone was when it was logged? An exact pin dropped on the map would come later, for every kind of entry at once (LOG-2). | **Yes, features now and the pin later** | **O79: Yes.** No pin in v0.7.0 |
+| Q246 | Two fields beyond CEN-6 that TPWD's guidelines ask for or mention: whether a doe was lactating ("presence or absence of lactation"), and an antler gross score. Add them to the harvest record? Both are optional when entering. | **Yes to both.** The lactating column costs nothing now and a migration later | **O80: Yes to both,** optional when entering |
+| Q247 | Which species should a new property's pickers show first? Proposed: white-tailed deer, feral hog, Rio Grande turkey, bobwhite quail, mourning dove and coyote, with about 25 more one switch away and "Add a species" for anything else (6.2). | **As proposed;** you review the list on the phone | **O81: As proposed.** The owner reviews the list on the phone |
+
+**Open:**
 
 | # | Question | Recommended | Assumed meanwhile |
 | --- | --- | --- | --- |
-| Q240 | Accept D57 to D65? In short: a count or a harvest is a log entry with its counts attached, so nothing is typed twice; every tap of a count is saved at once; a route's visible acres are kept with the route and can be measured again later without changing earlier years; the species list can grow; and the herd figures follow TPWD's published method. | **Yes to all nine** | As proposed. D57, D58, D59 and D61 fix stored names when v0.7.0 ships, so this is answered before the first story is built |
-| Q241 | Where should census live: a "Census" row on Home that opens its own screen, with counts and harvests also started from "Log work" (recommended), or a fifth tab at the bottom? | **The Home row and "Log work"**: census is busy for a few months a year, and "Log work" is already where work is logged | The Home row. A tab later is a change to `app.dart` only |
-| Q242 | During a spotlight count the screen should stay on. May the app do this with about ten lines of its own Android code, as it already does to read free space (recommended)? The other ways are a package from another publisher, which needs your approval and brings five more, or leaving it to the phone's own screen timeout. | **The app's own code** | The app's own code |
-| Q243 | A year's census is the calendar year, like everything else in the app. So a deer taken on Jan 3, 2027 is in 2027's report, though it belongs to the 2026 hunting season. Is that right for now? | **Yes.** The PWD-888 is for a calendar year. A "hunting season" view can come with the charts (CEN-9) and needs no stored change | The calendar year |
-| Q244 | A count that starts at 10:40 PM and ends at 12:50 AM: the app would read the end as the next morning and save it, where the general rule blocks "an end before its start". OK? | **Yes.** It belongs to the night it started. Over 6 hours it advises checking the times | As recommended |
-| Q245 | For where a deer was taken or seen, is "at Stand 3" (a feature on the map) enough for v0.7.0, with the photo's own position and where the phone was when it was logged? An exact pin dropped on the map would come later, for every kind of entry at once (LOG-2). | **Yes, features now and the pin later** | Features |
-| Q246 | Two fields beyond CEN-6 that TPWD's guidelines ask for or mention: whether a doe was lactating ("presence or absence of lactation"), and an antler gross score. Add them to the harvest record? Both are optional when entering. | **Yes to both.** The lactating column costs nothing now and a migration later | Both are in the schema and the form |
-| Q247 | Which species should a new property's pickers show first? Proposed: white-tailed deer, feral hog, Rio Grande turkey, bobwhite quail, mourning dove and coyote, with about 25 more one switch away and "Add a species" for anything else (6.2). | **As proposed;** you review the list on the phone | As proposed. It is a data file: a change needs no migration |
+| Q248 | With census kept in "Log work", the season's herd figures (acres per deer, bucks to does, fawns per doe, with last year's beside them) show on each spotlight count's own entry, under that count's figures, and in the year's report. Should Home show them too, as one line under the plan's census practices ("White-tailed deer · 3 counts · 14.00 acres per deer") that opens the latest count? | **Not in v0.7.0.** Home is about the plan's progress and already says "2 of 3" for the counts; the figure needs TPWD's note on small acreages beside it, which a line has no room for. Adding the line later is one widget and stores nothing | No line on Home |
 
 ## 9. Proposed stories
 
 For the analyst. Small stories in build order; each says what it delivers
 and where the risk is. S07-1 to S07-4 are the foundation and come first,
-in that order; S07-5 to S07-11 can then be built two at a time; S07-12 to
-S07-14 need the forms; S07-15 follows S07-13, whose model it reads;
-S07-16 and S07-17 are independent and last.
+in that order. S07-7 is next: it makes the place for a census part in
+the Log work form and on the Entry screen, which S07-8 to S07-12 fill.
+S07-5 and S07-6 touch other features and can be built beside it. S07-8,
+S07-10 and S07-11 can then be built two at a time; S07-9 and S07-12
+need S07-8; S07-13 and S07-14 need the forms; S07-15 follows S07-13,
+whose model it reads; S07-16 and S07-17 are independent and last.
+
+**Changed by the revision for O75:** S07-5, S07-6, S07-7 and S07-12 are
+rewritten. S07-8 to S07-11 keep what they deliver and change where it
+shows. "Other surveys" moved from S07-10 to S07-7. S07-3 and S07-4 gain
+a line each. No story has gone and none is renumbered; the "Routes and
+visible acres" list and the Census screen are no longer built.
 
 ### S07-1 Schema v7: the five census tables
 
@@ -1227,8 +1457,10 @@ a game bird group decides a box on the form. The owner reviews the list
 acres for its date (6.3, rules 1 to 5); the figures (D60) per run and per
 season, with daylight observations; a run's length in time; a season's
 miles; the totals from lines; the difference a counts table's Save writes
-(6.4); `censusFormFor`. Unit tests are Examples A to H, each number as
-printed.
+(6.4); `censusFormFor` (a new entry's form, from its practice),
+`censusKindOf` (a saved entry's kind, from its detail row) and the rule
+for a count in progress (6.1). Unit tests are Examples A to H, each
+number as printed.
 
 **Risky parts:** the edge cases are the story: zero deer, zero does, zero
 bucks, no acres, one run, a measurement dated after a run, two routes, a
@@ -1240,8 +1472,9 @@ No clock, no Flutter, no Drift.
 
 **Delivers:** the five repositories and `CensusService`: add and update a
 survey or a harvest record with its entry, links, lines and photos in one
-transaction; "Add species counts" for an existing entry; the tally's add
-and undo; `EntryService.softDelete` and `restore` taking census rows;
+transaction; adding a detail row to an existing plain entry (6.1's row
+"Add counts or a harvest record"); the tally's add and undo;
+`EntryService.softDelete` and `restore` taking census rows;
 `FeatureService.softDelete` taking a route's measurements; validations
 called by the repositories (D11); `WriteRefused` (D45); updates that
 write only what changed from the opening values (D41).
@@ -1254,66 +1487,121 @@ survives a Save of another field.
 
 ### S07-5 The species list (CEN-7)
 
-**Delivers:** the "Species" screen: listed species first, a switch each,
-"Add a species" (name and kind); the picker used by the forms.
+**Delivers:** Property details' "Species" row and the "Species" screen
+(`features/properties/`; 6.1): listed species first, a switch each, "Add
+a species" (name and kind); its route; and the picker the forms use
+(`core/widgets/`), with "More species" and "Add a species" in it.
 
 **Risky parts:** "remove" unlists and never deletes. A custom species'
 key is made once. Two species with one name are advised, not blocked.
+The picker and "Add a species" are shared by two features, so they are
+in `core/widgets/` (D10), and the picker is tested by itself: the forms
+come later.
 
 ### S07-6 Routes and visible acres (CEN-3)
 
-**Delivers:** "Routes and visible acres"; a route's measurements by date;
-"Add a measurement" with entered acres; the mapped length beside the
-measured miles; the route and measurement advice of 6.6.
+**Delivers:** on the Map tab, a spotlight route's sheet line and its
+"Visible acres" button; the "Visible acres" screen (`features/map/`;
+6.1): a route's measurements by date; "Add a measurement" with entered
+acres; the mapped length beside the measured miles; the route and
+measurement advice of 6.6; its route in `AppRoutes`. The list "Routes
+and visible acres" is not built (O75).
 
 **Risky parts:** which measurement a date reads (D35's order, "from the
 beginning" first) and saying it plainly on the screen. The first row's
-derived id. A route deleted or "no longer there".
+derived id. A route deleted or "no longer there". Which measurement the
+sheet's line names when the map shows a past year: the one in effect on
+the date the map shows the route for. The sheet's buttons wrap, and one
+more squeezes nothing (D47). A line of another type shows the button
+only once it has a measurement.
 
-### S07-7 The Census screen and the ways in
+### S07-7 Census in "Log work" and on the entry screens
 
-**Delivers:** the routes; the Census screen with its lists and the
-"Resume" banner; Home's row; "Pick a practice" opening the census forms;
-"Add species counts" on the Log work form for a census practice; the
-entry tile's census line; an entry's routes by kind, so a census entry
-opens and edits in census's screens.
+Was "The Census screen and the ways in"; rewritten for O75.
 
-**Risky parts:** D10: `features/log` and `features/home` reach census
-only through `core/app` routes and `core/domain` functions. The plain
-"Edit entry" form must not open for a census entry from any path (a deep
-link, a notification, the map's entry list). D48's check after every
-wait.
+**Delivers:** the frame every census form uses, proven with the simplest
+kind. The form chosen at `/log/new` by the practice (`censusFormFor`)
+and at `/log/<id>/edit` by what the entry has (`censusKindOf`). A place
+for a census part in the Log work form, with its inputs in the form's
+one session (D42) and its Save through `CensusService` (S07-4). The row
+"Add counts or a harvest record" and its choice of kind, on a new entry
+and on a saved plain one. The kind "Other survey" whole: a survey name
+and the counts table, which S07-8 and S07-10 reuse. A place for a census
+part on the Entry screen, showing the counts. "Delete entry" naming the
+counts that go with it. The entry tile's census line. The row offers the
+other three kinds as their stories land.
 
-### S07-8 The run's form (CEN-1, CEN-3)
+**Risky parts:** D10: all of it is `features/log/`, `core/widgets/`,
+`core/app/` and `core/domain/census/`; there is no `features/census/`.
+`entry_form_screen.dart` is 1,456 lines and three later stories each add
+a kind: the census part is a widget with a file per kind, so those
+stories don't change one file at once. Every path to `/log/new` opens
+the right form, with a test each: "Pick a practice", Home's scheduled
+and overdue rows, the Agenda, "Log work here", and a chore
+notification's route as v0.6.0 wrote it. A saved entry's form follows
+its rows, not its practice: a plain entry under "Spotlight counts" edits
+as plain and gains no survey by being saved. A Save of the entry's
+fields doesn't touch the counts, and the reverse (D41). The row hides
+while "Date range" is on or the activity isn't Census. The tile's line
+comes from one query for the list, not one per row (NFR-3). D48's check
+after every wait. If it is too large for one story, its second half (the
+Entry screen's part, the delete and the tile's line) becomes a story
+numbered after S07-17.
 
-**Delivers:** "Enter a past count" and a run's view and "Edit": date,
-times, route, counts toward, counts as, observers, the counts table,
-weather, notes, photos; the validations and advice of 6.6.
+### S07-8 The count's form (CEN-1, CEN-3)
+
+**Delivers:** the count's part of the Log work form, for a new count, a
+past count and "Edit entry": start and end time, "Route", observers, the
+counts table, weather, and "Counts as"; the count's part of the Entry
+screen (times, route, weather); the validations and advice of 6.6, with
+"Add visible acres" on the route's advice.
 
 **Risky parts:** the counts table saves differences (6.4). An end after
-midnight (Q244). The practice in effect on the date, and unplanned work.
-A form session and the discard guard (D42). At 200% text the table
-scrolls and no field is squeezed.
+midnight (O78). "Route" is the entry's one linked line (D61): the form
+changes that link only, other features the entry names stay (D41), and
+the route arrives set from "Log work here". Its picker lists the lines
+on the count's date, spotlight routes first, each with its miles and
+visible acres. The practice is the form's heading, as for any entry; a
+date moved to a year the plan doesn't cover gets the entry's existing
+advice. A form session and the discard guard (D42). At 200% text the
+table scrolls and no field is squeezed.
 
 ### S07-9 The tally
 
-**Delivers:** the start sheet; the dark tally screen of 6.1 with the four
-buttons, undo, set the count, other species, the vibration; "Finish";
-"Resume" after the app was closed; `ScreenAwake` and its Kotlin method.
+**Delivers:** "Start counting" on the count's form; the dark tally
+screen of 6.1 at `/log/<id>/tally`, with the four buttons, undo, set the
+count, other species and the vibration; "Finish", which leads to the
+count's entry with its form open; finding a count in progress again
+(6.1): the banner on Home, on Entries and on a new count's form, the
+tile's "In progress" chip and "Continue counting" on the Entry screen,
+over `census.activeRun`; `ScreenAwake` and its Kotlin method.
 
 **Risky parts:** each tap is a committed row before the number is final
 on screen, and a failed write steps the number back and says so. Fast
 taps arrive in order. The layout at 320 dp wide and 200% text: no
 overflow, every count button at least 72 dp high. The screen's flag is
-cleared on leaving. Manual checks on the owner's phone, recorded: a count
-of 30 minutes at night with one hand; the app closed and the phone locked
-mid-count; the time from a tap to the number changing; the screen staying
-on.
+cleared on leaving. "Start counting" is a Save: it runs the form's
+validations, ends its session (D42) and puts the tally in the form's
+place, so Back from the tally returns to where "Log work" was tapped.
+The Entry screen that "Finish" leads to wasn't opened by `openEntry`
+(`core/widgets/entry_tile.dart:17`), which is what offers "Undo" after a
+delete today (`features/log/entry_screen.dart:154` only returns the
+deletion): a delete there still offers it. The banner shares a tab's
+Scaffold with the "Log work" button and that tab's own messenger, and
+names the property when it isn't the current one. A setting that names a
+count since deleted, finished in its form or lost to a restore is
+cleared, and the banner goes (6.10). D48's check after every wait.
+Manual checks on the owner's phone, recorded: a count of 30 minutes at
+night with one hand; the app closed and the phone locked mid-count, and
+the count found again from Home; the time from a tap to the number
+changing; the screen staying on.
 
-### S07-10 Observations and other surveys (CEN-1)
+### S07-10 Observations (CEN-1)
 
-**Delivers:** the observation form ("Observed from", location, counts)
-and the other survey form (a name, counts), with view and edit.
+"Other surveys" moved to S07-7 in the revision for O75.
+
+**Delivers:** the observation's part of the Log work form ("Observed
+from", location, counts) and of the Entry screen.
 
 **Risky parts:** "Observed from" is proposed from the linked feature's
 type and stays the user's. Many small entries a season: the lists stay
@@ -1321,22 +1609,34 @@ fast (NFR-3).
 
 ### S07-11 Harvest records (CEN-6)
 
-**Delivers:** the harvest form of 6.1 with its photo, view and edit; the
-fields shown by the species' group and the sex; the advice on a deer
-without age, weight or antler data.
+**Delivers:** the harvest's part of the Log work form (6.1), with its
+photo, and of the Entry screen; the fields shown by the species' group
+and the sex; the advice on a deer without age, weight or antler data.
 
-**Risky parts:** four taps for a basic record. `measurements` is written
-as the stored object with one key changed (D59). The photo is the
-entry's, with "Include in report" on.
+**Risky parts:** four taps from Home for a record without a photo, when
+the plan has a harvest practice: "Log work", the practice, the sex,
+"Save". `measurements` is written as the stored object with one key
+changed (D59). The photo is the entry's, with "Include in report" on.
+"Log work here" on a stand sets the location.
 
-### S07-12 The herd figures on screen (CEN-4)
+### S07-12 The herd figures on the count's entry (CEN-4)
 
-**Delivers:** each run's figures and the season's card, last year's
-beside them, every absent figure with its reason, and 6.6's season
-advice.
+Was "The herd figures on screen"; rewritten for O75.
+
+**Delivers:** on a spotlight count's Entry screen (6.1): the count's own
+figures, with its route, miles, visible acres and the measurement they
+come from; under them the season's, for the calendar year of the count's
+date: the pooled figures for each deer species counted, how many counts
+they come from, last year's beside them, every absent figure with its
+reason, 6.6's season advice and TPWD's note on small acreages; and the
+provider in `core/app/` both blocks read.
 
 **Risky parts:** the screen shows what S07-3 returns and works nothing
-out itself. A year with runs on several routes, and with none.
+out itself. The same rows give the same numbers on the entry and in the
+year's report (a test builds both). A year with counts on several
+routes, with one count, and a count with no route. Only a count's Entry
+screen reads the provider, so Home and Entries don't pay for it (NFR-3).
+An observation's or a harvest's entry shows no herd figures.
 
 ### S07-13 Census in the report
 
@@ -1410,9 +1710,12 @@ Sprint 7 is the last sprint before sync is designed.
   source in `references.json`.
 - **Phone checks** are S07-9's, plus one harvest record entered in the
   field and one report built with census in it.
-- **CLAUDE.md:** the layout gains `core/domain/census/`, `features/census`
-  and `core/platform`'s screen adapter; `species.json` is already listed.
-  No stack row changes.
+- **CLAUDE.md:** the layout gains `core/domain/census/` and
+  `core/platform`'s screen adapter, and `features/log` is said to hold
+  the census forms and the tally; there is no `features/census` (O75);
+  `species.json` is already listed. No stack row changes.
+- **Q248** is open. The stories assume no line on Home; a "yes" adds one
+  small story and changes none of these.
 
 ## 10. For the next requirements re-export
 
@@ -1443,8 +1746,8 @@ Sprint 7 is the last sprint before sync is designed.
 ## 11. Risks
 
 1. **Five tables' names are permanent on release.** A wrong name or split
-   costs a rewriting migration once phones sync. Mitigation: Q240 before
-   S07-1; QA compares the schema with 6.2.
+   costs a rewriting migration once phones sync. Mitigation: Q240 was
+   answered before S07-1 (O74); QA compares the schema with 6.2.
 2. **A tap is a database write.** On the host it is a few milliseconds;
    only a phone shows whether fast tapping feels instant and whether the
    lists' streams keep up. Mitigation: the number shows at once and the
@@ -1464,8 +1767,11 @@ Sprint 7 is the last sprint before sync is designed.
    double acres. Mitigation: the advice in 6.6; it can't be prevented
    offline.
 7. **The plain entry form and census forms are two editors of one
-   table.** Mitigation: S07-7's one function for an entry's routes, and a
-   test for each path to "Edit entry".
+   table.** Since O75 there is one route to edit an entry, and the form
+   at it is chosen by what the entry has (6.1), so no path can open the
+   wrong editor. What remains is a count's rows arriving, once phones
+   sync, while a plain "Edit entry" is open: a Save writes only what
+   changed (D41), so nothing of the count is overwritten.
 8. **The form's file gains rules an older build ignores.** A v0.6.0 phone
    beside a v0.7.0 one would print blanks where the newer prints figures.
    That is truthful, and only arises once phones share data.
@@ -1489,10 +1795,26 @@ Sprint 7 is the last sprint before sync is designed.
     tolerant readers and no type CHECKs, the census tables are stricter
     than the rest, which is harmless: a typed value is all the app ever
     writes.
-14. **Sprint size.** Seventeen stories, with the tally and the report's
-    section the largest. If it must shrink: S07-16 first, then the
-    weather and combined-ratio advice, then last year's column in the
-    report. The schema is the same either way.
+14. **Sprint size.** Seventeen stories, with the tally, the report's
+    section and (since O75) S07-7 the largest. If it must shrink: S07-16
+    first, then the weather and combined-ratio advice, then last year's
+    column in the report. The schema is the same either way.
+15. **With no screen of its own, census is seen one entry at a time**
+    (O75). The season's figures are a tap into any count; a year's
+    counts and harvests sit among the other entries, and the Entries tab
+    has no filter yet (LOG-11 is "Next"). Mitigation: the tile's census
+    line, the year's report, and Q248. If the phone review finds them
+    hard to find, LOG-11's filter by activity is the consistent answer:
+    it serves every activity and stores nothing.
+16. **A new entry under "Spotlight counts", "Incidental observations" or
+    "Harvest records" is always a count, an observation or a harvest.**
+    Other work toward one of them (clearing the route, say) has no plain
+    form there, and a count saved with no deer adds its acres to the
+    season (6.3). This is as the first design had it. Mitigation for
+    v0.7.0: the entry's own figures say "No deer counted", so it is
+    seen; such work is logged as unplanned census work. If the phone
+    review meets the case, a "No counts for this entry" choice on those
+    forms is a screen change only.
 
 ## 12. Left for later, and not recommended
 
@@ -1503,7 +1825,8 @@ whole property and the herd's makeup in percent (Appendix L gives both;
 each is one pure function and a line on the card); a "hunting season"
 view of harvests; matching a plan's free-text target species to keys;
 restoring a deleted record (LOG-10); antler scoring beyond the gross
-score.
+score; the season's figures on Home (Q248); a filter by activity on
+Entries (LOG-11).
 
 **Not recommended:**
 
@@ -1526,8 +1849,17 @@ score.
 - Species or class names as the stored value, or a CHECK listing methods,
   classes or species (D59).
 - A column per antler measure, or per species in the CSV (D59, D65).
-- A fifth tab for census (Q241), and a package to keep the screen on
-  (Q242).
+- A tab, a row on Home or a screen of its own for census (O75), and a
+  package to keep the screen on (O76).
+- Census screens in a feature of their own beside `features/log/`: the
+  three entry routes would each need a way to hand over, and the forms
+  would repeat the entry's fields.
+- A new step in "Pick a practice" for the kind of census record: four
+  other paths to the form would miss it (6.1).
+- Opening the tally by itself when the app starts, or listing a count in
+  progress out of the entries' order (6.1).
+- The season's figures on the 3-of-7 card, in a practice's row or on the
+  plan screen (6.1).
 - Changing `plan_versions.target_species` or any existing table in v7.
 
 ## 13. Sources
