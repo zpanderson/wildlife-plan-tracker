@@ -1,0 +1,119 @@
+name: Drive spike
+
+# S03-27: builds the throwaway Drive sharing prototype in
+# spikes/drive_sharing/ (not the app; ci.yml never builds or tests it). The
+# APK is signed with the repository's committed debug key, whose SHA-1 the
+# owner's Android OAuth client for com.wildlifeplantracker.drivespike uses.
+# The web client id comes only from the WPT_GOOGLE_WEB_CLIENT_ID secret, at
+# build time; it is never in the repository. Delete this file with the spike.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'spikes/drive_sharing/**'
+      - '.github/workflows/drive-spike.yml'
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run in progress.
+concurrency:
+  group: drive-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the Drive spike APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # Before anything is built. Prints the secret's name, never its value.
+      - name: Check the web client id secret
+        env:
+          WEB_CLIENT_ID: ${{ secrets.WPT_GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          if [ -z "$WEB_CLIENT_ID" ]; then
+            echo "::error::The repository secret WPT_GOOGLE_WEB_CLIENT_ID is missing or empty. Add the Web application client id from Google Cloud under Settings, Secrets and variables, Actions, then run this workflow again. Nothing was built."
+            exit 1
+          fi
+
+      # Pinned to commits, as in ci.yml's release jobs, since this job reads
+      # a secret.
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The same Flutter as ci.yml. Nothing is restored from the Actions
+      # cache into a job that reads a secret.
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: false
+
+      - name: Get packages
+        working-directory: spikes/drive_sharing
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: spikes/drive_sharing
+        run: flutter analyze
+
+      # The log redaction tests.
+      - name: Test
+        working-directory: spikes/drive_sharing
+        run: flutter test
+
+      # The secret reaches the build through the environment, not pasted
+      # into the script. GitHub masks it in the log.
+      - name: Build the release APK
+        working-directory: spikes/drive_sharing
+        env:
+          WEB_CLIENT_ID: ${{ secrets.WPT_GOOGLE_WEB_CLIENT_ID }}
+        run: flutter build apk --release --dart-define=WEB_CLIENT_ID="$WEB_CLIENT_ID"
+
+      # The OAuth client matches only this package and the debug key, so
+      # check both. Certificates are public; only the match is printed.
+      - name: Check the APK's package and signing key
+        working-directory: spikes/drive_sharing
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          certs="$("${build_tools}apksigner" verify --print-certs --verbose "$apk" 2>&1)" || {
+            printf '%s\n' "$certs"
+            echo "::error::apksigner could not verify the spike's APK."
+            exit 1
+          }
+          apk_digest="$(grep -ioE 'certificate sha-?256 digest: *[0-9a-f:]+' <<<"$certs" | head -n 1 \
+            | sed -E 's/^.*[Dd]igest: *//' | tr -d ':' | tr 'A-F' 'a-f')"
+          debug_digest="$(keytool -list -v -keystore ../../app/android/keystores/debug.keystore \
+            -storepass android -alias androiddebugkey \
+            | sed -n 's/^[[:space:]]*SHA256: *//p' | tr -d ':' | tr 'A-F' 'a-f')"
+          if [ -z "$apk_digest" ] || [ "$apk_digest" != "$debug_digest" ]; then
+            echo "::error::The spike's APK is not signed with app/android/keystores/debug.keystore."
+            exit 1
+          fi
+          echo "Signed with the committed debug key."
+          badging="$("${build_tools}aapt2" dump badging "$apk")"
+          grep -E "^(package|application-label):" <<<"$badging" || true
+          if ! grep -q "^package: name='com.wildlifeplantracker.drivespike'" <<<"$badging"; then
+            echo "::error::The spike's APK must be com.wildlifeplantracker.drivespike."
+            exit 1
+          fi
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: drive-spike-apk
+          path: spikes/drive_sharing/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+          if-no-files-found: error
