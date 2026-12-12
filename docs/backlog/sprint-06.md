@@ -4540,7 +4540,7 @@ late-answer scan of `pickFiledOn` (a wait followed by an `if`, now a
 
 ### S06-15 Attached PDFs as pages (Sprint 6's last story)
 
-Status: Done (QA Sprint 6 round 11: AC9 passes; observation 22 closed "No change", its test renamed). QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 the main session's: CI's debug APK grew 11,437,692 bytes with PDFium, the release APK is measured for v0.6.0's release notes
+Status: Done (QA Sprint 6 round 11: AC9 passes; observation 22 closed "No change", its test renamed). QA Sprint 6 round 8: AC1 to AC5, AC7 and AC8 pass; AC6 recorded by the main session at the release (2026-12-12): the v0.6.0 release APK is 105,580,640 bytes against v0.5.0's 78,748,556 (+26,832,084). PDFium's share is 17,822,956 bytes (`libpdfium.so` 6,598,376 arm64-v8a, 4,324,288 armeabi-v7a and 6,886,848 x86_64, plus the gate libraries' 13,444); `libapp.so` grew 7,847,936 bytes over the three ABIs and the fonts add 1,066,094 compressed. CI's debug APK had grown 11,437,692 bytes with PDFium. The release notes say "about 27 MB", corrected after the run from the debug build's "about 11 MB"
 Traces: RPT-2 (section 8), PHO-5, D10, F7, O29, O64 (Q225); design 5.6, 6.7, 6.8 (round 4: the producer)
 
 Adds `pdfrx` (approved) and names its Dart half, `pdfrx_engine` (same
@@ -5916,7 +5916,7 @@ scripts.
 
 ### S06-20 A restore asks "newer version?" first
 
-Status: Done (QA Sprint 6 round 5: AC1 to AC4 pass; AC5 is the main session's, in v0.6.0's release notes, pending)
+Status: Done (QA Sprint 6 round 5: AC1 to AC4 pass; AC5 recorded by the main session at the release, 2026-12-12: `docs/releases/v0.6.0.md` carries the sentence verbatim, in bold under its first paragraph)
 Traces: SYN-10, O15, D13, D56 (proposed, Q232); design 6.3; v0.6.0 QA round 1, observation 1
 
 (New on 2026-12-08: design 9, "Changes proposed on 2026-12-08".) Either
