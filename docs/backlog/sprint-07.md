@@ -1,0 +1,2071 @@
+# Sprint 07 backlog
+
+Written by the analyst on 2026-12-12, at `sprint-07` commit `b90ebb6`
+(v0.6.0 is released; schema v6). Sprint 7 builds on Sprint 6
+(`sprint-06.md`) and ends with v0.7.0: census and harvest records.
+
+Sources:
+
+- the architect's census design, `docs/design/census.md`, as revised on
+  2026-12-12 for O75 (quoted as "design 6.1" and so on). Its section 9
+  proposes S07-1 to S07-17 with their build order and "Also for the
+  analyst"; section 6 is the design, section 7 the decisions, section 10
+  the requirements re-export and section 11 the risks;
+- the decisions in `docs/design/decisions.md`: D57 to D65 (accepted on
+  2026-12-12, O74), the owner's answers O75 to O83, and the earlier
+  decisions they build on: D1 to D3, D5 to D11, D13 to D19, D27, D31,
+  D35 to D38, D41 to D48, D51 to D56, O15, O18, O34, O64, O67;
+- `docs/requirements.md` for requirement IDs and releases: "Census and
+  wildlife observations" (CEN-1, CEN-3, CEN-4, CEN-6 to CEN-8 are MVP;
+  CEN-2, CEN-5 and CEN-9 are Next), RPT-4, the NFRs and the release
+  phases;
+- `docs/backlog/sprint-06.md` for the format, its "Out of scope for
+  v0.6.0" rows that the design brings into Sprint 7 (observations 3, 27,
+  29 and 35), its test rules and its dates-in-tests rules;
+- `docs/backlog/sprint-03.md`, S03-27 (the Drive sharing spike) with its
+  note of 2026-12-12, carried here as S07-18.
+
+**What this plan rests on.** D57 to D65 are accepted (O74): a census
+record is a log entry with one detail row; counts are lines that add up;
+species, classes, methods and measures are permanent keys; herd figures
+are worked out by TPWD's pooled method and never stored; a route's
+visible acres live with the route, by date; a count in progress is
+ordinary rows; schema v7's number columns state their type; NFR-15
+holds for census; and census reaches the report and the exports through
+what exists. The owner then answered the design's questions:
+
+- **O75:** census stays in "Log work". There is no Census screen, no
+  row on Home and no tab. A count, an observation, another survey and a
+  harvest record are logged, listed, opened, changed and deleted as
+  every entry is.
+- **O76:** the screen stays on during a count through the app's own
+  Android code. No package.
+- **O77:** the census year is the calendar year. A deer taken on Jan 3,
+  2027 is in 2027.
+- **O78:** a count may end after midnight. It belongs to the night it
+  started; over 6 hours is advice.
+- **O79:** a map feature ("at Stand 3") is where a deer was taken or
+  seen in v0.7.0. No pin.
+- **O80:** "Lactating" and an antler gross score are on the harvest
+  record, both optional.
+- **O81:** the species list as proposed. The owner reviews it on the
+  phone.
+- **O82:** a banner on Home and Entries while a count is in progress.
+- **O83:** no herd line on Home in v0.7.0 (Q248). The herd figures show
+  on each count's Entry screen and in the year's report.
+
+No design question is open for the owner. This backlog asks the owner
+nothing either: its questions (Q249 to Q260) are for the architect and
+the main session, and each has an assumption the developers build on.
+
+**Story numbers.** S07-1 to S07-17 keep the design's numbers, so its
+cross-references hold. S07-18 is S03-27, the Drive sharing spike, carried
+from Sprint 3. S07-7 stays one story; where it would split is in its
+notes ("If S07-7 is too large").
+
+**Where this plan departs from the design's section 9** (each is in
+"Gaps and readings of the design", at the end):
+
+- **6.6's validations go into S07-3** with the other pure rules, because
+  S07-4's repositories call them (D11) and S07-4 comes before any form.
+  6.6's advice is built with the story that shows it (S07-6, S07-8,
+  S07-11, S07-12, S07-13), in one domain file.
+- **TPWD's references go into `references.json` in S07-3**, so every
+  later story's sourced advice can name them.
+- **S07-7's counts table needs S07-5's species picker.** The design has
+  S07-5 "built beside" S07-7; here S07-5's picker (AC6, AC7) lands
+  before S07-7's counts table (AC5).
+- **S07-7 proves the five ways to `/log/new` with a test-only map of
+  kinds**, because the kinds those paths lead to (count, observation,
+  harvest) are built later. S07-8, S07-10 and S07-11 each repeat the
+  five paths with their own kind.
+- **The test that the Entry screen and the report give the same
+  numbers** is S07-13's (AC5), since the report comes after S07-12.
+- **S07-17 can be built whenever a developer waits** (it is
+  independent), not only last.
+
+File references name a file and a search term, never a line number,
+except where they quote the design. Names of new files are proposals;
+the developer may choose others and says so in the handoff.
+
+## Goal
+
+The landowner logs spotlight counts, incidental observations, other
+surveys and harvest records from "Log work", on the phone and offline: a
+count is tallied at night in the truck, one tap a deer, with nothing lost
+if the phone locks; a harvest is four taps. Each record is an ordinary
+log entry, so it counts toward the plan, shows in Entries and on the map,
+and goes in the year's report. The app works out acres per deer, bucks to
+does and fawns per doe by TPWD's method, for each count and for the
+season, shows them on the count's entry and prints them in the report's
+new Census section, fills the PWD-888's census items, and exports census
+counts and harvest records as CSV files. One schema change (v7: five new
+tables, no existing table changed); no new package.
+
+## What this plan covers
+
+| Requirement or decision | Where |
+| --- | --- |
+| CEN-1: survey forms for spotlight counts, incidental observations, harvest records and a custom survey | S07-7 (the frame and "Other survey"), S07-8 (the count), S07-10 (observations), S07-11 (harvest) |
+| CEN-3: a spotlight route is a line with its length and visible acres; each run records date, start and end time, observers, weather and counts by species and class | S07-6 (visible acres with the route), S07-8 (the run), S07-9 (the tally), S07-16 (readings, optional) |
+| CEN-4: acres per deer, bucks to does, fawns per doe, per run and for the season (by TPWD's pooled method, D60; requirements re-export, design 10.2) | S07-3 (the rules), S07-12 (on the count's entry), S07-13 (the report) |
+| CEN-6: species, sex, age, weight, antler measurements, hunter, location and photo (and number, lactating and gross score, O80) | S07-1, S07-11 |
+| CEN-7: a preloaded, editable species list | S07-2 (the file), S07-5 (the list and the picker) |
+| CEN-8: saving a survey creates the census log entry, nothing entered twice (D57: the survey is the entry's detail row) | S07-1, S07-4, S07-7 |
+| RPT-2 section 5 (census in the report) | S07-13 |
+| RPT-4: entries, census counts and harvest records as CSV | S07-15 (the entries file is v0.6.0's) |
+| RPT-9: the form filled in from the year's records | S07-14 |
+| LOG-1: four taps for a basic record | S07-9 AC1 (three taps to the tally), S07-11 AC2 (four for a harvest) |
+| LOG-2, LOG-14: the entry's places, photos and "Logged on site" | S07-4 AC1, S07-7, S07-10, S07-11 (no pin, O79) |
+| LOG-5, LOG-7, PLN-11: progress, 3 of 7, unplanned work | Unchanged; S07-7 AC12 and S07-11 AC12 hold them for census entries |
+| LOG-8: late entries | S07-7 AC12 |
+| LOG-9: edits and deletes recorded | S07-4 AC12 |
+| NFR-2: offline | Every app story: nothing in Sprint 7's app needs the network |
+| NFR-3: lists stay fast | S07-4 AC7, S07-7 AC10, S07-10 AC6, S07-12 AC3 |
+| NFR-4: nothing lost if the app is killed | S07-4 AC5, S07-9 AC10 |
+| NFR-5, NFR-10 (layout): 48 dp targets, 200% text | S07-5 AC8, S07-6 AC9, S07-7 AC11, S07-8 AC11, S07-9 AC8 |
+| NFR-14: fields validate as typed; one field table | "Fields and their rules", S07-3 AC12 |
+| NFR-15: rules advise, validations block | S07-3 AC12 (blocks), S07-6 AC6, S07-8 AC6, S07-11 AC9, S07-12 AC2, S07-13 AC9 (advice) |
+| SYN-10: a backup restores (v0.6.0's backup into v0.7.0; v0.6.0 calls v0.7.0's newer, D56) | S07-1 AC11 |
+| D57 | S07-1, S07-4, S07-7 |
+| D58 | S07-1 AC2, S07-3 AC10 and AC11, S07-4 AC4 and AC5, S07-9 |
+| D59 | S07-1, S07-2, S07-5, S07-11 AC5 |
+| D60 | S07-3 AC5 to AC8, S07-12, S07-13 |
+| D61 | S07-1 AC4, S07-3 AC1 to AC4, S07-6 |
+| D62 | S07-9 |
+| D63 (and v0.6.0 observation 3, for the new tables only) | S07-1 AC6 |
+| D64 | S07-3 AC12, the advice criteria above |
+| D65 | S07-13, S07-14, S07-15 |
+| O75 (census in "Log work") | S07-7 to S07-12; no `features/census/` (S07-7 AC13) |
+| O76 (the app's own keep-screen-on code) | S07-9 AC15 |
+| O77 (the calendar year) | S07-3 AC5, S07-11 AC12, S07-12 AC6 |
+| O78 (a count may end after midnight) | S07-3 AC9 and AC12, S07-8 AC4 |
+| O79 (features for locations, no pin) | S07-10 AC2, S07-11 AC7 |
+| O80 (lactating, gross score) | S07-1 AC3, S07-11 AC3 |
+| O81 (the species list) | S07-2 AC4, "Release conditions" (the owner's review) |
+| O82 (the count banner) | S07-9 AC11 to AC14 |
+| O83 (no herd line on Home) | S07-12 AC3; "Out of scope for v0.7.0" |
+| v0.6.0 observation 35 (tolerant reads of `documents.size_bytes`) | S07-17 |
+| v0.6.0 observation 29 (the footers' assert) | S07-13 AC10 |
+| v0.6.0 observation 27 (a test rule) | "The test rules", below |
+| Release phases, Phase 0: the Drive sharing spike (O6) | S07-18 (doesn't hold v0.7.0) |
+
+## Build order
+
+Two developers, as in Sprint 6. Developer 1 has the data and the log
+forms; Developer 2 has the species, the rules' screens on the map, and
+the report. Each column is built top to bottom. S07-18 is built apart
+(it touches no app file) and is listed after the table.
+
+| Step | Developer 1: data, the log forms | Developer 2: species, rules, map, report | Why the pair can run side by side |
+| --- | --- | --- | --- |
+| 1 | S07-1 Schema v7 | S07-2 The species file; then S07-3 The census rules | S07-1 is alone in `database.dart`, the tables, the registry and `ids.dart`. S07-2 is a data file and `core/catalog/`. S07-3 is pure Dart in `core/domain/census/` and `references.json` |
+| 2 | S07-4 Saving, deleting and restoring (its repositories first; the service's validations need S07-3 AC12 merged). If S07-3 isn't merged when the repositories are done, S07-17 meanwhile | S07-3 goes on | S07-4 needs S07-1 and S07-3 |
+| 3 | S07-7 Census in "Log work" and on the entry screens (its counts table, AC5, after S07-5's picker) | S07-5 The species list (the picker first: AC6 and AC7); then S07-6 Routes and visible acres | S07-5 needs S07-2 and S07-4. S07-6 needs S07-3 and S07-4. S07-7 needs S07-3, S07-4 and S07-5's picker. S07-5 is `features/properties/` and `core/widgets/species_picker.dart`; S07-6 is `features/map/`; S07-7 is `features/log/` and `core/widgets/entry_tile.dart` |
+| 4 | S07-8 The count's form | S07-10 Observations | Both need S07-7. S07-8 needs S07-6 for "Add visible acres". They share `features/log/census/census_parts.dart` (one line each) and `core/domain/census/census_advice.dart`: whoever lands second rebases |
+| 5 | S07-9 The tally | S07-11 Harvest records | S07-9 needs S07-8. S07-11 needs S07-7 and S07-5. They share `census_parts.dart` and `census_advice.dart` (as above) and `entry_tile.dart` (S07-9's chip, S07-11's line): whoever lands second rebases |
+| 6 | S07-12 The herd figures on the count's entry | S07-13 Census in the report | S07-12 needs S07-8. S07-13 needs S07-8, S07-10 and S07-11 (the records exist), and S07-12 for AC5 only. They share `core/app/census_providers.dart` (S07-12's season provider, read by S07-13's test) |
+| 7 | S07-15 The census and harvest CSVs | S07-14 The form's census items | Both need S07-13's model (AC1 to AC3). S07-15 is `core/domain/report/census_columns.dart`, `harvest_columns.dart`, the share sheet and the CSV export; S07-14 is `fill_rules.dart`, `form_file.dart` and `pwd_888.json` |
+| 8 | S07-17 (if not done); then either takes S07-16 (optional, last) | | S07-16 needs S07-6. S07-17 needs nothing |
+
+**S07-18** (the Drive sharing spike) is being built now, outside `app/`:
+the prototype in `spikes/drive_sharing/` and a workflow that builds its
+APK by hand. It waits for the owner's run with two Google accounts. It
+shares no file with any other story.
+
+**What depends on what** (complete):
+
+- S07-1, S07-2, S07-3, S07-17 and S07-18 need nothing.
+- S07-4 needs S07-1, and S07-3 for the validations (AC12) and the
+  counts' differences (AC11).
+- S07-5 needs S07-2 and S07-4 (`property_species`' repository).
+- S07-6 needs S07-3 (rules 3 to 5) and S07-4 (`route_visibility`'s
+  repository, `FeatureService.softDelete`).
+- S07-7 needs S07-3 and S07-4; its AC5 needs S07-5 AC6 and AC7.
+- S07-8 needs S07-7, and S07-6 for "Add visible acres" (AC6).
+- S07-9 needs S07-8.
+- S07-10 needs S07-7.
+- S07-11 needs S07-7 and S07-5.
+- S07-12 needs S07-8.
+- S07-13 needs S07-8, S07-10 and S07-11; its AC5 needs S07-12.
+- S07-14 needs S07-13 AC1 (the inputs).
+- S07-15 needs S07-13 AC1 to AC3 (the model).
+- S07-16 needs S07-6.
+
+**Files each story touches** (paths under `app/` unless they start with
+`docs/`, `spikes/` or `.github/`).
+
+| Story | Files | Shared with |
+| --- | --- | --- |
+| S07-1 | `lib/core/data/tables/census_surveys.dart`, `census_counts.dart`, `harvest_records.dart`, `route_visibility.dart`, `property_species.dart` (new), `lib/core/data/database.dart` and its generated files, `drift_schemas/app_database/drift_schema_v7.json`, `lib/core/data/write/table_registry.dart`, `lib/core/domain/ids.dart`, `lib/core/domain/census/census_records.dart` (new: the rows as plain values), `lib/core/data/census_mappers.dart` (new), `test/drift/app_database/migration_v6_to_v7_test.dart` (new), `test/core/data/write/wire_names_test.dart`, the registry's test, the version pins in the existing migration and backup tests | — |
+| S07-2 | `assets/catalog/species.json` (new), `pubspec.yaml` (only if the catalog folder isn't listed whole), `lib/core/domain/census/species.dart` (new: the file's types), `lib/core/catalog/species.dart` (new: the parser and its provider), `docs/catalog/species-review.md` (new) | — |
+| S07-3 | `lib/core/domain/census/route_rules.dart`, `herd_figures.dart`, `count_lines.dart`, `census_kinds.dart`, `census_validation.dart`, `census_amount.dart`, `census_line.dart` (new), `assets/catalog/references.json` | — |
+| S07-4 | `lib/core/data/repositories/census_survey_repository.dart`, `census_count_repository.dart`, `harvest_record_repository.dart`, `route_visibility_repository.dart`, `property_species_repository.dart` (new), `lib/core/data/census_service.dart` (new), `lib/core/data/entry_service.dart`, `lib/core/data/feature_service.dart`, `lib/core/data/providers.dart` (or wherever the services are provided) | — |
+| S07-5 | `lib/features/properties/property_details_screen.dart`, `species_row.dart` and `species_screen.dart` (new), `lib/core/widgets/species_picker.dart` and `add_species_dialog.dart` (new), `lib/core/app/census_providers.dart` (new), `lib/core/app/app_routes.dart`, `lib/app.dart`, `test/support/surface_scan.dart` | `census_providers.dart`, `app_routes.dart` and `app.dart` with S07-6, S07-9, S07-12 |
+| S07-6 | `lib/features/map/feature_sheet.dart` (`_Buttons`, the sheet's line), `visible_acres_screen.dart` and `measurement_editor.dart` (new), `lib/core/domain/census/census_advice.dart` (new), `lib/core/app/app_routes.dart`, `lib/app.dart`, `test/support/surface_scan.dart` | `census_advice.dart` with S07-8, S07-11, S07-12, S07-13, S07-16 |
+| S07-7 | `lib/features/log/entry_form_screen.dart` (one place for a census part), `lib/features/log/entry_screen.dart` (one place for a census part; the delete dialog), `lib/features/log/census/` (new: `census_part.dart`, `census_parts.dart`, `counts_table.dart`, `other_survey_part.dart`, `kind_choice_sheet.dart`, `census_entry_view.dart`), `lib/core/widgets/entry_tile.dart`, `lib/core/app/census_providers.dart`, `lib/core/domain/photos/photo_messages.dart` (`deletedWithText`) or a census text beside it, `test/support/surface_scan.dart` | `census_parts.dart` with S07-8, S07-10, S07-11; `entry_tile.dart` with S07-9, S07-11; `entry_screen.dart` with S07-9 |
+| S07-8 | `lib/features/log/census/count_part.dart`, `route_field.dart`, `weather_fields.dart`, `count_view.dart` (new), `census_parts.dart`, `lib/core/domain/census/census_advice.dart` | — |
+| S07-9 | `lib/features/log/census/tally_screen.dart` (new), `count_part.dart` ("Start counting"), `lib/core/widgets/count_banner.dart` (new), `lib/core/widgets/entry_tile.dart` (the chip), `lib/features/home/home_screen.dart`, `lib/features/log/entries_screen.dart`, `lib/features/log/entry_screen.dart` ("Continue counting"), `lib/core/platform/screen_awake.dart` (new), `android/app/src/main/kotlin/com/wildlifeplantracker/app/MainActivity.kt`, `lib/core/data/repositories/local_settings_repository.dart` (`SettingKeys`), `lib/core/app/census_providers.dart`, `lib/core/app/app_routes.dart`, `lib/app.dart`, `test/support/surface_scan.dart`, `test/core/layers_test.dart` only if the platform adapter needs a line | — |
+| S07-10 | `lib/features/log/census/observation_part.dart`, `observation_view.dart` (new), `census_parts.dart` | — |
+| S07-11 | `lib/features/log/census/harvest_part.dart`, `harvest_view.dart` (new), `census_parts.dart`, `lib/core/domain/census/measurements.dart` (new), `census_advice.dart`, `lib/core/widgets/entry_tile.dart` (via `census_line.dart`) | — |
+| S07-12 | `lib/features/log/census/herd_figures_view.dart`, `season_view.dart` (new), `lib/core/app/census_providers.dart` (the season's provider), `census_advice.dart` | — |
+| S07-13 | `lib/core/domain/report/report_inputs.dart`, `year_report.dart`, `report_layout.dart` (and observation 29's assert), `report_advice.dart`, `census_section.dart` (new), `lib/core/data/report_service.dart` (`readInputs`), the longest-value test | `report_advice.dart` with S07-14 |
+| S07-14 | `lib/core/domain/report/fill_rules.dart` (or `census_fill_rules.dart`, new), `lib/core/catalog/form_file.dart`, `assets/forms/pwd_888.json` (`version` and six `fill` entries only), `report_advice.dart` | After S07-13 |
+| S07-15 | `lib/core/domain/report/census_columns.dart`, `harvest_columns.dart` (new), `export_names.dart`, `lib/core/platform/share_sheet.dart`, `lib/features/reports/csv_export.dart`, `report_screen.dart` | — |
+| S07-16 | `lib/features/map/visible_acres_screen.dart`, `readings_editor.dart` (new), `measurement_editor.dart`, `route_rules.dart` (the formula's steps), `census_advice.dart` | After S07-6 |
+| S07-17 | `lib/core/data/repositories/document_repository.dart`, `plan_document_repository.dart`, `lib/core/data/mappers.dart` (`readStoredSizeBytes` moved there), their tests | — |
+| S07-18 | `spikes/drive_sharing/` (new), `.github/workflows/drive-spike.yml` (new), `docs/design/drive-spike.md` (new). No file under `app/`, and `ci.yml` unchanged | — |
+
+**Every commit is safe.** A census kind is offered only once its part
+is built: until S07-8, a "Spotlight counts" practice opens the Log work
+form with the row, as for any census practice, and the row offers only
+the kinds built (S07-7 AC1). Until S07-13, the report has no census
+section and the census items fill as in v0.6.0. Until S07-15, "Export
+CSV" shares the entries file alone.
+
+**The schema change.** S07-1, first, is Sprint 7's only schema change
+(D9), v6 to v7, through drift's `make-migrations` steps and generated
+schema tests (O15). It creates the five tables and their indexes and
+nothing else: no existing table changes, no row is rewritten, no id is
+made. Anything a story finds it needs stored joins `_from6To7` before
+S07-1 is merged; once S07-1 is merged, a stored change needs the
+architect. `census.activeRun` is a local setting (S07-9), not a column.
+
+**Stored names are permanent from v0.7.0** (D6, design risk 1). The
+tables, columns and stored words in S07-1 and S07-2 are copied from
+design 6.2 letter for letter; QA compares them with the design.
+
+**S04-43's guard list.** Every story that adds a box, a sheet or a
+screen (S07-5, S07-6, S07-7, S07-9, S07-16) adds it to
+`test/support/surface_scan.dart` with a `shows` that names something only
+the full surface has.
+
+**What the new screens follow from the start** (design 6.1): a form
+session (D42) with the discard question; a Save that gives the write path
+what it opened with, so only what changed is written (D41); `WriteRefused`
+for a refused write, read by its reason (D45); and after every wait, the
+route check D48 will scan for (a pop, a push, a dialog or a message after
+a wait needs its route to be the current one).
+
+**The test rules** (CLAUDE.md, T1 to T4) hold for every story: tests are
+filed by unit, no test imports a test (helpers in `test/support/`), an
+"(as built)" test names its observation, and the full local run is the
+committed shards, each named in the handoff with its count. **And one
+more, from v0.6.0 observation 27:** a test that fails a watched
+provider's read fails it with an `Exception`, never an `Error`, because
+Riverpod 3's default retry passes over an `Error`, so a test with one
+can't see whether the code turned the retry off. Drift's failures are
+exceptions (`SqliteException`).
+
+**Dates in tests** (carried from `sprint-06.md`). A test that expects a
+calendar date derives it from its clock in the local zone
+(`test/support/test_dates.dart`), or builds its clock as a local time;
+the developer runs the story's changed date tests once with
+`TZ=Australia/Sydney` and names that run in the handoff. A test about a
+stored moment's local date uses a moment near midnight, on the side
+where its UTC and local dates differ. Added for Sprint 7: **a count that
+crosses midnight** (start 10:40 PM, end 12:50 AM) is tested in both
+zones, and the run's date is the local date it started.
+
+**Main session's edits** (not this backlog's): CLAUDE.md's layout gains
+`core/domain/census/` (census records and rules) and
+`core/platform/screen_awake.dart` (the tally's screen adapter), and says
+`features/log` holds the census forms and the tally, with no
+`features/census` (O75); `species.json` is already listed; no stack row
+changes (design 9, "Also for the analyst"). S03-27 in `sprint-03.md`
+may gain a line "Carried to Sprint 7 as S07-18". And the release notes
+("For the release notes").
+
+## Fields and their rules (NFR-14)
+
+Design 6.6's first table, with each field's error. Each is checked as
+the user types, shown under the field, and checked again by the
+repository (D11), which refuses with `WriteRefused` and the reason
+`invalid` (D45). Nothing else blocks a save (D64): every other rule is
+advice. "Existing" marks a message the app already has.
+
+| Field | Where | Rule | Error under the field |
+| --- | --- | --- | --- |
+| Date | Every census form (S07-7) | Required; a real date; not in the future (the entry's rule) | "Date can't be in the future" (existing, `futureDateMessage`) |
+| Start time, End time | Count (S07-8) | Each a time of day, or empty. An end earlier than the start is not an error: the count ended after midnight (O78) | — (chosen with the time picker) |
+| A count (a cell of the counts table; "Set the count") | S07-7, S07-9 | A whole number, 0 to 9,999. An empty cell is 0 | "Enter a whole number from 0 to 9,999" |
+| Survey name | Other survey (S07-7) | Required; 100 characters at most | "Enter a survey name"; "Use 100 characters or fewer" (existing pattern, `tooLongMessage`) |
+| Observers, Hunter | S07-7, S07-8, S07-10, S07-11 | 100 characters at most (`maxPerformedByLength`) | "Use 100 characters or fewer" (existing) |
+| Notes | Every census form | 2,000 characters at most (`maxNotesLength`) | "Use 2,000 characters or fewer" (existing) |
+| Temperature (°F) | Count (S07-8) | A whole number, -60 to 140 | "Enter a whole number from -60 to 140" |
+| Wind (mph) | Count | A whole number, 0 to 200 | "Enter a whole number from 0 to 200" |
+| Cloud cover (%) | Count | A whole number, 0 to 100 | "Enter a whole number from 0 to 100" |
+| Weather notes | Count | 200 characters at most | "Use 200 characters or fewer" (existing pattern) |
+| Species | Harvest (S07-11) | Required | "Choose a species" |
+| Number harvested | Harvest | A whole number, 1 to 999 | "Enter a whole number from 1 to 999" |
+| Age (years) | Harvest | 0 to 40, at most one decimal (Q258) | "Enter a number from 0 to 40"; "Use at most 1 decimal place" |
+| Weight (lb) | Harvest | Over 0, up to 3,000, at most one decimal | "Enter a weight greater than 0"; "Use 3,000 or less" (existing pattern, `tooLargeMessage`); "Use at most 1 decimal place" |
+| Antler points, left and right | Harvest | A whole number, 0 to 50 | "Enter a whole number from 0 to 50" |
+| Inside spread, main beams, base circumferences (in) | Harvest | 0 to 99.9, at most three decimals (eighths) | "Enter a number from 0 to 99.9"; "Use at most 3 decimal places" |
+| Gross score (in) | Harvest | 0 to 500, at most three decimals (Q258) | "Enter a number from 0 to 500"; "Use at most 3 decimal places" |
+| Visible acres | Measurement (S07-6) | Over 0, up to 999,999, at most two decimals | "Enter acres greater than 0"; "Use 999,999 or less"; "Use at most 2 decimal places" (existing, `tooManyDecimalsMessage`) |
+| A visibility reading, left or right | Readings (S07-16) | A whole number of yards, 0 to 999 | "Enter a whole number from 0 to 999" |
+| Miles driven | Measurement (S07-6) | Over 0, up to 999, at most two decimals | "Enter miles greater than 0"; "Use 999 or less"; "Use at most 2 decimal places" |
+| In effect from (a measurement's date) | Measurement (S07-6) | A real date, not in the future; or "From the beginning" | "Date can't be in the future" (existing) |
+| A custom species' name | "Add a species" (S07-5) | Required; 60 characters at most | "Enter a name" (existing); "Use 60 characters or fewer" |
+
+A survey with no counts saves: zero deer is a result (design 6.6).
+Numbers are read as the app reads them today (`readDecimal`: commas
+allowed, no exponent). A whole-number field refuses "12.0"'s decimal
+point as "Enter a whole number from …".
+
+## Texts and labels
+
+New texts used by these stories; the stories quote them exactly.
+"Design 6.1" and so on name the section that gives a text; "Analyst"
+marks the analyst's wording where the design gives none; "File" marks a
+text that comes from `species.json` (S07-2) and can change without a
+code change. Following O67's pattern, the owner reviews them on the
+phone before v0.7.0 ships; any one can still change, and nothing stored
+depends on any text. Dates are shown as "Dec 12, 2026" (`formatDate`),
+times of day as "9:42 PM", lengths of time as "2 h 10 min" or "45 min".
+Names, numbers and years are examples. A sentence ends with a period; a
+label, a button or a field's error doesn't.
+
+**Log work and the census forms (S07-7, S07-8, S07-10, S07-11)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The row at the top of the Log work form (rule 2) | "Add counts or a harvest record" | Design 6.1 |
+| The choice it opens: title and options, with "Cancel" | Title "Add counts or a harvest record"; "Spotlight count", "Observation", "Other survey", "Harvest record" (only the kinds built, S07-7 AC4) | Design 6.1 (options); Analyst (the title repeats the row) |
+| "Performed by" on a census form | "Observers" (a count, an observation, another survey); "Hunter" (a harvest record) | Design 6.1 |
+| "Location on map" on a count | "Route" | Design 6.1 |
+| The route picker's rows (S07-8 AC3) | "North Loop · 7.70 miles · 420.00 visible acres"; with no measurement on the count's date, "North Loop · 7.70 miles · No visible acres"; a route not on the map on that date isn't listed; the first row "No route" | Analyst (design 6.1's content) |
+| The fold for the entry's own fields | "More details" | Design 6.1 |
+| The amount, under "More details" | "Counts as", with the practice's unit after the number as the Amount field shows it today | Design 6.4 |
+| Another survey's name | "Survey name" | Design 6.1 |
+| The counts table: heading, column labels, add a species | "Counts"; each species' class labels from the file (below); "Count another species" | Analyst; File |
+| A count's times | "Start time", "End time"; under the end time when it is earlier than the start, "Ends after midnight" | Analyst |
+| A count's weather | Heading "Weather"; "Temperature (°F)", "Wind (mph)", "Wind direction", "Cloud cover (%)", "Weather notes" | Analyst (the CSV's headers, design 6.8) |
+| Wind direction's choices | "N", "NE", "E", "SE", "S", "SW", "W", "NW", "Calm", "Variable" | Design 6.8 (Q254) |
+| TPWD's two counting rules, above "Start counting", as sourced advice (Appendix L) | "TPWD: count a group as Unidentified unless every deer in it can be identified." and "TPWD: don't count deer more than 250 yards from the vehicle." | Analyst (design 5's quotes) |
+| An observation's place | "Observed from": "Feeder", "Food plot", "Blind", "Vehicle", "Other" | Design 6.1 |
+| A harvest record's quick fields | "Species", the sex chips (the species' labels for its adult male and female: "Buck" and "Doe", "Gobbler" and "Hen", "Boar" and "Sow"; otherwise "Male" and "Female"), "Date", "Take photo", "Save" | Design 6.1; Analyst (the chips' labels) |
+| A harvest record's "More details" | "Age (years)"; "Age class": "Juvenile", "Adult"; "Weight (lb)"; "Weight type": "Field dressed", "Live"; "Antler points, left", "Antler points, right", "Inside spread (in)", "Main beam, left (in)", "Main beam, right (in)", "Base circumference, left (in)", "Base circumference, right (in)", "Gross score (in)"; "Lactating": "Yes", "No" (neither chosen is not recorded); "Number harvested"; "Hunter"; "Location on map"; "Notes"; "Counts as" | Design 6.1, 6.8 (the CSV's words); Analyst (the field labels' forms) |
+| "What was done" proposed for unplanned census work, when it is empty | "Spotlight count", "Incidental observation", "Census survey", "Harvest record" | Design 6.4 |
+| A refused or failed Save of a census form | "The entry couldn't be saved." | Existing |
+
+**The entry screens (S07-7 to S07-12)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The census part's heading on the Entry screen | "Spotlight count", "Observation", "Other survey", "Harvest record"; a method this build doesn't know, "Other survey" | Analyst (the row's words); design 6.2 |
+| A count's time | "9:42 PM to 11:52 PM (2 h 10 min)"; after midnight, "10:40 PM to 12:50 AM (2 h 10 min)"; with only a start, "Started 9:42 PM" | Analyst |
+| A count's route | "North Loop · 7.70 miles"; with none, "No route" | Analyst |
+| A count's weather line | "72 °F · Wind 8 mph S · Cloud cover 20%", each part left out with its " · " when not recorded; the weather notes under it | Analyst |
+| The counts, one line a species, most first | "White-tailed deer: 14 bucks, 36 does, 22 fawns, 18 unidentified (90)"; a species with one class, "Songbirds: 12"; a species this build doesn't know, "Unknown species: 3"; a class it doesn't know adds ", 2 other" | Analyst (design 6.2's "Unknown species" and "Other") |
+| No counts on a survey | "Nothing counted" | Analyst |
+| An observation's place | "Observed from: Feeder"; a stored word this build doesn't know, shown as stored ("Observed from: treeStand") | Analyst; design 6.2 |
+| A harvest record's lines | "White-tailed deer · Buck"; "Age: 3.5 years · Adult"; "Weight: 142 lb, field dressed"; "Antler points: 4 left, 4 right"; "Inside spread: 16.25 in" and each measure on its own line with its CSV header's words; "Gross score: 142.625 in"; "Lactating: Yes"; "Number harvested: 12"; a measure this build doesn't know, its key and value as stored ("beard_length_in: 10.5") | Analyst (design 6.2: unknown keys shown as they are) |
+| The entry tile's census line (count, observation, other survey) | "90 white-tailed deer: 14 bucks, 36 does, 22 fawns, 18 unidentified", then "; 2 feral hogs; 1 coyote" for the other species, most first; nothing counted, "Nothing counted" | Design 6.1 (its "90 deer" is read as the species' plural from the file, Q252) |
+| The entry tile's census line (harvest) | "White-tailed deer · Buck · 3.5 years · 142 lb"; more than one, "12 mourning doves"; a part not recorded is left out with its " · " | Analyst |
+| The tile's chip, and the Entry screen's first button, for the count in progress | "In progress"; "Continue counting" | Design 6.1 |
+| "Delete entry"'s dialog, after "It will no longer count toward 2026 progress." | For a survey: "Its counts are deleted with it." or, with photos or documents, "Its counts and 2 photos are deleted with it." For a harvest record: "Its harvest details are deleted with it." or "Its harvest details and 1 photo are deleted with it." The gallery sentence follows as today | Analyst (the pattern of `deletedWithText`) |
+
+**Starting, tallying and finishing a count (S07-9)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The count's form | "Start counting" | Design 6.1 |
+| The banner on Home, Entries and a new count's form | "Count in progress · North Loop · started 9:42 PM", button "Continue"; with no route, "Count in progress · started 9:42 PM"; on another property, its name first: "Count in progress · Home Ranch · North Loop · started 9:42 PM"; started on an earlier day than today, "started Aug 12, 9:42 PM" | Design 6.1; Analyst (the variants) |
+| The tally's top line | "North Loop · 1 h 12 min · 47 white-tailed deer" (the route, the time since the start, the total of the four buttons with the main species' plural, Q252); with no route, "1 h 12 min · 47 white-tailed deer" | Analyst (design 6.1's content) |
+| The four buttons | The main species' labels with their counts: "Buck 14", "Doe 36", "Fawn 22", "Unidentified 18" | File; design 6.1 |
+| The undo bar | "Doe · 12 · Undo" (the class, the count after the tap, the button) | Design 6.1 |
+| Other species | Chips "Feral hog 2", "Coyote 1"; the last chip "+" with the tooltip "Count another species" | Design 6.1; Analyst (the tooltip) |
+| A long press on a button or chip | Title "Set the count"; the field labeled with the class ("Doe") or the species ("Feral hog"); buttons "Cancel", "Set" | Design 6.1 (title); Analyst |
+| "Finish" | Button "Finish"; dialog title "Finish this count?", text "The end time is saved as 11:52 PM. You can add the weather and notes next.", buttons "Keep counting", "Finish" | Design 6.1 (button); Analyst |
+| A tap whose write fails | "That tap couldn't be saved." (the number steps back) | Analyst |
+| A failed "Set the count" or "Finish" | "The count couldn't be saved." | Analyst |
+
+**The herd figures (S07-12)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The count's own figures: heading | "Herd figures" | Analyst |
+| The route line | "North Loop · 7.70 miles · 420.00 visible acres" | Analyst (design 6.1's content) |
+| Where the acres come from | "From 78 visibility readings, measured Jul 20, 2026"; "Entered, in effect from the beginning"; "Entered, in effect from Sep 1, 2026" | Design 6.7 |
+| Each deer species counted, as a subheading | "White-tailed deer" (the file's name) | File |
+| The three figures | "Acres per deer: 15.00"; "Bucks to does: 1 : 2.57 (14 bucks, 36 does)"; "Fawns per doe: 0.61" | Design 6.3 (the figures' forms); Analyst (the labels) |
+| An absent figure, with its reason | "Acres per deer: No deer counted"; "Acres per deer: No visible acres for this route"; "Acres per deer: No route"; "Bucks to does: 3 bucks, 0 does"; "Fawns per doe: No does identified" | Design 6.3 |
+| The season's heading | "2026 season · 3 counts · 23.10 miles" | Design 6.1 (with the miles, analyst) |
+| Acres per deer from some of the counts | "Acres per deer: 14.00 (from 1 of 2 counts)" | Design 6.3 |
+| The ratios with daylight observations | "With daylight observations: bucks to does 1 : 2.40; 0.58 fawns per doe" | Analyst |
+| Last year, when it has any spotlight counts | "2025 season · 2 counts: 15.10 acres per deer; bucks to does 1 : 2.80; 0.55 fawns per doe", an absent figure left out with its "; " | Analyst (the pattern of `censusSummary`) |
+
+**Advice (design 6.6)**
+
+Each is an `Advice` (`core/domain/advice.dart`). "Sourced" cites the
+reference named, added to `references.json` by S07-3 (Q257 names their
+ids); "Recommendation" shows the label and its reason; "Note" is the
+text alone. None stops a save (D64).
+
+| Case | Text | Kind | Story |
+| --- | --- | --- | --- |
+| The year has a spotlight run, fewer than 3 runs and under 15.00 miles | "1 of 3 counts. TPWD: a minimum of three counts, or 15 surveyed miles, each year." / "2 of 3 counts. …" | Sourced, Appendix A ("Spotlight Counts") | S07-12, S07-13 |
+| A run with no route, or a route with no measurement on its date | "Acres per deer needs the route's visible acres.", with the button "Add visible acres" when the run has one route | Sourced, Appendix L | S07-8 |
+| Several lines linked to a run | "This count names two routes. Remove one." (with three or more, "This count names 3 routes. Remove all but one.") | Recommendation | S07-8 |
+| Two live runs, same route, same date | "Two counts of North Loop on Aug 12. If they are one count, delete one: each adds its acres." | Recommendation | S07-8, S07-12, S07-13 |
+| A reading over 250 yards | "TPWD: readings go no farther than 250 yards from the road." | Sourced, Appendix L | S07-16 |
+| The map's line and the measurement's miles differ by more than 0.10 mile | "The map's line is 7.42 miles; this measurement says 8.40." | Recommendation (O18) | S07-6 |
+| The route's latest shape is dated after its latest measurement | "The route changed on Jun 1, 2027, after its visible acres were measured. Measure again." | Recommendation, based on Appendix L | S07-6, S07-8 |
+| Fewer than 100 deer identified in the season's ratios | "72 deer identified. TPWD recommends at least 100 for the ratios." | Sourced, Appendix M | S07-12, S07-13 |
+| Beside every acres per deer figure | "TPWD: spotlight counts aren't a reliable way to estimate deer density on small acreages." | Sourced, the guidelines ("Census"); shown beside the figure, not in the advice list | S07-12, S07-13 |
+| A run's wind over 20 mph, or cloud cover over 50% | "Wind 25 mph. TPWD: winds under 20 mph." / "Cloud cover 80%. TPWD: under 50%." | Sourced, "Deer Census Techniques" | S07-8 (may be cut, "Release conditions") |
+| A run longer than 6 hours | "This count ran 9 h 40 min. Check the times." | Recommendation | S07-8 |
+| A deer's harvest record without its age, its weight, or (a buck) its antler data | "TPWD asks for the age, weight and antler data of every deer harvested." | Sourced, Appendix A ("Harvest Data Collection") | S07-11, S07-13 (the report counts them: "3 deer harvested without age, weight or antler data.") |
+| The year has deer census work of only one or two of the three methods | "For deer, TPWD asks for spotlight counts, daylight or incidental observations, and harvest data together." | Sourced, Appendix A's note | S07-12, S07-13 |
+| Two species with one name (S07-5 AC4) | "Another species is already called Coyote." | Recommendation | S07-5 |
+| The entry's existing advice: unplanned work, a year the plan doesn't cover, a retired practice | As today | As today | S07-7 |
+
+**Routes and visible acres (S07-6, S07-16)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| A route's sheet line | "420.00 visible acres, from the beginning"; "380.00 visible acres, from Sep 1, 2026"; "Visible acres not measured yet" | Design 6.1 (the dated form is the analyst's) |
+| The sheet's button, and the screen's title | "Visible acres" | Design 6.1 |
+| The screen's line under the route's name | "The map's line is 7.42 miles." | Design 6.6 (its first half) |
+| A measurement's row | "From Sep 1, 2026 · 380.00 visible acres", "From the beginning · 420.00 visible acres"; then "8.40 miles driven" when recorded, and "From 78 visibility readings" for a measurement from readings; the row in effect today carries the chip "In effect now" | Analyst |
+| No measurement yet | "No visible acres yet. Add the route's measurement to work out acres per deer." | Analyst |
+| The button | "Add a measurement" | Design 6.1 |
+| The editor | Title "Add a measurement" or "Edit measurement"; "In effect from", with the switch "From the beginning"; "Visible acres"; "Miles driven"; "Notes"; "Save"; "Delete measurement" | Analyst |
+| Choosing how (S07-16) | "Enter visible acres", "Enter visibility readings" | Analyst |
+| The readings (S07-16) | "Stop 0 (start)", "Stop 1", …; "Left (yd)", "Right (yd)"; "Add a stop"; the working "4,744 yards over 78 readings = 60.82 yards average", "60.82 × 7.70 miles × 1,760 ÷ 4,840 = 170.30 visible acres" | Analyst (design 6.3's formula) |
+| Deleting a measurement | Title "Delete this measurement?"; "Counts from Sep 1, 2026 will use the measurement before it, if there is one."; for the one from the beginning, "Counts before the next measurement will have no visible acres."; buttons "Cancel", "Delete" | Analyst |
+| A refused or failed write | "The measurement couldn't be saved." / "The measurement couldn't be deleted." | Analyst |
+| The screen for a route since deleted | "This feature was deleted." | Analyst (the pattern of "This entry was deleted.") |
+
+**Species (S07-2, S07-5)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| Property details' row, after "Map icons" | "Species", with "6 listed" (one: "1 listed") | Design 6.1 |
+| The screen's title, and its two parts | "Species"; "Shown in pickers"; "Not shown" | Design 6.1 (title); Analyst |
+| The screen's button, and its box | "Add a species"; title "Add a species" (editing: "Edit species"); "Name", "Kind"; buttons "Cancel", "Add" (editing: "Save") | Design 6.1; Analyst |
+| A kind (a group of the file) | "Deer", "Other hoofed animals", "Feral hogs", "Turkeys", "Game birds", "Waterfowl", "Predators", "Small game", "Nongame", "Other" | Analyst, in the file (Q251) |
+| The picker | Title "Species"; the listed species; "More species"; "Add a species" | Design 6.1 |
+| Class labels, by label set | `deer`: "Buck", "Doe", "Fawn", "Unidentified"; `turkey`: "Gobbler", "Hen", "Poult", "Unidentified"; `hog`: "Boar", "Sow", "Piglet", "Unidentified"; `sexed`: "Male", "Female", "Young", "Unidentified"; `aged`: "Adult", "Young", "Unidentified"; `count`: "Count". Each with its plural: "bucks", "does", "fawns", "unidentified"; "gobblers", "hens", "poults"; "boars", "sows", "piglets"; "males", "females", "young"; "adults", "young" | Design 6.2; File (the plurals, Q251) |
+| Species names and plurals | As S07-2 AC4 lists them | File; design 6.2 |
+| A species key this build doesn't know | "Unknown species" | Design 6.2 |
+| A class key this build doesn't know | "Other" | Design 6.2 |
+| The file can't be loaded | "The species list couldn't be loaded." | Analyst (the pattern of "The annual report form couldn't be loaded.") |
+| A refused or failed write | "The species list couldn't be saved." | Analyst |
+
+**The report, the form and the CSVs (S07-13 to S07-15)**
+
+| Where | Text | Source |
+| --- | --- | --- |
+| The section's title and bookmark | "Census" | Design 6.7 |
+| Its parts | "Spotlight counts", "Incidental observations", "Other surveys", "Harvest records" | Design 6.7 |
+| A route's line in the report | "North Loop · 7.70 miles · 420.00 visible acres", then "From 78 visibility readings, measured Jul 20, 2026" or "Entered, in effect from the beginning" | Design 6.7 |
+| The runs' table headers | "Date", "Time", "Bucks", "Does", "Fawns", "Unidentified", "Total", "Acres per deer" (the species' plural labels, capitalized, for the class columns) | Analyst |
+| The season's rows | "Season", then "2025 season" when last year has any spotlight counts | Analyst ("compared with last year", RPT-2) |
+| The observations' table headers | "Date", "Observed from", "Species", the class labels, "Total" | Analyst |
+| Other surveys | "Aug 3, 2026 · Stand count at the north feeder", then the counts' lines as on the Entry screen | Analyst |
+| The harvest table's headers | "Date", "Species", "Number", "Sex", "Age", "Weight", "Points", "Spread", "Hunter" | Design 6.7 (the columns); Analyst (the words) |
+| The harvest totals | "Totals: 4 white-tailed deer (1 buck, 3 does); 12 mourning doves" | Analyst |
+| A census entry's line in "Work by activity" | Ends "See Census." | Design 6.7 |
+| `censusSummary` on the form | "3 counts, 23.10 miles, 1,260.00 visible acres, 90 deer: 14.00 acres per deer; bucks to does 1 : 2.57; 0.61 fawns per doe. See Census."; "14 observations, 96 deer identified: bucks to does 1 : 2.40; 0.58 fawns per doe. See Census."; "6 records: 4 white-tailed deer (1 buck, 3 does), 12 mourning doves. See Census." With no census record behind the item, `workSummary`'s sentence | Design 6.7 (the acres with two decimals, as everywhere, and the observations' sentence completed, analyst) |
+| `censusSpecies`, `routeLength`, `routeVisibility` | "White-tailed deer, Feral hog"; "7.70 miles"; "420.00 visible acres"; with several routes, each by name: "North Loop 7.70 miles; Creek Road 4.10 miles" | Design 6.7 (the several-routes form is the analyst's) |
+| A copied answer that differs from the app's value | "Copied from 2026: "7.7 miles". This year's counts give "8.10 miles"." | Design 6.7 |
+| The files | "2026 census counts - Home Ranch.csv", "2026 harvest records - Home Ranch.csv" | Design 6.8 |
+| The CSVs' headers and fixed words | As design 6.8, letter for letter (S07-15 AC1 and AC2) | Design 6.8 |
+| The CSV files written but not shared | "The CSV files couldn't be shared." (plural when more than one file was offered) | Analyst (the pattern of "The CSV file couldn't be shared.") |
+
+## Stories
+
+In build order by column: Developer 1's S07-1, S07-4, S07-7, S07-8,
+S07-9, S07-12, S07-15, S07-17; Developer 2's S07-2, S07-3, S07-5, S07-6,
+S07-10, S07-11, S07-13, S07-14; S07-16 (optional) last, by either.
+S07-18 apart. They are listed here by number.
+
+### S07-1 Schema v7: the five census tables
+
+Status: Todo
+Traces: CEN-1, CEN-3, CEN-6, CEN-7, CEN-8, SYN-10, D1, D3, D5, D6, D8, D9, D14, D16, D17, D56, D57, D58, D59, D61, D63, O15, O80; design 6.2, 6.9; v0.6.0 observation 3 (new tables only)
+
+Plumbing; nothing a user sees changes. Sprint 7's one schema change
+(D9), built whole in one story. Every table, column and stored word is
+permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
+
+**Acceptance criteria**
+
+1. Given schema v7, then `census_surveys` has the common columns
+   (`id`, `created_at`, `created_by`, `updated_at`, `updated_by`,
+   `deleted_at`), `property_id` (TEXT NOT NULL, foreign key to
+   `properties`), `log_entry_id` (TEXT NOT NULL, foreign key to
+   `log_entries`), `method` (TEXT NOT NULL, CHECK not blank, no list
+   CHECK), `method_name` (TEXT NULL), `start_minute` and `end_minute`
+   (INTEGER NULL), `observed_from` (TEXT NULL, no list CHECK),
+   `temperature_f` and `wind_mph` (INTEGER NULL), `wind_direction` (TEXT
+   NULL, no list CHECK), `cloud_cover_pct` (INTEGER NULL) and
+   `weather_notes` (TEXT NULL); with the indexes on `log_entry_id` and on
+   `property_id`, and no UNIQUE. [unit]
+2. Given schema v7, then `census_counts` has the common columns,
+   `property_id` (TEXT NOT NULL, foreign key to `properties`),
+   `survey_id` (TEXT NOT NULL, foreign key to `census_surveys`),
+   `species_key` and `class_key` (TEXT NOT NULL, CHECK not blank, no list
+   CHECK) and `count` (INTEGER NOT NULL); with the index on `survey_id`
+   and no UNIQUE. [unit]
+3. Given schema v7, then `harvest_records` has the common columns,
+   `property_id`, `log_entry_id` (TEXT NOT NULL, foreign keys as AC1),
+   `species_key` (TEXT NOT NULL, CHECK not blank), `quantity` (INTEGER
+   NOT NULL, default 1), `sex` (TEXT NULL, CHECK `male` or `female`: the
+   one list CHECK, since that list can't grow), `age_years` (REAL NULL),
+   `age_class` (TEXT NULL, no list CHECK), `weight_lb` (REAL NULL),
+   `weight_kind` (TEXT NULL, no list CHECK), `lactating` (INTEGER NULL)
+   and `measurements` (TEXT NOT NULL, default `'{}'`, CHECK `json_valid`
+   and a JSON object); with the indexes on `log_entry_id` and on
+   `property_id`, and no UNIQUE. [unit]
+4. Given schema v7, then `route_visibility` has the common columns,
+   `property_id`, `map_feature_id` (TEXT NOT NULL, foreign key to
+   `map_features`), `effective_from` (TEXT NULL, CHECK the date shape the
+   placements use), `visible_acres` (REAL NULL), `readings` (TEXT NULL,
+   CHECK `json_valid`), `route_miles` (REAL NULL) and `notes` (TEXT
+   NULL), with the index on `map_feature_id`; and `property_species` has
+   the common columns, `property_id`, `species_key` (TEXT NOT NULL, CHECK
+   not blank), `name` and `species_group` (TEXT NULL) and `listed`
+   (INTEGER NULL), with the index on `property_id`. No UNIQUE on either.
+   [unit]
+5. Given each INTEGER and REAL column of the five tables, then one CHECK
+   states its type and its widest range together (D63), for example
+   `CHECK (typeof(count) = 'integer' AND count BETWEEN 0 AND 1000000)`
+   and `CHECK (visible_acres IS NULL OR (typeof(visible_acres) = 'real'
+   AND visible_acres > 0 AND visible_acres <= 10000000))`. The ranges
+   fixed by definition are exact: minutes 0 to 1439, cloud cover 0 to
+   100, `lactating` and `listed` 0 or 1. The others are the widest that
+   could ever be true (Q250 gives the analyst's numbers): never a form's
+   narrower range, which is a validation (D11). No CHECK spans two merge
+   fields. [unit]
+6. Given each CHECK of AC1 to AC5, then a test refuses text (`'abc'`), a
+   fraction in an INTEGER column (1.5), a value just outside its range,
+   a blank or whitespace-only key (spaces, tabs, line breaks: the
+   `trim(x, char(9, 10, 13, 32))` S06-1 used), invalid JSON, a JSON array
+   in `measurements`, and a date of another shape in `effective_from`;
+   and accepts NULL where the column allows it and the range's two ends.
+   One test per CHECK. [unit]
+7. Given the registry (`table_registry.dart`), then the five tables have
+   design 6.2's roles: set once (`id`, `created_*`, `property_id`,
+   `log_entry_id`, `survey_id`, `map_feature_id`, `method`, and
+   `census_counts.species_key` and `class_key`, `property_species
+   .species_key`) and shared (every other column); merge groups
+   `{age_years, age_class}`, `{weight_lb, weight_kind}` and
+   `{visible_acres, readings, route_miles}`, with `measurements` and
+   `effective_from` each a field of its own; history for every shared
+   field of `census_surveys` and `harvest_records`, for `census_counts
+   .count`, and for `route_visibility`'s date and measurement; and design
+   6.2's rules for the sync pass, each as a line ("the id is derived from
+   `log_entry_id`", "an entry has at most one of the two", "a deleted
+   survey's lines take its `deleted_at`", and so on). The registry test
+   and `wire_names_test.dart` pass with the tables, their columns and
+   their stored words listed: methods `spotlight`, `incidental`,
+   `custom`; classes `adultMale`, `adultFemale`, `young`, `adult`,
+   `unidentified`; `observed_from`'s five; `sex`'s two; `age_class`'s
+   two; `weight_kind`'s two; `wind_direction`'s ten; the eight
+   measurement keys; and the prefix `custom.`. A check holds that no
+   CHECK lists any of them but `sex`. [unit]
+8. Given the id helpers in `core/domain/ids.dart`, then
+   `censusSurveyId(logEntryId)` is `derivedId(['census_surveys',
+   logEntryId])`, `harvestRecordId(logEntryId)` is
+   `derivedId(['harvest_records', logEntryId])`,
+   `firstRouteVisibilityId(featureId)` is `derivedId(['route_visibility',
+   featureId])` and `propertySpeciesId(propertyId, speciesKey)` is
+   `derivedId(['property_species', propertyId, speciesKey])`: the same on
+   any phone, different when any part differs, each pinned by one known
+   value worked out outside Dart (as S06-1 AC6 did with Python's
+   `uuid5`). [unit]
+9. Given rows that pass the CHECKs but hold what this build doesn't know
+   (a method, class, `observed_from`, `age_class`, `weight_kind` or
+   `wind_direction` word; a `species_key` in neither the file nor the
+   property's rows; `readings` that are valid JSON but not a list of
+   pairs of numbers; a `measurements` value that isn't a number, or a key
+   this build doesn't know), when the mappers read them into
+   `core/domain/census/` values, then nothing throws, every stored word
+   and key is kept as stored, and the value says what design 6.2's
+   tolerant-read table says (an unknown word is "not recorded" for the
+   rules, an unreadable reading list is "no readings", a measure that
+   isn't a number is "not recorded" and kept). [unit]
+10. Given a schema 6 database with properties, plans, entries, photos,
+    documents, map features with placements, a boundary, owners,
+    accounts, answers and a built report's row, when it upgrades
+    (`_from6To7`), then every existing value is unchanged (compared by
+    storage class and bytes), the five new tables are empty, the foreign
+    key check passes, `integrity_check` is ok, and drift's generated
+    schema test for 6 to 7 passes. [unit]
+11. Given a backup made at schema 6, when it is restored into this build,
+    then it is upgraded through `_from6To7` with every row and file as it
+    was; and given a schema 7 manifest checked by `checkBackupManifest`
+    with 6 as the newest schema it reads, then it is refused as made by a
+    newer version (D56). The backup's `format` doesn't change. [unit]
+12. Given the owner's phone with v0.6.0 and its data, when v0.7.0 is
+    installed over it, then the app opens with every property, plan,
+    entry, feature, photo, document and built report as before. [manual,
+    Needs device]
+
+**Notes for the developer**
+
+- **Steps,** as S06-1 did for v6: the five tables in
+  `core/data/tables/`; add them to `database.dart`; raise
+  `schemaVersion` to 7; `dart run drift_dev make-migrations` (writes
+  `drift_schema_v7.json`, regenerates `database.steps.dart` and
+  `test/drift/app_database/generated/`); write `_from6To7` (create the
+  five tables and their seven indexes, nothing else) and add it to
+  `stepByStep`; the registry; `build_runner`.
+- **REAL columns:** with REAL affinity SQLite stores a whole number as a
+  REAL, so `typeof(x) = 'real'` holds for 5 as for 5.5, and text that
+  doesn't look like a number stays text and is refused. INTEGER columns
+  keep a fraction as REAL, which `typeof(x) = 'integer'` refuses. Both
+  were checked by the architect (design 2).
+- **Drift's column types:** `IntColumn` and `RealColumn`, with the
+  CHECKs written as `customConstraint` or table-level `check`s, as the
+  existing tables do. The generated `Insertable`s must not hide a CHECK.
+- **The mappers** live in `core/data/census_mappers.dart` and return the
+  plain values of `core/domain/census/census_records.dart` (D10: no
+  Drift type leaves `core/data/`). How an unknown word reads for a rule
+  is S07-3's; the mapper keeps the stored text.
+- **Version pins:** existing tests that pin the latest version (6)
+  change to 7 with a dated "S07-1 (2026)" comment, as S06-1 did; no test
+  is weakened.
+- No screen, no text, no package. No row is created, so there is no id
+  to derive in the step.
+
+### S07-2 The species file
+
+Status: Todo
+Traces: CEN-7, D13, D16, D17, D59, O81; design 6.2 ("The species file")
+
+Data and its parser. The owner reviews the list on the phone (O81).
+
+**Acceptance criteria**
+
+1. Given `assets/catalog/species.json`, then it has `format` 1,
+   `version` 1, its source and the date it was checked
+   (`"retrievedOn": "2026-12-12"` or the day the check in AC7 is done),
+   and three lists: `classLabels`, `groups` and `species`. [unit]
+2. Given `classLabels`, then it has six label sets with these keys and
+   labels, each class with a `label` and a `plural`: `deer` (`adultMale`
+   "Buck"/"bucks", `adultFemale` "Doe"/"does", `young` "Fawn"/"fawns",
+   `unidentified` "Unidentified"/"unidentified"); `turkey` (Gobbler,
+   Hen, Poult, Unidentified); `hog` (Boar, Sow, Piglet, Unidentified);
+   `sexed` (Male, Female, Young, Unidentified, on `adultMale`,
+   `adultFemale`, `young`, `unidentified`); `aged` (Adult, Young,
+   Unidentified, on `adult`, `young`, `unidentified`); `count` (one class,
+   `unidentified`, labeled "Count"/"count"). The plurals are those in
+   "Texts and labels". [unit]
+3. Given `groups`, then it has ten groups with permanent keys and a
+   `name` each: `deer` ("Deer"; labels `deer`; herd figures, antler
+   measures and lactation; the form's "Deer" box), `hoofed` ("Other
+   hoofed animals"; `sexed`), `hog` ("Feral hogs"; `hog`), `turkey`
+   ("Turkeys"; `turkey`; the form's "Game birds" box), `gameBird` ("Game
+   birds"; `count`; "Game birds" box), `waterfowl` ("Waterfowl"; `count`;
+   "Game birds" box), `predator` ("Predators"; `count`), `smallGame`
+   ("Small game"; `count`), `nongame` ("Nongame"; `count`) and `other`
+   ("Other"; `count`). Each group's facts are named fields (`labels`,
+   `herdFigures`, `antlers`, `lactation`, `formBox`), so a new fact is a
+   new field. (Q251 and Q253 are the architect's for the names, the
+   plurals, turkey's box and the label sets not given by the design.)
+   [unit]
+4. Given `species`, then it has these 32, each with a permanent `key`, a
+   `name`, a `plural`, a `group` and `listed` (true for the six of O81):
+   `white_tailed_deer` "White-tailed deer" ("white-tailed deer", deer,
+   listed), `mule_deer` "Mule deer", `axis_deer` "Axis deer",
+   `fallow_deer` "Fallow deer", `sika_deer` "Sika deer" (deer);
+   `pronghorn` "Pronghorn", `javelina` "Javelina" ("javelinas"),
+   `aoudad` "Aoudad", `blackbuck` "Blackbuck", `nilgai` "Nilgai"
+   (hoofed); `feral_hog` "Feral hog" ("feral hogs", hog, listed);
+   `rio_grande_turkey` "Rio Grande turkey" ("Rio Grande turkeys", turkey,
+   listed), `eastern_turkey` "Eastern turkey" (turkey); `bobwhite_quail`
+   "Bobwhite quail" (gameBird, listed), `scaled_quail` "Scaled quail",
+   `mourning_dove` "Mourning dove" ("mourning doves", gameBird, listed),
+   `white_winged_dove` "White-winged dove" (gameBird); `ducks` "Ducks",
+   `geese` "Geese", `sandhill_crane` "Sandhill crane" (waterfowl);
+   `coyote` "Coyote" ("coyotes", predator, listed), `bobcat` "Bobcat",
+   `gray_fox` "Gray fox", `raccoon` "Raccoon", `striped_skunk` "Striped
+   skunk", `mountain_lion` "Mountain lion" (predator);
+   `cottontail_rabbit` "Cottontail rabbit", `black_tailed_jackrabbit`
+   "Black-tailed jackrabbit", `fox_squirrel` "Fox squirrel" (smallGame);
+   `nine_banded_armadillo` "Nine-banded armadillo", `virginia_opossum`
+   "Virginia opossum", `songbirds` "Songbirds" (nongame). A plural not
+   given here is the name in lower case with an "s" ("bobcats"), or the
+   name unchanged where the plural is the same ("pronghorn", "aoudad",
+   "blackbuck", "nilgai", "bobwhite quail", "scaled quail", "ducks",
+   "geese", "songbirds"); proper names keep their capitals ("Rio Grande
+   turkeys", "Virginia opossums"). The file holds every plural written
+   out. [unit]
+5. Given the bundled file, then a test holds: keys unique within each
+   list; every key matches `^[a-z][a-z0-9_]*$` and so never starts with
+   `custom.` and has no dot; every species' group and every group's
+   label set is in the file; every label set names only the five class
+   keys; and the 32 species keys, the 10 group keys and the 6 label-set
+   keys are pinned whole, so a rename fails the test. [unit]
+6. Given the parser (`core/catalog/species.dart`) and its provider, then
+   it reads the bundled file; a `format` above 1 is refused, and the
+   screens that need it say "The species list couldn't be loaded.";
+   within `format` 1, an entry with an unknown group reads as group
+   `other`, an unknown field is ignored, and a duplicate key keeps the
+   first (D16, D17). [unit]
+7. Given `docs/catalog/species-review.md`, then each of the 32 species
+   is checked against a TPWD species page or TPWD's hunting regulations
+   (address and date), with the name TPWD uses, its group, and any
+   difference from the design's list noted with what the file does
+   about it, as `practices-review.md` does. [manual]
+
+**Notes for the developer**
+
+- The file is data, not code (D13): a later version adds species,
+  groups, labels and plurals without a migration. Names and plurals are
+  never stored (`property_species.name` is null for a catalog species).
+- The types (`SpeciesCatalog`, `SpeciesGroup`, `ClassLabels`) live in
+  `core/domain/census/species.dart` so the rules can use them with no
+  Flutter import; the loader in `core/catalog/` follows the other
+  catalogs' (`practices.json`'s) pattern.
+- Which species check the form's "Game birds" box (S07-14) is the
+  group's `formBox`. Q253 asks the architect whether turkeys do; the
+  file says yes meanwhile.
+- No screen. About doesn't change: the list is names checked against
+  TPWD's pages, not a copied data file (Q251 asks the architect to
+  confirm).
+
+### S07-3 The census rules
+
+Status: Todo
+Traces: CEN-3, CEN-4, CEN-8, NFR-14, NFR-15, D2, D7, D11, D35, D37, D58, D60, D61, D64, O77, O78; design 6.1 (`censusFormFor`, `censusKindOf`, a count in progress), 6.3, 6.4, 6.6 (blocks)
+
+Pure Dart in `core/domain/census/`: no clock, no Flutter, no Drift
+(D10). Every function takes plain values. The examples are design 6.3's,
+each number as printed.
+
+**Acceptance criteria**
+
+1. Given a run and its entry's linked features, then its route is the
+   one linked line: none linked gives no route; several lines give no
+   single route and say "several"; linked points and areas are ignored
+   (design 6.3, rule 1). [unit]
+2. Given the route and the run's date, then its shape is its place on
+   that date (`PlaceHistory.onDate`) and its mapped length is
+   `lengthMeters` of that shape; a route not on the map on that date has
+   no shape and no mapped length (rule 2). [unit]
+3. Given a route's `route_visibility` rows and a run's date, then the
+   measurement in effect is the last live row in D35's order (no date
+   first, then date, then created, then id) whose date is none or on or
+   before the run's date; a row dated after the run doesn't apply; a
+   deleted row and a row with neither acres nor readable readings are
+   ignored (rule 3). [unit]
+4. Given the measurement in effect, then the run's miles are its
+   `route_miles`, else the mapped length; and its visible acres are,
+   with readable readings, `sum of (left + right) / number of readings
+   × miles × 1,760 / 4,840`, else its `visible_acres`, else none (rules
+   4 and 5). **Example A:** 7.7 miles, 78 readings totaling 4,744 yards
+   gives 170.2974…, shown "170.30". [unit]
+5. Given design 6.3's Examples B to H, then the figures are exactly as
+   printed: B, the season 14.00 from 1,260 acres and 90 deer, with the
+   three runs 15.00, 12.00 and 15.56; C, bucks to does "1 : 2.57" and
+   fawns per doe "0.61", the 18 unidentified in the 90 and in neither
+   ratio; D, the empty run "No deer counted" and the season 60.00; E,
+   14.00 "from 1 of 2 counts" with the ratios over both runs; F, 14.70
+   from 1,220 acres and 83 deer; G, "3 bucks, 0 does" with no ratio and
+   fawns per doe absent ("No does identified"); H, the season is the one
+   run. The season is the runs whose entry's start date falls in the
+   calendar year (O77): a run on Dec 31 at 11:40 PM is that year's, a
+   harvest on Jan 3 the next. [unit]
+6. Given rounding, then each figure is rounded once, when shown, to two
+   decimals, half up, from the unrounded sums: a ratio of two whole
+   counts in whole-number arithmetic (1 / 8 gives "0.13"; 5 / 8 gives
+   "0.63"), acres per deer as `practice_progress.dart` rounds hundredths;
+   a value whose binary form sits just under a half (2.675) still rounds
+   up ("2.68"). Per-run figures are never averaged. [unit]
+7. Given a line whose class this build doesn't know, then it counts in
+   its species' total (so in acres per deer) and in no ratio, labeled
+   "Other"; given a species key in neither the file nor the property's
+   rows, then its lines read as "Unknown species", in the survey's own
+   totals and in no species' figures. [unit]
+8. Given the year's incidental observations, then the ratios with
+   daylight observations are worked out over the spotlight runs and the
+   observations together, as a second result present only when the year
+   has observations; density never uses them. [unit]
+9. Given a run's start and end minutes, then its length is `(end −
+   start)` modulo 24 hours: 22:40 to 00:50 is 2 h 10 min, 21:00 to 21:00
+   is 0 min; with no end, none. A season's miles are its runs' miles
+   added up, runs without miles adding nothing. [unit]
+10. Given a survey's lines, then the count of a species and class is the
+    sum of its live lines; deleted lines add nothing. [unit]
+11. Given the lines of a species and class as stored and the number a
+    form or "Set the count" was given, then the writes are: a rise adds
+    one line holding the difference; a fall lowers the pair's lines,
+    newest first (by `created_at`, then id), soft-deleting a line that
+    reaches zero, and stops at zero; no change, no write (design 6.4).
+    Examples: lines 5, 3 (3 newest) set to 10 adds a line of 2; set to 6
+    lowers 3 to 1; set to 2 deletes the 3 and lowers 5 to 2; set to 0
+    deletes both. [unit]
+12. Given design 6.6's blocks ("Fields and their rules"), then one pure
+    function per field returns its error text or null, each tested at
+    both ends of its range, one step past each, with too many decimals,
+    and with text; an end time earlier than the start is valid (O78).
+    [unit]
+13. Given a practice's `catalogKey`, then `censusFormFor` gives the count
+    for `spotlight_counts`, the observation for
+    `incidental_observations`, the harvest for `harvest_records`, and
+    none for any other key or none (the Log work form, with the row).
+    Given an entry's detail rows, then `censusKindOf` gives the count
+    (`method` `spotlight`), the observation (`incidental`), another
+    survey (`custom`, and any method this build doesn't know), the
+    harvest (a harvest row), or plain (neither, or a detail row that is
+    deleted). [unit]
+14. Given `census.activeRun`'s value and the entries and surveys it may
+    name, then a count is in progress when the value names a live
+    entry with a live spotlight survey and no end minute; a value naming
+    anything else (no such entry, a deleted one, another kind, a count
+    with an end time) says "clear it". [unit]
+15. Given a kind, the practice's unit, a harvest's number and a run's
+    miles, then the proposed amount (design 6.4) is: 1 for a count, an
+    observation or another survey when the unit is `each`; the number
+    harvested when the unit is `head` or `each`; the run's miles,
+    rounded to two decimals, when the unit is `miles`; otherwise none.
+    [unit]
+16. Given a survey's totals and the species file, then the entry's
+    census line is "Texts and labels"' tile line: the species most
+    counted first (ties by name), the first with its classes, the
+    others as totals; a harvest's line from its species, sex, age and
+    weight. [unit]
+17. Given `assets/catalog/references.json`, then it gains TPWD's census
+    references (Q257): Appendix A "Census", Appendix L, Appendix M, the
+    guidelines' "Census" and "Deer Census Techniques", each with its
+    title, address, publisher and `retrievedOn` from design 13; its
+    `version` goes to 2; and the catalog's existing checks pass. [unit]
+18. Given `test/core/layers_test.dart`, then `core/domain/census/`
+    imports nothing outside `core/domain/`, no Flutter and no Drift, and
+    reads no clock or time zone. [unit]
+
+**Notes for the developer**
+
+- "Both time zones run" (design 9): the rules take dates as values, so
+  a run's date is decided before they are called; the tests still run
+  in UTC and `TZ=Australia/Sydney`.
+- Rounding: whole-number arithmetic for ratios (`(2 × 100 × a + b) ~/ (2
+  × b)` or the like) and the existing hundredths rounding for acres; no
+  `toStringAsFixed` on a double, which rounds half to even in some
+  cases.
+- 6.6's advice is not here: each advice function is written by the story
+  that shows it, in `census_advice.dart` (S07-6 first).
+- The amount, the census line and the kinds are here so that S07-4 and
+  the forms share one rule each.
+
+### S07-4 Saving, deleting and restoring a census record
+
+Status: Todo
+Traces: CEN-1, CEN-6, CEN-8, LOG-9, LOG-14, NFR-3, NFR-4, NFR-15, D3, D5, D11, D41, D45, D57, D58, D59, D61; design 6.2 (the registry's rules), 6.4, 6.10
+
+Plumbing; nothing a user sees changes. One service owns a census write
+across repositories (D10).
+
+**Acceptance criteria**
+
+1. Given `CensusService.add` with an entry, a survey (or a harvest
+   record), feature links, count lines and photos, then all of them are
+   written in one transaction: the entry through the existing entry
+   write (its `activity` `census`, its "logged" position and time as
+   `EntryService.add` records them, LOG-14), the detail row with its
+   derived id and the entry's `property_id`, each line with a UUID v4.
+   If any write is refused or throws, nothing is written. [unit]
+2. Given a saved plain entry whose activity is `census`, when a detail
+   row is added to it (the row "Add counts or a harvest record"), then
+   the survey or harvest record is written with the id derived from the
+   entry's, and no entry field changes. Adding a second detail row of
+   either kind, or one to an entry whose activity isn't `census`, is
+   refused (`WriteRefused`, `invalid`); a detail row whose derived id
+   already exists (another phone's) is read and updated, never doubled.
+   [unit]
+3. Given `CensusService.update` with the values a form opened with and
+   the values now (D41), then only the fields that differ are written:
+   a field another writer changed meanwhile survives a Save of another
+   field; the route is saved as the links added and removed, the
+   entry's other features untouched; the counts are saved as S07-3
+   AC11's differences against the lines as stored at the moment of the
+   write. A Save of the entry's fields alone writes no census row, and
+   a Save of the counts alone writes no entry field. [unit]
+4. Given a counts table's Save while another phone's lines arrive for the
+   same survey (simulated by writing lines after the form opened), then
+   those lines are kept and add to the total. [unit]
+5. Given the tally's writes, then `addTap(survey, species, class)` commits
+   one line of 1 and returns its id once committed; `undoTap(lineId)`
+   soft-deletes that line; `setCount(survey, species, class, n)` writes
+   S07-3 AC11's differences; `start` writes the entry and the survey
+   with its start minute (as AC1); and `finish(survey, endMinute)`
+   writes the end minute only. Each refused write (a deleted survey:
+   `gone`; a count out of range: `invalid`) writes nothing. [unit]
+6. Given `EntryService.softDelete` on a census entry, then its survey,
+   all its live lines, or its harvest record, with its photos and
+   documents, take one `deleted_at` (D3); `restore` brings back exactly
+   the rows that share it, so a line undone earlier stays deleted, and a
+   delete, restore, delete, restore leaves the same live rows each time.
+   [unit]
+7. Given a list of entries (a year's, a property's or a feature's), then
+   one repository method returns every census total and harvest summary
+   the list's tiles need in one query, read from live rows only; no
+   screen reads lines (design risk 3). [unit]
+8. Given `FeatureService.softDelete` on a line ("it should never have
+   been on the map", D38), then its `route_visibility` rows take its
+   `deleted_at` and its restore brings them back; "No longer there"
+   leaves them live. [unit]
+9. Given `route_visibility`'s repository, then a route's first
+   measurement gets the id derived from the feature's, later ones a UUID
+   v4; a measurement is added, updated (D41) and soft-deleted; a feature
+   that isn't a line of the same property is refused (`invalid`). [unit]
+10. Given `property_species`' repository, then listing and unlisting a
+    catalog species writes the row with the derived id (`listed` 1 or
+    0), never deleting it; adding a custom species writes `custom.` and a
+    UUID v4 as its key, its name and group, `listed` 1; renaming changes
+    `name` and `species_group` only; a custom row without a name is
+    refused. [unit]
+11. Given every write of this story, then the repositories run S07-3
+    AC12's validations again and refuse a value out of shape with
+    `WriteRefused` and the reason `invalid` (D11, D45), writing nothing.
+    The amount is written only when the form gives it: no update of
+    counts, route or harvest fields rewrites `log_entries.amount`
+    (D57). [unit]
+12. Given each write, then the `changes` history is recorded as the
+    registry says (S07-1 AC7): every changed shared field of the survey
+    and the harvest record, a line's `count`, a measurement's date and
+    values (LOG-9). [unit]
+
+**Notes for the developer**
+
+- `CensusService` (`core/data/census_service.dart`) writes through the
+  existing repositories and `RowWriter`; it doesn't duplicate
+  `EntryService`'s entry write but calls the same code in the same
+  transaction.
+- "One query for the list" (AC7) serves S07-7 AC10, S07-10 AC6 and the
+  feature sheet's "Log entries"; a stream that reruns when a line is
+  added is fine (the tally adds one line a tap).
+- A tap is a database write (design risk 2): keep `addTap` to one
+  insert; the number on screen changes first (S07-9).
+- `census.activeRun` isn't written here: it is a local setting, S07-9's.
+- No screen, no text, no package.
+
+### S07-5 The species list (CEN-7)
+
+Status: Todo
+Traces: CEN-7, NFR-5, NFR-14, NFR-15, D10, D27, D42, D45, D48, D59, O18, O81; design 6.1 ("Species")
+
+As a landowner, I want my pickers to show the species I count and to add
+my own, so that I pick from a short list in the field.
+
+**Acceptance criteria**
+
+1. Given Property details, then a "Species" row follows "Map icons",
+   built like it, reading "6 listed" (the species shown in pickers:
+   the file's defaults with the property's own choices applied, and the
+   listed custom species), and opens "Species" at
+   `/properties/<id>/species` (`AppRoutes.species`). [widget]
+2. Given the "Species" screen, then "Shown in pickers" lists the listed
+   species (the file's order, then custom species by name) and "Not
+   shown" the rest of the bundled list and the unlisted custom species,
+   each with a switch and, for a custom species, its kind; turning a
+   switch moves the species between the two parts and writes the
+   property's row (S07-4 AC10); nothing is ever deleted. [widget]
+3. Given "Add a species", then a box asks "Name" (required, 60
+   characters, checked as typed) and "Kind" (the file's groups by name,
+   "Other" by default); "Add" writes a custom species, listed, whose key
+   is made once and never changes; tapping a custom species opens "Edit
+   species" with the same fields and "Save", which changes its name and
+   kind only. A catalog species' name can't be edited (it is the
+   file's). [widget]
+4. Given a name already used by another species of the property,
+   catalog or custom (compared trimmed and without case), then the box
+   advises "Another species is already called Coyote." as a
+   Recommendation, and "Add" still saves (O18). [widget]
+5. Given the box with a change, when it is left, then the discard
+   question shows (D42); a refused or failed write says "The species
+   list couldn't be saved." and keeps what was typed. [widget]
+6. Given the species picker (`core/widgets/species_picker.dart`), then it
+   shows the listed species, then "More species" (the rest of the
+   bundled list), then "Add a species"; picking from "More species" lists
+   that species for the property and returns it; it is tested on its
+   own, with no form. [widget]
+7. Given the picker's "Add a species", then it opens AC3's box and, on
+   "Add", returns the new species picked. [widget]
+8. Given a 320 dp wide screen at 200% text, then the row, the screen, the
+   box and the picker don't overflow and every switch and row is at
+   least 48 dp high. [widget]
+9. Given the species file can't be loaded, then the screen and the
+   picker show "The species list couldn't be loaded." [widget]
+10. Given every wait on these surfaces, then what pops, opens or
+    announces after it checks that its route is the current one (D48);
+    the box and the picker are in `surface_scan.dart`. [widget]
+
+**Notes for the developer**
+
+- The picker and the box are shared by `features/properties/` and
+  `features/log/`, so they are in `core/widgets/` (D10); the screen is
+  `features/properties/`'s.
+- The listed set is the file's `listed` for a species with no row, else
+  the row's `listed`; one provider in `core/app/census_providers.dart`
+  gives it.
+- The "Kind" of an existing custom species can change; its counts keep
+  their key, and a changed group changes only how the species is labeled
+  and figured from then on (D59).
+
+### S07-6 Routes and visible acres (CEN-3)
+
+Status: Todo
+Traces: CEN-3, MAP-2, NFR-5, NFR-15, D18, D35, D37, D38, D40, D42, D45, D47, D48, D61, D64, O18, O75; design 6.1 ("Routes and visible acres"), 6.5, 6.6
+
+As a landowner, I want to keep my spotlight route's visible acres with
+the route, so that every count on it can work out acres per deer.
+
+**Acceptance criteria**
+
+1. Given a spotlight route's sheet on the Map tab, then it shows a line
+   for the measurement in effect on the date the map shows the route for
+   (today on today's map, the view's date on a past year's): "420.00
+   visible acres, from the beginning", "380.00 visible acres, from Sep 1,
+   2026", or "Visible acres not measured yet"; and a "Visible acres"
+   button beside "Where it's been". A line of another type shows both
+   only once it has a live measurement; a point or an area never. [widget]
+2. Given "Visible acres" (`/map-features/<id>/visible-acres`,
+   `AppRoutes.routeVisibility`), then it shows the route's name, "The
+   map's line is 7.42 miles." (today's shape), and its live measurements
+   newest first, each "From Sep 1, 2026 · 380.00 visible acres" or "From
+   the beginning · 420.00 visible acres", with its miles driven and its
+   notes, the one in effect today chipped "In effect now"; with none,
+   "No visible acres yet. Add the route's measurement to work out acres
+   per deer." and "Add a measurement". [widget]
+3. Given "Add a measurement", then the editor asks "In effect from" (a
+   date, or the switch "From the beginning", on for the route's first
+   measurement and off with today's date for later ones), "Visible
+   acres", "Miles driven" and "Notes", each checked as typed ("Fields and
+   their rules"); "Save" writes the measurement (the route's first with
+   its derived id, S07-4 AC9) and returns to the list. [widget]
+4. Given a measurement's row, when it is tapped, then "Edit measurement"
+   opens with its values and "Save" writes only what changed (D41);
+   "Delete measurement" asks "Delete this measurement?" with "Counts from
+   Sep 1, 2026 will use the measurement before it, if there is one." (or,
+   for the one from the beginning, "Counts before the next measurement
+   will have no visible acres.") and soft-deletes it. [widget]
+5. Given the editor with a change, when it is left, then the discard
+   question shows (D42); a refused or failed write says "The measurement
+   couldn't be saved." or "The measurement couldn't be deleted." and
+   keeps the screen. [widget]
+6. Given the measurement's miles and the map's line differing by more
+   than 0.10 mile, then the screen advises "The map's line is 7.42 miles;
+   this measurement says 8.40." (Recommendation, O18); given the route's
+   latest shape dated after its latest measurement, then the screen and
+   the sheet advise "The route changed on Jun 1, 2027, after its visible
+   acres were measured. Measure again." (Recommendation, based on
+   Appendix L). Neither blocks anything. Both are pure functions in
+   `census_advice.dart`, tested at the 0.10 mile and same-day edges.
+   [unit, widget]
+7. Given a route deleted as "it should never have been on the map", then
+   its measurements go with it and its screen says "This feature was
+   deleted."; given "No longer there", then its measurements stay and
+   apply to the runs before it left. [widget]
+8. Given a route that was redrawn ("It changed", D40), then each date
+   keeps reading its own shape and the measurement in effect then (S07-3
+   AC2 and AC3); the screen's mapped length is today's shape. [unit]
+9. Given the sheet with the new button on a 320 dp screen at 200% text,
+   then its buttons wrap, nothing is squeezed or overflows, and every
+   button is at least 48 dp high (D47); the screen and the editor too.
+   [widget]
+10. Given every wait, then D48's route check; the screen, the editor and
+    the delete box are in `surface_scan.dart`. [widget]
+
+**Notes for the developer**
+
+- The screen is `features/map/`'s; the count's form reaches it through
+  `AppRoutes.routeVisibility` (S07-8), as the log and the map features
+  already reach each other (D10).
+- "Which measurement a date reads" is S07-3 AC3; the screen shows the
+  measurements in that order and says which applies today, and the
+  sheet's line names the one on the view's date (design 9).
+- No list of routes is built (O75).
+- Readings are S07-16's (optional). Until then a measurement holds acres
+  only, and a measurement with readings made on another phone shows
+  "From 78 visibility readings" and can be edited for its date, miles
+  and notes, its readings kept (D41).
+
+### S07-7 Census in "Log work" and on the entry screens
+
+Status: Todo
+Traces: CEN-1 (a custom survey), CEN-8, LOG-1, LOG-2, LOG-5, LOG-7, LOG-8, LOG-9, PLN-11, NFR-3, NFR-14, NFR-15, D10, D31, D41, D42, D45, D48, D57, D59, O75; design 6.1, 6.4
+
+As a landowner, I want to log census work from "Log work" with its
+counts, so that the counts and the work are one record.
+
+The frame every census form uses, proven with the simplest kind,
+"Other survey".
+
+**Acceptance criteria**
+
+1. Given `/log/new` with a practice, then the form is chosen at the
+   route by `censusFormFor` (S07-3 AC13) from the practice's
+   `catalogKey`, through `census_parts.dart`'s map of the kinds built:
+   a kind whose part is built opens the Log work form with that part; a
+   kind not built yet, or none, opens the Log work form with the row
+   (AC4). Given `/log/<id>/edit`, then the form follows what the entry
+   has (`censusKindOf`), never its practice. [widget]
+2. Given the five ways to `/log/new` ("Pick a practice"; Home's
+   "Scheduled in …" and "Overdue practices" rows; the Agenda's row;
+   the map sheet's "Log work here"; a chore notification's route as
+   v0.6.0 wrote it in `chore_reminders.dart`), with a test-only map in
+   which `spotlight_counts` opens the Other survey part, then each opens
+   the form the map names. (S07-8, S07-10 and S07-11 repeat this with
+   their own parts.) [widget]
+3. Given a saved plain entry under "Spotlight counts" (made before
+   v0.7.0), when "Edit entry" opens it, then it is the plain Log work
+   form with the row, and saving it changes its fields and adds no
+   survey. [widget]
+4. Given the Log work form, then the row "Add counts or a harvest
+   record" shows at its top while the activity is Census and "Date
+   range" is off, for a new entry (unplanned census work, a census
+   practice typed by hand, the catalog's census practices without a
+   kind) and a saved plain census entry; it hides when "Date range" is
+   turned on or the activity changes. Tapping it offers the kinds built
+   ("Other survey" here; each later story adds its own), except on a
+   saved entry whose practice's `catalogKey` names a kind, where that
+   kind is added without asking (design 6.4). Once a kind is added, the
+   activity stays Census and "Date range" is hidden. [widget]
+5. Given the Other survey part, then it shows "Survey name", proposed
+   once from the planned practice's description (empty for unplanned
+   work) and required, and the counts table: one row a species (the
+   picker of S07-5 for "Count another species"), one number field a
+   class of the species' label set ("Fields and their rules"), and the
+   sums as stored. [widget]
+6. Given a census form, then the census part comes first; it has one
+   "Date" and no "Date range"; "Performed by" reads "Observers"; the
+   entry's amount ("Counts as", proposed once by S07-3 AC15 when empty),
+   hours, cost and receipts sit under "More details", closed at first
+   and open when any of them has a value; "What was done" for unplanned
+   work is proposed "Census survey" when it is empty. [widget]
+7. Given "Save" on a census form, then it saves through `CensusService`
+   with the values the form opened with (S07-4 AC1 to AC3), ends the
+   form's session (D42) and returns as the Log work form does today; a
+   refused or failed save shows "The entry couldn't be saved." and
+   keeps the form. Leaving with a change to any field, counts included,
+   asks the discard question. [widget]
+8. Given the Entry screen of an entry with a detail row, then a census
+   part under the entry's fields shows the kind's heading, the survey's
+   name, and its counts as "Texts and labels" gives them, "Unknown
+   species" and "Other" included; a plain entry shows none. [widget]
+9. Given "Delete entry" on a census entry, then its question adds "Its
+   counts are deleted with it." (or names them with its photos and
+   documents, "Texts and labels"); after the delete, "Undo" restores the
+   entry with its census rows (S07-4 AC6). [widget]
+10. Given the Entries tab, Home's "Recent entries" and a map feature's
+    "Log entries", then each census entry's tile carries its census line
+    (S07-3 AC16), read from one query for the whole list (S07-4 AC7),
+    not one per tile. [widget, unit]
+11. Given the census form and the Entry screen on a 320 dp screen at
+    200% text, then the counts table scrolls sideways, no field is
+    squeezed below its width or overflows, and every field and button
+    is at least 48 dp high. [widget]
+12. Given census entries, then they count as any entry: "Spotlight
+    counts, 3 each" reads "2 of 3 each" after two runs and Done after
+    three, and Census is one activity of the 3 of 7 however many kinds
+    are logged; an entry for 2026 logged in 2027 shows "Late"; unplanned
+    census work shows "Unplanned" and doesn't count (PLN-11); a date in
+    a year the plan doesn't cover gets the existing advice. [widget]
+13. Given `test/core/layers_test.dart`, then there is no
+    `features/census/`, and no feature imports another (D10); the
+    kind's choice box is in `surface_scan.dart`; every wait is followed
+    by D48's check. [unit]
+
+**Notes for the developer**
+
+- `entry_form_screen.dart` is 1,456 lines: it gains one place for a
+  census part, which gives its inputs to the form's one session (D42),
+  and otherwise stays as it is. A form with a part saves through
+  `CensusService`, a form without through `EntryService` as today.
+- One file per kind under `features/log/census/`, and `census_parts.dart`
+  maps a kind to its part, so S07-8, S07-10 and S07-11 each add a file
+  and a line.
+- The proposed survey name, amount and "What was done" are proposals:
+  each is set once when the part is added, and the user's text then
+  stays.
+- **If S07-7 is too large for one story,** its second half (AC8, AC9 and
+  AC10: the Entry screen's part, the delete and the tile's line) becomes
+  a story numbered after S07-18, S07-19, with the same criteria; the
+  first half (AC1 to AC7 and AC11 to AC13) is S07-7 (design 9).
+
+### S07-8 The count's form (CEN-1, CEN-3)
+
+Status: Todo
+Traces: CEN-1, CEN-3, LOG-1, LOG-2, LOG-14, NFR-14, NFR-15, D2, D19, D37, D41, D42, D61, D64, O78; design 6.1 ("A spotlight count", "The count's form"), 6.4, 6.6
+
+As a landowner, I want to record a spotlight count's route, times,
+weather and counts, so that the run is complete for TPWD.
+
+**Acceptance criteria**
+
+1. Given the five ways to `/log/new` (S07-7 AC2) with the real map and a
+   "Spotlight counts" practice, then each opens the count's form; the
+   row on a plain census entry now offers "Spotlight count" too. [widget]
+2. Given a new count's form, then the date (today), the route (the
+   property's last count's route, or the line "Log work here" named)
+   and the observers (the last count's) come first, filled in; then
+   TPWD's two counting rules as sourced advice (Appendix L); then the
+   counts table (S07-7), the start and end times, the weather, and "More
+   details". With nothing to propose, each is empty. [widget]
+3. Given "Route", then its picker lists the property's lines on the
+   count's date, spotlight routes first, each "North Loop · 7.70 miles
+   · 420.00 visible acres" (or "· No visible acres"), and "No route";
+   choosing one changes only that link: the entry's other features stay
+   (D41). [widget]
+4. Given "Start time" and "End time", then each is a time of day or
+   empty; an end earlier than the start is accepted with "Ends after
+   midnight" under it (O78), and the Entry screen shows "10:40 PM to
+   12:50 AM (2 h 10 min)". [widget]
+5. Given the weather fields, then each is checked as typed ("Fields and
+   their rules"); "Wind direction" offers its ten words. [widget]
+6. Given a count, then its advice shows on the form and on the Entry
+   screen (design 6.6), each a pure function in `census_advice.dart`
+   tested at its edges: "Acres per deer needs the route's visible
+   acres." with "Add visible acres" (opening S07-6's screen for the
+   route) when it has one route and no measurement on its date, and
+   without the button when it has no route; "This count names two
+   routes. Remove one."; "Two counts of North Loop on Aug 12. …"; "The
+   route changed on …"; the wind and cloud advice over 20 mph and 50%
+   (may be cut, "Release conditions"); and "This count ran 9 h 40 min.
+   Check the times." over 6 hours. None blocks Save. [unit, widget]
+7. Given the Entry screen of a count, then its part shows the time,
+   "North Loop · 7.70 miles", the weather line and notes, and the counts;
+   the route's link opens the map on the run's date
+   (`AppRoutes.mapFeature(on:)`). [widget]
+8. Given "Save" on a count's form opened from "Edit entry", then the
+   counts are saved as differences (S07-4 AC3), and lines added by a
+   tally meanwhile (simulated) are kept. [widget]
+9. Given "Counts as" under "More details", then it is proposed once
+   (S07-3 AC15): 1 for a practice counted `each`, the run's miles for
+   one counted in `miles`, blank otherwise; the user's value stays.
+   [widget]
+10. Given a count's date moved to a year the plan doesn't cover, then
+    the entry's existing advice shows; moved to another year, the run
+    joins that year's season (S07-12). [widget]
+11. Given the count's form on a 320 dp screen at 200% text, then the
+    table scrolls and no field is squeezed; the discard question shows
+    after any change (D42). [widget]
+
+**Notes for the developer**
+
+- "The last count" is the property's latest live spotlight survey's
+  entry, by `created_at`: no setting is stored for it.
+- The form's "Route" is the entry's one linked line (D61), saved as a
+  link added and one removed. A run that already has several lines
+  shows them all with the advice, and choosing one route removes the
+  other lines only, leaving points and areas.
+- "Start counting" is S07-9's: until it lands, a count is entered as a
+  past count, by typing the table and tapping "Save".
+
+### S07-9 The tally
+
+Status: Todo
+Traces: CEN-3, LOG-1, LOG-14, NFR-4, NFR-5, D10, D31, D42, D45, D47, D48, D58, D62, O76, O82; design 6.1 ("The tally", "A count in progress"), 6.10, 6.12
+
+As a landowner, I want to count deer at night with one tap each, so that
+I keep my eyes on the field and lose nothing if the phone locks.
+
+**Acceptance criteria**
+
+1. Given the count's form while its date is today and it has no end time
+   (a new count, or "Edit entry" on such a count), then "Start counting"
+   shows under the date, the route and the observers; tapping it runs
+   the form's validations, saves the entry and the survey (S07-4 AC5's
+   `start`, with the typed start time, else now, and the phone's
+   position, LOG-14), ends the form's session (D42), sets
+   `census.activeRun` to the entry, and puts the tally in the form's
+   place, so Back from the tally returns to where "Log work" was
+   tapped. From Home it is three taps: "Log work", "Spotlight counts",
+   "Start counting". [widget]
+2. Given the tally (`/log/<id>/tally`, `AppRoutes.tally`), then it is
+   dark whatever the phone's theme (built from the app's dark theme),
+   and `ScreenAwake` is on while it shows and off once it doesn't, by
+   any way out (Back, "Finish", a route replacing it, the screen
+   disposed). [widget, with a fake `ScreenAwake`]
+3. Given the four buttons, labeled from the main species' label set
+   with their counts, then a tap anywhere on a button adds one at once,
+   commits one line (S07-4 AC5) and calls `HapticFeedback`; ten taps in
+   quick succession make ten lines and show 10; a write that fails
+   steps the number back and says "That tap couldn't be saved." [widget]
+4. Given taps made in this tally, then the undo bar names the last
+   ("Doe · 12 · Undo"); "Undo" removes that tap's line and the bar then
+   names the one before; with none left, the bar is hidden. [widget]
+5. Given a long press on a button, then "Set the count" opens with the
+   class's count; "Set" writes the difference (S07-4 AC5), checked as
+   typed (0 to 9,999). [widget]
+6. Given other species, then a chip shows for each species other than
+   the main one counted in this run, with its total ("Feral hog 2"), and
+   a last chip "+" opens the species picker (S07-5); a chip's tap adds
+   one line of its class `unidentified` ("Count" for most species), and
+   a long press sets its count. [widget]
+7. Given the top line, then it shows the route, the time since the
+   start ("1 h 12 min") and the four buttons' total ("47 white-tailed
+   deer"). [widget]
+8. Given a 320 dp wide screen at 200% text, then nothing overflows, each
+   count button is at least 72 dp high, the four buttons fill the lower
+   two thirds and keep their size, and the top line scrolls (D47).
+   [widget]
+9. Given "Finish", then it asks once ("Finish this count?"); "Finish"
+   stores the end time (now), clears `census.activeRun`, and replaces
+   the tally with the count's Entry screen (`/log/<id>`) with its form
+   open on top for the weather and notes; closing that form, saved or
+   not, leaves the Entry screen; "Delete entry" there still offers
+   "Undo" afterwards, though `openEntry` didn't open it. [widget]
+10. Given the tally left any other way (Back, the phone locked, a call,
+    the app closed), then every tap is already a row: opening the tally
+    again shows the same counts. [widget]
+11. Given a count in progress (S07-3 AC14), then Home and Entries show
+    the banner "Count in progress · North Loop · started 9:42 PM" with
+    "Continue", which opens the tally; it names the property when it
+    isn't the current one, the start's date when it isn't today, and
+    leaves out the route when there is none; with no count in progress
+    it isn't there. It sits in the tab's own Scaffold beside "Log work",
+    so a message of that tab still shows. [widget]
+12. Given a new count's form while another count is in progress, then
+    the same banner shows on it, as advice: "Start counting" still
+    works. [widget]
+13. Given the count in progress, then its tile shows the chip "In
+    progress" and its Entry screen "Continue counting" as its first
+    button. [widget]
+14. Given `census.activeRun` naming a count since deleted, finished in
+    its form (an end time saved), lost to a restore (the key is in
+    `SettingKeys.clearedByRestore`), or naming nothing live, then the
+    value is cleared and the banner, the chip and "Continue counting"
+    go. The app doesn't open the tally by itself when it starts. [unit,
+    widget]
+15. Given `core/platform/screen_awake.dart`, then `ScreenAwake` is an
+    interface with a fake for tests and an adapter that calls one method
+    on the app's own channel in `MainActivity.kt`, which sets and clears
+    Android's `FLAG_KEEP_SCREEN_ON`: no permission and no package (O76).
+    [unit; manual: the diff]
+16. Given every wait on the tally, the banner and the dialogs, then
+    D48's route check; "Finish this count?" and "Set the count" are in
+    `surface_scan.dart`. [widget]
+17. Given the owner's phone, then these are recorded: a count of 30
+    minutes at night, with one hand; the app closed and the phone locked
+    mid-count, and the count found again from Home; the time from a tap
+    to the number changing (design risk 2); the screen staying on.
+    [manual, Needs device]
+
+**Notes for the developer**
+
+- **The main species** is the property's first listed species of group
+  `deer` in the file's order (white-tailed deer by default); the top
+  line names it through its plural ("47 white-tailed deer"; Q252).
+  Other deer go through the chips (Q255).
+- **A tap is a write** (design risk 2): the number changes first, the
+  write follows, and a failure steps it back. If the phone check finds
+  it slow, taps can be batched within a second without changing what is
+  stored; that is a later change.
+- `census.activeRun` is a key in `SettingKeys` (local, never synced) and
+  in `clearedByRestore`.
+- The banner is one widget in `core/widgets/count_banner.dart` over a
+  provider in `core/app/census_providers.dart`, used by Home and
+  Entries as `LogWorkFab` is.
+
+### S07-10 Observations (CEN-1)
+
+Status: Todo
+Traces: CEN-1, LOG-2, MAP-5, NFR-3, D19, D41, D57, O79; design 6.1 ("An observation"), 6.4
+
+As a landowner, I want to note deer I see from a feeder or the truck, so
+that daylight sightings add to the herd's ratios.
+
+**Acceptance criteria**
+
+1. Given the five ways to `/log/new` with an "Incidental observations"
+   practice, then each opens the observation's form; the row now offers
+   "Observation". [widget]
+2. Given the observation's form, then it shows the date (today),
+   "Observed from" ("Feeder", "Food plot", "Blind", "Vehicle", "Other"),
+   "Location on map" (the entry's features, as "Log work here" sets
+   them), the counts table, "Observers", notes and photos. [widget]
+3. Given a linked feature of type feeder, food plot, or blind or stand,
+   then "Observed from" is proposed from it once and stays the user's
+   choice. [widget]
+4. Given the Entry screen of an observation, then its part shows
+   "Observed from: Feeder" and its counts; an `observed_from` word this
+   build doesn't know shows as stored, reads as not recorded in the
+   form, and a Save that doesn't change it leaves it as stored (D41).
+   [widget]
+5. Given unplanned census work saved as an observation, then "What was
+   done" is proposed "Incidental observation" when empty; "Counts as" is
+   proposed 1 for a practice counted `each`. [widget]
+6. Given a year with 500 observation entries, then the Entries list's
+   tiles are read with one query (S07-4 AC7) and the list builds within
+   the time the existing list's test allows. [unit, widget]
+
+**Notes for the developer**
+
+- The observation reuses S07-7's counts table and adds one field.
+- Observations feed S07-12's "With daylight observations" line and
+  S07-13's table; neither is built here.
+
+### S07-11 Harvest records (CEN-6)
+
+Status: Todo
+Traces: CEN-6, LOG-1, LOG-2, LOG-3, PHO-1, PHO-4, MAP-5, NFR-14, NFR-15, D16, D41, D57, D59, D64, O77, O79, O80; design 6.1 ("A harvest record"), 6.2, 6.4, 6.6
+
+As a hunter, I want to record a harvest in four taps, with its photo, so
+that the data TPWD asks for is kept from the field.
+
+**Acceptance criteria**
+
+1. Given the five ways to `/log/new` with a "Harvest records" practice,
+   then each opens the harvest's form; the row now offers "Harvest
+   record". [widget]
+2. Given the harvest's form, then it shows "Species" (the property's
+   last harvest's species, else white-tailed deer), the sex chips (the
+   species' labels for its adult male and female, else "Male" and
+   "Female"), "Date" (today), a large "Take photo" button and "Save".
+   With the plan's harvest practice, a record without a photo is four
+   taps from Home: "Log work", the practice, the sex, "Save". [widget]
+3. Given "More details", then it holds "Age (years)", "Age class",
+   "Weight (lb)", "Weight type", the antler fields (shown only for a
+   male of a group with antler measures), "Lactating" (only for a female
+   of a group with lactation), "Number harvested" (1), "Hunter" (the
+   last harvest's), "Location on map", "Notes" and "Counts as"; each is
+   checked as typed ("Fields and their rules"). [widget]
+4. Given a field hidden by a change of species or sex, then its stored
+   value is kept and isn't written (D41); it shows again when the field
+   does. [widget]
+5. Given a Save that changes one measure, then `measurements` is written
+   as the stored object with that key changed, never rebuilt (D59): a
+   key this build doesn't know is kept, and shown on the Entry screen as
+   stored. [unit, widget]
+6. Given "Take photo", then the photo is the entry's, taken through the
+   existing photo path, with "Include in report" on. [widget, with the
+   fake photo source]
+7. Given "Log work here" on a stand, a feeder or a food plot, then the
+   record's "Location on map" is that feature; a stand's sheet then
+   lists the record under "Log entries". [widget]
+8. Given the Entry screen of a harvest record, then its part shows the
+   lines of "Texts and labels"; its tile shows "White-tailed deer · Buck
+   · 3.5 years · 142 lb". [widget]
+9. Given a deer's harvest record without its age, its weight, or (a
+   male) any antler data, then the form and the Entry screen advise "TPWD
+   asks for the age, weight and antler data of every deer harvested."
+   (sourced, Appendix A); a record that has them gets none; a species of
+   another group gets none. [unit, widget]
+10. Given unplanned census work saved as a harvest, then "What was done"
+    is proposed "Harvest record" when empty; "Counts as" is proposed as
+    the number harvested for a practice counted `head` or `each` (S07-3
+    AC15). [widget]
+11. Given "Species", then it uses the picker (S07-5), and a record can't
+    be saved without one ("Choose a species"). [widget]
+12. Given a harvest dated Jan 3, 2027, under a "Harvest records" practice
+    whose window is Nov–Jan, then it counts toward 2027's progress for
+    the plan version in effect in 2027, and is in 2027's season and
+    report (O77). [widget]
+
+**Notes for the developer**
+
+- Which fields show is the species' group's facts (S07-2 AC3: `antlers`,
+  `lactation`) and the sex; no species name is tested in code.
+- The age is a number of years (0.5, 1.5, … for a deer); "Age class" is
+  separate and both are optional.
+- Number formatting on the Entry screen: up to the field's decimals,
+  trailing zeros dropped ("16.25 in", "142.625 in").
+
+### S07-12 The herd figures on the count's entry (CEN-4)
+
+Status: Todo
+Traces: CEN-4, NFR-3, NFR-15, D10, D60, D61, D64, D65, O77, O83; design 6.1 ("The herd figures"), 6.3, 6.6
+
+As a landowner, I want to see acres per deer and the herd's ratios right
+after a count, for that count and the season, so that I know how the herd
+is doing.
+
+**Acceptance criteria**
+
+1. Given a spotlight count's Entry screen, then under its counts a
+   "Herd figures" block shows the route, its miles and visible acres,
+   where the acres come from ("From 78 visibility readings, measured Jul
+   20, 2026" or "Entered, in effect from the beginning"), and for each
+   species of group `deer` counted (or the main species when none was),
+   acres per deer, bucks to does and fawns per doe, each absent figure
+   with its reason (S07-3 AC5, "Texts and labels"). [widget]
+2. Given the same screen, then under the count's figures the season's
+   block shows "2026 season · 3 counts · 23.10 miles" for the calendar
+   year of the count's date, the pooled figures for each deer species
+   counted that year ("from 1 of 2 counts" when only some runs have
+   acres), the line "With daylight observations: …" when the year has
+   observations, last year's line when last year has spotlight counts,
+   the season's advice (the counts' minimum, the 100 identified deer,
+   the methods for deer, two counts of one route on one date), and
+   TPWD's note on small acreages beside every acres per deer figure.
+   [widget]
+3. Given the provider in `core/app/census_providers.dart` that both
+   blocks read, then it calls S07-3's functions and works nothing out
+   itself; only a count's Entry screen reads it, so Home and Entries
+   don't build it (a test holds it). No line is added to Home (O83).
+   [unit, widget]
+4. Given a year with counts on two routes, a year with one count, and a
+   count with no route, then the blocks read as Examples B to H say.
+   [widget]
+5. Given an observation's, another survey's or a harvest's Entry screen,
+   then no herd figures show. [widget]
+6. Given a count's date changed to another year, then its Entry screen's
+   season is the new year's. [widget]
+
+**Notes for the developer**
+
+- The season's advice functions go in `census_advice.dart`, beside
+  S07-8's, each tested at its edges (3 runs, 15.00 miles, 100
+  identified).
+- The block is `features/log/`'s (D10); if Home ever gains a line
+  (O83's "later"), the line moves to `core/widgets/` and nothing else
+  changes.
+- That the same rows give the same numbers here and in the report is
+  S07-13 AC5's test.
+
+### S07-13 Census in the report
+
+Status: Todo
+Traces: RPT-1, RPT-2, CEN-4, CEN-6, D37, D51, D52, D53, D60, D65, O77; design 6.7; v0.6.0 observation 29
+
+As a landowner, I want my counts, observations and harvests in the
+year's report, so that the district sees the census with its figures.
+
+**Acceptance criteria**
+
+1. Given `ReportInputs`, then `readInputs` adds the year's and the year
+   before's census records: surveys with their totals, harvest records,
+   the routes' measurements and shapes for the runs' dates, and the
+   species' names (the file's and the property's). [unit]
+2. Given `buildYearReport`, then it adds `ReportSection.census` when the
+   year has a live survey or harvest record, built with S07-3's
+   functions; with none, the section is absent from the model, the
+   index and the build's `sections` (D52). Its title is "Census", after
+   "Work by activity". [unit]
+3. Given `layoutReport`, then the section has design 6.7's five parts in
+   order: spotlight counts (each route's line and where its acres come
+   from, a table of runs, the season's row and last year's), incidental
+   observations (a table, then the ratios with daylight observations),
+   other surveys, harvest records (a table, then totals by species and
+   sex), and the advice that applies with its sources. A part with
+   nothing behind it is left out. [unit]
+4. Given a past year rebuilt today, then its runs read that year's
+   route shapes and the measurements in effect then (D37, D51). [unit]
+5. Given the same rows, then S07-12's provider and the report's section
+   give the same figures for the same year (one test builds both). [unit]
+6. Given D53, then every table cell is a date, a number or a value of
+   100 characters or fewer, observers, weather notes and notes are
+   blocks of their own, and the test that builds the longest allowed
+   value of every field gains census's fields and finds every character
+   on the pages. [unit]
+7. Given a census entry in "Work by activity", then its line ends "See
+   Census."; its photos stay where they are (the entry's). [unit]
+8. Given last year has spotlight counts, then their figures show beside
+   this year's (may be cut, "Release conditions"). [unit]
+9. Given the census advice of design 6.6 that applies to the year
+   (including "3 deer harvested without age, weight or antler data."),
+   then it is in the section and in the report screen's "Before you
+   build", with its sources; none stops a build (D55). [unit]
+10. Given `_ReportLayouter.run`, then its `assert(_pending.isEmpty, …)`
+    comes after the footers' `_p(…, repeat: true)`, so a place recorded
+    and never taken is caught there too; a test holds it (observation
+    29). [unit]
+11. Given a year with 50 harvest records with a photo each, then the
+    build runs within the existing limits in CI, and its time and size
+    are recorded in the handoff. [unit]
+12. Given the owner's phone, then one report with census in it is built
+    and looked at. [manual, Needs device]
+
+**Notes for the developer**
+
+- Census photos are entry photos: they are already in "Work by activity"
+  and the photo appendix; `estimatedPdfBytes` doesn't change
+  (observation 36 waits for the sync sprint).
+- The section's model lives in `core/domain/report/census_section.dart`;
+  6.3's functions are called, never copied.
+
+### S07-14 The form's census items
+
+Status: Todo
+Traces: RPT-9, CEN-1, D13, D16, D49, D50, D65, O64; design 6.7 ("The form's part 7")
+
+As a landowner, I want the PWD-888's census items filled in from my
+records, so that I don't type what the app knows.
+
+**Acceptance criteria**
+
+1. Given six new fill rules in `core/domain/report/`
+   (`censusSpecies`, `routeLength`, `routeVisibility`, `censusSummary`,
+   `observedFrom` with its `from`, `harvestHas` with its `what`), then
+   each gives design 6.7's value from "the item's records": the year's
+   live surveys or harvest records whose entry counts toward the item's
+   practices, the same entries `workLogged` counts; unplanned census
+   work fills nothing by itself (O64). [unit]
+2. Given `pwd_888.json`, then its `version` is 2 (`format` stays 1) and
+   its `fill` entries name the new rules for the fields design 6.7's
+   table lists, `date_a` to `_c` and `dates` unchanged; nothing in
+   `parts` but those `fill` entries, nor in `layout`, changes. [unit]
+3. Given the form's parser with v0.6.0's list of rules, then version 2
+   parses, each new rule is kept and fills nothing (`_fill`). [unit]
+4. Given an item with no census record behind it, then `censusSummary`
+   gives `workSummary`'s sentence, so a plain entry reads as in v0.6.0;
+   given a year's answer, it still wins over the app's value (D50).
+   [unit]
+5. Given a copied answer (`carry`) that differs from what the app now
+   works out for the field, then the review's advice says "Copied from
+   2026: "7.7 miles". This year's counts give "8.10 miles"."; one rule
+   for every field that has both. [unit]
+6. Given the form with no answers, then its pages still match TPWD's
+   (D49's tests pass unchanged). [unit]
+7. Given design 6.7's examples, then the strings are as "Texts and
+   labels" gives them; a game bird's record (by its group's `formBox`)
+   checks "Game birds"; a deer's checks "Deer". [unit]
+
+**Notes for the developer**
+
+- The form's file is data with a format (D13). Its `version` 2 and the
+  six `fill` entries are the only changes; S06-17's measured file and
+  the generator don't change.
+- The `pwd888.` keys are the form file's own; the design names them
+  without the prefix.
+
+### S07-15 The census and harvest CSVs (RPT-4)
+
+Status: Todo
+Traces: RPT-4, RPT-3, D54, D65; design 6.8
+
+As a landowner, I want my census counts and harvest records as
+spreadsheets, so that I can keep my own records over the years.
+
+**Acceptance criteria**
+
+1. Given "Census counts, version 1" (`census_columns.dart`), then its 27
+   headers, their order and their types are design 6.8's, letter for
+   letter, pinned whole by a test; one row per survey, species and class
+   (the sum of the live lines), by date, then when logged, then species;
+   a survey with no counts has one row with no species and a count of
+   0. [unit]
+2. Given "Harvest records, version 1" (`harvest_columns.dart`), then its
+   28 headers, order and types are design 6.8's, pinned whole; one row a
+   record, by date, then when logged. [unit]
+3. Given the fixed lists ("Survey", "Observed from", "Wind direction",
+   "Class", "Sex", "Age class", "Weight type", yes or no), then each
+   column writes from its own list, the words never reworded (D54 as
+   amended); a stored word this build doesn't know writes as stored.
+   [unit]
+4. Given column 26 of the census counts ("Last changed at (UTC)"), then
+   it is the latest of the entry's, the survey's and its lines' changes
+   (Q259). [unit]
+5. Given the rows, then they come from the report's model (S07-13), and
+   the writer's formula guard covers the new text cells. [unit]
+6. Given "Export CSV", then the entries file is shared always and each
+   of "2026 census counts - Home Ranch.csv" and "2026 harvest records -
+   Home Ranch.csv" when it has rows, in one share sheet, through a new
+   `ShareSheet` method for several files. A file not written says "The
+   CSV file couldn't be written."; files written but not shared say "The
+   CSV files couldn't be shared." [widget, with a fake share sheet]
+
+**Notes for the developer**
+
+- No figure is exported (D51): acres per deer and the ratios are worked
+  out from columns 17 and 20 to 22.
+- The Sheet's tabs (SYN-8) will be written from the same two lists
+  later.
+
+### S07-16 Visibility readings (optional, last)
+
+Status: Todo
+Traces: CEN-3, NFR-4, NFR-14, NFR-15, D61, D64; design 6.1 ("Add a measurement"), 6.3 (rule 5), 6.5
+
+As a landowner, I want to enter my route's visibility readings and let
+the app work out the visible acres, so that I use TPWD's method as
+written.
+
+**Acceptance criteria**
+
+1. Given "Add a measurement", then it offers "Enter visible acres" (as
+   S07-6) and "Enter visibility readings". [widget]
+2. Given the readings, then each stop is a row ("Stop 0 (start)", "Stop
+   1", …) with "Left (yd)" and "Right (yd)", each checked as typed (0
+   to 999); "Add a stop" adds a row, and moving from a right reading to
+   the next stop's left keeps the keyboard open. [widget]
+3. Given the readings so far, then the screen shows the running total
+   and each step of TPWD's formula ("4,744 yards over 78 readings =
+   60.82 yards average", "60.82 × 7.70 miles × 1,760 ÷ 4,840 = 170.30
+   visible acres"), with "Miles driven" proposed from the map's line on
+   the measurement's date. [widget]
+4. Given a reading over 250 yards, then it advises "TPWD: readings go no
+   farther than 250 yards from the road." (sourced, Appendix L) and
+   doesn't block. [widget]
+5. Given the app closed while readings are entered, then what was
+   entered is there when the screen is opened again (Q260). [widget]
+6. Given a measurement with readings, then S07-3 AC4 works out its
+   acres, and S07-6's rows say "From 78 visibility readings". [unit,
+   widget]
+
+**Notes for the developer**
+
+- 156 numbers on a phone (78 stops): one stop per row, a lazy list.
+- If this story slips, entered acres cover CEN-3 and the `readings`
+  column is already there (design 9).
+
+### S07-17 Tolerant reads of `documents.size_bytes`
+
+Status: Todo
+Traces: D16, D17, O15, SYN-10; v0.6.0 observation 35 (`sprint-06.md`, "Out of scope for v0.6.0")
+
+Plumbing; nothing a user sees changes.
+
+**Acceptance criteria**
+
+1. Given rows of `documents` whose `size_bytes` is 'abc', '', 1.5, -1 or
+   a blob, when they are read through `DocumentRepository.getById`,
+   `watchForProperty`, `withoutContentHash`, `allIncludingDeleted` and
+   `PlanDocumentRepository.documentsFor`, then nothing throws, the size
+   reads as unknown (null), and the rest of the row is intact. [unit]
+2. Given such a row, then `FileSweep.run` and `ContentHashBackfill.run`
+   complete. [unit]
+3. Given every read of `documents`, then `size_bytes` is mapped through
+   one tolerant reader (`readStoredSizeBytes`, moved to
+   `core/data/mappers.dart`, or a column converter); a whole number of
+   zero or more reads as itself. [unit]
+
+**Notes for the developer**
+
+- Whether the whole-`double` branch SQLite never reaches stays is the
+  developer's choice (QA's side note in round 11).
+- Whether a restore or a merge also refuses or cleans such values is the
+  sync design pass's question (observation 3), not this story's.
+
+### S07-18 Drive sharing spike: two accounts, one folder, `drive.file`
+
+Status: Todo (the prototype and its workflow are being built; AC5 to
+AC7 wait for the owner's run)
+Carried from: S03-27 (`sprint-03.md`, with its note of 2026-12-12)
+Traces: Release phases (Phase 0 spike: "Drive sharing between two accounts under drive.file"), Risks ("A spouse's app can't read a shared folder under the narrow drive.file permission"), SYN-2, SYN-3, SYN-7, SYN-9, USR-4, USR-7, NFR-6; O6, O20
+
+Spike story. A throwaway prototype, kept out of the app, answers the
+requirements' biggest open risk before any sync code is written: can a
+second Google account's app read, and write into, a folder the owner
+shares, including files added later, under the narrow `drive.file`
+scope? Its output, `docs/design/drive-spike.md`, is the input to the
+architect's sync design pass. It doesn't hold v0.7.0 and touches no app
+file.
+
+**The owner's setup is done** (Q96; main session, 2026-12-12): a Google
+Cloud project with the Drive API on; a consent screen in Testing with
+the `drive.file` scope and both accounts as test users; an Android
+client for `com.wildlifeplantracker.drivespike` with **the committed
+debug key's** SHA-1 (`app/android/keystores/debug.keystore`), so the
+spike is built and signed without the owner's secrets; and a Web
+application client whose id is the repository secret
+`WPT_GOOGLE_WEB_CLIENT_ID`, passed only at build time. This replaces
+S03-27's "signed with S02-20's release key secrets".
+
+**Acceptance criteria**
+
+1. Given the repository, then the prototype is its own Flutter project in
+   `spikes/drive_sharing/`, with its own `pubspec.yaml`, the application
+   id `com.wildlifeplantracker.drivespike` (so it installs beside the
+   app) and a README saying how to build and run it. Nothing under
+   `app/` changes, `app/pubspec.yaml` gains no package, and `ci.yml`'s
+   jobs don't analyze, build or test the spike. [manual: the diff]
+2. Given the spike's `pubspec.yaml`, then it uses `google_sign_in` and
+   `googleapis` (approved, CLAUDE.md's "Later sprints" row), added with
+   `flutter pub add`; their versions and release dates are recorded in
+   `drive-spike.md`, and every other package its lock file brings is
+   listed in the handoff with its publisher (Q256). [manual]
+3. Given the repository, then it holds no OAuth client id or secret, no
+   token, no key fingerprint and no account address; the web client id
+   reaches the build only through `--dart-define` from the secret
+   `WPT_GOOGLE_WEB_CLIENT_ID`; a search for `apps.googleusercontent.com`
+   finds nothing. Given `.github/workflows/drive-spike.yml`, then it runs
+   only when started by hand (`workflow_dispatch`), builds the APK
+   signed with the committed debug key, and uploads it as an artifact
+   kept for 7 days. [manual]
+4. Given the prototype, then it asks only for
+   `https://www.googleapis.com/auth/drive.file`, has one button per
+   check in AC5, and shows each call's result, or its full error, on
+   screen and in a log that can be copied. [manual]
+5. Given account A (the owner) and account B (a second account), on one
+   or two phones, then each of S03-27 AC5's ten checks is run and
+   recorded as passed or failed, with the exact error where it failed:
+   (1) A creates a folder "WPT spike <date>" and `a1.json` in it; (2) A
+   shares the folder with B as a writer through the API, and a second
+   folder from Drive's web page; (3) B finds each folder, by listing
+   what is shared and by the pasted id; (4) B reads `a1.json`; (5) A adds
+   `a2.json` after sharing and B reads it, with nothing done in Drive's
+   own apps; (6) B creates `b1.json` and `b2.json`, and A lists and reads
+   both; (7) B replaces `b1.json`'s content and A reads it; (8) A finds
+   B's new file through the changes feed or by `modifiedTime`, timed;
+   (9) A removes B's access and B's next read fails, error noted
+   (USR-7); (10) A shares again and offers B ownership of the folder; B
+   accepts (in the app if `drive.file` allows it, else in Drive's app,
+   noted), adds `b3.json`, and A still lists and reads every file (O20).
+   [manual, Needs device and two Google accounts]
+6. Given a check that fails under `drive.file`, then the spike notes what
+   would make it pass (Google's file picker opening the folder in B's
+   app, or the broader `drive` scope, which would need Google's
+   verification for the Play Store) and may try it in the prototype if
+   it needs no new package. It never changes the app's scope. [manual]
+7. Given `docs/design/drive-spike.md`, then it records the date, the
+   phones and Android versions, the package versions, the consent
+   screen's status and what each account saw when signing in, a table of
+   AC5's checks with their results, the timings, and a conclusion with
+   the evidence on whether SYN-2, SYN-3, SYN-7 and SYN-9 can work under
+   `drive.file`, and what the architect's sync pass must decide. It names
+   no account and holds no id. [manual; the architect reads it]
+8. Given the spike is done, then the prototype stays out of `app/` and
+   can be deleted once the architect's sync pass no longer needs it.
+   [manual]
+
+**Notes for the developer**
+
+- The owner runs AC5 with the two accounts and sends the copied logs;
+  the developer turns them into `drive-spike.md`, without addresses or
+  ids.
+- Check `google_sign_in`'s current API for asking for a scope (it has
+  changed between major versions) and use `googleapis`' `DriveApi` with
+  the access token it gives.
+- Keep the code short and plain: it is evidence, not a base for the
+  sync code.
+- A debug-key build is fine for a prototype the owner installs by hand;
+  it never reaches the Play Store.
+
+## Out of scope for v0.7.0
+
+What a reader might expect here, and where it goes instead.
+
+| Item | Requirement IDs | When |
+| --- | --- | --- |
+| A Census screen, a row on Home or a tab | CEN-* | Not planned (O75): census lives in "Log work" |
+| The season's herd figures on Home | CEN-4 | Not in v0.7.0 (O83); one widget later, nothing stored |
+| A filter by activity on Entries, to find a year's census records | LOG-11 (Next) | With LOG-11; the consistent answer if the phone review finds census records hard to find (design risk 15) |
+| Camera, aerial, nest box, bird point, browse and track surveys, and the camera survey's estimate | CEN-2, CEN-5 (Next) | Later: a new `method` and form each, nullable columns (design 6.11) |
+| Charts of counts and herd figures year over year; a "hunting season" view of harvests | CEN-9 (Next) | Later; 6.3's functions called once a year (O77) |
+| An exact pin for a sighting or a harvest | LOG-2 | Later, for every entry at once (O79) |
+| A route recorded by GPS; where each deer was seen | NFR-8 | Later: nullable position columns on lines (design 6.11) |
+| A start time checked against sunset; humidity; the moon | — | Later (design 6.6) |
+| An estimated herd for the whole property; the herd's makeup in percent | CEN-4 | Later (design 12): one pure function each |
+| Antler scoring beyond the gross score | CEN-6 | Later |
+| Matching a plan's free-text target species to species keys | PLN-* | Later (design 12) |
+| A "No counts for this entry" choice on a count's or observation's form (design risk 16) | CEN-1 | Only if the phone review meets the case: a screen change |
+| Restoring a deleted census record after "Undo" has gone | LOG-10 (Next) | With LOG-10: a census record is an entry |
+| Weather filled in when online | LOG-12 (Later) | Later: it can propose the survey's weather fields |
+| TPWD's intensity by ecoregion (the 3 counts or 15 miles as data) | LOG-13 (Later) | Later; risk 9: other ecoregions' editions not read |
+| Screen-reader labels for the tally beyond its buttons' text | NFR-10 (Next) | Later |
+| Spanish names of species and classes | NFR-13 (Later) | Later: labels come from the file and the screens; stored keys and CSV words don't change |
+| The Sheet's Census and Harvest tabs | SYN-8 (Next) | The sync sprint, from S07-15's two lists |
+| Sync, members, roles; D41 for the existing forms, `WriteRefused` everywhere, D48's scan | USR-*, SYN-*, D41, D45, D48 | The sync design pass and the sprint that starts sync. Census's own screens follow all three from the start |
+| A `typeof` CHECK on the existing tables' INTEGER columns (v0.6.0 observation 3) | D8, D16, D63 | The sync design pass; the new tables have it (S07-1) |
+| A photo not on this phone adding nothing to the size estimate, and the per-photo constant (v0.6.0 observation 36) | RPT-1 | With S06-12 AC7's device check, and in the sync sprint at the latest (`sprint-06.md`) |
+| The two items that wait for the owner's phone run (v0.6.0 observations 16 and 32; observation 33) | RPT-1, RPT-9 | As `sprint-06.md` says |
+| The doc comments and test names marked "on touch" | — | The next story that changes each file, as `sprint-06.md` says |
+| Everything else in `sprint-06.md`'s "Out of scope for v0.6.0" | see `sprint-06.md` | As that table says |
+| Not recommended (design 12): a survey's own date, observers or notes beside its entry's; an amount worked out again from counts; one row a class holding a total; visible acres on each run; a `route_feature_id` column; a new parent column on `photos`; a count kept in a form or draft until "Finish"; storing any figure; averaging per-run acres per deer; blocking a save for the first of three counts, high wind or an end after midnight; names as stored values or CHECKs listing them; a column a measure or a species in the CSV; a package to keep the screen on; census screens in a feature of their own; a new step in "Pick a practice"; opening the tally by itself at start; the figures on the 3-of-7 card, a practice's row or the plan screen; changing any existing table in v7 | — | — |
+
+## Open questions
+
+Numbered from Q249. **None is for the owner:** the design's questions
+were answered (O74 to O83), and each text here is the analyst's under
+O67's pattern, reviewed on the phone before v0.7.0 ships. Q249 to Q255
+and Q257 to Q260 are the architect's; Q256 is the main session's. None
+changes a table or a column of S07-1. Q251 and Q253 change data in
+`species.json` before v0.7.0 ships its keys; the others change a text or
+a screen. Each has the assumption the developers build on meanwhile.
+Q261 is the next number.
+
+| # | For | Question | Recommended | Assumption meanwhile |
+| --- | --- | --- | --- | --- |
+| Q249 | The architect | "Start counting" shows "while the count's date is today and it has no end time" (6.1). Does that hold on "Edit entry" of a saved count too (one typed into the table today, or another phone's count), and what does it do there? | Yes: on a saved count it saves the form (D41) and opens the tally for that entry, keeping a start time already set | As recommended (S07-9 AC1) |
+| Q250 | The architect | The widest ranges for the CHECKs (6.9 gives two examples). | `count` 0 to 1,000,000 (6.9); `quantity` 1 to 1,000,000; `temperature_f` -200 to 200; `wind_mph` 0 to 1,000; `age_years` 0 to 1,000; `weight_lb` over 0 to 1,000,000; `visible_acres` over 0 to 10,000,000 (6.9); `route_miles` over 0 to 100,000; exact: minutes 0 to 1439, cloud cover 0 to 100, `lactating` and `listed` 0 or 1 | As recommended (S07-1 AC5) |
+| Q251 | The architect | The species file needs what 6.2 doesn't list: a display name for each group (for "Add a species"'s "Kind"), a plural for each species and class (for the tile's line, "14 bucks", "2 feral hogs"), and the label sets of `gameBird`, `waterfowl`, `predator`, `smallGame` and `nongame` (6.2 gives `deer`, `hoofed`, `hog`, `turkey` and `other`'s). And does About list the species file as a data source (D39)? | Add `name` to groups and `plural` to species and classes (data, D13); the five groups count with `count` (one class); no About row, since the file is the app's own list | As recommended (S07-2 AC2 to AC4) |
+| Q252 | The architect | The tile's line in 6.1 reads "90 deer: …". With white-tailed and mule deer both possible, is "deer" the species' word, or should it be its plural ("90 white-tailed deer: …")? | The species' plural from the file, so two deer species are told apart | "90 white-tailed deer: 14 bucks, …" (S07-3 AC16) |
+| Q253 | The architect | 6.2's groups list reads "`hog`, `turkey` and `gameBird` and `waterfowl` (the form's "Game birds" box)". Does a turkey check the PWD-888's "Game birds" box? | Yes: wild turkey is a game bird in Texas | `turkey`'s `formBox` is `gameBirds` (S07-2 AC3, S07-14 AC7) |
+| Q254 | The architect | `wind_direction` is "`N`, `NE`, … `NW`, `calm`, `variable`": eight compass points? | Eight: N, NE, E, SE, S, SW, W, NW, plus `calm` and `variable` | As recommended (S07-1 AC7, S07-8 AC5) |
+| Q255 | The architect | The tally's four buttons count which species, and what does a chip add? 6.1 names the buttons Buck, Doe, Fawn, Unidentified and the chips "Feral hog 2". | The buttons count the property's first listed `deer`-group species; every other species (other deer included) is a chip, whose tap adds one `unidentified` and whose long press sets its count | As recommended (S07-9 AC3 and AC6, notes) |
+| Q256 | The main session | The spike's `google_sign_in` and `googleapis` are approved, but their lock file may bring packages from other publishers (for example `_discoveryapis_commons`, published by google.dev). O69 and O72 asked the owner about such packages for the app. Does the spike, outside the app and never shipped, need that? | No question to the owner unless a package outside google.dev, flutter.dev, dart.dev and tools.dart.dev appears; list them in the handoff | Listed in S07-18's handoff (AC2); the main session decides. **Answered by the main session (2026-12-12):** moot. The spike uses `google_sign_in` 7.2.0 and `http` 1.7.0 only; every package in its lock is from flutter.dev or dart.dev, apart from Flutter's own template's (as in `app/`). `googleapis` was left out because it needs `_discoveryapis_commons` (google.dev), so no question goes to the owner now. Whether the real sync code uses `googleapis` is the sync design pass's question |
+| Q257 | The architect | Which `references.json` ids, titles and addresses do census's sourced advice cite? | Five references from design 13: `tpwd_epxt_census` (Appendix A), `tpwd_spotlight_surveys` (Appendix L), `tpwd_herd_composition` (Appendix M), `tpwd_epxt_guidelines` (the guidelines, "Census"), `tpwd_deer_census_techniques`; `retrievedOn` 2026-12-12 | As recommended (S07-3 AC17) |
+| Q258 | The architect | 6.6 doesn't say how many decimals the age and the gross score take. | Age one decimal (0.5, 1.5, …); gross score three, like the other measures (eighths) | As recommended ("Fields and their rules") |
+| Q259 | The architect | The census CSV's "Last changed at (UTC)" is "the entry's or the survey's, the later". A count changed in the form writes only lines, so that time wouldn't move. Include the lines? | Yes: the latest of the entry, the survey and its lines (live or deleted) | As recommended (S07-15 AC4). The header and its place don't change, only what the value reads |
+| Q260 | The architect | S07-16 saves readings "as it is built, as a count is". `readings` is one JSON list in one row, and rule 5 uses any readable readings, so a half-entered measurement applies to the runs in its dates while it is entered. Is that intended? | Save each stop as it is entered (one merge field rewritten, D61), and show "12 readings so far" on the row; a half-entered measurement applies like any other | As recommended (S07-16 AC5) |
+
+## Phone checks
+
+Recorded when the owner sends them; none holds v0.7.0 by itself
+("Release conditions" says what the main session asks before the
+release):
+
+- S07-1 AC12: v0.7.0 installed over v0.6.0 with its data.
+- S07-9 AC17: a 30-minute count at night with one hand; the app closed
+  and the phone locked mid-count, and the count found from Home; tap to
+  number; the screen staying on.
+- A harvest record entered in the field (S07-11 AC2 and AC6, with a
+  photo).
+- S07-13 AC12: a report with census built and looked at.
+- The species list (O81) and Sprint 7's texts (O67's pattern) reviewed
+  on the phone.
+- S07-18 AC5: the owner's run with two Google accounts.
+- Everything carried in `sprint-06.md`'s "Phone checks carried from
+  Sprint 5" and its "Recorded when the owner sends them".
+
+## For the next requirements re-export
+
+From design section 10 and the owner's answers. The main session
+updates `docs/requirements.md` from this list; the wording is the
+design's.
+
+1. **CEN-3:** "A spotlight route is a line on the map. Its length is
+   worked out from the line. Its visible acres are kept with the route
+   by date: entered, or worked out from visibility readings by TPWD's
+   formula, and measured again when the route or its cover changes. Each
+   run records date, start and end time, observers, weather, and counts
+   by species and class, and uses the route and the acres in effect on
+   its date."
+2. **CEN-4 and the formula:** "acres per deer = the runs' visible acres,
+   added up ÷ the deer counted on those runs, added up", with every deer
+   counted, unidentified included; the ratios from identified deer only.
+   It equals the present formula when every run has the same acres.
+3. **CEN-6:** add number, lactating, the weight's kind and the gross
+   score (O80).
+4. **CEN-8:** "A survey or a harvest record is a log entry with its
+   census details attached; it is saved, changed and deleted as one."
+5. **PHO-1:** photos on a survey or a harvest record are its entry's.
+6. **RPT-4:** three files: entries, census counts, harvest records.
+7. **Data model:** `CensusSurvey` (method, name, times, observed from,
+   weather; the date, observers, route and notes are its entry's);
+   `CensusCount` (species, class, count; lines add up); `HarvestRecord`
+   (species, number, sex, age, weight, measurements, lactating; the
+   date, hunter and location are its entry's); add `RouteVisibility`
+   (route, from date, visible acres or readings, miles) and
+   `PropertySpecies` (species, name, kind, listed).
+8. **The census section's introduction** (O75): census is logged from
+   "Log work"; each survey method has its own form there.
+
+## Release conditions
+
+**Required for v0.7.0, each `Done`:** S07-1 to S07-15. Stories that may
+not be `Done` by then don't hold the release:
+
+- **S07-16** (visibility readings) is optional and the first to cut
+  (design risk 14). Entered acres cover CEN-3.
+- **S07-17** (tolerant reads of `size_bytes`) doesn't hold v0.7.0: no
+  app version writes anything but a whole number there. If it isn't
+  `Done`, it moves to the next sprint, before the sync sprint's first
+  merge of rows and before v1.0 at the latest.
+- **S07-18** (the Drive spike) doesn't hold v0.7.0: it touches no app
+  file and waits for the owner's run.
+- **S07-19,** if S07-7 splits, is required like S07-7.
+
+**What may be cut from required stories, in this order, and only by the
+owner's decision** when the sprint must shrink (design risk 14), after
+S07-16: the weather advice (S07-8 AC6's wind and cloud) and the ratios
+with daylight observations (S07-12 AC2's line, S07-13 AC3's observations
+ratios); then last year's figures in the report (S07-13 AC8). The
+schema is the same either way; a cut criterion is marked "Cut (owner,
+date)" and listed in the release notes.
+
+**What remains before the release is the main session's:** the version
+0.7.0 in `app/pubspec.yaml`, `docs/releases/v0.7.0.md` written from "For
+the release notes", the merge of `sprint-07` to `main`, and the Release
+run (CLAUDE.md).
+
+**Before v0.7.0 ships, by the record, and the owner's.** The main
+session asks the owner whether each is done or waived before the
+Release run: the owner's phone review of Sprint 7's texts ("Texts and
+labels", O67's pattern) and of the species list (O81).
+
+**Manual criteria recorded before the release** (in the cloud): S07-2
+AC7 (`species-review.md`), S07-9 AC15 (the diff), S07-13 AC11 (the time
+and size). The phone checks ("Phone checks") are recorded when the
+owner sends them.
+
+## For the release notes
+
+A draft of the facts the notes need; the main session may rephrase, but
+not the facts.
+
+1. **Backups:** "A backup made with v0.7.0 can only be restored with
+   v0.7.0 or later; v0.6.0 says it was made by a newer version. Update
+   the app before restoring." (D56: v0.6.0 checks the schema first.)
+2. **Where census is:** counts, observations, other surveys and harvest
+   records are logged from "Log work", like any work, and listed with
+   the other entries (O75). A count in progress shows a banner on Home
+   and Entries (O82).
+3. **The herd figures follow TPWD's method:** the season pools all its
+   counts (the total visible acres over the total deer), rather than
+   averaging each count's figure; with the same acres on every count the
+   two agree. Figures are rounded to two decimals, so they may differ by
+   a hundredth from TPWD's printed examples, which cut digits off.
+4. **Small tracts:** TPWD's note that spotlight counts aren't reliable on
+   small acreages shows beside every acres per deer figure.
+5. **The calendar year:** a deer taken in January is in that year's
+   records and report (O77).
+6. **If S07-16 is not in v0.7.0:** visible acres are entered as a
+   number; entering visibility readings comes later.
+7. **Any criterion cut** ("Release conditions"), one sentence each.
+
+## Gaps and readings of the design
+
+Where the design leaves something undecided or reads two ways, and what
+this backlog does. Q249 to Q260 are in "Open questions".
+
+1. **The validations' story** (design 9). 6.6's blocks are named in
+   S07-8's "Delivers", but S07-4's repositories call them (D11) and come
+   first. Read: S07-3 AC12 builds them all as pure functions; the forms
+   show them.
+2. **The advice's story.** 6.12 puts 6.6's advice in
+   `core/domain/census/`; design 9 spreads its showing over S07-6,
+   S07-8, S07-11 and S07-12. Read: each story writes the functions it
+   shows, in one file, `census_advice.dart`; the references they cite
+   come first, in S07-3 AC17 (Q257).
+3. **S07-7's counts table and S07-5's picker.** Design 9 has S07-5 built
+   "beside" S07-7, whose counts table needs the picker. Read: S07-5's
+   picker lands first ("Build order", step 3).
+4. **Proving the five paths before their kinds exist.** Design 9 asks
+   S07-7 for a test of each way to `/log/new`, but the kinds those
+   paths lead to come later. Read: S07-7 proves the mechanism with a
+   test-only map (AC2); S07-8, S07-10 and S07-11 prove their own kinds.
+5. **The same numbers on the entry and in the report** is in S07-12's
+   risky parts, but the report comes after. Read: S07-13 AC5.
+6. **"Start counting" on a saved count:** Q249.
+7. **The CHECKs' widest ranges:** Q250.
+8. **What the species file lacks** (group names, plurals, five label
+   sets) and the tile's "90 deer": Q251, Q252.
+9. **Turkeys and the "Game birds" box:** Q253.
+10. **Wind directions:** Q254.
+11. **The tally's species:** Q255.
+12. **Editing and deleting a route's measurement.** 6.1 gives "Add a
+    measurement" only; D61 says a measurement is "entered and fixed
+    once", in one place. Read: a measurement can be edited (D41) and
+    soft-deleted from its row (S07-6 AC4), with the history the registry
+    keeps (S07-1 AC7).
+13. **A count left unfinished.** A count with no end time stays in
+    progress until it is finished, deleted or ended in its form; the
+    design doesn't say what the banner shows days later. Read: it keeps
+    showing, with the start's date (S07-9 AC11), until the user
+    finishes it.
+14. **A count's total beyond 9,999 from the tally.** The field table
+    limits a count to 9,999; the tally adds lines. Read: the limit holds
+    for a species and class's total, and a tap past it is refused by the
+    repository like any failed tap (S07-9 AC3), which no real count
+    reaches.
+15. **"The last one used"** (route, species, observers, hunter) is read
+    from the property's latest record of that kind, not stored (S07-8
+    notes, S07-11 AC2): no new setting.
+16. **"1 of 3 counts" with a spotlight practice and no run.** 6.6 shows
+    it when "the year has a spotlight run or a spotlight practice", but
+    with no run there is no count's Entry screen and no census section
+    (S07-13 AC2). Read: it shows where there is a run; with none, Home's
+    practice row already says "0 of 3".
+17. **The census CSV's "Last changed at":** Q259.
+18. **Half-entered readings:** Q260.
+19. **Age and gross score decimals:** Q258.
+20. **Section 8 and "Also for the analyst" still call Q248 open.** O83
+    answered it on 2026-12-12 (no line on Home); `decisions.md` is the
+    record.
+21. **CEN-4's "averaged over the season"** differs from D60's pooled
+    figure. D60 is accepted (O74) and gives the same number when every
+    run has the same acres; the requirements' re-export changes CEN-4
+    ("For the next requirements re-export", 2).
+22. **S07-17's place in the order.** Design 9 puts it last; it is
+    independent, so it fills a developer's wait (step 2) and doesn't
+    hold the release.
