@@ -2942,6 +2942,18 @@ round 2b.
 Status: Todo
 Traces: Release phases (Phase 0 spike: "Drive sharing between two accounts under drive.file"), Risks ("A spouse's app can't read a shared folder under the narrow drive.file permission"), SYN-2, SYN-3, SYN-7, SYN-9, USR-4, USR-7, NFR-6; O6 (the spike runs during Sprint 3)
 
+**The owner's setup is done (Q96; main session, 2026-12-12).** The owner
+created a Google Cloud project with the Google Drive API on, a consent screen
+in Testing with the `drive.file` scope and both accounts as test users, and
+three OAuth clients: Android for `com.wildlifeplantracker.app` with the
+release key's SHA-1; Android for `com.wildlifeplantracker.drivespike` with
+**the committed debug key's** SHA-1 (`app/android/keystores/debug.keystore`),
+not the release key's, so the spike is built and signed without the owner's
+secrets; and a Web application client, whose id is the repository secret
+`WPT_GOOGLE_WEB_CLIENT_ID`, passed only at build time. This replaces the notes'
+"signed with S02-20's release key secrets" and Q96's step 5 for the spike. The
+spike is built in Sprint 7, alongside census.
+
 Spike story. A throwaway prototype, kept out of the app, answers the
 requirements' biggest open risk before any sync code is written: can a
 second Google account's app read, and write into, a folder the owner shares,
