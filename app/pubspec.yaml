@@ -2,7 +2,7 @@ name: wildlife_plan_tracker
 description: "Offline-first tracker for a Texas wildlife management plan."
 publish_to: 'none'
 
-version: 0.5.0+6
+version: 0.6.0+7
 
 environment:
   sdk: ^3.14.0
