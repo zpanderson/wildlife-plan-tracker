@@ -5,6 +5,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/document_kind.dart';
+import '../converters.dart';
 import 'common.dart';
 import 'log_entries.dart';
 import 'properties.dart';
@@ -27,7 +28,14 @@ class Documents extends Table with CommonColumns {
   /// Path of the local copy, relative to the app documents folder.
   TextColumn get localPath => text()();
   TextColumn get mimeType => text().nullable()();
-  IntColumn get sizeBytes => integer().nullable()();
+
+  /// The file's size in bytes, or null when unknown. Read tolerantly: a
+  /// value that isn't a whole number of zero or more reads as null, never
+  /// failing the row (S07-17; D16, D17). Still INTEGER in SQL.
+  IntColumn get sizeBytes =>
+      customType(const StoredSizeBytesType())
+          .nullable()
+          .map(const StoredSizeBytesConverter())();
 
   /// Null until the file is synced.
   TextColumn get driveFileId => text().nullable()();

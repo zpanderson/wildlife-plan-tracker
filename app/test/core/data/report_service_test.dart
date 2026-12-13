@@ -1266,29 +1266,6 @@ void readInputsTests() {
         );
       }
     });
-
-    test('S06-25 AC3: readStoredSizeBytes reads only a whole number of zero or '
-        'more, and never throws', () {
-      expect(readStoredSizeBytes(0), 0);
-      expect(readStoredSizeBytes(14000000), 14000000);
-      expect(readStoredSizeBytes(8000000.0), 8000000);
-      expect(readStoredSizeBytes(0.0), 0);
-      for (final stored in <Object?>[
-        null,
-        -1,
-        -0.5,
-        1.5,
-        double.nan,
-        double.infinity,
-        1e300,
-        'abc',
-        '8000000',
-        Uint8List(0),
-        BigInt.one,
-      ]) {
-        expect(readStoredSizeBytes(stored), isNull, reason: 'stored $stored');
-      }
-    });
   });
 
   // QA Sprint 6 round 11 (2026-12-11): what SQLite really holds when text,
