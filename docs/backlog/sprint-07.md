@@ -645,7 +645,7 @@ permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
 
 ### S07-2 The species file
 
-Status: Ready for QA (2026-12-13: AC5 as corrected that day by the main session; the developer's test already holds the corrected wording)
+Status: Done (QA round 1, 2026-12-13: AC1 to AC7 pass, no defect; `docs/qa/sprint-07-report.md`)
 Traces: CEN-7, D13, D16, D17, D59, O81; design 6.2 ("The species file")
 
 Data and its parser. The owner reviews the list on the phone (O81).
@@ -814,7 +814,7 @@ class keys are design 6.2's"), and the story can go to QA as it is.
 
 ### S07-3 The census rules
 
-Status: Ready for QA
+Status: Done (QA round 1, 2026-12-13: AC1 to AC19 pass, no defect; `docs/qa/sprint-07-report.md`)
 Traces: CEN-3, CEN-4, CEN-8, NFR-14, NFR-15, D2, D7, D11, D35, D37, D58, D60, D61, D64, O77, O78; design 6.1 (`censusFormFor`, `censusKindOf`, a count in progress), 6.3, 6.4, 6.6 (blocks)
 
 Pure Dart in `core/domain/census/`: no clock, no Flutter, no Drift
@@ -2454,3 +2454,38 @@ this backlog does. Q249 to Q260 are in "Open questions".
 22. **S07-17's place in the order.** Design 9 puts it last; it is
     independent, so it fills a developer's wait (step 2) and doesn't
     hold the release.
+
+## QA round 1's observations
+
+From `docs/qa/sprint-07-report.md` (round 1, 2026-12-13, S07-2 and
+S07-3, both Done with no defect). None blocks a story; each names who it
+is for.
+
+1. **S07-1's names meet S07-2's and S07-3's** (S07-1, S07-4; the main
+   session at S07-1's merge). In S07-1's work in progress: the drift table
+   `PropertySpecies` and the domain value `PropertySpecies`
+   (`core/domain/census/species.dart`) are ambiguous in any file that
+   imports both (`census_mappers.dart`, the species repository); the
+   typedef `VisibilityReading` is declared in both `census_records.dart`
+   and `route_rules.dart`; and the stored words get a second set of
+   constants (`CensusMethods`, `CensusClassKeys`, `HarvestSexes` beside
+   `SurveyMethods`, `CountClasses`, `HarvestSex`). Suggested: rename the
+   domain value, keep one typedef and one set of constants.
+2. **Readings of 0 yards give 0 visible acres and acres per deer "0.00"**
+   (the architect). Entered acres can't be 0; design 6.3 doesn't say
+   whether 0 acres is "no acres". Suggested: read 0 as none ("No visible
+   acres for this route"), or advice in S07-16. Pinned "(as built)" in
+   `route_rules_qa_test.dart`.
+3. **Two unknown species in one survey read "3 unknown species; 2
+   unknown species"** on the tile's line (S07-7): add them up into one
+   part, or accept it.
+4. **Design 6.3's "Rounding" still says acres per deer rounds as
+   `practice_progress.dart` does** (the architect or the main session):
+   update it to AC6 as corrected on 2026-12-13.
+5. **The domain scan looks for `DateTime.now()` and `toLocal()` only**
+   (a later story that touches `test/support/import_rules.dart`): add
+   `toUtc()`, `timeZoneOffset` and `timeZoneName`. None is in
+   `core/domain/census/`.
+6. **A stale comment in `test/core/catalog/species_test.dart`'s AC5 test**
+   (on touch): it still says the camel-case group keys break AC5's
+   pattern.
