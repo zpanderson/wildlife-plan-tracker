@@ -1978,7 +1978,7 @@ written.
 
 ### S07-17 Tolerant reads of `documents.size_bytes`
 
-Status: Todo
+Status: Ready for QA
 Traces: D16, D17, O15, SYN-10; v0.6.0 observation 35 (`sprint-06.md`, "Out of scope for v0.6.0")
 
 Plumbing; nothing a user sees changes.
@@ -2003,6 +2003,86 @@ Plumbing; nothing a user sees changes.
   developer's choice (QA's side note in round 11).
 - Whether a restore or a merge also refuses or cleans such values is the
   sync design pass's question (observation 3), not this story's.
+
+**Handoff** (developer, 2026-12-13)
+
+Built on `47d99b8`. Nothing a user sees changes; no package, no schema
+version, no migration.
+
+What changed (paths under `app/`):
+
+- **AC3's "column converter" route.** `lib/core/data/converters.dart`:
+  `readStoredSizeBytes` moved here from `report_service.dart`, unchanged
+  (the whole-`double` branch stays, with a comment that SQLite doesn't
+  reach it: harmless, and its tests already cover it). Beside it,
+  `StoredSizeBytesType` (a drift `CustomSqlType<int>` whose SQL type is
+  still INTEGER and whose `read` calls `readStoredSizeBytes`, giving the
+  sentinel `unknown` (-1) for anything else) and
+  `StoredSizeBytesConverter` (`fromSql`: a negative or null reads as null;
+  `toSql`: unchanged). A converter alone can't do it: drift reads an
+  INTEGER column with its own int read before any converter runs, and
+  that read throws on 'abc', '' and a blob and cuts 1.5 to 1. A custom
+  type's `read` must return a value, hence the sentinel and the
+  converter.
+- `lib/core/data/tables/documents.dart`: `sizeBytes` is
+  `customType(const StoredSizeBytesType()).nullable().map(const
+  StoredSizeBytesConverter())()`. `database.g.dart` regenerated
+  (`build_runner`): `$DocumentsTable.map`, `toColumns` and the companion
+  now go through the type and the converter. So every read of
+  `documents` (`select`, `watch`, joins' `readTable`, `selectOnly` with
+  `readWithConverter`, and the rows the write path reads back) maps the
+  column through the one reader. `Document.sizeBytes` stays `int?`, so
+  no caller changes. The CREATE TABLE is unchanged (`"size_bytes"
+  INTEGER NULL`); `schemaShape` and the v7 schema tests see no
+  difference, and drift_dev dumps a custom type by its runtime SQL, so a
+  future schema dump still says `int`.
+- `lib/core/data/report_service.dart`: `readInputs` reads `d.sizeBytes`
+  with `readWithConverter` instead of its own `dartCast<DriftAny>` and
+  `readStoredSizeBytes`.
+- `document_repository.dart`, `plan_document_repository.dart` and
+  `mappers.dart` needed no change: their reads go through the column.
+  Files beyond the story's list: `tables/documents.dart`,
+  `converters.dart` and `database.g.dart`, which the converter route
+  needs (S07-4 changes no table, so `database.g.dart` merges with it
+  cleanly; regenerate if not).
+
+Tests (new: `test/core/data/stored_size_bytes_test.dart`, 13 tests):
+
+- AC1: for each of 'abc', '', 1.5, -1 and a blob, written with raw SQL
+  (SQLite keeps each as written, checked with `typeof`), `getById`,
+  `watchForProperty`, `withoutContentHash`, `allIncludingDeleted` and
+  `documentsFor` (and `watchById`, `watchDocumentsFor`) return the row
+  equal to the one written with only `sizeBytes` null, and the stored
+  value is unchanged afterwards. A receipt with each value lists through
+  `watchItemsForEntry` and `watchForEntry` with a null size, and
+  `setKind` (the write path reads the row back) works and leaves the
+  stored value as it was (D16).
+- AC2: `ContentHashBackfill.run` fills all five such documents (their
+  sizes still as stored); `FileSweep.run` completes over them, keeps
+  their files and deletes an old orphan.
+- AC3: `readStoredSizeBytes`'s S06-25 test, moved from
+  `report_service_test.dart` with its unit (T1, its name kept); the
+  column's type and converter, and `pragma_table_info` still INTEGER;
+  type plus converter read exactly what `readStoredSizeBytes` reads; 0,
+  1, 14,000,000, 2^53+1, 2^63-1 and '8000000' (stored as an INTEGER) read
+  as themselves through the five methods; a scan of `lib/` (generated
+  files left out): `readStoredSizeBytes` declared and called only in
+  `converters.dart`, and no bare `.read(…sizeBytes)`, `rawSqlValue` or
+  `sizeBytes.dartCast`. `report_service_test.dart`'s other S06-25 tests
+  (readInputs, QA round 11's SQLite cases) pass unchanged.
+
+How to verify: from `app/`, `flutter analyze` (no issues), `dart format
+--set-exit-if-changed lib test tool` (no change), `flutter test
+test/core/data/stored_size_bytes_test.dart`, then the shards one at a
+time: shard 1 of 3, 3,840 passed, 9 skipped;
+shard 2 of 3, 3,507 passed, 1 skipped; shard 3 of 3, 3,561 passed, 2
+skipped. Before the shards, the affected files (`test/core/data/`'s
+document, plan file, sweep, hash, import, report service, attachment,
+database and backup tests, `test/core/data/write/`, `test/drift/` and
+`test/features/`' document, plan file and attach tests): 855 passed.
+
+Not done here, by the notes: whether a restore or a merge refuses or
+cleans such values (the sync design pass, observation 3).
 
 ### S07-18 Drive sharing spike: two accounts, one folder, `drive.file`
 

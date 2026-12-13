@@ -4589,17 +4589,15 @@ class $DocumentsTable extends Documents
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _sizeBytesMeta = const VerificationMeta(
-    'sizeBytes',
-  );
   @override
-  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
-    'size_bytes',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
+  late final GeneratedColumnWithTypeConverter<int?, int> sizeBytes =
+      GeneratedColumn<int>(
+        'size_bytes',
+        aliasedName,
+        true,
+        type: const StoredSizeBytesType(),
+        requiredDuringInsert: false,
+      ).withConverter<int?>($DocumentsTable.$convertersizeBytes);
   static const VerificationMeta _driveFileIdMeta = const VerificationMeta(
     'driveFileId',
   );
@@ -4735,12 +4733,6 @@ class $DocumentsTable extends Documents
         mimeType.isAcceptableOrUnknown(data['mime_type']!, _mimeTypeMeta),
       );
     }
-    if (data.containsKey('size_bytes')) {
-      context.handle(
-        _sizeBytesMeta,
-        sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta),
-      );
-    }
     if (data.containsKey('drive_file_id')) {
       context.handle(
         _driveFileIdMeta,
@@ -4818,9 +4810,11 @@ class $DocumentsTable extends Documents
         DriftSqlType.string,
         data['${effectivePrefix}mime_type'],
       ),
-      sizeBytes: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}size_bytes'],
+      sizeBytes: $DocumentsTable.$convertersizeBytes.fromSql(
+        attachedDatabase.typeMapping.read(
+          const StoredSizeBytesType(),
+          data['${effectivePrefix}size_bytes'],
+        ),
       ),
       driveFileId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -4840,6 +4834,8 @@ class $DocumentsTable extends Documents
 
   static JsonTypeConverter2<DocumentKind, String, String> $converterkind =
       const EnumNameConverter<DocumentKind>(DocumentKind.values);
+  static TypeConverter<int?, int?> $convertersizeBytes =
+      const StoredSizeBytesConverter();
 }
 
 class Document extends DataClass implements Insertable<Document> {
@@ -4862,6 +4858,10 @@ class Document extends DataClass implements Insertable<Document> {
   /// Path of the local copy, relative to the app documents folder.
   final String localPath;
   final String? mimeType;
+
+  /// The file's size in bytes, or null when unknown. Read tolerantly: a
+  /// value that isn't a whole number of zero or more reads as null, never
+  /// failing the row (S07-17; D16, D17). Still INTEGER in SQL.
   final int? sizeBytes;
 
   /// Null until the file is synced.
@@ -4914,7 +4914,10 @@ class Document extends DataClass implements Insertable<Document> {
       map['mime_type'] = Variable<String>(mimeType);
     }
     if (!nullToAbsent || sizeBytes != null) {
-      map['size_bytes'] = Variable<int>(sizeBytes);
+      map['size_bytes'] = Variable<int>(
+        $DocumentsTable.$convertersizeBytes.toSql(sizeBytes),
+        const StoredSizeBytesType(),
+      );
     }
     if (!nullToAbsent || driveFileId != null) {
       map['drive_file_id'] = Variable<String>(driveFileId);
@@ -5307,7 +5310,10 @@ class DocumentsCompanion extends UpdateCompanion<Document> {
       map['mime_type'] = Variable<String>(mimeType.value);
     }
     if (sizeBytes.present) {
-      map['size_bytes'] = Variable<int>(sizeBytes.value);
+      map['size_bytes'] = Variable<int>(
+        $DocumentsTable.$convertersizeBytes.toSql(sizeBytes.value),
+        const StoredSizeBytesType(),
+      );
     }
     if (driveFileId.present) {
       map['drive_file_id'] = Variable<String>(driveFileId.value);
