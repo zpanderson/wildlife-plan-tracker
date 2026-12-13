@@ -194,9 +194,10 @@ Future<Object?> _openError(AppDatabase db) async {
 /// latest, for a database the app opens; 4 for one drift's verifier
 /// upgraded only to version 4. Version 4's shape stays in version 5.
 /// S06-1 (2026-12-08): the latest is 6, and the shape stays in version 6.
+/// S07-1 (2026-12-12): the latest is 7, and the shape stays in version 7.
 Future<void> _expectVersion4Shape(
   GeneratedDatabase db, {
-  int version = 6,
+  int version = 7,
 }) async {
   expect(await _userVersion(db), version);
   final column = (await db.customSelect('PRAGMA table_info(properties)').get())
@@ -290,7 +291,8 @@ void main() {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     // S05-1 (2026-12-05): the latest is 5. S06-1 (2026-12-08): the latest is 6.
-    expect(db.schemaVersion, 6);
+    // S07-1 (2026-12-12): the latest is 7.
+    expect(db.schemaVersion, 7);
     await _expectVersion4Shape(db);
   });
 
@@ -311,7 +313,8 @@ void main() {
   test('S04-2 AC1: the committed make-migrations files cover version 4: the '
       'schema dump and the generated version 4 helper', () {
     // S05-1 (2026-12-05): and version 5. S06-1 (2026-12-08): and version 6.
-    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6]);
+    // S07-1 (2026-12-12): and version 7.
+    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7]);
     expect(
       File('drift_schemas/app_database/drift_schema_v4.json').existsSync(),
       isTrue,
@@ -379,8 +382,8 @@ void main() {
       addTearDown(retried.close);
       expect(await _openError(retried), isNull);
       // S05-1 (2026-12-05): the latest version is 5. S06-1 (2026-12-08): the latest
-      // version is 6.
-      expect(await _userVersion(retried), 6);
+      // version is 6. S07-1 (2026-12-12): the latest version is 7.
+      expect(await _userVersion(retried), 7);
       await _expectVersion4Shape(retried);
     },
   );
@@ -468,7 +471,8 @@ void main() {
       final service = phone.service();
       await service.restore(await service.prepareRestore(zip));
       // S05-1 (2026-12-05): on to version 5. S06-1 (2026-12-08): on to version 6.
-      expect(await phone.db.storedSchemaVersion(), 6);
+      // S07-1 (2026-12-12): on to version 7.
+      expect(await phone.db.storedSchemaVersion(), 7);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       final rows = await phone.rows();
       expect(rows['map_symbol_choices'], isEmpty);

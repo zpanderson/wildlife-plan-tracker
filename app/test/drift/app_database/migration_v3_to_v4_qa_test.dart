@@ -344,6 +344,24 @@ const _v5Indexes = [
 const _v6Tables = ['report_answers', 'reports'];
 const _v6Indexes = ['report_answers_property_year', 'reports_property_year'];
 
+/// S07-1 (2026-12-12): the tables and indexes version 7 adds.
+const _v7Tables = [
+  'census_surveys',
+  'census_counts',
+  'harvest_records',
+  'route_visibility',
+  'property_species',
+];
+const _v7Indexes = [
+  'census_surveys_entry',
+  'census_surveys_property',
+  'census_counts_survey',
+  'harvest_records_entry',
+  'harvest_records_property',
+  'route_visibility_feature',
+  'property_species_property',
+];
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late SchemaVerifier verifier;
@@ -405,7 +423,8 @@ void main() {
     // S05-1 (2026-12-05): the upgrade runs on to version 5, which adds
     // map_feature_placements and property_boundaries and their indexes.
     // S06-1 (2026-12-08): and on to version 6, which adds report_answers
-    // and reports and their indexes.
+    // and reports and their indexes. S07-1 (2026-12-12): and on to version
+    // 7, which adds the five census tables and their indexes.
     expect(
       await _names(db, 'index'),
       [
@@ -413,11 +432,18 @@ void main() {
         'map_symbol_choices_property',
         ..._v5Indexes,
         ..._v6Indexes,
+        ..._v7Indexes,
       ]..sort(),
     );
     expect(
       await _names(db, 'table'),
-      [..._v3Tables, 'map_symbol_choices', ..._v5Tables, ..._v6Tables]..sort(),
+      [
+        ..._v3Tables,
+        'map_symbol_choices',
+        ..._v5Tables,
+        ..._v6Tables,
+        ..._v7Tables,
+      ]..sort(),
     );
     expect(await _names(db, 'trigger'), isEmpty);
   });
@@ -525,6 +551,8 @@ void main() {
     // S06-1 (2026-12-08): today's is version 6: S06-1's two tables and
     // their indexes are left out too, and file_states is compared with
     // S06-1's one change undone (kind's list CHECK became "not blank").
+    // S07-1 (2026-12-12): today's is version 7: S07-1's five tables and
+    // their indexes are left out too (it changes no existing table).
     String undoS061(String key, String value) => key != 'file_states'
         ? value
         : value
@@ -543,6 +571,8 @@ void main() {
           ..._v5Indexes,
           ..._v6Tables,
           ..._v6Indexes,
+          ..._v7Tables,
+          ..._v7Indexes,
         ].contains(key))
           key: undoS061(key, value),
     };
@@ -622,7 +652,8 @@ void main() {
       final service = phone.service();
       await service.restore(await service.prepareRestore(zip));
       // S05-1 (2026-12-05): on to version 5. S06-1 (2026-12-08): on to version 6.
-      expect(await phone.db.storedSchemaVersion(), 6);
+      // S07-1 (2026-12-12): on to version 7.
+      expect(await phone.db.storedSchemaVersion(), 7);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       for (final table in _v3Tables) {
         if (table == 'local_settings') continue; // The phone's own.

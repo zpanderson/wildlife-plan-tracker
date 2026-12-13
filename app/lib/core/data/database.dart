@@ -15,10 +15,13 @@ import 'converters.dart';
 import 'database.steps.dart';
 import 'repositories/stamped_repository.dart' show newId;
 import 'tables/appraisal_accounts.dart';
+import 'tables/census_counts.dart';
+import 'tables/census_surveys.dart';
 import 'tables/changes.dart';
 import 'tables/documents.dart';
 import 'tables/entry_features.dart';
 import 'tables/file_states.dart';
+import 'tables/harvest_records.dart';
 import 'tables/local_settings.dart';
 import 'tables/log_entries.dart';
 import 'tables/map_feature_placements.dart';
@@ -32,9 +35,11 @@ import 'tables/practice_completions.dart';
 import 'tables/properties.dart';
 import 'tables/property_boundaries.dart';
 import 'tables/property_owners.dart';
+import 'tables/property_species.dart';
 import 'tables/reminders.dart';
 import 'tables/report_answers.dart';
 import 'tables/reports.dart';
+import 'tables/route_visibility.dart';
 
 part 'database.g.dart';
 
@@ -63,6 +68,11 @@ part 'database.g.dart';
     PropertyBoundaries,
     ReportAnswers,
     Reports,
+    CensusSurveys,
+    CensusCounts,
+    HarvestRecords,
+    RouteVisibility,
+    PropertySpecies,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -71,7 +81,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -243,6 +253,7 @@ class AppDatabase extends _$AppDatabase {
         from3To4: _from3To4,
         from4To5: _from4To5,
         from5To6: _from5To6,
+        from6To7: _from6To7,
       )(m, from, to);
       final problems = await customSelect('PRAGMA foreign_key_check').get();
       if (problems.isNotEmpty) {
@@ -495,6 +506,34 @@ class AppDatabase extends _$AppDatabase {
     await m.createTable(schema.reports);
     await m.createIndex(schema.reportsPropertyYear);
     await m.alterTable(TableMigration(schema.fileStates));
+  }
+
+  /// Version 7 (S07-1): census and harvest records (D57 to D59, D61, D63;
+  /// census design 6.2, 6.9). The five census tables and their seven
+  /// indexes:
+  ///
+  /// 1. `census_surveys`, by entry and by property;
+  /// 2. `census_counts`, by survey;
+  /// 3. `harvest_records`, by entry and by property;
+  /// 4. `route_visibility`, by feature;
+  /// 5. `property_species`, by property.
+  ///
+  /// Nothing else: no existing table changes, no row is rewritten and none
+  /// is created, so there are no ids to derive (D9). Only [schema]'s
+  /// objects.
+  Future<void> _from6To7(Migrator m, Schema7 schema) async {
+    await m.createTable(schema.censusSurveys);
+    await m.createIndex(schema.censusSurveysEntry);
+    await m.createIndex(schema.censusSurveysProperty);
+    await m.createTable(schema.censusCounts);
+    await m.createIndex(schema.censusCountsSurvey);
+    await m.createTable(schema.harvestRecords);
+    await m.createIndex(schema.harvestRecordsEntry);
+    await m.createIndex(schema.harvestRecordsProperty);
+    await m.createTable(schema.routeVisibility);
+    await m.createIndex(schema.routeVisibilityFeature);
+    await m.createTable(schema.propertySpecies);
+    await m.createIndex(schema.propertySpeciesProperty);
   }
 
   /// One `property_owners` row per name in each property's `owners`, and
