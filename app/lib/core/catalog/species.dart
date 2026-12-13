@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../domain/census/census_records.dart' show CensusClassKeys;
 import '../domain/census/species.dart';
 import 'data_file_checks.dart';
 
@@ -23,7 +24,7 @@ export '../domain/census/species.dart';
 /// `other`; an unknown field is ignored; of two entries with one key the
 /// first is kept; an entry this build can't use (no key of
 /// [speciesFileReadKeyPattern]'s shape, no name or label) is skipped, as is
-/// a class whose `class` isn't one of [CountClasses.all]. A group whose
+/// a class whose `class` isn't one of [CensusClassKeys.all]. A group whose
 /// `labels` names no set in the file counts with `count`, and a fact that
 /// is absent is false. A word left out reads as one given: a species'
 /// `singular` and `plural` as its name, a class's as its `plural` and
@@ -151,7 +152,7 @@ ClassLabel? _readClass(Object? raw) {
   if (raw is! Map<String, Object?>) return null;
   final key = raw['class'];
   final label = _text(raw['label']);
-  if (key is! String || !CountClasses.all.contains(key) || label == null) {
+  if (key is! String || !CensusClassKeys.all.contains(key) || label == null) {
     return null;
   }
   final plural = _text(raw['plural']) ?? label;

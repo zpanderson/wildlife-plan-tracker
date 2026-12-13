@@ -5,6 +5,7 @@
 library;
 
 import '../formatting.dart';
+import 'census_records.dart';
 import 'count_lines.dart';
 import 'species.dart';
 
@@ -21,7 +22,7 @@ const nothingCountedText = 'Nothing counted';
 String surveyCensusLine(
   SurveyTotals totals,
   SpeciesCatalog catalog, {
-  Map<String, PropertySpecies> custom = const {},
+  Map<String, PropertySpeciesChoice> custom = const {},
 }) {
   final counted = [
     for (final key in totals.speciesKeys)
@@ -75,20 +76,14 @@ String? _classesText(SpeciesInfo species, Map<String, int> classes) {
   return parts.join(', ');
 }
 
-/// `harvest_records.sex`'s stored words (a CHECK keeps the list, D17).
-abstract final class HarvestSex {
-  static const male = 'male';
-  static const female = 'female';
-}
-
 /// What a harvested animal's sex is called for [species]: its label set's
 /// adult male or female ("Buck", "Gobbler", "Boar"), else "Male" or
 /// "Female"; null when [sex] isn't recorded (or isn't a word this build
 /// knows).
 String? harvestSexLabel(SpeciesInfo species, String? sex) {
   final (classKey, fallback) = switch (sex) {
-    HarvestSex.male => (CountClasses.adultMale, 'Male'),
-    HarvestSex.female => (CountClasses.adultFemale, 'Female'),
+    HarvestSexes.male => (CensusClassKeys.adultMale, 'Male'),
+    HarvestSexes.female => (CensusClassKeys.adultFemale, 'Female'),
     _ => (null, null),
   };
   if (classKey == null) return null;
@@ -105,7 +100,7 @@ String harvestCensusLine({
   double? ageYears,
   double? weightLb,
   required SpeciesCatalog catalog,
-  Map<String, PropertySpecies> custom = const {},
+  Map<String, PropertySpeciesChoice> custom = const {},
 }) {
   final species = resolveSpecies(speciesKey, catalog, custom: custom);
   return [

@@ -4,12 +4,15 @@
 // hold what this build's writers never would but the CHECKs allow (a
 // newer build's words, keys and JSON), and read through Drift as the
 // repositories will.
+// S07-4: those values mapped once more to what S07-3's rules take.
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/census_mappers.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_kinds.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/count_lines.dart';
 
 const _user = 'local:11111111-2222-4333-8444-555555555555';
 const _other = 'local:99999999-8888-4777-8666-555555555555';
@@ -401,6 +404,88 @@ void main() {
           ('a_species_from_a_newer_build', null, null, null, false),
         ],
       );
+    });
+  });
+
+  group('S07-4: the rows as the rules read them, mapped in one place', () {
+    CensusRowStamps stamps(String id, {DateTime? deletedAt}) => CensusRowStamps(
+      id: id,
+      createdAt: DateTime.utc(2026, 9, 12, 3, 40),
+      createdBy: _user,
+      updatedAt: DateTime.utc(2026, 9, 12, 5, 50),
+      updatedBy: _other,
+      deletedAt: deletedAt,
+    );
+
+    test('S07-4: a survey, a line, a harvest record, a measurement and a species row become SurveyDetail, CountLine, HarvestDetail, VisibilityMeasurement and PropertySpeciesChoice, every field as stored', () {
+      final survey = CensusSurveyInfo(
+        stamps: stamps(_survey, deletedAt: DateTime.utc(2026, 9, 13)),
+        propertyId: _property,
+        logEntryId: _entry,
+        method: 'camera',
+        endMinute: 50,
+      ).toDetail();
+      expect(survey.method, 'camera');
+      expect(survey.endMinute, 50);
+      expect(survey.deleted, isTrue);
+      expect(surveyKindOf(survey.method), CensusKind.otherSurvey);
+
+      final line = CensusCountLine(
+        stamps: stamps('line-1'),
+        propertyId: _property,
+        surveyId: _survey,
+        speciesKey: 'custom.x',
+        classKey: 'yearling',
+        count: 3,
+      ).toCountLine();
+      expect(line.id, 'line-1');
+      expect(line.speciesKey, 'custom.x');
+      expect(line.classKey, 'yearling');
+      expect(line.count, 3);
+      expect(line.createdAt, DateTime.utc(2026, 9, 12, 3, 40));
+      expect(line.deleted, isFalse);
+      expect(countTotals([line]).count('custom.x', 'yearling'), 3);
+
+      final harvest = HarvestInfo(
+        stamps: stamps('h', deletedAt: DateTime.utc(2026, 9, 13)),
+        propertyId: _property,
+        logEntryId: _entry,
+        speciesKey: 'white_tailed_deer',
+        quantity: 1,
+        measurements: HarvestMeasurements.none,
+      ).toDetail();
+      expect(harvest.deleted, isTrue);
+
+      final measurement = RouteVisibilityInfo(
+        stamps: stamps('m'),
+        propertyId: _property,
+        mapFeatureId: _route,
+        effectiveFromText: '2026-02-30',
+        visibleAcres: 420,
+        readingsText: '[[60,40]]',
+        routeMiles: 7.7,
+      ).toMeasurement();
+      expect(measurement.id, 'm');
+      expect(measurement.effectiveFrom, '2026-02-30');
+      expect(measurement.visibleAcres, 420);
+      expect(measurement.readings, [(left: 60, right: 40)]);
+      expect(measurement.routeMiles, 7.7);
+      expect(measurement.createdAt, DateTime.utc(2026, 9, 12, 3, 40));
+      expect(measurement.deleted, isFalse);
+
+      final species = PropertySpeciesInfo(
+        stamps: stamps('s'),
+        propertyId: _property,
+        speciesKey: 'custom.0b8a2f3e-1c4d-4e5f-8a6b-7c8d9e0f1a2b',
+        name: 'Red stag',
+        speciesGroup: 'hoofed',
+        listed: false,
+      ).toPropertySpeciesChoice();
+      expect(species.key, 'custom.0b8a2f3e-1c4d-4e5f-8a6b-7c8d9e0f1a2b');
+      expect(species.name, 'Red stag');
+      expect(species.group, 'hoofed');
+      expect(species.listed, isFalse);
+      expect(species.isCustom, isTrue);
     });
   });
 }

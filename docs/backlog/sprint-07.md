@@ -1101,7 +1101,7 @@ each number as printed.
 
 ### S07-4 Saving, deleting and restoring a census record
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-1, CEN-6, CEN-8, LOG-9, LOG-14, NFR-3, NFR-4, NFR-15, D3, D5, D11, D41, D45, D57, D58, D59, D61; design 6.2 (the registry's rules), 6.4, 6.10
 
 Plumbing; nothing a user sees changes. One service owns a census write
@@ -1190,6 +1190,131 @@ across repositories (D10).
   insert; the number on screen changes first (S07-9).
 - `census.activeRun` isn't written here: it is a local setting, S07-9's.
 - No screen, no text, no package.
+
+**Handoff (developer, 2026-12-13)**
+
+- What changed: `CensusService` (`app/lib/core/data/census_service.dart`)
+  writes a census record over `EntryService` in one transaction: `add`,
+  `start`, `addDetail` ("Add counts or a harvest record"), `update` (D41,
+  with `CensusFormValues` as opened and now), and the tally's `addTap`,
+  `undoTap`, `setCount`, `finish`. Five repositories in
+  `app/lib/core/data/repositories/`: `census_survey_repository.dart`
+  (with AC7's one query, `watchSummaries` / `getSummaries`),
+  `census_count_repository.dart`, `harvest_record_repository.dart`,
+  `route_visibility_repository.dart`, `property_species_repository.dart`.
+  A form's values and their rules by column in
+  `app/lib/core/data/census_fields.dart` (`SurveyFields`,
+  `HarvestFields`; `MeasurementFields` is in the visibility repository).
+  `EntryService.softDelete` and `restore` take the survey with its live
+  lines, or the harvest record; `FeatureService.softDelete` takes a
+  route's measurements, and `FeatureService.restore` (new, with
+  `MapFeatureRepository.restore`) brings back the feature, its
+  placements, photos and measurements that share its `deleted_at`.
+  Providers: `censusServiceProvider`, `routeVisibilityRepositoryProvider`,
+  `propertySpeciesRepositoryProvider`. Every refusal is `WriteRefused`:
+  `invalid` for a value out of shape (the entry's own rules included,
+  converted from their `ArgumentError`), `gone` for a deleted or missing
+  row. A caller's mistake (counts on a harvest, a method changed on
+  update, a different detail kind on update) is an `ArgumentError`.
+- One home for the stored words, and one place for the mapping: S07-3's
+  `SurveyMethods`, `HarvestSex` and S07-2's `CountClasses` and
+  `customSpeciesPrefix` are gone; their uses read `CensusMethods`,
+  `HarvestSexes`, `CensusClassKeys` and `customSpeciesKeyPrefix` /
+  `isCustomSpeciesKey` from `census_records.dart` (`CensusClassKeys`
+  took `CountClasses`' doc comments). `route_rules.dart`'s copy of
+  `VisibilityReading` and `readVisibilityReadings` is gone; it imports and
+  re-exports `census_records.dart`'s. QA round 1's observation 1: the
+  domain value `PropertySpecies` (`core/domain/census/species.dart`) is
+  renamed `PropertySpeciesChoice`, so it never clashes with the
+  `PropertySpecies` table class; the stored name `property_species` is
+  unchanged. `census_mappers.dart` maps the stored rows' values to the
+  rules' inputs in one place: `toDetail()` (`SurveyDetail`,
+  `HarvestDetail`), `toCountLine()`, `toMeasurement()`
+  (`VisibilityMeasurement`), `toPropertySpeciesChoice()`. Renames for
+  QA's files merged at `e6e1bab`: `species_qa_test.dart` names
+  `PropertySpecies(...)` eight times, which become
+  `PropertySpeciesChoice(...)`; the other three QA files name none of
+  the removed names.
+- Value types that could go (not refactored, as asked): `CountLine` is
+  `CensusCountLine` less its stamps; `VisibilityMeasurement` is
+  `RouteVisibilityInfo` less its stamps; `PropertySpeciesChoice` is
+  `PropertySpeciesInfo` less its stamps and property; `SurveyDetail` and
+  `HarvestDetail` are subsets of `CensusSurveyInfo` and `HarvestInfo`.
+  The rules could take S07-1's values directly and the second set go.
+- Tests, by AC:
+  - AC1: `test/core/data/census_service_test.dart`, group "S07-4 AC1"
+    (4 tests: everything written with derived ids, UUID v4 lines and
+    the logged position; a harvest record; refused values write
+    nothing; a later throw rolls back).
+  - AC2: same file, group "S07-4 AC2" (5 tests).
+  - AC3: same file, group "S07-4 AC3" (6 tests); the harvest's merge
+    groups and measures in `harvest_record_repository_test.dart`; the
+    measurement's in `route_visibility_repository_test.dart`.
+  - AC4: same file, group "S07-4 AC4" (2 tests).
+  - AC5: same file, group "S07-4 AC5" (4 tests); the tap's limit in
+    `census_count_repository_test.dart`.
+  - AC6: `test/core/data/entry_service_test.dart`, group "S07-4 AC6"
+    (3 tests).
+  - AC7: `test/core/data/census_survey_repository_test.dart`, group
+    "S07-4 AC7" (2 tests; one counts the SELECTs through a drift
+    `QueryInterceptor`: one).
+  - AC8: `test/core/data/feature_service_test.dart`, group "S07-4 AC8"
+    (2 tests).
+  - AC9: `test/core/data/route_visibility_repository_test.dart` (4
+    tests).
+  - AC10: `test/core/data/property_species_repository_test.dart` (4
+    tests).
+  - AC11: in each repository's file (survey, harvest, lines,
+    measurement, species) and `census_service_test.dart`'s group "S07-4
+    AC11" (the amount never rewritten; a stored value out of range never
+    stops a Save of another field).
+  - AC12: one test each in the survey, harvest, count and visibility
+    repositories' files.
+  - The mapping: `test/core/data/census_mappers_test.dart`, group
+    "S07-4". Shared setup: `test/support/census_helpers.dart`.
+- How to verify: `flutter test test/core/data/census_service_test.dart
+  test/core/data/census_survey_repository_test.dart
+  test/core/data/census_count_repository_test.dart
+  test/core/data/harvest_record_repository_test.dart
+  test/core/data/route_visibility_repository_test.dart
+  test/core/data/property_species_repository_test.dart
+  test/core/data/entry_service_test.dart
+  test/core/data/feature_service_test.dart
+  test/core/data/census_mappers_test.dart`.
+- Readings to settle (analyst):
+  1. AC2 says both "adding a second detail row of either kind ... is
+     refused" and "a detail row whose derived id already exists ... is
+     read and updated". Built: a detail row of the other kind (a harvest
+     on an entry with a live survey, or the reverse) and a survey of
+     another method are refused (`invalid`); a survey of the same method,
+     or a harvest record, whose derived row exists is that row: the
+     fields the add sets are written over it (as an edit from empty
+     values, D41), a deleted one is brought back, and its counts add.
+  2. AC5, "a count out of range": a tap that would take a species and
+     class's total past 9,999 is refused (`invalid`), as gap 14 reads;
+     so is a counts-table Save whose difference would. A Save that would
+     go below zero stops at zero (design 6.4).
+  3. AC9, "first measurement": the derived id is used when no row has it
+     yet, deleted or not; a route whose first row was deleted gets a UUID
+     v4 for the next. (A boundary instead restores its first row; say if
+     a measurement should too.)
+  4. AC8, "its restore": no feature restore existed. `FeatureService.
+     restore(featureId, deletedAt)` is new; no screen calls it yet.
+  5. A `route_visibility` row's and a line's deletes aren't in `changes`
+     (the registry keeps only `effective_from` and the measurement, and a
+     line's `count`), as S07-1 AC7 says; the survey's and the harvest
+     record's deletes are, since their history is on.
+  6. A custom species' kind isn't checked against the file's groups (no
+     rule in "Fields and their rules"); a group the file doesn't know
+     reads as `other` (D17).
+- Checks (from `app/`): `flutter analyze` no issues; `dart format
+  --set-exit-if-changed lib test tool` clean; `build_runner` not needed
+  (no Drift table changed). Affected folders (`test/core/data`,
+  `test/core/domain/census`, `test/core/catalog`, the import and layer
+  scans): 2,133 passed, 1 skipped. Committed shards, one at a time,
+  `dart run tool/test_shards.dart --shard k --of 3 --run`: shard 1,
+  3,615 passed and 3 skipped; shard 2, 3,599 passed and 1 skipped;
+  shard 3, 3,731 passed and 8 skipped.
 
 ### S07-5 The species list (CEN-7)
 

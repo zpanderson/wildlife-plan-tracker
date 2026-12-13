@@ -8,28 +8,7 @@
 library;
 
 import '../data_format.dart';
-
-/// The five class keys a count line can hold (design 6.2). They don't
-/// depend on the species; what a class is called does ([ClassLabels]).
-abstract final class CountClasses {
-  /// A buck, a gobbler, a boar, a male.
-  static const adultMale = 'adultMale';
-
-  /// A doe, a hen, a sow, a female.
-  static const adultFemale = 'adultFemale';
-
-  /// A fawn, a poult, a piglet, a young animal.
-  static const young = 'young';
-
-  /// An adult of either sex (`aged` label set).
-  static const adult = 'adult';
-
-  /// Not identified, or a plain count (`count` label set).
-  static const unidentified = 'unidentified';
-
-  /// The five, in the order a label set lists them.
-  static const all = [adultMale, adultFemale, young, adult, unidentified];
-}
+import 'census_records.dart';
 
 /// Group keys the rules name (the file holds all ten).
 abstract final class SpeciesGroups {
@@ -53,9 +32,6 @@ abstract final class FormBoxes {
 /// AC5): lowercase letters, digits and underscores, starting with a
 /// letter, so a catalog key never starts with `custom.` and has no dot.
 final speciesFileKeyPattern = RegExp(r'^[a-z][a-z0-9_]*$');
-
-/// The start of a property's own species' key (D59): `custom.` and a UUID.
-const customSpeciesPrefix = 'custom.';
 
 /// What a key the parser reads looks like: [speciesFileKeyPattern], with
 /// capitals allowed after the first letter, because design 6.2's group keys
@@ -88,7 +64,7 @@ final class ClassLabel {
     required this.plural,
   });
 
-  /// One of [CountClasses.all].
+  /// One of [CensusClassKeys.all].
   final String key;
 
   /// The label on a button or a column: "Buck".
@@ -133,10 +109,10 @@ final class ClassLabels {
   /// Whether it names bucks, does, fawns and unidentified, which the
   /// ratios and the tally's four buttons need (S07-2 AC5).
   bool get namesHerdClasses => const [
-    CountClasses.adultMale,
-    CountClasses.adultFemale,
-    CountClasses.young,
-    CountClasses.unidentified,
+    CensusClassKeys.adultMale,
+    CensusClassKeys.adultFemale,
+    CensusClassKeys.young,
+    CensusClassKeys.unidentified,
   ].every(classKeys.contains);
 
   @override
@@ -287,9 +263,10 @@ final class SpeciesCatalog {
 
 /// A `property_species` row, read (CEN-7; design 6.2): a catalog
 /// species' choice to be listed or not, or a property's own species
-/// (a `custom.` key) with the name typed and the kind chosen.
-final class PropertySpecies {
-  const PropertySpecies({
+/// (a `custom.` key) with the name typed and the kind chosen. Named so
+/// it never clashes with the `PropertySpecies` table class (S07-4).
+final class PropertySpeciesChoice {
+  const PropertySpeciesChoice({
     required this.key,
     this.name,
     this.group,
@@ -311,7 +288,7 @@ final class PropertySpecies {
   final bool? listed;
 
   /// Whether it is the property's own species.
-  bool get isCustom => key.startsWith(customSpeciesPrefix);
+  bool get isCustom => isCustomSpeciesKey(key);
 }
 
 /// A species key read for showing: from the file, from the property's own
@@ -369,7 +346,7 @@ final class SpeciesInfo {
 SpeciesInfo resolveSpecies(
   String key,
   SpeciesCatalog catalog, {
-  Map<String, PropertySpecies> custom = const {},
+  Map<String, PropertySpeciesChoice> custom = const {},
 }) {
   final fromFile = catalog.speciesByKey(key);
   if (fromFile != null) {
@@ -415,7 +392,7 @@ SpeciesInfo resolveSpecies(
 /// default is listed). [rows] are the property's `property_species` rows.
 List<SpeciesInfo> listedSpecies(
   SpeciesCatalog catalog,
-  Iterable<PropertySpecies> rows,
+  Iterable<PropertySpeciesChoice> rows,
 ) {
   final byKey = {for (final row in rows) row.key: row};
   final own =
@@ -440,7 +417,10 @@ List<SpeciesInfo> listedSpecies(
 /// file's first species of such a group (white-tailed deer). The tally's
 /// four buttons count it, and S07-12 shows its figures first. Null only
 /// when the file has no such species.
-String? mainSpeciesKey(SpeciesCatalog catalog, Iterable<PropertySpecies> rows) {
+String? mainSpeciesKey(
+  SpeciesCatalog catalog,
+  Iterable<PropertySpeciesChoice> rows,
+) {
   for (final species in listedSpecies(catalog, rows)) {
     if (species.group?.herdFigures ?? false) return species.key;
   }

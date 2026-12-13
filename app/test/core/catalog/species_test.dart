@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
+    show CensusClassKeys;
 
 String _bundledText() => File('assets/catalog/species.json').readAsStringSync();
 
@@ -439,13 +441,13 @@ void main() {
             in (set['classes']! as List<Object?>)
                 .cast<Map<String, Object?>>()) {
           expect(
-            CountClasses.all,
+            CensusClassKeys.all,
             contains(c['class']),
             reason: '${set['key']}',
           );
         }
       }
-      expect(CountClasses.all, [
+      expect(CensusClassKeys.all, [
         'adultMale',
         'adultFemale',
         'young',

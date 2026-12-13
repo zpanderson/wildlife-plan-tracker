@@ -2,6 +2,8 @@
 /// in time (S07-3 AC9, AC13, AC14; design 6.1, 6.3 and 6.10).
 library;
 
+import 'census_records.dart';
+
 /// The census kinds of design 6.1: what a census entry's detail row makes
 /// it.
 enum CensusKind {
@@ -16,14 +18,6 @@ enum CensusKind {
 
   /// A harvest record (a `harvest_records` row).
   harvest,
-}
-
-/// `census_surveys.method`'s stored words (design 6.2). No list CHECK: a
-/// later version adds names (D17).
-abstract final class SurveyMethods {
-  static const spotlight = 'spotlight';
-  static const incidental = 'incidental';
-  static const custom = 'custom';
 }
 
 /// The catalog practices whose `catalogKey` says which form a new entry
@@ -49,8 +43,8 @@ CensusKind? censusFormFor(String? catalogKey) => switch (catalogKey) {
 /// The kind a survey's stored [method] reads as: a method this build
 /// doesn't know is another survey (design 6.2, "Reading tolerantly").
 CensusKind surveyKindOf(String method) => switch (method) {
-  SurveyMethods.spotlight => CensusKind.count,
-  SurveyMethods.incidental => CensusKind.observation,
+  CensusMethods.spotlight => CensusKind.count,
+  CensusMethods.incidental => CensusKind.observation,
   _ => CensusKind.otherSurvey,
 };
 
@@ -126,7 +120,7 @@ ActiveRunState activeRunState(String? value, ActiveRunEntry? entry) {
       !entry.deleted &&
       survey != null &&
       !survey.deleted &&
-      survey.method == SurveyMethods.spotlight &&
+      survey.method == CensusMethods.spotlight &&
       survey.endMinute == null;
   return inProgress ? ActiveRunState.inProgress : ActiveRunState.clear;
 }

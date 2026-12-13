@@ -1,0 +1,210 @@
+// S07-4 AC7, AC11, AC12: census surveys: the tiles' one query, the
+// survey's blocking rules run again, and its history (LOG-9).
+import 'dart:async';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/data/census_service.dart';
+import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/census_survey_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/count_lines.dart';
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
+
+import '../../support/census_helpers.dart';
+import '../../support/write_refusal_matchers.dart';
+
+void main() {
+  late CensusData c;
+  late CensusSurveyRepository repo;
+  late String ranch;
+  late _SelectLog log;
+
+  setUp(() async {
+    log = _SelectLog();
+    c = CensusData(AppDatabase(NativeDatabase.memory().interceptWith(log)));
+    repo = c.entryService.surveys;
+    ranch = await c.property();
+  });
+  tearDown(() => c.close());
+
+  Map<String, Map<String, int>> totalsOf(SurveyTotals totals) => {
+    for (final species in totals.speciesKeys)
+      species: Map.of(totals.classesOf(species)),
+  };
+
+  group('S07-4 AC7: one query for a list\'s tiles', () {
+    test('S07-4 AC7: every census total and harvest summary of a list of entries, from live rows only', () async {
+      final count = await c.census.add(
+        c.countEntry(ranch),
+        spotlight,
+        counts: {bucks: 3, does: 5, hogs: 2},
+      );
+      c.tick();
+      await c.census.addTap(count.detailId, bucks);
+      c.tick();
+      final undone = await c.census.addTap(count.detailId, fawns);
+      await c.census.undoTap(undone);
+      final observation = await c.census.add(
+        c.countEntry(ranch),
+        const SurveyFields(method: CensusMethods.incidental),
+      );
+      final harvest = await c.census.add(c.countEntry(ranch), buck);
+      final plain = await c.data.entries.add(
+        c.countEntry(ranch, activity: Activity.supplementalFood),
+      );
+      final deleted = await c.census.add(
+        c.countEntry(ranch),
+        spotlight,
+        counts: {bucks: 40},
+      );
+      await c.entryService.softDelete(deleted.entry.id);
+
+      final summaries = await repo.getSummaries([
+        count.entry.id,
+        observation.entry.id,
+        harvest.entry.id,
+        plain.id,
+        deleted.entry.id,
+      ]);
+      expect(summaries.keys.toSet(), {
+        count.entry.id,
+        observation.entry.id,
+        harvest.entry.id,
+      });
+      final run = summaries[count.entry.id]! as SurveySummary;
+      expect(run.method, CensusMethods.spotlight);
+      expect(totalsOf(run.totals), {
+        'white_tailed_deer': {'adultMale': 4, 'adultFemale': 5},
+        'feral_hog': {'unidentified': 2},
+      });
+      final seen = summaries[observation.entry.id]! as SurveySummary;
+      expect(seen.method, CensusMethods.incidental);
+      expect(seen.totals.total, 0);
+      final taken = summaries[harvest.entry.id]! as HarvestSummary;
+      expect(taken.speciesKey, 'white_tailed_deer');
+      expect(taken.quantity, 1);
+      expect(taken.sex, HarvestSexes.male);
+      expect(taken.ageYears, 3.5);
+      expect(taken.weightLb, 142);
+      expect(await repo.getSummaries(const []), isEmpty);
+    });
+
+    test('S07-4 AC7: one statement reads them all, and its stream runs again when a line is added', () async {
+      final count = await c.census.add(
+        c.countEntry(ranch),
+        spotlight,
+        counts: {bucks: 1},
+      );
+      final harvest = await c.census.add(c.countEntry(ranch), buck);
+      log.selects.clear();
+      await repo.getSummaries([count.entry.id, harvest.entry.id]);
+      expect(log.selects, hasLength(1));
+
+      final emitted = <int>[];
+      final done = Completer<void>();
+      final subscription = repo
+          .watchSummaries([count.entry.id, harvest.entry.id])
+          .listen((map) {
+            emitted.add((map[count.entry.id]! as SurveySummary).totals.total);
+            if (emitted.length == 2 && !done.isCompleted) done.complete();
+          });
+      await pumpEventQueue();
+      await c.census.addTap(count.detailId, bucks);
+      await done.future.timeout(const Duration(seconds: 5));
+      await subscription.cancel();
+      expect(emitted, [1, 2]);
+    });
+  });
+
+  group('S07-4 AC11: the survey\'s rules run again', () {
+    test('S07-4 AC11: a survey out of shape is refused (invalid) on add and on update, writing nothing', () async {
+      final entry = await c.data.entries.add(c.countEntry(ranch));
+      for (final fields in [
+        const SurveyFields(method: CensusMethods.custom),
+        SurveyFields(method: CensusMethods.custom, methodName: 'x' * 101),
+        const SurveyFields(method: ' '),
+        const SurveyFields(method: 'spotlight', startMinute: 1440),
+        const SurveyFields(method: 'spotlight', endMinute: -1),
+        const SurveyFields(method: 'spotlight', temperatureF: -61),
+        const SurveyFields(method: 'spotlight', temperatureF: 141),
+        const SurveyFields(method: 'spotlight', windMph: 201),
+        const SurveyFields(method: 'spotlight', cloudCoverPct: 101),
+        SurveyFields(method: 'spotlight', weatherNotes: 'x' * 201),
+      ]) {
+        await expectLater(
+          repo.addForEntry(entry.id, fields),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: '${fields.errors()}',
+        );
+      }
+      expect(await c.rawCount('census_surveys'), 0);
+      final saved = await repo.addForEntry(
+        entry.id,
+        const SurveyFields(
+          method: CensusMethods.custom,
+          methodName: 'Bird point count',
+          temperatureF: -60,
+          startMinute: 1439,
+          endMinute: 0,
+        ),
+      );
+      await expectLater(
+        repo.update(
+          saved.id,
+          opened: const SurveyFields(method: CensusMethods.custom),
+          now: const SurveyFields(method: CensusMethods.custom, methodName: ''),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect((await repo.getSurvey(saved.id))!.methodName, 'Bird point count');
+    });
+  });
+
+  test(
+    'S07-4 AC12: every changed shared field of the survey is kept in changes',
+    () async {
+      final saved = await c.census.add(c.countEntry(ranch), spotlight);
+      c.tick();
+      await repo.update(
+        saved.detailId,
+        opened: spotlight,
+        now: const SurveyFields(
+          method: CensusMethods.spotlight,
+          startMinute: 21 * 60 + 10,
+          endMinute: 23 * 60,
+          observedFrom: 'vehicle',
+          temperatureF: 75,
+          windMph: 6,
+          windDirection: 'SE',
+          cloudCoverPct: 20,
+          weatherNotes: 'Humid',
+        ),
+      );
+      expect(await c.history('census_surveys', saved.detailId), [
+        'end_minute: null -> 1380',
+        'observed_from: null -> "vehicle"',
+        'temperature_f: 78 -> 75',
+        'wind_direction: "S" -> "SE"',
+        'weather_notes: null -> "Humid"',
+      ]);
+    },
+  );
+}
+
+/// Records the SQL of each select it passes on.
+class _SelectLog extends QueryInterceptor {
+  final selects = <String>[];
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    selects.add(statement);
+    return super.runSelect(executor, statement, args);
+  }
+}

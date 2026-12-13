@@ -46,7 +46,7 @@ void main() {
         'custom.1',
         catalog,
         custom: {
-          'custom.1': const PropertySpecies(
+          'custom.1': const PropertySpeciesChoice(
             key: 'custom.1',
             name: 'Red stag',
             group: 'predator',
@@ -78,16 +78,16 @@ void main() {
       // Mule deer listed, white-tailed deer unlisted.
       expect(
         mainSpeciesKey(catalog, const [
-          PropertySpecies(key: 'white_tailed_deer', listed: false),
-          PropertySpecies(key: 'mule_deer', listed: true),
+          PropertySpeciesChoice(key: 'white_tailed_deer', listed: false),
+          PropertySpeciesChoice(key: 'mule_deer', listed: true),
         ]),
         'mule_deer',
       );
       // Both listed: the file's order.
       expect(
         mainSpeciesKey(catalog, const [
-          PropertySpecies(key: 'axis_deer', listed: true),
-          PropertySpecies(key: 'mule_deer', listed: true),
+          PropertySpeciesChoice(key: 'axis_deer', listed: true),
+          PropertySpeciesChoice(key: 'mule_deer', listed: true),
         ]),
         'white_tailed_deer',
       );
@@ -96,10 +96,14 @@ void main() {
     test('S07-3 AC19: custom species come after the file\'s, by name, and '
         'count when their kind has herd figures', () {
       const rows = [
-        PropertySpecies(key: 'white_tailed_deer', listed: false),
-        PropertySpecies(key: 'custom.b', name: 'Sambar', group: 'deer'),
-        PropertySpecies(key: 'custom.a', name: 'Red stag', group: 'deer'),
-        PropertySpecies(key: 'custom.c', name: 'Aardvark', group: 'other'),
+        PropertySpeciesChoice(key: 'white_tailed_deer', listed: false),
+        PropertySpeciesChoice(key: 'custom.b', name: 'Sambar', group: 'deer'),
+        PropertySpeciesChoice(key: 'custom.a', name: 'Red stag', group: 'deer'),
+        PropertySpeciesChoice(
+          key: 'custom.c',
+          name: 'Aardvark',
+          group: 'other',
+        ),
       ];
       expect(mainSpeciesKey(catalog, rows), 'custom.a');
       expect(
@@ -112,8 +116,8 @@ void main() {
         'first species of one (white-tailed deer)', () {
       expect(
         mainSpeciesKey(catalog, const [
-          PropertySpecies(key: 'white_tailed_deer', listed: false),
-          PropertySpecies(key: 'coyote', listed: true),
+          PropertySpeciesChoice(key: 'white_tailed_deer', listed: false),
+          PropertySpeciesChoice(key: 'coyote', listed: true),
         ]),
         'white_tailed_deer',
       );

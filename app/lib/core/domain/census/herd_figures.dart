@@ -9,8 +9,8 @@ library;
 
 import 'package:intl/intl.dart';
 
+import 'census_records.dart' show CensusClassKeys;
 import 'count_lines.dart';
-import 'species.dart';
 
 // ---------------------------------------------------------------------------
 // Rounding (AC6): once, when shown, to two decimals, half up.
@@ -215,9 +215,9 @@ final class HerdRatios {
     var does = 0;
     var fawns = 0;
     for (final survey in totals) {
-      bucks += survey.count(speciesKey, CountClasses.adultMale);
-      does += survey.count(speciesKey, CountClasses.adultFemale);
-      fawns += survey.count(speciesKey, CountClasses.young);
+      bucks += survey.count(speciesKey, CensusClassKeys.adultMale);
+      does += survey.count(speciesKey, CensusClassKeys.adultFemale);
+      fawns += survey.count(speciesKey, CensusClassKeys.young);
     }
     return HerdRatios(bucks: bucks, does: does, fawns: fawns);
   }

@@ -3,6 +3,8 @@
 // point (AC5).
 // S05-7 AC5: an entry's links stay as they are when its features moved or
 // weren't there on its date, and reading its places stores nothing.
+// S07-4 AC6: deleting and restoring a census entry takes its survey, its
+// live lines or its harvest record with it, by one deleted_at (D3).
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -23,7 +25,9 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_links.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 
+import '../../support/census_helpers.dart';
 import 'data_test_helpers.dart';
+import 'photo_test_helpers.dart' show prepared;
 
 void main() {
   late TestData data;
@@ -466,6 +470,131 @@ void main() {
       );
 
       expect(await everyRow(), stored);
+    });
+  });
+
+  group('S07-4 AC6: a census entry\'s delete and restore (D3)', () {
+    late CensusData c;
+    late String ranch;
+
+    setUp(() async {
+      c = CensusData();
+      ranch = await c.property();
+    });
+    tearDown(() => c.close());
+
+    /// Every row the entry has, deleted or not, as `table id: deleted_at`.
+    Future<Map<String, DateTime?>> rowsOf(String entryId) async {
+      final rows = <String, DateTime?>{};
+      Future<void> read(String table, String where) async {
+        for (final row
+            in await c.db
+                .customSelect('SELECT id, deleted_at FROM $table WHERE $where')
+                .get()) {
+          rows['$table ${row.read<String>('id')}'] = row.read<DateTime?>(
+            'deleted_at',
+          );
+        }
+      }
+
+      await read('log_entries', "id = '$entryId'");
+      await read('census_surveys', "log_entry_id = '$entryId'");
+      await read(
+        'census_counts',
+        'survey_id IN (SELECT id FROM census_surveys WHERE log_entry_id = '
+            "'$entryId')",
+      );
+      await read('harvest_records', "log_entry_id = '$entryId'");
+      await read('photos', "log_entry_id = '$entryId'");
+      await read('documents', "log_entry_id = '$entryId'");
+      return rows;
+    }
+
+    Set<String> live(Map<String, DateTime?> rows) => {
+      for (final MapEntry(:key, :value) in rows.entries)
+        if (value == null) key,
+    };
+
+    test('S07-4 AC6: the survey, its live lines, photos and documents take the entry\'s deleted_at; restore brings back exactly those, so an undone line stays deleted', () async {
+      final saved = await c.census.add(
+        c.countEntry(ranch),
+        spotlight,
+        counts: {bucks: 3, does: 5},
+        photoChanges: PhotoChanges(added: [prepared(ranch)]),
+        documentChanges: DocumentChanges(added: [receipt(ranch)]),
+      );
+      c.tick();
+      final undone = await c.census.addTap(saved.detailId, fawns);
+      c.tick();
+      await c.census.undoTap(undone);
+      final undoneAt = (await c.allLines(saved.detailId))
+          .firstWhere((l) => l.id == undone)
+          .deletedAt;
+      c.tick();
+      final liveBefore = live(await rowsOf(saved.entry.id));
+      expect(liveBefore, hasLength(6));
+
+      final deletion = (await c.entryService.softDelete(saved.entry.id))!;
+      final deleted = await rowsOf(saved.entry.id);
+      for (final key in liveBefore) {
+        expect(deleted[key], deletion.deletedAt, reason: key);
+      }
+      expect(deleted['census_counts $undone'], undoneAt);
+
+      c.tick();
+      expect(await c.entryService.restore(deletion), isTrue);
+      final restored = await rowsOf(saved.entry.id);
+      expect(live(restored), liveBefore);
+      expect(restored['census_counts $undone'], undoneAt);
+    });
+
+    test('S07-4 AC6: a delete, restore, delete, restore leaves the same live rows each time, for a survey and for a harvest record', () async {
+      final count = await c.census.add(
+        c.countEntry(ranch),
+        spotlight,
+        counts: {bucks: 3},
+      );
+      c.tick();
+      final tap = await c.census.addTap(count.detailId, does);
+      c.tick();
+      await c.census.undoTap(tap);
+      final harvest = await c.census.add(
+        c.countEntry(ranch),
+        buck,
+        photoChanges: PhotoChanges(added: [prepared(ranch)]),
+      );
+      for (final entryId in [count.entry.id, harvest.entry.id]) {
+        final first = live(await rowsOf(entryId));
+        for (var round = 0; round < 2; round++) {
+          c.tick();
+          final deletion = (await c.entryService.softDelete(entryId))!;
+          expect(live(await rowsOf(entryId)), isEmpty);
+          c.tick();
+          expect(await c.entryService.restore(deletion), isTrue);
+          expect(live(await rowsOf(entryId)), first, reason: 'round $round');
+        }
+      }
+      expect(
+        (await c.entryService.harvests.recordFor(harvest.entry.id))?.id,
+        harvest.detailId,
+      );
+    });
+
+    test('S07-4 AC6: restoring an earlier delete after a second one brings nothing back', () async {
+      final saved = await c.census.add(
+        c.countEntry(ranch),
+        spotlight,
+        counts: {bucks: 3},
+      );
+      c.tick();
+      final first = (await c.entryService.softDelete(saved.entry.id))!;
+      c.tick();
+      await c.entryService.restore(first);
+      c.tick();
+      await c.entryService.softDelete(saved.entry.id);
+      c.tick();
+      expect(await c.entryService.restore(first), isFalse);
+      expect(live(await rowsOf(saved.entry.id)), isEmpty);
     });
   });
 }

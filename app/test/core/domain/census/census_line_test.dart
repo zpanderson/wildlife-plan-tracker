@@ -100,7 +100,7 @@ void main() {
           }),
           catalog,
           custom: {
-            'custom.1': const PropertySpecies(
+            'custom.1': const PropertySpeciesChoice(
               key: 'custom.1',
               name: 'Red stag',
             ),
