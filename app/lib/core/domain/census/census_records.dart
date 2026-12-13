@@ -27,16 +27,26 @@ abstract final class CensusMethods {
   static const all = [spotlight, incidental, custom];
 }
 
-/// `census_counts.class_key`'s words in this build (D59). What a class is
-/// called depends on the species' group (the species file); the keys
-/// don't.
+/// `census_counts.class_key`'s words in this build (D59): the five class
+/// keys a count line can hold (design 6.2). What a class is called depends
+/// on the species' group (the species file's label sets); the keys don't.
 abstract final class CensusClassKeys {
+  /// A buck, a gobbler, a boar, a male.
   static const adultMale = 'adultMale';
+
+  /// A doe, a hen, a sow, a female.
   static const adultFemale = 'adultFemale';
+
+  /// A fawn, a poult, a piglet, a young animal.
   static const young = 'young';
+
+  /// An adult of either sex (`aged` label set).
   static const adult = 'adult';
+
+  /// Not identified, or a plain count (`count` label set).
   static const unidentified = 'unidentified';
 
+  /// The five, in the order a label set lists them.
   static const all = [adultMale, adultFemale, young, adult, unidentified];
 }
 

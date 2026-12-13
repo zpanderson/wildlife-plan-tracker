@@ -4,10 +4,11 @@
 /// the run's miles and visible acres from it. Nothing resolved is stored.
 library;
 
-import 'dart:convert';
-
 import '../map/geometry.dart';
 import '../map/placements.dart';
+import 'census_records.dart';
+
+export 'census_records.dart' show VisibilityReading, readVisibilityReadings;
 
 // ---------------------------------------------------------------------------
 // Rule 1: the route
@@ -111,36 +112,6 @@ double? mappedLengthMetersOn(PlaceHistory history, DateTime date) {
 
 // ---------------------------------------------------------------------------
 // Rule 3: the measurement in effect
-
-/// One visibility reading: how far a deer can be seen to the left and to
-/// the right of the road, in yards.
-typedef VisibilityReading = ({num left, num right});
-
-/// [text] (`route_visibility.readings`) read as a list of `[left, right]`
-/// yards, or null when it isn't one: not JSON, not a list, empty, or with
-/// an item that isn't a pair of numbers of at least 0 (design 6.2, "Reading
-/// tolerantly": such readings are no readings). Never throws.
-List<VisibilityReading>? readVisibilityReadings(String? text) {
-  if (text == null) return null;
-  final Object? decoded;
-  try {
-    decoded = jsonDecode(text);
-  } on FormatException {
-    return null;
-  }
-  if (decoded is! List<Object?> || decoded.isEmpty) return null;
-  final readings = <VisibilityReading>[];
-  for (final item in decoded) {
-    if (item is! List<Object?> || item.length != 2) return null;
-    final [left, right] = item;
-    if (left is! num || right is! num) return null;
-    if (!left.isFinite || !right.isFinite || left < 0 || right < 0) {
-      return null;
-    }
-    readings.add((left: left, right: right));
-  }
-  return readings;
-}
 
 /// One `route_visibility` row, read: a route's visible acres from a date
 /// (D61). The date is kept as stored, so a date that isn't a real one
