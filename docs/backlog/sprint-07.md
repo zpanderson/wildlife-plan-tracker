@@ -645,7 +645,7 @@ permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
 
 ### S07-2 The species file
 
-Status: Todo
+Status: In progress
 Traces: CEN-7, D13, D16, D17, D59, O81; design 6.2 ("The species file")
 
 Data and its parser. The owner reviews the list on the phone (O81).
@@ -753,9 +753,63 @@ Data and its parser. The owner reviews the list on the phone (O81).
   TPWD's pages, not a copied data file (Q251 asks the architect to
   confirm).
 
+**Handoff (developer, 2026-12-12).** Built to the architect's answers of
+2026-12-12 (Q251, Q253, Q255; `f501d3f`'s "The architect's answers in
+full"): every word of the file is written there and copied exactly. Left
+**In progress** only because AC5, as written, can't pass: it asks that
+"every key matches `^[a-z][a-z0-9_]*$`", but AC3 and design 6.2 give the
+group keys `gameBird` and `smallGame` (stored in
+`property_species.species_group`, so permanent), and the class keys
+(`adultMale`, ...) are camel case too. The file keeps the design's keys.
+The test holds AC5's pattern for every species and label-set key and for
+the other eight group keys, and holds the two camel-case group keys to
+`^[a-z][a-zA-Z0-9_]*$` (no dot, never `custom.`). For the analyst: reword
+AC5 (for example, "every species and label-set key matches ...; group and
+class keys are design 6.2's"), and the story can go to QA as it is.
+- What changed: `app/assets/catalog/species.json` (new; `format` 1,
+  `version` 1, `updated` and `source` with `name`, `url`, `retrievedOn`
+  2026-12-12, as `counties.json`; `classLabels` with `class`, `label`,
+  `singular`, `plural`; `groups` with `formBox` only where a group has
+  one; the 32 species with `singular` and `plural`, `sandhill_crane` in
+  `gameBird`); `app/lib/core/domain/census/species.dart` (new: the types,
+  `resolveSpecies`, `PropertySpecies`, `listedSpecies` and
+  `mainSpeciesKey`, the last two for S07-3 AC19);
+  `app/lib/core/catalog/species.dart` (new: `parseSpeciesCatalog`) and
+  `app/lib/core/catalog/species_provider.dart` (new:
+  `speciesCatalogProvider`, no retry; the provider is its own file, as
+  `references_provider.dart` is); `docs/catalog/species-review.md` (new,
+  AC7). `pubspec.yaml` unchanged (the catalog folder is listed whole).
+- Tests: `test/core/catalog/species_test.dart` (AC1 to AC6),
+  `test/core/catalog/species_provider_test.dart` (AC6: the bundled file
+  through `rootBundle`; a `format` 2 file is an `AsyncError` at once with
+  no retry), `test/core/domain/census/species_test.dart` (words read for
+  showing), and `species.json` joins S02-22's checks in
+  `test/core/catalog/data_file_format_test.dart` (format first and 1,
+  version a positive integer).
+- Reading tolerantly (AC6, D16, D17): an unknown group reads as `other`;
+  unknown fields are ignored; the first of two keys is kept; an entry
+  with no usable key or name is skipped; a class whose `class` isn't one
+  of the five is dropped (so it reads as "Other"); a group whose `labels`
+  names no set counts with `count`; a missing fact is false; a missing
+  word falls back to one given (a species' name, a class's plural or
+  label), never lower-cased by code. The file itself must have a usable
+  `other` group and `count` set, or it is refused.
+- AC6's message, "The species list couldn't be loaded.", is
+  `speciesListLoadFailedMessage`; no screen reads the provider yet
+  (S07-5's).
+- AC7 (manual): every species checked on 2026-12-12 against TPWD's
+  Outdoor Annual (season pages, definitions, nongame, exotic and
+  fur-bearing rules), the fact sheets, Turkey in Texas and Wild Pigs;
+  pages fetched into a scratch folder, read as text, not committed. Six
+  notes in the review; the gray fox has no current TPWD page (the
+  furbearer rules say "fox").
+- How to verify: `flutter test test/core/catalog
+  test/core/domain/census/species_test.dart`.
+- Checks: as S07-3's handoff (one run for both stories).
+
 ### S07-3 The census rules
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-3, CEN-4, CEN-8, NFR-14, NFR-15, D2, D7, D11, D35, D37, D58, D60, D61, D64, O77, O78; design 6.1 (`censusFormFor`, `censusKindOf`, a count in progress), 6.3, 6.4, 6.6 (blocks)
 
 Pure Dart in `core/domain/census/`: no clock, no Flutter, no Drift
@@ -889,6 +943,83 @@ each number as printed.
   that shows it, in `census_advice.dart` (S07-6 first).
 - The amount, the census line and the kinds are here so that S07-4 and
   the forms share one rule each.
+
+**Handoff (developer, 2026-12-12).** Pure Dart in
+`app/lib/core/domain/census/`, built to the architect's answers of
+2026-12-12 (Q252, Q255, Q257, Q258; AC16, AC17 and AC19 as reworded at
+`f501d3f`).
+- Files (all new unless named): `route_rules.dart` (AC1 to AC4: the
+  route, its shape and length on the run's date, the measurement in
+  effect, the run's miles and acres, readings read tolerantly);
+  `herd_figures.dart` (AC5 to AC9: rounding, the figures, the season by
+  calendar year, the ratios with daylight observations, a season's
+  miles); `count_lines.dart` (AC10, AC11); `census_kinds.dart` (AC9's run
+  length, AC13, AC14); `census_validation.dart` (AC12);
+  `census_amount.dart` (AC15); `census_line.dart` (AC16);
+  `species.dart` (S07-2's, with AC19's `mainSpeciesKey`);
+  `app/assets/catalog/references.json` and `app/lib/core/domain/advice.dart`
+  (AC17: the five ids in `ReferenceIds`).
+- Tests, one file per unit in `app/test/core/domain/census/`:
+  `route_rules_test.dart`, `herd_figures_test.dart` (Examples B to H, each
+  number as printed; AC6, AC7, AC8, AC9's miles),
+  `count_lines_test.dart`, `census_kinds_test.dart`,
+  `census_validation_test.dart`, `census_amount_test.dart`,
+  `census_line_test.dart`, `species_test.dart` (AC19); AC17 in
+  `app/test/core/catalog/references_test.dart`; AC18 in
+  `app/test/core/layers_test.dart`.
+- AC17: the three tests the architect named change with the file, each
+  under a dated "S07-3 (2026-12-12)" comment, none weakened: version 1 is
+  kept whole as `test/core/catalog/fixtures/references_v1.json` (the file
+  at `2363380`), and the old pins (version 1, `updated` 2026-11-30, the
+  three references, every link on `comptroller.texas.gov`, S02-22 AC5's
+  hash) read it; the bundled file is pinned as version 2, `updated`
+  2026-12-12, version 1's three first and unchanged, then the five
+  (titles, addresses with `#page=35` and `#page=3`, publisher,
+  `retrievedOn`), every TPWD link on `tpwd.texas.gov`, the longest title
+  133.
+- Readings to settle (analyst):
+  1. AC6 says acres per deer rounds "as `practice_progress.dart` rounds
+     hundredths" and also that 2.675 gives "2.68". That file's
+     `(value * 100).round()` gives 267 for 2.675, so the two can't both
+     hold. Built: `hundredthsHalfUp` rounds the shortest decimal text of
+     the double (2.675 gives 268, 1.005 gives 101), and ratios use
+     `(200a + b) ~/ 2b`. `practice_progress.dart` is unchanged.
+  2. AC12: a time out of range has no text in "Fields and their rules"
+     (the picker can't make one). `countTimeError` returns "Enter a time
+     of day" for the repository's check; no form shows it.
+  3. AC12: Temperature alone reads one "-" (`readWholeNumber(signed:
+     true)`), as the architect added; "-0" is 0, "--5" and "- 5" are
+     refused. Empty optional fields are valid; "Number harvested" empty
+     is "Enter a whole number from 1 to 999". Visible acres empty is
+     valid here; whether the editor needs it is S07-6's.
+  4. AC1 to AC4: a run's acres from readings need miles; with readings
+     and no miles at all, the entered acres apply, else none. Acres per
+     deer is absent as "No route" when no run has a route, "No visible
+     acres for this route" when a run has one but none has acres, then
+     "No deer counted".
+  5. AC8: the daylight ratios are present when the year has any
+     incidental observation, whatever species it counted.
+  6. AC16: classes the species' labels don't name are added up as one
+     "N other" at the end; a one-class species (or an unknown one) shows
+     its total alone; ties by name, then key.
+- Dependency on S07-1: the rules take plain values defined here
+  (`CountLine`, `VisibilityMeasurement`, `SurveyDetail`, `HarvestDetail`,
+  `ActiveRunEntry`, `PropertySpecies`, `SpotlightRun`,
+  `IncidentalObservation`), not S07-1's records; S07-4 maps rows to them.
+  If S07-1's `census_records.dart` picks one of these names, one of the
+  two is renamed when both are imported together.
+- Not here, as the story says: 6.6's advice (S07-6 on), the
+  `census.activeRun` setting key (S07-9's `SettingKeys`), and Q258's
+  `measurements` JSON rules (S07-4, S07-11).
+- How to verify: `flutter test test/core/domain/census
+  test/core/catalog/references_test.dart test/core/layers_test.dart`;
+  the census tests also pass with `TZ=Australia/Sydney` (94 tests; the
+  rules take dates as values).
+- Checks (S07-2 and S07-3 together, from `app/`): `flutter analyze` no
+  issues; `dart format --set-exit-if-changed lib test tool` clean; the
+  committed shards one at a time, `dart run tool/test_shards.dart --shard
+  k --of 3 --run`: shard 1, 3,380 passed and 8 skipped; shard 2, 3,473
+  passed; shard 3, 3,975 passed and 4 skipped.
 
 ### S07-4 Saving, deleting and restoring a census record
 

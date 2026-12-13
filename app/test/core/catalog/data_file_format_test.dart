@@ -10,12 +10,15 @@ import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
 import 'package:wildlife_plan_tracker/core/catalog/data_file_checks.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references.dart';
+import 'package:wildlife_plan_tracker/core/catalog/species.dart';
 
 const _files = [
   'practices.json',
   'counties.json',
   'ecoregions.json',
   'references.json',
+  // S07-2: the species file follows the same rules.
+  'species.json',
 ];
 
 String _text(String file) => File('assets/catalog/$file').readAsStringSync();
@@ -42,6 +45,10 @@ final _knownFips = [
   'references.json' => (
     parseReferences(json).format,
     parseReferences(json).version,
+  ),
+  'species.json' => (
+    parseSpeciesCatalog(json).format,
+    parseSpeciesCatalog(json).version,
   ),
   _ => throw ArgumentError(file),
 };
@@ -128,6 +135,10 @@ void main() {
           'counties': null,
           'ecoregions': null,
           'references': null,
+          'retrievedOn': null,
+          'classLabels': null,
+          'groups': null,
+          'species': null,
         });
         expect(() => _parse(file, broken), _formatErrorFor(file, '2'));
         expect(
@@ -292,7 +303,7 @@ void main() {
     });
   });
 
-  test('S02-22 AC5: counties.json, ecoregions.json and references.json keep version 1 and their data', () {
+  test('S02-22 AC5: counties.json, ecoregions.json and references.json keep version 1 and their data (references.json\'s version 1 as a fixture since S07-3 AC17 raised it to 2)', () {
     // FNV-1a of each file's data (without `format`) as it was before S02-22,
     // at ea3d5fa. A data revision changes the data and raises `version`.
     const before = {
@@ -300,13 +311,27 @@ void main() {
       'ecoregions.json': 7619605564613184201,
       'references.json': 5474786005657619167,
     };
+    // S07-3 (2026-12-12): references.json's version 1 as it was bundled
+    // until S07-3 AC17 (2363380).
+    final referencesV1 = jsonDecode(
+      File('test/core/catalog/fixtures/references_v1.json').readAsStringSync(),
+    ) as Map<String, Object?>;
     for (final MapEntry(key: file, value: hash) in before.entries) {
-      final json = _json(file);
+      final json = file == 'references.json' ? referencesV1 : _json(file);
       expect(json['version'], 1, reason: file);
       expect(_dataHash(json), hash, reason: file);
     }
     expect(_json('counties.json')['updated'], '2026-11-29');
     expect(_json('ecoregions.json')['updated'], '2026-11-30');
-    expect(_json('references.json')['updated'], '2026-11-30');
+    expect(referencesV1['updated'], '2026-11-30');
+    // S07-3 AC17: the data changed, so the version went up, and version 1's
+    // references are kept as they were, first.
+    final references = _json('references.json');
+    expect(references['version'], 2);
+    expect(references['updated'], '2026-12-12');
+    expect(
+      (references['references']! as List<Object?>).take(3).toList(),
+      referencesV1['references'],
+    );
   });
 }

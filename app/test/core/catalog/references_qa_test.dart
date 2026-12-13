@@ -54,8 +54,15 @@ void main() {
   final bundled = parseReferences(
     File('assets/catalog/references.json').readAsStringSync(),
   );
+  // S07-3 (2026-12-12): version 1 as QA checked it; AC17's version 2 keeps
+  // these three first and adds TPWD's census references
+  // (references_test.dart).
+  final v1 = parseReferences(
+    File('test/core/catalog/fixtures/references_v1.json').readAsStringSync(),
+  );
 
-  test('QA S02-19 AC1 AC6: the bundled file holds exactly the three references QA checked on their sources, in this order, each retrieved on 2026-11-30', () {
+  test('QA S02-19 AC1 AC6: the bundled file holds exactly the three references QA checked on their sources, in this order, each retrieved on 2026-11-30 (version 1, a fixture since S07-3 AC17)', () {
+    final bundled = v1;
     expect(bundled.version, 1);
     expect(bundled.updated, DateTime.utc(2026, 11, 30));
     expect(
@@ -101,13 +108,26 @@ void main() {
     expect(rule.title, endsWith('96-354, p. 2)'));
     for (final r in bundled.references) {
       expect(r.uri.scheme, 'https', reason: r.id);
-      expect(r.uri.host, 'comptroller.texas.gov', reason: r.id);
+      // S07-3 (2026-12-12): AC17 adds TPWD's census references, on
+      // tpwd.texas.gov.
+      expect(
+        r.uri.host,
+        r.id.startsWith('tpwd_') ? 'tpwd.texas.gov' : 'comptroller.texas.gov',
+        reason: r.id,
+      );
       expect(r.uri.userInfo, isEmpty, reason: r.id);
       expect(r.uri.hasPort, isFalse, reason: r.id);
       expect(r.title.length, lessThanOrEqualTo(maxReferenceTitle));
     }
-    // The longest title today, well under the limit.
+    // The rule's title. S07-3 (2026-12-12): since AC17 the longest is the
+    // guidelines' "Census", 133, still under the limit.
     expect(rule.title.length, 117);
+    expect(
+      bundled.references
+          .map((r) => r.title.length)
+          .reduce((a, b) => a > b ? a : b),
+      133,
+    );
   });
 
   test('QA S02-19 AC1: every id the app cites resolves, and the list and lookups can\'t be changed by a caller', () {

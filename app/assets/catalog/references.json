@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 1,
-  "updated": "2026-11-30",
+  "version": 2,
+  "updated": "2026-12-12",
   "references": [
     {
       "id": "comptroller_96_354",
@@ -23,6 +23,41 @@
       "url": "https://comptroller.texas.gov/taxes/property-tax/county-directory/",
       "publisher": "Texas Comptroller of Public Accounts",
       "retrievedOn": "2026-11-30"
+    },
+    {
+      "id": "tpwd_guidelines_epxt_appendix_a_census",
+      "title": "Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)",
+      "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf",
+      "publisher": "Texas Parks and Wildlife Department",
+      "retrievedOn": "2026-12-12"
+    },
+    {
+      "id": "tpwd_guidelines_epxt_appendix_l",
+      "title": "Appendix L: Conducting White-tailed Deer Spotlight Surveys in Central Texas",
+      "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20L%20Conducting%20White-tailed%20Deer%20Spotlight%20Surveys%20in%20Central%20Texas.pdf",
+      "publisher": "Texas Parks and Wildlife Department",
+      "retrievedOn": "2026-12-12"
+    },
+    {
+      "id": "tpwd_guidelines_epxt_appendix_m",
+      "title": "Appendix M: Herd Composition: An Essential Element of White-tailed Deer Population and Harvest Management in Central Texas",
+      "url": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20M%20Herd%20Composition-%20An%20Essential%20Element%20of%20White-tailed%20Deer%20Population%20and%20Harvest%20Management%20in%20Central%20Texas%20.pdf",
+      "publisher": "Texas Parks and Wildlife Department",
+      "retrievedOn": "2026-12-12"
+    },
+    {
+      "id": "tpwd_guidelines_epxt_census",
+      "title": "Comprehensive Wildlife Management Planning Guidelines for the Edwards Plateau and Cross Timbers & Prairies Ecological Regions: Census",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0788.pdf#page=35",
+      "publisher": "Texas Parks and Wildlife Department",
+      "retrievedOn": "2026-12-12"
+    },
+    {
+      "id": "tpwd_deer_census_techniques",
+      "title": "Deer Census Techniques (PWD BK W7000-083)",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0083.pdf#page=3",
+      "publisher": "Texas Parks and Wildlife Department",
+      "retrievedOn": "2026-12-12"
     }
   ]
 }

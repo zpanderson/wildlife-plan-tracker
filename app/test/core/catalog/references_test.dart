@@ -47,10 +47,21 @@ void main() {
   final bundled = File('assets/catalog/references.json').readAsStringSync();
 
   group('S02-19 AC1: parseReferences', () {
-    test('S02-19 AC1: the bundled file is version 1 with 96-354 and the 3-of-7 rule', () {
+    // S07-3 (2026-12-12): AC17 raised the bundled file to version 2, so
+    // version 1 is read from its fixture; the bundled file passes the same
+    // checks below.
+    test('S02-19 AC1: the bundled file is version 1 with 96-354 and the 3-of-7 rule (version 1 as a fixture since S07-3 AC17 raised it to 2)', () {
+      final v1 = parseReferences(
+        File('test/core/catalog/fixtures/references_v1.json')
+            .readAsStringSync(),
+      );
+      expect(v1.version, 1);
+      expect(v1.updated, DateTime.utc(2026, 11, 30));
+      expect([
+        for (final r in v1.references) r.id,
+      ], containsAll(['comptroller_96_354', 'three_of_seven_rule']));
+      // The bundled file passes the same checks.
       final parsed = parseReferences(bundled);
-      expect(parsed.version, 1);
-      expect(parsed.updated, DateTime.utc(2026, 11, 30));
       final ids = [for (final r in parsed.references) r.id];
       expect(ids, containsAll(['comptroller_96_354', 'three_of_seven_rule']));
       expect(ids.toSet(), hasLength(ids.length));
@@ -223,5 +234,112 @@ void main() {
       guidelines.url,
       'https://comptroller.texas.gov/taxes/property-tax/docs/96-354.pdf',
     );
+  });
+
+  // S07-3 (2026-12-12): AC17 adds TPWD's five census references, version 2.
+  group('S07-3 AC17: TPWD\'s census references (Q257)', () {
+    final parsed = parseReferences(bundled);
+    const tpwd = 'Texas Parks and Wildlife Department';
+    const b =
+        'https://tpwd.texas.gov/landwater/land/private/agricultural_land/'
+        'epxt2010/';
+    const p = 'https://tpwd.texas.gov/publications/pwdpubs/media/';
+
+    test('S07-3 AC17: version 2, updated 2026-12-12, version 1\'s three '
+        'references first and unchanged', () {
+      expect(parsed.version, 2);
+      expect(parsed.updated, DateTime.utc(2026, 12, 12));
+      final v1 = parseReferences(
+        File('test/core/catalog/fixtures/references_v1.json')
+            .readAsStringSync(),
+      );
+      expect(
+        [
+          for (final r in parsed.references.take(3))
+            (r.id, r.title, r.url, r.publisher, r.retrievedOn),
+        ],
+        [
+          for (final r in v1.references)
+            (r.id, r.title, r.url, r.publisher, r.retrievedOn),
+        ],
+      );
+    });
+
+    test('S07-3 AC17: the five census references with their ids, titles, '
+        'addresses, publisher and retrievedOn, in order', () {
+      expect(
+        [
+          for (final r in parsed.references.skip(3))
+            (r.id, r.title, r.url, r.publisher, r.retrievedOn),
+        ],
+        [
+          (
+            'tpwd_guidelines_epxt_appendix_a_census',
+            'Appendix A: Census (Edwards Plateau and Cross Timbers & '
+                'Prairies)',
+            '${b}app_a_census.pdf',
+            tpwd,
+            DateTime.utc(2026, 12, 12),
+          ),
+          (
+            'tpwd_guidelines_epxt_appendix_l',
+            'Appendix L: Conducting White-tailed Deer Spotlight Surveys in '
+                'Central Texas',
+            '${b}Appendix%20L%20Conducting%20White-tailed%20Deer%20'
+                'Spotlight%20Surveys%20in%20Central%20Texas.pdf',
+            tpwd,
+            DateTime.utc(2026, 12, 12),
+          ),
+          (
+            'tpwd_guidelines_epxt_appendix_m',
+            'Appendix M: Herd Composition: An Essential Element of '
+                'White-tailed Deer Population and Harvest Management in '
+                'Central Texas',
+            '${b}Appendix%20M%20Herd%20Composition-%20An%20Essential%20'
+                'Element%20of%20White-tailed%20Deer%20Population%20and%20'
+                'Harvest%20Management%20in%20Central%20Texas%20.pdf',
+            tpwd,
+            DateTime.utc(2026, 12, 12),
+          ),
+          (
+            'tpwd_guidelines_epxt_census',
+            'Comprehensive Wildlife Management Planning Guidelines for the '
+                'Edwards Plateau and Cross Timbers & Prairies Ecological '
+                'Regions: Census',
+            '${p}pwd_bk_w7000_0788.pdf#page=35',
+            tpwd,
+            DateTime.utc(2026, 12, 12),
+          ),
+          (
+            'tpwd_deer_census_techniques',
+            'Deer Census Techniques (PWD BK W7000-083)',
+            '${p}pwd_bk_w7000_0083.pdf#page=3',
+            tpwd,
+            DateTime.utc(2026, 12, 12),
+          ),
+        ],
+      );
+      for (final r in parsed.references.skip(3)) {
+        expect(r.uri.host, 'tpwd.texas.gov', reason: r.id);
+      }
+      expect(
+        [for (final r in parsed.references) r.title.length]
+            .reduce((a, b) => a > b ? a : b),
+        133,
+      );
+    });
+
+    test('S07-3 AC17: every census reference id the app names is in the '
+        'bundled file', () {
+      for (final id in [
+        ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+        ReferenceIds.tpwdGuidelinesEpxtAppendixL,
+        ReferenceIds.tpwdGuidelinesEpxtAppendixM,
+        ReferenceIds.tpwdGuidelinesEpxtCensus,
+        ReferenceIds.tpwdDeerCensusTechniques,
+      ]) {
+        expect(parsed.byId(id)?.id, id);
+      }
+    });
   });
 }
