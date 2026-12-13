@@ -914,8 +914,11 @@ calendar year of the entry's start date, as everywhere else.
   them.
 - **Rounding:** once, when shown, to two decimals, half up, from the
   unrounded sums. A ratio of two whole counts is rounded in whole-number
-  arithmetic; acres per deer as `practice_progress.dart` rounds
-  hundredths. Per-run figures are never averaged.
+  arithmetic; acres per deer to hundredths, half up on its shortest
+  decimal text, so 2.675 gives 2.68 (corrected on 2026-12-13 with S07-3
+  AC6: `practice_progress.dart`'s `(value * 100).round()` gives 2.67
+  there; QA Sprint 7 round 1, observation 4). Per-run figures are never
+  averaged.
 - **An absent figure is absent:** never 0, never infinity, never "N/A"
   in a number's place. The line says why: "No deer counted", "No visible
   acres for this route", "No does identified".
