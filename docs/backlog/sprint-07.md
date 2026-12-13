@@ -645,7 +645,7 @@ permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
 
 ### S07-2 The species file
 
-Status: In progress
+Status: Ready for QA (2026-12-13: AC5 as corrected that day by the main session; the developer's test already holds the corrected wording)
 Traces: CEN-7, D13, D16, D17, D59, O81; design 6.2 ("The species file")
 
 Data and its parser. The owner reviews the list on the phone (O81).
