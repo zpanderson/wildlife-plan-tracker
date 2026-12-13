@@ -669,6 +669,83 @@ void main() {
         ),
         stamp,
       );
+      // S07-1 (2026-12-12): the schema 7 shared tables, every column set.
+      final survey = await data.writer.insert(
+        data.db.censusSurveys,
+        CensusSurveysCompanion(
+          id: Value(censusSurveyId(entry.id)),
+          propertyId: Value(property.id),
+          logEntryId: Value(entry.id),
+          method: const Value('spotlight'),
+          methodName: const Value('North route'),
+          startMinute: const Value(1360),
+          endMinute: const Value(50),
+          observedFrom: const Value('vehicle'),
+          temperatureF: const Value(-4),
+          windMph: const Value(5),
+          windDirection: const Value('NW'),
+          cloudCoverPct: const Value(20),
+          weatherNotes: const Value('Clear'),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.censusCounts,
+        CensusCountsCompanion(
+          propertyId: Value(property.id),
+          surveyId: Value(survey.id),
+          speciesKey: const Value('white_tailed_deer'),
+          classKey: const Value('adultMale'),
+          count: const Value(14),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.harvestRecords,
+        HarvestRecordsCompanion(
+          id: Value(harvestRecordId(entry.id)),
+          propertyId: Value(property.id),
+          logEntryId: Value(entry.id),
+          speciesKey: const Value('white_tailed_deer'),
+          quantity: const Value(1),
+          sex: const Value('male'),
+          ageYears: const Value(4.5),
+          ageClass: const Value('adult'),
+          weightLb: const Value(148.5),
+          weightKind: const Value('fieldDressed'),
+          lactating: const Value(0),
+          measurements: const Value(
+            '{"points_left":5,"inside_spread_in":17.375}',
+          ),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.routeVisibility,
+        RouteVisibilityCompanion(
+          id: Value(firstRouteVisibilityId(feature.id)),
+          propertyId: Value(property.id),
+          mapFeatureId: Value(feature.id),
+          effectiveFrom: const Value('2026-08-01'),
+          visibleAcres: const Value(170.3),
+          readings: const Value('[[120,80],[95.5,0]]'),
+          routeMiles: const Value(7.7),
+          notes: const Value('Measured in August'),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.propertySpecies,
+        PropertySpeciesCompanion(
+          id: Value(propertySpeciesId(property.id, 'custom.x')),
+          propertyId: Value(property.id),
+          speciesKey: const Value('custom.x'),
+          name: const Value('Ringtail'),
+          speciesGroup: const Value('predator'),
+          listed: const Value(1),
+        ),
+        stamp,
+      );
       await ReminderRepository(
         data.db,
         clock: data.stamps.clock,
@@ -696,8 +773,9 @@ void main() {
       // 8 tables in schema 2; S03-7 adds map_features, entry_features,
       // photos, property_owners and appraisal_accounts; S04-2
       // map_symbol_choices; S05-1 (2026-12-05) map_feature_placements and
-      // property_boundaries; S06-1 (2026-12-08) report_answers and reports.
-      expect(tables, hasLength(18));
+      // property_boundaries; S06-1 (2026-12-08) report_answers and reports;
+      // S07-1 (2026-12-12) the five census tables.
+      expect(tables, hasLength(23));
       for (final table in tables) {
         final rows = await data.db.select(table).get();
         expect(rows, isNotEmpty, reason: table.actualTableName);

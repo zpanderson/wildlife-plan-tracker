@@ -372,8 +372,9 @@ void main() {
           backup,
           at('newer-manifest.zip'),
           // S04-2: app is 4. S05-1 (2026-12-05): app is 5, so 6 is newer.
-          // S06-1 (2026-12-08): app is 6, so 7 is newer.
-          manifest: (m) => {...m, 'schemaVersion': 7},
+          // S06-1 (2026-12-08): app is 6, so 7 is newer. S07-1 (2026-12-12): app
+          // is 7, so 8 is newer.
+          manifest: (m) => {...m, 'schemaVersion': 8},
         ),
         BackupProblem.newerVersion,
       );
@@ -386,8 +387,8 @@ void main() {
             final i = e.indexWhere((x) => x.$1 == databaseEntryName);
             final bytes = Uint8List.fromList(e[i].$2);
             // S04-2: app is 4. S05-1 (2026-12-05): app is 5. S06-1
-            // (2026-12-08): app is 6.
-            bytes.setRange(60, 64, [0, 0, 0, 7]);
+            // (2026-12-08): app is 6. S07-1 (2026-12-12): app is 7.
+            bytes.setRange(60, 64, [0, 0, 0, 8]);
             e[i] = (databaseEntryName, bytes);
           },
           rehash: true,
@@ -1122,30 +1123,36 @@ void main() {
 /// a later version adds comes with a higher schema version or format, and a
 /// new pin.
 final Map<({int schemaVersion, int format}), Set<String>> _heldByVersion = {
-  (schemaVersion: 6, format: 1): {
-    manifestEntryName,
-    databaseEntryName,
-    for (final ext in [
-      'pdf',
-      'doc',
-      'docx',
-      'odt',
-      'rtf',
-      'txt',
-      'jpg',
-      'jpeg',
-      'png',
-      'heic',
-      'heif',
-      'tif',
-      'tiff',
-    ])
-      'documents/<property>/<row>.$ext',
-    for (final ext in ['jpg', 'jpeg', 'png', 'heic', 'heif'])
-      'photos/<property>/<row>.$ext',
-    'photos/<property>/display/<row>.jpg',
-    'reports/<property>/<row>.pdf',
-  },
+  (schemaVersion: 6, format: 1): _heldAtSchema6,
+  // S07-1 (2026-12-12, D56): schema 7 adds tables but no kind of file, so a
+  // backup may hold what schema 6's may.
+  (schemaVersion: 7, format: 1): {..._heldAtSchema6},
+};
+
+/// What a schema 6, format 1 backup may hold (S06-20 AC4).
+final Set<String> _heldAtSchema6 = {
+  manifestEntryName,
+  databaseEntryName,
+  for (final ext in [
+    'pdf',
+    'doc',
+    'docx',
+    'odt',
+    'rtf',
+    'txt',
+    'jpg',
+    'jpeg',
+    'png',
+    'heic',
+    'heif',
+    'tif',
+    'tiff',
+  ])
+    'documents/<property>/<row>.$ext',
+  for (final ext in ['jpg', 'jpeg', 'png', 'heic', 'heif'])
+    'photos/<property>/<row>.$ext',
+  'photos/<property>/display/<row>.jpg',
+  'reports/<property>/<row>.pdf',
 };
 
 /// The names [isBackupEntryName] takes, out of every name the file store

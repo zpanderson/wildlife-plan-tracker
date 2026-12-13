@@ -493,7 +493,7 @@ S07-18 apart. They are listed here by number.
 
 ### S07-1 Schema v7: the five census tables
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-1, CEN-3, CEN-6, CEN-7, CEN-8, SYN-10, D1, D3, D5, D6, D8, D9, D14, D16, D17, D56, D57, D58, D59, D61, D63, O15, O80; design 6.2, 6.9; v0.6.0 observation 3 (new tables only)
 
 Plumbing; nothing a user sees changes. Sprint 7's one schema change
@@ -642,6 +642,77 @@ permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
   is weakened.
 - No screen, no text, no package. No row is created, so there is no id
   to derive in the step.
+
+**Handoff** (developer, 2026-12-12)
+
+What changed (paths under `app/`):
+
+- Tables: `lib/core/data/tables/census_surveys.dart`, `census_counts.dart`,
+  `harvest_records.dart`, `route_visibility.dart`, `property_species.dart`
+  (new). Every CHECK is a table-level `customConstraints` entry, in the
+  architect's wording (Q250 answer, f501d3f): `count` to 1,000,000,000,
+  `age_years >= 0 AND age_years <= 1000`. `lactating` and `listed` are
+  `IntColumn`s, not `BoolColumn`s, so each has the one CHECK of AC5 (a
+  `BoolColumn` adds Drift's own `IN (0, 1)` CHECK). Drift data classes:
+  `CensusSurvey`, `CensusCount`, `HarvestRecord`, `RouteVisibilityRow`,
+  `PropertySpeciesRow` (the last two named with `@DataClassName`).
+- `lib/core/data/database.dart`: the five tables, `schemaVersion` 7,
+  `_from6To7` (five tables, seven indexes, nothing else) in `stepByStep`.
+  Generated: `database.g.dart`, `database.steps.dart`,
+  `drift_schemas/app_database/drift_schema_v7.json`,
+  `test/drift/app_database/generated/schema.dart` and `schema_v7.dart`
+  (`dart run drift_dev make-migrations`, then `build_runner`; both
+  rerun with no change).
+- `lib/core/data/write/table_registry.dart`: the five tables' roles,
+  groups, history and design 6.2's rules as `RowRule` lines.
+- `lib/core/domain/ids.dart`: `censusSurveyId`, `harvestRecordId`,
+  `firstRouteVisibilityId`, `propertySpeciesId`.
+- `lib/core/domain/census/census_records.dart` (new): the stored words
+  (`CensusMethods`, `CensusClassKeys`, `ObservedFromWords`,
+  `WindDirections`, `HarvestSexes`, `AgeClasses`, `WeightKinds`,
+  `HarvestMeasureKeys`, `customSpeciesKeyPrefix`) and the rows as plain
+  values (`CensusSurveyInfo`, `CensusCountLine`, `HarvestInfo` with
+  `HarvestMeasurements`, `RouteVisibilityInfo` with
+  `readVisibilityReadings`, `PropertySpeciesInfo`; `CensusRowStamps`).
+- `lib/core/data/census_mappers.dart` (new): `toInfo()` / `toLine()` on
+  the Drift rows.
+
+Tests: `test/drift/app_database/migration_v6_to_v7_test.dart` (new; AC1
+to AC6, AC10, AC11), `test/core/data/census_mappers_test.dart` and
+`test/core/domain/census/census_records_test.dart` (new; AC9),
+`test/core/data/write/table_registry_test.dart` and `wire_names_test.dart`
+(AC7), `test/core/domain/ids_test.dart` (AC8, values from Python's
+`uuid5`), `test/core/domain/backup_test.dart` (AC11's manifest). Version
+pins 6 to 7, each with an "S07-1 (2026-12-12)" comment, in
+`test/drift/app_database/` (migration, QA, recheck, v3 to v4, v4 to v5,
+v5 to v6 tests: the recheck test's ignored-statement count goes 12 to 13,
+one more `user_version` write) and `test/core/data/` (database, schema v2
+and v3, backup service, restore QA, recovery, schema v3 backup, map icons
+backup, hostile zip: "newer" is now 8). `backup_service_test.dart`'s
+S06-20 AC4 pins gain `(schemaVersion: 7, format: 1)` with schema 6's set
+of names (no new kind of file); `row_writer_test.dart`'s every-table test
+writes a row to each census table (18 to 23 tables). No test weakened.
+
+How to verify: from `app/`, `flutter analyze` (no issues), `dart format
+--set-exit-if-changed lib test tool` (no change), then the shards one at
+a time: shard 1 of 3, 3,554 passed, 2 skipped; shard 2 of 3, 3,759
+passed, 7 skipped; shard 3 of 3, 3,466 passed, 3 skipped. The new and
+changed date tests (mappers, records, migration, ids) also pass with
+`TZ=Australia/Sydney` (64 tests).
+
+Assumed or deferred:
+
+- AC12 is manual (Needs device): not done here.
+- The stored words live in `census_records.dart` as the one list of
+  them; S07-3's `census_kinds.dart` and S07-2's "no catalog key starts
+  with `custom.`" can read them from there rather than repeat them.
+- `readings` reads as "no readings" when it is empty or holds a
+  negative or infinite yard count, as well as when it isn't a list of
+  pairs of numbers (design 6.2 says only "pairs of numbers").
+- A measure is "a number" when it is a finite JSON number; `true`, text,
+  `null`, lists and 1e999 are "not recorded" and kept.
+- The species keys in the tests (`white_tailed_deer`, `feral_hog`,
+  `bobcat`) are examples, not S07-2's file.
 
 ### S07-2 The species file
 

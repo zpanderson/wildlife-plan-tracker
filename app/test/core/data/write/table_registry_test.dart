@@ -165,6 +165,12 @@ void main() {
       // S06-1 AC2 (D14): new shared tables carry property_id.
       'report_answers',
       'reports',
+      // S07-1 AC7 (2026-12-12, D14): the census tables carry property_id.
+      'census_surveys',
+      'census_counts',
+      'harvest_records',
+      'route_visibility',
+      'property_species',
     ]) {
       expect(
         tableRegistry[name].property,
@@ -249,7 +255,9 @@ void main() {
         for (final t in tableRegistry.tables)
           if (t.history) t.name,
       ],
-      ['log_entries', 'entry_features'],
+      // S07-1 AC7 (2026-12-12): a survey's and a harvest's every field,
+      // as their entry's (LOG-9).
+      ['log_entries', 'entry_features', 'census_surveys', 'harvest_records'],
     );
     expect(
       {
@@ -264,6 +272,15 @@ void main() {
         'property_boundaries': {'effective_from', 'boundary'},
         // S06-1 AC2 (2026-12-08): an answer's earlier values (SYN-4).
         'report_answers': {'value'},
+        // S07-1 AC7 (2026-12-12): a line's count, and a measurement's date
+        // and values.
+        'census_counts': {'count'},
+        'route_visibility': {
+          'effective_from',
+          'visible_acres',
+          'readings',
+          'route_miles',
+        },
       },
     );
   });
@@ -334,6 +351,15 @@ void main() {
         // from merge as one.
         'report_answers': [
           {'value', 'copied_from_year'},
+        ],
+        // S07-1 AC7 (2026-12-12; census design 6.2): the age and the weight
+        // each with its kind, and a measurement whole.
+        'harvest_records': [
+          {'age_years', 'age_class'},
+          {'weight_lb', 'weight_kind'},
+        ],
+        'route_visibility': [
+          {'visible_acres', 'readings', 'route_miles'},
         ],
       },
     );
@@ -617,6 +643,244 @@ void main() {
       }
     });
   });
+
+  group('S07-1 AC7: the roles of census design 6.2', () {
+    /// The shared columns of [table]: the stamps and deletion, and [own].
+    Set<String> sharedWith(Set<String> own) => {
+      'updated_at',
+      'updated_by',
+      'deleted_at',
+      ...own,
+    };
+
+    String rulesOf(String table) =>
+        [for (final r in tableRegistry[table].rules) r.rule].join('\n');
+
+    test('S07-1 AC7: each of the five tables is shared, names its property '
+        'itself, and is no local or append-only table', () {
+      for (final name in [
+        'census_surveys',
+        'census_counts',
+        'harvest_records',
+        'route_visibility',
+        'property_species',
+      ]) {
+        final spec = tableRegistry[name];
+        expect(spec.isShared, isTrue, reason: name);
+        expect(spec.appendOnly, isFalse, reason: name);
+        expect(spec.historyOnInsert, isFalse, reason: name);
+        expect(spec.columnsWith(ColumnRole.derived), isEmpty, reason: name);
+        expect(spec.columnsWith(ColumnRole.local), isEmpty, reason: name);
+        expect(
+          spec.property,
+          isA<OwnPropertyColumn>().having(
+            (p) => p.column,
+            'column',
+            'property_id',
+          ),
+          reason: name,
+        );
+        for (final rule in spec.rules) {
+          for (final column in rule.columns) {
+            expect(spec.columns, contains(column), reason: rule.rule);
+          }
+        }
+      }
+    });
+
+    test('S07-1 AC7: census_surveys sets its entry and method once, shares '
+        'every other field, alone, and keeps the history of each', () {
+      final spec = tableRegistry['census_surveys'];
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+        'log_entry_id',
+        'method',
+      });
+      final shared = {
+        'method_name',
+        'start_minute',
+        'end_minute',
+        'observed_from',
+        'temperature_f',
+        'wind_mph',
+        'wind_direction',
+        'cloud_cover_pct',
+        'weather_notes',
+      };
+      expect(spec.columnsWith(ColumnRole.shared).toSet(), sharedWith(shared));
+      expect(spec.groups, isEmpty);
+      expect(spec.history, isTrue);
+      for (final column in shared) {
+        expect(spec.keepsHistoryOf(column), isTrue, reason: column);
+      }
+    });
+
+    test('S07-1 AC7: census_counts sets its survey, species and class once '
+        'and shares only count, whose history is kept', () {
+      final spec = tableRegistry['census_counts'];
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+        'survey_id',
+        'species_key',
+        'class_key',
+      });
+      expect(
+        spec.columnsWith(ColumnRole.shared).toSet(),
+        sharedWith({'count'}),
+      );
+      expect(spec.groups, isEmpty);
+      expect(spec.history, isFalse);
+      expect(spec.historyColumns, {'count'});
+    });
+
+    test('S07-1 AC7: harvest_records sets its entry once, shares the rest '
+        'with the age and the weight each merging with its kind and '
+        'measurements a field of its own, and keeps the history of each', () {
+      final spec = tableRegistry['harvest_records'];
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+        'log_entry_id',
+      });
+      final shared = {
+        'species_key',
+        'quantity',
+        'sex',
+        'age_years',
+        'age_class',
+        'weight_lb',
+        'weight_kind',
+        'lactating',
+        'measurements',
+      };
+      expect(spec.columnsWith(ColumnRole.shared).toSet(), sharedWith(shared));
+      expect(spec.groups, [
+        {'age_years', 'age_class'},
+        {'weight_lb', 'weight_kind'},
+      ]);
+      expect(spec.groupOf('measurements'), isNull);
+      expect(spec.history, isTrue);
+      for (final column in shared) {
+        expect(spec.keepsHistoryOf(column), isTrue, reason: column);
+      }
+    });
+
+    test('S07-1 AC7: route_visibility sets its feature once; its measurement '
+        'merges whole and its date alone; the history of both is kept, not '
+        'of its notes', () {
+      final spec = tableRegistry['route_visibility'];
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+        'map_feature_id',
+      });
+      expect(
+        spec.columnsWith(ColumnRole.shared).toSet(),
+        sharedWith({
+          'effective_from',
+          'visible_acres',
+          'readings',
+          'route_miles',
+          'notes',
+        }),
+      );
+      expect(spec.groups, [
+        {'visible_acres', 'readings', 'route_miles'},
+      ]);
+      expect(spec.groupOf('effective_from'), isNull);
+      expect(spec.history, isFalse);
+      expect(spec.historyColumns, {
+        'effective_from',
+        'visible_acres',
+        'readings',
+        'route_miles',
+      });
+      expect(spec.keepsHistoryOf('notes'), isFalse);
+    });
+
+    test('S07-1 AC7: property_species sets its species key once and shares '
+        'name, species_group and listed, each alone, with no history', () {
+      final spec = tableRegistry['property_species'];
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+        'species_key',
+      });
+      expect(
+        spec.columnsWith(ColumnRole.shared).toSet(),
+        sharedWith({'name', 'species_group', 'listed'}),
+      );
+      expect(spec.groups, isEmpty);
+      expect(spec.hasHistory, isFalse);
+    });
+
+    test("S07-1 AC7: design 6.2's rules for the sync pass are each a line", () {
+      for (final table in ['census_surveys', 'harvest_records']) {
+        final rules = rulesOf(table);
+        expect(rules, contains('the id is derived from log_entry_id'));
+        expect(rules, contains("property_id is the entry's"));
+        expect(rules, contains("the entry's activity is census"));
+        expect(rules, contains('an entry has at most one of the two'));
+        expect(
+          rules,
+          contains(
+            "a live row whose entry is deleted takes the entry's deleted_at",
+          ),
+        );
+      }
+      expect(rulesOf('census_surveys'), contains('censusSurveyId'));
+      expect(rulesOf('harvest_records'), contains('harvestRecordId'));
+      expect(rulesOf('harvest_records'), contains("doesn't know is kept"));
+      expect(rulesOf('census_counts'), contains("property_id is the survey's"));
+      expect(
+        rulesOf('census_counts'),
+        contains("a deleted survey's lines take its deleted_at"),
+      );
+      expect(rulesOf('census_counts'), contains('UUID v4, always'));
+      expect(
+        rulesOf('route_visibility'),
+        contains('the feature is a line of the same property'),
+      );
+      expect(
+        rulesOf('route_visibility'),
+        contains("a deleted feature's rows take its deleted_at"),
+      );
+      expect(
+        rulesOf('route_visibility'),
+        contains(
+          'a row with neither acres nor readable readings says nothing and '
+          'is ignored',
+        ),
+      );
+      expect(rulesOf('route_visibility'), contains('firstRouteVisibilityId'));
+      expect(rulesOf('property_species'), contains('the id is derived'));
+      expect(rulesOf('property_species'), contains('propertySpeciesId'));
+      expect(rulesOf('property_species'), contains('a custom key'));
+      expect(rulesOf('property_species'), contains('has a name'));
+    });
+
+    test('S07-1 AC7: the registry check passes with the five new tables, and '
+        'fails without any one', () {
+      expect(registryProblems(tableRegistry, db), isEmpty);
+      for (final name in [
+        'census_surveys',
+        'census_counts',
+        'harvest_records',
+        'route_visibility',
+        'property_species',
+      ]) {
+        final without = TableRegistry(
+          tableRegistry.tables.where((t) => t.name != name),
+        );
+        expect(
+          registryProblems(without, db),
+          contains('table $name is missing from the registry'),
+        );
+      }
+    });
+  });
 }
 
 /// The set-once columns S03-7 adds beyond `id`, `created_*` and
@@ -644,4 +908,12 @@ const _setOnceSinceS037 = <String, Set<String>>{
     'size_bytes',
     'content_hash',
   },
+  // S07-1 AC7 (2026-12-12; census design 6.2): the entry, survey or feature
+  // a row belongs to, a survey's method, a line's species and class, and a
+  // property's species key.
+  'census_surveys': {'log_entry_id', 'method'},
+  'census_counts': {'survey_id', 'species_key', 'class_key'},
+  'harvest_records': {'log_entry_id'},
+  'route_visibility': {'map_feature_id'},
+  'property_species': {'species_key'},
 };

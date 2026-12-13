@@ -77,3 +77,29 @@ String firstBoundaryId(String propertyId) =>
 /// same row (D1).
 String reportAnswerId(String propertyId, int year, String fieldKey) =>
     derivedId(['report_answers', propertyId, '$year', fieldKey]);
+
+/// The id of the census survey of log entry [logEntryId] (S07-1, D57):
+/// [derivedId] of `census_surveys` and the entry id. An entry has one
+/// survey at most, so two phones that add "the" survey to one entry make
+/// one row (D1).
+String censusSurveyId(String logEntryId) =>
+    derivedId(['census_surveys', logEntryId]);
+
+/// The id of the harvest record of log entry [logEntryId] (S07-1, D57):
+/// [derivedId] of `harvest_records` and the entry id (D1).
+String harvestRecordId(String logEntryId) =>
+    derivedId(['harvest_records', logEntryId]);
+
+/// The id of route [featureId]'s first visible-acres row (S07-1, D61):
+/// [derivedId] of `route_visibility` and the feature id, as
+/// [firstPlacementId] is for a placement, so two phones that first measure
+/// one route make one row (D1). Every later row is a UUID v4.
+String firstRouteVisibilityId(String featureId) =>
+    derivedId(['route_visibility', featureId]);
+
+/// The id of property [propertyId]'s row for the species [speciesKey]
+/// (S07-1, D59; D27's shape): [derivedId] of `property_species`, the
+/// property id and the species key (a catalog key, or `custom.` and a
+/// UUID). Two phones that list or unlist one species make one row (D1).
+String propertySpeciesId(String propertyId, String speciesKey) =>
+    derivedId(['property_species', propertyId, speciesKey]);

@@ -400,7 +400,8 @@ void main() {
       final manifest = _manifestOf(backup);
       expect(manifest['format'], 1);
       // S04-2: schema 4. S05-1 (2026-12-05): schema 5. S06-1 (2026-12-08): schema 6.
-      expect(manifest['schemaVersion'], 6);
+      // S07-1 (2026-12-12): schema 7.
+      expect(manifest['schemaVersion'], 7);
       expect(manifest['createdAt'], '2026-03-14T20:42:00.000Z');
       final files = (manifest['files']! as List).cast<Map<String, Object?>>();
       expect(files.first['path'], databaseEntryName);
@@ -662,8 +663,8 @@ void main() {
           .customSelect('PRAGMA user_version')
           .getSingle();
       // S04-2: on to schema 4. S05-1 (2026-12-05): on to schema 5. S06-1
-      // (2026-12-08): on to schema 6.
-      expect(version.data.values.single, 6);
+      // (2026-12-08): on to schema 6. S07-1 (2026-12-12): on to schema 7.
+      expect(version.data.values.single, 7);
       final rows = await phone.rows();
       expect(rows['properties']!.single['name'], 'Old Ranch');
       expect(rows['log_entries'], hasLength(2));
