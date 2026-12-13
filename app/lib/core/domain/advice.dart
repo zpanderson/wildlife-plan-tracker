@@ -54,6 +54,27 @@ abstract final class ReferenceIds {
   /// Tax Code §23.51(7)'s "at least three of seven" practices, as 96-354
   /// quotes it.
   static const threeOfSevenRule = 'three_of_seven_rule';
+
+  /// TPWD's guidelines (Edwards Plateau and Cross Timbers & Prairies),
+  /// Appendix A, "Census": three counts or 15 miles and the methods for
+  /// deer (its page 1); the data asked of each deer harvested (its page 2)
+  /// (S07-3 AC17, Q257).
+  static const tpwdGuidelinesEpxtAppendixACensus =
+      'tpwd_guidelines_epxt_appendix_a_census';
+
+  /// Appendix L, spotlight surveys: the counting rules, visible acres, 250
+  /// yards, measuring again.
+  static const tpwdGuidelinesEpxtAppendixL = 'tpwd_guidelines_epxt_appendix_l';
+
+  /// Appendix M, herd composition: 100 identified deer.
+  static const tpwdGuidelinesEpxtAppendixM = 'tpwd_guidelines_epxt_appendix_m';
+
+  /// The guidelines' "Census" (PDF page 35): spotlight counts on small
+  /// acreages.
+  static const tpwdGuidelinesEpxtCensus = 'tpwd_guidelines_epxt_census';
+
+  /// "Deer Census Techniques" (PDF page 3): wind and cloud cover.
+  static const tpwdDeerCensusTechniques = 'tpwd_deer_census_techniques';
 }
 
 /// One piece of advice: never a block, and it can't be dismissed.
