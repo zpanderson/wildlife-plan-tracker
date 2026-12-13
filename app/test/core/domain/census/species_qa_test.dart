@@ -56,7 +56,7 @@ void main() {
       // file's first of such a group, the feral hog, all the same.
       expect(
         mainSpeciesKey(edited, const [
-          PropertySpecies(key: 'feral_hog', listed: false),
+          PropertySpeciesChoice(key: 'feral_hog', listed: false),
         ]),
         'feral_hog',
       );
@@ -66,9 +66,9 @@ void main() {
         'comes in the file\'s order, not the rows\' order', () {
       expect(
         mainSpeciesKey(catalog, const [
-          PropertySpecies(key: 'white_tailed_deer', listed: false),
-          PropertySpecies(key: 'sika_deer', listed: true),
-          PropertySpecies(key: 'axis_deer', listed: true),
+          PropertySpeciesChoice(key: 'white_tailed_deer', listed: false),
+          PropertySpeciesChoice(key: 'sika_deer', listed: true),
+          PropertySpeciesChoice(key: 'axis_deer', listed: true),
         ]),
         'axis_deer',
       );
@@ -78,15 +78,15 @@ void main() {
         'no name, is passed over', () {
       expect(
         mainSpeciesKey(catalog, const [
-          PropertySpecies(key: 'white_tailed_deer', listed: false),
-          PropertySpecies(
+          PropertySpeciesChoice(key: 'white_tailed_deer', listed: false),
+          PropertySpeciesChoice(
             key: 'custom.a',
             name: 'Red stag',
             group: 'deer',
             listed: false,
           ),
-          PropertySpecies(key: 'custom.b', group: 'deer'),
-          PropertySpecies(key: 'custom.c', name: 'Sambar', group: 'deer'),
+          PropertySpeciesChoice(key: 'custom.b', group: 'deer'),
+          PropertySpeciesChoice(key: 'custom.c', name: 'Sambar', group: 'deer'),
         ]),
         'custom.c',
       );
