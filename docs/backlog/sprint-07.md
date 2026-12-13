@@ -314,6 +314,14 @@ Numbers are read as the app reads them today (`readDecimal`: commas
 allowed, no exponent). A whole-number field refuses "12.0"'s decimal
 point as "Enter a whole number from …".
 
+**Added by the architect on 2026-12-12 (no question asked it; found
+while answering Q258).** `readDecimal` takes no sign
+(`core/domain/number_input.dart`: "-3" is not a number), and
+Temperature's range starts at -60. So Temperature's reader, alone, also
+takes one "-" in front: "-5" is valid, "-0" is 0, and its field asks for
+a keyboard with a minus key. Every other field still refuses a sign.
+S07-3 AC12 tests it at -60 and -61.
+
 ## Texts and labels
 
 New texts used by these stories; the stories quote them exactly.
@@ -413,7 +421,7 @@ text alone. None stops a save (D64).
 | A reading over 250 yards | "TPWD: readings go no farther than 250 yards from the road." | Sourced, Appendix L | S07-16 |
 | The map's line and the measurement's miles differ by more than 0.10 mile | "The map's line is 7.42 miles; this measurement says 8.40." | Recommendation (O18) | S07-6 |
 | The route's latest shape is dated after its latest measurement | "The route changed on Jun 1, 2027, after its visible acres were measured. Measure again." | Recommendation, based on Appendix L | S07-6, S07-8 |
-| Fewer than 100 deer identified in the season's ratios | "72 deer identified. TPWD recommends at least 100 for the ratios." | Sourced, Appendix M | S07-12, S07-13 |
+| Fewer than 100 deer identified in the season's ratios | "72 deer identified. TPWD recommends at least 100 for the ratios." (Q252, answered 2026-12-12: one for each deer species, with its own word: "72 white-tailed deer identified. …") | Sourced, Appendix M | S07-12, S07-13 |
 | Beside every acres per deer figure | "TPWD: spotlight counts aren't a reliable way to estimate deer density on small acreages." | Sourced, the guidelines ("Census"); shown beside the figure, not in the advice list | S07-12, S07-13 |
 | A run's wind over 20 mph, or cloud cover over 50% | "Wind 25 mph. TPWD: winds under 20 mph." / "Cloud cover 80%. TPWD: under 50%." | Sourced, "Deer Census Techniques" | S07-8 (may be cut, "Release conditions") |
 | A run longer than 6 hours | "This count ran 9 h 40 min. Check the times." | Recommendation | S07-8 |
@@ -469,7 +477,7 @@ text alone. None stops a save (D64).
 | The harvest table's headers | "Date", "Species", "Number", "Sex", "Age", "Weight", "Points", "Spread", "Hunter" | Design 6.7 (the columns); Analyst (the words) |
 | The harvest totals | "Totals: 4 white-tailed deer (1 buck, 3 does); 12 mourning doves" | Analyst |
 | A census entry's line in "Work by activity" | Ends "See Census." | Design 6.7 |
-| `censusSummary` on the form | "3 counts, 23.10 miles, 1,260.00 visible acres, 90 deer: 14.00 acres per deer; bucks to does 1 : 2.57; 0.61 fawns per doe. See Census."; "14 observations, 96 deer identified: bucks to does 1 : 2.40; 0.58 fawns per doe. See Census."; "6 records: 4 white-tailed deer (1 buck, 3 does), 12 mourning doves. See Census." With no census record behind the item, `workSummary`'s sentence | Design 6.7 (the acres with two decimals, as everywhere, and the observations' sentence completed, analyst) |
+| `censusSummary` on the form | "3 counts, 23.10 miles, 1,260.00 visible acres, 90 deer: 14.00 acres per deer; bucks to does 1 : 2.57; 0.61 fawns per doe. See Census."; "14 observations, 96 deer identified: bucks to does 1 : 2.40; 0.58 fawns per doe. See Census."; "6 records: 4 white-tailed deer (1 buck, 3 does), 12 mourning doves. See Census." With no census record behind the item, `workSummary`'s sentence. (Q252, answered 2026-12-12: "90 deer" and "96 deer identified" take the species' own word, "90 white-tailed deer", and a second deer species counted has its own part with its own figures; the analyst words that case) | Design 6.7 (the acres with two decimals, as everywhere, and the observations' sentence completed, analyst) |
 | `censusSpecies`, `routeLength`, `routeVisibility` | "White-tailed deer, Feral hog"; "7.70 miles"; "420.00 visible acres"; with several routes, each by name: "North Loop 7.70 miles; Creek Road 4.10 miles" | Design 6.7 (the several-routes form is the analyst's) |
 | A copied answer that differs from the app's value | "Copied from 2026: "7.7 miles". This year's counts give "8.10 miles"." | Design 6.7 |
 | The files | "2026 census counts - Home Ranch.csv", "2026 harvest records - Home Ranch.csv" | Design 6.8 |
@@ -533,14 +541,16 @@ permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
    [unit]
 5. Given each INTEGER and REAL column of the five tables, then one CHECK
    states its type and its widest range together (D63), for example
-   `CHECK (typeof(count) = 'integer' AND count BETWEEN 0 AND 1000000)`
+   `CHECK (typeof(count) = 'integer' AND count BETWEEN 0 AND 1000000000)`
    and `CHECK (visible_acres IS NULL OR (typeof(visible_acres) = 'real'
    AND visible_acres > 0 AND visible_acres <= 10000000))`. The ranges
    fixed by definition are exact: minutes 0 to 1439, cloud cover 0 to
    100, `lactating` and `listed` 0 or 1. The others are the widest that
-   could ever be true (Q250 gives the analyst's numbers): never a form's
-   narrower range, which is a validation (D11). No CHECK spans two merge
-   fields. [unit]
+   could ever be true: never a form's narrower range, which is a
+   validation (D11). No CHECK spans two merge fields. (Changed
+   2026-12-12, Q250: the thirteen columns' ranges are the architect's,
+   in "The architect's answers in full"; `count` goes to 1,000,000,000,
+   where this example had 1,000,000.) [unit]
 6. Given each CHECK of AC1 to AC5, then a test refuses text (`'abc'`), a
    fraction in an INTEGER column (1.5), a value just outside its range,
    a blank or whitespace-only key (spaces, tabs, line breaks: the
@@ -647,15 +657,17 @@ Data and its parser. The owner reviews the list on the phone (O81).
    (`"retrievedOn": "2026-12-12"` or the day the check in AC7 is done),
    and three lists: `classLabels`, `groups` and `species`. [unit]
 2. Given `classLabels`, then it has six label sets with these keys and
-   labels, each class with a `label` and a `plural`: `deer` (`adultMale`
-   "Buck"/"bucks", `adultFemale` "Doe"/"does", `young` "Fawn"/"fawns",
-   `unidentified` "Unidentified"/"unidentified"); `turkey` (Gobbler,
+   labels, each class with a `label`, a `singular` and a `plural`: `deer`
+   (`adultMale` "Buck"/"buck"/"bucks", `adultFemale` "Doe"/"doe"/"does",
+   `young` "Fawn"/"fawn"/"fawns", `unidentified`
+   "Unidentified"/"unidentified"/"unidentified"); `turkey` (Gobbler,
    Hen, Poult, Unidentified); `hog` (Boar, Sow, Piglet, Unidentified);
    `sexed` (Male, Female, Young, Unidentified, on `adultMale`,
    `adultFemale`, `young`, `unidentified`); `aged` (Adult, Young,
    Unidentified, on `adult`, `young`, `unidentified`); `count` (one class,
-   `unidentified`, labeled "Count"/"count"). The plurals are those in
-   "Texts and labels". [unit]
+   `unidentified`, labeled "Count"/"count"/"count"). The plurals are
+   those in "Texts and labels". (Changed 2026-12-12, Q251: `singular`
+   added; every word is in "The architect's answers in full".) [unit]
 3. Given `groups`, then it has ten groups with permanent keys and a
    `name` each: `deer` ("Deer"; labels `deer`; herd figures, antler
    measures and lactation; the form's "Deer" box), `hoofed` ("Other
@@ -667,10 +679,12 @@ Data and its parser. The owner reviews the list on the phone (O81).
    ("Other"; `count`). Each group's facts are named fields (`labels`,
    `herdFigures`, `antlers`, `lactation`, `formBox`), so a new fact is a
    new field. (Q251 and Q253 are the architect's for the names, the
-   plurals, turkey's box and the label sets not given by the design.)
-   [unit]
+   plurals, turkey's box and the label sets not given by the design.
+   Answered 2026-12-12: as written here; `formBox` is `deer` or
+   `gameBirds`, and absent where a group has none.) [unit]
 4. Given `species`, then it has these 32, each with a permanent `key`, a
-   `name`, a `plural`, a `group` and `listed` (true for the six of O81):
+   `name`, a `singular`, a `plural`, a `group` and `listed` (true for the
+   six of O81):
    `white_tailed_deer` "White-tailed deer" ("white-tailed deer", deer,
    listed), `mule_deer` "Mule deer", `axis_deer` "Axis deer",
    `fallow_deer` "Fallow deer", `sika_deer` "Sika deer" (deer);
@@ -681,8 +695,8 @@ Data and its parser. The owner reviews the list on the phone (O81).
    listed), `eastern_turkey` "Eastern turkey" (turkey); `bobwhite_quail`
    "Bobwhite quail" (gameBird, listed), `scaled_quail` "Scaled quail",
    `mourning_dove` "Mourning dove" ("mourning doves", gameBird, listed),
-   `white_winged_dove` "White-winged dove" (gameBird); `ducks` "Ducks",
-   `geese` "Geese", `sandhill_crane` "Sandhill crane" (waterfowl);
+   `white_winged_dove` "White-winged dove", `sandhill_crane` "Sandhill
+   crane" (gameBird); `ducks` "Ducks", `geese` "Geese" (waterfowl);
    `coyote` "Coyote" ("coyotes", predator, listed), `bobcat` "Bobcat",
    `gray_fox` "Gray fox", `raccoon` "Raccoon", `striped_skunk` "Striped
    skunk", `mountain_lion` "Mountain lion" (predator);
@@ -695,13 +709,22 @@ Data and its parser. The owner reviews the list on the phone (O81).
    "blackbuck", "nilgai", "bobwhite quail", "scaled quail", "ducks",
    "geese", "songbirds"); proper names keep their capitals ("Rio Grande
    turkeys", "Virginia opossums"). The file holds every plural written
-   out. [unit]
+   out. (Changed 2026-12-12, Q251: "gray foxes", not the rule's "gray
+   foxs". Each species also has a `singular`, the word after a count of
+   1: its name in lower case, except proper names ("Rio Grande turkey",
+   "Virginia opossum") and "duck", "goose" and "songbird".
+   `sandhill_crane` moved from waterfowl to gameBird, by TPWD's
+   definition of waterfowl. All 32 are written out in "The architect's
+   answers in full".) [unit]
 5. Given the bundled file, then a test holds: keys unique within each
    list; every key matches `^[a-z][a-z0-9_]*$` and so never starts with
    `custom.` and has no dot; every species' group and every group's
    label set is in the file; every label set names only the five class
    keys; and the 32 species keys, the 10 group keys and the 6 label-set
-   keys are pinned whole, so a rename fails the test. [unit]
+   keys are pinned whole, so a rename fails the test. (Added 2026-12-12,
+   Q255: and every group with `herdFigures` has a label set that names
+   `adultMale`, `adultFemale`, `young` and `unidentified`, which the
+   ratios and the tally's four buttons need.) [unit]
 6. Given the parser (`core/catalog/species.dart`) and its provider, then
    it reads the bundled file; a `format` above 1 is refused, and the
    screens that need it say "The species list couldn't be loaded.";
@@ -830,15 +853,28 @@ each number as printed.
     census line is "Texts and labels"' tile line: the species most
     counted first (ties by name), the first with its classes, the
     others as totals; a harvest's line from its species, sex, age and
-    weight. [unit]
+    weight. (Added 2026-12-12, Q251 and Q252: each word is the file's
+    `plural`, or its `singular` after a count of 1, "1 coyote"; a custom
+    species' name stands as typed.) [unit]
 17. Given `assets/catalog/references.json`, then it gains TPWD's census
     references (Q257): Appendix A "Census", Appendix L, Appendix M, the
     guidelines' "Census" and "Deer Census Techniques", each with its
     title, address, publisher and `retrievedOn` from design 13; its
-    `version` goes to 2; and the catalog's existing checks pass. [unit]
+    `version` goes to 2; and the catalog's existing checks pass.
+    (Changed 2026-12-12, Q257: the five ids, titles and addresses are
+    those in "The architect's answers in full"; `updated` goes to the
+    day the file is changed, 2026-12-12 or later, with the version; and
+    the tests that pin the file as it is today, named there, change
+    with it under a dated comment, none weakened.) [unit]
 18. Given `test/core/layers_test.dart`, then `core/domain/census/`
     imports nothing outside `core/domain/`, no Flutter and no Drift, and
     reads no clock or time zone. [unit]
+19. (Added 2026-12-12, Q255.) Given the species file and a property's
+    `property_species` rows, then the main species is the first listed
+    species, in the picker's order (the file's, then custom species by
+    name), whose group has `herdFigures`; with none listed, the file's
+    first species of such a group (white-tailed deer). It is one pure
+    function, read by the tally (S07-9) and by S07-12 AC1. [unit]
 
 **Notes for the developer**
 
@@ -1278,7 +1314,14 @@ I keep my eyes on the field and lose nothing if the phone locks.
    `census.activeRun` to the entry, and puts the tally in the form's
    place, so Back from the tally returns to where "Log work" was
    tapped. From Home it is three taps: "Log work", "Spotlight counts",
-   "Start counting". [widget]
+   "Start counting". (Added 2026-12-12, Q249: on a saved count it saves
+   the form's changes through `CensusService.update` (D41) instead of
+   `start`, sets the start time to now only when the count has none,
+   writes no position (the entry's is set once), and Back from the
+   tally returns to the count's Entry screen; when the saved count
+   already has a start time the button reads "Continue counting".
+   `census.activeRun` names one count: this moves it and writes nothing
+   to the count it named before.) [widget]
 2. Given the tally (`/log/<id>/tally`, `AppRoutes.tally`), then it is
    dark whatever the phone's theme (built from the app's dark theme),
    and `ScreenAwake` is on while it shows and off once it doesn't, by
@@ -1299,7 +1342,11 @@ I keep my eyes on the field and lose nothing if the phone locks.
    the main one counted in this run, with its total ("Feral hog 2"), and
    a last chip "+" opens the species picker (S07-5); a chip's tap adds
    one line of its class `unidentified` ("Count" for most species), and
-   a long press sets its count. [widget]
+   a long press sets its count. (Added 2026-12-12, Q255: "Set the
+   count" on a chip opens with the species' total, the number the chip
+   shows, and "Set" writes the difference to the species' `unidentified`
+   lines; a total below what its other classes hold is refused under
+   the field, "Enter a whole number from 3 to 9,999".) [widget]
 7. Given the top line, then it shows the route, the time since the
    start ("1 h 12 min") and the four buttons' total ("47 white-tailed
    deer"). [widget]
@@ -1354,7 +1401,10 @@ I keep my eyes on the field and lose nothing if the phone locks.
 - **The main species** is the property's first listed species of group
   `deer` in the file's order (white-tailed deer by default); the top
   line names it through its plural ("47 white-tailed deer"; Q252).
-  Other deer go through the chips (Q255).
+  Other deer go through the chips (Q255). (Answered 2026-12-12, Q255:
+  it comes from S07-3 AC19's function, which reads the group's
+  `herdFigures`, not the key `deer`; the four buttons are `adultMale`,
+  `adultFemale`, `young` and `unidentified`, in that order.)
 - **A tap is a write** (design risk 2): the number changes first, the
   write follows, and a failure steps it back. If the phone check finds
   it slow, taps can be batched within a second without changing what is
@@ -1434,7 +1484,9 @@ that the data TPWD asks for is kept from the field.
 5. Given a Save that changes one measure, then `measurements` is written
    as the stored object with that key changed, never rebuilt (D59): a
    key this build doesn't know is kept, and shown on the Entry screen as
-   stored. [unit, widget]
+   stored. (Added 2026-12-12, Q258: every value is written as a JSON
+   number, the two point counts whole; a measure the user clears has its
+   key removed, never set to null.) [unit, widget]
 6. Given "Take photo", then the photo is the entry's, taken through the
    existing photo path, with "Include in report" on. [widget, with the
    fake photo source]
@@ -1653,7 +1705,10 @@ spreadsheets, so that I can keep my own records over the years.
    [unit]
 4. Given column 26 of the census counts ("Last changed at (UTC)"), then
    it is the latest of the entry's, the survey's and its lines' changes
-   (Q259). [unit]
+   (Q259). (Answered 2026-12-12: the latest `updated_at` of the three,
+   deleted lines included, the same on every row of the survey; the
+   harvest file's column 27 is the later `updated_at` of the entry and
+   the harvest record.) [unit]
 5. Given the rows, then they come from the report's model (S07-13), and
    the writer's formula guard covers the new text cells. [unit]
 6. Given "Export CSV", then the entries file is shared always and each
@@ -1696,7 +1751,12 @@ written.
    farther than 250 yards from the road." (sourced, Appendix L) and
    doesn't block. [widget]
 5. Given the app closed while readings are entered, then what was
-   entered is there when the screen is opened again (Q260). [widget]
+   entered is there when the screen is opened again (Q260). (Answered
+   2026-12-12: a stop is written when both its sides are valid, never
+   half a stop, so the stored list, `[[left, right], …]` in whole yards
+   in route order with the start first, is always readable; the
+   measurement applies as it stands, and its row says "From 12
+   visibility readings" as any other, with no "so far".) [widget]
 6. Given a measurement with readings, then S07-3 AC4 works out its
    acres, and S07-6's rows say "From 78 visibility readings". [unit,
    widget]
@@ -1875,18 +1935,205 @@ Q261 is the next number.
 
 | # | For | Question | Recommended | Assumption meanwhile |
 | --- | --- | --- | --- | --- |
-| Q249 | The architect | "Start counting" shows "while the count's date is today and it has no end time" (6.1). Does that hold on "Edit entry" of a saved count too (one typed into the table today, or another phone's count), and what does it do there? | Yes: on a saved count it saves the form (D41) and opens the tally for that entry, keeping a start time already set | As recommended (S07-9 AC1) |
-| Q250 | The architect | The widest ranges for the CHECKs (6.9 gives two examples). | `count` 0 to 1,000,000 (6.9); `quantity` 1 to 1,000,000; `temperature_f` -200 to 200; `wind_mph` 0 to 1,000; `age_years` 0 to 1,000; `weight_lb` over 0 to 1,000,000; `visible_acres` over 0 to 10,000,000 (6.9); `route_miles` over 0 to 100,000; exact: minutes 0 to 1439, cloud cover 0 to 100, `lactating` and `listed` 0 or 1 | As recommended (S07-1 AC5) |
-| Q251 | The architect | The species file needs what 6.2 doesn't list: a display name for each group (for "Add a species"'s "Kind"), a plural for each species and class (for the tile's line, "14 bucks", "2 feral hogs"), and the label sets of `gameBird`, `waterfowl`, `predator`, `smallGame` and `nongame` (6.2 gives `deer`, `hoofed`, `hog`, `turkey` and `other`'s). And does About list the species file as a data source (D39)? | Add `name` to groups and `plural` to species and classes (data, D13); the five groups count with `count` (one class); no About row, since the file is the app's own list | As recommended (S07-2 AC2 to AC4) |
-| Q252 | The architect | The tile's line in 6.1 reads "90 deer: …". With white-tailed and mule deer both possible, is "deer" the species' word, or should it be its plural ("90 white-tailed deer: …")? | The species' plural from the file, so two deer species are told apart | "90 white-tailed deer: 14 bucks, …" (S07-3 AC16) |
-| Q253 | The architect | 6.2's groups list reads "`hog`, `turkey` and `gameBird` and `waterfowl` (the form's "Game birds" box)". Does a turkey check the PWD-888's "Game birds" box? | Yes: wild turkey is a game bird in Texas | `turkey`'s `formBox` is `gameBirds` (S07-2 AC3, S07-14 AC7) |
-| Q254 | The architect | `wind_direction` is "`N`, `NE`, … `NW`, `calm`, `variable`": eight compass points? | Eight: N, NE, E, SE, S, SW, W, NW, plus `calm` and `variable` | As recommended (S07-1 AC7, S07-8 AC5) |
-| Q255 | The architect | The tally's four buttons count which species, and what does a chip add? 6.1 names the buttons Buck, Doe, Fawn, Unidentified and the chips "Feral hog 2". | The buttons count the property's first listed `deer`-group species; every other species (other deer included) is a chip, whose tap adds one `unidentified` and whose long press sets its count | As recommended (S07-9 AC3 and AC6, notes) |
+| Q249 | The architect | "Start counting" shows "while the count's date is today and it has no end time" (6.1). Does that hold on "Edit entry" of a saved count too (one typed into the table today, or another phone's count), and what does it do there? | Yes: on a saved count it saves the form (D41) and opens the tally for that entry, keeping a start time already set | As recommended (S07-9 AC1). **Answered by the architect (2026-12-12):** Accepted, made exact. "Start counting" shows while the form's date is today and its end time is empty, on a new count and on "Edit entry" alike. On a saved count it runs the form's validations, saves the form's changes through `CensusService.update` (D41), sets the start time to now only when the count has none (a stored or typed start time is kept), sets `census.activeRun` to that entry, ends the session (D42) and puts the tally in the form's place, so Back returns to the count's Entry screen. It writes no position: the logged position and time are set once, when the entry was made (LOG-14). On a saved count that already has a start time the button reads "Continue counting". `census.activeRun` names one count: starting or continuing another moves it and writes nothing to the count it named before. This is also how a second phone joins a count once phones sync (D58). S07-9 AC1 is reworded |
+| Q250 | The architect | The widest ranges for the CHECKs (6.9 gives two examples). | `count` 0 to 1,000,000 (6.9); `quantity` 1 to 1,000,000; `temperature_f` -200 to 200; `wind_mph` 0 to 1,000; `age_years` 0 to 1,000; `weight_lb` over 0 to 1,000,000; `visible_acres` over 0 to 10,000,000 (6.9); `route_miles` over 0 to 100,000; exact: minutes 0 to 1439, cloud cover 0 to 100, `lactating` and `listed` 0 or 1 | As recommended (S07-1 AC5). **Answered by the architect (2026-12-12):** Accepted, with one change: `count` goes up to 1,000,000,000, not 1,000,000. A CHECK can't be widened later without rebuilding the table on every phone, and until then an older phone refuses the wider row (D63), so the bound must be one no count reaches. One line can hold a roost or a bat flight, and Texas bat caves run to millions. 1,000,000,000 still keeps every sum exact in a 64-bit integer. The form's 0 to 9,999 doesn't change. The others as recommended: `quantity` 1 to 1,000,000; `temperature_f` -200 to 200; `wind_mph` 0 to 1,000; `age_years` 0 to 1,000, both ends allowed; `weight_lb` over 0 to 1,000,000; `visible_acres` over 0 to 10,000,000; `route_miles` over 0 to 100,000; `start_minute` and `end_minute` 0 to 1439; `cloud_cover_pct` 0 to 100; `lactating` and `listed` 0 or 1. All thirteen columns and the CHECKs' wording are under "The architect's answers in full", below. S07-1 AC5's example is changed |
+| Q251 | The architect | The species file needs what 6.2 doesn't list: a display name for each group (for "Add a species"'s "Kind"), a plural for each species and class (for the tile's line, "14 bucks", "2 feral hogs"), and the label sets of `gameBird`, `waterfowl`, `predator`, `smallGame` and `nongame` (6.2 gives `deer`, `hoofed`, `hog`, `turkey` and `other`'s). And does About list the species file as a data source (D39)? | Add `name` to groups and `plural` to species and classes (data, D13); the five groups count with `count` (one class); no About row, since the file is the app's own list | As recommended (S07-2 AC2 to AC4). **Answered by the architect (2026-12-12):** Accepted, with three changes. The whole file is under "The architect's answers in full", below. (1) Every species and class also has a `singular`, the word after a count of 1. The name in lower case is wrong for "Rio Grande turkey" and "Virginia opossum", and for "Ducks", "Geese" and "Songbirds" ("1 duck", not "1 ducks"). (2) "Gray fox" has the plural "gray foxes"; the rule "add an s" gave "gray foxs". (3) `sandhill_crane` is in group `gameBird`, not `waterfowl`: TPWD's own definition of waterfowl says "Does not include Sandhill Crane" (Q253's page). Its labels (`count`) and its form box are the same in both groups. As recommended: the ten group names as S07-2 AC3 has them; `gameBird`, `waterfowl`, `predator`, `smallGame` and `nongame` count with `count`, because a group can move to a richer label set later with its stored lines still valid, and can't move back; and no About row, since D39 asks for one when a publisher's terms require a credit, and this is the app's own list of common names. `aged` stays in the file, used by no group in version 1. S07-2 AC2, AC4 and AC5 are reworded |
+| Q252 | The architect | The tile's line in 6.1 reads "90 deer: …". With white-tailed and mule deer both possible, is "deer" the species' word, or should it be its plural ("90 white-tailed deer: …")? | The species' plural from the file, so two deer species are told apart | "90 white-tailed deer: 14 bucks, …" (S07-3 AC16). **Answered by the architect (2026-12-12):** Accepted: the species' own word from the file, its `plural`, or its `singular` after a count of 1 (Q251): "90 white-tailed deer: 14 bucks, …", "1 coyote". A custom species' name stands as typed for both ("3 Red stag"). The same reading holds for the other "N deer" of design 6.6 and 6.7 (`censusSummary`'s "90 deer" and "96 deer identified", the advice's "72 deer identified"): the figures are per species (D60), so each deer species counted has its own word and its own figures, and two species are never added into one figure. Those texts are marked in their two rows; the analyst words the case of two deer species before S07-12 to S07-14 are built. S07-3 AC16 gains a clause |
+| Q253 | The architect | 6.2's groups list reads "`hog`, `turkey` and `gameBird` and `waterfowl` (the form's "Game birds" box)". Does a turkey check the PWD-888's "Game birds" box? | Yes: wild turkey is a game bird in Texas | `turkey`'s `formBox` is `gameBirds` (S07-2 AC3, S07-14 AC7). **Answered by the architect (2026-12-12):** Yes. TPWD's Outdoor Annual defines an upland game bird as "Wild turkey, wild grouse, …" (`https://tpwd.texas.gov/regulations/outdoor-annual/hunting/general-regulations/definitions`, read 2026-12-12). `formBox` is `gameBirds` for `turkey`, `gameBird` and `waterfowl`, `deer` for `deer`, and absent for the other six groups. A value this build doesn't know checks no box |
+| Q254 | The architect | `wind_direction` is "`N`, `NE`, … `NW`, `calm`, `variable`": eight compass points? | Eight: N, NE, E, SE, S, SW, W, NW, plus `calm` and `variable` | As recommended (S07-1 AC7, S07-8 AC5). **Answered by the architect (2026-12-12):** Yes, eight. The ten stored words, exactly: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`, `calm`, `variable` (the points in capitals, the two words in lower case). The value is the direction the wind blows from, as weather reports give it. The CSV's words are "N" to "NW", "Calm" and "Variable". With no list CHECK (D17), sixteen points can come later with no migration |
+| Q255 | The architect | The tally's four buttons count which species, and what does a chip add? 6.1 names the buttons Buck, Doe, Fawn, Unidentified and the chips "Feral hog 2". | The buttons count the property's first listed `deer`-group species; every other species (other deer included) is a chip, whose tap adds one `unidentified` and whose long press sets its count | As recommended (S07-9 AC3 and AC6, notes). **Answered by the architect (2026-12-12):** Accepted, made exact in three places. (1) The main species is the first listed species, in the picker's order (the file's, then custom species by name), whose group has `herdFigures`; with none listed, the file's first such species (white-tailed deer). It is read from the group's fact, not from the key `deer`, and it is one pure function in `core/domain/census/` (S07-3 AC19, new), because the tally and S07-12 AC1 both read it. (2) The four buttons are the classes `adultMale`, `adultFemale`, `young` and `unidentified`, in that order, with the main species' labels. (3) A chip shows its species' total, and a tap adds one line of class `unidentified`. "Set the count" opens with the number its button or chip shows and sets that number: for a chip, by writing the difference to the species' `unidentified` lines, and a total below what its other classes hold is refused under the field ("Enter a whole number from 3 to 9,999"). Nothing stored depends on any of this. S07-9 AC6 and its note are reworded |
 | Q256 | The main session | The spike's `google_sign_in` and `googleapis` are approved, but their lock file may bring packages from other publishers (for example `_discoveryapis_commons`, published by google.dev). O69 and O72 asked the owner about such packages for the app. Does the spike, outside the app and never shipped, need that? | No question to the owner unless a package outside google.dev, flutter.dev, dart.dev and tools.dart.dev appears; list them in the handoff | Listed in S07-18's handoff (AC2); the main session decides. **Answered by the main session (2026-12-12):** moot. The spike uses `google_sign_in` 7.2.0 and `http` 1.7.0 only; every package in its lock is from flutter.dev or dart.dev, apart from Flutter's own template's (as in `app/`). `googleapis` was left out because it needs `_discoveryapis_commons` (google.dev), so no question goes to the owner now. Whether the real sync code uses `googleapis` is the sync design pass's question |
-| Q257 | The architect | Which `references.json` ids, titles and addresses do census's sourced advice cite? | Five references from design 13: `tpwd_epxt_census` (Appendix A), `tpwd_spotlight_surveys` (Appendix L), `tpwd_herd_composition` (Appendix M), `tpwd_epxt_guidelines` (the guidelines, "Census"), `tpwd_deer_census_techniques`; `retrievedOn` 2026-12-12 | As recommended (S07-3 AC17) |
-| Q258 | The architect | 6.6 doesn't say how many decimals the age and the gross score take. | Age one decimal (0.5, 1.5, …); gross score three, like the other measures (eighths) | As recommended ("Fields and their rules") |
-| Q259 | The architect | The census CSV's "Last changed at (UTC)" is "the entry's or the survey's, the later". A count changed in the form writes only lines, so that time wouldn't move. Include the lines? | Yes: the latest of the entry, the survey and its lines (live or deleted) | As recommended (S07-15 AC4). The header and its place don't change, only what the value reads |
-| Q260 | The architect | S07-16 saves readings "as it is built, as a count is". `readings` is one JSON list in one row, and rule 5 uses any readable readings, so a half-entered measurement applies to the runs in its dates while it is entered. Is that intended? | Save each stop as it is entered (one merge field rewritten, D61), and show "12 readings so far" on the row; a half-entered measurement applies like any other | As recommended (S07-16 AC5) |
+| Q257 | The architect | Which `references.json` ids, titles and addresses do census's sourced advice cite? | Five references from design 13: `tpwd_epxt_census` (Appendix A), `tpwd_spotlight_surveys` (Appendix L), `tpwd_herd_composition` (Appendix M), `tpwd_epxt_guidelines` (the guidelines, "Census"), `tpwd_deer_census_techniques`; `retrievedOn` 2026-12-12 | As recommended (S07-3 AC17). **Answered by the architect (2026-12-12):** The five references as recommended, with other ids. Ids are permanent (D13), and three of the recommended ones don't say which edition or appendix they are, which LOG-13's other ecoregions will need. They follow `ecoregions.json`'s `tpwd_guidelines_epxt`: `tpwd_guidelines_epxt_appendix_a_census`, `tpwd_guidelines_epxt_appendix_l`, `tpwd_guidelines_epxt_appendix_m`, `tpwd_guidelines_epxt_census` and `tpwd_deer_census_techniques`. Their titles and addresses, and which advice cites each, are under "The architect's answers in full", below. Every quote was found again in the files fetched on 2026-12-12, so `retrievedOn` is 2026-12-12. The file's `updated` becomes the day it is changed, 2026-12-12 or later (the parser refuses a `retrievedOn` after it), and the existing tests that pin the file whole change with it. S07-3 AC17 is reworded |
+| Q258 | The architect | 6.6 doesn't say how many decimals the age and the gross score take. | Age one decimal (0.5, 1.5, …); gross score three, like the other measures (eighths) | As recommended ("Fields and their rules"). **Answered by the architect (2026-12-12):** Accepted. Age: 0 to 40, at most one decimal. Gross score: 0 to 500, at most three decimals. In `measurements` every value is a JSON number: the two point counts as whole numbers (`4`), the six inch measures as typed (`16.25`, `142.625`); a reader takes `4` and `4.0` alike. A measure the user clears has its key removed, never set to null |
+| Q259 | The architect | The census CSV's "Last changed at (UTC)" is "the entry's or the survey's, the later". A count changed in the form writes only lines, so that time wouldn't move. Include the lines? | Yes: the latest of the entry, the survey and its lines (live or deleted) | As recommended (S07-15 AC4). The header and its place don't change, only what the value reads. **Answered by the architect (2026-12-12):** Accepted: column 26 is the latest `updated_at` of the entry, the survey and all the survey's lines, deleted lines included (an undone tap changed the count), and is the same on every row of that survey. The harvest file's column 27 is the later `updated_at` of the entry and the harvest record. S07-15 AC4 is reworded |
+| Q260 | The architect | S07-16 saves readings "as it is built, as a count is". `readings` is one JSON list in one row, and rule 5 uses any readable readings, so a half-entered measurement applies to the runs in its dates while it is entered. Is that intended? | Save each stop as it is entered (one merge field rewritten, D61), and show "12 readings so far" on the row; a half-entered measurement applies like any other | As recommended (S07-16 AC5). **Answered by the architect (2026-12-12):** Yes, it is intended: readings are saved stop by stop, and the measurement applies as it stands (D61's one merge group, rewritten whole). Two things made exact. The stored list is `[[left, right], …]` in whole yards, in route order with the start first, and a stop is written only when both its sides are valid, so the list is always readable (one half-typed stop would make the whole list read as "no readings", design 6.2). And no "so far" is shown: a row can't tell a finished list from an unfinished one without a stored flag, and none is added. The row and every figure's source line already say "From 12 visibility readings". If the phone review finds partly entered acres misleading, the answer is one piece of advice that compares the number of readings with the route's miles (Appendix L's tenth of a mile), which stores nothing. S07-16 AC5 is reworded |
+
+### The architect's answers in full
+
+Added by the architect on 2026-12-12. Q249 to Q255 and Q257 to Q260 are
+answered in their rows. No answer needs the owner, so Q261 is still the
+next number. No table or column of S07-1 changes; one CHECK's range
+does (`count`, Q250). Where an answer differs from the recommendation:
+Q250 (`count`'s range), Q251 (`singular`, "gray foxes", sandhill crane's
+group), Q257 (the ids) and Q260 (no "so far"). Q249 and Q255 are the
+recommendation made exact.
+
+Story wording changed for the answers, each place dated: S07-1 AC5;
+S07-2 AC2 to AC5; S07-3 AC16, AC17 and AC19 (new); S07-9 AC1, AC6 and
+its note on the main species; S07-11 AC5; S07-15 AC4; S07-16 AC5; and
+two text rows for Q252. One thing no question asked is added to "Fields
+and their rules": Temperature's reader takes a minus sign.
+
+**Q250: the number columns' CHECKs (S07-1 AC5).** Thirteen columns. The
+range is part of the CHECK with the type (D63).
+
+| Table | Column | Null allowed | Type and range |
+| --- | --- | --- | --- |
+| `census_surveys` | `start_minute`, `end_minute` | Yes | Integer, 0 to 1439 |
+| `census_surveys` | `temperature_f` | Yes | Integer, -200 to 200 |
+| `census_surveys` | `wind_mph` | Yes | Integer, 0 to 1,000 |
+| `census_surveys` | `cloud_cover_pct` | Yes | Integer, 0 to 100 |
+| `census_counts` | `count` | No | Integer, 0 to 1,000,000,000 |
+| `harvest_records` | `quantity` | No | Integer, 1 to 1,000,000 |
+| `harvest_records` | `age_years` | Yes | Real, 0 to 1,000, both ends allowed |
+| `harvest_records` | `weight_lb` | Yes | Real, over 0, up to 1,000,000 |
+| `harvest_records` | `lactating` | Yes | Integer, 0 or 1 |
+| `route_visibility` | `visible_acres` | Yes | Real, over 0, up to 10,000,000 |
+| `route_visibility` | `route_miles` | Yes | Real, over 0, up to 100,000 |
+| `property_species` | `listed` | Yes | Integer, 0 or 1 |
+
+The five wordings, one of each kind. The architect ran them against
+SQLite 3.53.1 in a throwaway script: each refuses text, a fraction in an
+INTEGER column, a value just outside its range and an infinite number,
+and accepts both ends of its range and NULL where the column allows it.
+
+```
+CHECK (typeof(count) = 'integer' AND count BETWEEN 0 AND 1000000000)
+CHECK (temperature_f IS NULL OR (typeof(temperature_f) = 'integer' AND temperature_f BETWEEN -200 AND 200))
+CHECK (lactating IS NULL OR (typeof(lactating) = 'integer' AND lactating IN (0, 1)))
+CHECK (age_years IS NULL OR (typeof(age_years) = 'real' AND age_years >= 0 AND age_years <= 1000))
+CHECK (weight_lb IS NULL OR (typeof(weight_lb) = 'real' AND weight_lb > 0 AND weight_lb <= 1000000))
+```
+
+**Q251, Q253: `species.json` in full (S07-2).**
+
+The header follows `counties.json`: `format` 1, `version` 1, `updated`,
+and `source` with `name`, `url` and `retrievedOn` (the day of AC7's
+check). The source is the app's own list of common names, checked
+against TPWD's species pages
+(`https://tpwd.texas.gov/huntwild/wild/species/`) and hunting
+regulations; no terms apply and About gains no row. Three lists follow,
+each in the order the app shows it:
+
+- `classLabels`: each set has a `key` and `classes`, a list in the order
+  of the columns and buttons; each class has `class` (the class key),
+  `label`, `singular` and `plural`.
+- `groups`: each has `key`, `name`, `labels` (a label set's key),
+  `herdFigures`, `antlers` and `lactation` (true or false), and
+  `formBox` only where it has one.
+- `species`: each has `key`, `name`, `singular`, `plural`, `group` and
+  `listed` (true or false).
+
+`classLabels`:
+
+| Set | Class | `label` | `singular` | `plural` |
+| --- | --- | --- | --- | --- |
+| `deer` | `adultMale` | Buck | buck | bucks |
+| `deer` | `adultFemale` | Doe | doe | does |
+| `deer` | `young` | Fawn | fawn | fawns |
+| `deer` | `unidentified` | Unidentified | unidentified | unidentified |
+| `turkey` | `adultMale` | Gobbler | gobbler | gobblers |
+| `turkey` | `adultFemale` | Hen | hen | hens |
+| `turkey` | `young` | Poult | poult | poults |
+| `turkey` | `unidentified` | Unidentified | unidentified | unidentified |
+| `hog` | `adultMale` | Boar | boar | boars |
+| `hog` | `adultFemale` | Sow | sow | sows |
+| `hog` | `young` | Piglet | piglet | piglets |
+| `hog` | `unidentified` | Unidentified | unidentified | unidentified |
+| `sexed` | `adultMale` | Male | male | males |
+| `sexed` | `adultFemale` | Female | female | females |
+| `sexed` | `young` | Young | young | young |
+| `sexed` | `unidentified` | Unidentified | unidentified | unidentified |
+| `aged` | `adult` | Adult | adult | adults |
+| `aged` | `young` | Young | young | young |
+| `aged` | `unidentified` | Unidentified | unidentified | unidentified |
+| `count` | `unidentified` | Count | count | count |
+
+`groups`:
+
+| `key` | `name` | `labels` | `herdFigures` | `antlers` | `lactation` | `formBox` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `deer` | Deer | `deer` | true | true | true | `deer` |
+| `hoofed` | Other hoofed animals | `sexed` | false | false | false | — |
+| `hog` | Feral hogs | `hog` | false | false | false | — |
+| `turkey` | Turkeys | `turkey` | false | false | false | `gameBirds` |
+| `gameBird` | Game birds | `count` | false | false | false | `gameBirds` |
+| `waterfowl` | Waterfowl | `count` | false | false | false | `gameBirds` |
+| `predator` | Predators | `count` | false | false | false | — |
+| `smallGame` | Small game | `count` | false | false | false | — |
+| `nongame` | Nongame | `count` | false | false | false | — |
+| `other` | Other | `count` | false | false | false | — |
+
+`species` (32; `listed` is true for the six marked, false for the rest):
+
+| `key` | `name` | `singular` | `plural` | `group` | Listed |
+| --- | --- | --- | --- | --- | --- |
+| `white_tailed_deer` | White-tailed deer | white-tailed deer | white-tailed deer | `deer` | Yes |
+| `mule_deer` | Mule deer | mule deer | mule deer | `deer` | |
+| `axis_deer` | Axis deer | axis deer | axis deer | `deer` | |
+| `fallow_deer` | Fallow deer | fallow deer | fallow deer | `deer` | |
+| `sika_deer` | Sika deer | sika deer | sika deer | `deer` | |
+| `pronghorn` | Pronghorn | pronghorn | pronghorn | `hoofed` | |
+| `javelina` | Javelina | javelina | javelinas | `hoofed` | |
+| `aoudad` | Aoudad | aoudad | aoudad | `hoofed` | |
+| `blackbuck` | Blackbuck | blackbuck | blackbuck | `hoofed` | |
+| `nilgai` | Nilgai | nilgai | nilgai | `hoofed` | |
+| `feral_hog` | Feral hog | feral hog | feral hogs | `hog` | Yes |
+| `rio_grande_turkey` | Rio Grande turkey | Rio Grande turkey | Rio Grande turkeys | `turkey` | Yes |
+| `eastern_turkey` | Eastern turkey | eastern turkey | eastern turkeys | `turkey` | |
+| `bobwhite_quail` | Bobwhite quail | bobwhite quail | bobwhite quail | `gameBird` | Yes |
+| `scaled_quail` | Scaled quail | scaled quail | scaled quail | `gameBird` | |
+| `mourning_dove` | Mourning dove | mourning dove | mourning doves | `gameBird` | Yes |
+| `white_winged_dove` | White-winged dove | white-winged dove | white-winged doves | `gameBird` | |
+| `sandhill_crane` | Sandhill crane | sandhill crane | sandhill cranes | `gameBird` | |
+| `ducks` | Ducks | duck | ducks | `waterfowl` | |
+| `geese` | Geese | goose | geese | `waterfowl` | |
+| `coyote` | Coyote | coyote | coyotes | `predator` | Yes |
+| `bobcat` | Bobcat | bobcat | bobcats | `predator` | |
+| `gray_fox` | Gray fox | gray fox | gray foxes | `predator` | |
+| `raccoon` | Raccoon | raccoon | raccoons | `predator` | |
+| `striped_skunk` | Striped skunk | striped skunk | striped skunks | `predator` | |
+| `mountain_lion` | Mountain lion | mountain lion | mountain lions | `predator` | |
+| `cottontail_rabbit` | Cottontail rabbit | cottontail rabbit | cottontail rabbits | `smallGame` | |
+| `black_tailed_jackrabbit` | Black-tailed jackrabbit | black-tailed jackrabbit | black-tailed jackrabbits | `smallGame` | |
+| `fox_squirrel` | Fox squirrel | fox squirrel | fox squirrels | `smallGame` | |
+| `nine_banded_armadillo` | Nine-banded armadillo | nine-banded armadillo | nine-banded armadillos | `nongame` | |
+| `virginia_opossum` | Virginia opossum | Virginia opossum | Virginia opossums | `nongame` | |
+| `songbirds` | Songbirds | songbird | songbirds | `nongame` | |
+
+How the words are read (S07-2 AC6, S07-3):
+
+- After a count of 1 the `singular` is used, otherwise the `plural`: "1
+  buck, 3 does", "1 duck", "2 feral hogs". No code puts a file word in
+  lower case; a plural's first letter is capitalized where it starts a
+  header or a label ("Bucks", "Bucks to does").
+- A custom species has only its name, which stands as typed for both ("3
+  Red stag").
+- A class key that a species' label set doesn't name (an `adult` line on
+  a deer, or lines kept after a custom species changed kind) reads as
+  design 6.2's unknown class: in the species' total, in no ratio,
+  labeled "Other".
+- A group whose `labels` names no set in the file counts with `count`; a
+  fact that is absent is false; a `formBox` this build doesn't know
+  checks no box.
+- `aged` is used by no group in version 1. It stays because `adult` is
+  one of the five permanent class keys (the CSV's "Adult"), and a group
+  can take the set in a later version of the file with no migration.
+
+**Q257: the five references (S07-3 AC17).** Added after the three the
+file has, in this order, each with the publisher "Texas Parks and
+Wildlife Department" and `retrievedOn` "2026-12-12". The ids go in
+`ReferenceIds` (`core/domain/advice.dart`). `B` stands for
+`https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/`
+and `P` for `https://tpwd.texas.gov/publications/pwdpubs/media/`; the
+file holds each address whole.
+
+| `id` | `title` | `url` | Cited by |
+| --- | --- | --- | --- |
+| `tpwd_guidelines_epxt_appendix_a_census` | Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies) | `B` + `app_a_census.pdf` | Three counts or 15 miles, and the methods for deer (its page 1); the data asked of each deer harvested (its page 2) |
+| `tpwd_guidelines_epxt_appendix_l` | Appendix L: Conducting White-tailed Deer Spotlight Surveys in Central Texas | `B` + `Appendix%20L%20Conducting%20White-tailed%20Deer%20Spotlight%20Surveys%20in%20Central%20Texas.pdf` | The two counting rules; "Acres per deer needs the route's visible acres."; readings over 250 yards; "Based on" for the route changed after it was measured |
+| `tpwd_guidelines_epxt_appendix_m` | Appendix M: Herd Composition: An Essential Element of White-tailed Deer Population and Harvest Management in Central Texas | `B` + `Appendix%20M%20Herd%20Composition-%20An%20Essential%20Element%20of%20White-tailed%20Deer%20Population%20and%20Harvest%20Management%20in%20Central%20Texas%20.pdf` (TPWD's file name has that last `%20`) | 100 deer identified |
+| `tpwd_guidelines_epxt_census` | Comprehensive Wildlife Management Planning Guidelines for the Edwards Plateau and Cross Timbers & Prairies Ecological Regions: Census | `P` + `pwd_bk_w7000_0788.pdf#page=35` | The note on small acreages |
+| `tpwd_deer_census_techniques` | Deer Census Techniques (PWD BK W7000-083) | `P` + `pwd_bk_w7000_0083.pdf#page=3` | Wind and cloud cover |
+
+The longest title is 133 characters (the limit is 150). The file's
+`version` becomes 2 and its `updated` the day it is changed (2026-12-12
+or later: the parser refuses a `retrievedOn` after it). Tests that pin
+the file as it is today change with it, each with a dated "S07-3 (2026)"
+comment and none weakened: `references_test.dart` (version 1, `updated`),
+`references_qa_test.dart` (exactly three references, every link on
+`comptroller.texas.gov`, the longest title 117) and
+`data_file_format_test.dart` (S02-22 AC5's version, `updated` and hash).
 
 ## Phone checks
 

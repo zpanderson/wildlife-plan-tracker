@@ -34,6 +34,82 @@ every reference also names what to search for.
 > App code is the same at this revision's commit (`97504e0`) as at
 > `e43b36e`, so the line numbers hold.
 
+> **Round 3 (2026-12-12): the backlog's questions.** The analyst's
+> backlog asked the architect Q249 to Q260
+> (`docs/backlog/sprint-07.md`, "Open questions"). The answers are in
+> its rows, and the CHECKs, the species file and the references are
+> written out there under "The architect's answers in full". No decision
+> is amended, no table or column changes, and nothing went to the owner.
+> What the answers change or add here:
+>
+> - **6.9, a changed example (Q250).** `count`'s CHECK goes to
+>   1,000,000,000, where the example reads 1,000,000. A CHECK can't be
+>   widened later without rebuilding the table on every phone, and one
+>   line can hold a roost or a bat flight of millions. The other ranges:
+>   `quantity` 1 to 1,000,000; `temperature_f` -200 to 200; `wind_mph` 0
+>   to 1,000; `age_years` 0 to 1,000; `weight_lb` over 0 to 1,000,000;
+>   `route_miles` over 0 to 100,000; `visible_acres` as printed. The
+>   wordings were run against SQLite 3.53.1 in a throwaway script.
+> - **6.2, wind (Q254).** Eight compass points, so ten stored words:
+>   `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`, `calm`, `variable`. The
+>   value is the direction the wind blows from.
+> - **6.2, the species file (Q251, Q253).** A group has a `name`. Every
+>   species and class has a `singular` and a `plural` beside its name or
+>   label, written out, because lower case is wrong for "Rio Grande
+>   turkey" and "Ducks". `gameBird`, `waterfowl`, `predator`, `smallGame`
+>   and `nongame` count with `count`: a group can move to a richer set
+>   later with its stored lines still valid, and can't move back. `aged`
+>   is used by no group in version 1. `formBox` is `deer` or `gameBirds`;
+>   a turkey checks "Game birds". **A correction to 6.2's table:**
+>   `sandhill_crane` is in `gameBird`, not `waterfowl`. TPWD's Outdoor
+>   Annual defines waterfowl as "Ducks (including teal), geese,
+>   mergansers, and coots. Does not include Sandhill Crane", and an
+>   upland game bird as "Wild turkey, wild grouse, …"
+>   (`https://tpwd.texas.gov/regulations/outdoor-annual/hunting/general-regulations/definitions`,
+>   read 2026-12-12). A class key that a species' label set doesn't name
+>   reads as the unknown class of 6.2's table. About gains no row (D39).
+> - **6.1, 6.6 and 6.7, "90 deer" (Q252).** It was shorthand. The app
+>   writes the species' own word ("90 white-tailed deer", "1 coyote"),
+>   on the tile, in `censusSummary` and in the advice on 100 identified
+>   deer. Each deer species has its own figures (D60); two species are
+>   never added into one figure.
+> - **6.1, "Start counting" on a saved count (Q249).** It shows on "Edit
+>   entry" too, while the form's date is today and its end time is
+>   empty. There it saves the form's changes (D41), sets the start time
+>   only when the count has none, writes no position, moves
+>   `census.activeRun` to that count and opens the tally; with a start
+>   time already stored it reads "Continue counting". This is how a
+>   second phone will join a count (D58).
+> - **6.1, the tally (Q255).** The four buttons count the main species:
+>   the first listed species whose group has `herdFigures`, else the
+>   file's first such species. One pure function says which. Every other
+>   species is a chip: a tap adds one `unidentified`; "Set the count"
+>   sets the number the chip shows, the species' total, through its
+>   `unidentified` lines.
+> - **6.6, three field rules (Q258).** Age takes one decimal, the gross
+>   score three. In `measurements` every value is a JSON number, and a
+>   cleared measure's key is removed, never set to null. Not asked, and
+>   found on the way: Temperature's reader takes a minus sign, which the
+>   app's `readDecimal` (`core/domain/number_input.dart`) refuses.
+> - **6.8, "Last changed at" (Q259).** The census file's column 26 is
+>   the latest `updated_at` of the entry, the survey and its lines,
+>   deleted lines included. The harvest file's column 27 is the later of
+>   the entry's and the record's.
+> - **6.3 rule 5 and S07-16, readings (Q260).** Readings are saved stop
+>   by stop and the measurement applies as it stands. The stored list is
+>   `[[left, right], …]` in whole yards, in route order with the start
+>   first, and a stop is written only when both sides are valid, so the
+>   list is always readable. No "finished" flag is stored.
+> - **Section 13, the references' ids (Q257).** In `references.json`:
+>   `tpwd_guidelines_epxt_appendix_a_census`,
+>   `tpwd_guidelines_epxt_appendix_l`, `tpwd_guidelines_epxt_appendix_m`,
+>   `tpwd_guidelines_epxt_census` (the complete guidelines at
+>   `#page=35`) and `tpwd_deer_census_techniques` (at `#page=3`), named
+>   after `ecoregions.json`'s `tpwd_guidelines_epxt` so that another
+>   ecoregion's edition can be added beside them (risk 9). The five
+>   files were fetched again on 2026-12-12 and each quote of section 5
+>   that the advice uses was found on the page named.
+
 Sprint 7 (v0.7.0) builds the MVP part of "Census and wildlife
 observations": survey forms (CEN-1), the spotlight route and its runs
 (CEN-3), the herd figures (CEN-4), harvest records (CEN-6), the species
