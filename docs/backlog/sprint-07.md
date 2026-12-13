@@ -717,8 +717,13 @@ Data and its parser. The owner reviews the list on the phone (O81).
    definition of waterfowl. All 32 are written out in "The architect's
    answers in full".) [unit]
 5. Given the bundled file, then a test holds: keys unique within each
-   list; every key matches `^[a-z][a-z0-9_]*$` and so never starts with
-   `custom.` and has no dot; every species' group and every group's
+   list; every species key and label-set key matches `^[a-z][a-z0-9_]*$`,
+   and the group and class keys are design 6.2's (`gameBird`,
+   `smallGame`, `adultMale` and the like match `^[a-z][a-zA-Z0-9_]*$`),
+   so no key starts with `custom.` or has a dot (corrected on
+   2026-12-13 by the main session: AC3 and design 6.2 name camel-case
+   group and class keys, which are stored and permanent; S07-2's
+   reading 1); every species' group and every group's
    label set is in the file; every label set names only the five class
    keys; and the 32 species keys, the 10 group keys and the 6 label-set
    keys are pinned whole, so a rename fails the test. (Added 2026-12-12,
@@ -852,9 +857,11 @@ each number as printed.
 6. Given rounding, then each figure is rounded once, when shown, to two
    decimals, half up, from the unrounded sums: a ratio of two whole
    counts in whole-number arithmetic (1 / 8 gives "0.13"; 5 / 8 gives
-   "0.63"), acres per deer as `practice_progress.dart` rounds hundredths;
-   a value whose binary form sits just under a half (2.675) still rounds
-   up ("2.68"). Per-run figures are never averaged. [unit]
+   "0.63"), acres per deer to hundredths, half up on its shortest
+   decimal text, so a value whose binary form sits just under a half
+   (2.675) still rounds up ("2.68") (corrected on 2026-12-13 by the main
+   session: `practice_progress.dart`'s `(value * 100).round()` gives
+   2.67 there, so it isn't the model; S07-3's reading 2). Per-run figures are never averaged. [unit]
 7. Given a line whose class this build doesn't know, then it counts in
    its species' total (so in acres per deer) and in no ratio, labeled
    "Other"; given a species key in neither the file nor the property's

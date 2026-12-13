@@ -143,6 +143,8 @@ app/                         Flutter project (package: wildlife_plan_tracker)
     core/domain/             pure Dart: models and rules (no Flutter or Drift
                              imports, nothing from outside core/domain/, no
                              clock or time zone reads)
+    core/domain/census/      census rules: species, visible acres by date,
+                             TPWD's herd figures, count lines (census.md)
     core/data/               Drift database, tables, repositories
     core/catalog/            catalog loading
     core/map/                map rules and the MapSurface seam (map.md, D21);
