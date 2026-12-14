@@ -84,18 +84,10 @@ void main() {
       return expectRefused(nonFiniteNumbers, update: true);
     });
 
-    test(
-      'QA S07-4 AC11 (round 2, D07-2): readings that are not finite '
-      'numbers are refused as invalid on an update, writing nothing',
-      () {
-        return expectRefused(nonFiniteReadings, update: true);
-      },
-      skip:
-          'D07-2: MeasurementFields.changesFrom builds the readings JSON '
-          '(jsonEncode) before RouteVisibilityRepository.update runs the '
-          'rules, so it throws a JsonUnsupportedObjectError, not WriteRefused '
-          'invalid',
-    );
+    test('QA S07-4 AC11 (round 2, D07-2): readings that are not finite '
+        'numbers are refused as invalid on an update, writing nothing', () {
+      return expectRefused(nonFiniteReadings, update: true);
+    });
 
     test('QA S07-4 AC9 (round 2): after the first measurement is deleted, '
         'the next is a UUID v4 and the first stays deleted; another route '
