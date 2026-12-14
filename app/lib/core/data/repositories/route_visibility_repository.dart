@@ -80,22 +80,43 @@ final class MeasurementFields {
     notes: Value(notes),
   );
 
-  /// The columns whose value differs from [opened]'s (D41). The acres,
-  /// the readings and the miles are one merge group (design 6.2): a change
-  /// to any writes the three.
-  RouteVisibilityCompanion changesFrom(MeasurementFields opened) {
+  /// The readings as [_readingsText] would give them, compared without
+  /// encoding them: a reading that isn't a finite number gives a key here,
+  /// where `jsonEncode` throws (D07-2). Two keys are equal exactly when
+  /// the two texts are, since JSON writes a number as its `toString`.
+  String? get _readingsKey => readings == null
+      ? null
+      : [for (final r in readings!) '${r.left},${r.right}'].join(';');
+
+  /// The columns [changesFrom] writes, found without building their
+  /// values, so the rules can run on them first (S07-4 AC11, D07-2).
+  Set<String> changedColumnsFrom(MeasurementFields opened) {
     final measure =
         visibleAcres != opened.visibleAcres ||
-        _readingsText != opened._readingsText ||
+        _readingsKey != opened._readingsKey ||
         routeMiles != opened.routeMiles;
+    return {
+      if (_dateText != opened._dateText) 'effective_from',
+      if (measure) ...['visible_acres', 'readings', 'route_miles'],
+      if (notes != opened.notes) 'notes',
+    };
+  }
+
+  /// The columns whose value differs from [opened]'s (D41). The acres,
+  /// the readings and the miles are one merge group (design 6.2): a change
+  /// to any writes the three. Encodes the readings: run the rules on
+  /// [changedColumnsFrom] first.
+  RouteVisibilityCompanion changesFrom(MeasurementFields opened) {
+    final changed = changedColumnsFrom(opened);
+    final measure = changed.contains('readings');
     return RouteVisibilityCompanion(
-      effectiveFrom: _dateText == opened._dateText
-          ? const Value.absent()
-          : Value(_dateText),
+      effectiveFrom: changed.contains('effective_from')
+          ? Value(_dateText)
+          : const Value.absent(),
       visibleAcres: measure ? Value(visibleAcres) : const Value.absent(),
       readings: measure ? Value(_readingsText) : const Value.absent(),
       routeMiles: measure ? Value(routeMiles) : const Value.absent(),
-      notes: notes == opened.notes ? const Value.absent() : Value(notes),
+      notes: changed.contains('notes') ? Value(notes) : const Value.absent(),
     );
   }
 }
@@ -205,14 +226,13 @@ class RouteVisibilityRepository extends StampedRepository {
       if (row == null || row.deletedAt != null) {
         throw WriteRefused(WriteRefusalReason.gone, 'no live measurement $id');
       }
-      final changes = now.changesFrom(opened);
-      final columns = changes.toColumns(false).keys;
+      final columns = now.changedColumnsFrom(opened);
       refuseInvalid(now.errors(today), columns: columns);
       if (columns.isEmpty) return row.toInfo();
       return (await writer.update(
         db.routeVisibility,
         id,
-        changes,
+        now.changesFrom(opened),
         s,
       ))!.toInfo();
     });

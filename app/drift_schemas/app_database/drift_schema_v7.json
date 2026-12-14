@@ -1312,7 +1312,11 @@
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": []
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const StoredSizeBytesConverter()",
+              "dart_type_name": "int?"
+            }
           },
           {
             "name": "drive_file_id",

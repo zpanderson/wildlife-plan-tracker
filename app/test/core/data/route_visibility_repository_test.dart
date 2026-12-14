@@ -195,4 +195,38 @@ void main() {
       'visible_acres: 420.0 -> 380.0',
     ]);
   });
+
+  test('S07-4 AC11 (D07-2): the columns an update checks are the ones it '
+      'writes, found without encoding the readings', () {
+    final forms = <MeasurementFields>[
+      const MeasurementFields(),
+      acres420,
+      const MeasurementFields(visibleAcres: 420, notes: 'Measured again'),
+      MeasurementFields(effectiveFrom: DateTime.utc(2026, 7, 1)),
+      const MeasurementFields(readings: [(left: 60, right: 40)]),
+      const MeasurementFields(readings: [(left: 60.0, right: 40)]),
+      const MeasurementFields(readings: [(left: 6, right: 40)]),
+      const MeasurementFields(readings: [(left: 60, right: 40)], routeMiles: 2),
+      const MeasurementFields(readings: []),
+    ];
+    for (final opened in forms) {
+      for (final now in forms) {
+        expect(
+          now.changedColumnsFrom(opened),
+          now.changesFrom(opened).toColumns(false).keys.toSet(),
+          reason: '$opened -> $now',
+        );
+      }
+    }
+    const infinite = MeasurementFields(
+      readings: [(left: double.infinity, right: 10)],
+    );
+    expect(infinite.changedColumnsFrom(infinite), isEmpty);
+    expect(infinite.changedColumnsFrom(acres420), {
+      'visible_acres',
+      'readings',
+      'route_miles',
+      'notes',
+    });
+  });
 }

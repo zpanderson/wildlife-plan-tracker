@@ -1101,7 +1101,7 @@ each number as printed.
 
 ### S07-4 Saving, deleting and restoring a census record
 
-Status: Failed QA (QA round 2, 2026-12-13: D07-2 minor, AC11; the other eleven pass; `docs/qa/sprint-07-report.md`)
+Status: Ready for QA (retest D07-2)
 Traces: CEN-1, CEN-6, CEN-8, LOG-9, LOG-14, NFR-3, NFR-4, NFR-15, D3, D5, D11, D41, D45, D57, D58, D59, D61; design 6.2 (the registry's rules), 6.4, 6.10
 
 Plumbing; nothing a user sees changes. One service owns a census write
@@ -1315,6 +1315,40 @@ across repositories (D10).
   `dart run tool/test_shards.dart --shard k --of 3 --run`: shard 1,
   3,615 passed and 3 skipped; shard 2, 3,599 passed and 1 skipped;
   shard 3, 3,731 passed and 8 skipped.
+
+**Fixed D07-2 (developer, 2026-12-14, on `2df2601`):** both updates now
+run the rules before they encode anything, in the same one transaction
+per save. `HarvestRecordRepository._changes` checks the changed columns
+(with `measurements` when a measure changed) before
+`applyMeasureChanges` encodes the measures.
+`RouteVisibilityRepository.update` checks
+`MeasurementFields.changedColumnsFrom(opened)`, new: the columns
+`changesFrom` writes, found by comparing the readings as text built
+from each number's `toString` (equal exactly when their JSON is) rather
+than by `jsonEncode`; `changesFrom` is built on it and encodes only
+after the rules pass. A non-finite measure or reading on an update is
+now `WriteRefused` `invalid`, writing nothing. QA's two tests `QA S07-4
+AC11 (round 2, D07-2): …` (`app/test/core/data/
+harvest_record_repository_qa_test.dart`,
+`route_visibility_repository_qa_test.dart`) have their `skip` removed
+(both failed before the fix, and pass with it; `dart format` reflowed
+their headers, nothing else). New test: `S07-4 AC11 (D07-2): the
+columns an update checks are the ones it writes, found without encoding
+the readings` (`route_visibility_repository_test.dart`). The other
+census write paths were checked for the same order and have none:
+`CensusSurveyRepository` encodes nothing; both `addForEntry` paths and
+`CensusService.add` run `refuseInvalid` on every field first;
+`CensusCountRepository` checks its counts before writing.
+Files: `app/lib/core/data/repositories/harvest_record_repository.dart`,
+`app/lib/core/data/repositories/route_visibility_repository.dart` and
+the three tests above. Checks: from `app/`, `build_runner` wrote nothing new; `flutter analyze` no
+issues; `dart format --set-exit-if-changed lib test` clean;
+`test/core/data` and `test/drift`, 1,881 passed and 1 skipped; the
+committed shards one at a time (`dart run tool/test_shards.dart --shard
+k --of 3 --run`, `TMPDIR` on disk): shard 1, 3,331 passed and 7
+skipped; shard 2, 3,951 passed and 2 skipped; shard 3, 3,730 passed and
+3 skipped (11,012 passed, 12 skipped: round 1's 12; QA's 3 D07 tests
+now run). Status left for QA.
 
 ### S07-5 The species list (CEN-7)
 
@@ -2214,7 +2248,7 @@ written.
 
 ### S07-17 Tolerant reads of `documents.size_bytes`
 
-Status: Failed QA (QA round 2, 2026-12-13: D07-1 minor, the v7 schema dump not regenerated; AC1 to AC3 pass; `docs/qa/sprint-07-report.md`)
+Status: Ready for QA (retest D07-1)
 Traces: D16, D17, O15, SYN-10; v0.6.0 observation 35 (`sprint-06.md`, "Out of scope for v0.6.0")
 
 Plumbing; nothing a user sees changes.
@@ -2319,6 +2353,18 @@ database and backup tests, `test/core/data/write/`, `test/drift/` and
 
 Not done here, by the notes: whether a restore or a merge refuses or
 cleans such values (the sync design pass, observation 3).
+
+**Fixed D07-1 (developer, 2026-12-14, on `2df2601`):**
+`app/drift_schemas/app_database/drift_schema_v7.json` deleted and made
+again with `dart run drift_dev make-migrations` (from `app/`; exit 0, and
+a second run exits 0 with no change). Only that file changed: five
+lines, `documents.size_bytes`' `type_converter`
+(`const StoredSizeBytesConverter()`, `int?`); `database.steps.dart` and
+the generated schema tests are unchanged. QA's test `QA S07-17 (round 2,
+D07-1): the committed v7 schema dump is today's: …`
+(`app/test/drift/app_database/migration_v6_to_v7_qa_test.dart`) has its
+`skip` removed and passes. Checks: as under S07-4's D07-2 fix. Status
+left for QA.
 
 ### S07-18 Drive sharing spike: two accounts, one folder, `drive.file`
 

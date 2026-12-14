@@ -50,32 +50,25 @@ void main() {
       }
     });
 
-    test(
-      'QA S07-4 AC11 (round 2, D07-2): a measure that is not a finite '
-      'number is refused as invalid on an update, writing nothing',
-      () async {
-        final saved = await c.census.add(c.countEntry(ranch), buck);
-        final stored = (await repo.getRecord(saved.detailId))!;
-        for (final bad in [
-          double.infinity,
-          double.negativeInfinity,
-          double.nan,
-        ]) {
-          await expectLater(
-            repo.update(saved.detailId, opened: buck, now: withPoints(bad)),
-            throwsRefused(WriteRefusalReason.invalid),
-            reason: 'update $bad',
-          );
-          final after = (await repo.getRecord(saved.detailId))!;
-          expect(after.measurements.text, stored.measurements.text);
-          expect(after.stamps.updatedAt, stored.stamps.updatedAt);
-        }
-      },
-      skip:
-          'D07-2: HarvestRecordRepository.update builds the measurements '
-          'JSON (jsonEncode) before it runs the rules, so it throws a '
-          'JsonUnsupportedObjectError, not WriteRefused invalid',
-    );
+    test('QA S07-4 AC11 (round 2, D07-2): a measure that is not a finite '
+        'number is refused as invalid on an update, writing nothing', () async {
+      final saved = await c.census.add(c.countEntry(ranch), buck);
+      final stored = (await repo.getRecord(saved.detailId))!;
+      for (final bad in [
+        double.infinity,
+        double.negativeInfinity,
+        double.nan,
+      ]) {
+        await expectLater(
+          repo.update(saved.detailId, opened: buck, now: withPoints(bad)),
+          throwsRefused(WriteRefusalReason.invalid),
+          reason: 'update $bad',
+        );
+        final after = (await repo.getRecord(saved.detailId))!;
+        expect(after.measurements.text, stored.measurements.text);
+        expect(after.stamps.updatedAt, stored.stamps.updatedAt);
+      }
+    });
 
     test(
       'QA S07-4 AC3 (round 2): a Save that changes only the age class or '

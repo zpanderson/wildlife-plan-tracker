@@ -109,7 +109,9 @@ class HarvestRecordRepository extends StampedRepository {
   }
 
   /// The columns [now] changed from [opened], with the measures applied to
-  /// [row]'s stored object; refuses a changed field out of shape.
+  /// [row]'s stored object; refuses a changed field out of shape. The
+  /// rules run before the measures are encoded, so a measure that isn't a
+  /// finite number is refused as `invalid` (S07-4 AC11, D07-2).
   HarvestRecordsCompanion _changes(
     HarvestRecord row,
     HarvestFields opened,
@@ -117,12 +119,18 @@ class HarvestRecordRepository extends StampedRepository {
   ) {
     var changes = now.changesFrom(opened);
     final measures = now.measuresChangedFrom(opened);
+    refuseInvalid(
+      now.errors(),
+      columns: {
+        ...changes.toColumns(false).keys,
+        if (measures.isNotEmpty) 'measurements',
+      },
+    );
     if (measures.isNotEmpty) {
       changes = changes.copyWith(
         measurements: Value(applyMeasureChanges(row.measurements, measures)),
       );
     }
-    refuseInvalid(now.errors(), columns: changes.toColumns(false).keys);
     return changes;
   }
 

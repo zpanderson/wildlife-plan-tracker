@@ -411,11 +411,6 @@ void main() {
           'dart_type_name': 'int?',
         });
       },
-      skip:
-          'D07-1: drift_schema_v7.json was written before S07-17; '
-          '`dart run drift_dev make-migrations` exits 255 ("A schema for '
-          'version 7 ... already exists and differs from the current '
-          'schema")',
     );
   });
 }
