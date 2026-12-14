@@ -159,6 +159,10 @@ abstract final class AppRoutes {
   static String mapIconPicker(String propertyId, MapSymbol symbol) =>
       '${mapIcons(propertyId)}/${symbol.name}';
 
+  /// "Species": property [propertyId]'s species list (S07-5 AC1; CEN-7),
+  /// reached from Property details.
+  static String species(String propertyId) => '/properties/$propertyId/species';
+
   /// The query parameter of [annualReport]'s year.
   static const reportYearParam = 'year';
 

@@ -12,6 +12,8 @@
 // A dialog may give `clearBy: showDialogSafeArea` instead of an opener:
 // showDialog keeps it clear on its own, and the scan refuses
 // `useSafeArea: false`.
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 
 import 'dart:math' as math;
@@ -42,6 +44,7 @@ import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
 import 'package:wildlife_plan_tracker/core/widgets/county_picker_screen.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_switcher_sheet.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
+import 'package:wildlife_plan_tracker/core/widgets/species_picker.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/catalog_picker_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/import_wizard_screen.dart';
@@ -70,6 +73,7 @@ import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.da
 import 'package:wildlife_plan_tracker/features/properties/properties_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
+import 'package:wildlife_plan_tracker/features/properties/species_screen.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
     show beforeYouBuildTitle;
 import 'package:wildlife_plan_tracker/features/schedule/agenda_screen.dart';
@@ -491,6 +495,39 @@ final barSurfaces = <BarSurface>[
     open: push(
       (w) => AppRoutes.mapIconPicker(w.property.id, MapSymbol.values.first),
     ),
+  ),
+  // S07-5 AC2, AC3, AC6, AC10: "Species", its box and the forms' picker.
+  BarSurface(
+    'Species',
+    "route '/properties/:propertyId/species'",
+    shows: find.byType(SpeciesScreen),
+    open: push((w) => AppRoutes.species(w.property.id)),
+  ),
+  BarSurface(
+    'Add a species',
+    'dialog core/widgets/species_box.dart showSpeciesBox',
+    shows: find.byKey(const ValueKey('species-box-name')),
+    open: pushThenTap(
+      (w) => AppRoutes.species(w.property.id),
+      (_) => find.byKey(const ValueKey('species-add-button')),
+    ),
+  ),
+  BarSurface(
+    'The species picker, with "More species" open',
+    'page core/widgets/species_picker.dart SpeciesPicker.open',
+    shows: find.byKey(const ValueKey('species-more-mule_deer')),
+    open: (tester, w) async {
+      await w.pump(tester);
+      unawaited(
+        SpeciesPicker.open(
+          tester.element(find.byType(HomeScreen)),
+          propertyId: w.property.id,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('species-more')));
+      await tester.pumpAndSettle();
+    },
   ),
   BarSurface(
     'Repeating chores',

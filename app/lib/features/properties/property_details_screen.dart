@@ -26,6 +26,7 @@ import 'map_point_row.dart';
 import 'photo_storage_section.dart';
 import 'property_documents_section.dart';
 import 'property_texts.dart';
+import 'species_row.dart';
 
 /// "Property details" at `/properties/<id>` (S03-1 AC4 to AC6; S03-29
 /// AC13, AC14, AC27): the property's fields, its appraisal accounts, its
@@ -167,6 +168,8 @@ class _Details extends ConsumerWidget {
             MapPointRow(property: property),
             // S04-9 AC6: right after the map point.
             MapIconsRow(propertyId: property.id),
+            // S07-5 AC1: right after "Map icons".
+            SpeciesRow(propertyId: property.id),
             _Detail(
               highFenceLabel,
               property.highFence?.label ?? notSetLabel,
