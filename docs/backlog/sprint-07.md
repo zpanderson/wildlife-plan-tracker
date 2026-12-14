@@ -1101,7 +1101,7 @@ each number as printed.
 
 ### S07-4 Saving, deleting and restoring a census record
 
-Status: Ready for QA (retest D07-2)
+Status: Done (QA round 3, 2026-12-14: D07-2 fixed; AC1 to AC12 pass, no defect open; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, CEN-6, CEN-8, LOG-9, LOG-14, NFR-3, NFR-4, NFR-15, D3, D5, D11, D41, D45, D57, D58, D59, D61; design 6.2 (the registry's rules), 6.4, 6.10
 
 Plumbing; nothing a user sees changes. One service owns a census write
@@ -1352,7 +1352,7 @@ now run). Status left for QA.
 
 ### S07-5 The species list (CEN-7)
 
-Status: Ready for QA
+Status: Done (QA round 3, 2026-12-14: AC1 to AC10 pass, no defect; observations 13 to 15; `docs/qa/sprint-07-report.md`)
 Traces: CEN-7, NFR-5, NFR-14, NFR-15, D10, D27, D42, D45, D48, D59, O18, O81; design 6.1 ("Species")
 
 As a landowner, I want my pickers to show the species I count and to add
@@ -2248,7 +2248,7 @@ written.
 
 ### S07-17 Tolerant reads of `documents.size_bytes`
 
-Status: Ready for QA (retest D07-1)
+Status: Done (QA round 3, 2026-12-14: D07-1 fixed; AC1 to AC3 and the definition of done pass; `docs/qa/sprint-07-report.md`)
 Traces: D16, D17, O15, SYN-10; v0.6.0 observation 35 (`sprint-06.md`, "Out of scope for v0.6.0")
 
 Plumbing; nothing a user sees changes.
@@ -2957,3 +2957,24 @@ story; each names who it is for.
     .dart` compares its maps by `toString()`, so with the temporary folder
     on tmpfs four tests fail though the files are the same (on disk they
     pass). Sort the paths, or compare with `equals`.
+
+## QA round 3's observations
+
+From `docs/qa/sprint-07-report.md` (round 3, 2026-12-14: S07-5 Done with
+no defect; S07-4 Done with D07-2 fixed; S07-17 Done with D07-1 fixed).
+None blocks a story; each names who it is for.
+
+13. **A custom species turned off can't be picked in the field** (the
+    owner's phone review of the species list, O81; S07-7): the picker's
+    "More species" is the bundled list only (AC6, reading 3), so "Add a
+    species" with the same name, which AC4 advises against, is the only
+    way from a form, and splits the species' counts between two keys.
+    Turning it on again on the screen keeps one key. If the owner wants
+    it, "More species" could also list the property's own turned-off
+    species after the bundled ones (a change to AC6 and design 6.1's
+    wording, not to the data).
+14. **`form_session_qa_test.dart`'s test name says "seven" forms** (on
+    touch): it pins eight files since S07-5; its checks are whole.
+15. **`PropertySpeciesList.isListed` and `info` have no caller in `lib/`
+    yet, and `sameNamed` is public though only `sameNameAdvice` calls it**
+    (S07-7 or a later clean-up, low).

@@ -752,3 +752,321 @@ entry, feature, photo, document and built report is there as before. It
 is already in the sprint file's "Phone checks". The cloud machine's disk
 was full during this round (above); the main session may want to free
 space before the next agents run.
+
+## Round 3: S07-5, and the retests of S07-4 (D07-2) and S07-17 (D07-1)
+
+On 2026-12-14, in its own git worktree
+(`.claude/worktrees/qa-s07-r3`), detached at `sprint-07` commit `f710e8f`
+("Merge D07-1 and D07-2 fixes into sprint-07"), with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK. S07-5 is `59e53f9` (merged as
+`c615ab5`); the two fixes are `2d3bc9b` (merged as `f710e8f`). QA changed
+no file under `app/lib/`: each probe changed one line and was restored
+with `git checkout` (`git status` showed `app/lib/` clean after the
+probes). Two developers were building S07-6 and S07-7 on the same machine
+in their own worktrees.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S07-5 The species list (CEN-7) | 10 | 10 | 0 | 0 | Done |
+| S07-4 Saving, deleting and restoring a census record (retest D07-2) | 12 | 12 | 0 | 0 | Done |
+| S07-17 Tolerant reads of `documents.size_bytes` (retest D07-1) | 3 and the definition of done | 3 | 0 | 0 | Done |
+
+- **S07-5 is Done; no defect.** The row, the screen, the box and the
+  picker do what AC1 to AC10 say, with the texts of "Texts and labels"
+  word for word. The picker's order, "More species", "Add a species" from
+  the picker, and the property's own species turned off hold, as do the
+  box's discard guard (Cancel, system Back, a tap outside, on "Add a
+  species" and on "Edit species"), D41's write-on-change against another
+  writer, the same-name advice that never blocks, the 60-character limit
+  in user-perceived characters, and the key `custom.` and a UUID v4. At
+  320 dp and 200% text, light and dark, nothing overflows or is cut, a
+  60-character name with no space included, and every row and switch is
+  at least 48 dp. Late answers and an unreadable species file or species
+  rows do what AC9 and AC10 say. QA agrees with all six readings.
+- **D07-1 is fixed.** `dart run drift_dev make-migrations` exits 0 and
+  writes nothing; with `drift_schema_v7.json` deleted and made again, the
+  new file is byte for byte the committed one, and it differs from the
+  dump before the fix only by `size_bytes`' `type_converter` (five lines).
+  S07-17 is Done.
+- **D07-2 is fixed.** Both updates refuse NaN and ±∞ as `WriteRefused`
+  `invalid`, writing nothing, in their one transaction per save.
+  `MeasurementFields.changedColumnsFrom`'s key agrees with the readings'
+  JSON for every value QA tried (below). No other census write path
+  encodes before its rules. S07-4 is Done.
+- **Of 18 one-line probes, all 18 now fail a test**; QA's new tests are
+  the only ones that catch 8 of them (below).
+- **Observations 13 to 15** are new; none blocks a story.
+- QA added 23 tests (T1): four new QA files for S07-5's units and two
+  tests in `route_visibility_repository_qa_test.dart`; none is "(as
+  built)", none skipped.
+
+### Results of analyze and test (round 3)
+
+Run from `app/` after `flutter pub get`, with `TMPDIR` on disk (the
+session's scratchpad, not `/dev/shm`; observation 12). `df -h /` before
+the shards: 37 GB free.
+
+| Check | Result |
+| --- | --- |
+| `dart run build_runner build --delete-conflicting-outputs` | Wrote nothing new: `git status` clean afterwards, before QA's tests and again with them |
+| `dart run drift_dev make-migrations` | Exit 0, nothing written (D07-1's retest, below) |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --set-exit-if-changed lib test tool` | 1,316 files, 0 changed (with QA's tests) |
+| The stories' test files (`qa-s07-r3-focused-files.txt`: 25 files and `test/core/domain/census`, `test/core/catalog`) | Before QA's tests, in UTC: 944 passed. With them: **967 passed** in UTC and **967 passed** in `TZ=America/Chicago`, none skipped, none failed |
+| `flutter test`, the committed shards one at a time (T4), with QA's tests | All passed: **11,112 passed, 12 skipped, 0 failed** (806 files), each shard alone, no hang, with `TMPDIR` on disk (so observation 12's four failures don't occur). The 12 skips are round 1's; QA's three D07 tests of round 2 now run. Other agents' tests ran on the machine at the same time (load average 11 to 14), which made each shard about twice round 2's time |
+
+| Shard (`dart run tool/test_shards.dart --shard k --of 3 --run`) | Files | Passed | Skipped | Failed | Time | QA's round 3 files in it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 269 | 3,637 | 6 | 0 | 31:03 | `species_picker_qa_test.dart`, `species_screen_qa_test.dart`, `route_visibility_repository_qa_test.dart` (2 more tests) |
+| 2 | 269 | 3,660 | 2 | 0 | 27:58 | `species_box_qa_test.dart`, `species_list_qa_test.dart` |
+| 3 | 268 | 3,815 | 4 | 0 | 27:00 | None |
+| All | 806 | 11,112 | 12 | 0 | 86:01, one after another | 4 new files and 2 tests, 23 tests |
+
+The developers' handoffs counted on other commits (S07-5 at `59e53f9`,
+before the fixes; the fixes at `2d3bc9b`, without S07-5), and the shards
+move files as files are added, so only the totals compare.
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+
+- `qa-s07-r3-shard1.log` to `qa-s07-r3-shard3.log`, with
+  `qa-s07-r3-shardk-files.txt`, `.start` and `.end` for each shard;
+  `qa-s07-r3-run-shards.sh` ran them one after the other;
+- `qa-s07-r3-analyze.log`, `qa-s07-r3-format.log`,
+  `qa-s07-r3-codegen.log` and `-codegen2.log`,
+  `qa-s07-r3-make-migrations.log` and `-make-migrations-fresh.log`, and
+  `qa-s07-r3-dump/` (`committed.json`, `fresh.json`, `before-fix.json`);
+- `qa-s07-r3-focused-utc-pre.log` (before QA's tests),
+  `qa-s07-r3-focused-utc.log` and `qa-s07-r3-focused-chicago.log`;
+- `qa-s07-r3-probes.py`, `qa-s07-r3-probes.tsv` and
+  `qa-s07-r3-probe-<id>.log` for each probe.
+
+QA added 23 tests, all formatted, filed by unit (T1), importing no test
+file (T2; the shared helpers are `test/support/`'s):
+
+- `test/core/widgets/species_box_qa_test.dart` (8): a name of 60
+  user-perceived characters that is 270 UTF-16 code units (an emoji with
+  a skin tone, a flag, an e with a combining accent and a family, by
+  turns) taken and saved as typed, 61 refused as typed and on "Add",
+  spaces around 60 not counted; a kind another writer saved while "Edit
+  species" was open survives a Save of the name, and a name survives a
+  Save of the kind (D41); "Save" with nothing changed, or with spaces
+  around the same name, writes nothing; "Edit species" with a change asks
+  on system Back and "Discard" writes nothing; a name typed and taken back
+  is no change; the name of the property's own species that is turned
+  off is advised and "Add" still adds a second species with its own key;
+  with the species file unreadable, the box says so and "Add" does
+  nothing.
+- `test/core/widgets/species_picker_qa_test.dart` (5): a catalog species
+  turned off is under "More species", and picking it writes the same row
+  (the derived id, no second row) and returns it, then shows in its
+  file's place; the property's own species turned off is in neither part,
+  and "Add a species" with its name advises it and returns a new species;
+  with every bundled species listed there is no "More species"; while a
+  "More species" write is held, no other species can be picked; species
+  rows that can't be read say "The species list couldn't be loaded."
+- `test/core/domain/census/species_list_qa_test.dart` (3): a custom row
+  with no name and a key the file doesn't know are in neither part and
+  not counted, a row with no `listed` takes the file's default (a custom
+  one listed), an unknown kind reads "Other"; two custom species of one
+  name both listed, by name without case and then by key; the advice
+  trims tabs and line breaks, names a catalog species that isn't shown,
+  ignores a nameless row, and compares inner spaces as they are.
+- `test/features/properties/species_screen_qa_test.dart` (5): a
+  60-character name with no space ("W" 60 times) at 320 dp and 200% text,
+  light and dark, wraps on the screen (on and off), in the picker and in
+  "Edit species" with no overflow or cut text, rows and switches at least
+  48 dp, the guidelines met; species rows that can't be read make the
+  screen and Property details' row say "The species list couldn't be
+  loaded."
+- `test/core/data/route_visibility_repository_qa_test.dart` (2 more):
+  `changedColumnsFrom` names the readings exactly when their JSON
+  differs, over 43 reading lists (1,849 pairs: 0, 0.0, −0.0, 5 and 5.0, 60
+  and 60.0, 1e20, 1e21, 1e−7, 0.1 + 0.2 and 0.3, 5e−324, the largest
+  double, 2^53 as an int and a double, 2^53 + 1, 123456789012345678, each
+  left and right, and lists of other lengths and orders); an update whose
+  form opened and stays with the same infinite reading writes nothing and
+  throws nothing, and with the acres changed too is refused `invalid`,
+  writing nothing.
+
+**"(as built)" tests that remain (T3).** One, from round 1, unchanged:
+`route_rules_qa_test.dart`, "QA S07-3 AC4 (round 1, as built, observation
+2): …" (readings of 0 yards give 0 acres). It stays until the architect
+answers observation 2. Rounds 2 and 3 add none.
+
+### S07-5 The species list (CEN-7)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `species_screen_test.dart`, "S07-5 AC1: after "Map icons", built like it, …", read and run: the row right under "Map icons" (no more than its 12 dp padding between), one button read "Species\n6 listed", at least 48 dp, "7 listed" and "1 listed" as rows change, opening `SpeciesScreen` at `/properties/<id>/species`; the `AppRoutes.species` test; `species_list_test.dart`'s AC1 tests; `census_providers_test.dart` (the one provider, per property). QA read `species_row.dart` beside `map_icons_row.dart`: the same padding, `MergeSemantics` and button, `InkWell` and radius, 48 dp minimum, label and summary styles and chevron; it differs only in showing no summary while loading and the load message on an error (reading 5). QA: a nameless custom row and a key the file doesn't know are not counted | PASS |
+| 2 | `species_screen_test.dart`'s AC2 tests (both parts' order, a switch on every row, kinds on custom rows; switching a catalog species off and on, another on, a custom one off, rows written, none deleted) and `species_list_test.dart`'s. QA: two custom species of one name, the sort without case, rows with no `listed`; a 60-character name switched off and on at large text. Probes S11, S12 and S17 caught | PASS |
+| 3 | `species_box_test.dart`'s AC3 tests (fields, the nine kinds and "Other" by default, "Enter a name" and "Use 60 characters or fewer" as typed, a trimmed name, `custom.` and a UUID v4, "Edit species" with "Save" changing name and kind only, the key kept, an unknown stored kind kept) and `species_screen_test.dart`'s (from the screen; a catalog species can't be edited). QA: 60 user-perceived characters of 270 code units taken, 61 refused (the limit is `characterCount`, the `characters` package, as `maxLengthError` reads it); D41 against another writer, and a Save that changed nothing writes nothing. Probes S1, S2, S5 and S14 caught | PASS |
+| 4 | `species_box_test.dart`'s AC4 tests (a catalog name trimmed and without case, a custom name; "Recommendation"; "Add" still saves) and `species_list_test.dart`'s. QA: a turned-off custom species' name advised and a second species added; tabs and line breaks trimmed; a catalog species that isn't shown advised. Probes S6 and S7 caught | PASS |
+| 5 | `species_box_test.dart`'s AC5 tests (unchanged Cancel closes at once; with a change, Cancel, system Back and a tap outside each ask "Discard changes?", "Keep editing" keeps the text, "Discard" writes nothing; a kind change alone asks; a refused and a failed write say "The species list couldn't be saved." over the box, which keeps name and kind and can save again) and `species_screen_test.dart`'s (a refused or failed switch). QA: the same on "Edit species"; a name typed and taken back is no change. Probe S3 caught | PASS |
+| 6 | `species_picker_test.dart`'s AC6 tests, opened with no form (the order, the fold, the rest of the bundled list in file order, custom species by name with their kind, unlisted ones absent, a listed pick writing nothing, a "More species" pick listed and returned, refused and failed writes, Back). QA: a catalog species turned off picked again writes its one row; a custom species turned off is in neither part (reading 3); no "More species" when every bundled species is listed; a second pick while the write is held is ignored. Probes S8 and S9 caught | PASS |
+| 7 | `species_picker_test.dart`'s AC7 tests ("Add" returns the new species, picked and listed; the box left without adding keeps the picker). QA: from the picker, a name already used is advised and the new species is returned | PASS |
+| 8 | AC8 tests in the box, picker and screen files, light and dark (320 dp, 2.0x text, Roboto: no overflow or cut text, rows, switches and buttons at least 48 dp, the tap-target, label and contrast guidelines) and the system bar guard's four views of the three surfaces (`system_bar_guard_test.dart`). QA: a 60-character name with no space wraps (more than one line, inside 320 dp) on the screen, in the picker and in "Edit species", light and dark | PASS |
+| 9 | `species_screen_test.dart`'s AC9 tests (the screen, and the row, which still opens the screen), `species_picker_test.dart`'s, `census_providers_test.dart`'s. QA: the species rows that can't be read give the same message on the picker, the screen and the row; the box says it too with "Add" disabled. Probe S16 caught | PASS |
+| 10 | `species_screen_test.dart`'s AC10 tests: S05-18's scan on the three files (no problem, no exemption, at least three waits) and the three scan keys on the guard's list; `system_bar_scan_test.dart` passes and its "taking any surface off the list makes it fail" covers the three new rows; late answers in the box (a write that answers after a page covers it closes nothing), the picker (a "More species" write or failure that answers after a page covers it returns and says nothing; the write is kept) and the screen (a failed switch after the screen was left says nothing). QA read every wait in the three files: each `ask()` before the wait, `asked.still` after it, before a pop, a snack bar or a return value. Probes S4 and S11 caught | PASS |
+
+**What the brief asked to check.**
+
+- **The picker** (S07-7 to S07-11 build on it): AC6 and AC7 above. Its
+  contract for the forms: `SpeciesPicker.open(context, propertyId:)`
+  returns a `SpeciesInfo` or null (Back), lists a "More species" pick
+  before returning it, and never returns a turned-off custom species
+  (observation 13).
+- **The box:** the discard guard, D41, the advice, the limit in
+  user-perceived characters and the key, AC3 to AC5 above. The name is
+  trimmed when stored (`addCustom` and `rename`) and when compared, and
+  "Save" sends a field only when it differs, so another phone's change
+  to the other field survives.
+- **320 dp at 200% text, light and dark:** AC8 above.
+- **Late answers (D48):** AC10 above.
+- **The species file can't be loaded (AC9):** above, with the rows too.
+- **`form_session_qa_test.dart`'s list.** The commit adds one line and
+  its comment, `lib/core/widgets/species_box.dart`, to the pinned list of
+  files that make a `FormSession`; nothing else in the file changed (QA
+  read the diff). Every check in its loop runs on the box, and the box
+  meets each: one `FormSession(`, given to its `DiscardGuard(` as
+  `session: _session`, `_session.dispose();`, no `endOfFrame`, and
+  `_session.leave();` followed by `if (!asked.still) return;`, not an
+  `await`. No check was weakened. The test's name still says "seven"
+  forms; there are eight (observation 14).
+- **Test support.** `test_app.dart` reads `assets/catalog/species.json`
+  from disk as it already reads the practice catalog and the references
+  (`diskCatalog`, `diskReferences`): from `app/`, the folder `flutter
+  test` runs in, lazily, only in a test that shows the species list (the
+  override is a function the provider calls). Before S07-5 no surface read
+  the species file, so no older test's outcome depends on it; a test that
+  shows Property details now reads the file and, were it unreadable, would
+  show the load message in one row rather than fail. The tests that name
+  the bundled file's contents (the six defaults, "Mule deer", the kinds)
+  pin what S07-2 AC4 and O81 already pin; the developer's order checks
+  derive the rest of the list from the file. One support row depends on
+  the file's defaults: the guard's picker row finds `species-more-mule_deer`,
+  so if the owner's review (O81) lists mule deer by default, that row's
+  finder changes with it. Not fragile beyond that.
+
+**Probes.** Each changed one line of `app/lib/`, ran the files named
+(the developer's and QA's for that unit), and was restored with `git
+checkout`.
+
+| # | The change | Caught by |
+| --- | --- | --- |
+| S1 | "Save" always writes the kind | QA's box test (2) only |
+| S2 | "Save" compares the untrimmed name with the stored one | QA's box test only |
+| S3 | The box's session doesn't watch the kind | `species_box_test.dart`, QA's (1 each) |
+| S4 | The box pops without the route check | `species_box_test.dart` only |
+| S5 | The name's limit in UTF-16 code units | QA's box test only |
+| S6 | The advice doesn't trim the name typed | `species_box_test.dart`, `species_list_test.dart`, QA's |
+| S7 | The advice skips turned-off species | `species_list_test.dart`, QA's box and picker tests |
+| S8 | "More species" includes the property's own turned-off species | `species_list_test.dart`, `species_picker_test.dart`, QA's (2) |
+| S9 | A listed species can be picked while a "More species" write is held | QA's picker test only |
+| S11 | The screen's failed switch says so without the route check | `species_screen_test.dart` (2) |
+| S12 | Custom species sorted with case | QA's list test only |
+| S14 | `addCustom` stores the name untrimmed | `property_species_repository_test.dart`, `species_box_test.dart`, QA's |
+| S16 | The list ignores the rows' error (loads forever) | QA's picker and screen tests only |
+| S17 | A catalog species' switch shrinks to its own size | `species_screen_test.dart` (2) |
+| R1 | The harvest update leaves `measurements` out of the rules' columns | QA's round 2 D07-2 test |
+| R2 | The readings' key reads every number as a double | QA's round 3 key test only |
+| R3 | The readings' key drops the comma between left and right | QA's round 3 key test only |
+| R4 | The visibility update finds its columns by encoding again (the code before the fix) | QA's round 2 D07-2 test and round 3's infinite-reading test |
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. "Kind (the file's groups by name)": each group by its name, in the file's order ("Other" last) | **Agreed.** "By name" says what is shown, not the order; the file's order is the one "Texts and labels" lists and puts "Other" last, where a fallback belongs |
+| 2. "More species" a fold, closed when the picker opens | **Agreed.** AC6's order holds when it is open, the field's list stays short (design 6.1's reason for the picker), and the fold says it is expanded or not to a screen reader (`Semantics(expanded:)`) |
+| 3. The picker's "More species" is the bundled list only; a turned-off custom species isn't in the picker | **Agreed**: AC6 and design 6.1 say "the rest of the bundled list". Its consequence in the field is observation 13 |
+| 4. The screen's "Add a species" under "Shown in pickers", before "Not shown" | **Agreed**: a new species lands in that part, so the button sits where its result shows |
+| 5. Property details' row: only its label while loading; "The species list couldn't be loaded." on an error | **Agreed.** It is the row's version of AC9, and QA's test shows it for unreadable rows too; the row still opens the screen |
+| 6. AC4 against every species of the property, shown or not, catalog or custom, naming the other as shown | **Agreed.** A turned-off species still names counts (D59), so a second one of its name is worth the advice. Compared trimmed and without case, as AC4 says; spaces inside a name are compared as they are ("Red  stag" isn't advised against "Red stag"), which AC4 doesn't ask for and nothing stored depends on |
+
+### S07-4 retest: D07-2
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 11 | QA's round 2 tests, no longer skipped, run and pass: `harvest_record_repository_qa_test.dart`'s and `route_visibility_repository_qa_test.dart`'s "QA S07-4 AC11 (round 2, D07-2): …" (±∞ and NaN as a measure, and as a reading, each refused `invalid` on an update; the row, its measures and its `updatedAt` unchanged). QA's round 3 tests above. The developer's new test, "S07-4 AC11 (D07-2): the columns an update checks are the ones it writes, …" | PASS |
+
+The other eleven criteria passed in round 2 and their tests still pass.
+
+- **The fix as read.** `HarvestRecordRepository._changes` runs
+  `refuseInvalid(now.errors(), …)` on the changed columns, with
+  `measurements` when a measure changed, before `applyMeasureChanges`
+  encodes; `RouteVisibilityRepository.update` runs it on
+  `changedColumnsFrom(opened)` before `changesFrom` encodes. Both still
+  read the row, check and write inside one `db.transaction`; nothing else
+  in either method moved.
+- **`changedColumnsFrom` and its key.** `changesFrom` is now built on
+  `changedColumnsFrom`, so the two can't disagree about which columns.
+  What could disagree is the key with the JSON it replaced. It can't, for
+  finite numbers: `dart:convert` writes a finite number as its
+  `toString()`, and the key joins the same `toString()`s with `,` and `;`,
+  which no number's text contains, so two keys are equal exactly when the
+  two JSON texts are. -0.0 is "-0.0" in both (so 0 to -0.0 is a change in
+  both), 5 and 5.0 differ in both, 1e21 is "1e+21", 5e-324 "5e-324", and
+  2^53 + 1 as an int is exact; QA's test checks 1,849 pairs. A NaN or an
+  infinity gives "NaN" or "Infinity" in the key where JSON throws: the
+  same on both sides is no change (nothing is written), and otherwise the
+  rules refuse it. The acres and the miles compare as doubles, where -0.0
+  equals 0.0, but both fields refuse 0, so that difference can't reach a
+  write. Probes R2 and R3 show the test catches a key that loses either
+  property.
+- **No other census write path encodes before its rules.** QA read each:
+  `HarvestRecordRepository.addForEntry` runs `refuseInvalid` on every
+  field before `fields.values` (its `jsonEncode`) and before `_changes`
+  for another phone's row; `RouteVisibilityRepository.add` before
+  `fields.values`; `CensusSurveyRepository` encodes nothing a user gives
+  (its one `jsonEncode` is the summaries' list of ids, a read);
+  `CensusCountRepository` checks its whole numbers before its inserts;
+  `PropertySpeciesRepository` encodes nothing; `CensusService`'s `add`,
+  `start`, `addDetail` and `update` write through these. No `jsonEncode`
+  in `lib/core/data/` runs on a census value before its rule.
+
+### S07-17 retest: D07-1
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Definition of done ("Generated code is up to date") | `dart run drift_dev make-migrations` exits 0 and `git status` stays clean. With `drift_schema_v7.json` deleted and made again, the new file is byte for byte the committed one (`cmp`), and against the file before the fix (`2df2601`) it differs only by `size_bytes`' `type_converter` (`const StoredSizeBytesConverter()`, `int?`; five lines). Between `2df2601` and `f710e8f`, `database.steps.dart`, `database.g.dart` and the generated schema tests are unchanged. QA's round 2 test "QA S07-17 (round 2, D07-1): the committed v7 schema dump is today's: …" runs, no longer skipped, and passes | PASS |
+
+AC1 to AC3 passed in round 2 and their tests still pass. AC12 of S07-1
+stays on the owner's list.
+
+### Defects (round 3)
+
+None.
+
+### Observations (round 3)
+
+13. **A custom species turned off can't be picked in the field (for the
+    owner's review of the species list, O81, and S07-7).** By AC6 and
+    reading 3, the picker's "More species" is the bundled list only. A
+    user who turns off "Ringtail" on the screen and later counts one
+    finds it nowhere in the picker; "Add a species" with its name shows
+    AC4's advice but adds a second "Ringtail" with its own key, so its
+    counts split between two species (QA's picker test shows it). Turning
+    it on again on the screen is the way, and nothing is lost. If the
+    owner wants it, "More species" could also list the property's own
+    turned-off species after the bundled ones; it would change AC6 and
+    design 6.1's wording, not the data.
+14. **`form_session_qa_test.dart`'s test name says "seven" forms (on
+    touch).** "QA S06-9 (round 4): every form in lib/ that makes a
+    FormSession (seven, …)" pins eight files since S07-5. Its checks are
+    whole; only the name is stale. Rename it when the file is next
+    touched (T1's merge on touch).
+15. **Two members of `PropertySpeciesList` are used only by tests (low,
+    for S07-7 or a later clean-up).** `isListed` and `info` have no caller
+    in `lib/` yet, and `sameNamed` is public though only `sameNameAdvice`
+    calls it. S07-7's counts table may use the first two; if not, they
+    could go.
+
+### For the owner (round 3)
+
+Nothing to decide. Observation 13 is for the phone review of the species
+list (O81) already on the sprint file's "Phone checks": whether a custom
+species turned off should still be offered under "More species". No new
+phone check: S07-5's criteria are all widget tests, and the review of the
+list and its texts on the phone is already listed. S07-1 AC12 stays on
+the list.
