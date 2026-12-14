@@ -47,8 +47,12 @@ void main() {
     expect(list.info('elk').name, 'Unknown species');
   });
 
-  test('QA S07-5 AC2 (round 3): two custom species of one name are both '
-      "listed, by name and then by key, whatever the names' case", () {
+  // S07-21 (2026-12-14): "More species" was the bundled list alone (S07-5
+  // AC6 as built); it is now "Not shown", so the two unlisted custom
+  // species end it, in the same order.
+  test('QA S07-5 AC2 (round 3), S07-21 AC4: two custom species of one name '
+      "are both listed, by name and then by key, whatever the names' case; "
+      'the unlisted ones end "More species" (changed by S07-21)', () {
     final list = PropertySpeciesList.of(catalog, const [
       PropertySpeciesChoice(key: 'custom.b', name: 'ringtail'),
       PropertySpeciesChoice(key: 'custom.c', name: 'Bison'),
@@ -58,11 +62,12 @@ void main() {
     ]);
     expect(keys(list.shown).skip(6), ['custom.c', 'custom.a', 'custom.b']);
     expect(keys(list.notShown).reversed.take(2), ['custom.d', 'custom.e']);
-    // "More species" is the bundled list alone (AC6).
-    expect(
-      keys(list.moreSpecies).where((k) => k.startsWith('custom.')),
-      isEmpty,
-    );
+    // "More species" is "Not shown" (S07-21): the unlisted custom species
+    // end it, by name.
+    expect(keys(list.moreSpecies).where((k) => k.startsWith('custom.')), [
+      'custom.e',
+      'custom.d',
+    ]);
   });
 
   test('QA S07-5 AC4 (round 3): the advice compares trimmed and without '

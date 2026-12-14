@@ -1,9 +1,10 @@
-// S07-5 AC6 to AC10: the forms' species picker
+// S07-5 AC6 to AC10 and S07-21: the forms' species picker
 // (core/widgets/species_picker.dart), tested on its own, with no form.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/widgets/species_picker.dart';
 
 import '../../support/species_helpers.dart';
@@ -100,10 +101,15 @@ void main() {
       ]);
     });
 
+    // S07-21 (2026-12-14): the unlisted custom species was in neither
+    // part of the picker (S07-5's reading 3); it is now in "More species",
+    // after the bundled list. The listed one is still with the listed
+    // species, by name, with its kind, and only there.
     testWidgets("S07-5 AC6: the property's own listed species follow the "
-        "file's, by name, with their kind; unlisted ones aren't in the "
-        'picker', (tester) async {
+        "file's, by name, with their kind; unlisted ones are in \"More "
+        'species" (S07-21)', (tester) async {
       late String stag;
+      late String emu;
       await openPicker(
         tester,
         seed: (h) async {
@@ -112,16 +118,12 @@ void main() {
             name: 'Red stag',
             group: 'hoofed',
           )).speciesKey;
-          final emu = await h.repository.addCustom(
+          emu = (await h.repository.addCustom(
             h.propertyId,
             name: 'Emu',
             group: 'other',
-          );
-          await h.repository.setListed(
-            h.propertyId,
-            emu.speciesKey,
-            listed: false,
-          );
+          )).speciesKey;
+          await h.repository.setListed(h.propertyId, emu, listed: false);
           await h.repository.setListed(h.propertyId, 'coyote', listed: false);
         },
       );
@@ -134,7 +136,10 @@ void main() {
         'species-pick-$stag',
       ]);
       expect(order, contains('species-more-coyote'));
-      expect(order.where((k) => k.contains('custom.')), ['species-pick-$stag']);
+      expect(order.where((k) => k.contains('custom.')), [
+        'species-pick-$stag',
+        'species-more-$emu',
+      ]);
       await tester.dragUntilVisible(
         pick(stag),
         find.byType(Scrollable).last,
@@ -210,6 +215,264 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.picked, [null]);
     });
+  });
+
+  group('S07-21: the unlisted custom species in "More species"', () {
+    /// Home Ranch with "Red stag" and "Emu" turned off, "Bison" listed and
+    /// coyote turned off; their keys by name.
+    Future<Map<String, String>> seedOwn(SpeciesHarness h) async {
+      final keys = <String, String>{};
+      for (final (name, group, listed) in [
+        ('Red stag', 'hoofed', false),
+        ('Bison', 'nongame', true),
+        ('Emu', 'other', false),
+      ]) {
+        final row = await h.repository.addCustom(
+          h.propertyId,
+          name: name,
+          group: group,
+        );
+        keys[name] = row.speciesKey;
+        if (!listed) {
+          await h.repository.setListed(
+            h.propertyId,
+            row.speciesKey,
+            listed: false,
+          );
+        }
+      }
+      await h.repository.setListed(h.propertyId, 'coyote', listed: false);
+      return keys;
+    }
+
+    /// The species keys under the "Species" screen's "Not shown", in
+    /// order, read from the whole app.
+    Future<List<String>> screenNotShown(
+      WidgetTester tester,
+      SpeciesHarness h,
+    ) async {
+      await pumpSpeciesApp(tester, h);
+      await pushLocation(tester, AppRoutes.species(h.propertyId));
+      final scrollable = find.descendant(
+        of: find.byKey(const ValueKey('species-list')),
+        matching: find.byType(Scrollable),
+      );
+      final seen = <String>[];
+      for (var i = 0; i < 60; i++) {
+        final items =
+            find
+                .descendant(
+                  of: scrollable,
+                  matching: find.byWidgetPredicate((w) {
+                    final key = w.key;
+                    return key is ValueKey<String> &&
+                        key.value.startsWith('species-') &&
+                        !key.value.startsWith('species-switch-') &&
+                        key.value != 'species-list';
+                  }),
+                )
+                .evaluate()
+                .toList()
+              ..sort(
+                (a, b) => tester
+                    .getTopLeft(find.byWidget(a.widget))
+                    .dy
+                    .compareTo(tester.getTopLeft(find.byWidget(b.widget)).dy),
+              );
+        for (final item in items) {
+          final key = (item.widget.key! as ValueKey<String>).value;
+          if (!seen.contains(key)) seen.add(key);
+        }
+        final position = tester.state<ScrollableState>(scrollable).position;
+        if (position.pixels >= position.maxScrollExtent) break;
+        await tester.drag(scrollable, const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
+      return [
+        for (final key in seen.skip(seen.indexOf('species-not-shown') + 1))
+          key.substring('species-'.length),
+      ];
+    }
+
+    testWidgets('S07-21 AC1: opened, "More species" lists the rest of the '
+        'bundled list in file order, then the unlisted custom species by '
+        'name, then "Add a species": the "Species" screen\'s "Not shown"', (
+      tester,
+    ) async {
+      final h = await speciesHarness(TestApp());
+      final own = await seedOwn(h);
+      final notShown = await screenNotShown(tester, h);
+      final catalog = diskSpeciesCatalog();
+      final bundledRest = [
+        for (final s in catalog.species)
+          if (s.key == 'coyote' || !listed.contains(s.key)) s.key,
+      ];
+      expect(notShown, [...bundledRest, own['Emu']!, own['Red stag']!]);
+
+      await h.pump(tester);
+      await h.openPicker(tester);
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      final order = await rowsInOrder(tester);
+      final fold = order.sublist(
+        order.indexOf('species-more') + 1,
+        order.indexOf('species-add'),
+      );
+      expect(fold, [for (final key in notShown) 'species-more-$key']);
+      expect(order.last, 'species-add');
+      // Each custom row shows its name as typed, without its kind.
+      for (final name in ['Emu', 'Red stag']) {
+        final row = morePick(own[name]!);
+        await tester.dragUntilVisible(
+          row,
+          find.byType(Scrollable).last,
+          const Offset(0, 200),
+        );
+        expect(
+          find.descendant(of: row, matching: find.text(name)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('Other')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('Other hoofed animals')),
+          findsNothing,
+        );
+      }
+      // The listed custom species is with the listed ones, not the fold.
+      expect(order, contains('species-pick-${own['Bison']}'));
+      expect(fold, isNot(contains('species-more-${own['Bison']}')));
+    });
+
+    testWidgets('S07-21 AC2: "Red stag" picked from "More species" is listed '
+        'on its own row, its key unchanged, and returned; it is then among '
+        'the listed species', (tester) async {
+      late Map<String, String> own;
+      final h = await openPicker(
+        tester,
+        seed: (h) async => own = await seedOwn(h),
+      );
+      final stag = own['Red stag']!;
+      final db = h.app.db;
+      final before = await db.select(db.propertySpecies).get();
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        morePick(stag),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(morePick(stag));
+      await tester.pumpAndSettle();
+      await tester.tap(morePick(stag));
+      await tester.pumpAndSettle();
+      expect(find.byType(SpeciesPicker), findsNothing);
+      final picked = h.picked.single!;
+      expect((picked.key, picked.name), (stag, 'Red stag'));
+      expect(picked.group!.key, 'hoofed');
+      final after = await db.select(db.propertySpecies).get();
+      expect(after.length, before.length, reason: 'no new row');
+      final row = after.singleWhere((r) => r.speciesKey == stag);
+      final was = before.singleWhere((r) => r.speciesKey == stag);
+      expect((row.id, row.listed, row.name), (was.id, 1, 'Red stag'));
+      expect(after.where((r) => r.name == 'Red stag'), hasLength(1));
+      // Opened again, it is with the listed species, and not in the fold.
+      await h.openPicker(tester);
+      final order = await rowsInOrder(tester);
+      expect(order, contains('species-pick-$stag'));
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(await rowsInOrder(tester), isNot(contains('species-more-$stag')));
+    });
+
+    for (final (name, error) in [
+      ('refused', refusedWrite as Object),
+      ('failed', Exception('disk full')),
+    ]) {
+      testWidgets('S07-21 AC3: a $name write for "Red stag" says "The species '
+          'list couldn\'t be saved." and the picker stays', (tester) async {
+        late Map<String, String> own;
+        final h = await openPicker(
+          tester,
+          seed: (h) async => own = await seedOwn(h),
+        );
+        final stag = own['Red stag']!;
+        h.repository.failWith = error;
+        await tester.ensureVisible(more);
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          morePick(stag),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.ensureVisible(morePick(stag));
+        await tester.pumpAndSettle();
+        await tester.tap(morePick(stag));
+        await tester.pumpAndSettle();
+        expect(
+          find.text("The species list couldn't be saved."),
+          findsOneWidget,
+        );
+        expect(find.byType(SpeciesPicker), findsOneWidget);
+        expect(h.picked, isEmpty);
+        final row = (await h.repository.speciesFor(h.propertyId))
+            .singleWhere((r) => r.speciesKey == stag);
+        expect(row.listed, isFalse);
+        h.repository.failWith = null;
+        await tester.tap(morePick(stag));
+        await tester.pumpAndSettle();
+        expect(h.picked.single!.key, stag);
+      });
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('S07-21 AC5 (${brightness.name}): at 320 dp and 200% text, '
+          'the open fold with a custom species doesn\'t overflow and every '
+          'row is at least 48 dp', (tester) async {
+        await useNarrowLargeText(tester, brightness);
+        late String own;
+        await openPicker(
+          tester,
+          seed: (h) async {
+            own = (await h.repository.addCustom(
+              h.propertyId,
+              name: 'A species of our own with a rather long name, to wrap',
+              group: 'hoofed',
+            )).speciesKey;
+            await h.repository.setListed(h.propertyId, own, listed: false);
+          },
+        );
+        await tester.scrollUntilVisible(
+          more,
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        await expectGuidelines(tester);
+        final rows = await rowsInOrder(tester);
+        expect(rows, contains('species-more-$own'));
+        expect(rows.last, 'species-add');
+        for (final key in rows) {
+          final row = find.byKey(ValueKey(key));
+          await tester.dragUntilVisible(
+            row,
+            find.byType(Scrollable).last,
+            const Offset(0, 200),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+          expectNoClippedText(tester, row);
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
   });
 
   group('S07-5 AC7: "Add a species" from the picker', () {

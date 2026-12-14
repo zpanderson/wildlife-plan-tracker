@@ -17,19 +17,50 @@ import '../mappers.dart';
 import 'stamped_repository.dart';
 
 /// A route measurement's fields as a form gives them (S07-6; D61; design
-/// 6.2): from [effectiveFrom] (null: from the beginning), the visible
-/// acres entered or the readings that give them, and the miles driven.
+/// 6.2): from [effectiveFrom], the visible acres entered or the readings
+/// that give them, and the miles driven.
+///
+/// Its date is one of three (S07-20): from the beginning (both
+/// [effectiveFrom] and [unreadableDate] null), a real date
+/// ([effectiveFrom]), or a stored text that isn't a real date
+/// ([unreadableDate], '2026-02-30', which `effective_from`'s CHECK lets
+/// in). The third is carried only as the value a form opened with
+/// ([MeasurementFields.opened]) and kept by a Save that leaves the date
+/// alone; it is never written: [RouteVisibilityRepository.add] and
+/// [RouteVisibilityRepository.update] refuse a Save that would write it.
 final class MeasurementFields {
   const MeasurementFields({
     this.effectiveFrom,
+    this.unreadableDate,
     this.visibleAcres,
     this.readings,
     this.routeMiles,
     this.notes,
-  });
+  }) : assert(
+         effectiveFrom == null || unreadableDate == null,
+         'a date is either real or unreadable',
+       );
 
-  /// A date-only UTC value (D2), or null: from the beginning.
+  /// Measurement [row]'s fields as an editor opens them, its stored date
+  /// that isn't a real date kept as [unreadableDate] (S07-20), so a Save
+  /// compares the date text against text (D41).
+  factory MeasurementFields.opened(RouteVisibilityInfo row) =>
+      MeasurementFields(
+        effectiveFrom: row.effectiveFrom,
+        unreadableDate: row.unreadableDate,
+        visibleAcres: row.visibleAcres,
+        readings: row.readings,
+        routeMiles: row.routeMiles,
+        notes: row.notes,
+      );
+
+  /// A date-only UTC value (D2), or null: from the beginning, unless
+  /// [unreadableDate] is set.
   final DateTime? effectiveFrom;
+
+  /// A stored `effective_from` that isn't a real date ('2026-02-30'), as a
+  /// form opened it (S07-20; D16); null otherwise. Never written.
+  final String? unreadableDate;
   final double? visibleAcres;
 
   /// Whole yards, left and right, in route order with the start first
@@ -38,8 +69,12 @@ final class MeasurementFields {
   final double? routeMiles;
   final String? notes;
 
-  String? get _dateText =>
-      effectiveFrom == null ? null : workDateText(effectiveFrom!);
+  /// `effective_from` as text: a real date's, the unreadable text, or
+  /// null for from the beginning.
+  String? get _dateText => switch (effectiveFrom) {
+    final date? => workDateText(date),
+    null => unreadableDate,
+  };
 
   String? get _readingsText => readings == null
       ? null
@@ -50,8 +85,13 @@ final class MeasurementFields {
   /// "Fields and their rules": the date a real one not after [today]; the
   /// acres and the miles over 0 in their ranges and decimals; each reading
   /// a whole number of yards, 0 to 999; notes 2,000 characters at most.
+  /// An [unreadableDate] is an error here, so it is never written; the
+  /// repository checks only the changed columns, so a kept one never
+  /// trips it (S07-20 AC3, AC4).
   Map<String, String> errors(DateTime today) => {
-    'effective_from': ?measurementDateError(effectiveFrom, today),
+    'effective_from': ?(unreadableDate == null
+        ? measurementDateError(effectiveFrom, today)
+        : '$_notARealDate: $unreadableDate'),
     'visible_acres': ?(visibleAcres == null
         ? null
         : visibleAcresError(numberText(visibleAcres))),
@@ -89,7 +129,9 @@ final class MeasurementFields {
       : [for (final r in readings!) '${r.left},${r.right}'].join(';');
 
   /// The columns [changesFrom] writes, found without building their
-  /// values, so the rules can run on them first (S07-4 AC11, D07-2).
+  /// values, so the rules can run on them first (S07-4 AC11, D07-2). The
+  /// date is compared as text (S07-20 AC4): from the beginning, a real
+  /// date and an unreadable text are three different values.
   Set<String> changedColumnsFrom(MeasurementFields opened) {
     final measure =
         visibleAcres != opened.visibleAcres ||
@@ -120,6 +162,10 @@ final class MeasurementFields {
     );
   }
 }
+
+/// The refusal's text for a [MeasurementFields.unreadableDate] a Save
+/// would write. No form can give one, so no screen shows it.
+const _notARealDate = 'not a real date';
 
 /// A route's visible acres by date (S07-4 AC9; D61; design 6.2): its
 /// first measurement has the id derived from the feature's, every later
@@ -171,7 +217,8 @@ class RouteVisibilityRepository extends StampedRepository {
   ///
   /// Throws [WriteRefused]: `gone` when the feature is deleted or missing;
   /// `invalid` when it isn't a line of property [propertyId] or a field is
-  /// out of shape. Nothing is written then.
+  /// out of shape, a date that isn't a real date among them (S07-20).
+  /// Nothing is written then.
   Future<RouteVisibilityInfo> add({
     required String propertyId,
     required String featureId,
@@ -212,8 +259,10 @@ class RouteVisibilityRepository extends StampedRepository {
 
   /// Saves measurement [id]'s form (D41): only what [now] changed from
   /// [opened] is written, the acres, readings and miles whole. Only the
-  /// changed fields' rules run. Throws [WriteRefused] `gone` when it is
-  /// deleted or missing and `invalid` for a changed field out of shape.
+  /// changed fields' rules run, so a stored date that isn't a real date,
+  /// kept, passes; changed to one, it is refused (S07-20). Throws
+  /// [WriteRefused] `gone` when it is deleted or missing and `invalid` for
+  /// a changed field out of shape.
   Future<RouteVisibilityInfo> update(
     String id, {
     required MeasurementFields opened,

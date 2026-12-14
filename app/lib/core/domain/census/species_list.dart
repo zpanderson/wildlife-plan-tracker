@@ -37,7 +37,7 @@ abstract final class SpeciesTexts {
   static const add = 'Add';
   static const save = 'Save';
 
-  /// The picker's fold for the rest of the bundled list.
+  /// The picker's fold for the species not shown in pickers (S07-21).
   static const moreSpecies = 'More species';
 
   /// A refused or failed write.
@@ -60,8 +60,9 @@ abstract final class SpeciesTexts {
 ///   row says not.
 /// - [notShown]: the rest of the bundled list, in file order, then the
 ///   property's own species that aren't listed, by name.
-/// - [moreSpecies]: the picker's "More species", the rest of the bundled
-///   list alone.
+/// - [moreSpecies]: the picker's "More species", which is [notShown]
+///   (S07-21): a custom species turned off is one tap away in a form, so
+///   it isn't added again under a new key.
 ///
 /// A row whose key is neither in the file nor a named species of the
 /// property's own (a key from a newer file, say) is in neither part: it
@@ -115,12 +116,11 @@ final class PropertySpeciesList {
   /// The rest: the bundled list's, then the property's own unlisted.
   final List<SpeciesInfo> notShown;
 
-  /// The picker's "More species": [notShown]'s bundled species, in file
-  /// order.
-  List<SpeciesInfo> get moreSpecies => [
-    for (final species in notShown)
-      if (catalog.speciesByKey(species.key) != null) species,
-  ];
+  /// The picker's "More species": the "Species" screen's "Not shown", the
+  /// rest of the bundled list in file order, then the property's own
+  /// unlisted species by name (S07-21; design 6.1's "the rest of the
+  /// bundled list", widened by the sprint's gap 23).
+  List<SpeciesInfo> get moreSpecies => notShown;
 
   /// How many species pickers show: the row's "6 listed".
   int get listedCount => shown.length;

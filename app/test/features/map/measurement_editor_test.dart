@@ -3,7 +3,8 @@
 // fields checked as typed, Save (the route's first with its derived id;
 // an edit writes only what changed, D41), "Delete measurement", the
 // discard question (D42), refused writes, the editor on a small screen
-// with large text, and D48's route check after every wait.
+// with large text, and D48's route check after every wait. S07-20: a
+// stored date that isn't a real date, replaced or kept.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -365,6 +366,143 @@ void main() {
       expect(row.routeMiles, 7.8);
       expect(row.readingsText, '[[30,40],[50,60]]');
       expect(row.visibleAcres, 420);
+    });
+  });
+
+  group('S07-20: a stored date that isn\'t a real date', () {
+    const odd = '2026-02-30';
+
+    /// The route's one measurement, 400 acres, its date set to [odd] as
+    /// another version's data might hold it; its editor opened from the
+    /// list, its switch off and the stored text shown.
+    Future<(RouteRanch, String)> openOdd(WidgetTester tester) async {
+      final ranch = await RouteRanch.make();
+      final row = await ranch.measure(
+        400,
+        from: DateTime.utc(2026, 2, 1),
+        miles: 7.4,
+        notes: 'Measured',
+      );
+      await ranch.db.customStatement(
+        "UPDATE route_visibility SET effective_from = '$odd' WHERE id = ?",
+        [row.id],
+      );
+      await ranch.pump(tester);
+      await _openFromList(tester, ranch, row: row.id);
+      expect(_fromStart(tester), isFalse);
+      expect(
+        find.descendant(of: measurementDate, matching: find.text(odd)),
+        findsOneWidget,
+      );
+      return (ranch, row.id);
+    }
+
+    Future<String?> storedDate(
+      WidgetTester tester,
+      RouteRanch ranch,
+      String id,
+    ) async =>
+        (await tester.runAsync(() => ranch.measurements.getMeasurement(id)))!
+            .effectiveFromText;
+
+    Finder rowText(String id, String text) =>
+        find.descendant(of: measurementRow(id), matching: find.text(text));
+
+    testWidgets('S07-20 AC1: "From the beginning" turned on and Save writes '
+        'effective_from NULL; its row reads "From the beginning · 400.00 '
+        'visible acres"', (tester) async {
+      final (ranch, id) = await openOdd(tester);
+      await tester.tap(fromStartSwitch);
+      await tester.pumpAndSettle();
+      expect(_fromStart(tester), isTrue);
+      await _save(tester);
+
+      expect(measurementEditor, findsNothing);
+      expect(visibleAcresScreen, findsOneWidget);
+      expect(await storedDate(tester, ranch, id), isNull);
+      expect(
+        rowText(id, 'From the beginning · 400.00 visible acres'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(odd), findsNothing);
+    });
+
+    testWidgets('S07-20 AC2: a date picked (Sep 1, 2026) and Save writes '
+        "'2026-09-01'; its row reads \"From Sep 1, 2026 · 400.00 visible "
+        'acres"', (tester) async {
+      final (ranch, id) = await openOdd(tester);
+      await tester.tap(measurementDate);
+      await tester.pumpAndSettle();
+      await enterPickerDate(tester, DateTime.utc(2026, 9, 1));
+      expect(
+        find.descendant(
+          of: measurementDate,
+          matching: find.text('Sep 1, 2026'),
+        ),
+        findsOneWidget,
+      );
+      await _save(tester);
+
+      expect(visibleAcresScreen, findsOneWidget);
+      expect(await storedDate(tester, ranch, id), '2026-09-01');
+      expect(
+        rowText(id, 'From Sep 1, 2026 · 400.00 visible acres'),
+        findsOneWidget,
+      );
+    });
+
+    for (final (what, field, text) in [
+      ('acres', acresField, '410'),
+      ('miles', milesField, '8'),
+      ('notes', notesField, 'Checked again'),
+    ]) {
+      testWidgets('S07-20 AC3: only its $what changed and Save keeps '
+          "'2026-02-30', with no date error", (tester) async {
+        final (ranch, id) = await openOdd(tester);
+        await _type(tester, field, text);
+        expect(find.text("Date can't be in the future"), findsNothing);
+        await _save(tester);
+
+        expect(measurementEditor, findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+        final row = (await tester.runAsync(
+          () => ranch.measurements.getMeasurement(id),
+        ))!;
+        expect(row.effectiveFromText, odd);
+        expect(
+          (row.visibleAcres, row.routeMiles, row.notes),
+          switch (what) {
+            'acres' => (410, 7.4, 'Measured'),
+            'miles' => (400, 8, 'Measured'),
+            _ => (400, 7.4, 'Checked again'),
+          },
+        );
+        expect(
+          rowText(
+            id,
+            'From $odd · ${what == 'acres' ? '410' : '400'}.00 visible acres',
+          ),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('S07-20 AC3: "From the beginning" turned on and off again '
+        "keeps '2026-02-30' too", (tester) async {
+      final (ranch, id) = await openOdd(tester);
+      await tester.tap(fromStartSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(fromStartSwitch);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: measurementDate, matching: find.text(odd)),
+        findsOneWidget,
+      );
+      await _type(tester, acresField, '410');
+      await _save(tester);
+
+      expect(measurementEditor, findsNothing);
+      expect(await storedDate(tester, ranch, id), odd);
     });
   });
 

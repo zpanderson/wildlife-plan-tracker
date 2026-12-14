@@ -2848,7 +2848,7 @@ S03-27's "signed with S02-20's release key secrets".
 
 ### S07-20 A measurement's unreadable date can be replaced
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-3, D16, D41, D45, D61; S07-6's reading 8; QA round 2's observation 7
 Added by the analyst on 2026-12-14.
 
@@ -2908,9 +2908,80 @@ such a date, but a Save that silently drops the user's choice is wrong.
 - No schema change, no new text. Build it before S07-16, which also
   changes the editor.
 
+**Handoff (developer, 2026-12-14).**
+- What changed: `MeasurementFields` (in
+  `app/lib/core/data/repositories/route_visibility_repository.dart`)
+  gains `unreadableDate`, the stored text that isn't a real date, beside
+  `effectiveFrom`, so its date is one of three: from the beginning (both
+  null), a real date, or that text (an assert keeps the two apart). The
+  new `MeasurementFields.opened(RouteVisibilityInfo)` builds a form's
+  opened fields from the row (`RouteVisibilityInfo.unreadableDate`, which
+  S07-1 already had). The date's text for the comparison and the write
+  is the real date's, the kept text, or null, so `changedColumnsFrom`
+  compares text against text. `errors()` gives an `effective_from` error
+  for any `unreadableDate` (internal text "not a real date: …", never
+  shown: no form can give one, so no new text), so `add` always refuses
+  it, and `update` refuses it exactly when the date changed to it; a kept
+  one isn't a changed column, so it is neither checked nor written.
+  `changedColumnsFrom` still builds no encoded value (D07-2), and
+  `changesFrom` still derives its columns from it.
+  `app/lib/features/map/measurement_editor.dart`: `_opened` is
+  `MeasurementFields.opened(initial)`; `_now()` carries the kept text
+  while "From the beginning" is off and no date has been picked, and
+  none when the switch is on (AC1) or a date is picked (AC2). Turning
+  the switch on and off again keeps the text (the field still shows it).
+  No schema change, no new text, no new package.
+- Tests, by criterion:
+  - AC1: `test/core/data/route_visibility_repository_test.dart` "S07-20
+    AC1: …" (one update, NULL written, `changes` reads `effective_from:
+    "2026-02-30" -> null`); `test/features/map/measurement_editor_test.dart`
+    "S07-20 AC1: …" (the switch on, Save, the row reads "From the
+    beginning · 400.00 visible acres"). The widget test fails on the code
+    before this story (checked).
+  - AC2: the editor's "S07-20 AC2: …" (Sep 1, 2026 picked, '2026-09-01'
+    written, "From Sep 1, 2026 · 400.00 visible acres"), and a unit
+    "S07-20 AC2 (unit): …" with its `changes` line.
+  - AC3: the repository's "S07-20 AC3: …" (acres, then miles, then
+    notes: no `effective_from` column, the text kept, no date line in
+    `changes`, an unchanged Save writes nothing); the editor's three
+    "S07-20 AC3: only its acres/miles/notes changed …" and "S07-20 AC3:
+    "From the beginning" turned on and off again keeps '2026-02-30' too".
+  - AC4: the repository's "S07-20 AC4: it tells apart …" (five forms,
+    every pair: `effective_from` named exactly when the texts differ, and
+    `changedColumnsFrom` equals `changesFrom`'s keys; the three cases as
+    opened from a row) and "S07-20 AC4: neither add nor update writes a
+    text that isn't a real date …" (`add`, `update` into it with and
+    without another change, and one unreadable text to another: each
+    `invalid`, nothing written).
+  - AC5: unchanged and passing: S07-6's editor and screen tests,
+    including "S07-6 AC2 (QA observation 7)", and S07-4's repository
+    tests, including "S07-4 AC11 (D07-2): the columns an update checks
+    are the ones it writes, found without encoding the readings". No
+    test was renamed, weakened or deleted.
+- How to verify: from `app/`, `flutter test
+  test/core/data/route_visibility_repository_test.dart
+  test/core/data/route_visibility_repository_qa_test.dart
+  test/features/map/measurement_editor_test.dart
+  test/features/map/visible_acres_screen_test.dart`. On a phone: no form
+  can make such a date; it needs a hand-edited backup.
+- Full run (T4), for both stories: `dart run tool/test_shards.dart
+  --shard k --of 3 --run`, one at a time, on this worktree before QA
+  round 3's four species files were brought in: shard 1, 3,819 passed
+  and 1 skipped; shard 2, 3,520 passed and 8 skipped; shard 3, 3,852
+  passed and 3 skipped; none failed. Then, with QA round 3's four files
+  added (from `f8aa9f9`, see S07-21's handoff), those four (21 tests)
+  and the four species files of S07-5 and S07-21 passed (90 tests in
+  all), and `flutter analyze` and `dart format --set-exit-if-changed lib
+  test tool` were clean. The shards weren't run again with the four
+  files in: adding files moves others between shards.
+- Readings: none new. `MeasurementFields` with an `unreadableDate` that
+  is in fact a real date's text ('2026-09-01') isn't normalized: it is
+  refused like any other; only `MeasurementFields.opened` sets it, from
+  `RouteVisibilityInfo.unreadableDate`, which is null for a real date.
+
 ### S07-21 The picker's "More species" lists unlisted custom species
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-7, D59, O18; design 6.1 ("Species"); S07-5's reading 3
 Added by the analyst on 2026-12-14.
 
@@ -2956,6 +3027,93 @@ and readings of the design", 23).
 - A custom species row in the fold shows its name as typed, as on the
   screen; its kind isn't shown in the picker.
 - No new text, no new route, no schema change.
+
+**Handoff (developer, 2026-12-14).**
+- What changed: `PropertySpeciesList.moreSpecies`
+  (`app/lib/core/domain/census/species_list.dart`) is now `notShown`
+  itself: the rest of the bundled list in file order, then the
+  property's own unlisted species by name. `SpeciesTexts.moreSpecies`'s
+  doc comment and `app/lib/core/widgets/species_picker.dart`'s doc
+  comment say so. The picker needed no code change: its fold already
+  shows each species' name only (no kind) and lists a picked species
+  with `setListed(…, listed: true)`, which updates a custom species' own
+  row (key unchanged, no new row, S07-4 AC10) and returns it. Its public
+  API (`SpeciesPicker.open(context, propertyId:)` returning
+  `SpeciesInfo?`) is unchanged, so S07-7 merges as it is. No new text,
+  route, schema change or package.
+- Tests, by criterion:
+  - AC1: `test/core/widgets/species_picker_test.dart` "S07-21 AC1: …":
+    "Red stag" and "Emu" turned off, "Bison" listed, coyote turned off;
+    the "Species" screen's "Not shown" is read from the whole app, then
+    the picker's fold equals it key for key, after the bundled rest,
+    "Emu" then "Red stag", and "Add a species" last; each custom row
+    shows its name, without its kind; "Bison" stays with the listed.
+  - AC2: "S07-21 AC2: …": the pick writes `listed` 1 on the same row id
+    and key, no row is added, the picker returns "Red stag" (hoofed), and
+    opened again it is among the listed and not in the fold.
+  - AC3: "S07-21 AC3: a refused/failed write for "Red stag" …" (two
+    tests): the message, the picker stays, the row stays unlisted, then
+    a retry returns it.
+  - AC4: `test/core/domain/census/species_list_test.dart` group "S07-21
+    AC4": the bundled file with no rows and with rows of every kind
+    (unknown keys too); an empty file and one with every species listed
+    by default; 200 seeded catalogs and row sets.
+  - AC5: "S07-21 AC5 (light)" and "(dark)": 320 dp at 200% text, the
+    fold open with a long custom name: the guidelines, each row at least
+    48 dp, no text cut, no overflow.
+  - Every new test fails on the code before this story (checked).
+- Tests changed with a dated "S07-21 (2026-12-14)" comment, none
+  weakened: in `species_list_test.dart`, "S07-5 AC6: "More species" is
+  the rest of the bundled list alone, in file order" is now "S07-5 AC6,
+  S07-21 AC1: "More species" is the rest of the bundled list in file
+  order, then the unlisted custom species" (the bundled part still
+  pinned in file order, the custom one now expected after it, the listed
+  custom one still out). In `species_picker_test.dart`, "S07-5 AC6: the
+  property's own listed species follow the file's, by name, with their
+  kind; unlisted ones aren't in the picker" is now "… unlisted ones are
+  in "More species" (S07-21)" (the unlisted one expected in the fold, the
+  listed one still only with the listed).
+- QA round 3's files (committed at `f8aa9f9`, not yet merged into
+  `sprint-07`) were checked out into this worktree as the main session
+  asked: `test/core/widgets/species_picker_qa_test.dart`,
+  `test/core/domain/census/species_list_qa_test.dart`,
+  `test/core/widgets/species_box_qa_test.dart` and
+  `test/features/properties/species_screen_qa_test.dart`. S07-21 made
+  two of their assertions untrue. Each now checks the new behavior, with
+  a dated "S07-21 (2026-12-14)" comment and a name that says "changed by
+  S07-21" (T3). Every other assertion is as QA wrote it:
+  - `species_picker_qa_test.dart`, was "QA S07-5 AC6, AC7 (round 3): the
+    property's own species turned off is in neither part of the picker;
+    …", now "QA S07-5 AC6, AC7 (round 3), S07-21 AC1: the property's own
+    species turned off is in "More species" alone (changed by S07-21);
+    …". The species turned off, once in no row, is now in exactly one
+    row, `species-more-<key>` (QA's observation 13, which is this gap).
+    Its second half is unchanged: "Add a species" with the same name
+    still advises it, adds a second species with a new key and leaves
+    the first one off. S07-21 doesn't change the box (O18: advice, not a
+    block).
+  - `species_list_qa_test.dart`, was "QA S07-5 AC2 (round 3): two
+    custom species of one name are both listed, by name and then by key,
+    whatever the names' case", now "QA S07-5 AC2 (round 3), S07-21 AC4:
+    … ; the unlisted ones end "More species" (changed by S07-21)". The
+    custom keys in `moreSpecies`, once expected empty, are now
+    `['custom.e', 'custom.d']` ("aardvark", then "Ringtail", by name, as
+    in `notShown`).
+  - `species_box_qa_test.dart`'s "QA S07-5 AC4 (round 3): the name of
+    the property's own species that is turned off is advised too, and
+    "Add" still adds a second species …" is about the box alone and
+    still holds, so it is unchanged, as is `species_screen_qa_test.dart`.
+- For S07-7's developer: a test that pins the fold as the bundled list
+  alone changes with this story (the analyst's note "For S07-7's QA").
+- How to verify: from `app/`, `flutter test
+  test/core/domain/census/species_list_test.dart
+  test/core/domain/census/species_list_qa_test.dart
+  test/core/widgets/species_picker_test.dart
+  test/core/widgets/species_picker_qa_test.dart
+  test/core/widgets/species_box_qa_test.dart
+  test/features/properties/species_screen_test.dart
+  test/features/properties/species_screen_qa_test.dart`.
+- Full run (T4): see S07-20's handoff (one run for both stories).
 
 ### S07-22 Test tidy-ups from QA's observations
 

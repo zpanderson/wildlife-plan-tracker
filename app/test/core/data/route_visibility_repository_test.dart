@@ -1,7 +1,9 @@
 // S07-4 AC9, AC11, AC12: a route's visible acres by date (D61): the ids,
-// add, update (D41), soft delete, the refusals and the history.
+// add, update (D41), soft delete, the refusals and the history. S07-20: a
+// stored date that isn't a real date, kept or replaced.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
@@ -227,6 +229,251 @@ void main() {
       'readings',
       'route_miles',
       'notes',
+    });
+  });
+  group('S07-20: a stored date that isn\'t a real date', () {
+    const odd = '2026-02-30';
+
+    /// A measurement of 400 acres from Feb 1, 2026, its date then set to
+    /// [odd] as another version's data might hold it; as an editor opens
+    /// it.
+    Future<(RouteVisibilityInfo, MeasurementFields)> oddRow() async {
+      final row = await repo.add(
+        propertyId: ranch,
+        featureId: route,
+        fields: MeasurementFields(
+          effectiveFrom: DateTime.utc(2026, 2, 1),
+          visibleAcres: 400,
+          routeMiles: 7.4,
+          notes: 'Measured',
+        ),
+      );
+      await c.db.customStatement(
+        "UPDATE route_visibility SET effective_from = '$odd' WHERE id = ?",
+        [row.id],
+      );
+      c.tick();
+      final stored = (await repo.getMeasurement(row.id))!;
+      expect(stored.effectiveFromText, odd);
+      return (stored, MeasurementFields.opened(stored));
+    }
+
+    /// [opened] with the date given (none: from the beginning), the rest
+    /// as it was.
+    MeasurementFields withDate(
+      MeasurementFields opened, {
+      DateTime? effectiveFrom,
+      String? unreadableDate,
+    }) => MeasurementFields(
+      effectiveFrom: effectiveFrom,
+      unreadableDate: unreadableDate,
+      visibleAcres: opened.visibleAcres,
+      readings: opened.readings,
+      routeMiles: opened.routeMiles,
+      notes: opened.notes,
+    );
+
+    test('S07-20 AC1: "From the beginning" for it writes effective_from '
+        'NULL in one update, and changes records the date\'s change from '
+        "'2026-02-30' to none (LOG-9)", () async {
+      final (row, opened) = await oddRow();
+      final now = withDate(opened);
+      expect(now.changedColumnsFrom(opened), {'effective_from'});
+      final saved = await repo.update(row.id, opened: opened, now: now);
+      expect(saved.effectiveFromText, isNull);
+      expect(saved.visibleAcres, 400);
+      expect(saved.routeMiles, 7.4);
+      expect(saved.notes, 'Measured');
+      expect(saved.stamps.updatedAt, isNot(row.stamps.updatedAt));
+      expect((await repo.getMeasurement(row.id))!.effectiveFromText, isNull);
+      expect(await c.history('route_visibility', row.id), [
+        'effective_from: "$odd" -> null',
+      ]);
+    });
+
+    test(
+      'S07-20 AC2 (unit): a real date for it is written as that date',
+      () async {
+        final (row, opened) = await oddRow();
+        final saved = await repo.update(
+          row.id,
+          opened: opened,
+          now: withDate(opened, effectiveFrom: DateTime.utc(2026, 9, 1)),
+        );
+        expect(saved.effectiveFromText, '2026-09-01');
+        expect(await c.history('route_visibility', row.id), [
+          'effective_from: "$odd" -> "2026-09-01"',
+        ]);
+      },
+    );
+
+    test('S07-20 AC3: a change to only its acres, miles or notes leaves '
+        "'2026-02-30' unwritten and raises no date error", () async {
+      final (row, opened) = await oddRow();
+      for (final now in [
+        MeasurementFields(
+          unreadableDate: odd,
+          visibleAcres: 410,
+          routeMiles: opened.routeMiles,
+          notes: opened.notes,
+        ),
+        MeasurementFields(
+          unreadableDate: odd,
+          visibleAcres: 410,
+          routeMiles: 8,
+          notes: opened.notes,
+        ),
+        MeasurementFields(
+          unreadableDate: odd,
+          visibleAcres: 410,
+          routeMiles: 8,
+          notes: 'Checked again',
+        ),
+      ]) {
+        final before = (await repo.getMeasurement(row.id))!;
+        final last = MeasurementFields.opened(before);
+        expect(now.changedColumnsFrom(last), isNot(contains('effective_from')));
+        expect(now.changesFrom(last).effectiveFrom.present, isFalse);
+        c.tick();
+        final saved = await repo.update(row.id, opened: last, now: now);
+        expect(saved.effectiveFromText, odd);
+      }
+      final kept = (await repo.getMeasurement(row.id))!;
+      expect(
+        (kept.effectiveFromText, kept.visibleAcres, kept.routeMiles),
+        (odd, 410, 8),
+      );
+      expect(kept.notes, 'Checked again');
+      expect(
+        (await c.history(
+          'route_visibility',
+          row.id,
+        )).where((h) => h.startsWith('effective_from')),
+        isEmpty,
+      );
+      // Unchanged, nothing at all is written.
+      final same = MeasurementFields.opened(kept);
+      final unchanged = await repo.update(row.id, opened: same, now: same);
+      expect(unchanged.stamps.updatedAt, kept.stamps.updatedAt);
+    });
+
+    test('S07-20 AC4: it tells apart from the beginning, a real date and a '
+        'stored text that isn\'t a real date, compared text against text', () {
+      final real = DateTime.utc(2026, 9, 1);
+      const forms = <MeasurementFields>[
+        MeasurementFields(visibleAcres: 400),
+        MeasurementFields(unreadableDate: odd, visibleAcres: 400),
+        MeasurementFields(unreadableDate: '2026-13-01', visibleAcres: 400),
+      ];
+      final all = [
+        ...forms,
+        MeasurementFields(effectiveFrom: real, visibleAcres: 400),
+        MeasurementFields(
+          effectiveFrom: DateTime.utc(2026, 2, 28),
+          visibleAcres: 400,
+        ),
+      ];
+      String? text(MeasurementFields f) =>
+          f.unreadableDate ??
+          switch (f.effectiveFrom) {
+            final d? => d.toIso8601String().substring(0, 10),
+            null => null,
+          };
+      for (final opened in all) {
+        for (final now in all) {
+          final columns = now.changedColumnsFrom(opened);
+          expect(
+            columns.contains('effective_from'),
+            text(now) != text(opened),
+            reason: '${text(opened)} -> ${text(now)}',
+          );
+          // D07-2: the columns checked are the ones written.
+          expect(
+            columns,
+            now.changesFrom(opened).toColumns(false).keys.toSet(),
+            reason: '${text(opened)} -> ${text(now)}',
+          );
+        }
+      }
+      // Each of the three as opened from a row.
+      MeasurementFields fromRow(String? stored) => MeasurementFields.opened(
+        RouteVisibilityInfo(
+          stamps: CensusRowStamps(
+            id: 'm',
+            createdAt: DateTime.utc(2026, 9, 1),
+            createdBy: 'local:test-user',
+            updatedAt: DateTime.utc(2026, 9, 1),
+            updatedBy: 'local:test-user',
+          ),
+          propertyId: 'p',
+          mapFeatureId: 'f',
+          effectiveFromText: stored,
+          visibleAcres: 400,
+        ),
+      );
+      final beginning = fromRow(null);
+      final dated = fromRow('2026-09-01');
+      final unreadable = fromRow(odd);
+      expect((beginning.effectiveFrom, beginning.unreadableDate), (null, null));
+      expect((dated.effectiveFrom, dated.unreadableDate), (real, null));
+      expect(
+        (unreadable.effectiveFrom, unreadable.unreadableDate),
+        (null, odd),
+      );
+      expect(unreadable.changedColumnsFrom(beginning), {'effective_from'});
+      expect(beginning.changedColumnsFrom(unreadable), {'effective_from'});
+      expect(unreadable.changedColumnsFrom(unreadable), isEmpty);
+      expect(unreadable.errors(DateTime.utc(2026, 9, 1)).keys, [
+        'effective_from',
+      ]);
+    });
+
+    test('S07-20 AC4: neither add nor update writes a text that isn\'t a '
+        'real date: the Save is refused invalid, writing nothing', () async {
+      await expectLater(
+        repo.add(
+          propertyId: ranch,
+          featureId: route,
+          fields: const MeasurementFields(
+            unreadableDate: odd,
+            visibleAcres: 400,
+          ),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(await c.rawCount('route_visibility'), 0);
+
+      final row = await repo.add(
+        propertyId: ranch,
+        featureId: route,
+        fields: const MeasurementFields(visibleAcres: 420),
+      );
+      final opened = MeasurementFields.opened(row);
+      c.tick();
+      for (final now in [
+        const MeasurementFields(unreadableDate: odd, visibleAcres: 420),
+        const MeasurementFields(unreadableDate: odd, visibleAcres: 380),
+      ]) {
+        await expectLater(
+          repo.update(row.id, opened: opened, now: now),
+          throwsRefused(WriteRefusalReason.invalid),
+        );
+      }
+      // From another unreadable text, the change is refused too.
+      final (oddOne, oddOpened) = await oddRow();
+      await expectLater(
+        repo.update(
+          oddOne.id,
+          opened: oddOpened,
+          now: withDate(oddOpened, unreadableDate: '2026-02-31'),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      final kept = (await repo.getMeasurement(row.id))!;
+      expect((kept.effectiveFromText, kept.visibleAcres), (null, 420));
+      expect(kept.stamps.updatedAt, row.stamps.updatedAt);
+      expect((await repo.getMeasurement(oddOne.id))!.effectiveFromText, odd);
+      expect(await c.history('route_visibility', row.id), isEmpty);
     });
   });
 }

@@ -171,7 +171,8 @@ class _MeasurementFormState extends ConsumerState<_MeasurementForm>
   };
 
   /// The date while "From the beginning" is off. A stored date that isn't
-  /// a real date reads as none (D16): it is kept unless a date is picked.
+  /// a real date reads as none (D16): it is kept unless a date is picked
+  /// or "From the beginning" is on when Save is tapped (S07-20).
   late DateTime? _date = switch (widget.initial) {
     null => _today,
     final initial when initial.effectiveFromText == null => _today,
@@ -191,16 +192,11 @@ class _MeasurementFormState extends ConsumerState<_MeasurementForm>
   );
   late final _notes = TextEditingController(text: widget.initial?.notes ?? '');
 
-  /// The fields as the editor opened them, for D41's "only what changed".
+  /// The fields as the editor opened them, for D41's "only what changed":
+  /// a stored date that isn't a real date is kept as its text (S07-20).
   late final MeasurementFields? _opened = switch (widget.initial) {
     null => null,
-    final initial => MeasurementFields(
-      effectiveFrom: initial.effectiveFrom,
-      visibleAcres: initial.visibleAcres,
-      readings: initial.readings,
-      routeMiles: initial.routeMiles,
-      notes: initial.notes,
-    ),
+    final initial => MeasurementFields.opened(initial),
   };
 
   /// The editor's life (D42): its inputs, Save and leaving.
@@ -244,6 +240,11 @@ class _MeasurementFormState extends ConsumerState<_MeasurementForm>
     final notes = _notes.text.trim();
     return MeasurementFields(
       effectiveFrom: _fromStart ? null : _date,
+      // Off with no date picked: the stored text that isn't a real date,
+      // kept as it is (S07-20 AC3); on, from the beginning (AC1).
+      unreadableDate: _fromStart || _date != null
+          ? null
+          : widget.initial?.unreadableDate,
       visibleAcres: _readings == null
           ? readPositiveNumber(_acres.text).value
           : widget.initial?.visibleAcres,

@@ -1,6 +1,7 @@
 // QA for the forms' species picker (core/widgets/species_picker.dart;
 // S07-5 AC6, AC7, AC9): a catalog species turned off and picked again from
-// "More species", a custom species turned off, a list with nothing left for
+// "More species", a custom species turned off (in "More species" since
+// S07-21), a list with nothing left for
 // "More species", a second tap while a write is held, and rows that can't
 // be read.
 import 'dart:async';
@@ -116,10 +117,14 @@ void main() {
     ]);
   });
 
-  testWidgets("QA S07-5 AC6, AC7 (round 3): the property's own species "
-      'turned off is in neither part of the picker; "Add a species" with its '
-      'name advises it and returns a new species, picked; the one turned off '
-      'stays off', (tester) async {
+  // S07-21 (2026-12-14): the species turned off was in neither part of the
+  // picker (QA round 3's observation 13); it is now in "More species", and
+  // only there. "Add a species" with its name still advises it and still
+  // adds a new species, as before.
+  testWidgets("QA S07-5 AC6, AC7 (round 3), S07-21 AC1: the property's own "
+      'species turned off is in "More species" alone (changed by S07-21); '
+      '"Add a species" with its name advises it and returns a new species, '
+      'picked; the one turned off stays off', (tester) async {
     late String ringtail;
     final h = await openPicker(
       tester,
@@ -135,7 +140,9 @@ void main() {
     await tester.tap(more);
     await tester.pumpAndSettle();
     final order = await allRows(tester);
-    expect(order.where((k) => k.contains(ringtail)), isEmpty);
+    expect(order.where((k) => k.contains(ringtail)), [
+      'species-more-$ringtail',
+    ]);
     expect(order.last, 'species-add');
 
     await tester.ensureVisible(add);
