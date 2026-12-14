@@ -197,4 +197,87 @@ void main() {
       );
     });
   });
+
+  group('S07-7 AC8: the Entry screen\'s counts', () {
+    test('S07-7 AC8: one line a species, most counted first, the classes '
+        'with the total', () {
+      final totals = SurveyTotals({
+        'coyote': {'unidentified': 1},
+        'white_tailed_deer': {
+          'adultMale': 14,
+          'adultFemale': 36,
+          'young': 22,
+          'unidentified': 18,
+        },
+        'feral_hog': {'adultFemale': 2},
+      });
+      expect(surveyCountLines(totals, catalog), [
+        'White-tailed deer: 14 bucks, 36 does, 22 fawns, 18 unidentified (90)',
+        'Feral hog: 2 sows (2)',
+        'Coyote: 1',
+      ]);
+    });
+
+    test(
+      'S07-7 AC8: a species with one class is its total: "Songbirds: 12"',
+      () {
+        expect(
+          surveyCountLines(
+            SurveyTotals({
+              'songbirds': {'unidentified': 12},
+            }),
+            catalog,
+          ),
+          ['Songbirds: 12'],
+        );
+      },
+    );
+
+    test('S07-7 AC8: "Unknown species: 3", and a class it doesn\'t know adds '
+        '", 2 other"', () {
+      expect(
+        surveyCountLines(
+          SurveyTotals({
+            'white_tailed_deer': {'adultMale': 3, 'yearling': 2},
+            'beaver': {'unidentified': 3},
+          }),
+          catalog,
+        ),
+        ['White-tailed deer: 3 bucks, 2 other (5)', 'Unknown species: 3'],
+      );
+    });
+
+    test('S07-7 AC8: nothing counted, or only zeros, is no line (the screen '
+        'says "Nothing counted")', () {
+      expect(surveyCountLines(SurveyTotals.empty, catalog), isEmpty);
+      expect(
+        surveyCountLines(
+          SurveyTotals({
+            'coyote': {'unidentified': 0},
+          }),
+          catalog,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  group("S07-7 (QA round 1's observation 3): unknown species added up", () {
+    test('S07-7: two species this build doesn\'t know are one part of the '
+        'tile\'s line and one line on the Entry screen', () {
+      final totals = SurveyTotals({
+        'white_tailed_deer': {'adultFemale': 4},
+        'beaver': {'unidentified': 3},
+        'bison': {'unidentified': 2},
+      });
+      expect(
+        surveyCensusLine(totals, catalog),
+        '5 unknown species; 4 white-tailed deer',
+      );
+      expect(surveyCountLines(totals, catalog), [
+        'Unknown species: 5',
+        'White-tailed deer: 4 does (4)',
+      ]);
+    });
+  });
 }

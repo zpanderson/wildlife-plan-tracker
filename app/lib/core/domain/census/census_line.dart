@@ -18,37 +18,77 @@ const nothingCountedText = 'Nothing counted';
 /// coyote" (Q252: the species' plural from the file). A class of 0 is left
 /// out; classes the species' labels don't name add ", 2 other"; a species
 /// with one class (a plain count) or an unknown one shows its total alone.
-/// "Nothing counted" when nothing was.
+/// Species this build doesn't know are added up into one part, "5 unknown
+/// species" (S07-7, QA round 1's observation 3). "Nothing counted" when
+/// nothing was.
 String surveyCensusLine(
   SurveyTotals totals,
   SpeciesCatalog catalog, {
   Map<String, PropertySpeciesChoice> custom = const {},
 }) {
-  final counted = [
-    for (final key in totals.speciesKeys)
-      if (totals.speciesTotal(key) > 0)
-        (
-          species: resolveSpecies(key, catalog, custom: custom),
-          total: totals.speciesTotal(key),
-        ),
-  ]..sort(_mostCountedFirst);
+  final counted = _countedSpecies(totals, catalog, custom);
   if (counted.isEmpty) return nothingCountedText;
   final first = counted.first;
   final firstText = first.species.counted(first.total);
-  final classes = _classesText(
-    first.species,
-    totals.classesOf(first.species.key),
-  );
+  final classes = _classesText(first.species, first.classes);
   return [
     classes == null ? firstText : '$firstText: $classes',
     for (final other in counted.skip(1)) other.species.counted(other.total),
   ].join('; ');
 }
 
-int _mostCountedFirst(
-  ({SpeciesInfo species, int total}) a,
-  ({SpeciesInfo species, int total}) b,
+/// A survey's counts on the Entry screen (S07-7 AC8), one line a species,
+/// most counted first (ties by name): "White-tailed deer: 14 bucks, 36
+/// does, 22 fawns, 18 unidentified (90)"; a species with one class,
+/// "Songbirds: 12"; the species this build doesn't know, added up, "Unknown
+/// species: 3"; a class its labels don't name adds ", 2 other". Empty when
+/// nothing was counted ("Nothing counted" is the screen's).
+List<String> surveyCountLines(
+  SurveyTotals totals,
+  SpeciesCatalog catalog, {
+  Map<String, PropertySpeciesChoice> custom = const {},
+}) => [
+  for (final counted in _countedSpecies(totals, catalog, custom))
+    switch (_classesText(counted.species, counted.classes)) {
+      final classes? => '${counted.species.name}: $classes (${counted.total})',
+      null => '${counted.species.name}: ${counted.total}',
+    },
+];
+
+typedef _Counted = ({SpeciesInfo species, int total, Map<String, int> classes});
+
+/// [totals]' species with a count above 0, most counted first, with the
+/// species this build doesn't know added up into one.
+List<_Counted> _countedSpecies(
+  SurveyTotals totals,
+  SpeciesCatalog catalog,
+  Map<String, PropertySpeciesChoice> custom,
 ) {
+  final counted = <_Counted>[];
+  SpeciesInfo? unknown;
+  var unknownTotal = 0;
+  for (final key in totals.speciesKeys) {
+    final total = totals.speciesTotal(key);
+    if (total <= 0) continue;
+    final species = resolveSpecies(key, catalog, custom: custom);
+    if (!species.known) {
+      unknown ??= species;
+      unknownTotal += total;
+      continue;
+    }
+    counted.add((
+      species: species,
+      total: total,
+      classes: totals.classesOf(key),
+    ));
+  }
+  if (unknown != null) {
+    counted.add((species: unknown, total: unknownTotal, classes: const {}));
+  }
+  return counted..sort(_mostCountedFirst);
+}
+
+int _mostCountedFirst(_Counted a, _Counted b) {
   final byTotal = b.total.compareTo(a.total);
   if (byTotal != 0) return byTotal;
   final byName = a.species.name.toLowerCase().compareTo(

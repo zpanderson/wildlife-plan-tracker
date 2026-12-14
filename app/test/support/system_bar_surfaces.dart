@@ -51,6 +51,7 @@ import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/catalog_picker_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/import_wizard_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
+import 'package:wildlife_plan_tracker/features/log/census/kind_choice_sheet.dart';
 import 'package:wildlife_plan_tracker/features/log/entries_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
@@ -870,6 +871,16 @@ final barSurfaces = <BarSurface>[
     open: pushThenTap(
       (w) => AppRoutes.entry(w.entry.id),
       (_) => find.byKey(const ValueKey('entry-location-on-map')),
+    ),
+  ),
+  // S07-7 AC4, AC13: the choice "Add counts or a harvest record" opens.
+  BarSurface(
+    'Add counts or a harvest record',
+    'sheet features/log/census/kind_choice_sheet.dart showKindChoice',
+    shows: find.byType(KindChoiceSheet),
+    open: pushThenTap(
+      (_) => AppRoutes.logUnplannedWork(Activity.census),
+      (_) => find.byKey(const ValueKey('census-add-row')),
     ),
   ),
   BarSurface(

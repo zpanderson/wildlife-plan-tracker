@@ -163,7 +163,9 @@ class CensusService {
   ///   [LogEntryRepository.update]; none differ, no entry write;
   /// - the links added and removed, the entry's other features untouched;
   /// - [photoChanges] and [documentChanges];
-  /// - the detail row's fields that differ;
+  /// - the detail row's fields that differ; with none when the form opened
+  ///   (the row "Add counts or a harvest record" on a saved plain entry),
+  ///   the detail row as [addDetail] adds it, after the entry's fields;
   /// - each species and class whose number differs, as S07-3 AC11's
   ///   differences against the lines as stored at the moment of the write
   ///   ([CensusCountRepository.applyChange]), so lines another phone added
@@ -240,6 +242,13 @@ class CensusService {
     switch ((opened.detail, now.detail)) {
       case (null, null):
         return false;
+      // "Add counts or a harvest record" on a saved plain entry, saved with
+      // the entry's own fields (S07-7 AC4): the detail row as [addDetail]
+      // writes it, after the entry, in the same transaction; its counts
+      // follow as the differences from none.
+      case (null, final CensusDetailFields added):
+        await _addDetail(entryId, added, const {});
+        return true;
       case (final SurveyFields was, final SurveyFields next):
         final survey = await surveys.surveyFor(entryId);
         if (survey == null) {

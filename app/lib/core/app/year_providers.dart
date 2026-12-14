@@ -5,6 +5,7 @@ import '../data/watch_providers.dart';
 import '../domain/dashboard.dart';
 import '../domain/entry_list.dart';
 import '../domain/plan_rules.dart';
+import 'census_providers.dart';
 import 'current_property.dart';
 import 'today.dart';
 
@@ -176,14 +177,19 @@ final entryRowsProvider = Provider.autoDispose
       final pending = _pending([yearPlan, entries]);
       if (pending != null) return pending;
       final (:plans, :plan) = yearPlan.requireValue;
+      final infos = [for (final e in entries.requireValue) e.toInfo()];
+      // S07-7 AC10: the census entries' lines, in one query for the list.
+      final lines = watchCensusLines(ref, key.propertyId, infos);
+      if (!lines.hasValue) return const AsyncLoading();
       return AsyncData(
         entryRows(
           year: key.year,
           plan: plan,
           plans: plans,
-          entries: [for (final e in entries.requireValue) e.toInfo()],
+          entries: infos,
           localTime: (utc) => utc.toLocal(),
           retired: plans.retiredIn(key.year, today),
+          censusLines: lines.requireValue,
         ),
       );
     });

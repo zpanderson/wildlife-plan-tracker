@@ -45,9 +45,9 @@ Future<void> openEntry(
   );
 }
 
-/// One entry: date or range, practice (or "What was done"), activity, the
-/// amount with its unit, and the "Unplanned", "Outside plan years" and
-/// "Late" chips. Tapping it opens the Entry screen (S02-14 AC1), from the
+/// One entry: date or range, practice (or "What was done"), activity, a
+/// census entry's line (S07-7 AC10), the amount with its unit, and the
+/// "Unplanned", "Outside plan years" and "Late" chips. Tapping it opens the Entry screen (S02-14 AC1), from the
 /// Entries tab and from Home's "Recent entries" (S02-18 AC11), with "Undo"
 /// after a delete.
 class EntryTile extends ConsumerWidget {
@@ -77,6 +77,13 @@ class EntryTile extends ConsumerWidget {
                   Text(row.dateLabel, style: secondary),
                   Text(row.title, style: theme.textTheme.bodyLarge),
                   Text(row.activity.label, style: secondary),
+                  // S07-7 AC10: a census entry's counts or harvest.
+                  if (row.censusLine case final line?)
+                    Text(
+                      line,
+                      key: ValueKey('entry-census-${row.entry.id}'),
+                      style: theme.textTheme.bodyMedium,
+                    ),
                   if (row.isUnplanned ||
                       row.isOutsidePlanYears ||
                       row.isRetired ||

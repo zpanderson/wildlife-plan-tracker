@@ -100,6 +100,39 @@ void main() {
       expect(deletedWithText(0), '');
     });
 
+    test('S07-7 AC9: a census entry\'s line names its counts or harvest '
+        'details first, with its photos and files', () {
+      expect(
+        deletedWithText(0, census: 'counts'),
+        'Its counts are deleted with it.',
+      );
+      expect(
+        deletedWithText(2, census: 'counts'),
+        'Its counts and 2 photos are deleted with it.',
+      );
+      expect(
+        deletedWithText(0, census: 'harvest details'),
+        'Its harvest details are deleted with it.',
+      );
+      expect(
+        deletedWithText(1, census: 'harvest details'),
+        'Its harvest details and 1 photo are deleted with it.',
+      );
+      expect(
+        deletedWithText(0, files: 1, census: 'counts'),
+        'Its counts and 1 file are deleted with it.',
+      );
+      expect(
+        deletedWithText(2, files: 1, census: 'counts'),
+        'Its counts, 2 photos and 1 file are deleted with it.',
+      );
+      expect(
+        deletedWithText(1, census: 'counts', anyInGallery: true),
+        "Its counts and 1 photo are deleted with it. Copies in the phone's "
+        'gallery stay.',
+      );
+    });
+
     test('S03-17 AC2: "2 photos added", "1 photo added"', () {
       expect(photosAddedMessage(2), '2 photos added');
       expect(photosAddedMessage(1), '1 photo added');

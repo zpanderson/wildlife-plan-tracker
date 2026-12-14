@@ -1826,7 +1826,7 @@ the route, so that every count on it can work out acres per deer.
 
 ### S07-7 Census in "Log work" and on the entry screens
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-1 (a custom survey), CEN-8, LOG-1, LOG-2, LOG-5, LOG-7, LOG-8, LOG-9, PLN-11, NFR-3, NFR-14, NFR-15, D10, D31, D41, D42, D45, D48, D57, D59, O75; design 6.1, 6.4
 
 As a landowner, I want to log census work from "Log work" with its
@@ -1926,6 +1926,160 @@ The frame every census form uses, proven with the simplest kind,
   AC10: the Entry screen's part, the delete and the tile's line) becomes
   a story numbered after S07-18, S07-19, with the same criteria; the
   first half (AC1 to AC7 and AC11 to AC13) is S07-7 (design 9).
+
+**Handoff** (developer, 2026-12-14)
+
+Built whole: no split, no S07-19. Paths under `app/`.
+
+What changed:
+
+- `lib/features/log/census/` (new, one file per kind): `census_part.dart`
+  (`CensusPart`, a `ChangeNotifier` with its inputs, its detail fields as
+  opened and now, its counts as opened and now; `CensusPartSetup`);
+  `census_parts.dart` (`builtCensusParts`, today `{otherSurvey:
+  OtherSurveyPart.new}`, and `censusPartsProvider`, which a test
+  overrides: AC2's test-only map; S07-8, S07-10 and S07-11 each add a
+  line); `other_survey_part.dart` ("Survey name" and the counts table);
+  `counts_table.dart` (`CountsTableController`, `CountsTable`: one row a
+  species from S07-5's `SpeciesPicker`, one number field a class, the sums
+  as stored, scrolling sideways); `kind_choice_sheet.dart`
+  (`showKindChoice`, `KindChoiceSheet`); `census_entry_view.dart` (the
+  Entry screen's part).
+- `lib/features/log/entry_form_screen.dart`: one place for a census part
+  (`_part`). `_openCensus` chooses at the route: new work by
+  `censusFormFor(planned.catalogKey)`, "Edit entry" by what the entry has
+  (`EntryCensus.kind`, `censusKindOf`), a kind with no part built giving
+  the plain form. The row (`_CensusRow`), its choice, `_setPart` (activity
+  stays Census, no "Date range", the proposals once), "More details"
+  (`_MoreDetails`: "Counts as", hours, cost, receipts; kept built while
+  closed, so Save checks them, and opened by Save when one has an error).
+  The part's inputs join the form's one session (D42). A form with a part
+  saves through `CensusService` (`_writeCensus`: `add`, or `update` with
+  the values it opened with, D41); without, through `EntryService` as
+  before. To place the part and the fold without a second copy of each
+  field, the build's field list moved into `_fields` and the write's
+  `EntryFields` into `_entryFields`, each widget and value as it was.
+- `lib/features/log/entry_screen.dart`: the census part under the entry's
+  fields; "Delete entry"'s question names the counts or harvest details;
+  its two waits now check the route (D48, `SheetAsking`).
+- `lib/core/app/census_providers.dart`: `entryCensusProvider` (an entry's
+  survey with its totals, or its harvest record); `censusSummariesProvider`
+  and `censusLinesProvider` (a list's lines, from S07-4 AC7's
+  `watchSummaries`, one query for the list's census entries);
+  `watchCensusLines` for the row providers.
+- `lib/core/domain/entry_list.dart`: `EntryRow.censusLine`, `entryRows`'s
+  `censusLines`. `lib/core/app/year_providers.dart` (`entryRowsProvider`:
+  the Entries tab and Home's "Recent entries") and
+  `lib/features/map/feature_sheet.dart` (`featureEntryRowsProvider` only,
+  one hunk near the top, away from S07-6's `_Buttons`) read the lines;
+  `lib/core/widgets/entry_tile.dart` shows them.
+- `lib/core/domain/census/census_texts.dart` (new): the row's, the kinds'
+  and the form's words. `census_line.dart`: `surveyCountLines` (the Entry
+  screen's lines) and QA round 1's observation 3 (unknown species added
+  up into one part). `lib/core/domain/photos/photo_messages.dart`:
+  `deletedWithText(census:)`.
+- `lib/core/data/census_service.dart`: `update` with no detail row as
+  opened and one now adds it after the entry's changed fields, in the
+  same transaction (the row on a saved plain entry, saved with the
+  entry's own changes). One case in `_applyDetail`.
+- Observation 9: the row shows only while the entry has no detail row (a
+  kind not built included; such an entry also keeps its activity
+  Census), and Save is one-shot (the form's session refuses a second
+  Save while one runs; the tests tap twice in one frame and again while
+  the write waits).
+
+Tests, by AC (new files under `test/features/log/census/` unless named):
+
+1. `census_form_test.dart`, group "S07-7 AC1" (4 tests) and one more (an
+   unplanned entry with a kind not built).
+2. `census_paths_test.dart` (5 tests: "Pick a practice"; Home's
+   "Scheduled in December" and "Overdue practices"; the Agenda; a chore
+   notification tapped with v0.6.0's route; "Log work here" on a
+   spotlight route, with the route as its place).
+3. `census_form_test.dart`, group "S07-7 AC3" (1 test, under the test map,
+   so the form follows the rows, not the practice).
+4. `census_form_test.dart`, group "S07-7 AC4" (8 tests, observation 9's
+   included); `test/core/data/census_service_test.dart`, group "S07-7 AC4,
+   AC7" (3 tests).
+5. `census_form_test.dart`, group "S07-7 AC5" (6 tests).
+6. `census_form_test.dart`, group "S07-7 AC6" (5 tests);
+   `test/core/domain/census/census_texts_test.dart` (4 tests).
+7. `census_form_test.dart`, group "S07-7 AC7" (11 tests: the double taps,
+   refused and failed Saves, D41's opened values with another phone's
+   line and another writer's notes, the discard question).
+8. `census_entry_view_test.dart`, group "S07-7 AC8" (6 tests);
+   `test/core/domain/census/census_line_test.dart`, groups "S07-7 AC8"
+   and observation 3's (5 tests).
+9. `census_entry_view_test.dart`, group "S07-7 AC9" (5 tests: the texts,
+   with photos, a harvest record, a plain entry, "Undo");
+   `test/core/domain/photos/photo_item_test.dart` (1 test).
+10. `test/core/widgets/entry_tile_test.dart` (4 tests: Entries, Home,
+    a feature's "Log entries", a line that follows a tap; each counts the
+    summary queries); `test/core/app/census_providers_test.dart`, group
+    "S07-7 AC10" (3 tests); `test/core/domain/entry_list_test.dart` (1
+    test).
+11. `census_form_test.dart`, group "S07-7 AC11" (2 tests, light and dark);
+    `census_entry_view_test.dart`, group "S07-7 AC11" (2 tests).
+12. `census_progress_test.dart` (6 tests).
+13. `census_scan_test.dart` (5 tests); `test/support/system_bar_surfaces
+    .dart` gains the choice's row (the guard's list; the story's notes
+    call it `surface_scan.dart`, as S07-5's did).
+
+Shared helpers: `test/support/census_form_helpers.dart` (new).
+
+How to verify: `flutter test test/features/log/census
+test/core/widgets/entry_tile_test.dart test/core/app/census_providers_test.dart
+test/core/data/census_service_test.dart test/core/domain/census
+test/core/domain/entry_list_test.dart test/core/domain/photos/photo_item_test.dart`;
+then the system bar guard and scan tests.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean; `build_runner` not needed (no
+table changed). Committed shards, one at a time, `TMPDIR` on disk
+(`dart run tool/test_shards.dart --shard k --of 3 --run`): shard 1 of 3,
+270 files, 3,662 passed and 7 skipped; shard 2 of 3, 270 files, 3,765
+passed and 4 skipped; shard 3 of 3, 269 files, 3,751 passed and 4
+skipped. The story's date tests (`test/features/log/census`,
+`entry_tile_test.dart`, `census_providers_test.dart`,
+`entry_list_test.dart`) also with `TZ=Australia/Sydney`: 85 passed.
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. "The census part comes first": first after the form's heading. For
+   planned work the heading is the practice; for unplanned work it is
+   "Activity" and "What was done", which stay at the top, with "Activity"
+   locked to Census once a kind is added. The row sits in the same place.
+2. "More details ... open when any of them has a value": a value of the
+   user's. The amount the form proposed (S07-3 AC15) isn't one, so a new
+   survey under a practice counted "each" opens with the fold closed and
+   "Counts as" holding 1.
+3. A kind the row offers that the practice names but isn't built yet
+   ("Spotlight counts" until S07-8) is "a census practice without a
+   kind": the row offers the kinds built, as "Every commit is safe" says.
+4. "Edit entry" of an entry whose detail row is of a kind not built (a
+   spotlight survey written by a later build) is the plain form without
+   the row (observation 9), its activity locked to Census; its Save writes
+   the entry's fields through `EntryService` and leaves the detail row.
+5. AC10's one query covers the list's entries whose activity is Census,
+   plain ones included (any may gain a detail row). A list with none reads
+   nothing. When the lines can't be read, the list still shows, without
+   them; the Entry screen's part says "This entry couldn't be loaded." and
+   the counts table and the part "The species list couldn't be loaded."
+   when the species file can't be read (existing texts).
+6. Home's "Recent entries" and the Entries tab share one query (the same
+   year's rows); a feature's "Log entries" is one query whatever years its
+   entries are in.
+7. The Entry screen's counts: classes of 0 left out, as on the tile; a
+   species of several classes with one counted still shows its total
+   ("Feral hog: 2 sows (2)"). The harvest record's part is its heading and
+   its tile line until S07-11.
+8. QA round 1's observation 3: done ("5 unknown species"; "Unknown species:
+   5" on the Entry screen).
+9. "Performed by" reads "Observers" on the census form only; the Entry
+   screen keeps "Performed by" and "Amount".
+10. The counts table's cells keep a width of 132 dp times the text size,
+    room for "Unidentified", and the table scrolls sideways; a cell
+    refuses "12.0" by its message rather than by a keyboard filter.
 
 ### S07-8 The count's form (CEN-1, CEN-3)
 
