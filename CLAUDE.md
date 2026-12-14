@@ -157,6 +157,8 @@ app/                         Flutter project (package: wildlife_plan_tracker)
                              import, log, schedule, settings, reports. A feature
                              imports core/ and itself, never another feature
                              (D10; test/core/layers_test.dart)
+    features/log/census/     the Log work form's census parts, one file per
+                             kind, mapped in census_parts.dart (census.md 6.4)
   test/                      mirrors lib/
 docs/                        requirements, backlog, QA reports
 tool/forms/                  Python scripts that measure TPWD's form (run by hand)
