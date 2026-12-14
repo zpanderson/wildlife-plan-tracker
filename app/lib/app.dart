@@ -28,6 +28,8 @@ import 'features/log/unplanned_activity_screen.dart';
 import 'features/map/feature_form_screen.dart';
 import 'features/map/map_icons_screen.dart';
 import 'features/map/map_screen.dart';
+import 'features/map/measurement_editor.dart';
+import 'features/map/visible_acres_screen.dart';
 import 'features/photos/photo_viewer_screen.dart';
 import 'features/plan/plan_screen.dart';
 import 'features/properties/place_on_map_screen.dart';
@@ -202,6 +204,28 @@ GoRouter buildRouter({
         featureId: state.pathParameters['featureId']!,
         year: state.uri.queryParameters[AppRoutes.formYearParam],
       ),
+    ),
+    // "Visible acres" of a route and its measurement editor (S07-6 AC2 to
+    // AC4), opened from the feature sheet and, later, the count's form.
+    GoRoute(
+      path: '/map-features/:featureId/visible-acres',
+      builder: (_, state) =>
+          VisibleAcresScreen(featureId: state.pathParameters['featureId']!),
+      routes: [
+        GoRoute(
+          path: 'new',
+          builder: (_, state) => MeasurementEditorScreen(
+            featureId: state.pathParameters['featureId']!,
+          ),
+        ),
+        GoRoute(
+          path: ':measurementId',
+          builder: (_, state) => MeasurementEditorScreen(
+            featureId: state.pathParameters['featureId']!,
+            measurementId: state.pathParameters['measurementId'],
+          ),
+        ),
+      ],
     ),
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),

@@ -1526,7 +1526,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-6 Routes and visible acres (CEN-3)
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-3, MAP-2, NFR-5, NFR-15, D18, D35, D37, D38, D40, D42, D45, D47, D48, D61, D64, O18, O75; design 6.1 ("Routes and visible acres"), 6.5, 6.6
 
 As a landowner, I want to keep my spotlight route's visible acres with
@@ -1601,6 +1601,106 @@ the route, so that every count on it can work out acres per deer.
   only, and a measurement with readings made on another phone shows
   "From 78 visibility readings" and can be edited for its date, miles
   and notes, its readings kept (D41).
+
+**Handoff (developer, 2026-12-13).**
+- Files (new unless named), under `app/`:
+  `lib/core/domain/census/census_advice.dart` (AC6: `routeMilesAdvice`,
+  `routeShapeChangedOn`, `latestMeasurement`, `routeChangedAdvice`);
+  `lib/core/domain/census/visible_acres.dart` (the texts as
+  `VisibleAcresTexts`, the sheet's line, the rows, "The map's line is …",
+  the delete box's text, `newestFirst`, `routeDateShown` (AC1's date)
+  and `routeLineToday` (AC2, AC8)); `lib/core/app/route_visibility.dart`
+  (`routeMeasurementsProvider`, `routeRuleMeasurements`,
+  `routeFeatureProvider`: a new file so S07-5's `census_providers.dart`
+  isn't touched; S07-8's route picker can read them);
+  `lib/features/map/visible_acres_screen.dart`,
+  `lib/features/map/measurement_editor.dart`;
+  `lib/features/map/feature_sheet.dart` (the line under the length, its
+  advice, the button after "Where it's been"); `lib/core/app/app_routes.dart`
+  (`routeVisibility`, `newRouteMeasurement`, `editRouteMeasurement`, next
+  to `featurePhoto`); `lib/app.dart` (one `GoRoute` with `new` and
+  `:measurementId` under it, after the feature form's).
+- Tests: `test/core/domain/census/census_advice_test.dart` (AC6, the
+  0.10 mile and same-day edges), `visible_acres_test.dart` (AC1's texts
+  and date, AC2, AC4's text, AC8);
+  `test/features/map/feature_sheet_visible_acres_test.dart` (AC1, AC6 on
+  the sheet, AC9 for the sheet), `visible_acres_screen_test.dart` (AC2,
+  AC6, AC7, AC9), `measurement_editor_test.dart` (AC3, AC4, AC5, AC9,
+  AC10's scan with its mutations); shared helpers in
+  `test/support/route_visibility_helpers.dart`; AC10's three routes and
+  the delete box are rows of `test/support/system_bar_surfaces.dart` (the
+  list `surface_scan.dart` checks against), opened with a route and a
+  measurement seeded by the row. `test/core/widgets/form_session_qa_test.dart`'s
+  list of every form that makes a `FormSession` gains the editor (its
+  checks then hold for it too; nothing else in the file changed).
+- How to verify: `flutter test test/core/domain/census
+  test/features/map/feature_sheet_visible_acres_test.dart
+  test/features/map/visible_acres_screen_test.dart
+  test/features/map/measurement_editor_test.dart
+  test/system_bar_guard_test.dart`; the five new files also pass with
+  `TZ=Australia/Sydney`. On the phone: draw a spotlight route, open its
+  sheet, "Visible acres", "Add a measurement".
+- Readings made (analyst, please settle):
+  1. AC1, "the view's date on a past year's": a year's map reads the last
+     day the route stood that year: Dec 31 of a past year, today for the
+     current year, and the day before it was taken down when that was
+     during the year (`routeDateShown`). A map on a date reads its date.
+     A link with a date opens the map on that date only when the route
+     stood elsewhere then (S05-12 AC2 (a)); otherwise the sheet is
+     today's and reads today.
+  2. AC6, "the route's latest shape dated after its latest measurement":
+     read as the date of the route's last change of shape (a place whose
+     line differs from the one before it). A route put in on a date
+     ("On the property since") or put back as it was ("It's back") hasn't
+     changed, so a measurement from the beginning isn't asked to be
+     measured again for them. The advice shows on the sheet in every
+     view.
+  3. AC6, the miles: compared as shown, in hundredths rounded half up,
+     so 7.30 and 7.40 say nothing and 7.30 and 7.41 advise; shown only
+     under the measurement in effect today (the latest), compared with
+     today's line. Older measurements aren't compared with today's line,
+     which may since have been redrawn (that is the other advice).
+  4. AC2, "today's shape": a route no longer on the map is measured as
+     it last stood; a line this build can't read shows no "The map's
+     line is …".
+  5. AC3: "Visible acres" is required in the editor (empty says "Enter
+     acres greater than 0"), since a measurement with neither acres nor
+     readings says nothing (design 6.2). "In effect from" is chosen with
+     the date picker, which offers no day after today, so "Date can't be
+     in the future" can't be reached from the form (the repository still
+     checks it, S07-4).
+  6. Two texts not in "Texts and labels", for cases a user reaches only
+     by a link: "This feature couldn't be loaded." (the sheet's, when the
+     route or its measurements can't be read) and "This measurement was
+     deleted." (the editor of a measurement deleted on another phone).
+  7. A screen for a point or an area isn't refused by the route: the
+     screen shows its name and no line, and "Add a measurement"'s Save is
+     refused by the repository ("The measurement couldn't be saved.").
+     Only a hand-made link reaches it.
+  8. A stored date this build can't read (`2026-02-30`, D16; QA round
+     2's observation 7) is never read as "from the beginning": the
+     screen, the sheet and the delete box read the stored text
+     (`VisibilityMeasurement.effectiveFrom`), so its row says "From
+     2026-02-30 · 400.00 visible acres" and its editor opens with the
+     switch off and "2026-02-30" in the date field (widget test "S07-6 AC2
+     (QA observation 7)" in `visible_acres_screen_test.dart`; unit test in
+     `visible_acres_test.dart`). It is kept on Save unless a date is picked; turning "From the
+     beginning" on for such a row writes nothing for the date, because
+     `MeasurementFields` can't tell that row's date from "from the
+     beginning" (S07-4's D41 comparison). Reachable only from another
+     version's data.
+- Not built here: the readings calculator (S07-16), and no list of
+  routes (O75).
+- Checks (from `app/`, at base `c9d143f`): `flutter analyze` no issues;
+  `dart format --set-exit-if-changed lib test tool` clean; the committed
+  shards one at a time, `dart run tool/test_shards.dart --shard k --of 3
+  --run`: shard 1, 3,871 passed and 8 skipped; shard 2, 3,392 passed and
+  1 skipped; shard 3, 3,800 passed and 3 skipped. (A first shard 2 run
+  failed one of this story's tests, which compared two rows in the
+  repository's order; both rows share the test clock's created time, so
+  that order is by random id. The test now compares them as a set. A
+  first shard 3 run failed `form_session_qa_test.dart`'s list of forms,
+  which the editor joined; see above.)
 
 ### S07-7 Census in "Log work" and on the entry screens
 
