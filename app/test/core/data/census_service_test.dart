@@ -769,6 +769,89 @@ void main() {
       expect(row.temperatureF, 150);
     });
   });
+
+  group('S07-7 AC4, AC7: the row on a saved plain entry, saved by update', () {
+    test('S07-7 AC7: update with no detail as opened and a survey now writes '
+        "the entry's changed fields, then the survey with its derived id and "
+        'its counts, in one transaction', () async {
+      final entry = await c.data.entries.add(c.countEntry(propertyId));
+      c.tick();
+      final saved = await c.census.update(
+        entry.id,
+        opened: CensusFormValues(entry: c.countEntry(propertyId)),
+        now: CensusFormValues(
+          entry: c.countEntry(propertyId, performedBy: 'Luis'),
+          detail: const SurveyFields(
+            method: CensusMethods.custom,
+            methodName: 'Stand count',
+          ),
+          counts: {bucks: 2, does: 0},
+        ),
+      );
+      expect(saved.changed, isTrue);
+      expect(saved.entry.performedBy, 'Luis');
+      final survey = await c.surveyRow(censusSurveyId(entry.id));
+      expect(survey.logEntryId, entry.id);
+      expect(survey.methodName, 'Stand count');
+      expect(_live(await c.allLines(survey.id)), 2);
+      expect(
+        [
+          for (final l in await c.allLines(survey.id))
+            (l.speciesKey, l.classKey, l.count),
+        ],
+        [('white_tailed_deer', 'adultMale', 2)],
+      );
+    });
+
+    test('S07-7 AC7: a survey refused there writes nothing, the entry\'s '
+        'fields included', () async {
+      final entry = await c.data.entries.add(c.countEntry(propertyId));
+      final before = await counts();
+      final stored = await c.entryRow(entry.id);
+      c.tick();
+      await expectLater(
+        c.census.update(
+          entry.id,
+          opened: CensusFormValues(entry: c.countEntry(propertyId)),
+          now: CensusFormValues(
+            entry: c.countEntry(propertyId, performedBy: 'Luis'),
+            detail: const SurveyFields(method: CensusMethods.custom),
+            counts: {bucks: 2},
+          ),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      await expectNothingWritten(before);
+      expect(await c.entryRow(entry.id), stored);
+    });
+
+    test("S07-7 AC7: another phone's survey with that id is read and "
+        'updated, and the counts add to its lines, never doubled', () async {
+      final entry = await c.data.entries.add(c.countEntry(propertyId));
+      await c.census.addDetail(
+        entry.id,
+        const SurveyFields(method: CensusMethods.custom, methodName: 'A'),
+        counts: {bucks: 1},
+      );
+      c.tick();
+      await c.census.update(
+        entry.id,
+        opened: CensusFormValues(entry: c.countEntry(propertyId)),
+        now: CensusFormValues(
+          entry: c.countEntry(propertyId),
+          detail: const SurveyFields(
+            method: CensusMethods.custom,
+            methodName: 'B',
+          ),
+          counts: {bucks: 2},
+        ),
+      );
+      expect(await c.rawCount('census_surveys'), 1);
+      final survey = await c.surveyRow(censusSurveyId(entry.id));
+      expect(survey.methodName, 'B');
+      expect(_live(await c.allLines(survey.id)), 3);
+    });
+  });
 }
 
 int _live(List<CensusCount> lines) =>

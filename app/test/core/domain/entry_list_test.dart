@@ -98,6 +98,34 @@ void main() {
       expect(second.isUnplanned, isTrue);
     });
 
+    test('S07-7 AC10: a census entry\'s row carries its line from the '
+        "list's lines; an entry with none has none", () {
+      final survey = EntryInfo(
+        id: 'c',
+        activity: Activity.census,
+        startDate: DateTime.utc(2026, 8, 3),
+        description: 'Census survey',
+        createdAt: DateTime(2026, 8, 3, 20),
+      );
+      final plain = EntryInfo(
+        id: 'd',
+        activity: Activity.census,
+        startDate: DateTime.utc(2026, 8, 4),
+        description: 'Counted turkeys',
+        createdAt: DateTime(2026, 8, 4, 20),
+      );
+      final rows = entryRows(
+        year: 2026,
+        localTime: (t) => t.toLocal(),
+        plan: plan,
+        plans: plans,
+        entries: [survey, plain],
+        censusLines: const {'c': '2 white-tailed deer: 2 does'},
+      );
+      expect(rows.first.censusLine, '2 white-tailed deer: 2 does');
+      expect(rows.last.censusLine, isNull);
+    });
+
     // S02-19 AC18 changes S01-11 AC12: a practice of a saved plan that
     // isn't in the year's plan is "Outside plan years", not unplanned.
     test('S01-11 AC12 (S02-19 AC18): an entry for a practice outside the '

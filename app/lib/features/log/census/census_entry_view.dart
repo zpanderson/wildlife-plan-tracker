@@ -1,0 +1,131 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/app/census_providers.dart';
+import '../../../core/domain/census/census_kinds.dart';
+import '../../../core/domain/census/census_line.dart';
+import '../../../core/domain/census/census_texts.dart';
+import '../../../core/domain/census/species_list.dart';
+import '../../../core/widgets/entry_texts.dart';
+
+/// The census part of the Entry screen (S07-7 AC8; design 6.1, "Entries"),
+/// under the entry's fields: the kind's heading ("Other survey"), the
+/// survey's name, and its counts, one line a species ("White-tailed deer:
+/// 14 bucks, 36 does, 22 fawns, 18 unidentified (90)"), or "Nothing
+/// counted"; for a harvest record, its line. A plain entry shows nothing.
+/// S07-8 to S07-12 add each kind's own lines.
+class CensusEntryView extends ConsumerWidget {
+  const CensusEntryView({
+    super.key,
+    required this.entryId,
+    required this.propertyId,
+  });
+
+  final String entryId;
+  final String propertyId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final census = ref.watch(entryCensusProvider(entryId));
+    if (census.hasError) {
+      return const _Part(lines: [EntryTexts.loadFailed]);
+    }
+    final record = census.value;
+    final kind = record?.kind;
+    if (record == null || kind == null) return const SizedBox.shrink();
+    final species = ref.watch(propertySpeciesListProvider(propertyId));
+    if (species.hasError) {
+      return _Part(
+        heading: censusKindLabel(kind),
+        lines: const [SpeciesTexts.loadFailed],
+      );
+    }
+    final list = species.value;
+    if (list == null) {
+      return _Part(heading: censusKindLabel(kind), lines: const []);
+    }
+    final harvest = record.harvest;
+    if (kind == CensusKind.harvest && harvest != null) {
+      return _Part(
+        heading: censusKindLabel(kind),
+        lines: [
+          harvestCensusLine(
+            speciesKey: harvest.speciesKey,
+            quantity: harvest.quantity,
+            sex: harvest.sex,
+            ageYears: harvest.ageYears,
+            weightLb: harvest.weightLb,
+            catalog: list.catalog,
+            custom: list.rows,
+          ),
+        ],
+      );
+    }
+    final counts = surveyCountLines(
+      record.totals,
+      list.catalog,
+      custom: list.rows,
+    );
+    return _Part(
+      heading: censusKindLabel(kind),
+      name: record.survey?.methodName,
+      lines: counts.isEmpty ? const [nothingCountedText] : counts,
+    );
+  }
+}
+
+class _Part extends StatelessWidget {
+  const _Part({this.heading, this.name, required this.lines});
+
+  final String? heading;
+  final String? name;
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final heading = this.heading;
+    final name = this.name;
+    return Padding(
+      key: const ValueKey('entry-census'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (heading != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                heading,
+                key: const ValueKey('entry-census-heading'),
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+          if (name != null && name.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                key: const ValueKey('entry-census-name'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    CensusTexts.surveyName,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(name, style: theme.textTheme.bodyLarge),
+                ],
+              ),
+            ),
+          for (final (i, line) in lines.indexed)
+            Text(
+              line,
+              key: ValueKey('entry-census-line-$i'),
+              style: theme.textTheme.bodyLarge,
+            ),
+        ],
+      ),
+    );
+  }
+}
