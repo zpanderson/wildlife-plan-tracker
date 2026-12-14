@@ -34,6 +34,7 @@ import 'features/properties/place_on_map_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_details_screen.dart';
 import 'features/properties/property_form_screen.dart';
+import 'features/properties/species_screen.dart';
 import 'features/reports/item_editor_screen.dart';
 import 'features/reports/report_screen.dart';
 import 'features/schedule/agenda_screen.dart';
@@ -256,6 +257,12 @@ GoRouter buildRouter({
           },
         ),
       ],
+    ),
+    // "Species" (S07-5 AC1, AC2).
+    GoRoute(
+      path: '/properties/:propertyId/species',
+      builder: (_, state) =>
+          SpeciesScreen(propertyId: state.pathParameters['propertyId']!),
     ),
     // "Repeating chores" and the chore editor (S03-4 AC6 to AC9).
     GoRoute(

@@ -1318,7 +1318,7 @@ across repositories (D10).
 
 ### S07-5 The species list (CEN-7)
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-7, NFR-5, NFR-14, NFR-15, D10, D27, D42, D45, D48, D59, O18, O81; design 6.1 ("Species")
 
 As a landowner, I want my pickers to show the species I count and to add
@@ -1378,6 +1378,117 @@ my own, so that I pick from a short list in the field.
 - The "Kind" of an existing custom species can change; its counts keep
   their key, and a changed group changes only how the species is labeled
   and figured from then on (D59).
+
+**Handoff** (developer, 2026-12-13)
+
+What changed (paths under `app/`):
+
+- `lib/core/domain/census/species_list.dart` (new, pure Dart):
+  `SpeciesTexts` (every S07-5 text), `PropertySpeciesList.of(catalog,
+  rows)` with `shown` (S07-3's `listedSpecies`), `notShown` (the rest of
+  the bundled list in file order, then the unlisted custom species by
+  name), `moreSpecies` (the bundled rest alone), `listedCount`, `kinds`
+  (the file's groups, file order), `defaultKind` (`other`),
+  `kindNameOf`, and `sameNameAdvice(name, except:)` (AC4: trimmed,
+  without case, against every catalog species and every custom species,
+  shown or not; a Recommendation).
+- `lib/core/app/census_providers.dart` (new): `propertySpeciesRowsProvider`
+  (the rows, watched) and `propertySpeciesListProvider`, the one provider
+  of the listed set (the notes).
+- `lib/core/app/app_routes.dart`: `AppRoutes.species(propertyId)`;
+  `lib/app.dart`: the route `/properties/:propertyId/species`.
+- `lib/core/widgets/species_box.dart` (new): `showSpeciesBox` and
+  `SpeciesBox`, "Add a species" / "Edit species" (AC3 to AC5). A form
+  session (D42) with its `DiscardGuard`; Save through `FormSession.save`;
+  a refusal shows over the box (the box has its own messenger) and keeps
+  what was typed. "Save" writes the name and the kind only when changed
+  (D41); a stored kind this build doesn't know shows as "Other" and is
+  kept unless another is picked.
+- `lib/core/widgets/species_picker.dart` (new): `SpeciesPicker` and
+  `SpeciesPicker.open(context, propertyId:)`, returning a `SpeciesInfo`
+  (AC6, AC7).
+- `lib/features/properties/species_row.dart` (new): the row, built like
+  `MapIconsRow`; `property_details_screen.dart` shows it after "Map icons".
+- `lib/features/properties/species_screen.dart` (new): the screen (AC2,
+  AC3).
+- Tests: `test/core/domain/census/species_list_test.dart`,
+  `test/core/app/census_providers_test.dart`,
+  `test/core/widgets/species_box_test.dart`,
+  `test/core/widgets/species_picker_test.dart`,
+  `test/features/properties/species_screen_test.dart` (all new);
+  `test/support/species_helpers.dart` (new: a repository that can fail or
+  hold, the picker and box on their own, the large-text view);
+  `test/support/test_app.dart` (the species file read from disk, and
+  `speciesCatalog:` to replace it); `test/support/system_bar_surfaces.dart`
+  (three rows: the screen, the box, the picker);
+  `test/core/widgets/form_session_qa_test.dart` (its pinned list of forms
+  that make a `FormSession` gains `species_box.dart`; every check still
+  runs on it).
+
+Each AC and its tests:
+
+1. `species_screen_test.dart` "S07-5 AC1: after "Map icons", built like
+   it, it reads "6 listed" ..." (position, "Species\n6 listed" as one
+   button, 48 dp, "7 listed" and "1 listed" as rows change, opens
+   `SpeciesScreen` at `/properties/<id>/species`), and the AppRoutes test;
+   `species_list_test.dart` AC1 tests; `census_providers_test.dart`.
+2. `species_screen_test.dart` AC2 tests (order of both parts, a switch on
+   every row, kinds on custom rows; switches move species and write rows,
+   none deleted); `species_list_test.dart` AC2 tests.
+3. `species_box_test.dart` AC3 tests (fields, kinds, "Other" by default,
+   60 characters and "Enter a name" as typed, `custom.` + UUID v4 key,
+   "Edit species" with "Save" changing name and kind only, key kept);
+   `species_screen_test.dart` AC3 tests (from the screen; a catalog
+   species can't be edited).
+4. `species_box_test.dart` AC4 tests (catalog and custom names, trimmed,
+   without case, labeled "Recommendation", "Add" still saves);
+   `species_list_test.dart` AC4 tests.
+5. `species_box_test.dart` AC5 tests (Cancel, system Back and a tap
+   outside, each with "Keep editing" and "Discard"; a kind change asks;
+   refused and failed writes); `species_screen_test.dart` AC5 tests (a
+   refused or failed switch).
+6. `species_picker_test.dart` AC6 tests (order, the fold, custom species,
+   a listed pick writes nothing, a "More species" pick lists and returns,
+   refused and failed writes, Back), opened with no form.
+7. `species_picker_test.dart` AC7 tests.
+8. AC8 tests in the box, picker and screen files, light and dark (320 dp,
+   2.0x text, Roboto: no overflow or cut text, rows and switches at least
+   48 dp, the tap-target, label and contrast guidelines); plus the
+   system bar guard's four views for the three new surfaces.
+9. `species_screen_test.dart` AC9 tests (screen and row),
+   `species_picker_test.dart` AC9 test, `census_providers_test.dart`.
+10. `species_screen_test.dart` AC10 tests (S05-18's scan on the three
+    files: no problem, no exemption; the three scan keys on the guard's
+    list; a late failure on the screen says nothing), and the late-answer
+    tests in the box and picker files. The scan test
+    (`system_bar_scan_test.dart`) and guard (`system_bar_guard_test.dart`)
+    pass with the three new rows.
+
+How to verify: `flutter analyze`; `dart format --set-exit-if-changed lib
+test tool`; the files above; then the shards (T4), run one at a time,
+all passing: shard 1 of 3, 265 files, 3,729 passed, 6 skipped; shard 2 of
+3, 264 files, 3,543 passed, 2 skipped; shard 3 of 3, 264 files, 3,786
+passed, 4 skipped.
+
+Readings for the analyst (built as below; none changes an AC):
+
+- "Kind (the file's groups by name)": read as each group shown by its
+  name, in the file's order (so "Other" is last), not sorted by name.
+- The picker's "More species" is a fold, closed when the picker opens,
+  so the field's list stays short; opened, it lists the rest of the
+  bundled list in file order, and "Add a species" follows it.
+- The picker's "More species" is the bundled list only (AC6, design
+  6.1): a custom species the user turned off isn't in the picker until
+  it is turned on again on the screen (or added again, with AC4's advice).
+- The screen's "Add a species" button sits under "Shown in pickers",
+  where a new species lands, before "Not shown" (the design says only
+  "and 'Add a species'").
+- Property details' row shows only its label while the list loads, and
+  "The species list couldn't be loaded." when it can't be read (AC9 names
+  the screen and the picker; the row says the same).
+- AC4 compares with every species the property has, shown or not,
+  catalog or custom, and names the other species as it is shown ("Coyote"
+  for "coyote ").
 
 ### S07-6 Routes and visible acres (CEN-3)
 

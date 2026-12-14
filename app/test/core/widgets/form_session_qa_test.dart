@@ -516,6 +516,8 @@ void main() {
             file.path.replaceAll(r'\', '/'),
       ]..sort();
       expect(forms, [
+        // S07-5 AC5 (D42): "Add a species" and "Edit species".
+        'lib/core/widgets/species_box.dart',
         'lib/features/import/practice_editor_screen.dart',
         'lib/features/log/entry_form_screen.dart',
         'lib/features/map/feature_form_screen.dart',
