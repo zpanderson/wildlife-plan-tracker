@@ -493,7 +493,7 @@ S07-18 apart. They are listed here by number.
 
 ### S07-1 Schema v7: the five census tables
 
-Status: Ready for QA
+Status: Done (QA round 2, 2026-12-13: AC1 to AC11 pass, AC12 Needs device on the owner's list, no defect; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, CEN-3, CEN-6, CEN-7, CEN-8, SYN-10, D1, D3, D5, D6, D8, D9, D14, D16, D17, D56, D57, D58, D59, D61, D63, O15, O80; design 6.2, 6.9; v0.6.0 observation 3 (new tables only)
 
 Plumbing; nothing a user sees changes. Sprint 7's one schema change
@@ -1101,7 +1101,7 @@ each number as printed.
 
 ### S07-4 Saving, deleting and restoring a census record
 
-Status: Ready for QA
+Status: Failed QA (QA round 2, 2026-12-13: D07-2 minor, AC11; the other eleven pass; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, CEN-6, CEN-8, LOG-9, LOG-14, NFR-3, NFR-4, NFR-15, D3, D5, D11, D41, D45, D57, D58, D59, D61; design 6.2 (the registry's rules), 6.4, 6.10
 
 Plumbing; nothing a user sees changes. One service owns a census write
@@ -2103,7 +2103,7 @@ written.
 
 ### S07-17 Tolerant reads of `documents.size_bytes`
 
-Status: Ready for QA
+Status: Failed QA (QA round 2, 2026-12-13: D07-1 minor, the v7 schema dump not regenerated; AC1 to AC3 pass; `docs/qa/sprint-07-report.md`)
 Traces: D16, D17, O15, SYN-10; v0.6.0 observation 35 (`sprint-06.md`, "Out of scope for v0.6.0")
 
 Plumbing; nothing a user sees changes.
@@ -2765,3 +2765,38 @@ is for.
 6. **A stale comment in `test/core/catalog/species_test.dart`'s AC5 test**
    (on touch): it still says the camel-case group keys break AC5's
    pattern.
+
+## QA round 2's observations
+
+From `docs/qa/sprint-07-report.md` (round 2, 2026-12-13: S07-1 Done;
+S07-4 Failed QA with D07-2; S07-17 Failed QA with D07-1). None blocks a
+story; each names who it is for.
+
+7. **`RouteVisibilityInfo.effectiveFrom` is null for two things** (S07-6):
+   from the beginning, and a stored date that isn't a real date
+   ('2026-02-30', which the CHECK's shape takes). Read `effectiveFromText`
+   or `unreadableDate` to label "From the beginning".
+8. **A tap reads every line of its pair** to check the 9,999 limit
+   (S07-9, low): one insert, as design risk 2 asks, but a few hundred rows
+   read a tap late in a long count, where a `SUM` would read one. S07-9's
+   timing on the phone will say whether it matters.
+9. **Adding a detail row twice adds its counts twice** (S07-7): by S07-4's
+   reading 1, right across phones (D58), but a double tap of "Add counts
+   or a harvest record"'s Save on one phone doubles the counts. Show the
+   row only while the entry has no detail row, and make its Save one-shot.
+10. **`schemaShape` doesn't compare CHECKs** (a later migration story):
+    it lists columns, keys and indexes, not the tables' SQL, so an upgrade
+    that lost a CHECK would still match a fresh database by it. S07-1's
+    tests check the CHECKs separately; adding the normalized table SQL to
+    `schemaShape` would cover every later step.
+11. **A blob passes a TEXT key's CHECK** (the sync design pass, with
+    v0.6.0 observation 3): `length(trim(x, …)) > 0` and the date GLOB read
+    a blob's bytes, as for every TEXT column in the schema. Only a
+    hand-edited backup or a merge could store one; whether the sync pass
+    refuses or reads such values is the question S07-17's notes leave to
+    it.
+12. **`backup_support.dart`'s `files()` depends on the folder's listing
+    order** (a later story that touches it): `restore_kill_round6a_qa_test
+    .dart` compares its maps by `toString()`, so with the temporary folder
+    on tmpfs four tests fail though the files are the same (on disk they
+    pass). Sort the paths, or compare with `equals`.

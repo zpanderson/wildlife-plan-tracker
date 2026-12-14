@@ -357,3 +357,398 @@ None.
 
 Nothing to decide. The species list (O81) and Sprint 7's texts are still
 for the owner's phone review before v0.7.0 ships ("Release conditions").
+
+## Round 2: S07-1, S07-4 and S07-17
+
+On 2026-12-13, in its own git worktree
+(`.claude/worktrees/qa-s07-r2`), at `sprint-07` commit `c9d143f`
+("Merge S07-17 into sprint-07"), with Flutter 3.50.1 at `/opt/flutter`
+and no Android SDK. The stories are `8ef4a15` (S07-1, merged as
+`47d99b8`), `53d04b1` (S07-4, merged as `5c85d80`) and `b490ee6`
+(S07-17, merged as `c9d143f`); `e9db419` is the main session's rename in
+round 1's `species_qa_test.dart`. QA changed no file under `app/lib/`:
+each probe changed one line and was restored with `git checkout`. A
+developer was building S07-5 at the same time in its own worktree.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S07-1 Schema v7: the five census tables | 12 | 11 | 0 | 1 (AC12) | Done |
+| S07-4 Saving, deleting and restoring a census record | 12 | 11 | 1 (AC11: D07-2) | 0 | Failed QA (D07-2 minor) |
+| S07-17 Tolerant reads of `documents.size_bytes` | 3 | 3 | 0 | 0 | Failed QA (D07-1 minor; the definition of done) |
+
+- **S07-1 is Done.** Every table, column, type, default, foreign key,
+  CHECK and index is design 6.2's and 6.9's, the thirteen number CHECKs
+  are Q250's (the architect's five wordings letter for letter, `count` to
+  1,000,000,000), and the ten wind words are Q254's. QA probed every
+  CHECK with raw SQL beyond AC6's cases (numbers as text, whole REALs,
+  blobs, NaN, 2^63 − 1, '1e999', full-width digits): each did what its
+  wording says. A v6 database and a v6 backup upgrade byte for byte; the
+  upgraded schema equals a fresh one. The derived ids equal Python's
+  `uuid5`. AC12 (v0.7.0 over v0.6.0 on the phone) is on the owner's list.
+- **S07-4 fails on one minor defect, D07-2.** `HarvestRecordRepository
+  .update` and `RouteVisibilityRepository.update` build their JSON
+  (`jsonEncode`) before they run the rules, so a measure or a reading
+  that isn't a finite number throws a `JsonUnsupportedObjectError`
+  instead of `WriteRefused` `invalid` (AC11). Nothing is written (the
+  transaction rolls back, as QA checked, through `CensusService.update`
+  too), and no form can give such a number; the add paths refuse it
+  correctly. Everything else holds: one transaction per save, taps as
+  lines with undo and the 9,999 limit, D3's delete and restore, the
+  one-query summaries, the feature's new restore, the history. Of 24
+  one-line probes of its code, the developer's tests caught 18; QA's
+  tests catch five more, and one changes nothing (P4).
+- **S07-17 fails on one minor defect, D07-1.** Its three criteria pass:
+  every read of `documents` (and the sweep, the backfill and the report)
+  goes through one tolerant reader, and QA's twelve more raw values each
+  read as their bytes or null. But the committed v7 schema dump,
+  `drift_schemas/app_database/drift_schema_v7.json`, was written by
+  S07-1 before S07-17 gave `size_bytes` its converter, so `dart run
+  drift_dev make-migrations` now exits 255 ("A schema for version 7 …
+  already exists and differs from the current schema"). Regenerating it
+  changes five lines of that file and nothing else. The table's SQL is
+  unchanged, and there is no new schema version.
+- **Observations 7 to 12** are new; none blocks a story.
+- QA added 30 tests in nine new QA files (T1), three of them skipped
+  with their defect's ID; none is "(as built)". Round 1's 24 QA tests
+  still pass, `species_qa_test.dart` with the main session's rename
+  (`e9db419`: eight `PropertySpecies(` to `PropertySpeciesChoice(`, nothing
+  else, which QA checked by diff).
+
+### Results of analyze and test (round 2)
+
+Run from `app/` after `flutter pub get`.
+
+| Check | Result |
+| --- | --- |
+| `dart run build_runner build --delete-conflicting-outputs` | Wrote nothing new: `git status` clean afterwards (before QA's tests) |
+| `dart run drift_dev make-migrations` | **Exit 255**: the committed v7 dump differs from the current schema (D07-1). With the dump deleted and made again, only `drift_schema_v7.json` changes (five lines: `size_bytes`' `type_converter`); `database.steps.dart` and the generated schema tests don't. QA restored the file with `git checkout` |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --set-exit-if-changed lib test tool` | 1,300 files, 0 changed (with QA's tests; 1,291 before them) |
+| The stories' test files with QA's (`qa-s07-r2-focused-files.txt`: 25 files and `test/core/domain/census`) in UTC and in `TZ=America/Chicago` | All passed in both: 381 passed, 3 skipped (QA's D07-1 and D07-2 tests) |
+| `flutter test`, the committed shards one at a time (T4), with QA's tests | **11,004 passed, 15 skipped, 4 failed** (797 files), each shard alone, no hang. The 4 failures are `restore_kill_round6a_qa_test.dart`'s, an artifact of the run's temporary folder in memory (observation 12): the file alone with its temporary folder on disk passes (6 passed), and with it in `/dev/shm` fails the same 4. With that file counted as passing, every test passes; the 15 skips are round 1's 12 and QA's 3 (D07-1, D07-2) |
+
+| Shard (`dart run tool/test_shards.dart --shard k --of 3 --run`) | Files | Passed | Skipped | Failed | Time | QA's round 2 files in it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 266 | 3,326 | 7 | 4 (`restore_kill_round6a_qa_test.dart`, observation 12) | 15:50 | `census_mappers_qa_test.dart`, `feature_service_qa_test.dart`, `stored_size_bytes_qa_test.dart` |
+| 2 | 266 | 3,949 | 4 | 0 | 16:17 | `census_count_repository_qa_test.dart`, `census_survey_repository_qa_test.dart`, `harvest_record_repository_qa_test.dart`, `migration_v6_to_v7_qa_test.dart` |
+| 3 | 265 | 3,729 | 4 | 0 | 14:38 | `census_service_qa_test.dart`, `route_visibility_repository_qa_test.dart` |
+| All | 797 | 11,004 | 15 | 4 | 46:45, one after another | 9 files, 30 tests |
+
+The developer's handoffs gave, before QA's tests and with other file
+splits, 10,908 (S07-17) and 10,945 (S07-4) passed; the shards move files
+as QA's nine are added, so only the totals compare.
+
+**The disk.** The cloud machine's disk had 0.2 to 0.3 GB free during
+this round (shared by every worktree), and QA's first run of the
+stories' files in Chicago time stopped with "No space left on device"
+while compiling. QA stopped that run by its PIDs and ran everything
+after it, the shards included, with `TMPDIR` in `/dev/shm` (memory),
+which the compiler's files then used instead. That made one existing
+test file fail (observation 12); QA ran it again on disk once space was
+free (0.85 GB the next day): 6 passed. The main session may want
+to clear old agent worktrees (`.claude/worktrees/agent-*`, 38 GB with the
+others) before the next runs.
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+
+- `qa-s07-r2-shard1.log` to `qa-s07-r2-shard3.log`, with
+  `qa-s07-r2-shardk-files.txt`, `.start` and `.end` for each shard;
+  `qa-s07-r2-run-shards.sh` ran them one after the other;
+- `qa-s07-r2-analyze.log`, `qa-s07-r2-format.log`,
+  `qa-s07-r2-codegen.log`, `qa-s07-r2-make-migrations.log` (the exit 255)
+  and `qa-s07-r2-dump/` (the committed and the current dumps);
+- `qa-s07-r2-focused-utc.log` (before QA's last tests: 377 passed, 3
+  skipped), `qa-s07-r2-focused-utc2.log` and
+  `qa-s07-r2-focused-chicago.log` (381 and 3 each);
+- `qa-s07-r2-probes.tsv`, `qa-s07-r2-probes.log` and
+  `qa-s07-r2-probe-P1.log` to `-P24.log`; the retest of the five that
+  survived, `qa-s07-r2-probes-retest.tsv` and `.log`;
+- `qa-s07-r2-restore-kill-tmp.log` and `qa-s07-r2-restore-kill-shm.log`
+  (observation 12).
+
+QA added 30 tests (27 run, 3 skipped with their defect's ID), all
+formatted, filed by unit (T1), importing no test file (T2):
+
+- `test/drift/app_database/migration_v6_to_v7_qa_test.dart` (8, one
+  skipped): the architect's five CHECK wordings letter for letter; INTEGER
+  columns with '12', ' 12 ', 5.0, −0.0, '1000000000' taken as integers and
+  '1.5', '1e3x', a blob, 1,000,000,001, 2^63 − 1, −1, '−1', NaN (bound as
+  NULL) and NULL refused by `count`, and every survey column one past
+  each end, as text, as a fraction, as a blob and −∞; REAL columns with
+  '5.5', 0, '1000' and 5e−324 taken and 'abc', '', '1e999', a blob, a value
+  just past the top (as a number and as text) and −1 refused, 0, −0.0 and
+  '0' refused where the range is over 0; the open lists taking any word
+  ('cameraTrap', 'treeStand', 'NNE', 'Calm', 'yearling', 'hogDressed',
+  'reptile') and `sex` refusing 'Male', 'MALE', ' male', 'male ', 'm';
+  `effective_from` taking '2026-02-30', '0000-00-00' and '9999-99-99' (the
+  shape only) and refusing full-width digits, spaces, '2026-09-1',
+  '+2026-09-01' and 20260901; `measurements` an object whatever its
+  values, `readings` any valid JSON; the upgraded file's CREATE statements
+  against a fresh one's; and, skipped with D07-1, the v7 dump recording
+  `size_bytes`' converter.
+- `test/core/data/census_mappers_qa_test.dart` (1): rows of a later build
+  written raw (an unknown method, `observed_from`, wind word, class, age
+  class, weight kind, group and species; '1290' and '7' as text in
+  INTEGER columns; a count of 1,000,000,000; measures of 1e999, "eight",
+  −2 and null; eight unreadable or odd reading lists; '2026-02-30'; a
+  custom key with no name) read through `surveyFor`, `getSurvey`,
+  `linesFor`, `recordFor`, `measurementsFor`, `speciesFor` and
+  `getSummaries` with nothing thrown and every word kept.
+- `test/core/data/census_service_qa_test.dart` (4): a count of 10,000 in
+  `add` after the entry and the survey are written leaves no row; an
+  update whose survey was deleted elsewhere is `gone` with the entry's
+  changed notes and links rolled back; an entry's observers stored over
+  100 characters never stop a Save of its notes and the survey's
+  temperature; `start` without a start minute, counts on a harvest and a
+  changed method are `ArgumentError`s writing nothing.
+- `test/core/data/census_count_repository_qa_test.dart` (4): a tap to
+  9,999 taken and the next refused; "Set the count" at 9,999, 0, 10,000
+  and −1; a Save that would pass 9,999 with another phone's lines
+  refused, one landing on 9,999 taken; an undo twice, and an undo or a
+  tap after the entry's delete, `gone`.
+- `test/core/data/census_survey_repository_qa_test.dart` (3): the one
+  query leaves out a deleted entry, a survey deleted apart from its live
+  entry, a deleted harvest record, a plain entry and an unknown id, gives
+  a survey whose lines were all undone empty totals, sums unknown keys;
+  a live survey or harvest record whose entry is deleted is not there;
+  1,500 entries in one SELECT (past SQLite's 999 variables) and an empty
+  list.
+- `test/core/data/harvest_record_repository_qa_test.dart` (4, one
+  skipped): a measure of ±∞ or NaN refused on an add; on an update
+  (skipped, D07-2); an age or a weight of NaN or ∞ refused, never stored
+  as NULL; a Save of the age class alone or the weight kind alone writes
+  its whole group over another writer's age and weight.
+- `test/core/data/route_visibility_repository_qa_test.dart` (4, one
+  skipped): readings, acres or miles of NaN or ∞ refused on an add; acres
+  or miles on an update; readings on an update (skipped, D07-2); after
+  the first measurement is deleted the next is a UUID v4.
+- `test/core/data/feature_service_qa_test.dart` (1): a measurement
+  deleted before its route stays deleted when the route is restored; a
+  second restore, and the restore of an older delete, bring nothing back.
+- `test/core/data/stored_size_bytes_qa_test.dart` (1): twelve more raw
+  values (' 12 ', '0x10', '−0', −0.0, 'Infinity', 1e20, −2^63, 2^63 − 1,
+  NaN, an empty blob, '12abc', Arabic-Indic digits), each checked with
+  `typeof` as stored, then read through `getById`, `watchForProperty`,
+  `allIncludingDeleted` (the sweep's read), `withoutContentHash` (the
+  backfill's), `documentsFor` and `watchItemsForEntry`: the bytes for a
+  whole number of zero or more (12, 0, 0, 2^63 − 1), null otherwise, the
+  row intact and the stored value unchanged.
+
+**"(as built)" tests that remain (T3).** One, from round 1, unchanged:
+`route_rules_qa_test.dart`, "QA S07-3 AC4 (round 1, as built,
+observation 2): …" (readings of 0 yards give 0 acres). It stays until the
+architect answers observation 2. Round 2 adds none.
+
+### S07-1 Schema v7: the five census tables
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `migration_v6_to_v7_test.dart`, "S07-1 AC1 to AC4: a fresh database is version 7, …", read and run: `PRAGMA table_info` gives every column's type, NOT NULL and default (the common six and `property_id`, `log_entry_id`, `method` NOT NULL; the ten others NULL), `foreign_key_list` the two keys, the table's SQL exactly its CHECKs (method not blank and the five number CHECKs, so no list CHECK), no UNIQUE, and the two indexes with their columns. QA read `tables/census_surveys.dart` against design 6.2's table and AC1. QA: `method`, `observed_from` and `wind_direction` take any word | PASS |
+| 2 | Same test: `count` INTEGER NOT NULL, the two keys not blank, the index `census_counts_survey` on `survey_id`, foreign keys to `properties` and `census_surveys`. QA: `class_key` 'yearling' and `species_key` 'custom.not-a-uuid' taken; spaces, tabs and line breaks refused | PASS |
+| 3 | Same test, and "S07-1 AC3: a harvest record with no quantity and no measurements takes 1 and {}". QA: `sex` refuses 'Male', 'MALE', ' male', 'male ', 'm'; `measurements` refuses '[{}]', '"{}"', '{', '{}{}', 'NaN' and takes an object of any values | PASS |
+| 4 | Same test. `effective_from`'s CHECK is the placements' and the boundaries' GLOB, character for character (QA compared `map_feature_placements.dart` and `property_boundaries.dart`). QA: other shapes refused, '2026-02-30' taken (reading 4) | PASS |
+| 5 | "S07-1 AC5 (D63): …": thirteen number columns, each named by exactly one CHECK that states its type and range, every CHECK one column; "S07-1 AC5: the ranges …" pins each range. QA: the architect's five wordings (Q250) are in `sqlite_master` letter for letter, and the thirteen ranges equal Q250's table as QA read the table files | PASS |
+| 6 | "S07-1 AC6: each CHECK, one test each" (22, one per CHECK: text, a fraction, both sides out of range, ±∞, blanks, invalid JSON, a JSON array, other date shapes refused; NULL and both ends taken; each stored as its type) and "S07-1 AC6: the cases cover every CHECK of the five tables once". QA's raw probes, above, found no CHECK that takes what its wording refuses | PASS |
+| 7 | `table_registry_test.dart` and `wire_names_test.dart`, read and run. QA read the five `TableSpec`s against AC7 and design 6.2: set once exactly `id`, `created_*`, `property_id`, `log_entry_id`, `survey_id`, `map_feature_id`, `method`, `census_counts.species_key` and `class_key`, `property_species.species_key` (`harvest_records.species_key` shared, as 6.2 says); groups `{age_years, age_class}`, `{weight_lb, weight_kind}`, `{visible_acres, readings, route_miles}`; history on for `census_surveys` and `harvest_records`, `count` alone for lines, the date and the three measurement columns for `route_visibility` (not `notes`), none for `property_species`; and 6.2's rules each as a `RowRule` (derived ids, the entry's property, activity `census`, one of the two, the entry's and the survey's `deleted_at`, a line of the same property, the ignored measurement, a custom key has a name, never deleted). The ten wind words are Q254's, in order; every list matches its constants; no CHECK lists a word but `sex`. Probe P23 (history off) caught | PASS |
+| 8 | `ids_test.dart`, "S07-1 AC8: …" (5). QA computed the nine pinned values again with Python 3's `uuid.uuid5` in the app's namespace with the netstring name (`derivedIdName`): all equal | PASS |
+| 9 | `census_mappers_test.dart` (S07-1 AC9, 8) and `census_records_test.dart` (5). QA's raw-SQL rows through every repository read, above. The developer's readings 1 and 2 hold: a reading list with a negative, an infinite or a third number reads as "no readings", a measure of 1e999 or text as "not recorded", both kept | PASS |
+| 10 | "S07-1 AC10: …" (4): a v6 file with a row or more in each of its 21 tables upgrades byte for byte (storage class and hex), the five tables empty, `foreign_key_check` and `integrity_check` pass, drift's `migrateAndValidate` for 6 to 7, `schemaShape` equal to a fresh one's, the CHECKs hold on the upgraded file. QA read `_from6To7`: five tables and seven indexes from `Schema7`, nothing else. QA: the upgraded file's 12 new objects have a fresh database's CREATE statements (spaces and quotes aside: drift's snapshot writes `properties(id)` and `PRIMARY KEY(id)`), and every v6 object's statement is unchanged | PASS |
+| 11 | "S07-1 AC11: a schema 6 backup is upgraded through from6To7 …" (a real v6 zip restored, every row and file as it was) and `backup_test.dart`'s "S07-1 AC11: a schema 7 manifest checked by an app whose newest schema is 6 …" (refused as newer; this build reads 6 and 7; `format` 1) | PASS |
+| 12 | `[manual]`: v0.7.0 over v0.6.0 on the owner's phone | Needs device (owner's list) |
+
+**What the brief asked to check.**
+
+- **The CHECKs probed directly** (text, fractions, out of range, both
+  ends, NULL): the developer's 22 CHECK tests and QA's raw probes, above. Three
+  things they show: SQLite's INTEGER affinity stores '12' and ' 12 ' as
+  12 and 5.0 as 5, so the CHECK sees an integer (reading 3); NaN is bound
+  as NULL, so a nullable number column takes it as NULL and `count`
+  refuses it; and a blob passes a TEXT key's CHECK (observation 11).
+- **The version pins** (6 to 7) in 17 test files, read in `8ef4a15`:
+  each is the version, with a dated "S07-1 (2026-12-12)" comment;
+  "newer" became 8; the recheck test's 12 statements became 13 (one more
+  `user_version` write). QA counted each file's removed and added
+  `expect`s and tests: equal in every one, so no assertion was dropped
+  (`row_writer_test.dart` and `table_registry_test.dart` gain the census
+  tables).
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. Readings with a negative or infinite yard count read as "no readings" (6.2 says "pairs of numbers") | **Agreed.** A yard count below 0 or infinite isn't a reading, and rule 5 would give nonsense acres from it. It is read, kept and never rewritten (D16), and S07-16 writes only valid stops (Q260) |
+| 2. A measure is a number only when finite; `true`, text, null, lists and 1e999 are "not recorded" and kept | **Agreed.** SQLite's `json_valid` takes `1e999`, which Dart decodes as infinity; reading it as "not recorded" is 6.2's row for "a value that isn't a number" |
+| 3. INTEGER columns accept text like '12' | **Agreed, and harmless.** SQLite stores it as the integer 12 before the CHECK runs (QA: `typeof` is `integer`), so nothing distinguishable is stored. '1.5' and '1e3x' stay text or REAL and are refused |
+| 4. `effective_from` accepts '2026-02-30' | **Agreed.** AC4 asks for the placements' date shape, which is the same GLOB. The mapper keeps the text, `RouteVisibilityInfo.effectiveFrom` reads it as null with `unreadableDate` set, and the rules compare the stored text, so it sorts between Feb 28 and Mar 1. One reading for S07-6: observation 7 |
+| The stored words in `census_records.dart` as the one list | **Agreed**, and done by S07-4 (below) |
+
+### S07-4 Saving, deleting and restoring a census record
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `census_service_test.dart`, "S07-4 AC1" (4), read and run: the entry through `EntryService.add` (activity `census`, the logged position and time), the survey with its derived id and the entry's property, the links, a UUID v4 line per count above zero, photos and documents; a harvest record; refused values write nothing; a later throw rolls back. QA read `add`: one `db.transaction` around `EntryService.add` and the detail row. QA: a count of 10,000 refused after the entry and survey are written leaves nothing. Probe P1 (no transaction) caught | PASS |
+| 2 | "S07-4 AC2" (5): the derived id, no entry field changed (history and row), the other kind and another method refused (`invalid`), a plain entry refused, a deleted entry `gone`, an existing derived row read and updated. Probes P15 (activity not checked), P22 (method not checked) and P24 (the other kind not checked) caught. Reading 1, below | PASS |
+| 3 | "S07-4 AC3" (6) and the harvest and measurement repositories' AC3 tests. QA: a stored entry value out of shape never stops a Save of another field; a Save of the age class or weight kind alone writes its whole group; an update whose survey was deleted elsewhere is `gone` with the entry's changed fields rolled back. Probes P13 (the survey written whole), P14 (the entry written whole), P16 (all entry rules run), P17 and P26 (a group not written whole) caught, the last three by QA's tests only | PASS |
+| 4 | "S07-4 AC4" (2): another phone's lines kept and added; a fall against the lines as stored, never below zero. QA: a Save that would take the pair past 9,999 with another phone's lines refused, one landing on 9,999 taken. Probes P6 (no floor at zero) and P7 (the form's number written as the total) caught | PASS |
+| 5 | "S07-4 AC5" (4) and `census_count_repository_test.dart`'s tap test. QA read `addTap`: one insert in a transaction after reading the survey and the pair's lines. QA: 9,999 by a tap, then refused; "Set the count" at both ends and one past each; an undo twice, or after the entry's delete, `gone`. Probes P2 (undo writes nothing) and P5 (no limit on a tap) caught. Reading 2, below | PASS |
+| 6 | `entry_service_test.dart`, "S07-4 AC6" (3): one `deleted_at` for the entry, survey, live lines, photos and documents; restore brings back exactly those (the undone line keeps its own time); delete, restore twice for a survey and for a harvest; an earlier delete's restore after a second brings nothing back. Probes P3 (lines not restored), P20 (survey not restored) and P21 (harvest not deleted) caught. P4 (every line of the survey deleted, undone ones too) changes nothing: `RowWriter.softDelete` skips a deleted row, so an undone line keeps its time | PASS |
+| 7 | `census_survey_repository_test.dart`, "S07-4 AC7" (2): every total and harvest summary from live rows, one SELECT (counted with a `QueryInterceptor`), a stream that reruns on a tap. QA read the query: one `UNION ALL` over surveys with their live lines and harvest records, both joined to live entries, ids as one JSON list. QA: 1,500 entries in one SELECT; what is left out (above); a live detail row of a deleted entry not there. No screen reads lines (`lib/features/` names none of the census repositories). Probes P8 (deleted lines summed) caught; P9 and P25 (deleted entries' rows) caught by QA's test only | PASS |
+| 8 | `feature_service_test.dart`, "S07-4 AC8" (2): the route's measurements take its `deleted_at` and its restore brings them back; "No longer there" leaves them live. QA: a measurement deleted before the route stays deleted; a second restore brings nothing. Probes P10 and P11 caught | PASS |
+| 9 | `route_visibility_repository_test.dart` (4): the first measurement's derived id, later ones UUID v4, add, update (D41, the group whole), soft delete, a feature that isn't a line of the property refused, a deleted route `gone`. QA: after the first is deleted, the next is a UUID v4. Probe P12 (always the derived id) caught. Reading 3, below | PASS |
+| 10 | `property_species_repository_test.dart` (4): listed 1 and 0 on the derived id, never deleted; a custom species `custom.` and a UUID v4, its name and group, listed 1; a rename writes name and group only; no name, a name over 60 and renaming a catalog species refused | PASS |
+| 11 | Each repository's AC11 test and `census_service_test.dart`'s "S07-4 AC11" (2: the amount never rewritten; a stored value out of range never stops a Save of another field). **D07-2:** a measure or a reading that isn't a finite number is refused as `invalid` on an add, but on an update `HarvestRecordRepository.update` and `RouteVisibilityRepository.update` throw a `JsonUnsupportedObjectError` (QA's two skipped tests) | **FAIL** (D07-2) |
+| 12 | One test each in the survey, harvest, count and visibility repositories' files: each changed shared field, a line's `count`, a measurement's date and values (not its notes) in `changes`. Probe P23 caught | PASS |
+
+**What the brief asked to check.**
+
+- **One transaction per save.** `add`, `addDetail`, `update` and each
+  repository write are one `db.transaction`; QA's probes P1 and the
+  rolled-back update show it.
+- **Taps as count lines.** The difference, undo, and 9,999 at the edge:
+  AC4 and AC5 above.
+- **Delete and restore with the entry (D3)**, and **the feature's new
+  restore** with its measurements: AC6 and AC8 above.
+- **The one-query summaries:** AC7 above.
+- **History rows:** AC12 above.
+- **The clean-up.** The stored words have one home: `lib/` declares each
+  word, `VisibilityReading` and `readVisibilityReadings` once, in
+  `census_records.dart` (QA searched `lib/`); `route_rules.dart` re-exports
+  the two, and the one it deleted read readings the same way. The domain
+  value is `PropertySpeciesChoice`; the table class `PropertySpecies`
+  keeps the stored name `property_species`. Round 1's 24 QA tests pass.
+- **The probes**, below.
+
+**Probes.** Each changed one line of `app/lib/core/data/`, ran the files
+named and was restored with `git checkout`. P1 to P24 ran first; the five
+that survived were run again (P9, P16, P17) or added (P25, P26) after QA's
+last tests.
+
+| # | The change | Caught by |
+| --- | --- | --- |
+| P1 | `CensusService.add` without its transaction | `census_service_test.dart` (1), QA's (1) |
+| P2 | `undoTap` writes nothing | `census_service_test.dart`, `entry_service_test.dart`, QA's count test (1 each) |
+| P3 | A restore brings back no line | `entry_service_test.dart` (2) |
+| P4 | An entry's delete takes every line, undone ones too | None: equivalent (`RowWriter.softDelete` skips a deleted row) |
+| P5 | A tap has no limit | `census_count_repository_test.dart`, `census_service_test.dart`, QA's (1 each) |
+| P6 | A Save's fall below zero not stopped at zero | `census_service_test.dart` (1) |
+| P7 | A Save writes the form's number as the total | `census_service_test.dart` (2), `census_count_repository_test.dart` (1), QA's (1) |
+| P8 | The summaries add deleted lines | `census_survey_repository_test.dart` (1), QA's (1) |
+| P9 | The summaries read surveys of deleted entries | QA's `census_survey_repository_qa_test.dart` only |
+| P10 | A feature's restore leaves its measurements deleted | `feature_service_test.dart` (1), QA's (1) |
+| P11 | A feature's delete leaves its measurements live | `feature_service_test.dart` (1), QA's (1) |
+| P12 | Every measurement takes the derived id | `route_visibility_repository_test.dart` (1), QA's (1) |
+| P13 | A survey's update writes every field the form shows | `census_service_test.dart` (2) |
+| P14 | The entry's update writes every field the form shows | `census_service_test.dart` (1) |
+| P15 | A detail row on an entry that isn't `census` | `census_service_test.dart` (1) |
+| P16 | Every entry rule runs on a Save, not only the changed fields' | QA's `census_service_qa_test.dart` only |
+| P17 | The age class alone doesn't write the age group | QA's `harvest_record_repository_qa_test.dart` only |
+| P18 | The converter reads −1 (the unknown sentinel) as a size | `stored_size_bytes_test.dart`, QA's, `report_service_test.dart` (2) |
+| P19 | `size_bytes` read as drift's int | `stored_size_bytes_test.dart`, QA's, `report_service_test.dart` (2) |
+| P20 | An entry's restore leaves its survey deleted | `entry_service_test.dart` (2) |
+| P21 | An entry's delete leaves its harvest record live | `entry_service_test.dart` (1) |
+| P22 | A survey of another method on the entry taken | `census_service_test.dart` (1) |
+| P23 | `census_surveys`' history off | `table_registry_test.dart` (2), `census_survey_repository_test.dart` (1) |
+| P24 | A detail row of the other kind taken | `census_service_test.dart` (1) |
+| P25 | The summaries read harvest records of deleted entries | QA's `census_survey_repository_qa_test.dart` only |
+| P26 | The weight kind alone doesn't write the weight group | QA's `harvest_record_repository_qa_test.dart` only |
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. AC2 read two ways: another kind or another method refused; the same method's or a harvest record's derived row is that row, updated as an edit from empty values, brought back if deleted, its counts added | **Agreed.** Design 6.10's row "two phones make 'the' survey for one entry … One row" and D58's lines that add. Its consequence for the screen: observation 9 |
+| 2. AC5's "count out of range": a tap or a Save that would take a pair's total past 9,999 refused; a Save below zero stops at zero | **Agreed.** It is gap 14 and design 6.4's "stops at zero" |
+| 3. AC9's "first measurement": the derived id when no row has it, deleted or not; after a delete, a UUID v4 | **Agreed.** A boundary has one "first" row a property keeps; a route has many dated measurements, and a deleted first row is a measurement the user removed, not the route's only row. Two phones first measuring the same route still make one row |
+| 4. AC8's restore: `FeatureService.restore(featureId, deletedAt)` is new, no screen calls it | **Agreed.** AC8 asks for it and D3 is the pattern (`EntryService.restore`); it brings back the feature, its placements, photos and measurements that share the stamp, and nothing deleted before (QA's test) |
+| 5. A measurement's and a line's deletes aren't in `changes`; the survey's and the harvest record's are | **Agreed**: the registry (S07-1 AC7, design 6.2's history) keeps only those columns for those two tables |
+| 6. A custom species' kind isn't checked against the file's groups; an unknown group reads `other` | **Agreed**: "Fields and their rules" has no such rule, the group is an open list (D17), and S07-2 reads an unknown group as `other` |
+
+### S07-17 Tolerant reads of `documents.size_bytes`
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `stored_size_bytes_test.dart`, "S07-17 AC1" (6), read and run: 'abc', '', 1.5, −1 and a blob written raw (`typeof` checked), read through `getById`, `watchForProperty`, `withoutContentHash`, `allIncludingDeleted`, `documentsFor`, `watchById` and `watchDocumentsFor` as the row with `sizeBytes` null and nothing else changed, the stored value unchanged; a receipt's entry lists and `setKind` works. QA: twelve more values, above | PASS |
+| 2 | "S07-17 AC2" (2): `ContentHashBackfill.run` fills all five, `FileSweep.run` keeps their files and deletes an orphan. QA read both: they read through `withoutContentHash` and `allIncludingDeleted`, which QA's twelve values went through too | PASS |
+| 3 | "S07-17 AC3" (5): `readStoredSizeBytes` moved to `converters.dart` with its S06-25 test; the column's custom type and converter; `pragma_table_info` still INTEGER; type plus converter read what `readStoredSizeBytes` reads; whole numbers read as themselves; a scan of `lib/`. QA: `documents.size_bytes` is named in `lib/` only by the table, the registry, the generated code and `converters.dart` (QA searched; the photos' and reports' own `size_bytes` aside); `report_service.dart` reads it with `readWithConverter`. Probes P18 and P19 caught | PASS |
+| Definition of done | "Generated code is up to date": `drift_schema_v7.json` doesn't record the converter, and `make-migrations` exits 255 (D07-1) | FAIL (D07-1) |
+
+**What the brief asked to check.**
+
+- **The table's SQL is unchanged and there is no new schema version.**
+  The CREATE statement holds `"size_bytes" INTEGER NULL` as before (the
+  developer's AC3 test, and QA's comparison of the v7 dump's and the
+  current dump's SQL: only the `type_converter` entry differs);
+  `schemaVersion` is 7 and no step was added.
+- **Writes.** The converter writes a value unchanged and the custom type
+  binds it as an integer, so a size is stored as before; no write path
+  rewrites a stored value it read (the developer's `setKind` test).
+
+**The developer's notes.** The whole-`double` branch kept, with a comment
+that SQLite never reaches it: agreed (the story left it to the
+developer). The sentinel −1 for "unknown", turned into null by the
+converter: agreed, since a custom type's `read` must return a value; a
+stored −1 and the sentinel both read as null, as AC1 asks.
+
+### Defects (round 2)
+
+| ID | Story | Severity | Steps or failing test | Expected | Actual |
+| --- | --- | --- | --- | --- | --- |
+| D07-1 | S07-17 (definition of done) | minor | From `app/`: `dart run drift_dev make-migrations`. QA's skipped test: `QA S07-17 (round 2, D07-1): the committed v7 schema dump is today's: …` (`test/drift/app_database/migration_v6_to_v7_qa_test.dart`) | The committed v7 dump is the current schema, so `make-migrations` exits 0 with no change, as after S06's and S07-1's | Exit 255: "A schema for version 7 of the app_database database already exists and differs from the current schema". `b490ee6` gave `documents.size_bytes` a converter after S07-1 wrote `drift_schema_v7.json`; the dump lacks its `type_converter`. Fix (v7 is unreleased): delete `app/drift_schemas/app_database/drift_schema_v7.json`, run `dart run drift_dev make-migrations` (only that file changes, five lines), and drop the test's `skip` |
+| D07-2 | S07-4 AC11 | minor | QA's skipped tests `QA S07-4 AC11 (round 2, D07-2): a measure that is not a finite number is refused as invalid on an update, …` (`harvest_record_repository_qa_test.dart`) and `QA S07-4 AC11 (round 2, D07-2): readings that are not finite numbers are refused as invalid on an update, …` (`route_visibility_repository_qa_test.dart`): an update whose `measurements` holds ∞ or NaN, or whose readings hold one | `WriteRefused` with the reason `invalid`, writing nothing, as the add paths do | A `JsonUnsupportedObjectError` from `jsonEncode`: `HarvestRecordRepository._changes` calls `applyMeasureChanges` before `refuseInvalid`, and `RouteVisibilityRepository.update` calls `MeasurementFields.changesFrom` (which encodes the readings) before `refuseInvalid`. Nothing is written (the transaction rolls back; QA checked the row, its history and, through `CensusService.update`, the entry's changed notes). Fix: run the rules first in both updates, and drop the tests' `skip` |
+
+### Observations (round 2)
+
+7. **`RouteVisibilityInfo.effectiveFrom` is null for two things (for
+   S07-6).** It is null when the row holds from the beginning and when its
+   stored date isn't a real date ('2026-02-30', which the CHECK's shape
+   takes); `unreadableDate` tells them apart, and the rules read the
+   stored text (`toMeasurement`). A measurement's row that labels "From
+   the beginning" by `effectiveFrom == null` would mislabel a bad date;
+   S07-6 should read `effectiveFromText` or `unreadableDate`.
+8. **A tap reads every line of its pair (for S07-9, low).** `addTap`
+   checks the 9,999 limit by reading all the pair's live lines and adding
+   them in Dart, then makes its one insert. At a few hundred taps that is
+   a few hundred rows a tap; a `SUM` would read one. Design risk 2 asks
+   for one insert, which it is; S07-9's timing on the phone will say
+   whether it matters.
+9. **Adding a detail row twice adds its counts twice (for S07-7).** By
+   reading 1, `addDetail` on an entry whose survey exists updates the
+   survey and adds the given counts as new lines. Across phones that is
+   D58's intent; on one phone a double tap of "Add counts or a harvest
+   record"'s Save would double the counts. S07-7 should show the row only
+   while the entry has no detail row and make its Save one-shot.
+10. **`schemaShape` doesn't compare CHECKs (for a later story that
+    touches it).** `AppDatabase.schemaShape` lists columns, keys and
+    indexes but not the tables' SQL, so "the upgraded schema equals a
+    fresh one" by `schemaShape` alone would miss a CHECK lost in an
+    upgrade. S07-1's test checks the CHECKs separately, and QA's compares
+    the CREATE statements (spaces and quotes aside); a later migration
+    story could add the normalized table SQL to `schemaShape`.
+11. **A blob passes a TEXT key's CHECK (for the sync design pass, with
+    v0.6.0 observation 3).** `length(trim(x, …)) > 0` and the date GLOB
+    read a blob's bytes, so `census_counts.species_key` takes `X'41'`
+    (QA's test), as every TEXT column in the schema would. Drift reads a
+    TEXT column as a `String`. Only a hand-edited backup or a merge could
+    store one; whether the sync pass refuses or reads such values is the
+    same question S07-17's notes leave to it.
+
+12. **`backup_support.dart`'s `files()` depends on the folder's listing
+    order (for a later story that touches it).** It builds a map in
+    `listSync` order, and `restore_kill_round6a_qa_test.dart` compares
+    such maps by their `toString()`. On ext4 two copies of a folder list
+    alike; on tmpfs (`/dev/shm`) a copy lists in another order, so four of
+    that file's six tests report "files other" and fail although the files
+    are the same. Shown both ways in this round
+    (`qa-s07-r2-restore-kill-tmp.log`: 6 passed; `-shm.log`: 4 failed).
+    Suggest sorting the paths in `files()`, or comparing the maps with
+    `equals`, when the file is next touched. No app code is involved.
+
+### For the owner (round 2)
+
+Nothing to decide. For the owner's list: S07-1 AC12, installing v0.7.0
+over v0.6.0 with its data and checking that every property, plan,
+entry, feature, photo, document and built report is there as before. It
+is already in the sprint file's "Phone checks". The cloud machine's disk
+was full during this round (above); the main session may want to free
+space before the next agents run.
