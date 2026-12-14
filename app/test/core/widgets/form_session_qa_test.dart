@@ -519,6 +519,8 @@ void main() {
         'lib/features/import/practice_editor_screen.dart',
         'lib/features/log/entry_form_screen.dart',
         'lib/features/map/feature_form_screen.dart',
+        // S07-6 AC5 (2026-12-14): a route's measurement editor.
+        'lib/features/map/measurement_editor.dart',
         'lib/features/properties/property_form_screen.dart',
         'lib/features/reports/item_editor_screen.dart',
         // S06-13 AC7 (D43): a build in progress is the screen's unsaved

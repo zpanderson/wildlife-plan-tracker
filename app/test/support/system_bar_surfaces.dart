@@ -30,12 +30,14 @@ import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_reposit
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/restore_swap.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
@@ -60,10 +62,12 @@ import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_icons_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_layers_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/measurement_editor.dart';
 import 'package:wildlife_plan_tracker/features/map/not_on_map_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/places_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/property_marker_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/visible_acres_screen.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.dart';
@@ -83,6 +87,7 @@ import 'package:wildlife_plan_tracker/features/settings/restore_recovery_screen.
 
 import 'feature_helpers.dart';
 import 'photo_widget_helpers.dart';
+import 'route_visibility_helpers.dart' show routeLine;
 import 'plan_edit_helpers.dart'
     show burning, hogControl, nextStep, spotlightCounts, waterChecks;
 import 'test_app.dart';
@@ -348,6 +353,35 @@ SurfaceOpener editPlanStep(int step) => (tester, w) async {
   expect(find.textContaining('Step $step of 5'), findsOneWidget);
 };
 
+/// Adds the spotlight route "North Loop" with a measurement of 420 visible
+/// acres (miles and notes filled), pumps the app and opens [location] for
+/// the route and the measurement (S07-6 AC10).
+SurfaceOpener _routeMeasured(
+  String Function(String routeId, String measurementId) location,
+) => (tester, w) async {
+  final route = await w.map.add(
+    w.property.id,
+    'North Loop',
+    routeLine(7.42),
+    type: MapFeatureType.spotlightRoute,
+  );
+  final measured =
+      await RouteVisibilityRepository(
+        w.app.db,
+        clock: w.app.clock,
+        currentUserId: () async => 'local:test-user',
+      ).add(
+        propertyId: w.property.id,
+        featureId: route.id,
+        fields: const MeasurementFields(
+          visibleAcres: 420,
+          routeMiles: 8.4,
+          notes: 'Measured with the county biologist in August',
+        ),
+      );
+  await push((_) => location(route.id, measured.id))(tester, w);
+};
+
 /// The Map tab, with the current property's features.
 Future<void> _openMap(WidgetTester tester, GuardWorld w) =>
     tab('Map')(tester, w);
@@ -405,6 +439,25 @@ final barSurfaces = <BarSurface>[
     "route '/map-features/:featureId/edit'",
     shows: find.byType(FeatureFormScreen),
     open: push((w) => AppRoutes.editMapFeature(w.feature.id)),
+  ),
+  // S07-6 AC10: a route's "Visible acres" and its measurement editor.
+  BarSurface(
+    "A route's visible acres",
+    "route '/map-features/:featureId/visible-acres'",
+    shows: find.byType(VisibleAcresScreen),
+    open: _routeMeasured((route, _) => AppRoutes.routeVisibility(route)),
+  ),
+  BarSurface(
+    'Add a measurement',
+    "route '/map-features/:featureId/visible-acres' > 'new'",
+    shows: find.byType(MeasurementEditorScreen),
+    open: _routeMeasured((route, _) => AppRoutes.newRouteMeasurement(route)),
+  ),
+  BarSurface(
+    'Edit measurement',
+    "route '/map-features/:featureId/visible-acres' > ':measurementId'",
+    shows: find.byType(MeasurementEditorScreen),
+    open: _routeMeasured(AppRoutes.editRouteMeasurement),
   ),
   BarSurface(
     'Backup and restore',
@@ -1097,6 +1150,8 @@ final barSurfaces = <BarSurface>[
     'dialog features/photos/photo_viewer_screen.dart '
         '_PhotoViewerScreenState._delete',
     'dialog features/schedule/chore_editor.dart _ChoreFormState._delete',
+    // S07-6 AC10: "Delete this measurement?".
+    'dialog features/map/measurement_editor.dart _MeasurementFormState._delete',
     'dialog features/settings/backup_screen.dart _BackupScreenState._confirm',
     // S06-13 AC7 (2026-12-10): "Stop building the PDF?", asked before the
     // report screen is left while a build runs (D43).
