@@ -1,7 +1,9 @@
 // S07-5 (CEN-7; O81, D59): a property's species list as the "Species"
 // screen and the species picker show it: the listed set, the two parts,
-// "More species", and the advice for two species with one name.
+// "More species", and the advice for two species with one name. S07-21:
+// "More species" is "Not shown".
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species.dart';
@@ -112,14 +114,19 @@ void main() {
       expect(list.kindNameOf(list.info('coyote')), isNull);
     });
 
-    test('S07-5 AC6: "More species" is the rest of the bundled list alone, '
-        'in file order', () {
+    // S07-21 (2026-12-14): "More species" was the rest of the bundled list
+    // alone (S07-5's reading 3); it now also lists the unlisted custom
+    // species, after the bundled ones, by name. The bundled part is still
+    // pinned in file order, and the listed custom species is still out.
+    test('S07-5 AC6, S07-21 AC1: "More species" is the rest of the bundled '
+        'list in file order, then the unlisted custom species', () {
       final list = PropertySpeciesList.of(catalog, [stag, emu]);
       expect(keys(list.moreSpecies), [
         for (final s in catalog.species)
           if (!defaults.contains(s.key)) s.key,
+        'custom.c',
       ]);
-      expect(keys(list.moreSpecies), isNot(contains('custom.c')));
+      expect(keys(list.moreSpecies), isNot(contains('custom.b')));
     });
 
     test('S07-5 AC2: a row whose key is in neither the file nor a named '
@@ -187,6 +194,108 @@ void main() {
       expect(list.sameNameAdvice('Emu', except: 'custom.b'), isNotNull);
       expect(list.sameNameAdvice('Ringtail'), isNull);
       expect(list.sameNameAdvice('   '), isNull);
+    });
+  });
+
+  group('S07-21 AC4: "More species" is "Not shown"', () {
+    /// [catalog] with the species [keep] picks, each listed by default as
+    /// [listedByDefault] says.
+    SpeciesCatalog catalogOf(
+      bool Function(CatalogSpecies s) keep,
+      bool Function(CatalogSpecies s) listedByDefault,
+    ) => SpeciesCatalog(
+      version: catalog.version,
+      updated: catalog.updated,
+      sourceName: catalog.sourceName,
+      sourceUrl: catalog.sourceUrl,
+      retrievedOn: catalog.retrievedOn,
+      classLabels: catalog.classLabels,
+      groups: catalog.groups,
+      species: [
+        for (final s in catalog.species)
+          if (keep(s))
+            CatalogSpecies(
+              key: s.key,
+              name: s.name,
+              singular: s.singular,
+              plural: s.plural,
+              group: s.group,
+              listed: listedByDefault(s),
+            ),
+      ],
+    );
+
+    void expectSame(PropertySpeciesList list, String reason) {
+      expect(
+        [for (final s in list.moreSpecies) (s.key, s.name, s.group?.key)],
+        [for (final s in list.notShown) (s.key, s.name, s.group?.key)],
+        reason: reason,
+      );
+    }
+
+    test('S07-21 AC4: the bundled file, with no rows and with rows of every '
+        'kind', () {
+      expectSame(PropertySpeciesList.of(catalog, const []), 'no rows');
+      final list = PropertySpeciesList.of(catalog, [
+        stag,
+        bison,
+        emu,
+        const PropertySpeciesChoice(
+          key: 'custom.d',
+          name: 'alpaca',
+          group: 'hoofed',
+          listed: false,
+        ),
+        const PropertySpeciesChoice(key: 'feral_hog', listed: false),
+        const PropertySpeciesChoice(key: 'mule_deer', listed: true),
+        const PropertySpeciesChoice(key: 'beaver', listed: false),
+        const PropertySpeciesChoice(key: 'custom.x', listed: false),
+      ]);
+      expectSame(list, 'rows of every kind');
+      expect(keys(list.moreSpecies).sublist(list.moreSpecies.length - 2), [
+        'custom.d',
+        'custom.c',
+      ]);
+    });
+
+    test('S07-21 AC4: an empty file, and one where every species is listed '
+        'by default', () {
+      final empty = catalogOf((_) => false, (_) => false);
+      expectSame(PropertySpeciesList.of(empty, const []), 'empty, no rows');
+      expectSame(PropertySpeciesList.of(empty, [stag, emu]), 'empty, own');
+      final all = catalogOf((_) => true, (_) => true);
+      expectSame(PropertySpeciesList.of(all, const []), 'all, no rows');
+      expectSame(PropertySpeciesList.of(all, [emu]), 'all, own unlisted');
+    });
+
+    test('S07-21 AC4: 200 seeded catalogs and row sets', () {
+      final random = Random(2112);
+      const names = ['Red stag', 'emu', 'Bison', 'alpaca', 'Zebu', 'Emu'];
+      for (var round = 0; round < 200; round++) {
+        final cut = catalogOf(
+          (_) => random.nextInt(4) != 0,
+          (_) => random.nextInt(3) == 0,
+        );
+        final own = random.nextInt(5);
+        final rows = <PropertySpeciesChoice>[
+          for (final s in catalog.species)
+            if (random.nextInt(4) == 0)
+              PropertySpeciesChoice(
+                key: s.key,
+                listed: [true, false, null][random.nextInt(3)],
+              ),
+          for (var i = 0; i < own; i++)
+            PropertySpeciesChoice(
+              key: 'custom.$round-$i',
+              name: random.nextInt(6) == 0
+                  ? null
+                  : names[random.nextInt(names.length)],
+              group: catalog.groups[random.nextInt(catalog.groups.length)].key,
+              listed: [true, false, null][random.nextInt(3)],
+            ),
+        ];
+        expectSame(PropertySpeciesList.of(cut, rows), 'round $round');
+      }
     });
   });
 }

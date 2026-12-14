@@ -11,14 +11,16 @@ import 'species_box.dart';
 import 'system_bar.dart';
 
 /// The forms' species picker, "Species" (S07-5 AC6, AC7; CEN-7; design
-/// 6.1): the property's listed species, then "More species" (the rest of
-/// the bundled list, folded so the list stays short in the field), then
-/// "Add a species".
+/// 6.1): the property's listed species, then "More species" (the
+/// "Species" screen's "Not shown": the rest of the bundled list, then the
+/// property's own unlisted species by name, S07-21; folded so the list
+/// stays short in the field), then "Add a species".
 ///
 /// - A listed species returns as it is.
 /// - A species from "More species" is listed for the property first, then
 ///   returned; a refused or failed write says "The species list couldn't
-///   be saved." and the picker stays.
+///   be saved." and the picker stays. A custom species is listed on its
+///   own row, its key unchanged (S07-21 AC2).
 /// - "Add a species" opens the box ([showSpeciesBox]) and returns the new
 ///   species, picked.
 ///
