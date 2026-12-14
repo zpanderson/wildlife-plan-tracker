@@ -61,7 +61,9 @@ the main session, and each has an assumption the developers build on.
 **Story numbers.** S07-1 to S07-17 keep the design's numbers, so its
 cross-references hold. S07-18 is S03-27, the Drive sharing spike, carried
 from Sprint 3. S07-7 stays one story; where it would split is in its
-notes ("If S07-7 is too large").
+notes ("If S07-7 is too large"). S07-19 stays reserved for that split,
+so the stories added on 2026-12-14 for the developers' readings and QA's
+observations are S07-20 to S07-22 ("Readings settled", at the end).
 
 **Where this plan departs from the design's section 9** (each is in
 "Gaps and readings of the design", at the end):
@@ -107,10 +109,10 @@ tables, no existing table changed); no new package.
 | Requirement or decision | Where |
 | --- | --- |
 | CEN-1: survey forms for spotlight counts, incidental observations, harvest records and a custom survey | S07-7 (the frame and "Other survey"), S07-8 (the count), S07-10 (observations), S07-11 (harvest) |
-| CEN-3: a spotlight route is a line with its length and visible acres; each run records date, start and end time, observers, weather and counts by species and class | S07-6 (visible acres with the route), S07-8 (the run), S07-9 (the tally), S07-16 (readings, optional) |
+| CEN-3: a spotlight route is a line with its length and visible acres; each run records date, start and end time, observers, weather and counts by species and class | S07-6 (visible acres with the route), S07-20 (a stored date that isn't a real date replaced), S07-8 (the run), S07-9 (the tally), S07-16 (readings, optional) |
 | CEN-4: acres per deer, bucks to does, fawns per doe, per run and for the season (by TPWD's pooled method, D60; requirements re-export, design 10.2) | S07-3 (the rules), S07-12 (on the count's entry), S07-13 (the report) |
 | CEN-6: species, sex, age, weight, antler measurements, hunter, location and photo (and number, lactating and gross score, O80) | S07-1, S07-11 |
-| CEN-7: a preloaded, editable species list | S07-2 (the file), S07-5 (the list and the picker) |
+| CEN-7: a preloaded, editable species list | S07-2 (the file), S07-5 (the list and the picker), S07-21 (the picker's unlisted custom species) |
 | CEN-8: saving a survey creates the census log entry, nothing entered twice (D57: the survey is the entry's detail row) | S07-1, S07-4, S07-7 |
 | RPT-2 section 5 (census in the report) | S07-13 |
 | RPT-4: entries, census counts and harvest records as CSV | S07-15 (the entries file is v0.6.0's) |
@@ -162,11 +164,12 @@ the report. Each column is built top to bottom. S07-18 is built apart
 | 1 | S07-1 Schema v7 | S07-2 The species file; then S07-3 The census rules | S07-1 is alone in `database.dart`, the tables, the registry and `ids.dart`. S07-2 is a data file and `core/catalog/`. S07-3 is pure Dart in `core/domain/census/` and `references.json` |
 | 2 | S07-4 Saving, deleting and restoring (its repositories first; the service's validations need S07-3 AC12 merged). If S07-3 isn't merged when the repositories are done, S07-17 meanwhile | S07-3 goes on | S07-4 needs S07-1 and S07-3 |
 | 3 | S07-7 Census in "Log work" and on the entry screens (its counts table, AC5, after S07-5's picker) | S07-5 The species list (the picker first: AC6 and AC7); then S07-6 Routes and visible acres | S07-5 needs S07-2 and S07-4. S07-6 needs S07-3 and S07-4. S07-7 needs S07-3, S07-4 and S07-5's picker. S07-5 is `features/properties/` and `core/widgets/species_picker.dart`; S07-6 is `features/map/`; S07-7 is `features/log/` and `core/widgets/entry_tile.dart` |
-| 4 | S07-8 The count's form | S07-10 Observations | Both need S07-7. S07-8 needs S07-6 for "Add visible acres". They share `features/log/census/census_parts.dart` (one line each) and `core/domain/census/census_advice.dart`: whoever lands second rebases |
+| 4 | S07-8 The count's form | S07-21 The picker's unlisted custom species and S07-20 A measurement's unreadable date (added 2026-12-14, each about an hour); then S07-10 Observations | S07-21 needs S07-5; S07-20 needs S07-4 and S07-6; neither touches a Developer 1 file (S07-21 is `species_list.dart` and `species_picker.dart`; S07-20 is `MeasurementFields` and `measurement_editor.dart`). S07-8 and S07-10 both need S07-7. S07-8 needs S07-6 for "Add visible acres". They share `features/log/census/census_parts.dart` (one line each) and `core/domain/census/census_advice.dart`: whoever lands second rebases |
 | 5 | S07-9 The tally | S07-11 Harvest records | S07-9 needs S07-8. S07-11 needs S07-7 and S07-5. They share `census_parts.dart` and `census_advice.dart` (as above) and `entry_tile.dart` (S07-9's chip, S07-11's line): whoever lands second rebases |
 | 6 | S07-12 The herd figures on the count's entry | S07-13 Census in the report | S07-12 needs S07-8. S07-13 needs S07-8, S07-10 and S07-11 (the records exist), and S07-12 for AC5 only. They share `core/app/census_providers.dart` (S07-12's season provider, read by S07-13's test) |
 | 7 | S07-15 The census and harvest CSVs | S07-14 The form's census items | Both need S07-13's model (AC1 to AC3). S07-15 is `core/domain/report/census_columns.dart`, `harvest_columns.dart`, the share sheet and the CSV export; S07-14 is `fill_rules.dart`, `form_file.dart` and `pwd_888.json` |
-| 8 | S07-17 (if not done); then either takes S07-16 (optional, last) | | S07-16 needs S07-6. S07-17 needs nothing |
+| 8 | S07-17 (if not done); then either takes S07-16 (optional, last) | | S07-16 needs S07-6, and comes after S07-20 (both touch `measurement_editor.dart`). S07-17 needs nothing |
+| Any | S07-22 (test tidy-ups, added 2026-12-14) whenever a developer waits | | S07-22 needs nothing and touches no file under `lib/` |
 
 **S07-18** (the Drive sharing spike) is being built now, outside `app/`:
 the prototype in `spikes/drive_sharing/` and a workflow that builds its
@@ -190,7 +193,10 @@ shares no file with any other story.
 - S07-13 needs S07-8, S07-10 and S07-11; its AC5 needs S07-12.
 - S07-14 needs S07-13 AC1 (the inputs).
 - S07-15 needs S07-13 AC1 to AC3 (the model).
-- S07-16 needs S07-6.
+- S07-16 needs S07-6, and S07-20 if both are built (one editor).
+- S07-20 needs S07-4 and S07-6. S07-21 needs S07-5. S07-22 needs
+  nothing. (Added 2026-12-14.)
+- S07-9's AC18 (added 2026-12-14) changes S07-4's `addTap`.
 
 **Files each story touches** (paths under `app/` unless they start with
 `docs/`, `spikes/` or `.github/`).
@@ -205,7 +211,7 @@ shares no file with any other story.
 | S07-6 | `lib/features/map/feature_sheet.dart` (`_Buttons`, the sheet's line), `visible_acres_screen.dart` and `measurement_editor.dart` (new), `lib/core/domain/census/census_advice.dart` (new), `lib/core/app/app_routes.dart`, `lib/app.dart`, `test/support/surface_scan.dart` | `census_advice.dart` with S07-8, S07-11, S07-12, S07-13, S07-16 |
 | S07-7 | `lib/features/log/entry_form_screen.dart` (one place for a census part), `lib/features/log/entry_screen.dart` (one place for a census part; the delete dialog), `lib/features/log/census/` (new: `census_part.dart`, `census_parts.dart`, `counts_table.dart`, `other_survey_part.dart`, `kind_choice_sheet.dart`, `census_entry_view.dart`), `lib/core/widgets/entry_tile.dart`, `lib/core/app/census_providers.dart`, `lib/core/domain/photos/photo_messages.dart` (`deletedWithText`) or a census text beside it, `test/support/surface_scan.dart` | `census_parts.dart` with S07-8, S07-10, S07-11; `entry_tile.dart` with S07-9, S07-11; `entry_screen.dart` with S07-9 |
 | S07-8 | `lib/features/log/census/count_part.dart`, `route_field.dart`, `weather_fields.dart`, `count_view.dart` (new), `census_parts.dart`, `lib/core/domain/census/census_advice.dart` | — |
-| S07-9 | `lib/features/log/census/tally_screen.dart` (new), `count_part.dart` ("Start counting"), `lib/core/widgets/count_banner.dart` (new), `lib/core/widgets/entry_tile.dart` (the chip), `lib/features/home/home_screen.dart`, `lib/features/log/entries_screen.dart`, `lib/features/log/entry_screen.dart` ("Continue counting"), `lib/core/platform/screen_awake.dart` (new), `android/app/src/main/kotlin/com/wildlifeplantracker/app/MainActivity.kt`, `lib/core/data/repositories/local_settings_repository.dart` (`SettingKeys`), `lib/core/app/census_providers.dart`, `lib/core/app/app_routes.dart`, `lib/app.dart`, `test/support/surface_scan.dart`, `test/core/layers_test.dart` only if the platform adapter needs a line | — |
+| S07-9 | `lib/features/log/census/tally_screen.dart` (new), `count_part.dart` ("Start counting"), `lib/core/widgets/count_banner.dart` (new), `lib/core/widgets/entry_tile.dart` (the chip), `lib/features/home/home_screen.dart`, `lib/features/log/entries_screen.dart`, `lib/features/log/entry_screen.dart` ("Continue counting"), `lib/core/platform/screen_awake.dart` (new), `android/app/src/main/kotlin/com/wildlifeplantracker/app/MainActivity.kt`, `lib/core/data/repositories/local_settings_repository.dart` (`SettingKeys`), `lib/core/data/repositories/census_count_repository.dart` (`addTap`'s limit, AC18), `lib/core/app/census_providers.dart`, `lib/core/app/app_routes.dart`, `lib/app.dart`, `test/support/surface_scan.dart`, `test/core/layers_test.dart` only if the platform adapter needs a line | — |
 | S07-10 | `lib/features/log/census/observation_part.dart`, `observation_view.dart` (new), `census_parts.dart` | — |
 | S07-11 | `lib/features/log/census/harvest_part.dart`, `harvest_view.dart` (new), `census_parts.dart`, `lib/core/domain/census/measurements.dart` (new), `census_advice.dart`, `lib/core/widgets/entry_tile.dart` (via `census_line.dart`) | — |
 | S07-12 | `lib/features/log/census/herd_figures_view.dart`, `season_view.dart` (new), `lib/core/app/census_providers.dart` (the season's provider), `census_advice.dart` | — |
@@ -215,6 +221,9 @@ shares no file with any other story.
 | S07-16 | `lib/features/map/visible_acres_screen.dart`, `readings_editor.dart` (new), `measurement_editor.dart`, `route_rules.dart` (the formula's steps), `census_advice.dart` | After S07-6 |
 | S07-17 | `lib/core/data/repositories/document_repository.dart`, `plan_document_repository.dart`, `lib/core/data/mappers.dart` (`readStoredSizeBytes` moved there), their tests | — |
 | S07-18 | `spikes/drive_sharing/` (new), `.github/workflows/drive-spike.yml` (new), `docs/design/drive-spike.md` (new). No file under `app/`, and `ci.yml` unchanged | — |
+| S07-20 | `lib/core/data/repositories/route_visibility_repository.dart` (`MeasurementFields`), `lib/features/map/measurement_editor.dart`, their tests | `measurement_editor.dart` with S07-16 (S07-20 first) |
+| S07-21 | `lib/core/domain/census/species_list.dart` (`moreSpecies`), `lib/core/widgets/species_picker.dart`, their tests | — |
+| S07-22 | `test/support/import_rules.dart` (and the scan's test), `test/support/backup_support.dart`, `test/core/catalog/species_test.dart` (one comment). No file under `lib/` | — |
 
 **Every commit is safe.** A census kind is offered only once its part
 is built: until S07-8, a "Spotlight counts" practice opens the Log work
@@ -303,10 +312,10 @@ advice. "Existing" marks a message the app already has.
 | Antler points, left and right | Harvest | A whole number, 0 to 50 | "Enter a whole number from 0 to 50" |
 | Inside spread, main beams, base circumferences (in) | Harvest | 0 to 99.9, at most three decimals (eighths) | "Enter a number from 0 to 99.9"; "Use at most 3 decimal places" |
 | Gross score (in) | Harvest | 0 to 500, at most three decimals (Q258) | "Enter a number from 0 to 500"; "Use at most 3 decimal places" |
-| Visible acres | Measurement (S07-6) | Over 0, up to 999,999, at most two decimals | "Enter acres greater than 0"; "Use 999,999 or less"; "Use at most 2 decimal places" (existing, `tooManyDecimalsMessage`) |
+| Visible acres | Measurement (S07-6) | Over 0, up to 999,999, at most two decimals. Required in the editor while the measurement has no readings: empty says "Enter acres greater than 0" (analyst, 2026-12-14, S07-6's reading 5; the rule itself, S07-3 AC12, takes empty as valid) | "Enter acres greater than 0"; "Use 999,999 or less"; "Use at most 2 decimal places" (existing, `tooManyDecimalsMessage`) |
 | A visibility reading, left or right | Readings (S07-16) | A whole number of yards, 0 to 999 | "Enter a whole number from 0 to 999" |
 | Miles driven | Measurement (S07-6) | Over 0, up to 999, at most two decimals | "Enter miles greater than 0"; "Use 999 or less"; "Use at most 2 decimal places" |
-| In effect from (a measurement's date) | Measurement (S07-6) | A real date, not in the future; or "From the beginning" | "Date can't be in the future" (existing) |
+| In effect from (a measurement's date) | Measurement (S07-6) | A real date, not in the future; or "From the beginning". Chosen with the date picker, which offers no day after today, so the error is the repository's check (S07-4) and no form shows it (analyst, 2026-12-14, S07-6's reading 5). A stored date that isn't a real date is kept as stored until it is replaced (S07-20) | "Date can't be in the future" (existing) |
 | A custom species' name | "Add a species" (S07-5) | Required; 60 characters at most | "Enter a name" (existing); "Use 60 characters or fewer" |
 
 A survey with no counts saves: zero deer is a result (design 6.6).
@@ -437,7 +446,7 @@ text alone. None stops a save (D64).
 | A route's sheet line | "420.00 visible acres, from the beginning"; "380.00 visible acres, from Sep 1, 2026"; "Visible acres not measured yet" | Design 6.1 (the dated form is the analyst's) |
 | The sheet's button, and the screen's title | "Visible acres" | Design 6.1 |
 | The screen's line under the route's name | "The map's line is 7.42 miles." | Design 6.6 (its first half) |
-| A measurement's row | "From Sep 1, 2026 · 380.00 visible acres", "From the beginning · 420.00 visible acres"; then "8.40 miles driven" when recorded, and "From 78 visibility readings" for a measurement from readings; the row in effect today carries the chip "In effect now" | Analyst |
+| A measurement's row | "From Sep 1, 2026 · 380.00 visible acres", "From the beginning · 420.00 visible acres"; then "8.40 miles driven" when recorded, and "From 78 visibility readings" for a measurement from readings; the row in effect today carries the chip "In effect now". A stored date that isn't a real date shows as stored, never as "the beginning": "From 2026-02-30 · 400.00 visible acres", and the sheet's line "400.00 visible acres, from 2026-02-30" (analyst, 2026-12-14, S07-6's reading 8) | Analyst |
 | No measurement yet | "No visible acres yet. Add the route's measurement to work out acres per deer." | Analyst |
 | The button | "Add a measurement" | Design 6.1 |
 | The editor | Title "Add a measurement" or "Edit measurement"; "In effect from", with the switch "From the beginning"; "Visible acres"; "Miles driven"; "Notes"; "Save"; "Delete measurement" | Analyst |
@@ -446,6 +455,8 @@ text alone. None stops a save (D64).
 | Deleting a measurement | Title "Delete this measurement?"; "Counts from Sep 1, 2026 will use the measurement before it, if there is one."; for the one from the beginning, "Counts before the next measurement will have no visible acres."; buttons "Cancel", "Delete" | Analyst |
 | A refused or failed write | "The measurement couldn't be saved." / "The measurement couldn't be deleted." | Analyst |
 | The screen for a route since deleted | "This feature was deleted." | Analyst (the pattern of "This entry was deleted.") |
+| The sheet, the "Visible acres" screen or the editor when the route or its measurements can't be read | "This feature couldn't be loaded." | Existing (the sheet's own); added here 2026-12-14 (S07-6's reading 6) |
+| The editor of a measurement deleted meanwhile (on another phone, or before a link to it is opened) | "This measurement was deleted." | Analyst (the pattern of "This entry was deleted."); added 2026-12-14 (S07-6's reading 6) |
 
 **Species (S07-2, S07-5)**
 
@@ -455,12 +466,12 @@ text alone. None stops a save (D64).
 | The screen's title, and its two parts | "Species"; "Shown in pickers"; "Not shown" | Design 6.1 (title); Analyst |
 | The screen's button, and its box | "Add a species"; title "Add a species" (editing: "Edit species"); "Name", "Kind"; buttons "Cancel", "Add" (editing: "Save") | Design 6.1; Analyst |
 | A kind (a group of the file) | "Deer", "Other hoofed animals", "Feral hogs", "Turkeys", "Game birds", "Waterfowl", "Predators", "Small game", "Nongame", "Other" | Analyst, in the file (Q251) |
-| The picker | Title "Species"; the listed species; "More species"; "Add a species" | Design 6.1 |
+| The picker | Title "Species"; the listed species; "More species" (a fold); "Add a species" | Design 6.1 |
 | Class labels, by label set | `deer`: "Buck", "Doe", "Fawn", "Unidentified"; `turkey`: "Gobbler", "Hen", "Poult", "Unidentified"; `hog`: "Boar", "Sow", "Piglet", "Unidentified"; `sexed`: "Male", "Female", "Young", "Unidentified"; `aged`: "Adult", "Young", "Unidentified"; `count`: "Count". Each with its plural: "bucks", "does", "fawns", "unidentified"; "gobblers", "hens", "poults"; "boars", "sows", "piglets"; "males", "females", "young"; "adults", "young" | Design 6.2; File (the plurals, Q251) |
 | Species names and plurals | As S07-2 AC4 lists them | File; design 6.2 |
 | A species key this build doesn't know | "Unknown species" | Design 6.2 |
 | A class key this build doesn't know | "Other" | Design 6.2 |
-| The file can't be loaded | "The species list couldn't be loaded." | Analyst (the pattern of "The annual report form couldn't be loaded.") |
+| The file can't be loaded: on the "Species" screen, in the picker and on Property details' "Species" row (the row: analyst, 2026-12-14, S07-5's reading 5) | "The species list couldn't be loaded." | Analyst (the pattern of "The annual report form couldn't be loaded.") |
 | A refused or failed write | "The species list couldn't be saved." | Analyst |
 
 **The report, the form and the CSVs (S07-13 to S07-15)**
@@ -488,8 +499,9 @@ text alone. None stops a save (D64).
 
 In build order by column: Developer 1's S07-1, S07-4, S07-7, S07-8,
 S07-9, S07-12, S07-15, S07-17; Developer 2's S07-2, S07-3, S07-5, S07-6,
-S07-10, S07-11, S07-13, S07-14; S07-16 (optional) last, by either.
-S07-18 apart. They are listed here by number.
+S07-21, S07-20, S07-10, S07-11, S07-13, S07-14; S07-16 (optional) last,
+by either; S07-22 by either, whenever one waits. S07-18 apart. They are
+listed here by number (S07-19 is reserved for S07-7's split).
 
 ### S07-1 Schema v7: the five census tables
 
@@ -532,8 +544,10 @@ permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
 4. Given schema v7, then `route_visibility` has the common columns,
    `property_id`, `map_feature_id` (TEXT NOT NULL, foreign key to
    `map_features`), `effective_from` (TEXT NULL, CHECK the date shape the
-   placements use), `visible_acres` (REAL NULL), `readings` (TEXT NULL,
-   CHECK `json_valid`), `route_miles` (REAL NULL) and `notes` (TEXT
+   placements use: the shape only, four digits, a hyphen, two digits, a
+   hyphen, two digits, so '2026-02-30' passes, and is read as AC9 says;
+   analyst, 2026-12-14, S07-1's reading 4), `visible_acres` (REAL
+   NULL), `readings` (TEXT NULL, CHECK `json_valid`), `route_miles` (REAL NULL) and `notes` (TEXT
    NULL), with the index on `map_feature_id`; and `property_species` has
    the common columns, `property_id`, `species_key` (TEXT NOT NULL, CHECK
    not blank), `name` and `species_group` (TEXT NULL) and `listed`
@@ -557,7 +571,12 @@ permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
    `trim(x, char(9, 10, 13, 32))` S06-1 used), invalid JSON, a JSON array
    in `measurements`, and a date of another shape in `effective_from`;
    and accepts NULL where the column allows it and the range's two ends.
-   One test per CHECK. [unit]
+   One test per CHECK. Text that a column's affinity turns into a number
+   before the CHECK runs ('12' or ' 12 ' in an INTEGER column, stored as
+   the integer 12; '5.5' in a REAL column) is that number and passes,
+   since nothing that tells it from the number is stored; text that stays
+   text ('abc', '1.5' and '1e3x' in an INTEGER column) is refused
+   (analyst, 2026-12-14, S07-1's reading 3). [unit]
 7. Given the registry (`table_registry.dart`), then the five tables have
    design 6.2's roles: set once (`id`, `created_*`, `property_id`,
    `log_entry_id`, `survey_id`, `map_feature_id`, `method`, and
@@ -598,7 +617,19 @@ permanent from v0.7.0 (D6): copied from design 6.2 letter for letter.
    and key is kept as stored, and the value says what design 6.2's
    tolerant-read table says (an unknown word is "not recorded" for the
    rules, an unreadable reading list is "no readings", a measure that
-   isn't a number is "not recorded" and kept). [unit]
+   isn't a number is "not recorded" and kept). Exactly (analyst,
+   2026-12-14, S07-1's readings 1, 2 and 4): `readings` reads as "no
+   readings" when none is stored, when it is an empty list, and when it
+   is anything but a list of pairs of finite numbers of 0 or more (a
+   negative or infinite yard count, or a third number, included); a pair
+   of numbers that aren't whole yards still reads. A measure is "a
+   number" only when it is a finite JSON number: text, `true`, null, a
+   list, an object and 1e999 (which decodes as infinity) are "not
+   recorded" and kept. An `effective_from` that isn't a real date
+   ('2026-02-30') keeps its text, reads as no date
+   (`RouteVisibilityInfo.effectiveFrom` null, with `unreadableDate` set,
+   never "from the beginning"), and the rules order it by its stored
+   text, so it falls between Feb 28 and Mar 1. [unit]
 10. Given a schema 6 database with properties, plans, entries, photos,
     documents, map features with placements, a boundary, owners,
     accounts, answers and a built report's row, when it upgrades
@@ -1123,7 +1154,16 @@ across repositories (D10).
    either kind, or one to an entry whose activity isn't `census`, is
    refused (`WriteRefused`, `invalid`); a detail row whose derived id
    already exists (another phone's) is read and updated, never doubled.
-   [unit]
+   Exactly (analyst, 2026-12-14, S07-4's reading 1): refused are a
+   detail row of the other kind (a harvest record on an entry with a
+   live survey, or the reverse), a survey whose method differs from the
+   stored survey's, and any detail row on an entry whose activity isn't
+   `census`. A survey of the same method, or a harvest record, whose
+   derived row already exists, live or deleted, is that row: the fields
+   the add sets are written over it as an edit from empty values (D41),
+   a deleted one is brought back, and the counts given are added as new
+   lines (D58). One phone's second Save of the row is S07-7's to prevent
+   (QA round 2's observation 9). [unit]
 3. Given `CensusService.update` with the values a form opened with and
    the values now (D41), then only the fields that differ are written:
    a field another writer changed meanwhile survives a Save of another
@@ -1134,14 +1174,20 @@ across repositories (D10).
    a Save of the counts alone writes no entry field. [unit]
 4. Given a counts table's Save while another phone's lines arrive for the
    same survey (simulated by writing lines after the form opened), then
-   those lines are kept and add to the total. [unit]
+   those lines are kept and add to the total. A Save whose difference
+   would take a species and class's total, with the lines as stored,
+   past 9,999 is refused (`invalid`), writing nothing; a fall stops at
+   zero (design 6.4) (analyst, 2026-12-14, S07-4's reading 2). [unit]
 5. Given the tally's writes, then `addTap(survey, species, class)` commits
    one line of 1 and returns its id once committed; `undoTap(lineId)`
    soft-deletes that line; `setCount(survey, species, class, n)` writes
    S07-3 AC11's differences; `start` writes the entry and the survey
    with its start minute (as AC1); and `finish(survey, endMinute)`
    writes the end minute only. Each refused write (a deleted survey:
-   `gone`; a count out of range: `invalid`) writes nothing. [unit]
+   `gone`; a count out of range: `invalid`) writes nothing. "A count
+   out of range" is a tap, or a `setCount`, that would take the species
+   and class's total past 9,999, or a `setCount` below 0 (analyst,
+   2026-12-14, S07-4's reading 2; backlog gap 14). [unit]
 6. Given `EntryService.softDelete` on a census entry, then its survey,
    all its live lines, or its harvest record, with its photos and
    documents, take one `deleted_at` (D3); `restore` brings back exactly
@@ -1155,17 +1201,30 @@ across repositories (D10).
 8. Given `FeatureService.softDelete` on a line ("it should never have
    been on the map", D38), then its `route_visibility` rows take its
    `deleted_at` and its restore brings them back; "No longer there"
-   leaves them live. [unit]
+   leaves them live. The restore is `FeatureService.restore(featureId,
+   deletedAt)`, new: it brings back the feature, its placements, photos
+   and measurements that share that `deleted_at`, and nothing deleted
+   before it; no screen calls it in v0.7.0 (analyst, 2026-12-14, S07-4's
+   reading 4). [unit]
 9. Given `route_visibility`'s repository, then a route's first
    measurement gets the id derived from the feature's, later ones a UUID
    v4; a measurement is added, updated (D41) and soft-deleted; a feature
-   that isn't a line of the same property is refused (`invalid`). [unit]
+   that isn't a line of the same property is refused (`invalid`). "First"
+   means no row has the derived id yet, deleted or not: once that row
+   exists, every later measurement takes a UUID v4, and adding one after
+   the first was deleted doesn't bring the first back (unlike a
+   boundary's first row, which a property keeps: a route has many dated
+   measurements, and a deleted one is one the user removed) (analyst,
+   2026-12-14, S07-4's reading 3). [unit]
 10. Given `property_species`' repository, then listing and unlisting a
     catalog species writes the row with the derived id (`listed` 1 or
     0), never deleting it; adding a custom species writes `custom.` and a
     UUID v4 as its key, its name and group, `listed` 1; renaming changes
     `name` and `species_group` only; a custom row without a name is
-    refused. [unit]
+    refused. A custom species' group isn't checked against the file's
+    groups: "Fields and their rules" has no such rule, the list is open
+    (D17), and a group the file doesn't know reads as `other` (analyst,
+    2026-12-14, S07-4's reading 6). [unit]
 11. Given every write of this story, then the repositories run S07-3
     AC12's validations again and refuse a value out of shape with
     `WriteRefused` and the reason `invalid` (D11, D45), writing nothing.
@@ -1175,7 +1234,10 @@ across repositories (D10).
 12. Given each write, then the `changes` history is recorded as the
     registry says (S07-1 AC7): every changed shared field of the survey
     and the harvest record, a line's `count`, a measurement's date and
-    values (LOG-9). [unit]
+    values (LOG-9). The survey's and the harvest record's deletes are
+    recorded (their history is on); a measurement's and a line's are
+    not, since the registry keeps only those columns for them
+    (analyst, 2026-12-14, S07-4's reading 5). [unit]
 
 **Notes for the developer**
 
@@ -1364,24 +1426,36 @@ my own, so that I pick from a short list in the field.
    built like it, reading "6 listed" (the species shown in pickers:
    the file's defaults with the property's own choices applied, and the
    listed custom species), and opens "Species" at
-   `/properties/<id>/species` (`AppRoutes.species`). [widget]
+   `/properties/<id>/species` (`AppRoutes.species`). While the list
+   loads, the row shows its label alone; when the species file can't be
+   read, it says "The species list couldn't be loaded." (analyst,
+   2026-12-14, S07-5's reading 5). [widget]
 2. Given the "Species" screen, then "Shown in pickers" lists the listed
    species (the file's order, then custom species by name) and "Not
    shown" the rest of the bundled list and the unlisted custom species,
    each with a switch and, for a custom species, its kind; turning a
    switch moves the species between the two parts and writes the
-   property's row (S07-4 AC10); nothing is ever deleted. [widget]
+   property's row (S07-4 AC10); nothing is ever deleted. The screen's
+   "Add a species" button sits under "Shown in pickers", where a new
+   species lands, before "Not shown" (analyst, 2026-12-14, S07-5's
+   reading 4). [widget]
 3. Given "Add a species", then a box asks "Name" (required, 60
-   characters, checked as typed) and "Kind" (the file's groups by name,
-   "Other" by default); "Add" writes a custom species, listed, whose key
-   is made once and never changes; tapping a custom species opens "Edit
+   characters, checked as typed) and "Kind" (the file's groups, each
+   shown by its name, in the file's order, so "Other" is last; "Other"
+   chosen by default; analyst, 2026-12-14, S07-5's reading 1); "Add"
+   writes a custom species, listed, whose key is made once and never
+   changes; tapping a custom species opens "Edit
    species" with the same fields and "Save", which changes its name and
    kind only. A catalog species' name can't be edited (it is the
    file's). [widget]
 4. Given a name already used by another species of the property,
    catalog or custom (compared trimmed and without case), then the box
    advises "Another species is already called Coyote." as a
-   Recommendation, and "Add" still saves (O18). [widget]
+   Recommendation, and "Add" still saves (O18). "Another species" is
+   every species the property has but the one being edited, shown in
+   pickers or not, catalog or custom, and the advice names it as it is
+   shown ("Coyote" when "coyote " is typed) (analyst, 2026-12-14, S07-5's
+   reading 6). [widget]
 5. Given the box with a change, when it is left, then the discard
    question shows (D42); a refused or failed write says "The species
    list couldn't be saved." and keeps what was typed. [widget]
@@ -1389,14 +1463,20 @@ my own, so that I pick from a short list in the field.
    shows the listed species, then "More species" (the rest of the
    bundled list), then "Add a species"; picking from "More species" lists
    that species for the property and returns it; it is tested on its
-   own, with no form. [widget]
+   own, with no form. "More species" is a fold, closed when the picker
+   opens; opened, it lists the rest of the bundled list in the file's
+   order, and "Add a species" follows it (analyst, 2026-12-14, S07-5's
+   reading 2). As built, a custom species the user turned off isn't in
+   the picker; S07-21 adds the unlisted custom species to the fold
+   (S07-5's reading 3, changed). [widget]
 7. Given the picker's "Add a species", then it opens AC3's box and, on
    "Add", returns the new species picked. [widget]
 8. Given a 320 dp wide screen at 200% text, then the row, the screen, the
    box and the picker don't overflow and every switch and row is at
    least 48 dp high. [widget]
 9. Given the species file can't be loaded, then the screen and the
-   picker show "The species list couldn't be loaded." [widget]
+   picker show "The species list couldn't be loaded.", and so does
+   Property details' row (AC1). [widget]
 10. Given every wait on these surfaces, then what pops, opens or
     announces after it checks that its route is the current one (D48);
     the box and the picker are in `surface_scan.dart`. [widget]
@@ -1540,7 +1620,18 @@ the route, so that every count on it can work out acres per deer.
    visible acres, from the beginning", "380.00 visible acres, from Sep 1,
    2026", or "Visible acres not measured yet"; and a "Visible acres"
    button beside "Where it's been". A line of another type shows both
-   only once it has a live measurement; a point or an area never. [widget]
+   only once it has a live measurement; a point or an area never. The
+   date read, exactly (analyst, 2026-12-14, S07-6's reading 1): a map on
+   a date reads that date; a year's map reads the last day the route
+   stood that year, which is Dec 31 for a past year, today for the
+   current year, and the day before it was taken down when that was
+   during the year; a link with a date opens the map on that date only
+   when the route stood elsewhere then (S05-12 AC2 (a)), and otherwise
+   the sheet is today's and reads today. A route or measurements that
+   can't be read say "This feature couldn't be loaded." (existing). A
+   measurement whose stored date isn't a real date ('2026-02-30') reads
+   "400.00 visible acres, from 2026-02-30", never "from the beginning"
+   (S07-6's reading 8). [widget]
 2. Given "Visible acres" (`/map-features/<id>/visible-acres`,
    `AppRoutes.routeVisibility`), then it shows the route's name, "The
    map's line is 7.42 miles." (today's shape), and its live measurements
@@ -1548,19 +1639,41 @@ the route, so that every count on it can work out acres per deer.
    the beginning · 420.00 visible acres", with its miles driven and its
    notes, the one in effect today chipped "In effect now"; with none,
    "No visible acres yet. Add the route's measurement to work out acres
-   per deer." and "Add a measurement". [widget]
+   per deer." and "Add a measurement". Exactly (analyst, 2026-12-14,
+   S07-6's readings 4, 6, 7 and 8): a route or measurements that can't
+   be read say "This feature couldn't be loaded." on the screen and in
+   the editor; "today's shape" is the route as it last stood when it is
+   no longer on the map, and a line this build can't
+   read shows no "The map's line is …"; a row whose stored date isn't a
+   real date reads its stored text, "From 2026-02-30 · 400.00 visible
+   acres"; and a feature that isn't a line, reached only by a typed
+   link, shows its name and no line, and "Add a measurement"'s Save is
+   refused by the repository ("The measurement couldn't be saved.").
+   [widget]
 3. Given "Add a measurement", then the editor asks "In effect from" (a
    date, or the switch "From the beginning", on for the route's first
    measurement and off with today's date for later ones), "Visible
    acres", "Miles driven" and "Notes", each checked as typed ("Fields and
    their rules"); "Save" writes the measurement (the route's first with
-   its derived id, S07-4 AC9) and returns to the list. [widget]
+   its derived id, S07-4 AC9) and returns to the list. "Visible acres"
+   is required while the measurement has no readings (empty says "Enter
+   acres greater than 0"), since a measurement with neither acres nor
+   readings says nothing (design 6.2); "In effect from" is chosen with
+   the date picker, which offers no day after today, so "Date can't be
+   in the future" is the repository's check alone (analyst, 2026-12-14,
+   S07-6's reading 5). [widget]
 4. Given a measurement's row, when it is tapped, then "Edit measurement"
    opens with its values and "Save" writes only what changed (D41);
    "Delete measurement" asks "Delete this measurement?" with "Counts from
    Sep 1, 2026 will use the measurement before it, if there is one." (or,
    for the one from the beginning, "Counts before the next measurement
-   will have no visible acres.") and soft-deletes it. [widget]
+   will have no visible acres.") and soft-deletes it. A measurement
+   deleted meanwhile opens as "This measurement was deleted." A
+   measurement whose stored date isn't a real date opens with the switch
+   off and its stored text ("2026-02-30") in the date field, and a Save
+   that picks no date keeps it as stored (D16); turning "From the
+   beginning" on for it is S07-20's (analyst, 2026-12-14, S07-6's
+   readings 6 and 8). [widget]
 5. Given the editor with a change, when it is left, then the discard
    question shows (D42); a refused or failed write says "The measurement
    couldn't be saved." or "The measurement couldn't be deleted." and
@@ -1573,7 +1686,16 @@ the route, so that every count on it can work out acres per deer.
    acres were measured. Measure again." (Recommendation, based on
    Appendix L). Neither blocks anything. Both are pure functions in
    `census_advice.dart`, tested at the 0.10 mile and same-day edges.
-   [unit, widget]
+   Exactly (analyst, 2026-12-14, S07-6's readings 2 and 3): the miles
+   are compared as shown, in hundredths rounded half up, so 7.30 and
+   7.40 say nothing and 7.30 and 7.41 advise; the miles advice shows
+   only under the measurement in effect today, against today's line
+   (older measurements aren't compared with a line that may since have
+   been redrawn). "The route changed on" is the date of the route's last
+   change of shape, a place whose line differs from the one before it;
+   a route put in on a date ("On the property since") or put back as it
+   was ("It's back") hasn't changed. That advice shows on the sheet
+   whatever date the map shows, and on the screen. [unit, widget]
 7. Given a route deleted as "it should never have been on the map", then
    its measurements go with it and its screen says "This feature was
    deleted."; given "No longer there", then its measurements stay and
@@ -1974,6 +2096,15 @@ I keep my eyes on the field and lose nothing if the phone locks.
     mid-count, and the count found again from Home; the time from a tap
     to the number changing (design risk 2); the screen staying on.
     [manual, Needs device]
+18. (Added 2026-12-14, QA round 2's observation 8.) Given a pair
+    (survey, species, class) with 300 live lines and 2 deleted ones,
+    when `addTap` checks the 9,999 limit, then it reads the pair's live
+    total as one row (a `SUM` in SQL), not every line, and still writes
+    one insert; the limit holds as S07-4 AC5 says (a tap to 9,999 taken,
+    the next refused `invalid`, deleted lines adding nothing). A test
+    holds that no read during the tap returns more than one row (a drift
+    `QueryInterceptor`, as S07-4 AC7's test uses). `setCount` is
+    unchanged: it needs the lines to lower them newest first. [unit]
 
 **Notes for the developer**
 
@@ -2561,6 +2692,154 @@ S03-27's "signed with S02-20's release key secrets".
 - A debug-key build is fine for a prototype the owner installs by hand;
   it never reaches the Play Store.
 
+### S07-20 A measurement's unreadable date can be replaced
+
+Status: Todo
+Traces: CEN-3, D16, D41, D45, D61; S07-6's reading 8; QA round 2's observation 7
+Added by the analyst on 2026-12-14.
+
+As a landowner, I want to set a measurement's start to "From the
+beginning" even when its stored date is broken, so that my Save does
+what the screen shows.
+
+A measurement whose stored `effective_from` passes the CHECK's shape but
+isn't a real date ('2026-02-30', S07-1 AC4) is shown as stored (S07-6
+AC2, AC4). Today, turning "From the beginning" on for it and tapping
+"Save" writes nothing for the date and reports no error, because
+`MeasurementFields` holds "from the beginning" and "a date this build
+can't read" as the same null, so D41's comparison finds no change. Only
+another version's data, a hand-edited backup or a later merge can hold
+such a date, but a Save that silently drops the user's choice is wrong.
+
+**Acceptance criteria**
+
+1. Given a measurement stored with `effective_from` '2026-02-30', when
+   "Edit measurement" opens, "From the beginning" is turned on and
+   "Save" is tapped, then `effective_from` is written NULL in one
+   update, its row then reads "From the beginning · 400.00 visible
+   acres", and `changes` records the date's change from '2026-02-30' to
+   none (LOG-9). [unit, widget]
+2. Given the same measurement, when a date is picked (Sep 1, 2026) and
+   "Save" is tapped, then '2026-09-01' is written and the row reads
+   "From Sep 1, 2026 · 400.00 visible acres". [widget]
+3. Given the same measurement, when only its acres, miles or notes
+   change and "Save" is tapped, then `effective_from` isn't written and
+   keeps '2026-02-30' (D16, D41), and no date error is shown or raised
+   for the kept text. [unit, widget]
+4. Given `MeasurementFields`, then it tells apart from the beginning, a
+   real date and a stored text that isn't a real date, which it carries
+   only as the value a form opened with: `changedColumnsFrom` names
+   `effective_from` exactly when the date a Save gives differs from the
+   one stored (text against text); and neither `add` nor `update` can
+   write a text that isn't a real date: a Save that would is refused
+   `WriteRefused` `invalid`, writing nothing. [unit]
+5. Given a measurement from the beginning or with a real date, then the
+   editor and the repository behave exactly as S07-6 AC3 and AC4 and
+   S07-4 AC9 say: their tests pass unchanged. [unit, widget]
+
+**Notes for the developer**
+
+- Files: `MeasurementFields` in
+  `lib/core/data/repositories/route_visibility_repository.dart` (for
+  example a date value with three cases, or the stored text kept beside
+  `effectiveFrom` for the comparison), and `_opened` in
+  `lib/features/map/measurement_editor.dart`, which builds the opened
+  fields from `RouteVisibilityInfo.effectiveFromText`. Tests in
+  `route_visibility_repository_test.dart` and
+  `measurement_editor_test.dart`.
+- The rules check only the changed columns (`refuseInvalid(…, columns:)`),
+  so a kept unreadable date never trips "Date can't be in the future".
+- S07-6's widget test "S07-6 AC2 (QA observation 7)" and its unit test
+  stay; the handoff names any test whose name changes.
+- No schema change, no new text. Build it before S07-16, which also
+  changes the editor.
+
+### S07-21 The picker's "More species" lists unlisted custom species
+
+Status: Todo
+Traces: CEN-7, D59, O18; design 6.1 ("Species"); S07-5's reading 3
+Added by the analyst on 2026-12-14.
+
+As a landowner, I want a species of my own that I turned off to be one
+tap away in a form, so that I don't add it again under a new key and
+split its counts.
+
+As built (S07-5), the picker's "More species" holds the bundled list
+only, so a custom species the user turned off can't be picked in a form;
+adding it again gives AC4's advice but saves a second custom species
+with a new key, and its counts then split between two keys (D59). The
+picker's fold now holds what the "Species" screen's "Not shown" holds.
+This departs from design 6.1's "the rest of the bundled list" ("Gaps
+and readings of the design", 23).
+
+**Acceptance criteria**
+
+1. Given a property with a custom species turned off ("Red stag",
+   `listed` 0), when the picker opens and "More species" is opened, then
+   it lists the rest of the bundled list in the file's order, then the
+   unlisted custom species by name, then "Add a species": the same
+   species, in the same order, as the "Species" screen's "Not shown".
+   [widget]
+2. Given "Red stag" picked from "More species", then its row is written
+   `listed` 1 with its key unchanged and no new row (S07-4 AC10), and
+   the picker returns it; it is then among the listed species. [widget]
+3. Given that pick's write refused or failed, then "The species list
+   couldn't be saved." shows and the picker stays open, as for a
+   catalog species (S07-5 AC6). [widget]
+4. Given `PropertySpeciesList`, then `moreSpecies` equals `notShown`
+   for any catalog and rows, in the same order. [unit]
+5. Given a 320 dp wide screen at 200% text, then the open fold with a
+   custom species doesn't overflow and each row is at least 48 dp high.
+   [widget]
+
+**Notes for the developer**
+
+- Files: `lib/core/domain/census/species_list.dart` (`moreSpecies`),
+  `lib/core/widgets/species_picker.dart`; tests in
+  `species_list_test.dart` and `species_picker_test.dart`. S07-5's tests
+  that pin "More species" as the bundled list alone change with a dated
+  "S07-21 (2026-12-14)" comment, none weakened.
+- A custom species row in the fold shows its name as typed, as on the
+  screen; its kind isn't shown in the picker.
+- No new text, no new route, no schema change.
+
+### S07-22 Test tidy-ups from QA's observations
+
+Status: Todo
+Traces: D10 (the domain's purity), T1 to T4; QA round 1's observations 5 and 6, round 2's observation 12
+Added by the analyst on 2026-12-14.
+
+Plumbing; no file under `lib/` changes, and nothing a user sees. It can
+be built whenever a developer waits and doesn't hold v0.7.0.
+
+**Acceptance criteria**
+
+1. Given `test/support/import_rules.dart`'s domain scan, then besides
+   `DateTime.now()` and `toLocal()` it flags `toUtc()`,
+   `timeZoneOffset` and `timeZoneName` in `lib/core/domain/`, with an
+   allow-list of today's uses (file and count) that can only shrink, as
+   S05-23's import allow-list does; a test proves the scan on a sample
+   source with each of the three. `core/domain/census/` has no entry in
+   the allow-list (QA round 1 found none there). [unit]
+2. Given `test/support/backup_support.dart`'s `files()`, then the map it
+   builds is in sorted path order, so a folder's listing order no longer
+   matters: `restore_kill_round6a_qa_test.dart` passes with the
+   temporary folder in memory (`TMPDIR=/dev/shm`) as on disk. [unit;
+   manual: that run named in the handoff with its count]
+3. Given `test/core/catalog/species_test.dart`'s S07-2 AC5 test, then
+   its comment says that the strict pattern holds for every species and
+   label-set key and for the group keys other than `gameBird` and
+   `smallGame`, which follow design 6.2's camel case (AC5 as corrected on
+   2026-12-13); no assertion changes. [manual: the diff]
+
+**Notes for the developer**
+
+- T1: no test file is renamed or moved; the scan's new cases go in its
+  existing test file.
+- If `toUtc()` has many uses in `core/domain/` today, the allow-list
+  names them; the point is that a new one in a file that has none fails.
+- If the shards' run time changes, say so in the handoff (T4).
+
 ## Out of scope for v0.7.0
 
 What a reader might expect here, and where it goes instead.
@@ -2587,6 +2866,8 @@ What a reader might expect here, and where it goes instead.
 | The Sheet's Census and Harvest tabs | SYN-8 (Next) | The sync sprint, from S07-15's two lists |
 | Sync, members, roles; D41 for the existing forms, `WriteRefused` everywhere, D48's scan | USR-*, SYN-*, D41, D45, D48 | The sync design pass and the sprint that starts sync. Census's own screens follow all three from the start |
 | A `typeof` CHECK on the existing tables' INTEGER columns (v0.6.0 observation 3) | D8, D16, D63 | The sync design pass; the new tables have it (S07-1) |
+| Two unknown species in one survey added into one part ("3 unknown species; 2 unknown species" on the tile, two "Unknown species" lines on the Entry screen; QA round 1's observation 3) | CEN-7, D16 | No change in v0.7.0 (analyst, 2026-12-14): no v0.7.0 phone can hold a species key it doesn't know (a custom species' row is written before its counts and never deleted, catalog keys are permanent, D56 refuses a newer backup, and there is no sync), so S07-3's line and S07-7's screens stay as built. The sync sprint, which first lets rows arrive before their species (design 6.10), decides |
+| `schemaShape` comparing the tables' CHECKs, so an upgrade that lost one fails the "same as a fresh database" test (QA round 2's observation 10) | D9, O15 | The next story with a schema step (none is left in Sprint 7: S07-1 was its only one, and its tests check every CHECK and compare the CREATE statements) |
 | A photo not on this phone adding nothing to the size estimate, and the per-photo constant (v0.6.0 observation 36) | RPT-1 | With S06-12 AC7's device check, and in the sync sprint at the latest (`sprint-06.md`) |
 | The two items that wait for the owner's phone run (v0.6.0 observations 16 and 32; observation 33) | RPT-1, RPT-9 | As `sprint-06.md` says |
 | The doc comments and test names marked "on touch" | — | The next story that changes each file, as `sprint-06.md` says |
@@ -2602,7 +2883,10 @@ and Q257 to Q260 are the architect's; Q256 is the main session's. None
 changes a table or a column of S07-1. Q251 and Q253 change data in
 `species.json` before v0.7.0 ships its keys; the others change a text or
 a screen. Each has the assumption the developers build on meanwhile.
-Q261 is the next number.
+Q261 is the next number. (Added 2026-12-14: Q261 and Q262, from QA's
+observations 2 and 11, are for the architect; neither is for the owner,
+and neither changes a story already built while it is open. Q263 is the
+next number.)
 
 | # | For | Question | Recommended | Assumption meanwhile |
 | --- | --- | --- | --- | --- |
@@ -2618,6 +2902,8 @@ Q261 is the next number.
 | Q258 | The architect | 6.6 doesn't say how many decimals the age and the gross score take. | Age one decimal (0.5, 1.5, …); gross score three, like the other measures (eighths) | As recommended ("Fields and their rules"). **Answered by the architect (2026-12-12):** Accepted. Age: 0 to 40, at most one decimal. Gross score: 0 to 500, at most three decimals. In `measurements` every value is a JSON number: the two point counts as whole numbers (`4`), the six inch measures as typed (`16.25`, `142.625`); a reader takes `4` and `4.0` alike. A measure the user clears has its key removed, never set to null |
 | Q259 | The architect | The census CSV's "Last changed at (UTC)" is "the entry's or the survey's, the later". A count changed in the form writes only lines, so that time wouldn't move. Include the lines? | Yes: the latest of the entry, the survey and its lines (live or deleted) | As recommended (S07-15 AC4). The header and its place don't change, only what the value reads. **Answered by the architect (2026-12-12):** Accepted: column 26 is the latest `updated_at` of the entry, the survey and all the survey's lines, deleted lines included (an undone tap changed the count), and is the same on every row of that survey. The harvest file's column 27 is the later `updated_at` of the entry and the harvest record. S07-15 AC4 is reworded |
 | Q260 | The architect | S07-16 saves readings "as it is built, as a count is". `readings` is one JSON list in one row, and rule 5 uses any readable readings, so a half-entered measurement applies to the runs in its dates while it is entered. Is that intended? | Save each stop as it is entered (one merge field rewritten, D61), and show "12 readings so far" on the row; a half-entered measurement applies like any other | As recommended (S07-16 AC5). **Answered by the architect (2026-12-12):** Yes, it is intended: readings are saved stop by stop, and the measurement applies as it stands (D61's one merge group, rewritten whole). Two things made exact. The stored list is `[[left, right], …]` in whole yards, in route order with the start first, and a stop is written only when both its sides are valid, so the list is always readable (one half-typed stop would make the whole list read as "no readings", design 6.2). And no "so far" is shown: a row can't tell a finished list from an unfinished one without a stored flag, and none is added. The row and every figure's source line already say "From 12 visibility readings". If the phone review finds partly entered acres misleading, the answer is one piece of advice that compares the number of readings with the route's miles (Appendix L's tenth of a mile), which stores nothing. S07-16 AC5 is reworded |
+| Q261 | The architect (added 2026-12-14; QA round 1's observation 2) | A reading may be 0 yards ("Fields and their rules", 0 to 999), so a measurement whose readings total 0 yards is readable: rule 5 gives 0 visible acres, and the run's and the season's acres per deer read "0.00" rather than absent. Entered acres can't be 0 (the field and S07-1's CHECK say over 0), and D60 makes a figure absent rather than zero or infinite when its divisor is 0, but says nothing of a numerator of 0. Is 0 visible acres "no acres"? A half-entered list can start with zeros (Q260 writes stop by stop). | Yes: rule 5 gives none when the readings total 0 yards, so the entered acres apply, else none, and the figure is absent with "No visible acres for this route", as for entered acres, which must be over 0. A list that totals more than 0 is read as today. S07-16, the story that makes readings enterable, carries the change in `route_rules.dart` with a test, and deletes QA's "(as built, observation 2)" test (T3); if S07-16 is cut, the change is one line of S07-3's rule and its test, as a story of its own | As built: 0 yards give 0 acres and "0.00". No v0.7.0 form writes readings until S07-16, so no user meets it before then; QA's "(as built, observation 2)" test in `route_rules_qa_test.dart` stays until this is answered |
+| Q262 | The architect (added 2026-12-14; QA round 2's observation 11) | A blob passes v7's TEXT CHECKs (`length(trim(x, …)) > 0` on the keys, the date GLOB on `effective_from`), as it would every TEXT column in the schema, and drift reads a TEXT column as a `String`. Only a hand-edited backup or a later merge can store one. Should v7's new tables gain `typeof(x) = 'text'` in their TEXT CHECKs before v0.7.0 ships (once it ships, a CHECK can't change without rebuilding the table), or is it the sync design pass's, with v0.6.0 observation 3? And does a typed read of such a row throw, as `documents.size_bytes` did before S07-17? | Leave v7's CHECKs as they are (S07-1 is Done, and its CHECKs are D63's for numbers): a TEXT type CHECK on the five new tables alone would leave every older table's TEXT columns open and give two rules. The sync design pass decides one rule for every table, with observation 3: refuse such values where rows enter (a restore and a merge), or add the CHECKs in the sync sprint's schema step. Before v1.0, a hand-edited backup is outside O15's promise | No change: S07-1 stays Done and no story changes a CHECK. If the architect answers "add the CHECKs now", that is a change to `_from6To7` before v0.7.0 ships, as a new story |
 
 ### The architect's answers in full
 
@@ -2860,8 +3146,9 @@ design's.
 
 ## Release conditions
 
-**Required for v0.7.0, each `Done`:** S07-1 to S07-15. Stories that may
-not be `Done` by then don't hold the release:
+**Required for v0.7.0, each `Done`:** S07-1 to S07-15, and S07-20 and
+S07-21 (added 2026-12-14). Stories that may not be `Done` by then don't
+hold the release:
 
 - **S07-16** (visibility readings) is optional and the first to cut
   (design risk 14). Entered acres cover CEN-3.
@@ -2872,6 +3159,8 @@ not be `Done` by then don't hold the release:
 - **S07-18** (the Drive spike) doesn't hold v0.7.0: it touches no app
   file and waits for the owner's run.
 - **S07-19,** if S07-7 splits, is required like S07-7.
+- **S07-22** (test tidy-ups) doesn't hold v0.7.0: it changes no app
+  file. If it isn't `Done`, it moves to the next sprint.
 
 **What may be cut from required stories, in this order, and only by the
 owner's decision** when the sprint must shrink (design risk 14), after
@@ -2987,6 +3276,13 @@ this backlog does. Q249 to Q260 are in "Open questions".
 22. **S07-17's place in the order.** Design 9 puts it last; it is
     independent, so it fills a developer's wait (step 2) and doesn't
     hold the release.
+23. **The picker's "More species" and unlisted custom species** (added
+    2026-12-14, S07-5's reading 3). Design 6.1 has the fold hold "the
+    rest of the bundled list", which leaves a custom species the user
+    turned off out of every form, so it gets added again under a new key
+    and its counts split (D59). Read: the fold holds what the "Species"
+    screen's "Not shown" holds, the unlisted custom species after the
+    bundled ones (S07-21). Nothing stored changes.
 
 ## QA round 1's observations
 
@@ -3057,3 +3353,86 @@ story; each names who it is for.
     .dart` compares its maps by `toString()`, so with the temporary folder
     on tmpfs four tests fail though the files are the same (on disk they
     pass). Sort the paths, or compare with `equals`.
+
+## Readings settled (analyst, 2026-12-14)
+
+At `sprint-07` `273b77b` (S07-1 to S07-6 and S07-17 merged). Each
+developer's reading is accepted, with its criterion made exact and dated
+"(analyst, 2026-12-14)" so the next reader needn't open the handoff, or
+changed, with the story that carries the change. No `Status:` line,
+handoff note or "Fixed D07-N" note was changed, and S07-7's text wasn't
+touched. New stories: S07-20 to S07-22 (S07-19 stays reserved for
+S07-7's split). New questions: Q261 and Q262, for the architect. None is
+for the owner.
+
+**S07-1** (QA round 2 agreed with all four)
+
+| Reading | Decision | Where |
+| --- | --- | --- |
+| 1. Readings with a negative or infinite yard count, an empty list or a third number read as "no readings" | Accepted | S07-1 AC9 |
+| 2. A measure is a number only when it is a finite JSON number; anything else is "not recorded" and kept | Accepted | S07-1 AC9 |
+| 3. Text an INTEGER column's affinity stores as an integer ('12') passes its CHECK | Accepted: nothing distinguishable is stored | S07-1 AC6 |
+| 4. `effective_from`'s CHECK is the shape only, so '2026-02-30' passes; it reads as no date, never "from the beginning", ordered by its text | Accepted | S07-1 AC4 and AC9; its replacement is S07-20 |
+
+**S07-4** (QA round 2 agreed with all six)
+
+| Reading | Decision | Where |
+| --- | --- | --- |
+| 1. The other kind and another method refused; the same method's or a harvest record's existing derived row is that row, updated, brought back, its counts added | Accepted. One phone's double Save is S07-7's (observation 9, with its developer) | S07-4 AC2 |
+| 2. A tap or a Save that would take a pair past 9,999 refused; a fall stops at zero | Accepted | S07-4 AC4 and AC5 |
+| 3. The derived id only while no row has it, deleted or not; a deleted first measurement isn't brought back | Accepted (not as a boundary's first row) | S07-4 AC9 |
+| 4. `FeatureService.restore` is new; no screen calls it | Accepted | S07-4 AC8 |
+| 5. A measurement's and a line's deletes aren't in `changes`; the survey's and harvest record's are | Accepted | S07-4 AC12 |
+| 6. A custom species' kind isn't checked against the file's groups | Accepted (D17) | S07-4 AC10 |
+
+**S07-5** (QA round 3 is checking S07-5; its view wasn't in)
+
+| Reading | Decision | Where |
+| --- | --- | --- |
+| 1. "Kind" lists the groups by name in the file's order, "Other" last | Accepted | S07-5 AC3 |
+| 2. The picker's "More species" is a fold, closed when the picker opens | Accepted | S07-5 AC6 |
+| 3. The picker's "More species" holds the bundled list only | **Changed:** the fold also lists the unlisted custom species, after the bundled ones, so a species turned off isn't added again under a new key (gap 23) | S07-21 (new); S07-5 AC6 notes it |
+| 4. The screen's "Add a species" sits under "Shown in pickers" | Accepted | S07-5 AC2 |
+| 5. Property details' row: its label alone while loading, "The species list couldn't be loaded." when the file can't be read | Accepted | S07-5 AC1 and AC9; "Texts and labels" (Species) |
+| 6. AC4 compares with every species but the one edited, shown or not, and names it as shown | Accepted | S07-5 AC4 |
+
+**S07-6**
+
+| Reading | Decision | Where |
+| --- | --- | --- |
+| 1. The sheet's date: a dated map's date; a year's map, the route's last day that year | Accepted | S07-6 AC1 |
+| 2. "The route changed on" is the last change of shape; "On the property since" and "It's back" aren't changes; shown in every view | Accepted | S07-6 AC6 |
+| 3. Miles compared as shown, in hundredths; only for the measurement in effect today, against today's line | Accepted | S07-6 AC6 |
+| 4. "Today's shape": as the route last stood; none for a line this build can't read | Accepted | S07-6 AC2 |
+| 5. Visible acres required in the editor without readings; the date picker can't pick a later day | Accepted | S07-6 AC3; "Fields and their rules" (two rows) |
+| 6. Two texts not in "Texts and labels" | Accepted: both added to "Routes and visible acres" ("This feature couldn't be loaded.", existing; "This measurement was deleted.", analyst) | "Texts and labels"; S07-6 AC2 and AC4 |
+| 7. A point or an area reached by a typed link: no line shown, Save refused | Accepted | S07-6 AC2 |
+| 8. A stored date that isn't a real date shows as stored and is kept; turning "From the beginning" on for it writes nothing | Showing and keeping it: accepted (S07-6 AC1, AC2, AC4). **The silent no-op is a gap, fixed by S07-20** (new, small, required for v0.7.0), not a defect against S07-6: S07-6's criteria hold as written, and QA round 4 can verify S07-20 beside S07-6 | S07-20 |
+
+**QA's observations**
+
+| Observation | Decision | Where |
+| --- | --- | --- |
+| 2. Readings of 0 yards give 0 acres and "0.00" | Open question for the architect | Q261 |
+| 3. Two unknown species read as two parts | No change in v0.7.0: no v0.7.0 phone can hold an unknown species key; the sync sprint decides | "Out of scope for v0.7.0" |
+| 5. The domain scan sees `DateTime.now()` and `toLocal()` only | Changed: the scan adds `toUtc()`, `timeZoneOffset`, `timeZoneName`, with an allow-list | S07-22 AC1 (new) |
+| 6. A stale comment in `species_test.dart` | Fixed with the other test tidy-ups rather than left for a touch that may not come | S07-22 AC3 |
+| 8. A tap reads every line of its pair | Changed: `addTap` reads the pair's total as one row | S07-9 AC18 (added) |
+| 10. `schemaShape` doesn't compare CHECKs | No change in Sprint 7 (no schema step is left in it; S07-1's tests cover v7's CHECKs) | "Out of scope for v0.7.0": the next story with a schema step |
+| 11. A blob passes a TEXT key's CHECK | Open question for the architect | Q262 |
+| 12. `files()` depends on the folder's listing order | Changed: sorted paths | S07-22 AC2 |
+
+Observation 7 is S07-6's (its reading 8, above) and observation 9 is
+with S07-7's developer; neither changed here.
+
+**For S07-7's QA** (S07-7's text isn't changed while it is built):
+
+- Two unknown species in one survey show as two parts on the tile and
+  the Entry screen. That is accepted for v0.7.0 ("Out of scope"), not a
+  defect.
+- S07-21 adds unlisted custom species to the picker's "More species".
+  S07-7's counts table uses the picker as it is; a test of S07-7 that
+  pins the fold as the bundled list alone will change with S07-21.
+- S07-4 AC2 now says exactly what a second detail row does; the
+  one-phone double Save (observation 9) is S07-7's to prevent, as its
+  developer was told.
