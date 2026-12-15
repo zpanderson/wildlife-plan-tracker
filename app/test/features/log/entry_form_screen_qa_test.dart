@@ -15,6 +15,11 @@
 // Home reminder (which replaces the stack) still goes on and the form's
 // pop then doesn't close the new screen; and once the pop has run, the
 // form no longer closes itself, so the next pushed reminder goes on.
+//
+// QA Sprint 7 round 4 (2026-12-15), S07-7: the census part's choice left
+// without a kind, the row on unplanned work changed to Census, a count
+// emptied on "Edit entry", the survey name's limit in user-perceived
+// characters, and the plain Log work form as it was before S07-7.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,12 +30,22 @@ import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/app/property_route.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart'
+    show EntryFields;
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/attachments.dart'
+    show receiptsSectionTitle;
+import 'package:wildlife_plan_tracker/core/domain/form_changes.dart'
+    show DiscardTexts;
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart'
+    show photosSectionTitle;
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
+import '../../support/census_form_helpers.dart';
+import '../../support/home_helpers.dart' show useTallScreen;
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -260,5 +275,257 @@ void main() {
         expect(guards.mayPush, isTrue, reason: 'no stale closing');
       },
     );
+  });
+
+  group('QA S07-7 (round 4): the census part in the Log work form', () {
+    Finder activityField() => find.byType(DropdownButtonFormField<Activity>);
+
+    testWidgets('QA S07-7 AC4 (round 4): the kind\'s choice left by a tap '
+        'outside or by Back adds nothing, and leaves the form unchanged', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, _, practices) = await censusApp();
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.logPractice(practices[1].practiceKey));
+      expect(censusRow, findsOneWidget);
+
+      await tapShown(tester, censusRow);
+      expect(kindChoice, findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(kindChoice, findsNothing);
+      expect(otherSurveyPart, findsNothing);
+      expect(censusRow, findsOneWidget);
+
+      await tapShown(tester, censusRow);
+      expect(kindChoice, findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(kindChoice, findsNothing);
+      expect(otherSurveyPart, findsNothing);
+      expect(find.byType(EntryFormScreen), findsOneWidget);
+
+      // Nothing changed: Back leaves without asking.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(AlertDialog, DiscardTexts.title),
+        findsNothing,
+      );
+      expect(find.byType(EntryFormScreen), findsNothing);
+    });
+
+    testWidgets('QA S07-7 AC4, AC7 (round 4): "Edit entry" of unplanned work '
+        'of another activity changed to Census shows the row; its survey is '
+        'saved with the entry in one Save, "What was done" kept', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, property, _) = await censusApp();
+      final entry = await app.logWork(
+        propertyId: property.id,
+        activity: Activity.habitatControl,
+        description: 'Walked the north pasture',
+        date: DateTime.utc(2026, 8, 3),
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(censusRow, findsNothing);
+
+      await tapShown(tester, activityField());
+      await tester.tap(find.text('Census counts').last);
+      await tester.pumpAndSettle();
+      expect(censusRow, findsOneWidget);
+      await addOtherSurvey(tester);
+      await tester.enterText(surveyNameField, 'Pasture walk');
+      await tester.pumpAndSettle();
+      await countSpecies(tester, 'white_tailed_deer');
+      await enterCount(tester, deerBucks, '4');
+      await tapSave(tester);
+
+      expect(find.byType(EditEntryScreen), findsNothing);
+      final saved = (await tester.runAsync(() => liveEntries(app)))!.single;
+      expect(saved.activity, Activity.census);
+      expect(saved.description, 'Walked the north pasture');
+      final surveys = (await tester.runAsync(() => surveysOf(app, entry.id)))!;
+      expect(surveys.single.methodName, 'Pasture walk');
+      expect(await tester.runAsync(() => countsOf(app, surveys.single.id)), {
+        deerBucks: 4,
+      });
+    });
+
+    testWidgets('QA S07-7 AC7 (round 4): "Edit entry" of a survey with a '
+        'count emptied brings its sum to 0 and keeps the others', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, property, _) = await censusApp();
+      final record = await logOtherSurvey(
+        app,
+        property.id,
+        date: DateTime.utc(2026, 8, 3),
+        counts: {deerBucks: 3, deerDoes: 2},
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.editEntry(record.entry.id));
+      expect(otherSurveyPart, findsOneWidget);
+      await enterCount(tester, deerBucks, '');
+      await tapSave(tester);
+
+      expect(find.byType(EditEntryScreen), findsNothing);
+      final counts = (await tester.runAsync(
+        () => countsOf(app, record.detailId),
+      ))!;
+      expect(counts[deerBucks] ?? 0, 0);
+      expect(counts[deerDoes], 2);
+    });
+
+    testWidgets('QA S07-7 AC5 (round 4): "Survey name" counts user-perceived '
+        'characters: 100 emoji are taken, 101 say "Use 100 characters or '
+        'fewer"', (tester) async {
+      useTallScreen(tester);
+      final (app, _, practices) = await censusApp();
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.logPractice(practices[1].practiceKey));
+      await addOtherSurvey(tester);
+
+      await tester.enterText(surveyNameField, '\u{1F98C}' * 100);
+      await tester.pumpAndSettle();
+      expect(find.text('Use 100 characters or fewer'), findsNothing);
+      await tester.enterText(surveyNameField, '\u{1F98C}' * 101);
+      await tester.pumpAndSettle();
+      expect(find.text('Use 100 characters or fewer'), findsOneWidget);
+      await tapSave(tester);
+      expect(find.byType(EntryFormScreen), findsOneWidget);
+      expect(await tester.runAsync(() => liveEntries(app)), isEmpty);
+    });
+
+    testWidgets('QA S07-7 (round 4): the plain Log work form of a practice of '
+        'another activity has its fields in their order before S07-7, no row '
+        'and no "More details", and saves through EntryService with no '
+        'survey', (tester) async {
+      useTallScreen(tester);
+      final (app, _, practices) = await censusApp();
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.logPractice(practices[2].practiceKey));
+
+      expect(censusRow, findsNothing);
+      expect(moreDetails, findsNothing);
+      expect(find.text('Observers'), findsNothing);
+      expect(find.text('Counts as'), findsNothing);
+      final order = [
+        find.byKey(const ValueKey('log-header')),
+        find.byKey(const ValueKey('date-Date')),
+        find.widgetWithText(SwitchListTile, 'Date range'),
+        find.widgetWithText(TextFormField, 'Amount'),
+        find.widgetWithText(TextFormField, 'Hours worked'),
+        find.widgetWithText(TextFormField, 'Cost'),
+        find.widgetWithText(TextFormField, 'Performed by'),
+        find.widgetWithText(TextFormField, 'Notes'),
+        find.byKey(const ValueKey('location-on-map')),
+        find.text(photosSectionTitle),
+        find.text(receiptsSectionTitle),
+      ];
+      final tops = [
+        for (final finder in order) tester.getTopLeft(finder.first).dy,
+      ];
+      for (var i = 1; i < tops.length; i++) {
+        expect(tops[i], greaterThan(tops[i - 1]), reason: '${order[i]}');
+      }
+      // "Date range" still offers a start and an end.
+      await tapShown(tester, find.widgetWithText(SwitchListTile, 'Date range'));
+      expect(find.byKey(const ValueKey('date-Start date')), findsOneWidget);
+      expect(find.byKey(const ValueKey('date-End date')), findsOneWidget);
+      await tapShown(tester, find.widgetWithText(SwitchListTile, 'Date range'));
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Amount'), '5');
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+      expect(find.byType(EntryFormScreen), findsNothing);
+      final saved = (await tester.runAsync(() => liveEntries(app)))!.single;
+      expect(saved.amount, 5);
+      expect(saved.activity, Activity.habitatControl);
+      expect(await tester.runAsync(() => surveysOf(app, saved.id)), isEmpty);
+    });
+
+    testWidgets('QA S07-7 AC7 (round 4): the row\'s Save on "Edit entry" of '
+        'a saved plain entry closes the form once, back to the Entry screen '
+        'with its survey; the form doesn\'t open again', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await censusApp();
+      app.now = app.now.add(const Duration(seconds: 1));
+      final entry = await app.entries.add(
+        EntryFields(
+          propertyId: property.id,
+          practiceKey: practices[1].practiceKey,
+          activity: Activity.census,
+          startDate: DateTime.utc(2026, 8, 12),
+          amount: 1,
+          unit: practices[1].unit,
+        ),
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      await tapShown(tester, find.byTooltip('Edit entry'));
+      expect(find.byType(EditEntryScreen), findsOneWidget);
+      await addOtherSurvey(tester);
+      await countSpecies(tester, 'white_tailed_deer');
+      await enterCount(tester, deerDoes, '3');
+      await tapSave(tester);
+
+      expect(find.byType(EditEntryScreen), findsNothing);
+      expect(otherSurveyPart, findsNothing);
+      expect(
+        find.byKey(const ValueKey('entry-census-heading')),
+        findsOneWidget,
+      );
+      expect(
+        (await tester.runAsync(() => surveysOf(app, entry.id)))!,
+        hasLength(1),
+      );
+    });
+
+    testWidgets('QA S07-7 AC7 (round 4, as built, observation 17): '
+        '"Edit entry" of a census entry stored with a date range (Aug 1 to '
+        'Aug 5, from data this build\'s forms don\'t write) shows one '
+        '"Date", and a Save of the notes alone writes its end date as Aug 1', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await censusApp();
+      app.now = app.now.add(const Duration(seconds: 1));
+      final entry = await app.entries.add(
+        EntryFields(
+          propertyId: property.id,
+          practiceKey: practices[1].practiceKey,
+          activity: Activity.census,
+          startDate: DateTime.utc(2026, 8, 1),
+          endDate: DateTime.utc(2026, 8, 5),
+          amount: 1,
+          unit: practices[1].unit,
+        ),
+      );
+      await tester.runAsync(
+        () => seedSurvey(app, entry.id, method: 'custom', name: 'Old range'),
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(otherSurveyPart, findsOneWidget);
+      expect(find.text('Date range'), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Notes'),
+        'Checked the cameras',
+      );
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+
+      expect(find.byType(EditEntryScreen), findsNothing);
+      final saved = (await tester.runAsync(() => liveEntries(app)))!.single;
+      expect(saved.notes, 'Checked the cameras');
+      // As built: the form drops the range as it opens (`_setPart`), after
+      // it read the values it opened with, so the end date is written.
+      expect(saved.endDate, DateTime.utc(2026, 8, 1));
+    });
   });
 }

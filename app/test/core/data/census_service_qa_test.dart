@@ -1,8 +1,12 @@
 // QA for CensusService (S07-4 AC1, AC3, AC5): one transaction when a later
-// write is refused, and the caller's mistakes.
+// write is refused, and the caller's mistakes. S07-7 AC4 and AC7 (round 4):
+// the row's detail row added by `update` to a saved plain entry, rolled
+// back with the entry's changes when a later write fails.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/census_service.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
 import '../../support/census_helpers.dart';
@@ -155,6 +159,120 @@ void main() {
         throwsArgumentError,
       );
       expect(await rows(), after);
+    });
+  });
+
+  group('QA S07-7 (round 4): the row on a saved plain entry, by update', () {
+    const survey = SurveyFields(
+      method: CensusMethods.custom,
+      methodName: 'Stand count',
+    );
+
+    /// A trigger that fails every insert into [table], as a full disk would.
+    Future<void> failInserts(String table) => c.db.customStatement(
+      'CREATE TRIGGER qa_fail_$table BEFORE INSERT ON $table '
+      "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    );
+
+    for (final table in ['census_surveys', 'census_counts']) {
+      test('QA S07-7 AC7 (round 4): an insert into $table that fails rolls '
+          "back the entry's changed fields and the survey", () async {
+        final entry = await c.data.entries.add(c.countEntry(ranch));
+        final stored = await c.entryRow(entry.id);
+        await failInserts(table);
+        final before = await rows();
+        c.tick();
+        await expectLater(
+          c.census.update(
+            entry.id,
+            opened: CensusFormValues(entry: c.countEntry(ranch)),
+            now: CensusFormValues(
+              entry: c.countEntry(ranch, performedBy: 'Luis', notes: 'Wet'),
+              detail: survey,
+              counts: {bucks: 2, does: 1},
+            ),
+          ),
+          throwsA(isNot(isA<WriteRefused>())),
+        );
+        expect(await rows(), before);
+        expect(await c.entryRow(entry.id), stored);
+      });
+    }
+
+    test('QA S07-7 AC4 (round 4): a harvest record added by the row is '
+        'written with the entry\'s changes; a failed insert rolls both '
+        'back', () async {
+      final entry = await c.data.entries.add(c.countEntry(ranch));
+      final stored = await c.entryRow(entry.id);
+      await failInserts('harvest_records');
+      final before = await rows();
+      c.tick();
+      await expectLater(
+        c.census.update(
+          entry.id,
+          opened: CensusFormValues(entry: c.countEntry(ranch)),
+          now: CensusFormValues(
+            entry: c.countEntry(ranch, performedBy: 'Luis'),
+            detail: buck,
+          ),
+        ),
+        throwsA(anything),
+      );
+      expect(await rows(), before);
+      expect(await c.entryRow(entry.id), stored);
+
+      await c.db.customStatement('DROP TRIGGER qa_fail_harvest_records');
+      final saved = await c.census.update(
+        entry.id,
+        opened: CensusFormValues(entry: c.countEntry(ranch)),
+        now: CensusFormValues(
+          entry: c.countEntry(ranch, performedBy: 'Luis'),
+          detail: buck,
+        ),
+      );
+      expect(saved.changed, isTrue);
+      expect(saved.entry.performedBy, 'Luis');
+      expect(await c.rawCount('harvest_records'), 1);
+    });
+
+    test('QA S07-7 AC4 (round 4): unplanned work of another activity '
+        'changed to Census gains its survey in the same update', () async {
+      final entry = await c.data.entries.add(
+        c.countEntry(ranch, activity: Activity.habitatControl),
+      );
+      c.tick();
+      final saved = await c.census.update(
+        entry.id,
+        opened: CensusFormValues(
+          entry: c.countEntry(ranch, activity: Activity.habitatControl),
+        ),
+        now: CensusFormValues(
+          entry: c.countEntry(ranch),
+          detail: survey,
+          counts: {bucks: 2},
+        ),
+      );
+      expect(saved.entry.activity, Activity.census);
+      expect(
+        (await c.surveyRow(censusSurveyId(entry.id))).methodName,
+        'Stand count',
+      );
+    });
+
+    test('QA S07-7 AC7 (round 4): the same opened and now with no detail '
+        'either side writes nothing and says unchanged', () async {
+      final entry = await c.data.entries.add(c.countEntry(ranch));
+      final before = await rows();
+      final stored = await c.entryRow(entry.id);
+      c.tick();
+      final saved = await c.census.update(
+        entry.id,
+        opened: CensusFormValues(entry: c.countEntry(ranch)),
+        now: CensusFormValues(entry: c.countEntry(ranch)),
+      );
+      expect(saved.changed, isFalse);
+      expect(await rows(), before);
+      expect(await c.entryRow(entry.id), stored);
     });
   });
 }

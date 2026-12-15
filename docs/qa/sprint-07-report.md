@@ -1070,3 +1070,375 @@ species turned off should still be offered under "More species". No new
 phone check: S07-5's criteria are all widget tests, and the review of the
 list and its texts on the phone is already listed. S07-1 AC12 stays on
 the list.
+
+## Round 4: S07-6 and S07-7
+
+On 2026-12-14 and 2026-12-15, in its own git worktree
+(`.claude/worktrees/qa-s07-r4`), detached at `sprint-07` commit `a3368c1`
+("Merge QA Sprint 7 round 3 into sprint-07"), with Flutter at
+`/opt/flutter` and no Android SDK. S07-6 is `a5c3394` (merged as
+`273b77b`), S07-7 is `620a035` (merged as `876f551`), and the analyst's
+readings are `33b0c5a`. `sprint-07` has since moved on (S07-20 and S07-21
+merged); this round verifies S07-6 and S07-7 as merged at `a3368c1`. QA
+changed no file under `app/lib/`: each probe changed one line and was
+restored with `git checkout` (`git status` showed `app/lib/` clean after
+the probes; one probe's change, left behind when the container
+restarted, was restored the same way before anything else ran). Two
+developers were building S07-8, S07-20 and S07-21 on the same machine.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S07-6 Routes and visible acres (CEN-3) | 10 | 9 | 1 (AC1) | 0 | Failed QA (D07-3) |
+| S07-7 Census in "Log work" and on the entry screens | 13 | 13 | 0 | 0 | Done |
+
+- **S07-6 fails on one clause of AC1 (D07-3, minor).** When a spotlight
+  route's measurements can't be read, its sheet shows no line and no
+  message, though AC1 (and the developer's reading 6) says "This feature
+  couldn't be loaded.". The screen and the editor do say it. Everything
+  else holds: the sheet's line on today's map, a past year's, a map on a
+  date and a link with a date; the screen, the editor, the delete box, the
+  discard question, refused and failed writes, both pieces of advice at
+  their edges, a route deleted or taken off, a redrawn route, 320 dp at
+  200% text, and D48's check after every wait.
+- **QA round 2's observation 7 is handled.** A stored date that isn't a
+  real date (`2026-02-30`) shows as stored on the sheet ("400.00 visible
+  acres, from 2026-02-30"), in its row ("From 2026-02-30 · 400.00 visible
+  acres"), in the delete box and in the editor (switch off, "2026-02-30"
+  in the date field), never as "from the beginning"; a Save of another
+  field keeps it as stored, and the route-changed advice compares it by
+  its text. Turning "From the beginning" on for it is still a silent
+  no-op: that is reading 8's gap, S07-20's to fix, and not held against
+  S07-6.
+- **S07-7 is Done; no defect.** The form is chosen at the route (new work
+  by `censusFormFor`, "Edit entry" by `censusKindOf`, a kind not built
+  giving the plain form) on all five ways to `/log/new`; the session asks
+  after a change to any field, counts and an added species included; Save
+  goes through `CensusService` with the values the form opened with, keeps
+  the form on a refused or failed write, and is one-shot; the row shows
+  only while the entry has no detail row; the new `_applyDetail` case adds
+  the detail row in the entry's transaction and rolls back with it; the
+  Entry screen's part, the delete question and "Undo"; one summaries query
+  per list; 320 dp at 200% text, light and dark; progress, Late,
+  Unplanned and the 3 of 7; the layers and the scans. The plain Log work
+  form is as it was (below).
+- **QA round 1's observation 3 is closed** by S07-7: two species this
+  build doesn't know add up into one part, "5 unknown species" on the tile
+  and "Unknown species: 5" on the Entry screen (`census_line_test.dart`'s
+  "S07-7 (QA round 1's observation 3)" group, read and run; probe Q7 fails
+  it). The analyst had accepted two parts for v0.7.0; one part is what
+  "Texts and labels" shows, so "Out of scope for v0.7.0" can drop the
+  item.
+- **Observations 16 and 17** are new; neither blocks a story.
+- **Of 28 one-line probes, all 28 fail at least one test**; QA's new tests
+  are the only ones that catch 3 of them, and catch 11 more beside the
+  developer's (below).
+- QA added 45 tests (T1): six new QA files, and new groups in
+  `census_service_qa_test.dart` and `entry_form_screen_qa_test.dart`.
+  One is skipped until D07-3 is fixed; one is "(as built, observation
+  17)".
+
+### Results of analyze and test (round 4)
+
+Run from `app/` after `flutter pub get`, with `TMPDIR` on disk (the
+session's scratchpad, not `/dev/shm`). `df -h /` before the shards: 38 GB
+free.
+
+| Check | Result |
+| --- | --- |
+| `dart run build_runner build --delete-conflicting-outputs` | Wrote nothing new: `git status` unchanged afterwards, before QA's tests and again with them |
+| `flutter analyze` | No issues found! (with QA's tests) |
+| `dart format --set-exit-if-changed lib test tool` | 1,348 files, 0 changed (with QA's tests) |
+| The stories' test files (`focused.txt`: `test/core/domain/census`, `test/features/log/census` and 18 files) | Before QA's tests, in UTC: 681 passed. With them: **734 passed, 1 skipped** in UTC and **734 passed, 1 skipped** in `TZ=America/Chicago`, none failed. The skip is D07-3's test |
+| `flutter test`, the committed shards one at a time (T4), with QA's tests | All passed: **11,331 passed, 13 skipped, 0 failed** (824 files), each shard alone, no hang, with `TMPDIR` on disk. The 13 skips are round 1's 12 and D07-3's test. Other agents' tests ran on the machine at the same time; one earlier probe run was cut short when the container restarted and was run again |
+
+| Shard (`dart run tool/test_shards.dart --shard k --of 3 --run`) | Files | Passed | Skipped | Failed | Time | QA's round 4 files in it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 275 | 3,878 | 0 | 0 | 28:59 | `census_service_qa_test.dart` (5 more tests), `entries_screen_qa_test.dart` |
+| 2 | 275 | 3,585 | 2 | 0 | 25:45 | `measurement_editor_qa_test.dart`, `visible_acres_screen_qa_test.dart` |
+| 3 | 274 | 3,868 | 11 | 0 | 20:07 | `census_advice_qa_test.dart`, `visible_acres_qa_test.dart`, `entry_form_screen_qa_test.dart` (7 more tests), `feature_sheet_qa_test.dart` (D07-3's skip) |
+| All | 824 | 11,331 | 13 | 0 | 74:51, one after another | 6 new files and 12 tests in two QA files, 45 tests |
+
+The developers' handoffs counted on other commits (S07-6 at `c9d143f`,
+S07-7 before QA round 3's merge), and the shards move files as files are
+added, so only the totals compare.
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/r4/`):
+`shard1.log` to `shard3.log` with `shardk-files.txt`, `.start`, `.end`
+and `.exit` for each, run one after the other by `run-shards.sh`;
+`analyze.log`, `analyze3.log`, `format.log`, `format2.log`, `codegen.log`,
+`codegen2.log`; `focused-utc-pre.log`, `focused-utc.log`,
+`focused-chicago.log`; `probes.py`, `probes.out`, `probes3.out` and
+`probes/<id>.log` and `.failed` for each probe.
+
+QA added 45 tests, all formatted, filed by unit (T1), importing no test
+file (T2; the helpers are `test/support/`'s):
+
+- `test/core/domain/census/visible_acres_qa_test.dart` (7): a stored date
+  that isn't a real date in the sheet's line, the row (with and without
+  acres), the delete question, and newest first (by its text, between Feb
+  28 and Mar 1); a later year's map reads today, a map on Dec 31 reads Dec
+  31, today with a time of day reads the day; a measurement from Jan 1
+  isn't in effect on Dec 31.
+- `test/core/domain/census/census_advice_qa_test.dart` (6): miles below
+  0, NaN or infinite and a line of no finite length advise nothing; the
+  map's line rounded half up as shown (7.414 against 7.30 advises, 7.404
+  doesn't); changed Jan 1, 2027 after a measurement from Dec 31, 2026
+  advises, one from Jan 1 doesn't; a later measurement that says nothing
+  isn't the latest; a stored date that isn't a real date compared by its
+  text; shapes this build can't read compared by their stored text.
+- `test/features/map/feature_sheet_qa_test.dart` (6, one skipped): the
+  sheet's line for `2026-02-30`; a link with a date to a route that stood
+  the same then opens today's sheet and reads today, and to a route
+  redrawn since reads that date's measurement; Dec 31 before a
+  measurement from Jan 1; "The route changed on …" on a map on a date
+  before the change; measurements that can't be read (D07-3, skipped).
+- `test/features/map/visible_acres_screen_qa_test.dart` (6):
+  measurements, and the route, that can't be read; a line this build
+  can't read (name and rows, no "The map's line is …", no miles advice);
+  a point reached by a typed link (name, no line, Save refused "The
+  measurement couldn't be saved.", nothing written); only the measurement
+  in effect today is compared with the line; a measurement after a redraw
+  is compared with the redrawn line, and the route-changed advice goes.
+- `test/features/map/measurement_editor_qa_test.dart` (6): a link to a
+  deleted measurement, or to none, opens as "This measurement was
+  deleted."; measurements that can't be read, in "Edit measurement" and
+  "Add a measurement"; `2026-02-30` kept by a Save of the notes, and a
+  Save with nothing changed writes nothing; a failed (not refused) Save
+  and delete keep the editor with its values; two taps of Save, the second
+  while the write waits, add one measurement.
+- `test/core/data/census_service_qa_test.dart` (5 more): the row's
+  survey, added by `update` to a saved plain entry, when its insert or
+  its counts' insert fails (a SQLite trigger, not a refusal) rolls back
+  the entry's changed fields, the survey and the counts; a harvest record
+  likewise, then written with the entry's change once the trigger is gone;
+  unplanned work of another activity changed to Census gains its survey in
+  the same update; no change on either side writes nothing.
+- `test/features/log/entry_form_screen_qa_test.dart` (7 more): the kind's
+  choice left by a tap outside or by Back adds nothing and leaves the form
+  unchanged (Back leaves without asking); "Edit entry" of unplanned work
+  changed to Census shows the row and saves its survey with the entry,
+  "What was done" kept; a count emptied on "Edit entry" brings its sum to
+  0 and keeps the others; "Survey name" counts user-perceived characters
+  (100 emoji taken, 101 refused); the plain Log work form's fields in
+  their order before S07-7, "Date range" with its two dates, Save through
+  `EntryService` with no survey; the row's Save on "Edit entry" closes the
+  form once, back to the Entry screen with its survey (observation 16);
+  and observation 17's "(as built)" test.
+- `test/features/log/entries_screen_qa_test.dart` (2): the Entries list
+  keeps its rows and its scroll position, with no spinner, when a plain
+  entry, or a census entry, is added while it shows (observation 16).
+
+**"(as built)" tests that remain (T3).** Two:
+
+- `route_rules_qa_test.dart`, "QA S07-3 AC4 (round 1, as built,
+  observation 2): …" (readings of 0 yards give 0 acres), unchanged. It
+  stays until the architect answers Q261.
+- `entry_form_screen_qa_test.dart`, "QA S07-7 AC7 (round 4, as built,
+  observation 17): …" (a census entry stored with a date range loses its
+  end date on "Edit entry"). It stays until observation 17 is decided;
+  the story that fixes it deletes it.
+
+### S07-6 Routes and visible acres (CEN-3)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `feature_sheet_visible_acres_test.dart`'s AC1 tests, read and run (no measurement; today's map; from the beginning; a past year's map on its last day; the map on an earlier date; a line saved while the sheet is open; the button opens the screen over the sheet; a road only once measured; a point and an area never); `visible_acres_test.dart`'s AC1 tests (the texts, `routeDateShown` on today's, a date's, a past and the current year's map and a route taken down in the year). QA: `2026-02-30` on the sheet; a link with a date reads today when the route stood the same, the date when it was redrawn since; Dec 31 before a measurement from Jan 1; a later year's map reads today. **Measurements that can't be read: the sheet shows no line and no message (D07-3).** Probes P1, P8 and P12 caught | **FAIL** (D07-3) |
+| 2 | `visible_acres_screen_test.dart`'s AC2 tests (none yet; newest first with miles, notes and "In effect now"; `2026-02-30`; readings from another phone; a row and "Add a measurement" open the editor); `visible_acres_test.dart`'s. QA: measurements, and the route, that can't be read say "This feature couldn't be loaded." on the screen and in the editor; a line this build can't read shows no "The map's line is …"; a point by a typed link shows its name, no line, and its Save is refused. Probes P9 and P10 caught | PASS |
+| 3 | `measurement_editor_test.dart`'s AC3 tests (the first: the switch on, the derived id; a later one: off, with today; the date picked up to today; every field checked as typed with "Fields and their rules"' errors, empty acres "Enter acres greater than 0", nothing written while one shows). QA: two taps of Save add one measurement. Probe P6 caught | PASS |
+| 4 | `measurement_editor_test.dart`'s AC4 tests (the values; D41 against another phone's acres; both delete texts, "Cancel", the soft delete; readings kept); `visible_acres_screen_test.dart`'s observation 7 test (the switch off, "2026-02-30" in the field, the delete text). QA: "This measurement was deleted." for a deleted measurement or no measurement; `2026-02-30` kept by a Save of the notes; a Save with nothing changed writes nothing. Probes P7 and P11 caught. Turning "From the beginning" on for `2026-02-30` writes nothing (reading 8; S07-20's) | PASS |
+| 5 | `measurement_editor_test.dart`'s AC5 tests (Back asks with a change, not without; a refused Save and a refused delete keep the editor; the route deleted meanwhile). QA: a failed (an `Exception`, not refused) Save and delete say "The measurement couldn't be saved." and "… deleted." and keep the editor with its values | PASS |
+| 6 | `census_advice_test.dart` (0.10 and 0.11 mile either way; 7.30 against 7.40 and 7.41; the same day and the day before; from the beginning; "On the property since" and "It's back" aren't changes; the latest of two changes; a deleted measurement doesn't count) and the screen's and the sheet's AC6 tests. QA: the guards, rounding as shown, the year boundary, a measurement that says nothing, a date that isn't a real date, shapes this build can't read; only the measurement in effect today is compared; after a redraw the redrawn line; the sheet's advice on a map on a date. Neither blocks: "Add a measurement" still opens. Probes P2 to P5 and P12 caught | PASS |
+| 7 | `visible_acres_screen_test.dart`'s AC7 tests: deleted by the feature service and from the sheet's "Remove", "Delete" (measurements soft-deleted, "This feature was deleted."); "No longer there" keeps them, measured as it last stood, and the map on a date before reads them | PASS |
+| 8 | `visible_acres_test.dart`'s AC8 tests (each date its own shape and measurement; the screen's length is today's shape; a route no longer there, as it last stood); the screen's redraw test | PASS |
+| 9 | The sheet's, the screen's and the editor's AC9 tests at 320 dp and 2.0x text: no overflow, buttons wrapping, every button, row and switch at least 48 dp | PASS |
+| 10 | `measurement_editor_test.dart`'s AC10 tests (S05-18's scan on both files, none exempt, a check taken away fails it); the three routes and the delete box on `system_bar_surfaces.dart`'s list (`system_bar_guard_test.dart`, `system_bar_scan_test.dart`). QA read every wait: the date picker, the delete box and the delete each `ask()` first and check `asked.still` after. Probe P11 caught | PASS |
+
+**The developer's readings.** All eight were settled by the analyst on
+2026-12-14 and are now the criteria; QA agrees with each as settled. The
+one place the build doesn't do what a reading says is reading 6's sheet
+text (D07-3).
+
+### S07-7 Census in "Log work" and on the entry screens
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `census_form_test.dart`'s AC1 group (a built kind opens its part with no row; a kind not built, a practice typed by hand and unplanned work open the row; "Edit entry" follows the rows, not the practice; a detail row of a kind not built edits as the plain form with no row, its activity kept Census). QA read `_openCensus`: new work by `censusFormFor(planned.catalogKey)`, edit by `EntryCensus.kind` (`censusKindOf`), a kind with no maker giving the plain form. Probes Q2 and Q8 caught | PASS |
+| 2 | `census_paths_test.dart` (5): "Pick a practice", Home's "Scheduled in December" and "Overdue practices", the Agenda, a chore notification with v0.6.0's route, and "Log work here" on a spotlight route with the route as its place, each under the test-only map in which `spotlight_counts` opens the Other survey part | PASS |
+| 3 | `census_form_test.dart`'s AC3 test (a plain entry under "Spotlight counts", even where the map opens a part, edits as the plain form with the row; saving changes its fields and adds no survey) | PASS |
+| 4 | `census_form_test.dart`'s AC4 group (where the row shows and hides; the choice and "Cancel"; the map's kinds in order; a saved entry's named kind added without asking; activity and "Date range" once a kind is added; observation 9). QA: the choice left by a tap outside or Back adds nothing and changes nothing; unplanned work changed to Census on "Edit entry" shows the row and saves its survey in the same Save. Probes Q2 and Q8 caught | PASS |
+| 5 | `census_form_test.dart`'s AC5 group (the name proposed once and kept; empty for unplanned work and required; over 100 refused; one row a species from the picker, one field a class; 0 to 9,999 as typed, empty is 0; sums as stored; "Unknown species" and "Other"). QA: 100 user-perceived characters taken, 101 refused. Probe Q9 caught. No test pins "More species" as the bundled list | PASS |
+| 6 | `census_form_test.dart`'s AC6 group (part first, one "Date", "Observers", the fold closed; open with a value; "Counts as" proposed once; "Census survey" proposed; an error under the closed fold opens it on Save); `census_texts_test.dart`. Probes Q11 and Q15 caught | PASS |
+| 7 | `census_form_test.dart`'s AC7 group (11 tests: through `CensusService`, "Entry saved"; D41 with another phone's lines and another writer's notes; the entry alone writes no census row; the row on a saved plain entry in one Save; refused and failed Saves keep the form; the discard question after a count, a kind, a species; one-shot Save on a double tap and while the write waits); `census_service_test.dart`'s "S07-7 AC4, AC7" group. QA: the new `_applyDetail` case rolls back the entry's fields, the survey and the counts when an insert fails (a trigger, not a refusal), for a harvest record too; a count emptied on "Edit entry"; the row's Save closes the form once. Probes Q1, Q3, Q4, Q5 and Q9 caught | PASS |
+| 8 | `census_entry_view_test.dart`'s AC8 group (heading, name, counts most first; "Unknown species" and "Other"; "Nothing counted"; a method this build doesn't know reads "Other survey"; a plain entry shows none; the part follows the counts); `census_line_test.dart`'s AC8 and observation 3 groups. Probe Q7 caught | PASS |
+| 9 | `census_entry_view_test.dart`'s AC9 group ("Its counts are deleted with it."; "Its counts and 2 photos …"; "Its harvest details …"; a plain entry as before; "Undo" restores the entry with its census rows, a line undone earlier staying deleted); `photo_item_test.dart`. Probes Q10 and Q12 caught | PASS |
+| 10 | `entry_tile_test.dart` (4: Entries, Home, a feature's "Log entries" across two years, a line that follows a tap; each counts `watchSummaries` calls: one for the list, no `getSummaries`); `census_providers_test.dart`'s AC10 group; `entry_list_test.dart`. QA: the list keeps its rows and place when an entry comes while it shows. Probes Q6 (keys compared by identity: the list reloads without end) and Q14 caught | PASS |
+| 11 | `census_form_test.dart`'s and `census_entry_view_test.dart`'s AC11 tests, light and dark, 320 dp and 2.0x text: the table scrolls sideways, no field squeezed or overflowing, fields and buttons at least 48 dp | PASS |
+| 12 | `census_progress_test.dart` (6): "2 of 3 each" then Done; Census one activity of the 3 of 7; "Late"; "Unplanned" not counting; unplanned work from the form; a year the plan doesn't cover gets the existing advice | PASS |
+| 13 | `census_scan_test.dart` (no `features/census/`; the parts import `core/` and `features/log/` only; the choice on the guard's list; every wait in `features/log/census/` checked); `test/core/layers_test.dart`; the system bar guard and scan. QA read `entry_screen.dart`'s and the form's new waits: each `ask()` first, `asked.still` after | PASS |
+
+**What the brief asked to check.**
+
+- **The form chosen at the route:** AC1 and AC2 above.
+- **The one session (D42):** the part's inputs join the form's as one
+  `FormInput` with the part as a listenable; the counts table gives its
+  rows and each non-empty cell's text. A count, a species added, a kind
+  added and the name each ask; a choice left without a kind doesn't.
+  Probes Q4 and Q5 show the tests depend on both.
+- **Saves:** AC7 above. `_openedEntry` is read from the form's own values
+  as it opens (as shown, so a value the form can't show differently isn't
+  rewritten), with the stored fields as the fallback. One exception is
+  observation 17.
+- **Observation 9:** the row shows only while `widget.census?.kind` is
+  null (Q2 caught), and Save is one-shot through `FormSession.save`'s
+  phase (the developer's double-tap and held-write tests).
+- **`CensusService._applyDetail`'s new case:** `(null, added)` runs
+  `_addDetail` inside `update`'s one `db.transaction`, after the entry's
+  fields and links; QA's trigger tests show a failing survey, counts or
+  harvest insert leaves the entry, its `changes` rows and every census
+  table as they were. Swallowing the error there (Q1) fails three tests.
+- **The Entry screen's part and the delete question with "Undo":** AC8
+  and AC9 above.
+- **AC10:** above.
+- **320 dp at 200% text, light and dark:** AC11 above.
+- **AC12 and AC13:** above.
+- **`entry_form_screen.dart`'s refactor.** QA compared the build before
+  (`620a035~1`) and after, ignoring whitespace: the plain form's fields
+  are the same widgets, with the same validators, keys and callbacks, in
+  the same order (heading or Activity and "What was done", "Date", "Date
+  range", the range's two dates, "Amount", "Hours worked", "Cost",
+  "Performed by", "Notes", "Location on map", "Photos", "Receipts and
+  documents"). `_entryFields` builds the same `EntryFields` the old
+  `_write` built for new and edited work, and a form without a part saves
+  through `EntryService.add` or `update` as before. The only plain-form
+  changes: the Activity dropdown is locked while the entry has a detail
+  row, and `_inputs()` ends with a `null` for no part. No existing test
+  was weakened or removed: under `test/`, S07-7's diff only adds lines,
+  except one comment line in `census_providers_test.dart`. Swapping "Amount" and "Hours
+  worked" (Q13) is caught only by QA's new order test; the existing log
+  form tests don't pin the order.
+- **Known and not a defect:** S07-21's "More species": no S07-7 test pins
+  the fold as bundled-only (the counts table tests pick listed species).
+
+**Probes.** Each changed one line of `app/lib/`, ran the files named (the
+developer's and QA's for that unit), and was restored with `git checkout`.
+
+| # | The change | Caught by |
+| --- | --- | --- |
+| P1 | A stored date that isn't a real date reads "the beginning" | `visible_acres_test.dart`, `visible_acres_screen_test.dart`, QA's unit (3) and sheet tests |
+| P2 | Miles 0.10 apart advise | `census_advice_test.dart` (2), the screen's test, QA's unit test |
+| P3 | A measurement on the change's day advises | `census_advice_test.dart`, the sheet's test, QA's unit test |
+| P4 | Every later place counts as a change of shape | `census_advice_test.dart`, QA's unit test |
+| P5 | Every row compared with today's line | The screen's test, QA's screen test |
+| P6 | "From the beginning" on for every new measurement | `measurement_editor_test.dart` (2) |
+| P7 | A date that isn't a real date replaced by today in the editor | QA's editor test, the screen's observation 7 test |
+| P8 | The sheet reads today on every map | The sheet's tests (2), QA's sheet tests (2) |
+| P9 | The screen ignores the measurements' error | QA's screen test only |
+| P10 | The editor ignores the measurements' error | QA's editor test only |
+| P11 | The delete box's answer used without the route check | The AC10 scan |
+| P12 | The route-changed advice only on a year's map | The sheet's test, QA's sheet test |
+| Q1 | `_applyDetail`'s new case swallows a failed insert | `census_service_test.dart`, QA's service tests (2) |
+| Q2 | The row shows on an entry with a detail row | `census_form_test.dart` (2) |
+| Q3 | A census edit's opened entry is the entry now | `census_form_test.dart` (2), QA's form test |
+| Q4 | The part's inputs leave the session | `census_form_test.dart` (2) |
+| Q5 | The cells' text leaves the session | `census_form_test.dart` |
+| Q6 | The lines' key compared by identity | `entry_tile_test.dart`, `census_providers_test.dart`, QA's list tests |
+| Q7 | Unknown species not added up | `census_line_test.dart` |
+| Q8 | A saved entry's named kind asked, a new one's added | `census_form_test.dart` |
+| Q9 | The survey name not proposed | `census_form_test.dart` (8) |
+| Q10 | The delete question doesn't name the counts | `census_entry_view_test.dart` (3) |
+| Q11 | An error under the closed fold doesn't open it | `census_form_test.dart` |
+| Q12 | "Its counts and 1 photo is deleted with it." | `photo_item_test.dart` |
+| Q13 | The plain form's "Hours worked" before "Amount" | QA's form test only |
+| Q14 | Every entry's id in the lines' query | `census_providers_test.dart` (2) |
+| Q15 | The proposed amount opens the fold | `census_form_test.dart` (4) |
+| Q16 | A species already in the table added again | `census_form_test.dart` (2) |
+
+QA's tests are the only ones that catch P9, P10 and Q13, and they also
+catch P1, P2, P3, P4, P5, P7, P8, P12, Q1, Q3 and Q6.
+
+**The developer's readings (none settled yet).**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. "The census part comes first": after the heading; for unplanned work after "Activity" and "What was done", "Activity" locked to Census | **Agreed.** For unplanned work "Activity" is what makes the form a census form, and the row and the part sit in one place in both cases |
+| 2. "More details" opens for a value of the user's; the proposed amount isn't one | **Agreed.** Otherwise every survey under an "each" practice would open the fold for the "1" the form itself wrote. On "Edit entry" an amount equal to the proposal reads as the form's; nothing is lost, as the fold keeps its fields built and opens on an error (Q15 shows the tests depend on it) |
+| 3. A kind the practice names but isn't built is "a census practice without a kind" | **Agreed**, as long as S07-8, S07-10 and S07-11 each add their line to `builtCensusParts` (each repeats AC2) |
+| 4. "Edit entry" of a detail row of a kind not built is the plain form without the row, activity locked, Save through `EntryService`, the detail row left | **Agreed.** It is D57's split (the entry owns its fields) and keeps observation 9's rule; the Entry screen still shows the record's heading and counts |
+| 5. AC10's query covers the list's census-activity entries, plain ones included; a list with none reads nothing; unreadable lines leave the list without them; the Entry screen's and the table's existing messages | **Agreed.** A plain census entry can gain a detail row, so it must be in the query (Q14 shows the tests pin it). Hiding the list for want of its lines would be worse than showing it without them |
+| 6. Home's "Recent entries" and the Entries tab share one query; a feature's "Log entries" is one query across years | **Agreed**; the tile tests count one `watchSummaries` call in each case |
+| 7. The Entry screen: classes of 0 left out; a several-class species with one counted shows its total ("Feral hog: 2 sows (2)"); the harvest part is its heading and its tile line until S07-11 | **Agreed.** "Texts and labels"' "a species with one class" is a one-class label set ("Songbirds: 12"), not one class counted |
+| 8. QA round 1's observation 3 done | **Agreed**, confirmed above |
+| 9. "Observers" on the census form only; the Entry screen keeps "Performed by" and "Amount" | **Agreed** for now: "Texts and labels" names the form only. It belongs on the owner's review of Sprint 7's texts on the phone |
+| 10. Cells 132 dp times the text size; "12.0" refused by its message, not a keyboard filter | **Agreed.** "Fields and their rules" says a whole-number field refuses "12.0"'s point with "Enter a whole number from …"; a filter would hide the reason. The AC11 tests show the cells keep their width at 200% |
+
+### Defects (round 4)
+
+**D07-3 (S07-6, minor): a spotlight route whose measurements can't be
+read shows no line and no message on its sheet.**
+
+- Steps: QA's skipped test `feature_sheet_qa_test.dart`, "QA S07-6 AC1
+  (round 4, D07-3): a spotlight route whose measurements can't be read
+  says "This feature couldn't be loaded." on its sheet" (a
+  `RouteVisibilityRepository` whose `watchMeasurementsFor` errors; open
+  the route's sheet on the Map tab). Remove its `skip: true` to run it.
+- Expected (AC1, and the developer's reading 6, "This feature couldn't be
+  loaded." (the sheet's, when the route or its measurements can't be
+  read)): the sheet says "This feature couldn't be loaded.", in the
+  visible acres line or in place of the sheet.
+- Actual: `_routeAcres` reads `ref.watch(routeMeasurementsProvider(…))
+  .value`, which is null on an error, so a spotlight route gets
+  `_RouteAcres(line: null)`: no line, no message, and the "Visible acres"
+  button still shows, as while loading. A line of another type shows
+  neither. The screen and the editor do show the message (QA's tests).
+- Found by the test above; the developer's tests cover the screen's and
+  the editor's messages, but not the sheet's.
+
+### Observations (round 4)
+
+16. **A list or "Edit entry" can drop to its loading state when a census
+    entry or a survey comes (S07-7; low; a phone check).**
+    `entryRowsProvider` and `featureEntryRowsProvider` return a bare
+    `AsyncLoading` while `censusLinesProvider`'s key (the list's census
+    entry ids) is new, and `entryCensusProvider` does the same while a
+    new survey's `surveyLinesProvider` loads; by the code, `EditEntryScreen`
+    then shows its spinner in place of the form. In the tests the first value
+    comes before the next frame, so QA's tests see no spinner: the
+    Entries list keeps its rows and its scroll position when a census
+    entry is added, and the row's Save on "Edit entry" closes the form
+    once. On the phone, drift's queries run on their own isolate, so for
+    a frame the Entries tab, Home's "Recent entries" or a feature's "Log
+    entries" may show a spinner, or lose its scroll position, after a
+    census entry is saved, deleted or brought back with "Undo"; and a
+    survey added to an entry by another writer while its "Edit entry" is
+    open would rebuild the form, losing what was typed (not reachable
+    before sync). Suggested: keep the previous lines while new ones load
+    (`copyWithPrevious`, or watching the lines without returning loading
+    once the list has rows). For S07-8's developer or a later clean-up;
+    phone check below.
+17. **A census entry stored with a date range loses its end date on "Edit
+    entry" (S07-7; low; for the analyst).** The census form has one
+    date, and `_setPart` turns "Date range" off as the form opens, after
+    `_openCensus` read the values the form opened with. So a Save of any
+    other field writes the end date as the start date (QA's "(as built,
+    observation 17)" test: Aug 1 to Aug 5 becomes Aug 1 to Aug 1 when only
+    the notes change), which D41 says a Save doesn't do. This build's
+    forms don't write such an entry: the row hides while "Date range" is
+    on, and no census form sends a range. But `CensusService.add` and
+    `addDetail` don't refuse one, and a restored backup or a later sync
+    could bring one in. Suggested: read the opened values after the part
+    is set, or keep the stored end date when the form has one date; or
+    have the census write path refuse a range (a validation, "date ranges
+    crossing Dec 31" being one already).
+
+### For the owner (round 4)
+
+Nothing to decide. Two phone checks join the sprint file's list:
+
+- Observation 16: on the phone, with a few screens of entries in the
+  Entries tab, scroll down, open a census entry, delete it and tap "Undo";
+  then log another survey from the tab. Does the list flash a spinner or
+  jump to the top?
+- S07-6 on the phone, as its handoff asks: draw a spotlight route, open
+  its sheet, "Visible acres", "Add a measurement" (no criterion of S07-6
+  needs a device; this is the texts' review, O67's pattern).

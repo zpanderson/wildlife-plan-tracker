@@ -1606,7 +1606,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-6 Routes and visible acres (CEN-3)
 
-Status: Ready for QA
+Status: Failed QA (QA round 4, 2026-12-15: D07-3, minor: the sheet shows no line and no message when the route's measurements can't be read; AC2 to AC10 pass, AC1 fails on that clause; QA round 2's observation 7 handled; `docs/qa/sprint-07-report.md`)
 Traces: CEN-3, MAP-2, NFR-5, NFR-15, D18, D35, D37, D38, D40, D42, D45, D47, D48, D61, D64, O18, O75; design 6.1 ("Routes and visible acres"), 6.5, 6.6
 
 As a landowner, I want to keep my spotlight route's visible acres with
@@ -1826,7 +1826,7 @@ the route, so that every count on it can work out acres per deer.
 
 ### S07-7 Census in "Log work" and on the entry screens
 
-Status: Ready for QA
+Status: Done (QA round 4, 2026-12-15: AC1 to AC13 pass, no defect; QA round 1's observation 3 closed; observations 16 and 17; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1 (a custom survey), CEN-8, LOG-1, LOG-2, LOG-5, LOG-7, LOG-8, LOG-9, PLN-11, NFR-3, NFR-14, NFR-15, D10, D31, D41, D42, D45, D48, D57, D59, O75; design 6.1, 6.4
 
 As a landowner, I want to log census work from "Log work" with its
