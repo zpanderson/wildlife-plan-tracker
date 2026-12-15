@@ -7,6 +7,7 @@ import '../../../core/domain/census/census_texts.dart';
 import 'census_part.dart';
 import 'count_part.dart';
 import 'count_view.dart';
+import 'observation_part.dart';
 import 'other_survey_part.dart';
 
 /// Makes a kind's part for a form.
@@ -18,6 +19,7 @@ typedef CensusPartMaker = CensusPart Function(CensusPartSetup setup);
 /// and S07-11 each add a line.
 final Map<CensusKind, CensusPartMaker> builtCensusParts = {
   CensusKind.count: CountPart.new,
+  CensusKind.observation: ObservationPart.new,
   CensusKind.otherSurvey: OtherSurveyPart.new,
 };
 

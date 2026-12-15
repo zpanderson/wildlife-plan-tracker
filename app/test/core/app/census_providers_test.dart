@@ -1,6 +1,7 @@
 // S07-5 (notes): the one provider of a property's listed species: the
 // file's `listed` for a species with no row, else the row's, following
 // the rows as they change. S07-7 AC10: the entry tiles' census lines.
+// S07-10 AC6: a year of 500 observations.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
@@ -197,6 +198,45 @@ void main() {
       expect(surveys.watched, hasLength(1));
     });
   });
+
+  test('S07-10 AC6: a year of 500 observations: every row carries its line, '
+      'from one query for the whole list', () async {
+    final (app, property, _) = await censusApp();
+    final surveys = CountingSurveyRepository(app);
+    final census = censusServiceWith(app, surveys);
+    final ids = await logObservations(
+      app,
+      property.id,
+      count: 500,
+      census: census,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        ...app.overrides,
+        censusServiceProvider.overrideWithValue(census),
+      ],
+    );
+    addTearDown(container.dispose);
+    final provider = entryRowsProvider((propertyId: property.id, year: 2026));
+    final keep = container.listen(provider, (_, _) {});
+    addTearDown(keep.close);
+    // The rows show at once; the lines join them when the one query answers.
+    for (var i = 0; i < 400; i++) {
+      final rows = container.read(provider).value;
+      if (rows != null &&
+          rows.length == 500 &&
+          rows.every((row) => row.censusLine != null)) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    final rows = container.read(provider).requireValue;
+    expect({for (final row in rows) row.entry.id}, ids.toSet());
+    expect(rows.map((row) => row.censusLine).toSet(), {observationTileLine});
+    expect(surveys.watched, hasLength(1));
+    expect(surveys.watched.single.toSet(), ids.toSet());
+    expect(surveys.reads, 0);
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
 
 /// Census surveys whose tiles' query fails, with an [Exception] (v0.6.0

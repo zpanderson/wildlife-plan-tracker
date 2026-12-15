@@ -2437,7 +2437,7 @@ I keep my eyes on the field and lose nothing if the phone locks.
 
 ### S07-10 Observations (CEN-1)
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-1, LOG-2, MAP-5, NFR-3, D19, D41, D57, O79; design 6.1 ("An observation"), 6.4
 
 As a landowner, I want to note deer I see from a feeder or the truck, so
@@ -2472,6 +2472,121 @@ that daylight sightings add to the herd's ratios.
 - The observation reuses S07-7's counts table and adds one field.
 - Observations feed S07-12's "With daylight observations" line and
   S07-13's table; neither is built here.
+
+**Handoff** (developer, 2026-12-15)
+
+Paths under `app/`.
+
+What changed:
+
+- `lib/features/log/census/observation_part.dart` (new): `ObservationPart`,
+  "Observed from" (five `ChoiceChip`s in a `Wrap`, keys
+  `observed-from-<word>`; tapping the selected one leaves none) and S07-7's
+  counts table; saved as a `census_surveys` row of method `incidental`.
+  "Edit entry" passes every other column as opened (D41).
+- `lib/features/log/census/census_parts.dart`: one line,
+  `CensusKind.observation: ObservationPart.new` (and its import).
+- `lib/features/log/census/census_part.dart`: one no-op hook,
+  `featuresChanged(List<MapFeatureType> types)`, for AC3.
+- `lib/features/log/entry_form_screen.dart` (22 lines, additive):
+  `_tellPartFeatures()` gives the part the types of the features under
+  "Location on map": from `_setPart`, after "Location on map"'s picker
+  returns, and from a `ref.listenManual` on `propertyMapFeaturesProvider`
+  (the features load after the form opens).
+- `lib/features/log/census/census_entry_view.dart`: an observation's lines
+  start with "Observed from: Feeder" (one list entry, before the counts).
+  No `observation_view.dart` was needed (the file list's plan).
+- `lib/core/domain/census/observation.dart` (new, pure):
+  `observedFromLabel`, `observedFromLine`, `observedFromOf(MapFeatureType)`,
+  `proposedObservedFrom`. `census_advice.dart` and `census_texts.dart` are
+  untouched.
+- AC5 needed no code: S07-7's frame proposes "Incidental observation" and
+  the amount (S07-3 AC15) for the kind.
+
+Tests, by AC:
+
+1. `test/features/log/census/observation_part_test.dart`, group "S07-10
+   AC1" (6: "Pick a practice"; Home's "Scheduled in December" and "Overdue
+   practices"; the Agenda; a chore notification with v0.6.0's route; "Log
+   work here" on a stand; the row offering "Observation").
+   `census_form_test.dart`: S07-7 AC4's choice test now expects
+   "Observation" offered (renamed "S07-7 AC4, S07-10 AC1: ..."), and S07-7
+   AC1's "kind not built" test now checks only that `count` isn't built,
+   not the whole map.
+2. `observation_part_test.dart`, group "S07-10 AC2" (3: the fields; Save
+   of a new observation with its feature, place and counts; "Edit entry"
+   with its place, the discard question and a changed place saved);
+   `test/core/domain/census/observation_test.dart` (the labels).
+3. `observation_part_test.dart`, group "S07-10 AC3" (10: opened at a
+   feeder, a food plot, a blind or stand; proposed once from "Location on
+   map"; the user's choice stays; a cleared place isn't proposed again;
+   another type and two places propose nothing; the proposal isn't a
+   change; "Edit entry" proposes nothing; the row on a saved plain entry at
+   a feeder); `observation_test.dart` (2).
+4. `test/features/log/census/census_entry_view_test.dart`, group "S07-10
+   AC4" (2: "Observation", "Observed from: Feeder" and its counts; an
+   unknown word shown as stored, none recorded shows no line);
+   `observation_part_test.dart`, group "S07-10 AC4" (2: an unknown word
+   reads as none and a Save of notes and counts leaves it and the survey
+   row unwritten; a chosen place replaces it); `observation_test.dart` (1).
+5. `observation_part_test.dart`, group "S07-10 AC5" (3: "What was done"
+   proposed and kept when typed; "Counts as" 1 for `each`; blank for
+   `hours`).
+6. `test/core/widgets/entry_tile_test.dart` (1, widget: 500 observations,
+   the Entries tab's one `watchSummaries` call with the 500 ids, no
+   `getSummaries`, fewer than 100 tiles built, built within 1 s);
+   `test/core/app/census_providers_test.dart` (1, unit: the year's 500 rows
+   each carry the line, from one query).
+
+Shared helper: `logObservations` and `observationTileLine`, appended to
+`test/support/census_form_helpers.dart`.
+
+How to verify: `flutter test test/features/log/census
+test/core/domain/census/observation_test.dart
+test/core/widgets/entry_tile_test.dart test/core/app/census_providers_test.dart`.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean; `build_runner` not needed (no
+table changed). Committed shards, one at a time, `TMPDIR` on disk:
+`dart run tool/test_shards.dart --shard k --of 3 --run -- -j 4`: shard 1
+of 3, 274 files, 4,186 passed and 1 skipped; shard 2 of 3, 273 files,
+3,515 passed and 8 skipped; shard 3 of 3, 273 files, 3,638 passed and 3
+skipped. Before them, `test/features/log`, `entry_tile_test.dart`,
+`census_providers_test.dart`, `test/core/domain/census` and
+`layers_test.dart`: 721 passed and 1 skipped.
+
+Merge notes for S07-8 (Developer 1): `census_parts.dart` gains one line
+each; both stories edit S07-7's choice test in `census_form_test.dart`
+(S07-8 will also expect "Spotlight count") and S07-7 AC1's "kind not
+built" test (which S07-8 makes untrue for `count`); `census_entry_view.dart`'s
+last `_Part(...)` call is the one place this story changed there.
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. AC6's "the time the existing list's test allows": no test of the
+   Entries list has a time limit (searched `test/` for timers and large
+   lists). The test uses NFR-3's home screen limit, 1 s (with 5,000
+   entries), for the Entries tab's build with 500 observations, and checks
+   the list is lazy (fewer than 100 tiles built). The analyst may name
+   another limit.
+2. AC3's "proposed from it once": only for an observation being added (a
+   new entry, or the row on a saved plain entry), never on "Edit entry" of
+   a saved observation; it is proposed the first time a qualifying feature
+   is under "Location on map" (when the form opens, or when one is
+   chosen later) while the user hasn't touched a chip, and never again,
+   even if the features change or the user clears it.
+3. Several linked features naming different places (a feeder and a blind)
+   propose nothing; features naming one place, with others of other types,
+   propose it.
+4. The proposal isn't a change of the user's (as S07-7's reading 2 for the
+   amount): leaving a form whose only difference is a proposed place asks
+   nothing. Choosing a feature is itself a change, as before.
+5. "Observed from" can be cleared by tapping the selected chip (not
+   recorded). On a stored word this build doesn't know, no chip is
+   selected; leaving none selected keeps the stored word, and only a
+   chosen place replaces it.
+6. The Entry screen shows no "Observed from" line when none is recorded,
+   and the line comes before the counts.
 
 ### S07-11 Harvest records (CEN-6)
 

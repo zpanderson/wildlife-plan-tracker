@@ -4,6 +4,7 @@ import '../../../core/data/census_service.dart';
 import '../../../core/domain/census/census_kinds.dart';
 import '../../../core/domain/census/census_records.dart';
 import '../../../core/domain/census/count_lines.dart';
+import '../../../core/domain/map/map_feature.dart' show MapFeatureType;
 
 /// What a census part starts from (S07-7; design 6.1): the form's property
 /// and planned practice, and, on "Edit entry" of a census entry, the
@@ -136,6 +137,11 @@ abstract class CensusPart extends ChangeNotifier {
 
   /// The run's miles, for the proposed amount (S07-3 AC15).
   double? get miles => null;
+
+  /// The types of the features under "Location on map", given once the
+  /// property's features are read and again whenever the chosen features
+  /// change. A part may propose from them (S07-10 AC3: "Observed from").
+  void featuresChanged(List<MapFeatureType> types) {}
 
   /// The part's fields, shown first in the form.
   Widget build(BuildContext context);

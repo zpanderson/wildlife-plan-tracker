@@ -326,7 +326,8 @@ void main() {
         ))
           (tile.title! as Text).data,
       ];
-      expect(options, ['Spotlight count', 'Other survey']);
+      // S07-10 (2026-12-14, at the merge): "Observation" is built too.
+      expect(options, ['Spotlight count', 'Observation', 'Other survey']);
       await tester.tap(kindOption(CensusKind.count));
       await tester.pumpAndSettle();
       expect(countPart, findsOneWidget);
