@@ -187,13 +187,14 @@ void main() {
       expect(censusRow, findsNothing);
     });
 
-    testWidgets('S07-7 AC1: a kind not built yet ("Spotlight counts" with the '
-        'built parts) or none (a practice typed by hand, unplanned census '
-        'work) opens the Log work form with the row', (tester) async {
+    testWidgets('S07-7 AC1: a kind not built yet ("Spotlight counts" with a '
+        'map without the count) or none (a practice typed by hand, unplanned '
+        'census work) opens the Log work form with the row', (tester) async {
       useTallScreen(tester);
       final (app, _, practices) = await censusApp();
-      await pumpCensusApp(tester, app);
-      expect(builtCensusParts.keys, [CensusKind.otherSurvey]);
+      // S07-8 (2026-12-14): the built parts have the count now, so the map
+      // without it stands for a kind not built.
+      await pumpCensusApp(tester, app, parts: otherSurveyOnly);
 
       for (final route in [
         AppRoutes.logPractice(practices[0].practiceKey),
@@ -236,8 +237,8 @@ void main() {
     });
 
     testWidgets('S07-7 AC1: an entry whose detail row is of a kind not built '
-        '(a spotlight survey from a later build) edits as the plain form, '
-        'with no row (observation 9)', (tester) async {
+        '(a spotlight survey, with a map without the count) edits as the '
+        'plain form, with no row (observation 9)', (tester) async {
       useTallScreen(tester);
       final (app, property, practices) = await censusApp();
       final entry = await plainCensusEntry(
@@ -246,7 +247,8 @@ void main() {
         practice: practices[0],
       );
       await seedSurvey(app, entry.id, method: CensusMethods.spotlight);
-      await pumpCensusApp(tester, app);
+      // S07-8 (2026-12-14): the count is built now; the map without it.
+      await pumpCensusApp(tester, app, parts: otherSurveyOnly);
       await pushTo(tester, AppRoutes.editEntry(entry.id));
 
       expect(appBarText('Edit entry'), findsOneWidget);
@@ -262,7 +264,8 @@ void main() {
     final (app, property, _) = await censusApp();
     final entry = await plainCensusEntry(app, property.id);
     await seedSurvey(app, entry.id, method: CensusMethods.spotlight);
-    await pumpCensusApp(tester, app);
+    // S07-8 (2026-12-14): the count is built now; the map without it.
+    await pumpCensusApp(tester, app, parts: otherSurveyOnly);
     await pushTo(tester, AppRoutes.editEntry(entry.id));
 
     expect(censusRow, findsNothing);
@@ -385,7 +388,8 @@ void main() {
         'survey") with "Cancel", which adds nothing', (tester) async {
       useTallScreen(tester);
       final (app, _, practices) = await censusApp();
-      await pumpCensusApp(tester, app);
+      // S07-8 (2026-12-14): the count is built now; the map without it.
+      await pumpCensusApp(tester, app, parts: otherSurveyOnly);
       await openPractice(tester, practices[1]);
 
       await tapShown(tester, censusRow);

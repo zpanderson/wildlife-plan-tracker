@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/census/census_records.dart';
 import '../../domain/census/count_lines.dart';
+import '../../domain/census/count_runs.dart' show LoggedRun;
 import '../../domain/census/census_validation.dart' show countTimeError;
 import '../../domain/ids.dart';
 import '../../domain/write_refusal.dart';
@@ -254,6 +255,54 @@ class CensusSurveyRepository extends StampedRepository {
           );
         }
       }
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // A property's spotlight counts (S07-8)
+
+  /// Property [propertyId]'s live spotlight counts (S07-8 AC2, AC6): each
+  /// live survey of method `spotlight` whose entry is live, with the
+  /// entry's date and observers, when the survey was made, and the
+  /// features the entry names by live links. Emits again whenever a
+  /// survey, an entry or a link changes. In no order.
+  Stream<List<LoggedRun>> watchSpotlightRuns(String propertyId) {
+    final s = db.censusSurveys;
+    final e = db.logEntries;
+    final f = db.entryFeatures;
+    final query =
+        db.select(s).join([
+          innerJoin(e, e.id.equalsExp(s.logEntryId) & e.deletedAt.isNull()),
+          leftOuterJoin(
+            f,
+            f.logEntryId.equalsExp(s.logEntryId) & f.deletedAt.isNull(),
+          ),
+        ])..where(
+          s.propertyId.equals(propertyId) &
+              s.method.equals(CensusMethods.spotlight) &
+              s.deletedAt.isNull(),
+        );
+    return query.watch().map((rows) {
+      final runs = <String, LoggedRun>{};
+      final features = <String, Set<String>>{};
+      for (final row in rows) {
+        final survey = row.readTable(s);
+        final entry = row.readTable(e);
+        runs.putIfAbsent(
+          entry.id,
+          () => LoggedRun(
+            entryId: entry.id,
+            date: entry.startDate,
+            createdAt: survey.createdAt,
+            observers: entry.performedBy,
+            featureIds: features.putIfAbsent(entry.id, () => {}),
+          ),
+        );
+        if (row.readTableOrNull(f)?.mapFeatureId case final id?) {
+          features[entry.id]!.add(id);
+        }
+      }
+      return runs.values.toList();
     });
   }
 

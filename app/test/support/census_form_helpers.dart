@@ -44,6 +44,14 @@ final Map<CensusKind, CensusPartMaker> spotlightOpensOtherSurvey = {
   CensusKind.otherSurvey: OtherSurveyPart.new,
 };
 
+/// A test-only map with the Other survey part alone (S07-7 AC1, AC4): the
+/// count is a kind not built. Until S07-8 this was the built map; S07-8
+/// (2026-12-14) built the count, so the tests of a kind not built give
+/// this map.
+final Map<CensusKind, CensusPartMaker> otherSurveyOnly = {
+  CensusKind.otherSurvey: OtherSurveyPart.new,
+};
+
 /// A census practice: [description] under Census, in [unit], from the
 /// catalog entry [catalogKey] (null: typed by hand), with [window].
 PracticeFields censusPractice(

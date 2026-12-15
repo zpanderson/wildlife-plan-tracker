@@ -150,6 +150,8 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       if (practice == null) {
         return _Message("This practice isn't in your plan for $year.");
       }
+      final proposals = _censusProposals(propertyId, practice.activity);
+      if (proposals == null) return const _Message(null);
       _keep(propertyId, year);
       return _EntryForm(
         key: ValueKey('log-$key'),
@@ -159,10 +161,13 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         planned: _plannedOf(practice),
         activity: practice.activity,
         featureIds: {?widget.mapFeatureId},
+        proposals: proposals,
       );
     }
     final forActivity = widget.activity;
     if (forActivity == null) return const _Message('Choose a practice first.');
+    final proposals = _censusProposals(propertyId, forActivity);
+    if (proposals == null) return const _Message(null);
     _keep(propertyId, year);
     return _EntryForm(
       key: const ValueKey('log-unplanned'),
@@ -171,7 +176,37 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       plans: plans,
       activity: forActivity,
       featureIds: {?widget.mapFeatureId},
+      proposals: proposals,
     );
+  }
+
+  /// The census proposals the form was first shown with, kept from then
+  /// on, as its property and year are.
+  Map<CensusKind, Object?>? _proposals;
+
+  /// What a new census record of each kind built proposes (S07-8 AC2), for
+  /// census work; null while it loads, so the form opens with it and its
+  /// discard question compares with it (D42). A kind whose proposals can't
+  /// be read proposes nothing. Other work proposes nothing. Once the form
+  /// shows, it keeps what it was shown with: a count saved meanwhile (the
+  /// form's own Save) never takes the form away to load again.
+  Map<CensusKind, Object?>? _censusProposals(
+    String propertyId,
+    Activity activity,
+  ) {
+    if (_proposals case final kept?) return kept;
+    if (activity != Activity.census) return _proposals = const {};
+    final parts = ref.watch(censusPartsProvider);
+    final found = <CensusKind, Object?>{};
+    for (final MapEntry(key: kind, value: read) in censusProposals.entries) {
+      if (!parts.containsKey(kind)) continue;
+      final value = ref.watch(
+        read((propertyId: propertyId, featureId: widget.mapFeatureId)),
+      );
+      if (!value.hasValue && !value.hasError) return null;
+      found[kind] = value.hasError ? null : value.value;
+    }
+    return _proposals = found;
   }
 }
 
@@ -313,6 +348,7 @@ class _EntryForm extends ConsumerStatefulWidget {
     this.featureIds = const {},
     this.savedPhotos = const [],
     this.savedDocuments = const [],
+    this.proposals = const {},
   });
 
   final String propertyId;
@@ -345,12 +381,17 @@ class _EntryForm extends ConsumerStatefulWidget {
   /// The edited entry's saved receipts and documents (S03-18 AC1).
   final List<DocumentItem> savedDocuments;
 
+  /// What a new census record proposes, by kind (S07-8 AC2); empty when
+  /// editing.
+  final Map<CensusKind, Object?> proposals;
+
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
 }
 
 class _EntryFormState extends ConsumerState<_EntryForm>
-    with SheetAsking<_EntryForm> {
+    with SheetAsking<_EntryForm>
+    implements CensusFormHost {
   final _formKey = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _hours = TextEditingController();
@@ -437,6 +478,10 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   /// Save (D41); null for new work.
   EntryFields? _openedEntry;
 
+  /// Whether `initState` has run: a part's proposals before then change
+  /// the form's values without a rebuild.
+  var _opened = false;
+
   bool get _isUnplanned => widget.planned == null;
 
   DateTime _today() => ref.read(todayProvider);
@@ -486,6 +531,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     )..addListener(_photosChanged);
     // S07-7 AC1: the census part the form opens with, if any.
     _openCensus();
+    _opened = true;
     // S03-19 AC1: one fix for a new entry, while the user fills in the
     // form; never when editing (NFR-8). The result is ignored once the
     // form has gone.
@@ -541,6 +587,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
           survey: census.survey,
           harvest: census.harvest,
           totals: census.totals,
+          host: this,
         ),
       ),
       propose: false,
@@ -581,6 +628,8 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       CensusPartSetup(
         propertyId: widget.propertyId,
         plannedDescription: widget.planned?.description,
+        host: this,
+        proposals: widget.proposals[kind],
       ),
     ),
     propose: true,
@@ -594,6 +643,9 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     _part = part;
     _activity = Activity.census;
     _range = false;
+    // S07-8 AC2: the part's own proposals (a count's route and observers)
+    // come first, so the amount can follow the route's miles.
+    if (propose) part.propose();
     final proposed = _proposedAmount(part);
     if (propose) {
       if (_amount.text.trim().isEmpty && proposed != null) {
@@ -622,6 +674,45 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     quantity: part.quantity,
     miles: part.miles,
   );
+
+  // -------------------------------------------------------------------------
+  // What a census part reads and changes (S07-8; CensusFormHost)
+
+  @override
+  DateTime get date => _start;
+
+  @override
+  String? get entryId => widget.saved?.id;
+
+  @override
+  Set<String> get featureIds => {..._featureIds};
+
+  @override
+  void setFeatureIds(Set<String> ids) {
+    if (!_opened) {
+      _featureIds = {...ids};
+      return;
+    }
+    setState(() => _featureIds = {...ids});
+  }
+
+  @override
+  TextEditingController get performedBy => _performedBy;
+
+  /// S07-8 AC9: a part added on this form proposes its amount in miles
+  /// again when "Counts as" is empty (a count's route chosen); the user's
+  /// value stays. The amount of a record opened for editing is never
+  /// proposed (S07-3 AC15).
+  @override
+  void proposeAmount() {
+    final part = _part;
+    if (part == null || part.openedDetail != null) return;
+    final unit = _isUnplanned ? _unit : widget.planned?.unit;
+    if (unit != PracticeUnit.miles || _amount.text.trim().isNotEmpty) return;
+    final proposed = _proposedAmount(part);
+    if (proposed == null) return;
+    setState(() => _amount.text = formatNumber(proposed));
+  }
 
   /// Whether a field under "More details" has an error.
   bool _moreHasError() {
@@ -1550,9 +1641,30 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       ],
       // S07-7 AC4: "Add counts or a harvest record", at the top.
       if (_showsCensusRow) _gap(_CensusRow(onTap: _addCensus)),
-      // S07-7 AC6: the census part comes first.
-      if (part != null) _gap(part.build(context)),
-      if (!_range)
+      // S07-7 AC6: the census part comes first; it places the entry's own
+      // fields among its own (S07-8 AC2).
+      if (part != null)
+        ...part.layout(
+          context,
+          CensusFormSlots(
+            date: _dateField(
+              'Date',
+              _startText,
+              EntryField.startDate,
+              end: false,
+            ),
+            performedBy: _gap(performedBy),
+            notes: _gap(notes),
+            locationOnMap: _gap(_locationOnMap()),
+            photos: _gap(photos),
+            moreDetails: _MoreDetails(
+              open: _moreOpen,
+              onToggle: () => setState(() => _moreOpen = !_moreOpen),
+              children: [_gap(amount), _gap(hours), _gap(cost), _gap(receipts)],
+            ),
+          ),
+        ),
+      if (part == null && !_range)
         _dateField('Date', _startText, EntryField.startDate, end: false),
       if (part == null)
         Padding(
@@ -1577,16 +1689,6 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         _gap(_locationOnMap()),
         _gap(photos),
         _gap(receipts),
-      ] else ...[
-        _gap(performedBy),
-        _gap(notes),
-        _gap(_locationOnMap()),
-        _gap(photos),
-        _MoreDetails(
-          open: _moreOpen,
-          onToggle: () => setState(() => _moreOpen = !_moreOpen),
-          children: [_gap(amount), _gap(hours), _gap(cost), _gap(receipts)],
-        ),
       ],
     ];
   }

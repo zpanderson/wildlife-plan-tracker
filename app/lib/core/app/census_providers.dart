@@ -10,6 +10,7 @@ import '../domain/census/census_kinds.dart';
 import '../domain/census/census_line.dart';
 import '../domain/census/census_records.dart';
 import '../domain/census/count_lines.dart';
+import '../domain/census/count_runs.dart' show LoggedRun;
 import '../domain/census/species.dart';
 import '../domain/census/species_list.dart';
 import '../domain/entry_rules.dart';
@@ -232,3 +233,19 @@ final entryCensusProvider = Provider.autoDispose
         ),
       );
     });
+
+// ---------------------------------------------------------------------------
+// A property's spotlight counts (S07-8)
+
+/// Property [propertyId]'s live spotlight counts with their dates,
+/// observers and linked features, as they change (S07-8): the last count a
+/// new count's form proposes from, and the counts the advice on two counts
+/// of one route on one date compares.
+final spotlightRunsProvider = StreamProvider.autoDispose
+    .family<List<LoggedRun>, String>(
+      (ref, propertyId) => ref
+          .watch(censusServiceProvider)
+          .surveys
+          .watchSpotlightRuns(propertyId),
+      retry: noRetry,
+    );

@@ -5,9 +5,12 @@
 library;
 
 import '../advice.dart';
-import '../formatting.dart' show formatDate;
+import '../formatting.dart' show formatDate, formatMonthDay;
 import '../map/geometry.dart' show metersPerMile;
 import '../map/placements.dart';
+import 'census_kinds.dart' show runLengthMinutes;
+import 'count_runs.dart' show RunOnRoute;
+import 'count_texts.dart' show durationText;
 import 'herd_figures.dart' show hundredthsHalfUp, hundredthsText;
 import 'route_rules.dart';
 
@@ -114,5 +117,155 @@ Advice? routeChangedAdvice({
     'The route changed on ${formatDate(shapeChangedOn)}, after its visible '
     'acres were measured. Measure again.',
     referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixL,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// S07-8 AC2: TPWD's two counting rules, above the counts
+
+/// TPWD's two counting rules (Appendix L), shown on the count's form above
+/// the counts as sourced advice (S07-8 AC2; design 6.1).
+const countingRulesAdvice = [
+  Advice.sourced(
+    'TPWD: count a group as Unidentified unless every deer in it can be '
+    'identified.',
+    referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixL,
+  ),
+  Advice.sourced(
+    "TPWD: don't count deer more than 250 yards from the vehicle.",
+    referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixL,
+  ),
+];
+
+// ---------------------------------------------------------------------------
+// S07-8 AC6: a count's advice (design 6.6)
+
+/// "Acres per deer needs the route's visible acres." (sourced, Appendix L;
+/// S07-8 AC6) for a count with no route ([NoRoute]), or with one route
+/// ([OneRoute]) and no [visibleAcres] on its date (no measurement in
+/// effect, or one that gives no acres). Null with acres, and with several
+/// routes, which have their own advice ([severalRoutesAdvice]). The form
+/// offers "Add visible acres" beside it when the count has one route.
+Advice? countAcresAdvice(RunRoute route, {required double? visibleAcres}) {
+  final needs = switch (route) {
+    NoRoute() => true,
+    OneRoute() => visibleAcres == null,
+    SeveralRoutes() => false,
+  };
+  if (!needs) return null;
+  return const Advice.sourced(
+    "Acres per deer needs the route's visible acres.",
+    referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixL,
+  );
+}
+
+/// "This count names two routes. Remove one." (Recommendation; S07-8 AC6;
+/// O18) for a count whose entry names several lines (rule 1); with three
+/// or more, "This count names 3 routes. Remove all but one.". Null with
+/// one route or none.
+Advice? severalRoutesAdvice(RunRoute route) => switch (route) {
+  SeveralRoutes(:final featureIds) when featureIds.length == 2 =>
+    const Advice.recommendation('This count names two routes. Remove one.'),
+  SeveralRoutes(:final featureIds) => Advice.recommendation(
+    'This count names ${featureIds.length} routes. Remove all but one.',
+  ),
+  _ => null,
+};
+
+/// Whether [a] and [b] are the same calendar day.
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// "Two counts of North Loop on Aug 12. If they are one count, delete one:
+/// each adds its acres." (Recommendation; S07-8 AC6; design 6.6) when the
+/// count of entry [entryId] (null: not saved yet) on route [routeId],
+/// named [routeName], on [date] has another live count of [others] on the
+/// same one route on the same date. With three or more, "3 counts of …".
+/// A count with several routes has no route of its own (rule 1), so it
+/// matches none. Null otherwise.
+Advice? sameRouteSameDateAdvice({
+  required String? entryId,
+  required String routeId,
+  required String routeName,
+  required DateTime date,
+  required Iterable<RunOnRoute> others,
+}) {
+  var counts = 1;
+  for (final other in others) {
+    if (other.entryId == entryId) continue;
+    if (other.route != OneRoute(routeId)) continue;
+    if (!_sameDay(other.date, date)) continue;
+    counts++;
+  }
+  if (counts < 2) return null;
+  final many = counts == 2 ? 'Two' : '$counts';
+  return Advice.recommendation(
+    '$many counts of $routeName on ${formatMonthDay(date)}. If they are one '
+    'count, delete one: each adds its acres.',
+  );
+}
+
+/// "The route changed on Jun 1, 2027, after its visible acres were
+/// measured. Measure again." on a count (S07-8 AC6; design 6.5): the
+/// route's advice ([routeChangedAdvice]) on a count dated on or after the
+/// change, [runDate]. A count before the change read the shape it had and
+/// the measurement made for it, so it says nothing.
+Advice? countRouteChangedAdvice({
+  required DateTime? shapeChangedOn,
+  required Iterable<VisibilityMeasurement> measurements,
+  required DateTime runDate,
+}) {
+  if (shapeChangedOn == null) return null;
+  if (workDateText(runDate).compareTo(workDateText(shapeChangedOn)) < 0) {
+    return null;
+  }
+  return routeChangedAdvice(
+    shapeChangedOn: shapeChangedOn,
+    measurements: measurements,
+  );
+}
+
+/// The wind above which TPWD's counting conditions advise (mph).
+const countWindLimitMph = 20;
+
+/// The cloud cover above which TPWD's counting conditions advise (%).
+const countCloudLimitPct = 50;
+
+/// "Wind 25 mph. TPWD: winds under 20 mph." (sourced, "Deer Census
+/// Techniques"; S07-8 AC6) for a count's wind over 20 mph; null at 20 or
+/// under, and with none recorded.
+Advice? countWindAdvice(int? windMph) =>
+    windMph == null || windMph <= countWindLimitMph
+    ? null
+    : Advice.sourced(
+        'Wind $windMph mph. TPWD: winds under $countWindLimitMph mph.',
+        level: AdviceLevel.caution,
+        referenceId: ReferenceIds.tpwdDeerCensusTechniques,
+      );
+
+/// "Cloud cover 80%. TPWD: under 50%." (sourced, "Deer Census
+/// Techniques"; S07-8 AC6) for a count's cloud cover over 50%; null at 50
+/// or under, and with none recorded.
+Advice? countCloudAdvice(int? cloudCoverPct) =>
+    cloudCoverPct == null || cloudCoverPct <= countCloudLimitPct
+    ? null
+    : Advice.sourced(
+        'Cloud cover $cloudCoverPct%. TPWD: under $countCloudLimitPct%.',
+        level: AdviceLevel.caution,
+        referenceId: ReferenceIds.tpwdDeerCensusTechniques,
+      );
+
+/// The length above which a count's times are questioned: 6 hours (O78).
+const countLengthLimitMinutes = 6 * 60;
+
+/// "This count ran 9 h 40 min. Check the times." (Recommendation; S07-8
+/// AC6; O78) for a count longer than 6 hours from [startMinute] to
+/// [endMinute], an end earlier than the start being the next morning
+/// (`runLengthMinutes`). Null at 6 hours or less, and without both times.
+Advice? countLengthAdvice(int? startMinute, int? endMinute) {
+  final length = runLengthMinutes(startMinute, endMinute);
+  if (length == null || length <= countLengthLimitMinutes) return null;
+  return Advice.recommendation(
+    'This count ran ${durationText(length)}. Check the times.',
   );
 }

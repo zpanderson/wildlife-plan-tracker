@@ -15,6 +15,8 @@ final class CensusPartSetup {
     this.survey,
     this.harvest,
     SurveyTotals? totals,
+    this.host,
+    this.proposals,
   }) : totals = totals ?? SurveyTotals.empty;
 
   final String propertyId;
@@ -32,6 +34,67 @@ final class CensusPartSetup {
 
   /// The saved survey's counts: the sums of its live lines.
   final SurveyTotals totals;
+
+  /// The form's own values the part reads and changes (S07-8); null when
+  /// the part is made outside a form (a test).
+  final CensusFormHost? host;
+
+  /// What a new record of the kind proposes, loaded before the form shows
+  /// (`census_parts.dart`'s `censusProposals`; S07-8's `CountProposals`);
+  /// null for a saved record, or when there is nothing to propose.
+  final Object? proposals;
+}
+
+/// What a new record's proposals are read for (S07-8 AC2): the form's
+/// property, and the feature "Log work here" named, if any.
+typedef CensusProposalsKey = ({String propertyId, String? featureId});
+
+/// The Log work form's own values a census part reads and changes (S07-8;
+/// design 6.1): a count's date, its route among the entry's features
+/// (D61), its observers and its amount. The form's fields stay the form's;
+/// a part reads them while it builds and changes them only through these.
+abstract interface class CensusFormHost {
+  /// The entry's date as the form has it now.
+  DateTime get date;
+
+  /// The edited entry's id; null for new work.
+  String? get entryId;
+
+  /// The entry's features as the form has them now.
+  Set<String> get featureIds;
+
+  /// Sets the entry's features; Save writes the links added and removed
+  /// (D41).
+  void setFeatureIds(Set<String> ids);
+
+  /// "Performed by" ("Observers", "Hunter") as typed.
+  TextEditingController get performedBy;
+
+  /// Proposes the amount (S07-3 AC15) from the part as it is now, when
+  /// "Counts as" is empty: a count's miles once its route is chosen.
+  void proposeAmount();
+}
+
+/// The entry's own fields as the form built them, each with its gap, for
+/// a part that places them among its own (S07-8 AC2).
+final class CensusFormSlots {
+  const CensusFormSlots({
+    required this.date,
+    required this.performedBy,
+    required this.notes,
+    required this.locationOnMap,
+    required this.photos,
+    required this.moreDetails,
+  });
+
+  final Widget date;
+  final Widget performedBy;
+  final Widget notes;
+  final Widget locationOnMap;
+  final Widget photos;
+
+  /// "More details": the amount, hours, cost and receipts (S07-7 AC6).
+  final Widget moreDetails;
 }
 
 /// One kind's fields in the Log work form (S07-7; design 6.1 and 6.12): a
@@ -76,4 +139,23 @@ abstract class CensusPart extends ChangeNotifier {
 
   /// The part's fields, shown first in the form.
   Widget build(BuildContext context);
+
+  /// Proposes the part's values from what [CensusPartSetup.proposals]
+  /// holds, once, when the part is added to the form for a new record
+  /// (S07-8 AC2), before the amount is proposed. By default nothing.
+  void propose() {}
+
+  /// The form's fields with the part's, top to bottom (S07-7 AC6): by
+  /// default the part first, then the date, "Performed by", notes,
+  /// "Location on map", photos and "More details". A count places them
+  /// its own way (S07-8 AC2).
+  List<Widget> layout(BuildContext context, CensusFormSlots slots) => [
+    Padding(padding: const EdgeInsets.only(bottom: 16), child: build(context)),
+    slots.date,
+    slots.performedBy,
+    slots.notes,
+    slots.locationOnMap,
+    slots.photos,
+    slots.moreDetails,
+  ];
 }
