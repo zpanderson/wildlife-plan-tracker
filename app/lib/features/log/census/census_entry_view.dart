@@ -7,13 +7,15 @@ import '../../../core/domain/census/census_line.dart';
 import '../../../core/domain/census/census_texts.dart';
 import '../../../core/domain/census/species_list.dart';
 import '../../../core/widgets/entry_texts.dart';
+import 'census_parts.dart';
 
 /// The census part of the Entry screen (S07-7 AC8; design 6.1, "Entries"),
 /// under the entry's fields: the kind's heading ("Other survey"), the
 /// survey's name, and its counts, one line a species ("White-tailed deer:
 /// 14 bucks, 36 does, 22 fawns, 18 unidentified (90)"), or "Nothing
 /// counted"; for a harvest record, its line. A plain entry shows nothing.
-/// S07-8 to S07-12 add each kind's own lines.
+/// S07-8 to S07-12 add each kind's own lines: a kind in
+/// `censusEntryViews` shows its own part instead (a count's, S07-8 AC7).
 class CensusEntryView extends ConsumerWidget {
   const CensusEntryView({
     super.key,
@@ -33,6 +35,10 @@ class CensusEntryView extends ConsumerWidget {
     final record = census.value;
     final kind = record?.kind;
     if (record == null || kind == null) return const SizedBox.shrink();
+    // A kind with a part of its own (S07-8 AC7: a count's).
+    if (censusEntryViews[kind] case final view?) {
+      return view(entryId: entryId, propertyId: propertyId);
+    }
     final species = ref.watch(propertySpeciesListProvider(propertyId));
     if (species.hasError) {
       return _Part(

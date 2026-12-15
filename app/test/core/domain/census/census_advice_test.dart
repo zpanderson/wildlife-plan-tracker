@@ -1,9 +1,11 @@
 // S07-6 AC6: a route's measurement against its map line, and a route
 // that changed after its visible acres were measured (design 6.6;
-// Recommendation, O18; based on Appendix L).
+// Recommendation, O18; based on Appendix L). S07-8 AC2, AC6: a count's
+// counting rules and advice, each at its edges.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_advice.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/count_runs.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/route_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -248,6 +250,229 @@ void main() {
         ),
         isNull,
       );
+    });
+  });
+
+  group("S07-8 AC2: TPWD's two counting rules", () {
+    test('S07-8 AC2: both are sourced advice citing Appendix L', () {
+      expect(
+        [for (final a in countingRulesAdvice) a.text],
+        [
+          'TPWD: count a group as Unidentified unless every deer in it can be '
+              'identified.',
+          "TPWD: don't count deer more than 250 yards from the vehicle.",
+        ],
+      );
+      for (final advice in countingRulesAdvice) {
+        expect(advice.kind, AdviceKind.sourced);
+        expect(advice.referenceId, ReferenceIds.tpwdGuidelinesEpxtAppendixL);
+      }
+    });
+  });
+
+  group("S07-8 AC6: a count's visible acres", () {
+    const needs = "Acres per deer needs the route's visible acres.";
+
+    test('S07-8 AC6: no route advises, sourced from Appendix L', () {
+      final advice = countAcresAdvice(const NoRoute(), visibleAcres: null)!;
+      expect(advice.text, needs);
+      expect(advice.kind, AdviceKind.sourced);
+      expect(advice.referenceId, ReferenceIds.tpwdGuidelinesEpxtAppendixL);
+    });
+
+    test('S07-8 AC6: one route without acres on its date advises; with any '
+        'acres, none', () {
+      expect(
+        countAcresAdvice(const OneRoute('north'), visibleAcres: null)?.text,
+        needs,
+      );
+      expect(
+        countAcresAdvice(const OneRoute('north'), visibleAcres: 0.01),
+        isNull,
+      );
+      expect(
+        countAcresAdvice(const OneRoute('north'), visibleAcres: 420),
+        isNull,
+      );
+    });
+
+    test('S07-8 AC6: several routes have their own advice instead', () {
+      expect(
+        countAcresAdvice(SeveralRoutes(['a', 'b']), visibleAcres: null),
+        isNull,
+      );
+    });
+  });
+
+  group('S07-8 AC6: several routes', () {
+    test('S07-8 AC6: two lines, "This count names two routes. Remove one." '
+        '(Recommendation)', () {
+      final advice = severalRoutesAdvice(SeveralRoutes(['a', 'b']))!;
+      expect(advice.text, 'This count names two routes. Remove one.');
+      expect(advice.kind, AdviceKind.recommendation);
+    });
+
+    test('S07-8 AC6: three, "This count names 3 routes. Remove all but '
+        'one."; one or none, nothing', () {
+      expect(
+        severalRoutesAdvice(SeveralRoutes(['a', 'b', 'c']))?.text,
+        'This count names 3 routes. Remove all but one.',
+      );
+      expect(severalRoutesAdvice(const OneRoute('a')), isNull);
+      expect(severalRoutesAdvice(const NoRoute()), isNull);
+    });
+  });
+
+  group('S07-8 AC6: two counts of one route on one date', () {
+    RunOnRoute run(String id, DateTime date, RunRoute route) =>
+        (entryId: id, date: date, route: route);
+    final aug12 = _day(2026, 8, 12);
+
+    test('S07-8 AC6: another count of the route that day advises "Two counts '
+        'of North Loop on Aug 12. If they are one count, delete one: each '
+        'adds its acres." (Recommendation)', () {
+      final advice = sameRouteSameDateAdvice(
+        entryId: 'this',
+        routeId: 'north',
+        routeName: 'North Loop',
+        date: aug12,
+        others: [
+          run('this', aug12, const OneRoute('north')),
+          run('other', aug12, const OneRoute('north')),
+        ],
+      )!;
+      expect(
+        advice.text,
+        'Two counts of North Loop on Aug 12. If they are one count, delete '
+        'one: each adds its acres.',
+      );
+      expect(advice.kind, AdviceKind.recommendation);
+    });
+
+    test('S07-8 AC6: the count itself, another day, another route and a '
+        "count of several routes don't count", () {
+      expect(
+        sameRouteSameDateAdvice(
+          entryId: 'this',
+          routeId: 'north',
+          routeName: 'North Loop',
+          date: aug12,
+          others: [
+            run('this', aug12, const OneRoute('north')),
+            run('a', _day(2026, 8, 13), const OneRoute('north')),
+            run('b', _day(2026, 8, 11), const OneRoute('north')),
+            run('c', aug12, const OneRoute('creek')),
+            run('d', aug12, SeveralRoutes(['north', 'creek'])),
+            run('e', aug12, const NoRoute()),
+          ],
+        ),
+        isNull,
+      );
+    });
+
+    test('S07-8 AC6: a count not saved yet (no entry) counts against every '
+        'saved one; three make "3 counts of …"', () {
+      expect(
+        sameRouteSameDateAdvice(
+          entryId: null,
+          routeId: 'north',
+          routeName: 'North Loop',
+          date: aug12,
+          others: [
+            run('a', aug12, const OneRoute('north')),
+            run('b', aug12, const OneRoute('north')),
+          ],
+        )?.text,
+        '3 counts of North Loop on Aug 12. If they are one count, delete '
+        'one: each adds its acres.',
+      );
+    });
+  });
+
+  group('S07-8 AC6: the route changed, on a count', () {
+    test('S07-8 AC6: a count on or after the change advises; one before it '
+        "doesn't", () {
+      final measurements = [_measured('m')];
+      final changed = _day(2026, 9, 1);
+      for (final (date, advises) in [
+        (_day(2026, 8, 31), false),
+        (_day(2026, 9, 1), true),
+        (_day(2026, 9, 2), true),
+      ]) {
+        expect(
+          countRouteChangedAdvice(
+            shapeChangedOn: changed,
+            measurements: measurements,
+            runDate: date,
+          )?.text,
+          advises
+              ? 'The route changed on Sep 1, 2026, after its visible acres '
+                    'were measured. Measure again.'
+              : isNull,
+          reason: '$date',
+        );
+      }
+    });
+
+    test('S07-8 AC6: measured on or after the change, or never changed, '
+        'nothing', () {
+      expect(
+        countRouteChangedAdvice(
+          shapeChangedOn: _day(2026, 9, 1),
+          measurements: [_measured('m', from: '2026-09-01')],
+          runDate: _day(2026, 10, 1),
+        ),
+        isNull,
+      );
+      expect(
+        countRouteChangedAdvice(
+          shapeChangedOn: null,
+          measurements: [_measured('m')],
+          runDate: _day(2026, 10, 1),
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group("S07-8 AC6: a count's weather and length", () {
+    test('S07-8 AC6: wind over 20 mph advises, sourced from "Deer Census '
+        'Techniques"; 20 or none, nothing', () {
+      expect(countWindAdvice(20), isNull);
+      expect(countWindAdvice(null), isNull);
+      final advice = countWindAdvice(21)!;
+      expect(advice.text, 'Wind 21 mph. TPWD: winds under 20 mph.');
+      expect(advice.kind, AdviceKind.sourced);
+      expect(advice.referenceId, ReferenceIds.tpwdDeerCensusTechniques);
+      expect(
+        countWindAdvice(25)?.text,
+        'Wind 25 mph. TPWD: winds under 20 mph.',
+      );
+    });
+
+    test('S07-8 AC6: cloud cover over 50% advises; 50 or none, nothing', () {
+      expect(countCloudAdvice(50), isNull);
+      expect(countCloudAdvice(null), isNull);
+      final advice = countCloudAdvice(51)!;
+      expect(advice.text, 'Cloud cover 51%. TPWD: under 50%.');
+      expect(advice.referenceId, ReferenceIds.tpwdDeerCensusTechniques);
+      expect(countCloudAdvice(80)?.text, 'Cloud cover 80%. TPWD: under 50%.');
+    });
+
+    test('S07-8 AC6: over 6 hours, "This count ran 9 h 40 min. Check the '
+        'times." (Recommendation); 6 hours or a time missing, nothing', () {
+      expect(countLengthAdvice(20 * 60, 2 * 60), isNull);
+      expect(
+        countLengthAdvice(20 * 60, 2 * 60 + 1)?.text,
+        'This count ran 6 h 1 min. Check the times.',
+      );
+      final advice = countLengthAdvice(20 * 60, 5 * 60 + 40)!;
+      expect(advice.text, 'This count ran 9 h 40 min. Check the times.');
+      expect(advice.kind, AdviceKind.recommendation);
+      expect(countLengthAdvice(20 * 60, null), isNull);
+      expect(countLengthAdvice(null, 5 * 60), isNull);
+      // An end after midnight is the next morning (O78), not 18 hours back.
+      expect(countLengthAdvice(22 * 60 + 40, 50), isNull);
     });
   });
 }

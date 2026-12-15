@@ -119,6 +119,70 @@ void main() {
     });
   });
 
+  group("S07-8: a property's spotlight counts", () {
+    test('S07-8 AC2, AC6: each live spotlight count with its date, '
+        'observers, when its survey was made and its live links; other '
+        'methods, other properties and deleted rows are left out', () async {
+      final north = await c.route(ranch);
+      final feeder = await c.feeder(ranch);
+      final other = await c.property('Hilltop');
+      final first = await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2026, 8, 12)),
+        spotlight,
+        featureIds: {north, feeder},
+      );
+      c.tick();
+      final second = await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2026, 8, 20), performedBy: null),
+        spotlight,
+      );
+      c.tick();
+      await c.census.add(
+        c.countEntry(ranch),
+        const SurveyFields(method: CensusMethods.incidental),
+      );
+      await c.census.add(c.countEntry(other), spotlight);
+      final deleted = await c.census.add(c.countEntry(ranch), spotlight);
+      await c.entryService.softDelete(deleted.entry.id);
+
+      final runs = await repo.watchSpotlightRuns(ranch).first;
+      final byEntry = {for (final run in runs) run.entryId: run};
+      expect(byEntry.keys.toSet(), {first.entry.id, second.entry.id});
+      final one = byEntry[first.entry.id]!;
+      expect(one.date, DateTime.utc(2026, 8, 12));
+      expect(one.observers, 'Ana');
+      expect(one.featureIds, {north, feeder});
+      final two = byEntry[second.entry.id]!;
+      expect(two.observers, null);
+      expect(two.featureIds, isEmpty);
+      expect(two.createdAt.isAfter(one.createdAt), isTrue);
+    });
+
+    test('S07-8 AC3: an unlinked feature is left out, and the stream emits '
+        'again when a link changes', () async {
+      final north = await c.route(ranch);
+      final creek = await c.route(ranch, 'Creek Road');
+      final count = await c.census.add(
+        c.countEntry(ranch),
+        spotlight,
+        featureIds: {north},
+      );
+      final seen = <Set<String>>[];
+      final done = Completer<void>();
+      final subscription = repo.watchSpotlightRuns(ranch).listen((runs) {
+        seen.add(runs.single.featureIds);
+        if (seen.length == 2 && !done.isCompleted) done.complete();
+      });
+      await pumpEventQueue();
+      c.tick();
+      await c.links.setFeatures(count.entry.id, {creek});
+      await done.future.timeout(const Duration(seconds: 5));
+      await subscription.cancel();
+      expect(seen.first, {north});
+      expect(seen.last, {creek});
+    });
+  });
+
   group('S07-4 AC11: the survey\'s rules run again', () {
     test('S07-4 AC11: a survey out of shape is refused (invalid) on add and on update, writing nothing', () async {
       final entry = await c.data.entries.add(c.countEntry(ranch));

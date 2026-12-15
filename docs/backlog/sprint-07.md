@@ -2083,7 +2083,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-8 The count's form (CEN-1, CEN-3)
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-1, CEN-3, LOG-1, LOG-2, LOG-14, NFR-14, NFR-15, D2, D19, D37, D41, D42, D61, D64, O78; design 6.1 ("A spotlight count", "The count's form"), 6.4, 6.6
 
 As a landowner, I want to record a spotlight count's route, times,
@@ -2149,6 +2149,162 @@ weather and counts, so that the run is complete for TPWD.
   other lines only, leaving points and areas.
 - "Start counting" is S07-9's: until it lands, a count is entered as a
   past count, by typing the table and tapping "Save".
+
+**Handoff** (developer, 2026-12-14)
+
+Built on `876f551`. Every AC is built, the wind and cloud advice
+included (not cut). Paths under `app/`.
+
+What changed:
+
+- `lib/features/log/census/` (new files): `count_part.dart`
+  (`CountPart`: the count's part; `CountProposals` and
+  `countProposalsProvider`, what a new count proposes); `route_field.dart`
+  ("Route", its advice and "Add visible acres"; the picker
+  `showRoutePicker` / `RoutePickerSheet`; `routeChoices`,
+  `routeAcresOn`, `countRouteAdvice`); `count_times.dart` ("Start time",
+  "End time", "Ends after midnight", the length advice);
+  `weather_fields.dart` (the five weather fields, the wind and cloud
+  advice); `count_view.dart` (`CountView`, the Entry screen's part).
+- `census_parts.dart`: the count's line in `builtCensusParts`, and two
+  maps beside it, `censusProposals` (a kind's proposals, read before a
+  new form shows) and `censusEntryViews` (a kind's own Entry screen
+  part). S07-10 and S07-11 add a line to whichever they need.
+- `census_part.dart`, additive: `CensusPartSetup.host` and `.proposals`;
+  `CensusFormHost` (the form's date, entry id, features, "Performed by"
+  and `proposeAmount`); `CensusFormSlots`; `CensusPart.propose()` and
+  `CensusPart.layout()`, whose default is S07-7's order, so Other survey
+  is unchanged.
+- `census_entry_view.dart`: a kind in `censusEntryViews` shows its own
+  part (one `if`).
+- `lib/features/log/entry_form_screen.dart`: `_EntryFormState` implements
+  `CensusFormHost`; a part lays out the form's fields (`part.layout`);
+  `_setPart` calls `part.propose()` before the amount's proposal;
+  `EntryFormScreen` waits for the census proposals of census work before
+  the form shows (so D42's snapshot holds them) and keeps them once shown.
+- `lib/core/domain/census/`: `count_texts.dart` (new: the labels, time,
+  route, weather lines and picker rows, `durationText`); `count_runs.dart`
+  (new: `LoggedRun`, `lastLoggedRun`, `runsOnRoutes`, `withRoute`);
+  `census_advice.dart` (additive, after S07-6's: `countingRulesAdvice`,
+  `countAcresAdvice`, `severalRoutesAdvice`, `sameRouteSameDateAdvice`,
+  `countRouteChangedAdvice`, `countWindAdvice`, `countCloudAdvice`,
+  `countLengthAdvice`).
+- `lib/core/data/repositories/census_survey_repository.dart`:
+  `watchSpotlightRuns(propertyId)` (one joined query: live spotlight
+  surveys of live entries, with date, observers, created time and live
+  links). `lib/core/app/census_providers.dart`: `spotlightRunsProvider`
+  (appended).
+- `test/support/system_bar_surfaces.dart`: the route picker's row (the
+  guard's list; the story's notes say `surface_scan.dart`, as S07-5's and
+  S07-7's did).
+
+Tests, by AC (under `test/`; new files unless named):
+
+1. `features/log/census/census_paths_test.dart`, group "S07-8 AC1" (6:
+   the five paths with the built map, "Log work here" with the route as
+   "Route", and the row offering "Spotlight count").
+2. `features/log/census/count_form_test.dart`, group "S07-8 AC2" (5: the
+   order and proposals, no discard question for proposals; "Log work
+   here" on a line and on a point; nothing to propose; a last route off
+   the map that day; the form keeps what it opened with, failing before
+   the keep was added).
+3. `count_form_test.dart`, "S07-8 AC3" (3: the picker's rows, order and
+   date; a route changes only the line links; several lines);
+   `core/domain/census/count_runs_test.dart` (3);
+   `core/data/census_survey_repository_test.dart`, group "S07-8" (2).
+4. `count_form_test.dart`, "S07-8 AC4" (2: 10:40 PM to 12:50 AM with
+   "Ends after midnight", stored 1360 and 50 on the night it started, and
+   the Entry screen's line; times emptied); `core/domain/census/
+   count_texts_test.dart` (9: times, lengths, routes, weather).
+5. `count_form_test.dart`, "S07-8 AC5" (3: each field at both ends and one
+   past, "72.0", text; the ten words and saving; an unknown word kept).
+6. `core/domain/census/census_advice_test.dart`, the "S07-8" groups (14,
+   each rule at its edges: 20/21 mph, 50/51%, 6 h/6 h 1 min, an end after
+   midnight, same day/next day, measured on the change day);
+   `count_form_test.dart`, "S07-8 AC6" (5: no route, a route without acres
+   and "Add visible acres" opening S07-6's screen, two counts, the route
+   changed, weather and length with Save not blocked);
+   `features/log/census/count_view_test.dart`, "S07-8 AC6" (2).
+7. `count_view_test.dart`, "S07-8 AC7" (3: the lines; the route's link
+   opening the map on the count's date, with the visit card; "No route",
+   "Started …", "Wind calm", "Nothing counted").
+8. `count_form_test.dart`, "S07-8 AC8" (1: differences, a tally's lines
+   kept).
+9. `count_form_test.dart`, "S07-8 AC9" (4: 1 each and the user's value;
+   miles proposed with the route and on choosing one; blank for
+   unplanned work; never on "Edit entry").
+10. `count_form_test.dart`, "S07-8 AC10" (1).
+11. `count_form_test.dart`, "S07-8 AC11" (2, light and dark).
+
+Also changed (S07-7's tests, nothing weakened): four tests that used the
+built parts to stand for "a kind not built" (the count) now give
+`otherSurveyOnly` (`test/support/census_form_helpers.dart`), with a dated
+comment. Shared helpers: `test/support/count_form_helpers.dart` (new;
+its clock is 3 PM local time, so today is Nov 28 in every zone).
+
+How to verify: `flutter test test/features/log/census
+test/core/domain/census test/core/data/census_survey_repository_test.dart
+test/core/system_bar_scan_test.dart test/system_bar_guard_test.dart`. On
+the phone: "Log work", "Spotlight counts", choose a route, type the
+table and the times 10:40 PM to 12:50 AM, Save, open the entry.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean; `build_runner` not needed (no
+table changed). The story's tests (the seven files above) pass with
+`TZ=UTC`, `TZ=America/Chicago` and `TZ=Australia/Sydney` (86 each).
+Committed shards, one at a time, `TMPDIR` on disk (`dart run
+tool/test_shards.dart --shard k --of 3 --run`; shards 2 and 3 with
+`-- --concurrency=2`, after a run was killed for want of memory):
+shard 1 of 3, 273 files, 3,987 passed and 1 skipped; shard 2 of 3, 273
+files, 3,485 passed and 7 skipped; shard 3 of 3, 272 files, 3,862 passed
+and 4 skipped.
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. AC2's order on a count: Date, Route, Observers, the counting rules,
+   the counts table, Start time and End time, the weather, then the
+   entry's Notes and Photos (AC2 doesn't place them), then "More details".
+   "Location on map" doesn't show on a count: "Route" is its place, and
+   points or areas the entry names stay linked, unseen on the form and
+   listed on the Entry screen's "Location on map" as for any entry.
+2. "The last count" is the latest live spotlight survey by its own
+   `created_at`, then entry id. Its route is proposed only when it is one
+   live line on the map on the count's date. "Log work here" on a line
+   names the route; on a point or an area, the last count's route joins
+   it. The proposals are read before a new form shows and kept once it
+   shows; "Edit entry" proposes nothing, and nor does unplanned work whose
+   activity is changed to Census inside the form.
+3. AC9 in miles: proposed when the part is added, from the proposed
+   route's miles on the date (the measurement's miles, else the map's),
+   and again when a route is chosen while "Counts as" is empty, on a new
+   count only. A typed value stays.
+4. AC6's acres advice: with one route, it shows when the date has no
+   visible acres (no measurement in effect, or one giving no acres); with
+   several routes, only their own advice shows. "Add visible acres" pushes
+   S07-6's screen over the form or the Entry screen.
+5. "The route changed on …" shows on a count dated on or after the change
+   (design 6.5, "the runs after that date"); a count before it read the
+   shape and measurement of its night.
+6. "Two counts of …" with three or more reads "3 counts of North Loop on
+   Aug 12. If they are one count, delete one: each adds its acres." A
+   count naming several routes has no route of its own and matches none.
+7. Texts not in "Texts and labels": the clear buttons' tooltips "Clear
+   start time" and "Clear end time"; "None" in "Wind direction" (as
+   "Location on map" says it); the Entry screen's "Ended 11:52 PM" with
+   only an end; "7 h" for whole hours and "0 min"; a picker row with no
+   miles that day, "North Loop · No visible acres". The weather line uses
+   the stored words for the two non-points: "Wind calm", "Wind 6 mph
+   variable"; the picker shows "Calm" and "Variable". A stored word this
+   build doesn't know is shown as stored and kept (D16).
+8. The wind and cloud advice under the form's fields shows only for a
+   value in range; out of range, the field's error shows alone.
+9. AC10: S07-12 isn't built, so "joins that year's season" is tested as
+   the moved entry's date and census year (`censusYearOf`), with its
+   survey kept.
+10. The Entry screen's part for a count replaces S07-7's generic part for
+    that kind (`censusEntryViews`); its counts read as S07-7's
+    (`surveyCountLines`), so "Feral hog: 2 unidentified (2)" (S07-7's
+    reading 7).
 
 ### S07-9 The tally
 

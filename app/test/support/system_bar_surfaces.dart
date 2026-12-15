@@ -52,6 +52,7 @@ import 'package:wildlife_plan_tracker/features/import/catalog_picker_screen.dart
 import 'package:wildlife_plan_tracker/features/import/import_wizard_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/census/kind_choice_sheet.dart';
+import 'package:wildlife_plan_tracker/features/log/census/route_field.dart';
 import 'package:wildlife_plan_tracker/features/log/entries_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
@@ -881,6 +882,20 @@ final barSurfaces = <BarSurface>[
     open: pushThenTap(
       (_) => AppRoutes.logUnplannedWork(Activity.census),
       (_) => find.byKey(const ValueKey('census-add-row')),
+    ),
+  ),
+  // S07-8 AC3: the count's route picker opens from "Route".
+  BarSurface(
+    "A count's route",
+    'sheet features/log/census/route_field.dart showRoutePicker',
+    shows: find.byType(RoutePickerSheet),
+    open: pushThenTap(
+      (w) => AppRoutes.logPractice(
+        w.practices
+            .firstWhere((p) => p.description == 'Spotlight counts')
+            .practiceKey,
+      ),
+      (_) => find.byKey(const ValueKey('count-route-field')),
     ),
   ),
   BarSurface(
