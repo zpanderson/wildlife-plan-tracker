@@ -348,3 +348,38 @@ CensusService censusServiceWith(TestApp app, CensusSurveyRepository surveys) =>
         surveys: surveys,
       ),
     );
+
+/// Logs [count] observations from a feeder through [census] (default the
+/// app's write path), one a day back from Nov 28, 2026 (censusApp's
+/// today) and over again after 300 days, so all in 2026, each with 2 bucks,
+/// 5 does and 3 fawns (S07-10 AC6). Their entry ids, newest date first.
+Future<List<String>> logObservations(
+  TestApp app,
+  String propertyId, {
+  required int count,
+  CensusService? census,
+}) async {
+  final service = census ?? censusServiceOf(app);
+  final ids = <String>[];
+  for (var i = 0; i < count; i++) {
+    app.now = app.now.add(const Duration(seconds: 1));
+    final record = await service.add(
+      EntryFields(
+        propertyId: propertyId,
+        activity: Activity.census,
+        startDate: DateTime.utc(2026, 11, 28).subtract(Duration(days: i % 300)),
+        description: 'Incidental observation',
+      ),
+      const SurveyFields(
+        method: CensusMethods.incidental,
+        observedFrom: ObservedFromWords.feeder,
+      ),
+      counts: const {deerBucks: 2, deerDoes: 5, deerFawns: 3},
+    );
+    ids.add(record.entry.id);
+  }
+  return ids;
+}
+
+/// An observation's tile line from [logObservations].
+const observationTileLine = '10 white-tailed deer: 2 bucks, 5 does, 3 fawns';

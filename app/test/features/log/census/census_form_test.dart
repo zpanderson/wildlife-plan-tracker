@@ -193,7 +193,8 @@ void main() {
       useTallScreen(tester);
       final (app, _, practices) = await censusApp();
       await pumpCensusApp(tester, app);
-      expect(builtCensusParts.keys, [CensusKind.otherSurvey]);
+      // "Spotlight counts"' kind isn't built yet (S07-8).
+      expect(builtCensusParts.keys, isNot(contains(CensusKind.count)));
 
       for (final route in [
         AppRoutes.logPractice(practices[0].practiceKey),
@@ -381,8 +382,10 @@ void main() {
       expect(censusRow, findsOneWidget);
     });
 
-    testWidgets('S07-7 AC4: tapping it offers the kinds built ("Other '
-        'survey") with "Cancel", which adds nothing', (tester) async {
+    testWidgets('S07-7 AC4, S07-10 AC1: tapping it offers the kinds built '
+        '("Observation", "Other survey") with "Cancel", which adds nothing', (
+      tester,
+    ) async {
       useTallScreen(tester);
       final (app, _, practices) = await censusApp();
       await pumpCensusApp(tester, app);
@@ -399,11 +402,10 @@ void main() {
       );
       expect(kindOption(CensusKind.otherSurvey), findsOneWidget);
       expect(find.text('Other survey'), findsOneWidget);
-      for (final kind in [
-        CensusKind.count,
-        CensusKind.observation,
-        CensusKind.harvest,
-      ]) {
+      // S07-10 AC1: the row now offers "Observation".
+      expect(kindOption(CensusKind.observation), findsOneWidget);
+      expect(find.text('Observation'), findsOneWidget);
+      for (final kind in [CensusKind.count, CensusKind.harvest]) {
         expect(kindOption(kind), findsNothing, reason: kind.name);
       }
 
@@ -411,6 +413,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(kindChoice, findsNothing);
       expect(otherSurveyPart, findsNothing);
+      expect(
+        find.byKey(const ValueKey('census-part-observation')),
+        findsNothing,
+      );
       expect(censusRow, findsOneWidget);
     });
 

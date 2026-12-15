@@ -5,6 +5,7 @@ import '../../../core/app/census_providers.dart';
 import '../../../core/domain/census/census_kinds.dart';
 import '../../../core/domain/census/census_line.dart';
 import '../../../core/domain/census/census_texts.dart';
+import '../../../core/domain/census/observation.dart';
 import '../../../core/domain/census/species_list.dart';
 import '../../../core/widgets/entry_texts.dart';
 
@@ -69,7 +70,12 @@ class CensusEntryView extends ConsumerWidget {
     return _Part(
       heading: censusKindLabel(kind),
       name: record.survey?.methodName,
-      lines: counts.isEmpty ? const [nothingCountedText] : counts,
+      lines: [
+        // S07-10 AC4: an observation's place, before its counts.
+        if (kind == CensusKind.observation)
+          ?observedFromLine(record.survey?.observedFrom),
+        ...counts.isEmpty ? const [nothingCountedText] : counts,
+      ],
     );
   }
 }

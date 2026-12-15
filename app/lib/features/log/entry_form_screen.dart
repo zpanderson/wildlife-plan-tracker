@@ -486,6 +486,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     )..addListener(_photosChanged);
     // S07-7 AC1: the census part the form opens with, if any.
     _openCensus();
+    // S07-10 AC3: the part hears the features' types once they are read.
+    ref.listenManual(
+      propertyMapFeaturesProvider(widget.propertyId),
+      (_, _) => _tellPartFeatures(),
+    );
     // S03-19 AC1: one fix for a new entry, while the user fills in the
     // form; never when editing (NFR-8). The result is ignored once the
     // form has gone.
@@ -594,6 +599,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     _part = part;
     _activity = Activity.census;
     _range = false;
+    _tellPartFeatures();
     final proposed = _proposedAmount(part);
     if (propose) {
       if (_amount.text.trim().isEmpty && proposed != null) {
@@ -612,6 +618,21 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         _hours.text.trim().isNotEmpty ||
         _cost.text.trim().isNotEmpty ||
         _documents.items.isNotEmpty;
+  }
+
+  /// Tells the census part the types of the features under "Location on
+  /// map", once the property's features are read (S07-10 AC3).
+  void _tellPartFeatures() {
+    final part = _part;
+    final features = ref
+        .read(propertyMapFeaturesProvider(widget.propertyId))
+        .value;
+    if (part == null || features == null) return;
+    final byId = {for (final feature in features) feature.id: feature};
+    part.featuresChanged([
+      for (final id in _featureIds)
+        if (byId[id] case final feature?) feature.info.type,
+    ]);
   }
 
   /// The amount [part] proposes (S07-3 AC15), in the practice's unit (an
@@ -1263,6 +1284,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     );
     if (chosen == null || !mounted) return;
     setState(() => _featureIds = chosen);
+    _tellPartFeatures();
   }
 
   @override

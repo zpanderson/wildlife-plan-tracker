@@ -1,5 +1,6 @@
 // S07-7: the census part of the Entry screen (census_entry_view.dart) and
-// "Delete entry"'s question for a census entry (entry_screen.dart).
+// "Delete entry"'s question for a census entry (entry_screen.dart). S07-10
+// AC4: an observation's part.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -16,6 +17,7 @@ import '../../../support/photo_widget_helpers.dart' show preparedPhoto;
 import '../../../support/schedule_helpers.dart' show pushTo;
 import '../../../support/species_helpers.dart'
     show expectNoClippedText, useNarrowLargeText;
+import '../../../support/test_app.dart' show TestApp;
 
 /// The Entry screen's census part.
 Finder get censusView => find.byKey(const ValueKey('entry-census'));
@@ -404,5 +406,81 @@ void main() {
         expect(width, lessThanOrEqualTo(320));
       });
     }
+  });
+
+  group("S07-10 AC4: an observation's part of the Entry screen", () {
+    /// An observation from [observedFrom] with [counts], logged under
+    /// "Camera survey".
+    Future<String> observation(
+      TestApp app,
+      String propertyId,
+      PlannedPractice practice, {
+      String? observedFrom,
+      Map<CountKey, int> counts = const {},
+    }) async {
+      app.now = app.now.add(const Duration(seconds: 1));
+      final record = await censusServiceOf(app).add(
+        EntryFields(
+          propertyId: propertyId,
+          practiceKey: practice.practiceKey,
+          activity: Activity.census,
+          startDate: DateTime.utc(2026, 8, 3),
+        ),
+        SurveyFields(
+          method: CensusMethods.incidental,
+          observedFrom: observedFrom,
+        ),
+        counts: counts,
+      );
+      return record.entry.id;
+    }
+
+    testWidgets('S07-10 AC4: it shows "Observation", "Observed from: Feeder" '
+        'and its counts', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await censusApp();
+      final id = await observation(
+        app,
+        property.id,
+        practices[1],
+        observedFrom: ObservedFromWords.feeder,
+        counts: {deerBucks: 2, deerDoes: 5, deerFawns: 3},
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.entry(id));
+
+      expect(headingOf(tester), 'Observation');
+      expect(censusLines(tester), [
+        'Observed from: Feeder',
+        'White-tailed deer: 2 bucks, 5 does, 3 fawns (10)',
+      ]);
+      expect(find.byKey(const ValueKey('entry-census-name')), findsNothing);
+    });
+
+    testWidgets("S07-10 AC4: a word this build doesn't know shows as stored; "
+        'none recorded shows no line', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await censusApp();
+      final unknown = await observation(
+        app,
+        property.id,
+        practices[1],
+        observedFrom: 'treeStand',
+      );
+      final none = await observation(app, property.id, practices[1]);
+      await pumpCensusApp(tester, app);
+
+      await pushTo(tester, AppRoutes.entry(unknown));
+      expect(censusLines(tester), [
+        'Observed from: treeStand',
+        'Nothing counted',
+      ]);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await pushTo(tester, AppRoutes.entry(none));
+      expect(headingOf(tester), 'Observation');
+      expect(censusLines(tester), ['Nothing counted']);
+    });
   });
 }

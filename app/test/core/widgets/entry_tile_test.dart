@@ -1,7 +1,8 @@
 // S07-7 AC10: the entry tile's census line (entry_tile.dart), in the
 // Entries tab, Home's "Recent entries" and a map feature's "Log entries",
 // each list's lines read from one query (census_providers.dart,
-// year_providers.dart, feature_sheet.dart's rows).
+// year_providers.dart, feature_sheet.dart's rows). S07-10 AC6: a year of
+// 500 observations.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/widgets/entry_tile.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 
 import '../../support/census_form_helpers.dart';
@@ -242,4 +244,51 @@ void main() {
     expect(surveys.watched, hasLength(1));
     expect(surveys.watched.single.toSet(), {first.entry.id, second.entry.id});
   });
+
+  testWidgets('S07-10 AC6: a year of 500 observations: the Entries tab reads '
+      "the tiles' lines with one query and builds within NFR-3's 1 s", (
+    tester,
+  ) async {
+    useTallScreen(tester);
+    final (app, property, _) = await censusApp();
+    final surveys = CountingSurveyRepository(app);
+    final census = censusServiceWith(app, surveys);
+    final ids = await logObservations(
+      app,
+      property.id,
+      count: 500,
+      census: census,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...app.overrides,
+          censusServiceProvider.overrideWithValue(census),
+        ],
+        child: const WildlifePlanTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final clock = Stopwatch()..start();
+    await tester.tap(navTab('Entries'));
+    await tester.pumpAndSettle();
+    clock.stop();
+
+    // The newest observation's tile, with its line.
+    expect(censusLineOf(tester, ids.first), observationTileLine);
+    // One query for the year's 500 census entries, none per tile, shared
+    // with Home's "Recent entries".
+    expect(surveys.watched, hasLength(1));
+    expect(surveys.watched.single.toSet(), ids.toSet());
+    expect(surveys.reads, 0);
+    // The list builds the tiles it shows, not 500.
+    expect(
+      find.byType(EntryTile, skipOffstage: false).evaluate().length,
+      lessThan(100),
+    );
+    // No existing test of the Entries list has a time limit; NFR-3's home
+    // screen limit (1 s with 5 years of data) stands in for it.
+    expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

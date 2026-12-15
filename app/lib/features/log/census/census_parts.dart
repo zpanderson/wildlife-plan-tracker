@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/domain/census/census_kinds.dart';
 import '../../../core/domain/census/census_texts.dart';
 import 'census_part.dart';
+import 'observation_part.dart';
 import 'other_survey_part.dart';
 
 /// Makes a kind's part for a form.
@@ -13,6 +14,7 @@ typedef CensusPartMaker = CensusPart Function(CensusPartSetup setup);
 /// counts or a harvest record", and the row doesn't offer it. S07-8, S07-10
 /// and S07-11 each add a line.
 final Map<CensusKind, CensusPartMaker> builtCensusParts = {
+  CensusKind.observation: ObservationPart.new,
   CensusKind.otherSurvey: OtherSurveyPart.new,
 };
 
