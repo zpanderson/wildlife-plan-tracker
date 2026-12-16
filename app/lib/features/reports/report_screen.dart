@@ -14,6 +14,8 @@ import '../../core/catalog/catalog_provider.dart';
 import '../../core/catalog/county_directory_provider.dart';
 import '../../core/catalog/form_file_provider.dart';
 import '../../core/catalog/form_fonts_provider.dart';
+import '../../core/catalog/references_provider.dart';
+import '../../core/catalog/species_provider.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/report_build_service.dart';
 import '../../core/data/repositories/report_repository.dart';
@@ -178,6 +180,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
             today: ref.read(todayProvider),
             catalog: ref.read(catalogProvider).value,
             counties: ref.read(countyDirectoryProvider).value,
+            species: ref.read(speciesCatalogProvider).value,
+            references: ref.read(referencesProvider).value,
           ),
         );
     final asked = ask();

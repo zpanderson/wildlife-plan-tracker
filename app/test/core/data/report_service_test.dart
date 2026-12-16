@@ -11,7 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/census_service.dart';
 import 'package:wildlife_plan_tracker/core/data/report_service.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
@@ -21,6 +23,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/report_answer_repos
 import 'package:wildlife_plan_tracker/core/data/write/change_sink.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
@@ -38,7 +41,9 @@ import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import '../../support/fixture_ecoregions.dart' show diskCountyDirectory;
 import '../../support/placement_helpers.dart' show outline;
 import '../../support/report_rows.dart';
-import '../../support/test_app.dart' show diskCatalog;
+import '../../support/census_helpers.dart';
+import '../../support/test_app.dart'
+    show diskCatalog, diskReferences, diskSpeciesCatalog;
 import '../../support/test_dates.dart';
 import '../../support/write_refusal_matchers.dart';
 import 'data_test_helpers.dart';
@@ -653,6 +658,155 @@ void main() {
   });
 
   readInputsTests();
+  censusInputsTests();
+}
+
+/// S07-13 AC1: `readInputs` adds the year's and the year before's census
+/// records, written through the census write path.
+void censusInputsTests() {
+  group('S07-13 AC1: ReportService.readInputs adds the census', () {
+    late CensusData c;
+    late ReportService service;
+    late String ranch;
+
+    setUp(() async {
+      c = CensusData();
+      // Jan 5, 2027: a count of Dec 31, 2026 is in the past.
+      c.stamps.now = DateTime.utc(2027, 1, 5, 12);
+      ranch = await c.property();
+      service = ReportService(
+        db: c.db,
+        answers: ReportAnswerRepository(
+          c.db,
+          clock: c.stamps.clock,
+          currentUserId: c.stamps.currentUserId,
+        ),
+      );
+    });
+    tearDown(() => c.close());
+
+    test("S07-13 AC1: the year's and the year before's live surveys, each "
+        "with its entry's date, its live links and the sums of "
+        'its live lines; live harvest records with their dates; the '
+        "routes' live measurements; the property's own species; the species "
+        'file and the references as given. Nothing of two years before, '
+        'of a deleted entry, survey or line, or of another property', () async {
+      final route = await c.route(ranch);
+      final feeder = await c.feeder(ranch);
+      final visibility = RouteVisibilityRepository(
+        c.db,
+        clock: c.stamps.clock,
+        currentUserId: c.stamps.currentUserId,
+      );
+      final measured = await visibility.add(
+        propertyId: ranch,
+        featureId: route,
+        fields: const MeasurementFields(visibleAcres: 420, routeMiles: 7.7),
+      );
+      final dropped = await visibility.add(
+        propertyId: ranch,
+        featureId: route,
+        fields: MeasurementFields(
+          effectiveFrom: DateTime.utc(2026, 9, 1),
+          visibleAcres: 380,
+        ),
+      );
+      await visibility.softDelete(dropped.id);
+      Future<CensusRecord> count(DateTime date, {String? notes}) =>
+          c.census.add(
+            c.countEntry(ranch, date: date, notes: notes),
+            spotlight,
+            featureIds: [route, feeder],
+            counts: {bucks: 3, does: 5, hogs: 2},
+          );
+      // A count that crossed midnight: it stays on the night it started.
+      final night = await count(DateTime.utc(2026, 12, 31));
+      final lastYear = await count(DateTime.utc(2025, 8, 20));
+      await count(DateTime.utc(2024, 8, 20));
+      final gone = await count(DateTime.utc(2026, 8, 12));
+      await c.entryService.softDelete(gone.entry.id);
+      // A line taken back: it adds nothing.
+      final undone = await c.census.addTap(night.detailId, fawns);
+      await c.census.undoTap(undone);
+      final harvest = await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2026, 1, 3)),
+        buck,
+      );
+      final own = await c.species.addCustom(
+        ranch,
+        name: 'Red stag',
+        group: 'hoofed',
+      );
+      // Another property's count.
+      final other = await c.property('Other Ranch');
+      await c.census.add(c.countEntry(other), spotlight, counts: {bucks: 9});
+
+      final species = diskSpeciesCatalog();
+      final references = diskReferences();
+      final inputs = (await service.readInputs(
+        ranch,
+        2026,
+        form: form,
+        species: species,
+        references: references,
+      ))!;
+      final byEntry = {for (final s in inputs.surveys) s.entryId: s};
+      expect(byEntry.keys.toSet(), {night.entry.id, lastYear.entry.id});
+      final read = byEntry[night.entry.id]!;
+      expect(read.survey.id, night.detailId);
+      expect(read.date, DateTime.utc(2026, 12, 31));
+      expect(read.featureIds, unorderedEquals([route, feeder]));
+      expect(read.totals.count('white_tailed_deer', 'adultMale'), 3);
+      expect(read.totals.count('white_tailed_deer', 'adultFemale'), 5);
+      expect(read.totals.count('white_tailed_deer', 'young'), 0);
+      expect(read.totals.count('feral_hog', 'unidentified'), 2);
+      expect(byEntry[lastYear.entry.id]!.date, DateTime.utc(2025, 8, 20));
+      expect(inputs.harvests.single.harvest.id, harvest.detailId);
+      expect(inputs.harvests.single.date, DateTime.utc(2026, 1, 3));
+      expect(inputs.harvests.single.harvest.ageYears, 3.5);
+      expect(inputs.measurements.keys, [route]);
+      expect(
+        [for (final m in inputs.measurements[route]!) m.id],
+        [measured.id],
+      );
+      expect(inputs.measurements[route]!.single.visibleAcres, 420);
+      expect(inputs.measurements[route]!.single.routeMiles, 7.7);
+      expect(
+        [for (final row in inputs.propertySpecies) (row.key, row.name)],
+        [(own.speciesKey, 'Red stag')],
+      );
+      expect(inputs.species, same(species));
+      expect(inputs.references.keys, [
+        for (final r in references.references) r.id,
+      ]);
+      expect(
+        inputs.references[ReferenceIds.tpwdGuidelinesEpxtAppendixM]?.title,
+        startsWith('Appendix M: Herd Composition'),
+      );
+
+      // The model reads them: the night's count on its route, 420 acres.
+      final report = buildYearReport(
+        inputs,
+        year: 2026,
+        today: DateTime.utc(2027, 1, 5),
+      );
+      final run = report.census!.runs.single;
+      expect(run.record.entryId, night.entry.id);
+      expect(run.acres.visibleAcres, 420);
+      expect(run.acres.miles, 7.7);
+      expect(
+        report.census!.lastYearRuns.single.record.entryId,
+        lastYear.entry.id,
+      );
+      expect(report.census!.harvests.single.harvest.entryId, harvest.entry.id);
+      // 2027's report has 2026's counts as last year's.
+      final next = (await service.readInputs(ranch, 2027, form: form))!;
+      expect([for (final s in next.surveys) s.entryId], [night.entry.id]);
+      expect(next.harvests.single.entryId, harvest.entry.id);
+      expect(next.species, isNull);
+      expect(next.references, isEmpty);
+    });
+  });
 }
 
 /// Records every SELECT sent to the database.

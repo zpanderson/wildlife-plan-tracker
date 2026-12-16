@@ -90,7 +90,8 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 /// The advice for the year's [report] (S06-6 AC8), in the order of "Texts
 /// and labels": 3 of 7, Part II's count and readings, no plan, Part I's
 /// empty lines, owners' other addresses, a past year, copied answers,
-/// practices with several candidate items, photos and documents, the
+/// practices with several candidate items, the census advice (S07-13
+/// AC9), photos and documents, the
 /// characters that won't print, the PDF's size, the form's length, and the
 /// form's revision, always last.
 ///
@@ -153,6 +154,9 @@ List<Advice> reportAdvice(
           'Your plan\'s "${line.practice.description}" could go under more '
           'than one item. Choose where it goes in Part IV.',
         ),
+    // The census advice that applies to the year, as the Census section
+    // prints it (S07-13 AC9; D55: none stops a build).
+    ...?report.census?.advice,
     ?_photos(report),
     ..._documents(report, pdfsGoIn: pdfsGoIn),
     ?_unprintable(unprintable),

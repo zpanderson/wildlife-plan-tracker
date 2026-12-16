@@ -3117,7 +3117,7 @@ is doing.
 
 ### S07-13 Census in the report
 
-Status: Todo
+Status: Ready for QA (AC1 to AC4 and AC6 to AC11; AC5 waits for S07-12, whose season provider its test builds; AC12 Needs device)
 Traces: RPT-1, RPT-2, CEN-4, CEN-6, D37, D51, D52, D53, D60, D65, O77; design 6.7; v0.6.0 observation 29
 
 As a landowner, I want my counts, observations and harvests in the
@@ -3175,6 +3175,236 @@ year's report, so that the district sees the census with its figures.
   (observation 36 waits for the sync sprint).
 - The section's model lives in `core/domain/report/census_section.dart`;
   6.3's functions are called, never copied.
+
+**Handoff** (developer, 2026-12-16)
+
+Built on `2f2cd3b` (S07-8, S07-10 and S07-11 merged; S07-12 not yet).
+Every AC is built but AC5, which waits for S07-12's season provider
+(below). AC8 is built, not cut. No package added; no table changed.
+Paths under `app/`.
+
+What changed:
+
+- `lib/core/domain/report/report_inputs.dart`: `ReportSurvey` (a survey
+  with its entry's date, live links and the sums of its live lines),
+  `ReportHarvest`, `ReportReference`; `ReportInputs` gains `surveys`,
+  `harvests`, `measurements` (by route, as the route rules read them),
+  `species` (the species file, or null), `propertySpecies` and
+  `references`.
+- `lib/core/domain/report/census_section.dart` (new): the model
+  (`CensusSection`, `CensusRun`, `CensusRouteLine`,
+  `CensusSpeciesFigures`, `CensusSurveyRecord`, `CensusHarvestRecord`,
+  `CensusHarvestTotal`), `buildCensusSection` (calls `runRouteOf`,
+  `linkedShapes`, `mappedLengthMetersOn`, `featureHistory`,
+  `measurementInEffect`, `runAcres`, `herdFigures`, `seasonFigures`,
+  `seasonMiles`, `mainSpeciesKey`, `resolveSpecies`, `harvestDataAdvice`
+  and `sameRouteSameDateAdvice`; copies none), `CensusSection.seasonOf`
+  (the season's figures for a species, what AC5 compares), the section's
+  texts (`CensusReportTexts`) and its row and line texts
+  (`harvestRowCells`, `harvestTotalsText`, `runTimeText`, `runLineText`,
+  `otherSpeciesText`, `adviceSourceText`, `adviceText`).
+- `lib/core/domain/census/figure_texts.dart` (new, shared with S07-12):
+  the figures' lines ("Acres per deer: 14.00 (from 1 of 2 counts)",
+  "Bucks to does: 1 : 2.57 (14 bucks, 36 does)", "Fawns per doe: No does
+  identified"), the season's heading, last year's line, the daylight
+  line, and where the acres come from.
+- `lib/core/domain/census/census_advice.dart` (appended, its own section
+  "S07-13 AC9"): `seasonCountsAdvice`, `identifiedDeerAdvice`,
+  `smallAcreagesNote`, `deerMethodsAdvice`, `harvestDataCountAdvice`.
+- `lib/core/domain/report/year_report.dart`: `YearReport.census`,
+  `ReportSection.census` in `sections` after the work (D52),
+  `ReportWorkEntry.seeCensus`.
+- `lib/core/domain/report/report_layout.dart`: "Census" as the section's
+  title; `_census()` and its parts; `maxTableValueLength` (100);
+  `entryLineText` ends "See Census."; AC10's assert moved after the
+  footers' `_p(…, repeat: true)`.
+- `lib/core/domain/report/report_advice.dart`: the census advice in
+  "Before you build". `report_review.dart`: "Census" in "The package".
+- `lib/core/data/report_service.dart`: `readInputs(…, species:,
+  references:)` and `_readCensus` (four queries: surveys of live entries
+  of the two years, their live lines in one join, harvest records, the
+  routes' live measurements; plus the property's live species rows).
+- `lib/core/data/report_build_service.dart`: `ReportBuildRequest.species`
+  and `.references`. `lib/core/app/report_providers.dart`: `reportTables`
+  gains the five census tables; `yearReportProvider` waits for the
+  species file and the references, as for the catalog.
+  `lib/features/reports/report_screen.dart`: the build's request passes
+  both.
+
+Tests, by AC (under `test/`; new files unless named):
+
+1. `core/data/report_service_test.dart`, group "S07-13 AC1" (1: through
+   the census write path; two years' surveys with dates, live links and
+   live lines' sums, an undone tap adding nothing, a count of Dec 31 that
+   crossed midnight, harvest records, a deleted measurement left out, the
+   property's own species, the species file and references as given;
+   nothing of 2024, of a deleted entry or another property; 2027's report
+   reads 2026's count as last year's). The existing "QA S06-5 AC2 (round
+   2)" test holds `reportTables` to the tables read, census included.
+2. `core/domain/report/census_section_test.dart`, "S07-13 AC2" (4: the
+   section after the work in `sections`; a harvest record alone; absent
+   with a census entry with no record, a deleted survey, last year's
+   count, a record whose entry isn't the year's; the night of Dec 31 and a
+   deer of Jan 3 in their years).
+3. `core/domain/report/report_layout_test.dart`, "S07-13 AC3" (3: every
+   block of a full section, in order, with the index line; a part with
+   nothing behind it left out; no route, two routes and no acres);
+   `census_section_test.dart`, "S07-13 AC3" (6) and "the section's texts"
+   (2); `core/domain/census/figure_texts_test.dart` (8).
+4. `census_section_test.dart`, "S07-13 AC4" (1: a route redrawn and
+   measured again on Jun 1, 2027; the 2026 report built in 2027 reads the
+   2026 line and 420 acres, 2027's the new line and 380).
+5. Waits for S07-12 (below).
+6. `report_layout_test.dart`, "S07-13 AC6" (1), and S06-12 AC1's worst
+   case (`worstCaseInputs`) gains census's fields: its 100 unplanned
+   entries are 25 counts, 25 observations, 25 other surveys and 25 harvest
+   records, every field at its longest or widest (a 100-character route
+   and survey name, a 60-character own species, 200-character weather
+   notes with a typed line break, counts of 9,999, 999 harvested, the
+   antler measures at their maximum, 10 counts of last year, a 150-character
+   stored place this build doesn't know). Every census table cell is 100
+   characters or fewer, the 150-character place prints after its row, and
+   every character of each typed text is on the pages. S06-21 AC3's place
+   shapes gain "Census" and "Census, Aug 12, 2026" (dated comment, nothing
+   weakened); the worst case lays out in about 250 ms (5 s limit).
+7. `report_layout_test.dart`, "S07-13 AC7" (1: "… · See Census.", a census
+   entry with no record without it, the harvest's thumbnails under its
+   line); `census_section_test.dart`, "S07-13 AC7" (1: the model's mark and
+   the photo in the work and the appendix).
+8. `census_section_test.dart`, "S07-13 AC8" (1: 14.48, 1 : 2.80, 0.57 and
+   15.40 miles; none without last year's counts); the "2025 season" row
+   and line in AC3's layout test; `figure_texts_test.dart` (1).
+9. `census_section_test.dart`, "S07-13 AC9" (2: five pieces in order with
+   their kinds and sources; none when all is met);
+   `core/domain/census/census_advice_test.dart`, "S07-13 AC9" (5: each at
+   its edges: 1, 2 and 3 counts, 14.994 and 14.995 miles, 99 and 100
+   identified, the eight method sets, 0, 1 and 3 deer, the note);
+   `core/domain/report/report_advice_test.dart`, "S07-13 AC9" (2: in
+   "Before you build" in the section's order with its sources, before the
+   form's revision, no error level; none without census).
+10. `report_layout_test.dart`, "S07-13 AC10" (1: a scan of
+    `_ReportLayouter.run` with the analyzer: its one assert comes after
+    the footers' `_p(…, repeat: true)`). With the assert moved back, the
+    test fails (checked by hand).
+11. `core/data/report_build_service_test.dart`, "S07-13 AC11" (1: 50
+    census entries with a harvest record and a stored photo each, read by
+    `readInputs` and built by `pdf`'s renderer with the app's copies
+    maker; the time and size printed). Recorded run: **built in 2,344 ms,
+    49 pages, 16,147,173 bytes** (sections form, cover, work, census,
+    photos), within the 3-minute render limit and under the 20 MB mail
+    limit. The copies are S06-12's fake JPEGs, sized as the estimate's
+    250 KB a photo (1,280 px × 200 bytes), so the size is the estimate's,
+    not a phone's.
+12. Needs device.
+
+Also changed: `core/domain/report/report_review_test.dart`'s S06-8 AC6
+expects "Census" in `packageSectionsText(ReportSection.values)` (dated
+comment). Shared helpers: `test/support/census_report_fixtures.dart`
+(new).
+
+AC5, for the merge: S07-12's provider isn't merged here. The report side
+is ready: `CensusSection.seasonOf(speciesKey)` gives the year's
+`SeasonFigures` for the same rows (`seasonFigures` over the year's and the
+year before's runs, and the year's observations). The test to add once
+S07-12 lands: write counts on two routes, an observation and last year's
+count through the census write path, read the report with `readInputs`
+and `buildYearReport`, read S07-12's provider in a `ProviderContainer`
+over the same database, and compare each deer species' acres per deer,
+ratios and daylight ratios, and the season's runs and miles.
+
+For the main session at the merge: `census_advice.dart` and
+`figure_texts.dart` hold the season's advice and the figures' words that
+S07-12 shows too. If S07-12 wrote its own, keep one set (the report calls
+`seasonCountsAdvice`, `identifiedDeerAdvice`, `smallAcreagesNote`,
+`deerMethodsAdvice`, `acresPerDeerValue`, `acresPerDeerLine`,
+`bucksToDoesLine`, `fawnsPerDoeLine`, `seasonHeading`, `lastYearLine`,
+`withDaylightLine`, `acresSourceLine`). `census_providers.dart` isn't
+touched.
+
+How to verify: `flutter test test/core/domain/report
+test/core/domain/census/figure_texts_test.dart
+test/core/domain/census/census_advice_test.dart
+test/core/data/report_service_test.dart
+test/core/data/report_build_service_test.dart`. On the phone (AC12): log
+counts, an observation and a harvest with a photo, then "Annual report",
+"Build PDF", and open the Census pages.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean; `build_runner` not needed.
+The story's changed tests (eight files, 201 tests) pass with
+`TZ=America/Chicago` and `TZ=Australia/Sydney`. Committed shards, one at
+a time, `TMPDIR` on disk, `dart run tool/test_shards.dart --shard k --of 3
+--run -- --concurrency=2`: shard 1 of 3, 280 files, 3,888 passed and 4
+skipped; shard 2 of 3, 279 files, 3,953 passed and 5 skipped; shard 3 of
+3, 279 files, 3,791 passed and 3 skipped.
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. The runs' table is one for each deer species (Q252): each species of a
+   group with herd figures counted on the year's counts, most first, or
+   the main species when none was (as S07-12 AC1). Its class columns are
+   the species' label set's plurals, capitalized ("Bucks"). "Time" reads
+   "9:42 PM to 11:52 PM", "9:42 PM" with only a start, "to 11:52 PM" with
+   only an end. The "Season" and "2025 season" rows leave "Time" empty.
+   Under the table: "2026 season · 3 counts · 23.10 miles", S07-12's three
+   figure lines, last year's line, and TPWD's note with its source when
+   any acres per deer figure is present.
+2. Each count's line under the tables: "Aug 12, 2026 · North Loop" ("No
+   route"; several, "North Loop, Creek Road"), then "Observers: …",
+   "Weather: …" (the Entry screen's line), "Weather notes: …", "Other
+   species: 2 feral hogs; 1 coyote" (the species with no table of their
+   own) and the notes. The four labels are the app's (not in "Texts and
+   labels").
+3. A route's lines: one for each measurement the year's counts read, by
+   name (Example F's North Loop has two). Readings from the beginning
+   read "From 78 visibility readings, in effect from the beginning".
+4. Observations: one table for each set of class labels (deer's "Buck",
+   "Doe", "Fawn", "Unidentified"; hogs' "Boar", …), a row per observation
+   and species; a species with one class or an unknown one has "Total"
+   alone. The observations' class columns use the labels, as "Texts and
+   labels" has it, where the runs' use the plurals. An observation's own
+   line ("Aug 3, 2026 · Observed from: Feeder") shows only with observers,
+   notes or nothing counted ("Nothing counted"). The daylight ratios: the
+   species' name, then "With daylight observations: …", for the runs'
+   deer species and any other deer species observed; one ratio absent is
+   left out with its "; ", both absent read "3 bucks, 0 does".
+5. Other surveys: "Aug 5, 2026 · Other survey" when the name is empty (an
+   unknown method); its counts as on the Entry screen, then observers,
+   weather and notes.
+6. The harvest table: "Age" is "3.5 years", else the age class ("Adult");
+   "Weight" "142 lb, field dressed"; "Points" "4 left, 5 right";
+   "Spread" "16.25 in". A stored word this build doesn't know (an age
+   class or weight type) is left out of the table. Beams, bases, the
+   gross score and "Lactating" aren't printed (design 6.7's columns). The
+   totals name the sexes in the species' words, else "male" and
+   "female"; a record with no sex counts in the total only. A record's
+   notes print under "Jan 10, 2026 · White-tailed deer".
+7. The fifth part's heading is "Advice" (not in "Texts and labels"). Each
+   piece prints its text ("Recommendation: …" for a Recommendation), then
+   "Source: <title> (<address>)" or "Based on: …". In "Before you build"
+   the census advice comes after the copied answers and the items with
+   several candidates, before the photos and documents.
+8. Which advice applies: the counts' minimum for 1 or 2 counts under
+   15.00 miles (compared as shown, in hundredths); "Two counts of …" once
+   for each route and date; the 100 identified for each deer species of
+   the runs' tables, over the spotlight season's ratios (not with
+   daylight); the methods for deer counting any spotlight count, an
+   observation that counted a deer and a harvest record of a deer; the
+   harvest data count adds the records' numbers harvested and always
+   says "deer".
+9. A count's route is its entry's linked line, a deleted feature included,
+   as the count's Entry screen reads it (S07-8); a deleted route's
+   measurements are deleted with it, so such a count has its line's miles
+   and no acres.
+10. A table cell holds 100 characters at most (D53 as design 6.7 has it);
+    a longer value, which only a stored word this build doesn't know can
+    be, is left empty and printed after its row ("Observed from: …").
+11. With the species file not loaded the section is still built: every
+    species reads "Unknown species" and no figure is worked out; with the
+    references not loaded, advice prints no source. The report waits for
+    both while they load.
+12. Last year's row and line show only beside this year's counts: a year
+    with last year's counts and none of its own has no spotlight part.
 
 ### S07-14 The form's census items
 
