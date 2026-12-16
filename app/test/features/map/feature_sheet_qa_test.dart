@@ -2,6 +2,11 @@
 // AC6, round 4: a route's visible acres line for a stored date that isn't
 // a real date, which date a link with a date reads, the route-changed
 // advice on a map on a date, and measurements that can't be read.
+//
+// Round 6 (2026-12-16), D07-3's retest: measurements that become
+// unreadable after the sheet showed the route's line.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
@@ -19,6 +24,30 @@ class _UnreadableMeasurements extends RouteVisibilityRepository {
   @override
   Stream<List<RouteVisibilityInfo>> watchMeasurementsFor(String featureId) =>
       Stream.error(StateError('measurements unreadable'));
+}
+
+/// Measurements read as stored until [breakNow], then unreadable.
+class _BreaksLater extends RouteVisibilityRepository {
+  _BreaksLater(super.db, {required super.clock})
+    : super(currentUserId: () async => 'local:test-user');
+
+  final _errors = StreamController<List<RouteVisibilityInfo>>.broadcast();
+
+  void breakNow() => _errors.addError(StateError('unreadable now'));
+
+  @override
+  Stream<List<RouteVisibilityInfo>> watchMeasurementsFor(String featureId) {
+    final out = StreamController<List<RouteVisibilityInfo>>();
+    final rows = super
+        .watchMeasurementsFor(featureId)
+        .listen(out.add, onError: out.addError);
+    final errors = _errors.stream.listen(out.add, onError: out.addError);
+    out.onCancel = () async {
+      await rows.cancel();
+      await errors.cancel();
+    };
+    return out.stream;
+  }
 }
 
 void main() {
@@ -151,6 +180,37 @@ void main() {
       await openSheetOf(tester, ranch.map, ranch.route.id);
 
       expect(featureSheet, findsOneWidget);
+      expect(
+        inFeatureSheet(find.text("This feature couldn't be loaded.")),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('QA S07-6 AC1 (round 6, D07-3 retest): measurements that '
+        'become unreadable after the line showed: the line says "This '
+        'feature couldn\'t be loaded.", "Visible acres" goes, the rest of '
+        'the sheet stays', (tester) async {
+      final ranch = await RouteRanch.make();
+      await ranch.measure(420);
+      final measurements = _BreaksLater(ranch.db, clock: ranch.map.app.clock);
+      await ranch.pump(
+        tester,
+        overrides: [
+          routeVisibilityRepositoryProvider.overrideWithValue(measurements),
+        ],
+      );
+      await openSheetOf(tester, ranch.map, ranch.route.id);
+      expect(
+        sheetAcresText(tester),
+        '420.00 visible acres, from the beginning',
+      );
+      expect(sheetAcresButton, findsOneWidget);
+
+      measurements.breakNow();
+      await tester.pumpAndSettle();
+      expect(sheetAcresText(tester), "This feature couldn't be loaded.");
+      expect(sheetAcresButton, findsNothing);
+      expect(inFeatureSheet(find.text('North Loop')), findsWidgets);
       expect(
         inFeatureSheet(find.text("This feature couldn't be loaded.")),
         findsOneWidget,

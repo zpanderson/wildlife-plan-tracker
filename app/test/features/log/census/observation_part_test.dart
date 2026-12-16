@@ -32,6 +32,7 @@ import '../../../support/feature_helpers.dart'
 import '../../../support/home_helpers.dart' show useTallScreen;
 import '../../../support/schedule_helpers.dart';
 import '../../../support/test_app.dart';
+import '../../../support/test_dates.dart' show localMoment;
 
 /// The observation's part.
 Finder get observationPart =>
@@ -345,8 +346,12 @@ void main() {
         'its five places, "Location on map", the counts table, "Observers", '
         'notes and photos', (tester) async {
       useTallScreen(tester);
+      // QA round 6 (2026-12-16, observation 23): the clock at 3 PM local
+      // time, so today is Nov 28 in every zone (the default clock, 3 PM
+      // UTC, is Nov 29 in Australia/Sydney).
       final (app, _, practices) = await censusApp(
         practices: observationPractices(),
+        now: localMoment(2026, 11, 28),
       );
       await pumpCensusApp(tester, app);
       await pushTo(tester, AppRoutes.logPractice(practices[0].practiceKey));

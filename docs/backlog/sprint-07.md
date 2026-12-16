@@ -1606,7 +1606,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-6 Routes and visible acres (CEN-3)
 
-Status: Ready for QA (retest D07-3)
+Status: Done (QA round 6, 2026-12-16: D07-3 fixed, AC1's clause passes; AC1 to AC10 pass (AC2 to AC10 in round 4), no defect open; `docs/qa/sprint-07-report.md`)
 Traces: CEN-3, MAP-2, NFR-5, NFR-15, D18, D35, D37, D38, D40, D42, D45, D47, D48, D61, D64, O18, O75; design 6.1 ("Routes and visible acres"), 6.5, 6.6
 
 As a landowner, I want to keep my spotlight route's visible acres with
@@ -2326,7 +2326,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-9 The tally
 
-Status: Ready for QA
+Status: Done (QA round 6, 2026-12-16: AC1 to AC16 and AC18 pass, AC15's Android half by CI's build and the phone check, AC17 Needs device on the owner's list; no defect; observations 21 and 22; `docs/qa/sprint-07-report.md`)
 Traces: CEN-3, LOG-1, LOG-14, NFR-4, NFR-5, D10, D31, D42, D45, D47, D48, D58, D62, O76, O82; design 6.1 ("The tally", "A count in progress"), 6.10, 6.12
 
 As a landowner, I want to count deer at night with one tap each, so that
@@ -2824,7 +2824,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-11 Harvest records (CEN-6)
 
-Status: Ready for QA
+Status: Done (QA round 6, 2026-12-16: AC1 to AC12 pass, no defect; `docs/qa/sprint-07-report.md`)
 Traces: CEN-6, LOG-1, LOG-2, LOG-3, PHO-1, PHO-4, MAP-5, NFR-14, NFR-15, D16, D41, D57, D59, D64, O77, O79, O80; design 6.1 ("A harvest record"), 6.2, 6.4, 6.6
 
 As a hunter, I want to record a harvest in four taps, with its photo, so
