@@ -1901,3 +1901,395 @@ Nothing to decide. Two phone checks join the sprint file's list:
   for an observation)?
 - S07-10 AC6: with a year of a few hundred entries, the Entries tab opens
   and scrolls without a pause.
+
+## Round 6: S07-9, S07-11, and the retest of S07-6 (D07-3)
+
+On 2026-12-16, in its own git worktree (`.claude/worktrees/qa-s07-r6`),
+detached at `sprint-07` commit `85eac47` ("Merge QA Sprint 7 round 5
+into sprint-07"), with Flutter at `/opt/flutter` and no Android SDK.
+S07-9 is `fe2e090` (built on `47ae3ef`, merged as `1223f4b`); S07-11 and
+D07-3's fix are `953cdb6` (built on `9415200`, merged as `2f2cd3b`, where
+the main session kept both sides of `census_providers_test.dart` and
+`entry_tile_test.dart`, and in `entry_form_screen.dart` S07-9's "Start
+counting" block with S07-11's `_moreHasError`). QA changed no file under
+`app/lib/`: each of 15 probes changed one line and was restored with
+`git checkout`; `git status --short app/lib` was empty after them. Two
+developers and the main session shared the machine.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S07-9 The tally | 18 | 17 | 0 | 1 (AC17) | Done |
+| S07-11 Harvest records (CEN-6) | 12 | 12 | 0 | 0 | Done |
+| S07-6 Routes and visible acres (CEN-3), retest of D07-3 | 1 (AC1) | 1 | 0 | 0 | Done |
+
+- **S07-9 is Done; no defect.** "Start counting" is three taps from Home
+  and saves the count with its start time and position, then puts the
+  tally in the form's place; a tap shows at once, is one line, never
+  counts twice (a slow write, a write that answers after its line is
+  read back, a held tap that fails after a later one was written, "Undo"
+  of a tap still on its way and the tally left before it ends: QA's
+  tests); one `SUM` a tap (AC18); a stale `census.activeRun` is cleared
+  only while it still names that entry, also when another count is
+  started between the read and the clear (QA's test); a restore clears
+  it (QA's test through `DeviceIdentity.renew`, the app's
+  `afterRestore`); the tally route and its two dialogs are on the system
+  bar guard's list; a count from 10:40 PM to 12:50 AM stays on Nov 28 in
+  UTC, `America/Chicago` and `Australia/Sydney`. AC15's Android half
+  (`MainActivity.kt`) was read, not compiled: it is the CI build of
+  `2f2cd3b` (the main session) and the phone check. AC17 is the owner's
+  phone check.
+- **S07-11 is Done; no defect.** No species name is in the code (only in
+  doc comments): the fields follow the group's `antlers` and `lactation`
+  facts and the sex. Measures are written by key: a key this build
+  doesn't know, and a known key stored as text (`"inside_spread_in":
+  "wide"`), are kept until the field is typed in (QA's test); points are
+  JSON integers. AC9's advice shows its source, "Source: Appendix A:
+  Census …", on the form and the Entry screen. A harvest at 11:55 PM on
+  Dec 31, 2026 is dated Dec 31 under version 1 and in 2026; one at 12:05
+  AM on Jan 1, 2027 is dated Jan 1 under version 2 (from Jan 1, 2027),
+  in 2027's progress and entries, in all three zones. The four taps from
+  Home run on a 393 × 851 dp screen with no scrolling.
+- **S07-6 is Done: D07-3 is fixed.** The sheet's visible acres line says
+  "This feature couldn't be loaded." and "Visible acres" goes when the
+  measurements can't be read, also when they become unreadable after the
+  line showed (QA's new test); the rest of the sheet stays. QA round 4's
+  test runs unskipped and passes.
+- **The merges hold.** "Start counting" and Save both open "More
+  details" for an error there: a count's "Counts as", and a harvest's own
+  fields (an antler measure, the weight) and the entry's fields it puts
+  there ("Hunter"); a hidden antler field's error doesn't block (QA's
+  tests). In one Entries list the count in progress carries "In
+  progress" with its counts line, and a harvest of the same night its
+  harvest line and no chip. `census_parts.dart` builds the four kinds,
+  with the count's and the harvest's proposals.
+- **D07-4 (S07-8, open) reaches "Start counting" on "Edit entry" too**
+  (Q249): `_saveStarted` sends `opened.featureIds: widget.featureIds`,
+  as the census Save does. QA added a skipped test so D07-4's fix covers
+  it; no new defect.
+- **Observations 21 to 23** are new; none blocks a story. 21 and 22 are
+  the tally's undo bar; 23 is S07-10's form test, which failed in
+  `Australia/Sydney` only (its clock, not the app), fixed by QA.
+- **Of 15 one-line probes, 13 fail at least one test** (below); the other
+  two are equivalent in the app. QA's new tests are the only ones that
+  catch five of them.
+- QA added 20 tests (T1): four new QA files and six more tests in two QA
+  files. One is skipped (D07-4's, above); three are "(as built)"
+  (observations 21 and 22).
+
+### Results of analyze and test (round 6)
+
+Run from `app/` after `flutter pub get`, with `TMPDIR` on disk (the
+session's scratchpad).
+
+| Check | Result |
+| --- | --- |
+| `flutter analyze` | No issues found! (before QA's tests, and again with them) |
+| `dart format --set-exit-if-changed lib test tool` | 1,389 files, 0 changed (with QA's tests) |
+| `build_runner` | Not needed: no table or generated file changed in `fe2e090` or `953cdb6` |
+| The stories' test files (`qa-s07-r6-focused.txt`: 62 files, `test/features/log/census`, `test/core/domain/census` and the files the two commits touched) | Before QA's tests, in UTC: **626 passed, 3 skipped**. With them: in UTC **676 passed, 3 skipped, 1 failed**: QA's own first observation 22 test, which relied on the order of two lines sharing the test clock's created time (fixed: the clock moves on before the tap; then 5 runs of it pass); in `TZ=America/Chicago` **677 passed, 3 skipped**; in `TZ=Australia/Sydney` **676 passed, 3 skipped, 1 failed**: S07-10 AC2's form test, whose clock is 3 PM UTC, Nov 29 in Sydney (observation 23; QA fixed its clock). The three files QA changed afterwards (`entry_form_screen_qa_test.dart` with D07-4's test, `tally_screen_qa_test.dart`, `observation_part_test.dart`) then ran again in UTC and Sydney: **47 passed, 1 skipped** each. The skips are D07-4's two (round 5) and D07-5's one, and D07-4's new one |
+| `flutter test`, the committed shards one at a time (T4), with QA's tests | All passed: **11,647 passed, 16 skipped, 0 failed** (845 files), each shard alone, started only with at least 6 GB available, `TMPDIR` on disk. The 16 skips are round 1's 12, D07-4's two and D07-5's one (round 5), and D07-4's new one (round 6); D07-3's skip is gone (its test runs and passes) |
+
+| Shard (`dart run tool/test_shards.dart --shard k --of 3 --run -- --concurrency=2`) | Files | Passed | Skipped | Failed | Time | QA's round 6 files in it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 282 | 3,873 | 7 | 0 | 26:04 | none |
+| 2 | 282 | 3,784 | 1 | 0 | 24:40 | `tally_screen_qa_test.dart`, `census_providers_qa_test.dart`, `entry_tile_qa_test.dart` |
+| 3 | 281 | 3,990 | 8 | 0 | 23:41 | `entry_form_screen_qa_test.dart` (5 more, D07-4's new skip), `harvest_part_qa_test.dart`, `feature_sheet_qa_test.dart` (1 more), `observation_part_test.dart` (its clock) |
+| All | 845 | 11,647 | 16 | 0 | 74:25, one after another | 4 new files and 6 tests in two QA files, 20 tests |
+
+The developers' handoffs counted on other commits, and the shards move
+files as files are added, so only the totals compare.
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+`qa-s07-r6-analyze.log`, `qa-s07-r6-analyze2.log`, `qa-s07-r6-format.log`,
+`qa-s07-r6-focused.txt`, `qa-s07-r6-focused-utc-pre.log` (before QA's
+tests), `qa-s07-r6-focused-utc.log`, `qa-s07-r6-focused-america-chicago.log`,
+`qa-s07-r6-focused-australia-sydney.log`, `qa-s07-r6-rerun-utc.log`,
+`qa-s07-r6-rerun-australia-sydney.log`, `qa-s07-r6-d07-4-unskipped.log`
+(D07-4's new test, unskipped, fails), `qa-s07-r6-shard1.log` to
+`qa-s07-r6-shard3.log` with `qa-s07-r6-shardk-files.txt`, `.start`,
+`.end` and `.exit` for each, run one after the other by
+`r6/run-shards.sh`; and `r6/probes.py`, `r6/probes.out` and
+`r6/probes/<id>.log`. (`qa-s07-r6-focused-wrongpaths.log` is a first
+run QA stopped: its file list had the wrong prefix.)
+
+QA added 20 tests (19 run, 1 skipped), all formatted, filed by unit
+(T1), importing no test file (T2; the helpers are `test/support/`'s):
+
+- `test/features/log/census/tally_screen_qa_test.dart` (7, new): a tap
+  whose line is read back before its write answers shows 1, before and
+  after the answer, and the next tap 2; of three taps, the second (held)
+  fails after the third was written: only it steps back, the bar keeps
+  naming the third, "Undo" then names the first, and the next tap counts
+  from what is stored; "Undo" of a tap still on its way, then Back before
+  the write ends: the line is written and then removed, and the tally
+  opened again shows 0; a tap still on its way when the tally is left is
+  written and shown when it opens again, with no message; observation
+  21's "(as built)" test; observation 22's two "(as built)" tests.
+- `test/core/app/census_providers_qa_test.dart` (2, new): a value naming
+  a deleted count, cleared just as another count is started (the
+  settings' `removeValue` finds the new value): the new count stays named
+  and is the count in progress; a restore's `DeviceIdentity.renew`
+  clears a count in progress the restored database names, and leaves the
+  count as it was.
+- `test/features/log/entry_form_screen_qa_test.dart` (5 more): "Start
+  counting" with "-1" in "Counts as" under a closed "More details" opens
+  it with the error, saves nothing and opens no tally, then starts once
+  fixed; Save of a count with "abc" there opens it too; a harvest's
+  "Hunter" of 101 characters under the closed fold: Save opens it with
+  "Use 100 characters or fewer"; a buck's "Antler points, left" of 99
+  under the closed fold: Save opens it, and with "Doe" the hidden field
+  doesn't block and writes `{}`; D07-4's skipped test for "Start
+  counting" on "Edit entry".
+- `test/features/log/census/harvest_part_qa_test.dart` (4, new): 11:55
+  PM on Dec 31, 2026 and 12:05 AM on Jan 1, 2027, each from Home with
+  version 2 from Jan 1, 2027 (the date, the version, "2 of 10 head" and
+  "1 of 10 head", the year's entries); `"inside_spread_in": "wide"` shown
+  as stored on the Entry screen, kept by a Save of the age and the points
+  (`"points_left":4`), replaced by 16.5 once typed, `beard_length_in`
+  kept throughout; AC9's advice with "Source: Appendix A: Census …" on the
+  Entry screen and the form, and none for a buck with a gross score.
+- `test/core/widgets/entry_tile_qa_test.dart` (1, new): the count in
+  progress and a harvest of the same night in the Entries list (the chip,
+  "3 white-tailed deer: 3 does; 2 feral hogs", "White-tailed deer · Buck
+  · 3.5 years · 142 lb", the banner on Entries).
+- `test/features/map/feature_sheet_qa_test.dart` (1 more): D07-3's
+  retest with measurements that become unreadable after the line showed.
+
+QA also changed one developer test, with a dated comment and nothing
+weakened: `observation_part_test.dart`'s "S07-10 AC2: it shows the date
+(today), …" now runs on `localMoment(2026, 11, 28)` (3 PM local) in place
+of the default 3 PM UTC (observation 23).
+
+**"(as built)" tests that remain (T3).** Seven:
+
+- `route_rules_qa_test.dart`, "QA S07-3 AC4 (round 1, as built,
+  observation 2): …", unchanged (S07-16 changes the rule and deletes it).
+- `entry_form_screen_qa_test.dart`, "QA S07-7 AC7 (round 4, as built,
+  observation 17): …", unchanged, until observation 17 is decided.
+- `count_part_qa_test.dart`, "QA S07-8 AC9 (round 5, as built,
+  observation 18): …", unchanged, until observation 18 is decided.
+- `count_view_qa_test.dart`, "QA S07-8 AC6, AC7 (round 5, as built,
+  observation 19): …", unchanged, until observation 19 is decided.
+- New: `tally_screen_qa_test.dart`, "QA S07-9 AC4, AC6 (round 6, as
+  built, observation 21): …", until observation 21 is decided.
+- New: `tally_screen_qa_test.dart`, the two "QA S07-9 AC4, AC5 (round 6,
+  as built, observation 22): …" tests, until observation 22 is decided.
+
+### S07-9 The tally
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `count_form_test.dart`'s "S07-9 AC1" group (7), read and run: three real taps from Home ("Log work", "Spotlight counts", "Start counting"), the button under the date, route, observers and TPWD's rules, the entry and survey saved with 3:00 PM and the fake position, `census.activeRun` set, Back from the tally to Home with no discard question; a typed start time kept with the observers; a validation error saves nothing; a refused write says "The entry couldn't be saved."; shown only today with no end time; Q249 on a saved count (D41 kept another writer's weather notes, no position, `activeRun` moved, the count it named untouched, Back to the Entry screen); "Continue counting" keeps the start. QA: "Start counting" with an error in "Counts as" under the closed fold opens it and saves nothing (probe P6 caught only by it). QA read `replaceWithTally`: from "Pick a practice" and "Unplanned work" it pops those steps, from "Edit entry" only the form, from a form with nothing under it it replaces | PASS |
+| 2 | `tally_screen_test.dart`'s AC2 group (5): dark on a light phone from `darkTheme` on black, Home under it light; `ScreenAwake` off by Back, "Finish", a `go`, the tree disposed, another screen over it (on again when it shows), kept on under its own dialogs and picker. Probe P11 (its own dialogs let the screen sleep) caught by two | PASS |
+| 3 | `tally_screen_test.dart`'s AC3 group (4) and `tally_test.dart`'s ledger (8): labels from the label set, a corner tap, 1 before the write, one line, `HapticFeedback.lightImpact`, ten quick taps make ten lines and 10, a failed write steps back with "That tap couldn't be saved.". QA: the four "never counts twice" tests above (P5 caught only by QA's) | PASS |
+| 4 | `tally_screen_test.dart`'s AC4 group (2), `tally_test.dart` (1 and the ledger's undo tests). QA: "Undo" of a tap on its way when the tally is left; observations 21 and 22 | PASS |
+| 5 | `tally_screen_test.dart`'s AC5 test: "Doe" labeled, opens with 11, 10000 refused as typed with "Enter a whole number from 0 to 9,999" and "Set" off, 20 writes a line of 9, "Cancel" writes nothing; `tally_test.dart` | PASS |
+| 6 | `tally_screen_test.dart`'s AC6 group (3): "Feral hog 2", "Mule deer 1", no chip for the main species, a tap writes `unidentified`; Q255's chip "Set the count" from the total, 2 refused "from 3 to 9,999", 4 writes 1 to `unidentified`; "+" with its tooltip, the picker, "Coyote 1", "+" stays last | PASS |
+| 7 | `tally_screen_test.dart`'s AC7 group (2), `tally_test.dart` (2), and the midnight test ("2 h 10 min · 0 white-tailed deer") | PASS |
+| 8 | `tally_screen_test.dart`'s AC8 tests (light and dark phones): 320 dp at 200% text, no exception, each button at least 72 dp and the same size as at 100%, in the lower two thirds, the chips inside the body, the top line scrolls (a long route name), tap target guidelines | PASS |
+| 9 | `tally_screen_test.dart`'s AC9 group (4): asks once with "The end time is saved as 3:00 PM. …", "Keep counting" changes nothing; end time 3:52 PM stored, `activeRun` cleared, the Entry screen under the form, the form closed unsaved leaves the Entry screen, "2:00 PM to 3:52 PM (1 h 52 min)"; the form saves the wind and leaves the Entry screen; "Delete entry" then offers "Undo" in the app's messenger and it brings the entry and survey back | PASS |
+| 10 | `tally_screen_test.dart`'s AC10 group (2): Back and opened again; the tree replaced (the app closed) and the count found from Home. QA: a tap still on its way when the tally is left is written and shown again | PASS |
+| 11 | `count_banner_test.dart`'s AC11 group (5) and `tally_test.dart` (5): the text with the route, without it, with another property's name, with an earlier date; none with no count in progress; in the tab's own Scaffold, a tab's message still shows. QA: the banner on Entries beside a harvest's tile | PASS |
+| 12 | `count_form_test.dart`'s AC12 test: "Count in progress · Creek Road · started 2:00 PM" above the date on a new count's form; "Start counting" still starts a second count and moves `activeRun` | PASS |
+| 13 | `entry_tile_test.dart`'s AC13 test (Entries and "Recent entries", not on a finished or another open count) and `entry_screen_test.dart`'s ("Continue counting" first). QA: the chip beside a harvest's tile in one list | PASS |
+| 14 | `count_banner_test.dart`'s AC14 group (3), `census_providers_test.dart`'s (6), `local_settings_repository_test.dart` (2): deleted, finished in its form, nothing live, a plain entry, another kind, `removeValue` only while it still holds the value, no tally opened at start. QA: the race above (probe P2, `remove` in place of `removeValue`, caught only by it); a restore clears it (P3 caught by the developer's two list tests and QA's) | PASS |
+| 15 | `screen_awake_test.dart` (5): one method `keepScreenOn` with `on` on `com.wildlifeplantracker.app/screen_awake`, errors and a missing channel swallowed, the fake, the Kotlin read for the same names, no permission or package in the manifest or `pubspec.yaml`. Manual: QA read the `MainActivity.kt` diff (above in the handoff): a second `MethodChannel` beside `disk_space`, `notImplemented` for any other method, an error for a missing `on`, `window.addFlags`/`clearFlags(FLAG_KEEP_SCREEN_ON)`; `AndroidManifest.xml` and `pubspec.yaml` unchanged. Not compiled here (no Android SDK): its Android half is the CI build of `2f2cd3b` (the main session) and phone check 4 below | PASS (Android half: CI build and phone check) |
+| 16 | `tally_screen_test.dart`'s AC16 tests: D48's scan of `lib/features/log/census` (no problem, no exemption), the tally (at least 8 waits), the banner and the form's six new methods; the guard's list holds the route `'/log/:entryId/tally'` (opened by "Start counting") and the two dialogs (`_finish`, `_setCount`) | PASS |
+| 17 | The owner's phone check (below and in the sprint file's "Phone checks") | Needs device (a phone, one hand, the screen's timeout, the lock and the app closed) |
+| 18 | `census_count_repository_test.dart`'s AC18 group (3): 300 live and 2 deleted lines, a `QueryInterceptor` sees one `SUM` and no read over one row, one insert; 9,999 taken and the next refused `invalid`, deleted lines adding nothing; `setCount` unchanged. Probe P1 (the old `_total`) caught by it | PASS |
+
+**What the brief asked to check.**
+
+- **AC18, one `SUM` a tap:** `addTap` reads `_liveTotal` (a `selectOnly`
+  with `count.sum()` over the pair's live lines) and inserts one line;
+  `setCount`, `applyChange` and `addCounts` still read the lines. P1
+  fails the AC18 test.
+- **A tap never counts twice:** `TallyLedger` keeps each tap by the line
+  id it made, removes it from the taps on their way once its line is
+  read (`observe`), and `shown` skips a tap whose line is in the lines
+  read. QA's four tests drive the screen through each order of write,
+  answer, read-back, failure, "Undo" and leaving. P4 (no skip in `shown`)
+  is caught by the ledger's unit test only: on the screen `observe` always
+  runs before `shown`, so it is equivalent there. P5 (an "Undo" on its
+  way when the tally has gone isn't finished) is caught only by QA's.
+- **The stale value cleared only while it names that entry:**
+  `countInProgressProvider` calls `removeValue(key, entryId)`, an update
+  `WHERE key = ? AND value = ? AND deleted_at IS NULL`; the tally's
+  "Finish" does the same. QA's race test.
+- **`clearedByRestore` and the backup:** the key is last in the list, and
+  `DeviceIdentity.renew` (the app's `afterRestore`) removes every key in
+  it, so a restored database names no count in progress (QA's test). The
+  backup itself is the whole database (`VACUUM INTO`), `local_settings`
+  included, so a backup made mid-count carries the value, as it carries
+  the other per-phone settings; the restore clears it (Q97, S04-21). The
+  developer's round trip shows a source with none.
+- **The system bar list:** `system_bar_surfaces.dart` opens the tally
+  through "Start counting" and lists both dialogs; the guard runs them in
+  the shards.
+- **10:40 PM to 12:50 AM:** the developer's test (start at 10:40 PM on
+  Nov 28, the clock moved to 12:50 AM, "2 h 10 min", "started Nov 28,
+  10:40 PM", end 50, the entry on Nov 28) passed in UTC,
+  `America/Chicago` and `Australia/Sydney` (the focused runs).
+- **The Kotlin channel:** read, not compiled; AC15 above.
+- **The theme:** `lib/core/app/app_theme.dart` holds `buildAppTheme`,
+  `lightTheme` and `darkTheme`; `app.dart` re-exports it; the tally
+  imports `core/app/app_theme.dart`, not `app.dart` (D10);
+  `layers_test.dart` passes.
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. The tally's title "Spotlight count" | **Agreed**, for the analyst to add to "Texts and labels" |
+| 2. "+" counts the species picked once; the main species goes to "Unidentified" | **Agreed** |
+| 3. A failed "Undo" says "The count couldn't be saved." | **Agreed**; observation 22 is where a user meets it without a failure |
+| 4. Kept on under its own dialogs and the picker; another screen over it lets it sleep | **Agreed** |
+| 5. The species picker opens in the phone's theme | **Agreed**; worth the owner's look at night (phone check) |
+| 6. "Finish" stores the time the question named | **Agreed** |
+| 7. "Undo" of a deletion after "Finish" shows in the app's messenger | **Agreed** |
+| 8. "Undo" of a deleted count doesn't make it the count in progress again | **Agreed**: "Continue counting" on its Entry screen is one tap |
+| 9. The banner on a new count's form only | **Agreed** (AC12 says "a new count's form") |
+| 10. A stale value cleared when read, not at start-up | **Agreed** (AC14: "The app doesn't open the tally by itself") |
+
+### S07-11 Harvest records (CEN-6)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `harvest_part_test.dart`'s AC1 group (6): "Pick a practice", Home's "Scheduled in December" and "Overdue practices", the Agenda, a chore notification with v0.6.0's route, "Log work here" on a stand, the row offering "Harvest record"; `census_paths_test.dart` and `census_form_test.dart` as changed (QA read the two changes: "Harvest record" now expected fourth and offered; nothing else changed) | PASS |
+| 2 | `harvest_part_test.dart`'s AC2 group (3) and `harvest_test.dart`: the fields in order, "Buck" and "Doe", today, the 72 dp "Take photo"; the last harvest's species ("Boar", "Sow"); four real taps from Home on 1080 × 2340 px at 2.75 (393 × 851 dp), no `ensureVisible`, saving white-tailed deer, male, 1 head, `{}`. QA read that a missed tap would fail it (the sex is checked) | PASS |
+| 3 | `harvest_part_test.dart`'s AC3 group (5), `harvest_test.dart` (2): the order with the last hunter and "Counts as" 1; "Lactating" for a doe, neither for a hog; every field at its edges with "Fields and their rules"' errors; an error under the closed fold opens it; "Edit entry" opens it for a value. QA: "Hunter" and an antler field under the closed fold open it on Save (P7, P8 caught only by QA's) | PASS |
+| 4 | `harvest_part_test.dart`'s AC4 group (2), `harvest_test.dart` (1): antler data hidden by "Doe" kept, not written, shown again; "Lactating" hidden by another species kept; a new record's hidden fields not written. QA: a hidden antler field's error doesn't block. P12 caught | PASS |
+| 5 | `harvest_part_test.dart`'s AC5 group (2), `harvest_test.dart` (4): one changed, one cleared (key removed), one new, `beard_length_in` kept and shown as stored; measures as opened ("16" for 16.0) write nothing. QA: a known key stored as text kept until typed in, points as JSON integers (P10, which rebuilds the object from numbers only, caught by two developer tests and QA's) | PASS |
+| 6 | `harvest_part_test.dart`'s AC6 test: the fake camera at once, no sheet, "1 photo", saved with `include_in_report` on | PASS |
+| 7 | `harvest_part_test.dart`'s AC7 test: a feeder, a food plot and a stand each the record's one link and its "Location on map"; the stand's sheet lists "White-tailed deer · Buck" | PASS |
+| 8 | `census_entry_view_test.dart`'s AC8 tests (2) and `harvest_test.dart` (4): every line of "Texts and labels", the tile line, "Number harvested: 12" and "12 mourning doves". QA: the tile line beside the count in progress | PASS |
+| 9 | `census_advice_test.dart` (3, sourced to `tpwd_guidelines_epxt_appendix_a_census`), `harvest_part_test.dart` (2), `census_entry_view_test.dart` (1). QA: "Source: Appendix A: Census (Edwards Plateau and Cross Timbers & Prairies)" with the advice on the form and the Entry screen, none for a buck with its age, weight and a gross score. P14 (any group advised) caught by three | PASS |
+| 10 | `harvest_part_test.dart`'s AC10 group (4): "Harvest record" proposed and kept; "Counts as" follows the number in head until typed; `each` proposed, `hours` not; "Edit entry" proposes nothing | PASS |
+| 11 | `harvest_part_test.dart`'s AC11 group (2): the picker with "More species"; "Choose a species" with nothing proposed, gone once picked | PASS |
+| 12 | `census_progress_test.dart`'s AC12 test (8 PM on Jan 3, 2027, version 2, "1 of 10 head", 2027's entries, its tile). QA: 11:55 PM on Dec 31, 2026 (version 1, 2026) and 12:05 AM on Jan 1, 2027 (version 2, 2027), in UTC, `America/Chicago` and `Australia/Sydney` | PASS |
+
+**What the brief asked to check.**
+
+- **No species name in code:** `grep -niE` for "white", "deer'",
+  "turkey", "hog", "dove", "mule" in `harvest.dart`, `harvest_part.dart`,
+  `census_advice.dart`, `census_entry_view.dart` and the repository finds
+  doc comments only. The sex chips read the label set's adult male and
+  female, the fields the group's `antlers` and `lactation`, AC9 the
+  group's `herdFigures`, the default species `mainSpeciesKey`.
+- **Measures by key, unknown keys kept:** `measuresChangedFrom` sends
+  only changed keys (null where cleared); `applyMeasureChanges` starts
+  from the stored object and sets or removes those keys. QA's "wide"
+  test and P10.
+- **AC9's advice with its source:** AC9 above.
+- **AC12's dates near midnight and plan versions:** AC12 above.
+- **Four taps on 393 × 851 dp:** AC2 above.
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. "Else white-tailed deer" is the main species; the last harvest by `created_at`, its hunter the entry's "Performed by"; proposed only on a new record, not a change | **Agreed** (P15, the species proposed over one chosen, is equivalent: `propose()` runs only on a new record, whose species is empty) |
+| 2. "Hunter", "Location on map", "Notes" in "More details"; "Photos" under "Take photo"; the fold opens on "Edit entry" for a value | **Agreed** |
+| 3. AC9's "deer", "age", "antler data"; a doe or no sex needs age and weight | **Agreed** |
+| 4. "Counts as" follows the number while empty or as proposed | **Agreed** (unlike a count's miles, observation 18) |
+| 5. "Number harvested: N" only above 1; unknown values in JSON | **Agreed** |
+| 6. A field hidden and shown again shows what was typed; a hidden field's change counts for the discard question | **Agreed** |
+| 7. A stored number written only when its text changes | **Agreed** (D41) |
+| 8. "Take photo" opens the camera at once; "Add photos" still offers the gallery | **Agreed** |
+
+### S07-6 retest: D07-3
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 (D07-3's clause) | `_routeAcres` returns `_RouteAcres.unreadable()` when the measurements' provider has an error, and the sheet's "Visible acres" button goes. QA round 4's test, unskipped, passes; the developer's "S07-6 AC1 (D07-3)" test (a spotlight route and a road); QA's new test, measurements unreadable after the line showed ("420.00 visible acres, from the beginning", then the message, the button gone, "North Loop" still there). Probe P9 fails all three. The developer's reading (any line, a road too, says it) is **agreed**: whether a road has a measurement can't be known | PASS |
+
+D07-3 is closed. S07-6's other criteria passed in round 4 and its code
+changed only in `_routeAcres` and the button's condition; S07-6 is Done.
+
+**Probes.** Each changed one line of `app/lib/`, ran the files named in
+`r6/probes.py` in UTC, and was restored with `git checkout`.
+
+| # | The change | Caught by |
+| --- | --- | --- |
+| P1 | `addTap` reads the old `_total` (every line) | `census_count_repository_test.dart`'s AC18 test |
+| P2 | The provider clears with `remove` in place of `removeValue` | QA's race test only |
+| P3 | `censusActiveRun` out of `clearedByRestore` | The developer's two list tests, QA's restore test |
+| P4 | `TallyLedger.shown` adds a tap whose line was read | `tally_test.dart`'s read-back test (equivalent on the screen: `observe` runs first) |
+| P5 | An "Undo" on its way when the tally has gone isn't finished | QA's Back test only |
+| P6 | "Start counting" doesn't open "More details" | QA's "Counts as" test only |
+| P7 | `_moreHasError` leaves out the part's entry fields | QA's "Hunter" test only |
+| P8 | A harvest's antler errors don't count for the fold | QA's antler test only |
+| P9 | The sheet treats unreadable measurements as loading | QA round 4's test, the developer's D07-3 test, QA's new test |
+| P10 | `applyMeasureChanges` keeps only number values | `harvest_test.dart`, `harvest_record_repository_test.dart`, QA's "wide" test |
+| P11 | Its own dialogs let the screen sleep | `tally_screen_test.dart`'s AC2 tests (2) |
+| P12 | "Lactating" written when hidden | `harvest_part_test.dart`'s AC4 test |
+| P13 | The chip for an entry of any activity | None: equivalent (only a spotlight survey's entry is ever the count in progress) |
+| P14 | AC9's advice for any group | Three developer tests |
+| P15 | The harvest's proposed species over one chosen | None: equivalent (`propose()` runs only on a new record) |
+
+QA's tests are the only ones that catch P2, P5, P6, P7 and P8, and they
+also catch P3, P9 and P10.
+
+### Defects (round 6)
+
+None new. D07-4 (S07-8, round 5, open) also reaches "Start counting" on
+"Edit entry" of a saved count (S07-9 AC1, Q249): `_saveStarted` gives
+`CensusService.update` `opened.featureIds: widget.featureIds`, as the
+census Save does. QA's skipped test in `entry_form_screen_qa_test.dart`,
+"QA S07-8 AC3 (round 6, D07-4): "Start counting" on "Edit entry" of a
+saved count keeps a link another writer added while the form was open",
+fails on this build (the south feeder's link is removed) and should run
+once D07-4 is fixed. D07-5 is unchanged.
+
+### Observations (round 6)
+
+21. **After a chip's tap the undo bar shows the species' unidentified
+    count, not the chip's total (S07-9 AC4, AC6; low; for the analyst).**
+    With 3 boars and 2 unidentified feral hogs, the chip reads "Feral hog
+    5"; a tap makes it "Feral hog 6" and the bar "Feral hog · 3" (the
+    class's count after the tap, under the species' name). AC4's "the
+    count after the tap" reads as the class's; beside a chip that names
+    the species' total, the user may read "3" as wrong. Suggested: the
+    chip's number ("Feral hog · 6") for a chip's tap. QA's "(as built,
+    observation 21)" test pins it.
+22. **"Set the count" leaves the undo bar naming the last tap (S07-9
+    AC4, AC5; low; for the analyst).** After a Doe tap (12), a long press
+    setting Doe to 5 leaves the bar at "Doe · 12" beside "Doe 5". Its
+    "Undo" then either says "The count couldn't be saved." (the set
+    lowered the newest lines first and so removed the tap's line) or
+    removes the tap that the set raised past (20 becomes 19). Nothing is
+    lost or silently wrong: the number shows what is stored. Suggested: a
+    Set clears the bar (or the taps of that class), so "Undo" never
+    reaches behind a Set. QA's two "(as built, observation 22)" tests pin
+    both cases.
+
+23. **S07-10 AC2's form test depends on the zone (S07-10; low; fixed by
+    QA).** `observation_part_test.dart`'s "S07-10 AC2: it shows the date
+    (today), …" ran on `censusApp`'s default clock, 3 PM UTC on Nov 28,
+    and expected "Nov 28, 2026"; in `Australia/Sydney` that moment is Nov
+    29, so the test failed there (the app was right: it shows the local
+    date). Round 5 ran the story's files in UTC and `America/Chicago`
+    only. QA gave the test `localMoment(2026, 11, 28)`, as the sprint's
+    other census tests do; it passes in all three zones. Other tests on
+    `censusApp`'s default clock may expect a UTC date in the same way; a
+    run of the census folder in `Australia/Sydney` found no other.
+
+### For the owner (round 6)
+
+Nothing to decide. The phone checks for these stories (already on the
+sprint file's "Phone checks" list as S07-9 AC17 and "A harvest record
+entered in the field"):
+
+1. S07-9 AC17, the developer's four steps: a 30-minute count at night
+   with one hand (all four buttons, a chip, "Undo", a long press, "Finish");
+   the app swiped away and the phone locked mid-count, then "Count in
+   progress · …" on Home and "Continue" with the same counts; the time
+   from a tap to the number, also after a few hundred taps; the screen
+   staying on past the phone's timeout with the tally showing, and
+   sleeping as usual after Back or "Finish" (this is also AC15's Android
+   half).
+2. At night: the species picker opened from "+" is in the phone's theme,
+   not dark (reading 5). Is that bright enough to matter?
+3. S07-11: "Log work", "Harvest records", "Buck", "Save" (four taps);
+   then "Take photo"; then "Log work here" on a stand.
