@@ -1,6 +1,6 @@
 // S07-7: the census part of the Entry screen (census_entry_view.dart) and
 // "Delete entry"'s question for a census entry (entry_screen.dart). S07-10
-// AC4: an observation's part.
+// AC4: an observation's part. S07-11 AC8, AC9: a harvest record's part.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -305,8 +305,12 @@ void main() {
       await pumpCensusApp(tester, app);
       await pushTo(tester, AppRoutes.entry(record.entry.id));
       expect(headingOf(tester), 'Harvest record');
+      // S07-11 (2026-12-15): the harvest's own lines (S07-11 AC8) in place
+      // of its tile line, which S07-7 showed until then.
       expect(censusLines(tester), [
-        'White-tailed deer · Buck · 3.5 years · 142 lb',
+        'White-tailed deer · Buck',
+        'Age: 3.5 years',
+        'Weight: 142 lb',
       ]);
       await tapDelete(tester);
       expect(
@@ -481,6 +485,170 @@ void main() {
       await pushTo(tester, AppRoutes.entry(none));
       expect(headingOf(tester), 'Observation');
       expect(censusLines(tester), ['Nothing counted']);
+    });
+  });
+
+  group("S07-11 AC8, AC9: a harvest record's part", () {
+    /// Logs a harvest record of [fields] on Nov 14, 2026.
+    Future<String> logHarvest(
+      TestApp app,
+      String propertyId,
+      HarvestFields fields,
+    ) async {
+      app.now = app.now.add(const Duration(seconds: 1));
+      final record = await censusServiceOf(app).add(
+        EntryFields(
+          propertyId: propertyId,
+          activity: Activity.census,
+          startDate: DateTime.utc(2026, 11, 14),
+          description: 'Harvest record',
+          performedBy: 'Ana',
+        ),
+        fields,
+      );
+      return record.entry.id;
+    }
+
+    Finder adviceIn(Finder view) => find.descendant(
+      of: view,
+      matching: find.byKey(const ValueKey('entry-census-advice')),
+    );
+
+    testWidgets('S07-11 AC8: the part shows the lines of "Texts and labels", '
+        'and the tile "White-tailed deer · Buck · 3.5 years · 142 lb"', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, property, _) = await censusApp();
+      final id = await logHarvest(
+        app,
+        property.id,
+        const HarvestFields(
+          speciesKey: 'white_tailed_deer',
+          sex: HarvestSexes.male,
+          ageYears: 3.5,
+          ageClass: AgeClasses.adult,
+          weightLb: 142,
+          weightKind: WeightKinds.fieldDressed,
+          measurements: {
+            HarvestMeasureKeys.pointsLeft: 4,
+            HarvestMeasureKeys.pointsRight: 4,
+            HarvestMeasureKeys.insideSpreadIn: 16.25,
+            HarvestMeasureKeys.mainBeamLeftIn: 17.5,
+            HarvestMeasureKeys.mainBeamRightIn: 17.375,
+            HarvestMeasureKeys.baseLeftIn: 4.5,
+            HarvestMeasureKeys.baseRightIn: 4.625,
+            HarvestMeasureKeys.grossScoreIn: 142.625,
+          },
+        ),
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.entry(id));
+      expect(headingOf(tester), 'Harvest record');
+      expect(censusLines(tester), [
+        'White-tailed deer · Buck',
+        'Age: 3.5 years · Adult',
+        'Weight: 142 lb, field dressed',
+        'Antler points: 4 left, 4 right',
+        'Inside spread: 16.25 in',
+        'Main beam left: 17.5 in',
+        'Main beam right: 17.375 in',
+        'Base circumference left: 4.5 in',
+        'Base circumference right: 4.625 in',
+        'Gross score: 142.625 in',
+      ]);
+      // It has every datum TPWD asks for: no advice.
+      expect(adviceIn(censusView), findsNothing);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(navTab('Entries'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('entry-$id')),
+          matching: find.text('White-tailed deer · Buck · 3.5 years · 142 lb'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('S07-11 AC8: a bag of birds: "Number harvested: 12", and the '
+        'tile "12 mourning doves"', (tester) async {
+      useTallScreen(tester);
+      final (app, property, _) = await censusApp();
+      final id = await logHarvest(
+        app,
+        property.id,
+        const HarvestFields(speciesKey: 'mourning_dove', quantity: 12),
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.entry(id));
+      expect(censusLines(tester), ['Mourning dove', 'Number harvested: 12']);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(navTab('Entries'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('entry-$id')),
+          matching: find.text('12 mourning doves'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('S07-11 AC9: a buck without antler data is advised on the '
+        'Entry screen; a doe with her age and weight, or a hog, is not', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, property, _) = await censusApp();
+      final buck = await logHarvest(
+        app,
+        property.id,
+        const HarvestFields(
+          speciesKey: 'white_tailed_deer',
+          sex: HarvestSexes.male,
+          ageYears: 3.5,
+          weightLb: 142,
+        ),
+      );
+      final doe = await logHarvest(
+        app,
+        property.id,
+        const HarvestFields(
+          speciesKey: 'white_tailed_deer',
+          sex: HarvestSexes.female,
+          ageYears: 2.5,
+          weightLb: 98,
+        ),
+      );
+      final hog = await logHarvest(
+        app,
+        property.id,
+        const HarvestFields(speciesKey: 'feral_hog', sex: HarvestSexes.male),
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.entry(buck));
+      expect(adviceIn(censusView), findsOneWidget);
+      expect(
+        find.descendant(
+          of: adviceIn(censusView),
+          matching: find.textContaining(
+            'TPWD asks for the age, weight and antler data of every deer '
+            'harvested.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      for (final id in [doe, hog]) {
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await pushTo(tester, AppRoutes.entry(id));
+        expect(censusView, findsOneWidget);
+        expect(adviceIn(censusView), findsNothing, reason: id);
+      }
     });
   });
 }

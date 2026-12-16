@@ -1606,7 +1606,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-6 Routes and visible acres (CEN-3)
 
-Status: Failed QA (QA round 4, 2026-12-15: D07-3, minor: the sheet shows no line and no message when the route's measurements can't be read; AC2 to AC10 pass, AC1 fails on that clause; QA round 2's observation 7 handled; `docs/qa/sprint-07-report.md`)
+Status: Ready for QA (retest D07-3)
 Traces: CEN-3, MAP-2, NFR-5, NFR-15, D18, D35, D37, D38, D40, D42, D45, D47, D48, D61, D64, O18, O75; design 6.1 ("Routes and visible acres"), 6.5, 6.6
 
 As a landowner, I want to keep my spotlight route's visible acres with
@@ -1823,6 +1823,24 @@ the route, so that every count on it can work out acres per deer.
   that order is by random id. The test now compares them as a set. A
   first shard 3 run failed `form_session_qa_test.dart`'s list of forms,
   which the editor joined; see above.)
+
+**Fixed D07-3 (developer, 2026-12-15).** QA round 4 had failed AC1
+on one clause (D07-3, minor: the sheet showed no line and no message
+when the route's measurements couldn't be read). `_routeAcres` in
+`lib/features/map/feature_sheet.dart` now reads the provider's error
+apart from loading: measurements that can't be read put the sheet's
+"This feature couldn't be loaded." (now `FeatureSheetTexts.loadFailed`,
+also used where the sheet already said it) in the visible acres line,
+and the sheet has no "Visible acres" button. This holds for any line,
+not only a spotlight route, since whether a road has a measurement
+can't be known (a reading; the rest of the sheet still shows). Tests:
+QA's "QA S07-6 AC1 (round 4, D07-3) …" in
+`test/features/map/feature_sheet_qa_test.dart`, its `skip` removed, and
+"S07-6 AC1 (D07-3): a spotlight route's line says … a road's line says
+it too" in `feature_sheet_visible_acres_test.dart` (an `Exception`, the
+button gone, a road); both failed before the fix and pass after. Both
+files also pass with `TZ=America/Chicago` and `TZ=Australia/Sydney`; the
+committed shards' counts are in S07-11's handoff (the same batch).
 
 ### S07-7 Census in "Log work" and on the entry screens
 
@@ -2806,7 +2824,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-11 Harvest records (CEN-6)
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-6, LOG-1, LOG-2, LOG-3, PHO-1, PHO-4, MAP-5, NFR-14, NFR-15, D16, D41, D57, D59, D64, O77, O79, O80; design 6.1 ("A harvest record"), 6.2, 6.4, 6.6
 
 As a hunter, I want to record a harvest in four taps, with its photo, so
@@ -2871,6 +2889,179 @@ that the data TPWD asks for is kept from the field.
   separate and both are optional.
 - Number formatting on the Entry screen: up to the field's decimals,
   trailing zeros dropped ("16.25 in", "142.625 in").
+
+**Handoff** (developer, 2026-12-15)
+
+Built on `9415200`, with D07-3's fix (S07-6) in the same batch. Every AC
+is built. Paths under `app/`.
+
+What changed:
+
+- `lib/core/domain/census/harvest.dart` (new, pure; the file list's
+  `measurements.dart`, named for all of the harvest's rules): the texts
+  (`HarvestTexts`, `ageClassLabel`, `weightKindLabel`); the eight measures
+  in the form's order with their labels, the Entry screen's words (the
+  CSV headers'), decimals and rules (`harvestMeasures`); which fields show
+  (`harvestShowsAntlers`, `harvestShowsLactation`: the group's `antlers`
+  and `lactation` facts and the sex, never a species' name); the sex
+  chips (`harvestSexChips`); the measures a Save writes
+  (`harvestMeasuresNow`, AC4 and AC5); the form's texts of stored numbers
+  (`harvestFieldText`); the Entry screen's lines (`harvestRecordLines`,
+  `harvestNumberText`); `LastHarvest`.
+- `lib/core/domain/census/census_advice.dart` (appended):
+  `harvestDataAdvice` (AC9), sourced to Appendix A
+  (`tpwd_guidelines_epxt_appendix_a_census`, already in
+  `references.json`).
+- `lib/core/data/repositories/harvest_record_repository.dart`:
+  `watchLastHarvest(propertyId)` (one joined query: the live record of a
+  live entry made last, with its species and its entry's hunter).
+- `lib/features/log/census/harvest_part.dart` (new): `HarvestPart`;
+  `HarvestProposals`, `lastHarvestProvider` and `harvestProposalsProvider`
+  (read before the form shows, as S07-8's count proposals).
+- `lib/features/log/census/census_parts.dart`: the harvest's line in
+  `builtCensusParts` and in `censusProposals`.
+- `lib/features/log/census/census_entry_view.dart`: the harvest's branch
+  shows `harvestRecordLines` and the AC9 advice (`_Part` gained an
+  optional advice). No `harvest_view.dart` was needed (the file list's
+  plan), as S07-10 found for its view.
+- `lib/features/log/census/census_part.dart` (additive):
+  `CensusFormSlots.moreDetailsWith` (the fold with a part's fields before
+  the amount) and `.takePhoto`; `CensusPart.entryFieldsInMoreDetails`,
+  `moreDetailsHaveError` and `moreDetailsHaveValue`, each a no-op by
+  default.
+- `lib/features/log/entry_form_screen.dart`: builds the two new slots;
+  "More details" opens on Save for an error in a part's own fields or in
+  the entry's fields the part puts there, and opens on "Edit entry" when
+  they hold a value; `proposeAmount` lets a harvest's "Counts as" follow
+  its number harvested (AC10; the count's miles as before);
+  `_addPhotos(only:)`.
+- `lib/core/widgets/add_photos_sheet.dart`: `addPhotos(only:)` opens that
+  source at once without the sheet (AC6's "Take photo"); when no more fit,
+  the sheet's "full" text shows as a message instead.
+
+The form, top to bottom: "Species" (the picker), the sex chips, "Date", a
+72 dp "Take photo", "Photos", AC9's advice, then "More details": "Age
+(years)", "Age class", "Weight (lb)", "Weight type", the eight antler
+fields (a male of a group with `antlers`), "Lactating" (a female of a
+group with `lactation`), "Number harvested", "Hunter", "Location on map",
+"Notes", then the entry's "Counts as", hours, cost and receipts.
+
+Tests, by AC (new files unless named):
+
+1. `test/features/log/census/harvest_part_test.dart`, group "S07-11 AC1"
+   (6: "Pick a practice"; Home's "Scheduled in December" and "Overdue
+   practices"; the Agenda; a chore notification with v0.6.0's route; "Log
+   work here" on a stand; the row offering "Harvest record"). Updated, with
+   dated comments, nothing weakened: `census_paths_test.dart`'s "S07-8 AC1
+   … offers 'Spotlight count' too" now expects "Harvest record" fourth;
+   `census_form_test.dart`'s "S07-7 AC4, S07-10 AC1" (renamed "…, S07-11
+   AC1") gives the built harvest part in its map and expects "Harvest
+   record" offered (it expected it absent).
+2. `harvest_part_test.dart`, "S07-11 AC2" (3: the fields and their order,
+   "Buck" and "Doe", today, the 72 dp button; the last harvest's species
+   and chips, "Boar" and "Sow"; four plain taps from Home on a 393 by 851
+   dp screen, nothing scrolled, saving white-tailed deer, male, 1 head);
+   `test/core/domain/census/harvest_test.dart`, "S07-11 AC2" (1: the chips
+   for each label set and an unknown species).
+3. `harvest_part_test.dart`, "S07-11 AC3" (5: the order with the last
+   hunter and "Counts as" 1; a doe's "Lactating", a hog's neither; every
+   field at its edges with "Fields and their rules"' errors and nothing
+   written; an error under the closed fold opens it on Save; "Edit entry"
+   opens the fold for a stored value); `harvest_test.dart` (2: the facts,
+   and a custom species of kind Deer).
+4. `harvest_part_test.dart`, "S07-11 AC4" (2: a buck's antler data, changed
+   then hidden by "Doe", not written and shown again with "Buck";
+   "Lactating" kept when hidden by another species; a new record's hidden
+   fields not written); `harvest_test.dart` (1).
+5. `harvest_part_test.dart`, "S07-11 AC5" (2: a changed, a cleared and a
+   new measure written by key with another build's key kept, and the Entry
+   screen's "beard_length_in: 10.5"; measures as opened (16.0 shown "16")
+   write nothing); `harvest_test.dart` (4: the merge through
+   `measuresChangedFrom` and `applyMeasureChanges`, ints for points,
+   texts, readers).
+6. `harvest_part_test.dart`, "S07-11 AC6" (1: the fake camera at once, no
+   sheet, "1 photo", saved with `include_in_report` on).
+7. `harvest_part_test.dart`, "S07-11 AC7" (1: a feeder, a food plot and a
+   stand, each the record's one link and its "Location on map"; the
+   stand's sheet then lists "White-tailed deer · Buck").
+8. `test/features/log/census/census_entry_view_test.dart`, "S07-11 AC8,
+   AC9" (2 for AC8: every line of a full record and its tile; a bag of
+   birds, "Number harvested: 12" and "12 mourning doves");
+   `harvest_test.dart` (4: the lines, the optional ones, unknown keys and
+   words as stored, the decimals). S07-7 AC9's harvest test now expects
+   these lines (dated comment) in place of the tile line S07-7 showed.
+9. `census_advice_test.dart`, "S07-11 AC9" (3: each missing datum, any
+   antler measure, an unknown key isn't one; a doe or no sex; every other
+   group and an unknown one); `harvest_part_test.dart`, "S07-11 AC9" (2:
+   the advice following the fields, a doe, a hog; Save not blocked);
+   `census_entry_view_test.dart` (1: a buck advised, a doe and a hog not).
+10. `harvest_part_test.dart`, "S07-11 AC10" (4: "What was done" proposed
+    and kept; "Counts as" follows the number harvested in head until typed;
+    `each` proposed, `hours` not; "Edit entry" proposes nothing).
+11. `harvest_part_test.dart`, "S07-11 AC11" (2: the picker's "More
+    species"; "Choose a species" with nothing proposed, gone once one is
+    picked).
+12. `test/features/log/census/census_progress_test.dart` (1: version 2
+    from Jan 1, 2027; the form at 8 PM local on Jan 3, 2027 dates the
+    harvest Jan 3; version 2; "1 of 10 head" on 2027's Home; census year
+    2027; in 2027's entries, which the report reads, not 2026's; its tile
+    in 2027's Entries).
+
+Also: `test/core/data/harvest_record_repository_test.dart`, "S07-11 AC2,
+AC3" (2: the last harvest, another property's, a deleted entry's; it
+follows a save); `harvest_part_test.dart`, "S07-11: leaving the form"
+(1: proposals aren't a change, a sex is). Shared helpers:
+`test/support/harvest_helpers.dart` (new).
+
+How to verify: `flutter test test/features/log/census
+test/core/domain/census test/core/data/harvest_record_repository_test.dart`.
+On the phone: "Log work", "Harvest records", "Buck", "Save" (four taps);
+then "Take photo"; then "Log work here" on a stand.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean; `build_runner` not needed (no
+table changed). AC12's test, and `harvest_part_test.dart`,
+`census_entry_view_test.dart` and `harvest_test.dart`, pass with
+`TZ=UTC`, `TZ=America/Chicago` and `TZ=Australia/Sydney`. Committed shards, one at a time, `TMPDIR` on disk
+(`dart run tool/test_shards.dart --shard k --of 3 --run --
+--concurrency=2`): shard 1 of 3, 278 files, 3,588 passed and 5 skipped;
+shard 2 of 3, 277 files, 3,966 passed and 4 skipped; shard 3 of 3, 277
+files, 3,951 passed and 3 skipped. (These cover D07-3's fix too.)
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. AC2's "else white-tailed deer" is S07-3 AC19's main species (the first
+   listed species of a group with herd figures; white-tailed deer by
+   default), so no species name is in code. The last harvest is the
+   latest live record of a live entry by its `created_at`; its hunter is
+   its entry's "Performed by". Both are proposed only on a new record,
+   each when empty, and aren't a change (D42).
+2. AC3's "Hunter", "Location on map" and "Notes" sit in "More details"
+   after "Number harvested", as AC3 lists them; "Photos" shows under "Take
+   photo" (AC2 doesn't place it). The fold opens on "Edit entry" when a
+   harvest field, the hunter or the notes hold a value.
+3. AC9's "a deer" is a species whose group has herd figures (the file's
+   `herdFigures`); "its age" is "Age (years)" (an age class alone isn't
+   one); "antler data" is any of the eight measures, asked of a male of a
+   group with `antlers`. A doe, or a deer whose sex isn't recorded, needs
+   its age and weight. The advice sits above "More details" and under the
+   Entry screen's lines.
+4. AC10: "Counts as" follows the number harvested while it is empty or
+   still holds what the form proposed; once the user types one, it stays.
+   Never on "Edit entry".
+5. AC8: "Number harvested: N" shows only above 1 (one animal is the
+   first line). A known measure whose stored value isn't a number, and a
+   key this build doesn't know, show as stored with the value in JSON
+   (`inside_spread_in: "wide"`). An unknown age class or weight type word
+   shows as stored ("Age: subadult").
+6. AC4: a field hidden then shown again shows what was last typed in it.
+   Any field's change counts for the discard question, a hidden one's too.
+7. A stored number the form shows is written only when its text changes,
+   so a value with more decimals than the field shows isn't rewritten by
+   another field's Save (D41).
+8. "Take photo" opens the camera at once (the existing path with
+   `addPhotos(only:)`); "Add photos" under "Photos" still offers the
+   gallery.
 
 ### S07-12 The herd figures on the count's entry (CEN-4)
 

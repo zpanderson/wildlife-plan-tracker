@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/census/census_records.dart';
+import '../../domain/census/harvest.dart' show LastHarvest;
 import '../../domain/ids.dart';
 import '../../domain/write_refusal.dart';
 import '../census_fields.dart';
@@ -41,6 +42,30 @@ class HarvestRecordRepository extends StampedRepository {
   /// [recordFor], emitted again whenever the entry's records change.
   Stream<HarvestInfo?> watchRecordFor(String entryId) =>
       _liveFor(entryId).watch().map((rows) => rows.firstOrNull?.toInfo());
+
+  /// Property [propertyId]'s last harvest record (S07-11 AC2, AC3): the
+  /// live record of a live entry made last (by its `created_at`, then its
+  /// entry id), with its species and its entry's hunter; null with none.
+  /// Emitted again when a record or an entry changes.
+  Stream<LastHarvest?> watchLastHarvest(String propertyId) {
+    final h = db.harvestRecords;
+    final e = db.logEntries;
+    final query =
+        db.select(h).join([
+            innerJoin(e, e.id.equalsExp(h.logEntryId) & e.deletedAt.isNull()),
+          ])
+          ..where(h.propertyId.equals(propertyId) & h.deletedAt.isNull())
+          ..orderBy([OrderingTerm.desc(h.createdAt), OrderingTerm.desc(e.id)])
+          ..limit(1);
+    return query.watch().map((rows) {
+      if (rows.isEmpty) return null;
+      final row = rows.single;
+      return (
+        speciesKey: row.readTable(h).speciesKey,
+        hunter: row.readTable(e).performedBy,
+      );
+    });
+  }
 
   /// Writes entry [entryId]'s harvest record from [fields] (AC1, AC2),
   /// with the id derived from the entry's and the entry's `property_id`,

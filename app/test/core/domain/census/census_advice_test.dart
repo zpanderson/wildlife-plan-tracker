@@ -1,10 +1,15 @@
 // S07-6 AC6: a route's measurement against its map line, and a route
 // that changed after its visible acres were measured (design 6.6;
 // Recommendation, O18; based on Appendix L). S07-8 AC2, AC6: a count's
-// counting rules and advice, each at its edges.
+// counting rules and advice, each at its edges. S07-11 AC9: the data TPWD
+// asks of each deer harvested.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/catalog/species.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_advice.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/count_runs.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/route_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
@@ -473,6 +478,93 @@ void main() {
       expect(countLengthAdvice(null, 5 * 60), isNull);
       // An end after midnight is the next morning (O78), not 18 hours back.
       expect(countLengthAdvice(22 * 60 + 40, 50), isNull);
+    });
+  });
+
+  group('S07-11 AC9: a deer harvested without its age, weight or antler '
+      'data', () {
+    final catalog = parseSpeciesCatalog(
+      File('assets/catalog/species.json').readAsStringSync(),
+    );
+    final deer = catalog.groupByKey(SpeciesGroups.deer)!;
+    const antlers = {HarvestMeasureKeys.pointsLeft: 4};
+    const text =
+        'TPWD asks for the age, weight and antler data of every deer '
+        'harvested.';
+
+    Advice? advice({
+      SpeciesGroup? group,
+      String? sex = HarvestSexes.male,
+      double? ageYears = 3.5,
+      double? weightLb = 142,
+      Map<String, num> measures = antlers,
+    }) => harvestDataAdvice(
+      group: group ?? deer,
+      sex: sex,
+      ageYears: ageYears,
+      weightLb: weightLb,
+      measures: measures,
+    );
+
+    test('S07-11 AC9: a buck with its age, weight and antler data gets none; '
+        'without any one of them, sourced advice from Appendix A', () {
+      expect(advice(), isNull);
+      for (final missing in [
+        advice(ageYears: null),
+        advice(weightLb: null),
+        advice(measures: const {}),
+      ]) {
+        expect(missing?.text, text);
+        expect(missing?.kind, AdviceKind.sourced);
+        expect(
+          missing?.referenceId,
+          ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+        );
+      }
+      // Any antler measure is antler data.
+      expect(
+        advice(measures: const {HarvestMeasureKeys.grossScoreIn: 142.625}),
+        isNull,
+      );
+      // A key this build doesn't know isn't.
+      expect(advice(measures: const {'beard_length_in': 10.5})?.text, text);
+    });
+
+    test('S07-11 AC9: a doe, or a deer whose sex isn\'t recorded, needs only '
+        'its age and weight', () {
+      for (final sex in [HarvestSexes.female, null]) {
+        expect(advice(sex: sex, measures: const {}), isNull);
+        expect(advice(sex: sex, ageYears: null)?.text, text);
+        expect(advice(sex: sex, weightLb: null)?.text, text);
+      }
+    });
+
+    test('S07-11 AC9: a species of another group, or an unknown one, gets '
+        'none', () {
+      for (final group in catalog.groups) {
+        if (group.herdFigures) continue;
+        expect(
+          harvestDataAdvice(
+            group: group,
+            sex: HarvestSexes.male,
+            ageYears: null,
+            weightLb: null,
+            measures: const {},
+          ),
+          isNull,
+          reason: group.key,
+        );
+      }
+      expect(
+        harvestDataAdvice(
+          group: null,
+          sex: HarvestSexes.male,
+          ageYears: null,
+          weightLb: null,
+          measures: const {},
+        ),
+        isNull,
+      );
     });
   });
 }

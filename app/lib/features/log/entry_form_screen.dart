@@ -476,6 +476,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   /// Whether "More details" is open (S07-7 AC6).
   var _moreOpen = false;
 
+  /// The amount as the form last proposed it, as shown: a harvest's
+  /// "Counts as" follows its number harvested while it still holds this
+  /// (S07-11 AC10).
+  String? _proposedAmountText;
+
   /// The edited entry's fields as the form opened with them, for a census
   /// Save (D41); null for new work.
   EntryFields? _openedEntry;
@@ -657,7 +662,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     final proposed = _proposedAmount(part);
     if (propose) {
       if (_amount.text.trim().isEmpty && proposed != null) {
-        _amount.text = formatNumber(proposed);
+        _amount.text = _proposedAmountText = formatNumber(proposed);
       }
       if (_isUnplanned && _whatWasDone.text.trim().isEmpty) {
         _whatWasDone.text = censusUnplannedDescription(part.kind);
@@ -666,12 +671,24 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     // "More details" opens when any of its fields has a value of the
     // user's: the proposed amount isn't one (AC6).
     final amount = _amount.text.trim();
+    // A part's own fields there, and the entry's it puts there (S07-11
+    // AC3: a harvest's "Hunter" and "Notes", the user's on a saved entry),
+    // count too.
     _moreOpen =
         (amount.isNotEmpty &&
             (proposed == null || amount != formatNumber(proposed))) ||
         _hours.text.trim().isNotEmpty ||
         _cost.text.trim().isNotEmpty ||
-        _documents.items.isNotEmpty;
+        _documents.items.isNotEmpty ||
+        part.moreDetailsHaveValue ||
+        (widget.saved != null &&
+            part.entryFieldsInMoreDetails.any(
+              (field) => switch (field) {
+                EntryField.performedBy => _performedBy.text.trim().isNotEmpty,
+                EntryField.notes => _notes.text.trim().isNotEmpty,
+                _ => false,
+              },
+            ));
   }
 
   /// Tells the census part the types of the features under "Location on
@@ -724,17 +741,24 @@ class _EntryFormState extends ConsumerState<_EntryForm>
 
   /// S07-8 AC9: a part added on this form proposes its amount in miles
   /// again when "Counts as" is empty (a count's route chosen); the user's
-  /// value stays. The amount of a record opened for editing is never
-  /// proposed (S07-3 AC15).
+  /// value stays. S07-11 AC10: a harvest's follows its number harvested
+  /// while "Counts as" is empty or still holds what the form proposed. The
+  /// amount of a record opened for editing is never proposed (S07-3 AC15).
   @override
   void proposeAmount() {
     final part = _part;
     if (part == null || part.openedDetail != null) return;
     final unit = _isUnplanned ? _unit : widget.planned?.unit;
-    if (unit != PracticeUnit.miles || _amount.text.trim().isNotEmpty) return;
+    final text = _amount.text.trim();
+    final proposes = part.kind == CensusKind.harvest
+        ? text.isEmpty || text == _proposedAmountText
+        : unit == PracticeUnit.miles && text.isEmpty;
+    if (!proposes) return;
     final proposed = _proposedAmount(part);
     if (proposed == null) return;
-    setState(() => _amount.text = formatNumber(proposed));
+    final shown = formatNumber(proposed);
+    if (shown == text) return;
+    setState(() => _amount.text = _proposedAmountText = shown);
   }
 
   @override
@@ -904,15 +928,19 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     await _session.leaveAfterFrame(() => replaceWithTally(router, entryId));
   }
 
-  /// Whether a field under "More details" has an error.
+  /// Whether a field under "More details" has an error: the entry's, and
+  /// the part's own there (S07-11 AC3).
   bool _moreHasError() {
     final errors = _validate();
+    final part = _part;
     return [
-      EntryField.amount,
-      EntryField.unit,
-      EntryField.hours,
-      EntryField.cost,
-    ].any((field) => errors[field] != null);
+          EntryField.amount,
+          EntryField.unit,
+          EntryField.hours,
+          EntryField.cost,
+          ...?part?.entryFieldsInMoreDetails,
+        ].any((field) => errors[field] != null) ||
+        (part?.moreDetailsHaveError ?? false);
   }
 
   /// The saved entry's fields as stored: what a census Save compares with
@@ -1310,16 +1338,18 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   }
 
   /// "Add photos" (S03-16 AC1, AC2): S03-15's sheet; each photo shows at
-  /// once with a progress indicator until it is prepared.
+  /// once with a progress indicator until it is prepared. With [only] (a
+  /// harvest's "Take photo", S07-11 AC6), that source at once, no sheet.
   ///
   /// The prepared photos reach the form through [FormPhotoList.preparing],
   /// which discards them if the form has gone meanwhile.
-  Future<void> _addPhotos() async {
+  Future<void> _addPhotos({AddPhotosChoice? only}) async {
     final prepared = Completer<List<PreparedPhoto>>();
     try {
       final photos = await addPhotos(
         context,
         ref,
+        only: only,
         target: PhotoIntakeTarget(
           kind: PhotoTarget.entry,
           propertyId: widget.propertyId,
@@ -1777,6 +1807,19 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         ),
       ],
     );
+    // "More details" (S07-7 AC6), with a part's own fields first (S07-11
+    // AC3).
+    Widget moreDetailsWith(List<Widget> leading) => _MoreDetails(
+      open: _moreOpen,
+      onToggle: () => setState(() => _moreOpen = !_moreOpen),
+      children: [
+        ...leading,
+        _gap(amount),
+        _gap(hours),
+        _gap(cost),
+        _gap(receipts),
+      ],
+    );
     return [
       if (practice != null)
         Padding(
@@ -1841,11 +1884,10 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             notes: _gap(notes),
             locationOnMap: _gap(_locationOnMap()),
             photos: _gap(photos),
-            moreDetails: _MoreDetails(
-              open: _moreOpen,
-              onToggle: () => setState(() => _moreOpen = !_moreOpen),
-              children: [_gap(amount), _gap(hours), _gap(cost), _gap(receipts)],
-            ),
+            moreDetails: moreDetailsWith(const []),
+            moreDetailsWith: moreDetailsWith,
+            takePhoto: () =>
+                unawaited(_addPhotos(only: AddPhotosChoice.camera)),
           ),
         ),
       if (part == null && !_range)

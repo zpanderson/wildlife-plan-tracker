@@ -1,6 +1,7 @@
 // S07-4 AC3, AC11, AC12: harvest records: their blocking rules run again,
 // an update writes only what changed (the merge groups whole, the measures
-// as the stored object with its changed keys), and their history.
+// as the stored object with its changed keys), and their history. S07-11
+// AC2, AC3: the property's last harvest, which a new one proposes from.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/census_service.dart';
@@ -154,5 +155,60 @@ void main() {
       'measurements: "{\\"points_left\\":5,\\"inside_spread_in\\":16.25}" '
           '-> "{\\"points_left\\":5}"',
     ]);
+  });
+
+  group("S07-11 AC2, AC3: the property's last harvest", () {
+    Future<String> harvest(
+      String propertyId,
+      String speciesKey, {
+      String? hunter,
+    }) async {
+      c.tick();
+      final saved = await c.census.add(
+        c.countEntry(propertyId, performedBy: hunter),
+        HarvestFields(speciesKey: speciesKey),
+      );
+      return saved.entry.id;
+    }
+
+    test('S07-11 AC2, AC3: the live record made last, with its species and '
+        "its entry's hunter; null with none; another property's isn't "
+        'read', () async {
+      final last = repo.watchLastHarvest(ranch);
+      expect(await last.first, isNull);
+
+      await harvest(ranch, 'white_tailed_deer', hunter: 'Ana');
+      final second = await harvest(ranch, 'mule_deer', hunter: 'Bo');
+      final other = await c.property('Creek Ranch');
+      await harvest(other, 'feral_hog', hunter: 'Cy');
+      expect(await repo.watchLastHarvest(ranch).first, (
+        speciesKey: 'mule_deer',
+        hunter: 'Bo',
+      ));
+      expect(await repo.watchLastHarvest(other).first, (
+        speciesKey: 'feral_hog',
+        hunter: 'Cy',
+      ));
+
+      // A deleted entry's record isn't the last: the one before it is.
+      c.tick();
+      await c.entryService.softDelete(second);
+      expect(await repo.watchLastHarvest(ranch).first, (
+        speciesKey: 'white_tailed_deer',
+        hunter: 'Ana',
+      ));
+    });
+
+    test('S07-11 AC2: it follows a record saved while it is watched', () async {
+      final seen = <String?>[];
+      final sub = repo
+          .watchLastHarvest(ranch)
+          .listen((last) => seen.add(last?.speciesKey));
+      await pumpEventQueue();
+      await harvest(ranch, 'feral_hog');
+      await pumpEventQueue();
+      await sub.cancel();
+      expect(seen, [null, 'feral_hog']);
+    });
   });
 }

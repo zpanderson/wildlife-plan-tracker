@@ -1,7 +1,8 @@
 // S07-7 AC12: census entries count as any entry (LOG-5, LOG-7, LOG-8,
 // PLN-11): practice progress, the 3 of 7, "Late", "Unplanned" and the
 // advice on a year the plan doesn't cover, with census entries saved
-// through CensusService and through the census form.
+// through CensusService and through the census form. S07-11 AC12: a harvest
+// in January counts toward its own calendar year (O77).
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,11 +12,15 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/herd_figures.dart'
+    show censusYearOf;
 
 import '../../../support/census_form_helpers.dart';
+import '../../../support/harvest_helpers.dart';
 import '../../../support/home_helpers.dart'
     show inRow, navTab, threeOfSevenCard, useTallScreen;
 import '../../../support/schedule_helpers.dart' show pushTo;
+import '../../../support/test_dates.dart';
 
 /// The 3-of-7 card's state for [activity].
 Finder activityState(Activity activity) =>
@@ -228,5 +233,73 @@ void main() {
     final entry = (await liveEntries(app)).single;
     expect(entry.startDate, DateTime.utc(2025, 8, 3));
     expect(entry.practiceKey, practices[0].practiceKey);
+  });
+
+  testWidgets('S07-11 AC12: a harvest dated Jan 3, 2027, under "Harvest '
+      'records" (Nov–Jan), counts toward 2027\'s progress for the plan '
+      "version in effect in 2027, and is in 2027's season and report (O77)", (
+    tester,
+  ) async {
+    useTallScreen(tester);
+    final ranch = await HarvestRanch.make();
+    final harvest = ranch.harvest;
+    // Work under version 1 in 2026, so the edit below makes version 2.
+    final fall = await ranch.logHarvest(
+      const HarvestFields(speciesKey: 'white_tailed_deer'),
+      date: DateTime.utc(2026, 11, 14),
+      amount: 1,
+    );
+    final v1 = (await liveEntries(ranch.app)).single.planVersionId;
+    // 8 PM on Jan 3, 2027, local time: in the Americas already Jan 4 in
+    // UTC, so the date is the phone's, not UTC's.
+    ranch.app.now = localMoment(2027, 1, 3, 20);
+    final draft = await ranch.app.plans.startEdit(ranch.property.id);
+    final v2 = await ranch.app.plans.saveEdit(
+      draft.id,
+      effectiveFrom: DateTime.utc(2027, 1, 1),
+      changeNote: 'New targets',
+    );
+    expect(v2.version.id, isNot(v1));
+
+    await ranch.pump(tester);
+    expect(inRow(harvest, find.text('0 of 10 head')), findsOneWidget);
+    await tester.tap(find.widgetWithText(FloatingActionButton, 'Log work'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Harvest records').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('date-Date')),
+        matching: find.text('Jan 3, 2027'),
+      ),
+      findsOneWidget,
+    );
+    await tapShown(tester, sexChip(HarvestSexes.female));
+    await tapSave(tester);
+
+    final january = (await liveEntries(ranch.app)).last;
+    expect(january.id, isNot(fall.entry.id));
+    expect(january.startDate, DateTime.utc(2027, 1, 3));
+    expect(january.planVersionId, v2.version.id);
+    expect(january.amount, 1);
+    // 2027's progress: Home shows 2027, and the practice reads 1 of 10.
+    expect(inRow(harvest, find.text('1 of 10 head')), findsOneWidget);
+    // 2027's season (the calendar year, O77) and 2027's report, which
+    // reads the year's entries; not 2026's.
+    expect(censusYearOf(january.startDate), 2027);
+    final in2027 = await ranch.app.entries.getForYear(ranch.property.id, 2027);
+    final in2026 = await ranch.app.entries.getForYear(ranch.property.id, 2026);
+    expect([for (final e in in2027) e.id], [january.id]);
+    expect([for (final e in in2026) e.id], [fall.entry.id]);
+    // And the Entries tab's 2027 list shows it with its tile line.
+    await tester.tap(navTab('Entries'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('entry-${january.id}')),
+        matching: find.text('White-tailed deer · Doe'),
+      ),
+      findsOneWidget,
+    );
   });
 }

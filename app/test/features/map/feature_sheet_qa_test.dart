@@ -155,8 +155,6 @@ void main() {
         inFeatureSheet(find.text("This feature couldn't be loaded.")),
         findsOneWidget,
       );
-      // Skipped until D07-3 is fixed: the sheet shows no line and no
-      // message, and the "Visible acres" button.
-    }, skip: true);
+    });
   });
 }

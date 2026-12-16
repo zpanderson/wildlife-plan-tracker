@@ -2,11 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app/census_providers.dart';
+import '../../../core/domain/advice.dart';
+import '../../../core/domain/census/census_advice.dart';
 import '../../../core/domain/census/census_kinds.dart';
 import '../../../core/domain/census/census_line.dart';
 import '../../../core/domain/census/census_texts.dart';
+import '../../../core/domain/census/harvest.dart';
 import '../../../core/domain/census/observation.dart';
 import '../../../core/domain/census/species_list.dart';
+import '../../../core/widgets/advice_view.dart';
 import '../../../core/widgets/entry_texts.dart';
 import 'census_parts.dart';
 
@@ -14,7 +18,8 @@ import 'census_parts.dart';
 /// under the entry's fields: the kind's heading ("Other survey"), the
 /// survey's name, and its counts, one line a species ("White-tailed deer:
 /// 14 bucks, 36 does, 22 fawns, 18 unidentified (90)"), or "Nothing
-/// counted"; for a harvest record, its line. A plain entry shows nothing.
+/// counted"; for a harvest record, its lines and advice (S07-11 AC8, AC9).
+/// A plain entry shows nothing.
 /// S07-8 to S07-12 add each kind's own lines: a kind in
 /// `censusEntryViews` shows its own part instead (a count's, S07-8 AC7).
 class CensusEntryView extends ConsumerWidget {
@@ -53,19 +58,19 @@ class CensusEntryView extends ConsumerWidget {
     }
     final harvest = record.harvest;
     if (kind == CensusKind.harvest && harvest != null) {
+      // S07-11 AC8, AC9: the record's lines, then TPWD's advice on a deer
+      // without its age, weight or antler data.
+      final species = list.info(harvest.speciesKey);
       return _Part(
         heading: censusKindLabel(kind),
-        lines: [
-          harvestCensusLine(
-            speciesKey: harvest.speciesKey,
-            quantity: harvest.quantity,
-            sex: harvest.sex,
-            ageYears: harvest.ageYears,
-            weightLb: harvest.weightLb,
-            catalog: list.catalog,
-            custom: list.rows,
-          ),
-        ],
+        lines: harvestRecordLines(harvest, species),
+        advice: harvestDataAdvice(
+          group: species.group,
+          sex: harvest.sex,
+          ageYears: harvest.ageYears,
+          weightLb: harvest.weightLb,
+          measures: harvest.measurements.numbers,
+        ),
       );
     }
     final counts = surveyCountLines(
@@ -87,11 +92,14 @@ class CensusEntryView extends ConsumerWidget {
 }
 
 class _Part extends StatelessWidget {
-  const _Part({this.heading, this.name, required this.lines});
+  const _Part({this.heading, this.name, required this.lines, this.advice});
 
   final String? heading;
   final String? name;
   final List<String> lines;
+
+  /// Advice under the lines (S07-11 AC9).
+  final Advice? advice;
 
   @override
   Widget build(BuildContext context) {
@@ -135,6 +143,12 @@ class _Part extends StatelessWidget {
               line,
               key: ValueKey('entry-census-line-$i'),
               style: theme.textTheme.bodyLarge,
+            ),
+          if (advice case final advice?)
+            Padding(
+              key: const ValueKey('entry-census-advice'),
+              padding: const EdgeInsets.only(top: 8),
+              child: AdviceView(advice),
             ),
         ],
       ),

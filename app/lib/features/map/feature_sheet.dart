@@ -71,6 +71,10 @@ abstract final class FeatureSheetTexts {
   static const logEntries = 'Log entries';
   static const noEntries = 'No log entries yet.';
   static const entriesFailed = "The log entries couldn't be loaded.";
+
+  /// The sheet's, when the feature or a route's measurements can't be
+  /// read (S07-6 AC1).
+  static const loadFailed = "This feature couldn't be loaded.";
   static const deleteFailed = "The feature couldn't be deleted.";
 
   /// After "Log work here" saved an entry, as "Log work" says it (S01-11).
@@ -708,7 +712,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
   /// route, and for another line once it has a live measurement; null for
   /// a point or an area, and for a line without one. [line] is null while
   /// the measurements load. The line reads the measurement in effect on
-  /// the date the map shows the route for ([routeDateShown]).
+  /// the date the map shows the route for ([routeDateShown]). Measurements
+  /// that can't be read say "This feature couldn't be loaded." in the
+  /// line, with no "Visible acres" button, for any line (D07-3): an error
+  /// isn't loading.
   _RouteAcres? _routeAcres(
     MapFeatureInfo feature,
     Place? place,
@@ -716,7 +723,9 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     DateTime today,
   ) {
     if (feature.type.kind != GeometryKind.line) return null;
-    final rows = ref.watch(routeMeasurementsProvider(feature.id)).value;
+    final measured = ref.watch(routeMeasurementsProvider(feature.id));
+    if (measured.hasError) return const _RouteAcres.unreadable();
+    final rows = measured.value;
     final spotlight = feature.type == MapFeatureType.spotlightRoute;
     if (!spotlight && (rows == null || rows.isEmpty)) return null;
     if (rows == null) return const _RouteAcres(line: null, advice: null);
@@ -759,7 +768,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     );
     final plans = ref.watch(propertyPlansProvider(widget.propertyId));
     if (features.hasError || plans.hasError) {
-      return const _Padded(Text("This feature couldn't be loaded."));
+      return const _Padded(Text(FeatureSheetTexts.loadFailed));
     }
     if (!features.hasValue || !plans.hasValue) {
       return const _Padded(Center(child: CircularProgressIndicator()));
@@ -866,7 +875,9 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
                 _remove(feature!, question, rows.value?.length ?? 0),
             // In every view: the sheet has no gate left (S05-14).
             onPlaces: _openPlaces,
-            onVisibleAcres: routeAcres == null ? null : _openVisibleAcres,
+            onVisibleAcres: routeAcres == null || routeAcres.unreadable
+                ? null
+                : _openVisibleAcres,
           ),
           // S03-17 AC1: below the notes; after S03-10's buttons, so they
           // stay in the sheet's first view.
@@ -1236,11 +1247,20 @@ class _Buttons extends StatelessWidget {
 
 /// A route's line on the sheet and its advice (S07-6 AC1, AC6).
 final class _RouteAcres {
-  const _RouteAcres({required this.line, required this.advice});
+  const _RouteAcres({required this.line, required this.advice})
+    : unreadable = false;
+
+  /// The route's measurements can't be read (D07-3): the sheet's own
+  /// "This feature couldn't be loaded." in the line, and no button.
+  const _RouteAcres.unreadable()
+    : line = FeatureSheetTexts.loadFailed,
+      advice = null,
+      unreadable = true;
 
   /// The line, or null while the measurements load.
   final String? line;
   final Advice? advice;
+  final bool unreadable;
 }
 
 /// "Log entries" (AC2): the linked entries as Entries rows, or "No log

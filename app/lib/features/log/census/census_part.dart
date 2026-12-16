@@ -4,6 +4,7 @@ import '../../../core/data/census_service.dart';
 import '../../../core/domain/census/census_kinds.dart';
 import '../../../core/domain/census/census_records.dart';
 import '../../../core/domain/census/count_lines.dart';
+import '../../../core/domain/entry_validation.dart' show EntryField;
 import '../../../core/domain/map/map_feature.dart' show MapFeatureType;
 
 /// What a census part starts from (S07-7; design 6.1): the form's property
@@ -97,6 +98,8 @@ final class CensusFormSlots {
     required this.locationOnMap,
     required this.photos,
     required this.moreDetails,
+    required this.moreDetailsWith,
+    required this.takePhoto,
   });
 
   final Widget date;
@@ -107,6 +110,16 @@ final class CensusFormSlots {
 
   /// "More details": the amount, hours, cost and receipts (S07-7 AC6).
   final Widget moreDetails;
+
+  /// "More details" with [leading] before the amount (S07-11 AC3: a
+  /// harvest's own fields, "Hunter", "Location on map" and "Notes"). The
+  /// part names the entry's fields it puts there
+  /// ([CensusPart.entryFieldsInMoreDetails]), so an error in one opens it.
+  final Widget Function(List<Widget> leading) moreDetailsWith;
+
+  /// "Take photo" (S07-11 AC6): the camera at once, through the form's
+  /// photo path, the photo the entry's with "Include in report" on.
+  final VoidCallback takePhoto;
 }
 
 /// One kind's fields in the Log work form (S07-7; design 6.1 and 6.12): a
@@ -148,6 +161,18 @@ abstract class CensusPart extends ChangeNotifier {
 
   /// The run's miles, for the proposed amount (S07-3 AC15).
   double? get miles => null;
+
+  /// The entry's fields the part's layout puts under "More details"
+  /// ([CensusFormSlots.moreDetailsWith]); none by default.
+  Set<EntryField> get entryFieldsInMoreDetails => const {};
+
+  /// Whether one of the part's own fields under "More details" has an
+  /// error: Save then opens it first (S07-7 AC6). None by default.
+  bool get moreDetailsHaveError => false;
+
+  /// Whether the part's own fields under "More details" hold a value of
+  /// the user's, so it opens with them shown (S07-7 AC6). None by default.
+  bool get moreDetailsHaveValue => false;
 
   /// The types of the features under "Location on map", given once the
   /// property's features are read and again whenever the chosen features

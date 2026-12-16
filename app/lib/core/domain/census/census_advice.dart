@@ -9,10 +9,12 @@ import '../formatting.dart' show formatDate, formatMonthDay;
 import '../map/geometry.dart' show metersPerMile;
 import '../map/placements.dart';
 import 'census_kinds.dart' show runLengthMinutes;
+import 'census_records.dart' show HarvestMeasureKeys, HarvestSexes;
 import 'count_runs.dart' show RunOnRoute;
 import 'count_texts.dart' show durationText;
 import 'herd_figures.dart' show hundredthsHalfUp, hundredthsText;
 import 'route_rules.dart';
+import 'species.dart' show SpeciesGroup;
 
 // ---------------------------------------------------------------------------
 // S07-6 AC6: a route's measurement against its map line
@@ -269,3 +271,36 @@ Advice? countLengthAdvice(int? startMinute, int? endMinute) {
     'This count ran ${durationText(length)}. Check the times.',
   );
 }
+
+// ---------------------------------------------------------------------------
+// S07-11 AC9: the data TPWD asks of each deer harvested
+
+/// "TPWD asks for the age, weight and antler data of every deer
+/// harvested." (sourced, Appendix A, "Harvest Data Collection"; S07-11
+/// AC9; design 6.6) for a harvest record of a deer (a species whose group
+/// has herd figures, the species file's `herdFigures`) without its age in
+/// years ([ageYears]), its weight ([weightLb]), or, for a male of a group
+/// with antler measures, any of its antler measures ([measures], by key).
+/// Null for a record that has them, and for a species of another group or
+/// none known. It never stops a save (D64).
+Advice? harvestDataAdvice({
+  required SpeciesGroup? group,
+  required String? sex,
+  required double? ageYears,
+  required double? weightLb,
+  required Map<String, num> measures,
+}) {
+  if (group == null || !group.herdFigures) return null;
+  final antlersMissing =
+      sex == HarvestSexes.male &&
+      group.antlers &&
+      !HarvestMeasureKeys.all.any(measures.containsKey);
+  if (ageYears != null && weightLb != null && !antlersMissing) return null;
+  return harvestDataAdviceText;
+}
+
+/// The advice [harvestDataAdvice] gives.
+const harvestDataAdviceText = Advice.sourced(
+  'TPWD asks for the age, weight and antler data of every deer harvested.',
+  referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+);
