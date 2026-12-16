@@ -2083,7 +2083,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-8 The count's form (CEN-1, CEN-3)
 
-Status: Ready for QA
+Status: Failed QA (QA round 5, 2026-12-15: D07-5, minor: a count added to new unplanned work whose "Location on map" names a line gets the last count's route beside it, so AC2 fails on that clause; D07-4, minor: "Edit entry" removes a link another writer added while the form was open, so AC3 fails on its D41 clause; AC1 and AC4 to AC11 pass; observations 18 and 19; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, CEN-3, LOG-1, LOG-2, LOG-14, NFR-14, NFR-15, D2, D19, D37, D41, D42, D61, D64, O78; design 6.1 ("A spotlight count", "The count's form"), 6.4, 6.6
 
 As a landowner, I want to record a spotlight count's route, times,
@@ -2437,7 +2437,7 @@ I keep my eyes on the field and lose nothing if the phone locks.
 
 ### S07-10 Observations (CEN-1)
 
-Status: Ready for QA
+Status: Done (QA round 5, 2026-12-15: AC1 to AC6 pass, no defect; observation 20; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, LOG-2, MAP-5, NFR-3, D19, D41, D57, O79; design 6.1 ("An observation"), 6.4
 
 As a landowner, I want to note deer I see from a feeder or the truck, so
@@ -3119,7 +3119,7 @@ S03-27's "signed with S02-20's release key secrets".
 
 ### S07-20 A measurement's unreadable date can be replaced
 
-Status: Ready for QA
+Status: Done (QA round 5, 2026-12-15: AC1 to AC5 pass, no defect; `docs/qa/sprint-07-report.md`)
 Traces: CEN-3, D16, D41, D45, D61; S07-6's reading 8; QA round 2's observation 7
 Added by the analyst on 2026-12-14.
 
@@ -3252,7 +3252,7 @@ such a date, but a Save that silently drops the user's choice is wrong.
 
 ### S07-21 The picker's "More species" lists unlisted custom species
 
-Status: Ready for QA
+Status: Done (QA round 5, 2026-12-15: AC1 to AC5 pass, no defect; QA round 3's observation 13 closed; `docs/qa/sprint-07-report.md`)
 Traces: CEN-7, D59, O18; design 6.1 ("Species"); S07-5's reading 3
 Added by the analyst on 2026-12-14.
 

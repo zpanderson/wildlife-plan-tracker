@@ -1,6 +1,9 @@
 // QA for RouteVisibilityRepository (S07-4): its refusals beyond the
 // criteria's examples (AC9, AC11), the first row's id after a delete, and
-// (round 3, D07-2) the changed columns found without encoding.
+// (round 3, D07-2) the changed columns found without encoding. Round 5
+// (S07-20): a stored date that isn't a real date against another writer's
+// change while the editor was open (D41), and the first measurement's
+// derived id kept when its date is replaced.
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -222,6 +225,125 @@ void main() {
       expect(after.visibleAcres, 420);
       expect(after.readingsText, isNull);
       expect(after.stamps.updatedAt, saved.stamps.updatedAt);
+    });
+  });
+
+  group('QA S07-20 (round 5): a stored date that isn\'t a real date', () {
+    const odd = '2026-02-30';
+
+    /// Measurement [row]'s `effective_from` set to [text] by SQL, as another
+    /// version's data might hold it; then read as an editor opens it.
+    Future<MeasurementFields> setDate(String id, String text) async {
+      await c.db.customStatement(
+        'UPDATE route_visibility SET effective_from = ? WHERE id = ?',
+        [text, id],
+      );
+      c.tick();
+      return MeasurementFields.opened((await repo.getMeasurement(id))!);
+    }
+
+    test('QA S07-20 AC1 (round 5): "From the beginning" saved while another '
+        'writer changed the acres keeps their acres and writes only the date '
+        '(D41)', () async {
+      final row = await repo.add(
+        propertyId: ranch,
+        featureId: route,
+        fields: const MeasurementFields(visibleAcres: 400, routeMiles: 7.4),
+      );
+      final opened = await setDate(row.id, odd);
+      // Another writer changes the acres while the editor is open.
+      await repo.update(
+        row.id,
+        opened: opened,
+        now: MeasurementFields(
+          unreadableDate: odd,
+          visibleAcres: 450,
+          routeMiles: 7.4,
+        ),
+      );
+      c.tick();
+      final saved = await repo.update(
+        row.id,
+        opened: opened,
+        now: const MeasurementFields(visibleAcres: 400, routeMiles: 7.4),
+      );
+      expect(saved.effectiveFromText, isNull);
+      expect(saved.visibleAcres, 450);
+      expect(saved.routeMiles, 7.4);
+      // The first measurement keeps the id derived from its route's.
+      expect(saved.id, firstRouteVisibilityId(route));
+      expect(
+        (await c.history(
+          'route_visibility',
+          row.id,
+        )).where((h) => h.startsWith('effective_from')),
+        ['effective_from: "$odd" -> null'],
+      );
+    });
+
+    test('QA S07-20 AC3 (round 5): a kept unreadable date never overwrites '
+        'a date another writer set meanwhile: a Save of the notes leaves '
+        'their Mar 1', () async {
+      final row = await repo.add(
+        propertyId: ranch,
+        featureId: route,
+        fields: MeasurementFields(
+          effectiveFrom: DateTime.utc(2026, 2, 1),
+          visibleAcres: 400,
+        ),
+      );
+      final opened = await setDate(row.id, odd);
+      await setDate(row.id, '2026-03-01');
+      final saved = await repo.update(
+        row.id,
+        opened: opened,
+        now: const MeasurementFields(
+          unreadableDate: odd,
+          visibleAcres: 400,
+          notes: 'Checked',
+        ),
+      );
+      expect(saved.effectiveFromText, '2026-03-01');
+      expect(saved.notes, 'Checked');
+    });
+
+    test('QA S07-20 AC4 (round 5): an unreadable date in the future\'s shape '
+        "('2099-02-30') is kept without a date error, and a real future date "
+        'is still refused', () async {
+      final row = await repo.add(
+        propertyId: ranch,
+        featureId: route,
+        fields: MeasurementFields(
+          effectiveFrom: DateTime.utc(2026, 2, 1),
+          visibleAcres: 400,
+        ),
+      );
+      final opened = await setDate(row.id, '2099-02-30');
+      final kept = await repo.update(
+        row.id,
+        opened: opened,
+        now: const MeasurementFields(
+          unreadableDate: '2099-02-30',
+          visibleAcres: 410,
+        ),
+      );
+      expect((kept.effectiveFromText, kept.visibleAcres), ('2099-02-30', 410));
+      final reopened = MeasurementFields.opened(kept);
+      await expectLater(
+        repo.update(
+          row.id,
+          opened: reopened,
+          now: MeasurementFields(
+            effectiveFrom: DateTime.utc(2099, 3, 1),
+            visibleAcres: 410,
+          ),
+        ),
+        throwsRefused(WriteRefusalReason.invalid),
+      );
+      expect(
+        (await repo.getMeasurement(row.id))!.effectiveFromText,
+        '2099-02-30',
+      );
     });
   });
 }

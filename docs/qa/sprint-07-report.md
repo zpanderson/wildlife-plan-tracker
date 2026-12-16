@@ -1442,3 +1442,462 @@ Nothing to decide. Two phone checks join the sprint file's list:
 - S07-6 on the phone, as its handoff asks: draw a spotlight route, open
   its sheet, "Visible acres", "Add a measurement" (no criterion of S07-6
   needs a device; this is the texts' review, O67's pattern).
+
+## Round 5: S07-8, S07-10, S07-20 and S07-21
+
+On 2026-12-15 and 2026-12-16, in its own git worktree
+(`.claude/worktrees/qa-s07-r5`), detached at `sprint-07` commit `9415200`
+("Merge QA Sprint 7 round 4 into sprint-07"), with Flutter at
+`/opt/flutter` and no Android SDK. S07-20 and S07-21 are `89f778b` (merged as `a4b3d21`), S07-8 is `4a152e0` (merged as
+`47ae3ef`) and S07-10 is `57a5d7a` (merged as `5071c1c`, where the main
+session kept both stories' lines in `census_parts.dart` and both hooks in
+`entry_form_screen.dart`). QA changed no file under `app/lib/`: each probe
+changed one line (one probe three, to confirm D07-4's cause) and was
+restored with `git checkout`; `git status --short app/lib` was empty after
+them. Two developers were building S07-9 and S07-11 (with D07-3's fix) on
+the same machine.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S07-8 The count's form (CEN-1, CEN-3) | 11 | 9 | 2 (AC2, AC3) | 0 | Failed QA (D07-4, D07-5) |
+| S07-10 Observations (CEN-1) | 6 | 6 | 0 | 0 | Done |
+| S07-20 A measurement's unreadable date can be replaced | 5 | 5 | 0 | 0 | Done |
+| S07-21 The picker's "More species" lists unlisted custom species | 5 | 5 | 0 | 0 | Done |
+
+- **S07-8 fails on one clause each of AC2 and AC3 (D07-5 and D07-4, both
+  minor).** D07-5: on new unplanned census work whose "Location on map"
+  already names a line, the row's "Spotlight count" adds the last count's
+  route beside it, so "Route" reads "Creek Road, North Loop" with "This
+  count names two routes. Remove one."; the proposal's own comment says it
+  proposes a route only "when the form names none". D07-4: "Edit entry" of
+  a count removes a link another writer added while the form was open,
+  whether the user changes the route or only the notes: the census Save
+  gives `CensusService.update` the edit screen's current links as the
+  links the form "opened" with, so the new link reads as removed by the
+  user (D41). On one phone nothing adds a link to an entry while its
+  "Edit entry" is open, so a user meets it only once sync lands. The code
+  is S07-7's census Save; AC3 is where a criterion says it ("the entry's
+  other features stay (D41)"). Everything else holds: the five paths and
+  the row; the form's order and its proposals otherwise; the picker's
+  lines with their miles and visible acres on the count's date; times
+  past midnight and
+  "10:40 PM to 12:50 AM (2 h 10 min)" in UTC and `TZ=America/Chicago`;
+  each field's rule; every piece of advice at its edges, none blocking
+  Save; the Entry screen's part and the map link on the run's date;
+  counts saved as differences with a tally's lines kept; "Counts as"
+  proposed once; a date moved to another year; 320 dp at 200% text, light
+  and dark.
+- **S07-10 is Done; no defect.** "Observed from" is proposed once from a
+  feeder, a food plot or a blind or stand, on a new observation (and the
+  row on a saved plain entry), never on "Edit entry"; the proposal isn't a
+  change; a stored word this build doesn't know is shown as stored and
+  kept; the Entry screen's line comes before the counts; the 500 entries
+  are read with one query and the list is lazy.
+- **S07-20 is Done; no defect.** "From the beginning" on for
+  `2026-02-30` writes NULL with its history; a picked date writes it; a
+  Save of the acres, miles or notes keeps the text and checks no date; the
+  three cases are told apart; nothing writes a text that isn't a real
+  date. QA added another writer's change while the editor was open (D41
+  holds both ways).
+- **S07-21 is Done; no defect.** "More species" is "Not shown", key for
+  key; QA round 3's two changed assertions were changed only as far as
+  S07-21 requires; a custom species turned off is picked in a count's
+  form and saved under its own key, its one row listed again. QA round
+  3's observation 13 is closed.
+- **The merge holds.** Each part's proposals run once, in order: a
+  count's route and observers (`part.propose()`), then the features told
+  to the part (`_tellPartFeatures()`), then the amount, so "Counts as"
+  follows the proposed route's miles; an observation's "Observed from"
+  follows its features (at `_setPart`, after "Location on map", and when
+  the features load), never on "Edit entry". D07-5 is the count's
+  proposal itself, not the order. The two tests the main session changed
+  check what they say (below).
+- **Observations 18 to 20** are new; none blocks a story.
+- **Of 15 one-line probes, 14 fail at least one test** (below); the
+  fifteenth can't be caught through the app. QA's new tests are the only
+  ones that catch three of them.
+- QA added 39 tests (T1): five new QA files and new groups in four QA
+  files. Three are skipped until their defect is fixed (D07-4's two,
+  D07-5's one); two are "(as built, observation 18)" and "(as built,
+  observation 19)".
+
+### Results of analyze and test (round 5)
+
+Run from `app/` after `flutter pub get`, with `TMPDIR` on disk (the
+session's scratchpad, not `/dev/shm`). `df -h /` before the shards: 37 GB
+free.
+
+| Check | Result |
+| --- | --- |
+| `dart run build_runner build --delete-conflicting-outputs` | Wrote nothing new: `git status` unchanged afterwards |
+| `flutter analyze` | No issues found! (before QA's tests, and again with them) |
+| `dart format --set-exit-if-changed lib test tool` | 1,369 files, 0 changed (with QA's tests) |
+| The stories' test files (`qa-s07-r5-focused.txt`: `test/features/log/census`, `test/core/domain/census` and 23 files) | Before QA's tests, in UTC: 891 (the run reported 894 passed: it loaded QA's three new tests in `census_advice_qa_test.dart`, written while it ran). With them: **927 passed, 3 skipped** in UTC and **927 passed, 3 skipped** in `TZ=America/Chicago`, none failed. The skips are D07-4's two tests and D07-5's one |
+| `flutter test`, the committed shards one at a time (T4), with QA's tests | All passed: **11,489 passed, 16 skipped, 0 failed** (835 files), each shard alone, with `TMPDIR` on disk. The 16 skips are the 13 before this round (round 1's 12 and D07-3's) and QA's three (D07-4's two, D07-5's one). Shards 1 and 2 ran on 2026-12-15; the session was then cut off by a usage limit while shard 3 ran. On 2026-12-16 shard 3 ran again on the same tree (nothing under `app/` changed after shard 1 started). Its first rerun had one test time out at 30 s (`restore_reminders_qa_round8_test.dart`, S03-5, with another agent's shard running beside it) and was then stopped by the session's time limit; its second ran whole and passed (`qa-s07-r5-shard3-cut.log`, `qa-s07-r5-shard3-killed.log`, `qa-s07-r5-shard3.log`) |
+
+| Shard (`dart run tool/test_shards.dart --shard k --of 3 --run -- --concurrency=2`) | Files | Passed | Skipped | Failed | Time | QA's round 5 files in it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 279 | 3,586 | 5 | 0 | 24:51 | `route_visibility_repository_qa_test.dart` (3 more), `count_view_qa_test.dart`, `measurement_editor_qa_test.dart` (1 more) |
+| 2 | 278 | 3,949 | 7 | 0 | 19:04 | `count_texts_qa_test.dart`, `species_picker_qa_test.dart` (1 more), `route_field_qa_test.dart` (D07-4's two skips) |
+| 3 | 278 | 3,954 | 4 | 0 | 25:42 | `census_advice_qa_test.dart` (3 more), `count_part_qa_test.dart` (D07-5's skip), `observation_part_qa_test.dart` |
+| All | 835 | 11,489 | 16 | 0 | 69:37, one after another | 5 new files and 8 tests in four QA files, 39 tests |
+
+The developers' handoffs counted on other commits, and the shards move
+files as files are added, so only the totals compare.
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+`qa-s07-r5-analyze.log`, `qa-s07-r5-analyze2.log`,
+`qa-s07-r5-format.log`, `qa-s07-r5-format2.log`, `qa-s07-r5-codegen.log`,
+`qa-s07-r5-focused.txt`, `qa-s07-r5-focused-utc-pre.log`,
+`qa-s07-r5-focused-utc.log`, `qa-s07-r5-focused-chicago.log`,
+`qa-s07-r5-new-utc.log` (QA's first run, with three failures: two of
+QA's own setup, fixed, and D07-4), `qa-s07-r5-new-utc2.log`,
+`qa-s07-r5-new-json.log` (the count of QA's tests),
+`qa-s07-r5-d07-4-unskipped.log`, `qa-s07-r5-d07-4-probe.log`,
+`qa-s07-r5-shard1.log` to `qa-s07-r5-shard3.log` with
+`qa-s07-r5-shardk-files.txt`, `.start`, `.end` and `.exit` for each, run
+one after the other by `r5/run-shards.sh`; and `r5/probes.py`,
+`r5/probes.out`, `r5/probes-r15b.out` (R15 again, with QA's test) and
+`r5/probes/<id>.log`.
+
+QA added 39 tests (36 run, 3 skipped), all formatted, filed by unit
+(T1), importing no test file (T2; the helpers are `test/support/`'s):
+
+- `test/features/log/census/route_field_qa_test.dart` (7, two skipped):
+  a route redrawn and measured from Sep 1 reads its new miles and acres
+  on Nov 28 and its old miles with "No visible acres" on Aug 12, in the
+  picker and in "Route", whose advice and "Add visible acres" follow the
+  date moved, and Save isn't blocked; a deleted line, and a line put on
+  the map after the count's date, aren't offered; D07-4's two tests (a
+  route changed, and the notes alone, with a link another writer added);
+  choosing the route the count already has is no change; the picker and
+  "Route" with a long name at 320 dp and 200% text, light and dark.
+- `test/features/log/census/count_part_qa_test.dart` (7, one skipped):
+  "Performed by" typed before the row adds a count stays as "Observers";
+  D07-5's test; the discard question after a start time, an end time, a
+  wind direction or a route alone, and none for a time set and cleared; "Log work here" on a feeder
+  under "Spotlight miles" (the last route joins, "Counts as" 7.7 from its
+  miles, nothing asked on leaving, Save links both); "Edit entry" and the
+  row on a saved plain entry propose no route and no observers; the
+  route's advice ("Two counts …", "The route changed …", "This count names
+  two routes …") never blocks Save; and observation 18's "(as built)"
+  test.
+- `test/features/log/census/count_view_qa_test.dart` (4): a count on Aug
+  12 reads the route's old miles and asks for acres, one on Nov 20 the new
+  miles and none; "The route changed on …" on a count of Sep 1, not Aug
+  31; "11:59 PM to 12:00 AM (1 min)"; observation 19's "(as built)" test.
+- `test/features/log/census/observation_part_qa_test.dart` (7): unplanned
+  work with a feeder chosen before the row adds the observation ("Feeder"
+  and "Incidental observation" proposed once; a cleared place not proposed
+  again); "Log work here" on a feeder ("Feeder", "Counts as" 1, nothing
+  asked, Save); a known place cleared on "Edit entry" saved as none and
+  its line gone; a stored word kept when a chip is tapped twice; the Entry
+  screen's line for each of the five places, before the counts; the form
+  at 320 dp and 200% text, light and dark.
+- `test/core/domain/census/count_texts_qa_test.dart` (6): midnight and
+  noon, 11:59 PM to 12:00 AM, an end a minute before the start (23 h 59
+  min), "Ended 12:50 AM"; the weather line at 0, below zero and the
+  ranges' tops, a blank direction; route rows with no miles, 0 acres and
+  miles that aren't finite.
+- `test/core/domain/census/census_advice_qa_test.dart` (3 more): "Two
+  counts …" across years, Dec 31 and Jan 1, a time of day, Feb 29; the
+  length at 6 h, 6 h 1 min (across midnight too), 0 min and 23 h 59 min;
+  the wind and cloud at 0 and at their tops, the sources.
+- `test/core/data/route_visibility_repository_qa_test.dart` (3 more,
+  S07-20): "From the beginning" saved while another writer changed the
+  acres; a kept unreadable date doesn't overwrite another writer's date;
+  `2099-02-30` kept without a date error while a real future date is
+  refused.
+- `test/features/map/measurement_editor_qa_test.dart` (1 more, S07-20):
+  the switch on asks on Back, on and off asks nothing, on and saved
+  replaces the date and leaves the other measurement as it was.
+- `test/core/widgets/species_picker_qa_test.dart` (1 more, S07-21): in a
+  count's form, "Red stag" (turned off) picked from "More species",
+  counted and saved under its own key, its one row listed again.
+
+**"(as built)" tests that remain (T3).** Four:
+
+- `route_rules_qa_test.dart`, "QA S07-3 AC4 (round 1, as built,
+  observation 2): …", unchanged. Q261 is answered: S07-16 changes the rule
+  and deletes the test.
+- `entry_form_screen_qa_test.dart`, "QA S07-7 AC7 (round 4, as built,
+  observation 17): …", unchanged. It stays until observation 17 is
+  decided.
+- New: `count_part_qa_test.dart`, "QA S07-8 AC9 (round 5, as built,
+  observation 18): …". It stays until observation 18 is decided; closed
+  "No change", it loses "(as built)".
+- New: `count_view_qa_test.dart`, "QA S07-8 AC6, AC7 (round 5, as built,
+  observation 19): …". Likewise for observation 19.
+
+Two S07-21 test names say "(changed by S07-21)"; they aren't "(as built)"
+tests and T3 doesn't apply to them.
+
+### S07-8 The count's form (CEN-1, CEN-3)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `census_paths_test.dart`'s "S07-8 AC1" group (6), read and run: "Pick a practice", Home's "Scheduled in December" and "Overdue practices", the Agenda, a chore notification with v0.6.0's route, "Log work here" on a spotlight route (the route as "Route"), each with the built parts; the row offering "Spotlight count", "Observation", "Other survey" in that order. QA read `_openCensus`: new work by `censusFormFor`, the count's maker in `builtCensusParts` | PASS |
+| 2 | `count_form_test.dart`'s AC2 group (5): the order top to bottom, the date (Nov 28), the last count's route and observers, the two rules' texts, nothing else filled in, no discard question for the proposals; "Log work here" on a line and on a point; nothing to propose; a last route off the map that day; the form keeps what it opened with. QA: "Log work here" on a feeder under a miles practice; "Edit entry" and the row on a saved plain entry propose nothing; "Performed by" typed before the row adds a count stays as "Observers". **A line chosen in "Location on map" before the row adds a count gets the last count's route beside it (D07-5).** Probes R2 and R15 (R15 caught only by QA's test) | **FAIL** (D07-5) |
+| 3 | `count_form_test.dart`'s AC3 group (3), `count_runs_test.dart`, the repository's "S07-8" group, `count_texts_test.dart`. QA: the rows' miles and acres on the count's date for a route redrawn and measured since, "Route" following a date moved, a deleted line and a line not yet on the map not offered, the same route chosen again is no change, 320 dp at 200% text. **A link another writer added while "Edit entry" is open is removed by the Save (D07-4).** Probes R7, R12, R13 | **FAIL** (D07-4) |
+| 4 | `count_form_test.dart`'s AC4 group (2: 10:40 PM to 12:50 AM with "Ends after midnight", stored 1360 and 50 on Nov 28, the Entry screen's line; times emptied); `count_texts_test.dart`. Run in UTC and `TZ=America/Chicago`. QA: midnight, noon, 1 min and 23 h 59 min, "11:59 PM to 12:00 AM (1 min)" on the Entry screen; a time alone is a change, set and cleared none. Probe R1 | PASS |
+| 5 | `count_form_test.dart`'s AC5 group (3: each field at both ends and one past, "72.0", "ten", 201 characters; the ten words and Save; "NNW" kept). QA: the weather line's edges | PASS |
+| 6 | `census_advice_test.dart`'s S07-8 groups (14), `count_form_test.dart`'s AC6 group (5), `count_view_test.dart`'s AC6 group (2). QA: "Two counts …" across years, Dec 31 and Jan 1, Feb 29 and with a time of day; the length at 6 h and 6 h 1 min across midnight, 0 min, 23 h 59 min; wind and cloud at 0 and the tops; the acres advice and "Add visible acres" following the count's date on the form and the Entry screen; "The route changed on …" on the Entry screen before and after; Save not blocked by the route's advice either. Probe R8 | PASS |
+| 7 | `count_view_test.dart`'s AC7 group (3: the lines; the route's link opens the map on Aug 12 with the visit card and the sheet; "No route", "Started 9:42 PM", "Wind calm", "Nothing counted"). QA: the route's miles on the count's date; a deleted route reads "North Loop (deleted)" and opens nothing (observation 19). Probe R9 | PASS |
+| 8 | `count_form_test.dart`'s AC8 test (bucks 3 + a tap + 2 from the form = 6, lines 1, 2 and 3; does 5 + a tap, untouched by the form) | PASS |
+| 9 | `count_form_test.dart`'s AC9 group (4). QA: 7.7 from the route "Log work here" joined; observation 18 (the proposed miles stay when the route is changed). Probe R6 | PASS |
+| 10 | `count_form_test.dart`'s AC10 test (moved to 2025, "plan-year-advice" shows, saved Aug 12, 2025, census year 2025, survey kept). S07-12 isn't built, so the season itself is S07-12's to show | PASS |
+| 11 | `count_form_test.dart`'s AC11 tests (light and dark: the table scrolls sideways, cells keep their width, eleven fields at least 48 dp and 280 dp wide, no cut text, the discard question after a species and after the weather alone). QA: the picker and "Route" with a long name at 320 dp and 200%; the discard question after a time, a direction or a route alone | PASS |
+
+**What the brief asked to check.**
+
+- **The route picker's lines and their visible acres on the count's
+  date:** AC3 above. `routeChoices` lists live lines whose history has a
+  place on the date, spotlight routes first, then by name; each row reads
+  its route's measurements and works out the miles and acres for the
+  count's date (`routeAcresOn`).
+- **Changing the route changes only that link (D41):** `withRoute` keeps
+  points and areas and replaces lines only, and the census Save sends the
+  links added and removed. Within one phone that holds (the developer's
+  tests and QA's same-route test). With another writer, it doesn't
+  (D07-4).
+- **Times past midnight:** AC4 above; the story's files and QA's pass in
+  UTC and in `TZ=America/Chicago` (the clock is 3 PM local, so today is
+  Nov 28 in both, and the count stays on the night it started).
+- **Every advice at its edges, never blocking:** AC6 above.
+- **Counts as differences with a tally's lines kept:** AC8 above.
+- **"Counts as" proposed once:** AC9 above, and observation 18.
+- **320 dp at 200% text:** AC11 above.
+- **The merge.** `census_parts.dart` has both lines (`count`,
+  `observation`), and `builtKinds` offers them in `censusKindsInOrder`'s
+  order. In `entry_form_screen.dart`, `_setPart` runs `part.propose()`
+  (new records only), then `_tellPartFeatures()`, then the amount: QA's
+  "Log work here" on a feeder test shows "Counts as" following the route
+  the count's proposal adds (7.7), and R2 (proposals on edit instead of
+  new) fails 9 tests. `_opened = true` comes after `_openCensus()` and the
+  `listenManual`, so a part's proposals in `initState` change the form's
+  values without `setState`. `_setPart`'s `_tellPartFeatures()` is the call
+  that proposes on a new form (R3, which takes it away, fails 10 tests):
+  a new census form waits for the count's proposals, which read the map's
+  features, so they are loaded when the part is set. The `listenManual`
+  covers features that load later (the row on "Edit entry") and changes
+  to them. The main session's two test changes: `census_form_test.dart`'s "S07-7 AC4, S07-10 AC1 …" pumps the
+  map without the count plus the observation and expects "Observation"
+  and "Other survey" offered, the count and harvest not; and
+  `census_paths_test.dart`'s "S07-8 AC1 …" expects `['Spotlight count',
+  'Observation', 'Other survey']` with the built map. Both are right, and
+  together they pin the order and the kinds. S07-10's own change to S07-7
+  AC1's "kind not built" test was superseded by S07-8's (the map without
+  the count), which checks the same thing.
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. The order (Date, Route, Observers, the rules, the table, the times, the weather, Notes, Photos, "More details"); no "Location on map" on a count, its points and areas kept and listed on the Entry screen | **Agreed.** Design 6.1: "on a count 'Location on map' reads 'Route' and takes one line". A point that "Log work here" or an older entry linked can't be seen or removed on the count's form; the Entry screen lists it. Worth the owner's look on the phone |
+| 2. The last count by its survey's `created_at`, then entry id; its route only when it is one live line on the map that day; "Log work here" on a line names it, on a point the last route joins; proposals read before the form shows and kept; none on "Edit entry" or for unplanned work changed to Census | **Agreed**, and the build should do what it says: a line the form already names, from "Location on map" on unplanned work, is "the route", and the last count's shouldn't join it (D07-5). QA's tests confirm "Edit entry" and the row on a saved plain entry propose no route and no observers (an old entry shouldn't take tonight's crew), while an observation's row on a saved plain entry does propose its place from that entry's own features: the difference is right |
+| 3. AC9 in miles: proposed when the part is added, and again when a route is chosen while "Counts as" is empty, on a new count only; a typed value stays | **Agreed as far as it goes**: a proposed value that the user never touched doesn't follow a later route change (observation 18) |
+| 4. The acres advice with one route and no acres on the date; several routes only their own advice; "Add visible acres" over the form or the Entry screen | **Agreed**, except for a deleted route (observation 19) |
+| 5. "The route changed on …" on a count dated on or after the change | **Agreed** (design 6.5). QA's Entry screen test shows Aug 31 quiet and Sep 1 advised |
+| 6. "3 counts of North Loop on Aug 12. …"; a count with several routes matches none | **Agreed** |
+| 7. Texts not in "Texts and labels" | **Agreed**, for the analyst to add and the owner to review: the clear buttons' tooltips, "None", "Ended 11:52 PM", "7 h", "0 min", "North Loop · No visible acres" with no miles, "Wind calm" and "Wind 6 mph variable" (the picker says "Calm" and "Variable"), and one the reading leaves out: the picker's title "Route" (`CountTexts.chooseRoute`) |
+| 8. Wind and cloud advice only for a value in range | **Agreed**: out of range, the error alone says what to fix |
+| 9. AC10 tested as the date and census year | **Agreed** until S07-12 shows the season |
+| 10. The count's own Entry screen part, its counts read as S07-7's | **Agreed** |
+
+### S07-10 Observations (CEN-1)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `observation_part_test.dart`'s AC1 group (6: "Pick a practice", Home's two rows, the Agenda, a chore notification with v0.6.0's route, "Log work here" on a stand, the row offering "Observation"); `census_form_test.dart`'s "S07-7 AC4, S07-10 AC1 …" and `census_paths_test.dart`'s "S07-8 AC1 …" as merged | PASS |
+| 2 | `observation_part_test.dart`'s AC2 group (3: the fields, Save with its feature, place and counts, "Edit entry" with its place and the discard question); `observation_test.dart`. QA: the chips at 320 dp and 200% text, light and dark (wrapped, at least 48 dp, none cut). The order is S07-7's frame (observation 20) | PASS |
+| 3 | `observation_part_test.dart`'s AC3 group (10) and `observation_test.dart` (2). QA: a feeder chosen before the row adds the observation; a cleared place not proposed again after "Location on map" is reopened; "Log work here" on a feeder. Probes R3 and R4 (R5 can't be caught through the app) | PASS |
+| 4 | `census_entry_view_test.dart`'s "S07-10 AC4" group (2), `observation_part_test.dart`'s AC4 group (2), `observation_test.dart`. QA: each of the five places' lines, before the counts; a known place cleared and saved as none, its line gone; an unknown word kept when a chip is tapped twice, and no discard question then | PASS |
+| 5 | `observation_part_test.dart`'s AC5 group (3: "Incidental observation" proposed and kept when typed; "Counts as" 1 for `each`; blank for `hours`). QA: both proposed together with "Observed from" when the row adds the observation to unplanned work | PASS |
+| 6 | `entry_tile_test.dart`'s "S07-10 AC6" (widget: one `watchSummaries` call with the 500 ids, no `getSummaries`, fewer than 100 tiles built, within 1 s) and `census_providers_test.dart`'s (unit: every row carries its line, one query). Passed in each run here (UTC, Chicago, its shard) | PASS |
+
+**The developer's readings.**
+
+| Reading | Verdict |
+| --- | --- |
+| 1. AC6's limit: no Entries list test has one; NFR-3's 1 s, with the list lazy | **The reading holds.** QA searched `test/` too: no test of a list has a time limit (`Stopwatch` appears only in tests of other things: start-up, the map, imagery, reports, migrations, the network check, address lookup; the one NFR-3 test of a screen, S03-8's, checks the Map tab is built only when opened, not a time). The strong evidence is the one query and the lazy list; the 1 s is a host's wall-clock time, not a phone's, and can only flag a gross regression. A phone check is listed below |
+| 2. Proposed once, on new observations (and the row on a saved plain entry), never on "Edit entry" or again | **Agreed**; QA's tests confirm it after the merge |
+| 3. Different places propose nothing | **Agreed** |
+| 4. The proposal isn't a change | **Agreed** (as S07-7's reading 2 for the amount) |
+| 5. Cleared by tapping the selected chip; an unknown word kept unless a place is chosen | **Agreed.** So an unknown word can't be cleared to "not recorded" from the form, only replaced; that is D16 and D41's side, and no v0.7.0 phone stores one |
+| 6. No line when none is recorded; the line before the counts | **Agreed** |
+
+### S07-20 A measurement's unreadable date can be replaced
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The repository's "S07-20 AC1" (one update, NULL, `effective_from: "2026-02-30" -> null`); the editor's "S07-20 AC1" (the row "From the beginning · 400.00 visible acres"). QA: the same while another writer changed the acres (their 450 kept, only the date written, the first measurement's derived id kept); the switch on asks on Back, on and off doesn't, and saved leaves the other measurement untouched. Probe R10 | PASS |
+| 2 | The editor's "S07-20 AC2" (Sep 1, 2026 picked, '2026-09-01', "From Sep 1, 2026 · 400.00 visible acres") and the unit "S07-20 AC2 (unit)" with its history line | PASS |
+| 3 | The repository's "S07-20 AC3" (acres, miles, notes: no `effective_from` column, the text kept, no date line, an unchanged Save writes nothing); the editor's three AC3 tests and the switch on and off. QA: a kept text doesn't overwrite another writer's date (Mar 1 stays); `2099-02-30` kept with no date error | PASS |
+| 4 | The repository's two AC4 tests (five forms, every pair, `changedColumnsFrom` equal to `changesFrom`'s keys; the three cases from a row; `add` and `update` refused `invalid`, nothing written, one unreadable text to another refused too). QA: a real future date still refused after a kept one. Probe R14 | PASS |
+| 5 | S07-6's and S07-4's tests unchanged and passing: the commit's test diff only adds lines, except two header comments; "S07-6 AC2 (QA observation 7)" and QA round 4's editor and screen tests pass | PASS |
+
+**The analyst's checks** (the readings' S07-6 row 8, and the story's
+notes): the silent no-op is gone (AC1's widget test fails on the code
+before, as the developer checked; QA's probe R10 fails it and QA's
+editor test); showing
+and keeping such a date is unchanged (QA round 4's tests pass); the rules
+check only the changed columns (`refuseInvalid(…, columns:)`), so a kept
+text never trips "Date can't be in the future"; no schema change, no new
+text, no test renamed. The developer's reading (an `unreadableDate`
+holding a real date's text is refused, not normalized) is **agreed**:
+only `MeasurementFields.opened` sets it, from a row's text that isn't a
+real date.
+
+### S07-21 The picker's "More species" lists unlisted custom species
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `species_picker_test.dart`'s "S07-21 AC1" (the fold equals the screen's "Not shown" key for key, the bundled rest, "Emu", "Red stag", "Add a species" last; names without kind; "Bison" with the listed). QA: in a count's form, "Red stag" is not with the listed and is in the fold. Probe R11 | PASS |
+| 2 | "S07-21 AC2" (the same row id and key written `listed` 1, no row added, "Red stag" returned, then among the listed). QA: picked from the count's form, counted, saved under its key; the property has one species row, the same id, listed | PASS |
+| 3 | "S07-21 AC3" (refused and failed: the message, the picker stays, the row stays off, a retry returns it) | PASS |
+| 4 | `species_list_test.dart`'s "S07-21 AC4" group (the bundled file with no rows and rows of every kind; an empty file; every species listed; 200 seeded catalogs). `moreSpecies` is `notShown` itself | PASS |
+| 5 | "S07-21 AC5" (light, dark: 320 dp at 200%, a long custom name, the guidelines, rows at least 48 dp, nothing cut) | PASS |
+
+**The analyst's checks** (the story's notes and "For S07-7's QA"): a
+custom row shows its name as typed, without its kind; no new text, route
+or schema change; S07-5's two tests that pinned the bundled-only fold
+changed with a dated "S07-21 (2026-12-14)" comment and their other
+assertions kept; no S07-7 test pinned the fold (QA round 4).
+
+**QA round 3's two changed assertions.** Compared with `f8aa9f9`, QA's
+four files differ only in those two tests (and one header comment):
+
+- `species_picker_qa_test.dart`: the one expectation that the species
+  turned off is in no row became "it is in exactly one row,
+  `species-more-<key>`"; the second half ("Add a species" with the same
+  name advises it, adds a second species with a new key, leaves the
+  first off) is unchanged.
+- `species_list_qa_test.dart`: the expectation that no custom key is in
+  `moreSpecies` became `['custom.e', 'custom.d']` (by name, as
+  `notShown`); the `shown` and `notShown` checks are unchanged.
+
+Both are exactly what S07-21 requires; nothing else was weakened.
+`species_box_qa_test.dart` and `species_screen_qa_test.dart` are
+unchanged.
+
+**Probes.** Each changed one line of `app/lib/`, ran the files named in
+`r5/probes.py` (the developer's and QA's for that unit) in UTC, and was
+restored with `git checkout`.
+
+| # | The change | Caught by |
+| --- | --- | --- |
+| R1 | "Ends after midnight" for a later end instead of an earlier one | `count_texts_test.dart` (2), `count_form_test.dart`'s AC4 test, QA's text tests (2) |
+| R2 | A part's proposals on "Edit entry" instead of on new records | `count_form_test.dart` (6), QA's part tests (3) |
+| R3 | `_setPart` doesn't tell the part its features | `observation_part_test.dart` (8), QA's observation tests (2) |
+| R4 | An observation proposes "Observed from" on "Edit entry" too | `observation_part_test.dart` |
+| R5 | An observation's inputs count the proposed place | None: equivalent in the app. A new census form waits for the count's proposals, which read the map's features, so the place is proposed before D42's snapshot; on "Edit entry" the row adding a kind is itself a change |
+| R6 | A route chosen replaces a typed "Counts as" | `count_form_test.dart`'s AC9 test, QA's observation 18 test |
+| R7 | Choosing a route drops the entry's points and areas | `count_form_test.dart` (2), QA's same-route test |
+| R8 | "Two counts …" ignores the year | QA's advice test only |
+| R9 | A deleted route's line opens the map | QA's Entry screen test only |
+| R10 | "From the beginning" on keeps the unreadable text | `measurement_editor_test.dart`'s S07-20 AC1, QA's editor test |
+| R11 | "More species" back to the bundled list alone | 11 of the developer's tests, QA's round 3 tests (2) and round 5 test |
+| R12 | The picker lists every line, on the map that day or not | `count_form_test.dart`'s AC3 test, QA's picker test |
+| R13 | The picker's rows read Nov 28 whatever the count's date | `count_form_test.dart`'s AC3 test, QA's date test |
+| R14 | An unreadable date isn't an error, so `add` and `update` write it | The repository's S07-20 AC4 tests (2) |
+| R15 | The last count's observers replace typed ones | QA's "Performed by" test only (first run: none, which led to it) |
+
+QA's tests are the only ones that catch R8, R9 and R15, and they also
+catch R1, R2, R3, R6, R7, R10, R11, R12 and R13. R5 is the one that no
+test can catch through the app (above).
+
+### Defects (round 5)
+
+**D07-4 (S07-8, minor): "Edit entry" of a census entry removes a link
+another writer added while the form was open.**
+
+- Steps: QA's two skipped tests in `route_field_qa_test.dart`, "QA S07-8
+  AC3 (round 5, D07-4): …" (a count of North Loop and a feeder; while its
+  "Edit entry" is open, another writer links a second feeder; choose
+  Creek Road and Save, or change only the notes and Save). Remove their
+  `skip: true` to run them.
+- Expected (AC3, D41: "a list (… an entry's features) is saved as what
+  was added, changed and removed since it opened"): the second feeder's
+  link stays; only North Loop's link goes when the route is changed, and
+  nothing is unlinked when only the notes change.
+- Actual: the second feeder is unlinked in both cases. `_writeCensus`
+  gives `CensusService.update` `opened.featureIds: widget.featureIds`,
+  and `EditEntryScreen` rebuilds `_EntryForm` with the links as they are
+  now (`entryLinkedFeaturesProvider`), so the "opened" links include the
+  new one, which the form's own links don't: it reads as removed. QA's
+  probe that kept the links the form opened with in `initState` (three
+  lines, restored) makes both tests pass.
+- Reach: not on one phone today (nothing links a feature to an entry
+  while its "Edit entry" is open); with sync, a Save on one phone undoes
+  another phone's link. It is S07-7's census Save, so observations and
+  other surveys have it too; S07-8 AC3 is the criterion that states it.
+- Found by QA's tests above; the developer's D41 tests cover counts and
+  notes from another writer, not links.
+
+**D07-5 (S07-8, minor): a count added to new unplanned work whose
+"Location on map" already names a line gets the last count's route
+beside it.**
+
+- Steps: QA's skipped test in `count_part_qa_test.dart`, "QA S07-8 AC2
+  (round 5, D07-5): …": the property's last count was on North Loop;
+  "Unplanned work", "Census", "Location on map", Creek Road, "Done"; then
+  "Add counts or a harvest record", "Spotlight count". Remove its `skip:
+  true` to run it.
+- Expected (AC2: "the route (the property's last count's route, or the
+  line "Log work here" named)" is filled in; `CountPart.propose`'s own
+  comment: "its route when the form names none"; the developer's reading
+  2: the last count's route joins a point or an area): "Route" is Creek
+  Road, the line the user chose.
+- Actual: "Route" reads "Creek Road, North Loop", with "This count names
+  two routes. Remove one."; saved as it stands, the count has two routes
+  and so no route of its own (rule 1), and no acres per deer. `propose()` adds the proposed
+  route whenever the form's features don't contain it, without asking
+  whether they already hold a line. The user can remove one in the
+  picker, and the advice says so; nothing is lost.
+- Found by QA's test above. A planned count from "Log work here" on a
+  line isn't affected (the named line is the proposal).
+
+### Observations (round 5)
+
+18. **"Counts as" keeps the first route's miles when the route is changed
+    on a new count (S07-8 AC9; low; for the analyst).** Under a practice
+    counted in miles, a new count proposed on North Loop gets "Counts as"
+    7.7; choosing Creek Road (4.1 miles) leaves 7.7, under the closed
+    "More details", and the count adds 7.7 miles toward the practice
+    (QA's "(as built, observation 18)" test). That follows D57 and AC9's
+    "proposed once", and the developer's reading 3 re-proposes only when
+    the field is empty. But the 7.7 was the form's, not the user's (S07-7's
+    reading 2 treats it so for the fold and the discard question), and it
+    is no longer "the run's miles". Suggested: while "Counts as" still
+    holds the value the form proposed, a route chosen proposes again; a
+    typed value stays. The analyst decides; if no change, the test loses
+    "(as built)".
+19. **A count whose route was deleted offers "Add visible acres", which
+    opens "This feature was deleted." (S07-8 AC6, AC7; low; for the
+    analyst).** A deleted route's measurements go with it (D38), so its
+    counts ask for visible acres on the form and the Entry screen, with a
+    button to a screen that can't add them. The route's line itself reads
+    "North Loop (deleted)" and opens nothing, as it should. Suggested: no
+    "Add visible acres" (and perhaps no acres advice) for a deleted route.
+    QA's "(as built, observation 19)" test pins it.
+20. **An observation's "Location on map" sits below "Observers" and the
+    notes, far from "Observed from" (S07-10 AC2; low; the owner's phone
+    review).** The observation uses S07-7's frame: the part ("Observed
+    from" and the counts table) first, then the date, "Observers", notes,
+    "Location on map", photos. AC2 lists the fields without an order and
+    S07-7 AC6 puts the part first, so this passes. Design 6.1 lists
+    "Observed from" and "location on the map" together, and the place is
+    proposed from the location; the owner may want them side by side, as
+    a count's "Route" is placed by `CountPart.layout`.
+
+### For the owner (round 5)
+
+Nothing to decide. Two phone checks join the sprint file's list:
+
+- S07-8, as its handoff asks: "Log work", "Spotlight counts", choose a
+  route, type the table and the times 10:40 PM to 12:50 AM, Save, open
+  the entry. Does the order of the form read well (and observation 20's
+  for an observation)?
+- S07-10 AC6: with a year of a few hundred entries, the Entries tab opens
+  and scrolls without a pause.
