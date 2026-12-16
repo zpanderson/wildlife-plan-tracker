@@ -1,7 +1,8 @@
 // S07-7 AC10: the entry tile's census line (entry_tile.dart), in the
 // Entries tab, Home's "Recent entries" and a map feature's "Log entries",
 // each list's lines read from one query (census_providers.dart,
-// year_providers.dart, feature_sheet.dart's rows).
+// year_providers.dart, feature_sheet.dart's rows). S07-9 AC13: the "In
+// progress" chip of the count in progress on this phone.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +19,10 @@ import '../../support/census_form_helpers.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart' show FeatureTestApp, gp, openMapTab;
 import '../../support/home_helpers.dart' show navTab, useTallScreen;
+import '../../support/count_form_helpers.dart' show CountRanch;
+import '../../support/tally_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 
 /// Entry [entryId]'s tile's census line, or null with none.
 String? censusLineOf(WidgetTester tester, String entryId) {
@@ -242,4 +246,39 @@ void main() {
     expect(surveys.watched, hasLength(1));
     expect(surveys.watched.single.toSet(), {first.entry.id, second.entry.id});
   });
+
+  testWidgets(
+    'S07-9 AC13: the count in progress carries the chip "In '
+    'progress" on Entries and Home\'s "Recent entries"; other counts don\'t',
+    (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final finished = await ranch.logCount(
+        date: localDate(ranch.app.now),
+        startMinute: 12 * 60,
+        endMinute: 13 * 60,
+      );
+      final open = await ranch.logCount(
+        date: localDate(ranch.app.now),
+        startMinute: 13 * 60 + 30,
+      );
+      final running = await countInProgress(ranch);
+      await ranch.pump(tester);
+      expect(inProgressChip(running.entry.id), findsWidgets);
+      expect(
+        find.descendant(
+          of: inProgressChip(running.entry.id).first,
+          matching: find.text('In progress'),
+        ),
+        findsOneWidget,
+      );
+      expect(inProgressChip(open.entry.id), findsNothing);
+      expect(inProgressChip(finished.entry.id), findsNothing);
+      await tester.tap(navTab('Entries'));
+      await tester.pumpAndSettle();
+      expect(inProgressChip(running.entry.id), findsOneWidget);
+      expect(inProgressChip(open.entry.id), findsNothing);
+      expect(inProgressChip(finished.entry.id), findsNothing);
+    },
+  );
 }

@@ -91,16 +91,25 @@ class CensusCountRepository extends StampedRepository {
   /// survey is deleted, and `invalid` when the pair's total would pass
   /// 9,999 (the field's limit holds for a pair's total, the backlog's gap
   /// 14).
-  Future<String> addTap(String surveyId, CountKey key) async {
+  ///
+  /// S07-9 AC18: the pair's live total is read as one row, a `SUM` in SQL
+  /// ([_liveTotal]), never as its lines, so a tap late in a long count
+  /// reads as little as the first.
+  ///
+  /// [lineId], when given, is the new line's id: a UUID v4 the tally made
+  /// with the tap, so it knows the line before the write answers (S07-9
+  /// AC3). Without it the line gets a new one.
+  Future<String> addTap(String surveyId, CountKey key, {String? lineId}) async {
     _checkKey(key);
     final s = await stamp();
     return db.transaction(() async {
       final survey = await _liveSurvey(surveyId);
-      final total = await _total(surveyId, key);
+      final total = await _liveTotal(surveyId, key);
       _checkCount(total + 1, 'the total');
+      final line = _newLine(survey, key, 1);
       final row = await writer.insert(
         db.censusCounts,
-        _newLine(survey, key, 1),
+        lineId == null ? line : line.copyWith(id: Value(lineId)),
         s,
       );
       return row.id;
@@ -160,6 +169,22 @@ class CensusCountRepository extends StampedRepository {
       _checkCount(clamped, 'the total');
       await _bringTo(survey, key, clamped, s);
     });
+  }
+
+  /// The sum of [key]'s live lines in survey [surveyId], read as one row
+  /// (S07-9 AC18): 0 with none.
+  Future<int> _liveTotal(String surveyId, CountKey key) async {
+    final lines = db.censusCounts;
+    final sum = lines.count.sum();
+    final query = db.selectOnly(lines)
+      ..addColumns([sum])
+      ..where(
+        lines.surveyId.equals(surveyId) &
+            lines.deletedAt.isNull() &
+            lines.speciesKey.equals(key.speciesKey) &
+            lines.classKey.equals(key.classKey),
+      );
+    return (await query.getSingle()).read(sum) ?? 0;
   }
 
   Future<int> _total(String surveyId, CountKey key) async {

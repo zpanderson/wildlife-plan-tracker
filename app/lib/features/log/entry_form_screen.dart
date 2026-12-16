@@ -16,6 +16,7 @@ import '../../core/data/document_providers.dart';
 import '../../core/data/entry_location.dart';
 import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/repositories/local_settings_repository.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/data/repositories/photo_repository.dart' show PhotoChanges;
@@ -54,6 +55,7 @@ import '../../core/widgets/system_bar.dart';
 import 'census/census_part.dart';
 import 'census/census_parts.dart';
 import 'census/kind_choice_sheet.dart';
+import 'census/tally_screen.dart' show replaceWithTally;
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
@@ -714,6 +716,173 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     setState(() => _amount.text = formatNumber(proposed));
   }
 
+  @override
+  DateTime get today => _today();
+
+  @override
+  bool get canSave => _session.canSave;
+
+  @override
+  void startCounting() => unawaited(_startCounting());
+
+  // -------------------------------------------------------------------------
+  // "Start counting" (S07-9 AC1; D62; design 6.1)
+
+  /// "Start counting" (or "Continue counting"): a Save (D42) that runs the
+  /// form's checks, saves the count with its start time (a new count as
+  /// S07-4 AC5's `start`, with the phone's position as any new entry's,
+  /// LOG-14; a saved one through `CensusService.update`, D41, writing no
+  /// position), makes it this phone's count in progress
+  /// (`census.activeRun`, which then names no other count) and puts the
+  /// tally in the form's place. A refused write says "The entry couldn't
+  /// be saved." and the form stays.
+  Future<void> _startCounting() {
+    EntryValues? values;
+    return _session.save<String?>(
+      check: () async => (values = await _checkStart()) != null,
+      write: () => _writeStart(values!),
+      refused: CensusTexts.saveFailed,
+      done: _openTally,
+    );
+  }
+
+  /// Save's checks for "Start counting": every error shows and the first
+  /// is brought into view, as Save's do; the form's values when there is
+  /// none.
+  Future<EntryValues?> _checkStart() async {
+    ref.read(todayProvider.notifier).refresh();
+    if (_revealMoreDetails()) return null;
+    final asked = ask();
+    final valid = await validateAndReveal(_formKey.currentState!);
+    if (!asked.still) return null;
+    return valid ? _validate().values : null;
+  }
+
+  /// An error under a closed "More details" opens it (S07-7 AC6), and once
+  /// it shows, every error shows and the first is brought into view.
+  /// Whether it opened.
+  bool _revealMoreDetails() {
+    if (_part == null || _moreOpen || !_moreHasError()) return false;
+    setState(() => _moreOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final form = _formKey.currentState;
+      if (mounted && form != null) unawaited(validateAndReveal(form));
+    });
+    return true;
+  }
+
+  /// "Start counting"'s wait and write: as Save's, the photos still being
+  /// prepared and the position are waited for (S03-16 AC2, S03-19 AC2);
+  /// then the count is saved with its start time (the one typed, else
+  /// now) and named by `census.activeRun`. The entry's id, or null when
+  /// the form was covered meanwhile.
+  Future<String?> _writeStart(EntryValues values) async {
+    final asked = ask();
+    final settings = ref.read(localSettingsRepositoryProvider);
+    final position = _startPositionWait();
+    if (_photos.isPreparing) {
+      setState(() => _waitingForPhotos = true);
+      await _photos.idle;
+      if (!asked.still) return null;
+      setState(() => _waitingForPhotos = false);
+    }
+    if (position != null) {
+      if (!position.isDone) setState(() => _findingPosition = true);
+      await position.future;
+      if (!asked.still) return null;
+      if (_findingPosition) setState(() => _findingPosition = false);
+    }
+    final entryId = await _saveStarted(values);
+    // Saved: it is this phone's count in progress, even if the form was
+    // covered meanwhile and the tally doesn't open (the banner finds it).
+    if (!asked.still) {
+      unawaited(_markTallying(settings, entryId));
+      return null;
+    }
+    await _markTallying(settings, entryId);
+    if (!asked.still) return null;
+    return entryId;
+  }
+
+  /// Saves the count with its start time (S07-9 AC1): the one the form
+  /// holds, else now. Returns the entry's id.
+  Future<String> _saveStarted(EntryValues values) async {
+    final part = _part!;
+    final detail = part.detailNow();
+    final now = ref.read(clockProvider)().toLocal();
+    final survey = switch (detail) {
+      final SurveyFields fields => SurveyFields(
+        method: fields.method,
+        methodName: fields.methodName,
+        startMinute: fields.startMinute ?? now.hour * 60 + now.minute,
+        endMinute: fields.endMinute,
+        observedFrom: fields.observedFrom,
+        temperatureF: fields.temperatureF,
+        windMph: fields.windMph,
+        windDirection: fields.windDirection,
+        cloudCoverPct: fields.cloudCoverPct,
+        weatherNotes: fields.weatherNotes,
+      ),
+      _ => throw StateError('only a count starts counting'),
+    };
+    final census = ref.read(censusServiceProvider);
+    final fields = _entryFields(values);
+    final featureIds = _savedFeatureIds();
+    final saved = widget.saved;
+    if (saved == null) {
+      final record = await census.start(
+        fields,
+        survey,
+        featureIds: featureIds,
+        counts: part.countsNow(),
+        photoChanges: _photos.changes,
+        documentChanges: _documents.changes,
+        loggedPosition: _position,
+      );
+      return record.entry.id;
+    }
+    await census.update(
+      saved.id,
+      opened: CensusFormValues(
+        entry: _openedEntry ?? _storedFields(saved),
+        detail: part.openedDetail,
+        featureIds: widget.featureIds,
+        counts: part.openedCounts,
+      ),
+      now: CensusFormValues(
+        entry: fields,
+        detail: survey,
+        featureIds: featureIds,
+        counts: part.countsNow(),
+      ),
+      photoChanges: _photos.changes,
+      documentChanges: _documents.changes,
+    );
+    return saved.id;
+  }
+
+  /// Makes [entryId] this phone's count in progress (`census.activeRun`).
+  /// A setting that can't be written leaves the tally to open: the count
+  /// is saved, and only the banner won't find it.
+  static Future<void> _markTallying(
+    LocalSettingsRepository settings,
+    String entryId,
+  ) async {
+    try {
+      await settings.setValue(SettingKeys.censusActiveRun, entryId);
+    } on Exception {
+      // Nothing more to do.
+    }
+  }
+
+  /// The count is saved: the form's session ends (D42) and the tally takes
+  /// its place once the frame lets it (D05-1).
+  Future<void> _openTally(String? entryId) async {
+    if (entryId == null) return;
+    final router = GoRouter.of(context);
+    await _session.leaveAfterFrame(() => replaceWithTally(router, entryId));
+  }
+
   /// Whether a field under "More details" has an error.
   bool _moreHasError() {
     final errors = _validate();
@@ -924,14 +1093,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         // S07-7 AC6: an error under a closed "More details" opens it, and
         // once it shows, every error shows and the first is brought into
         // view. Nothing is written.
-        if (_part != null && !_moreOpen && _moreHasError()) {
-          setState(() => _moreOpen = true);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            final form = _formKey.currentState;
-            if (mounted && form != null) unawaited(validateAndReveal(form));
-          });
-          return false;
-        }
+        if (_revealMoreDetails()) return false;
         // Every error shows, and the first is brought into view (S02-7
         // AC7).
         if (!await validateAndReveal(_formKey.currentState!)) return false;

@@ -105,12 +105,17 @@ class CensusService {
   }
 
   /// The tally's "Start" (AC5, D62): [add] with [survey], which holds its
-  /// start minute, and no counts. Throws an [ArgumentError] when [survey]
-  /// has no start minute (a caller's mistake).
+  /// start minute. Throws an [ArgumentError] when [survey] has no start
+  /// minute (a caller's mistake). "Start counting" on a new count's form
+  /// (S07-9 AC1) saves what the form holds with it: the counts already
+  /// typed into its table, its photos and documents.
   Future<CensusRecord> start(
     EntryFields entry,
     SurveyFields survey, {
     Iterable<String> featureIds = const [],
+    Map<CountKey, int> counts = const {},
+    PhotoChanges photoChanges = PhotoChanges.none,
+    DocumentChanges documentChanges = DocumentChanges.none,
     LoggedFix? loggedPosition,
   }) async {
     if (survey.startMinute == null) {
@@ -120,6 +125,9 @@ class CensusService {
       entry,
       survey,
       featureIds: featureIds,
+      counts: counts,
+      photoChanges: photoChanges,
+      documentChanges: documentChanges,
       loggedPosition: loggedPosition,
     );
   }
@@ -301,10 +309,11 @@ class CensusService {
   // -------------------------------------------------------------------------
   // The tally (AC5, D62)
 
-  /// A tap: one line of 1 for [key] in survey [surveyId], and its id once
-  /// committed ([CensusCountRepository.addTap]).
-  Future<String> addTap(String surveyId, CountKey key) =>
-      counts.addTap(surveyId, key);
+  /// A tap: one line of 1 for [key] in survey [surveyId], with the id
+  /// [lineId] when given, and its id once committed
+  /// ([CensusCountRepository.addTap]).
+  Future<String> addTap(String surveyId, CountKey key, {String? lineId}) =>
+      counts.addTap(surveyId, key, lineId: lineId);
 
   /// "Undo": soft-deletes line [lineId] ([CensusCountRepository.undoTap]).
   Future<void> undoTap(String lineId) => counts.undoTap(lineId);

@@ -16,6 +16,7 @@ import '../../core/data/database.dart';
 import '../../core/domain/about_texts.dart' show aboutLabel;
 import '../../core/domain/plan_labels.dart';
 import '../../core/widgets/add_property_prompt.dart';
+import '../../core/widgets/count_banner.dart';
 import '../../core/widgets/log_work_fab.dart';
 import '../../core/widgets/property_title.dart';
 import '../../core/widgets/year_button.dart';
@@ -178,12 +179,21 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
           ],
         ),
         floatingActionButton: hasPlan ? const LogWorkFab() : null,
-        body: hasPlan
-            ? PlanDashboard(propertyId: property.id)
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [PlanStatusCard(propertyId: property.id)],
-              ),
+        // S07-9 AC11 (O82): a count in progress on this phone, at the top,
+        // in this Scaffold beside "Log work".
+        body: Column(
+          children: [
+            const CountBanner(),
+            Expanded(
+              child: hasPlan
+                  ? PlanDashboard(propertyId: property.id)
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [PlanStatusCard(propertyId: property.id)],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

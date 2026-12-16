@@ -100,6 +100,35 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test(
+      'S07-9 AC14: census.activeRun is cleared only while it still names '
+      'the count it named, so a count started meanwhile keeps its own',
+      () async {
+        const key = SettingKeys.censusActiveRun;
+        expect(key, 'census.activeRun');
+        await settings.setValue(key, 'count-a');
+        expect(await settings.removeValue(key, 'count-b'), isFalse);
+        expect(await settings.getValue(key), 'count-a');
+        expect(await settings.removeValue(key, 'count-a'), isTrue);
+        expect(await settings.getValue(key), isNull);
+        expect(await settings.removeValue(key, 'count-a'), isFalse);
+        await settings.setValue(key, 'count-b');
+        expect(await settings.getValue(key), 'count-b');
+        await expectLater(
+          settings.removeValue(SettingKeys.currentUserId, 'x'),
+          throwsArgumentError,
+        );
+      },
+    );
+
+    test('S07-9 AC14: census.activeRun is a local setting that a restore '
+        "clears: a restored database is another phone's (census.md 6.10)", () {
+      expect(
+        SettingKeys.clearedByRestore,
+        contains(SettingKeys.censusActiveRun),
+      );
+    });
   });
 
   test(

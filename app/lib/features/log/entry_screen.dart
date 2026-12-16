@@ -17,6 +17,7 @@ import '../../core/domain/map/logged_site.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/attachments.dart';
 import '../../core/domain/census/census_texts.dart';
+import '../../core/domain/census/tally.dart' show TallyTexts;
 import '../../core/domain/photos/photo_messages.dart';
 import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
@@ -200,7 +201,21 @@ class _EntryScreenState extends ConsumerState<EntryScreen>
       // Kept while the screen shows, for "Delete entry"'s question (S07-7
       // AC9).
       ref.watch(entryCensusProvider(entry.id));
+      // S07-9 AC13: the count in progress on this phone continues here.
+      final inProgress =
+          ref.watch(countInProgressProvider).value?.entryId == entry.id;
       body = _EntryDetails(
+        continueCounting: inProgress && !_deleting
+            ? FilledButton.icon(
+                key: const ValueKey('entry-continue-counting'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                ),
+                onPressed: () => context.push(AppRoutes.tally(entry.id)),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text(TallyTexts.continueCounting),
+              )
+            : null,
         detail: shown.detail,
         // S07-7 AC8: a census entry's counts, under its fields.
         census: CensusEntryView(
@@ -314,6 +329,7 @@ class _Centered extends StatelessWidget {
 
 class _EntryDetails extends StatelessWidget {
   const _EntryDetails({
+    this.continueCounting,
     required this.detail,
     required this.census,
     required this.location,
@@ -321,6 +337,10 @@ class _EntryDetails extends StatelessWidget {
     this.photos,
     this.documents,
   });
+
+  /// "Continue counting", first, for the count in progress on this phone
+  /// (S07-9 AC13); null otherwise.
+  final Widget? continueCounting;
 
   final EntryDetail detail;
 
@@ -351,6 +371,10 @@ class _EntryDetails extends StatelessWidget {
     return ListView(
       padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
       children: [
+        if (continueCounting case final button?) ...[
+          button,
+          const SizedBox(height: 16),
+        ],
         Text(
           detail.dateText,
           key: const ValueKey('entry-date'),

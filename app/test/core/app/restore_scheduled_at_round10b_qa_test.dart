@@ -97,12 +97,15 @@ void main() {
       "from this phone's instants: the restored reminders once each, none of "
       "the old phone's ids or this phone's earlier ones", () async {
     // The location prompt's two records were added following D03-191
-    // (Q130): like the reminders' prompt, they describe the phone.
+    // (Q130): like the reminders' prompt, they describe the phone. S07-9
+    // (2026-12-15) added census.activeRun, the count this phone was
+    // tallying (census.md 6.10): a restored database is another phone's.
     expect(SettingKeys.clearedByRestore, [
       SettingKeys.remindersPermissionAsked,
       SettingKeys.remindersScheduledAt,
       SettingKeys.locationAskedForEntries,
       SettingKeys.locationPermissionAsked,
+      SettingKeys.censusActiveRun,
     ]);
     expect(ReminderSync.scheduledAtKey, 'reminders.scheduledAt');
 

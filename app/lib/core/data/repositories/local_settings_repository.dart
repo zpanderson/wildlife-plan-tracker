@@ -56,17 +56,26 @@ abstract final class SettingKeys {
   /// reminders are scheduled afresh on this phone.
   static const remindersScheduledAt = 'reminders.scheduledAt';
 
+  /// The spotlight count this phone is tallying: its entry's id (S07-9;
+  /// D62; census design 6.10). Local, never synced: another phone tallying
+  /// the same count names it in its own setting. A value that names no
+  /// count in progress is cleared (S07-3 AC14). A restored database is
+  /// another phone's, so a restore clears it.
+  static const censusActiveRun = 'census.activeRun';
+
   /// The settings that describe a phone rather than its data, removed after
   /// a restore brings in another phone's database (S03-26 AC6, Q97). The
   /// device id is renewed instead. The location prompt's records follow
   /// D03-191 (Q130): the restored phone's entry forms ask afresh.
   /// `DeviceIdentity.renew` removes them, so a database Android's own
-  /// backup brings loses them too (S04-21).
+  /// backup brings loses them too (S04-21). The count this phone was
+  /// tallying is this phone's too (S07-9 AC14).
   static const clearedByRestore = <String>[
     remindersPermissionAsked,
     remindersScheduledAt,
     locationAskedForEntries,
     locationPermissionAsked,
+    censusActiveRun,
   ];
 }
 
@@ -174,6 +183,33 @@ class LocalSettingsRepository implements SettingsStore {
         }
       }
     });
+  }
+
+  /// Soft-deletes the value under [key] only while it is still [value], so
+  /// a value set meanwhile stays (S07-9: `census.activeRun` cleared once
+  /// it names no count in progress, while another count may be starting).
+  /// Whether it removed it.
+  Future<bool> removeValue(String key, String value) async {
+    if (key == SettingKeys.currentUserId) {
+      throw ArgumentError.value(key, 'key', 'the user id is permanent');
+    }
+    final by = await currentUserId();
+    final now = stampTime(_clock());
+    final removed =
+        await (_db.update(_db.localSettings)..where(
+              (s) =>
+                  s.key.equals(key) &
+                  s.value.equals(value) &
+                  s.deletedAt.isNull(),
+            ))
+            .write(
+              LocalSettingsCompanion(
+                updatedAt: Value(now),
+                updatedBy: Value(by),
+                deletedAt: Value(now),
+              ),
+            );
+    return removed > 0;
   }
 
   /// Soft-deletes the value under [key]. The user id can't be removed.
