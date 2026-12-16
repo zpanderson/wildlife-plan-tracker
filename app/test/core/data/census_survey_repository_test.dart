@@ -183,6 +183,108 @@ void main() {
     });
   });
 
+  group("S07-12: a property's census records by year", () {
+    test("S07-12 AC2: the years' live surveys with their totals and "
+        "harvest records, each with its entry's date; another year, "
+        'another property and deleted rows are left out', () async {
+      // Today is in 2027, so Jan 1, 2027 can be logged.
+      c.stamps.now = DateTime.utc(2027, 3, 1, 12);
+      final other = await c.property('Hilltop');
+      final dec31 = await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2026, 12, 31)),
+        spotlight,
+        counts: {bucks: 3, does: 5},
+      );
+      final jan1Last = await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2025, 1, 1)),
+        const SurveyFields(method: CensusMethods.incidental),
+        counts: {does: 2},
+      );
+      final harvest = await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2026, 11, 14)),
+        buck,
+      );
+      // Out of the years, on another property, or deleted.
+      await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2024, 12, 31)),
+        spotlight,
+        counts: {bucks: 9},
+      );
+      await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2027, 1, 1)),
+        spotlight,
+      );
+      await c.census.add(c.countEntry(other), spotlight, counts: {bucks: 1});
+      final deleted = await c.census.add(
+        c.countEntry(ranch),
+        spotlight,
+        counts: {bucks: 40},
+      );
+      await c.entryService.softDelete(deleted.entry.id);
+
+      final records = await repo
+          .watchSummariesInYears(ranch, fromYear: 2025, toYear: 2026)
+          .first;
+      final byEntry = {
+        for (final (:date, :summary) in records)
+          summary.entryId: (date: date, summary: summary),
+      };
+      expect(byEntry.keys.toSet(), {
+        dec31.entry.id,
+        jan1Last.entry.id,
+        harvest.entry.id,
+      });
+      final count = byEntry[dec31.entry.id]!;
+      expect(count.date, DateTime.utc(2026, 12, 31));
+      final run = count.summary as SurveySummary;
+      expect(run.method, CensusMethods.spotlight);
+      expect(totalsOf(run.totals), {
+        'white_tailed_deer': {'adultMale': 3, 'adultFemale': 5},
+      });
+      final seen = byEntry[jan1Last.entry.id]!;
+      expect(seen.date, DateTime.utc(2025, 1, 1));
+      expect((seen.summary as SurveySummary).method, CensusMethods.incidental);
+      final taken = byEntry[harvest.entry.id]!;
+      expect(taken.date, DateTime.utc(2026, 11, 14));
+      expect((taken.summary as HarvestSummary).speciesKey, 'white_tailed_deer');
+    });
+
+    test('S07-12 AC2: one statement, run again when a line is added or an '
+        "entry's date moves to another year", () async {
+      c.stamps.now = DateTime.utc(2027, 9, 1, 12);
+      final count = await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2026, 8, 12)),
+        spotlight,
+        counts: {bucks: 1},
+      );
+      log.selects.clear();
+      final seen = <int?>[];
+      final done = Completer<void>();
+      final subscription = repo
+          .watchSummariesInYears(ranch, fromYear: 2026, toYear: 2026)
+          .listen((records) {
+            seen.add(
+              records.isEmpty
+                  ? null
+                  : (records.single.summary as SurveySummary).totals.total,
+            );
+            if (seen.length == 3 && !done.isCompleted) done.complete();
+          });
+      await pumpEventQueue();
+      expect(log.selects, hasLength(1));
+      await c.census.addTap(count.detailId, bucks);
+      await pumpEventQueue();
+      c.tick();
+      await c.data.entries.update(
+        count.entry.id,
+        c.countEntry(ranch, date: DateTime.utc(2027, 8, 12)),
+      );
+      await done.future.timeout(const Duration(seconds: 5));
+      await subscription.cancel();
+      expect(seen, [1, 2, null]);
+    });
+  });
+
   group('S07-4 AC11: the survey\'s rules run again', () {
     test('S07-4 AC11: a survey out of shape is refused (invalid) on add and on update, writing nothing', () async {
       final entry = await c.data.entries.add(c.countEntry(ranch));

@@ -14,7 +14,7 @@ import 'count_runs.dart' show RunOnRoute;
 import 'count_texts.dart' show durationText;
 import 'herd_figures.dart' show hundredthsHalfUp, hundredthsText;
 import 'route_rules.dart';
-import 'species.dart' show SpeciesGroup;
+import 'species.dart' show SpeciesGroup, SpeciesInfo;
 
 // ---------------------------------------------------------------------------
 // S07-6 AC6: a route's measurement against its map line
@@ -303,4 +303,131 @@ Advice? harvestDataAdvice({
 const harvestDataAdviceText = Advice.sourced(
   'TPWD asks for the age, weight and antler data of every deer harvested.',
   referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+);
+
+// ---------------------------------------------------------------------------
+// S07-12 AC2: the season's advice (design 6.6)
+
+/// The counts a season needs: three (Appendix A, "Spotlight Counts").
+const seasonCountsMinimum = 3;
+
+/// Or the surveyed miles, in hundredths: 15.00 miles.
+const seasonMilesMinimumHundredths = 1500;
+
+/// "1 of 3 counts. TPWD: a minimum of three counts, or 15 surveyed miles,
+/// each year." (sourced, Appendix A, "Spotlight Counts"; S07-12 AC2;
+/// design 6.6) for a season of [runs] spotlight counts, at least one and
+/// fewer than 3, whose [miles] (`seasonMiles`; null when no run has
+/// miles) are under 15.00. The miles are compared as shown, in hundredths
+/// rounded half up, so 14.995 miles reads "15.00" and says nothing. Null
+/// with no run (the backlog's gap 16: Home's practice row says "0 of 3"),
+/// with 3 or more, and from 15.00 miles.
+Advice? seasonCountsAdvice({required int runs, required double? miles}) {
+  if (runs < 1 || runs >= seasonCountsMinimum) return null;
+  if (miles != null &&
+      miles.isFinite &&
+      miles >= 0 &&
+      hundredthsHalfUp(miles) >= seasonMilesMinimumHundredths) {
+    return null;
+  }
+  return Advice.sourced(
+    '$runs of $seasonCountsMinimum counts. TPWD: a minimum of three counts, '
+    'or 15 surveyed miles, each year.',
+    referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+  );
+}
+
+/// The deer a season's ratios need identified: 100 (Appendix M).
+const identifiedDeerMinimum = 100;
+
+/// "72 white-tailed deer identified. TPWD recommends at least 100 for the
+/// ratios." (sourced, Appendix M; S07-12 AC2; design 6.6; Q252: one for
+/// each deer species, in its own word, "1 white-tailed deer" for one) when
+/// [identified] (bucks, does and fawns) is under 100; null from 100.
+Advice? identifiedDeerAdvice(SpeciesInfo species, int identified) {
+  if (identified >= identifiedDeerMinimum) return null;
+  return Advice.sourced(
+    '${species.counted(identified)} identified. TPWD recommends at least '
+    '$identifiedDeerMinimum for the ratios.',
+    referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixM,
+  );
+}
+
+/// "For deer, TPWD asks for spotlight counts, daylight or incidental
+/// observations, and harvest data together." (sourced, Appendix A's note;
+/// S07-12 AC2; design 6.6) when the year has deer census work of one or two
+/// of the three methods: [spotlight] counts, [observations] and [harvest]
+/// data. Null with none of them, and with all three.
+Advice? deerMethodsAdvice({
+  required bool spotlight,
+  required bool observations,
+  required bool harvest,
+}) {
+  final methods = [spotlight, observations, harvest].where((m) => m).length;
+  if (methods == 0 || methods == 3) return null;
+  return deerMethodsAdviceText;
+}
+
+/// The advice [deerMethodsAdvice] gives.
+const deerMethodsAdviceText = Advice.sourced(
+  'For deer, TPWD asks for spotlight counts, daylight or incidental '
+  'observations, and harvest data together.',
+  referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+);
+
+/// A season's advice on two or more counts of one route on one date, with
+/// the counts it names.
+typedef SameRouteAdvice = ({Advice advice, Set<String> entryIds});
+
+/// The season's "Two counts of North Loop on Aug 12. If they are one
+/// count, delete one: each adds its acres." (Recommendation; S07-12 AC2;
+/// design 6.6), one for each route and date that two or more of [runs]
+/// share ("3 counts of …" for three), with [sameRouteSameDateAdvice]'s
+/// words. [routeNames] names each route by id; a route it doesn't name is
+/// named by its id. A count with several routes, or none, matches none
+/// (rule 1). By date, then route name, then route id.
+List<SameRouteAdvice> seasonSameRouteAdvice(
+  Iterable<RunOnRoute> runs, {
+  Map<String, String> routeNames = const {},
+}) {
+  final groups = <(String, String), List<RunOnRoute>>{};
+  for (final run in runs) {
+    if (run.route case OneRoute(:final featureId)) {
+      groups
+          .putIfAbsent((featureId, workDateText(run.date)), () => [])
+          .add(run);
+    }
+  }
+  final shared = [
+    for (final MapEntry(:key, :value) in groups.entries)
+      if (value.length > 1) (routeId: key.$1, day: key.$2, runs: value),
+  ];
+  String nameOf(String routeId) => routeNames[routeId] ?? routeId;
+  shared.sort((a, b) {
+    final byDay = a.day.compareTo(b.day);
+    if (byDay != 0) return byDay;
+    final byName = nameOf(a.routeId).compareTo(nameOf(b.routeId));
+    return byName != 0 ? byName : a.routeId.compareTo(b.routeId);
+  });
+  return [
+    for (final group in shared)
+      if (sameRouteSameDateAdvice(
+            entryId: group.runs.first.entryId,
+            routeId: group.routeId,
+            routeName: nameOf(group.routeId),
+            date: group.runs.first.date,
+            others: group.runs,
+          )
+          case final advice?)
+        (advice: advice, entryIds: {for (final run in group.runs) run.entryId}),
+  ];
+}
+
+/// TPWD's note beside every acres per deer figure (sourced, the
+/// guidelines' "Census"; S07-12 AC1, AC2; design 6.6): shown with the
+/// figure, not in the advice list.
+const smallAcreagesNote = Advice.sourced(
+  "TPWD: spotlight counts aren't a reliable way to estimate deer density "
+  'on small acreages.',
+  referenceId: ReferenceIds.tpwdGuidelinesEpxtCensus,
 );

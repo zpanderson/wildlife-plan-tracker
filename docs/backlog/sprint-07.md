@@ -3065,7 +3065,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-12 The herd figures on the count's entry (CEN-4)
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-4, NFR-3, NFR-15, D10, D60, D61, D64, D65, O77, O83; design 6.1 ("The herd figures"), 6.3, 6.6
 
 As a landowner, I want to see acres per deer and the herd's ratios right
@@ -3114,6 +3114,186 @@ is doing.
   changes.
 - That the same rows give the same numbers here and in the report is
   S07-13 AC5's test.
+
+**Handoff** (developer, 2026-12-16)
+
+Built on `2f2cd3b`. Every AC is built; no AC is changed and no package
+added. Paths under `app/`.
+
+What changed:
+
+- `lib/core/domain/census/census_season.dart` (new, pure): `SeasonRun`
+  and `seasonRunOf` (a logged count read with S07-3's rules 1 to 5: its
+  route, its name as an entry names it, `runAcres` from
+  `measurementInEffect` and the mapped length on its date);
+  `seasonLineIds` (the routes whose measurements a season reads);
+  `censusSeason` and `CensusSeason` (the year's counts by date, their
+  miles, `SeasonSpecies` for each deer species with `seasonFigures` and
+  last year's `herdFigures`, the advice, `runFigures(entryId)` and
+  `adviceBeside(entryId)`). Every number is `herd_figures.dart`'s.
+- `lib/core/domain/census/herd_texts.dart` (new, pure): the block's
+  words: `herdRouteLine`, `acresSourceLine`, `acresPerDeerLine`,
+  `bucksToDoesLine`, `fawnsPerDoeLine`, `seasonHeading`, `daylightLine`,
+  `lastYearLine`, `HerdTexts`.
+- `lib/core/domain/census/census_advice.dart` (additive, its own section
+  at the end): `seasonCountsAdvice`, `identifiedDeerAdvice`,
+  `deerMethodsAdvice` (and `deerMethodsAdviceText`),
+  `seasonSameRouteAdvice` (and the `SameRouteAdvice` typedef),
+  `smallAcreagesNote`. One import gains `SpeciesInfo`.
+- `lib/core/app/census_providers.dart` (additive, its own section at the
+  end, plus five imports): `CensusSeasonKey` and `censusSeasonProvider`,
+  with two private stream providers beside it (the property's features,
+  deleted ones included, and the years' records).
+- `lib/core/data/repositories/census_survey_repository.dart` (additive):
+  `watchSummariesInYears(propertyId, fromYear:, toYear:)`, one statement
+  like the tiles' (`_summaries`) filtered by property and the entries'
+  dates, each summary with its entry's date (`DatedCensusSummary`).
+  Not in the story's file list: the season needs the year's
+  observations and harvests with their dates, and no query gave them.
+- `lib/features/log/census/herd_figures_view.dart` (new): `HerdFiguresView`
+  (AC1) and the blocks' shared `HerdBlock`, `herdSubheading`, `herdLine`.
+  `lib/features/log/census/season_view.dart` (new): `SeasonView` (AC2).
+- `lib/features/log/census/count_view.dart`: one place, after the
+  count's advice: the two views (and their imports).
+
+**For S07-13 AC5 (the provider, exactly):**
+`censusSeasonProvider` in `lib/core/app/census_providers.dart`, a
+`Provider.autoDispose.family<AsyncValue<CensusSeason>, CensusSeasonKey>`
+with `typedef CensusSeasonKey = ({String propertyId, int year})` (a
+record, so it compares by value). Read it as
+`container.read(censusSeasonProvider((propertyId: id, year: 2026)))`
+with the app's overrides (keep a `listen` open until it has a value;
+see `seasonOf` in `test/core/app/census_providers_test.dart`). Its value:
+`season.runs` (each `SeasonRun`: `entryId`, `route`, `routeName`,
+`acres` (`RunAcres`: `miles`, `visibleAcres`, `measurement`), `run`
+(S07-3's `SpotlightRun`)), `season.miles`, `season.species` (each
+`SeasonSpecies`: `species`, `figures` (S07-3's `SeasonFigures`:
+`spotlight` is a `HerdFigures`, `withDaylight` a `HerdRatios?`),
+`lastYear` (`HerdFigures?`), `identified`), `season.lastYearRuns`,
+`season.advice`, `season.runFigures(entryId)`. Its inputs: S07-8's
+`spotlightRunsProvider(propertyId)`, the property's map features
+(deleted ones included), `routeMeasurementsProvider` for each line the
+two years' counts name, `watchSummariesInYears(propertyId, year - 1,
+year)` and `propertySpeciesListProvider(propertyId)`. The report can
+call `seasonRunOf` and `censusSeason` itself from `ReportInputs` with the
+same plain values, so both sides go through one function.
+
+Tests, by AC (under `test/`; new files unless named):
+
+1. AC1: `features/log/census/herd_figures_view_test.dart`, "S07-12 AC1"
+   (3: the block under the counts with the route, "Entered, in effect
+   from the beginning", the figures and the note; "From 78 visibility
+   readings, measured Jul 20, 2026"; each deer species most first, no
+   hog, the main species when none); `core/domain/census/herd_texts_test.dart`
+   (10: every line of "Texts and labels", each absence, a date that
+   isn't a real date); `core/domain/census/census_season_test.dart`,
+   "S07-12: a count read with its route" (5, Example A's readings among
+   them) and "which species" (4).
+2. AC2: `features/log/census/season_view_test.dart`, "S07-12 AC2" (3:
+   Examples B and C with "2026 season · 3 counts · 23.10 miles", the note
+   and the advice; the daylight line, last year's line with its note, the
+   methods complete with a harvest; two counts of one route named on a
+   third count's screen and only once on theirs) and "320 dp and 200%
+   text" (2, light and dark); `core/domain/census/census_advice_test.dart`,
+   the "S07-12" groups (8: 1, 2, 3 and 0 counts; 14.99, 14.994, 14.995,
+   15.00 and 15.01 miles; 99, 100, 101, 72, 1 and 0 identified; all eight
+   cases of the three methods; the season's groups of two counts; the
+   note's source); `census_season_test.dart`, "the season's advice" (3).
+3. AC3: `core/app/census_providers_test.dart`, "S07-12 AC3" (3: for the
+   same rows the provider gives S07-3's functions' figures; it follows
+   a count added and a date moved; records that can't be read are an
+   error, an `Exception`); `herd_figures_view_test.dart`, "S07-12 AC3"
+   (1: a `ProviderObserver` sees no `censusSeasonProvider` built on Home
+   or Entries, both showing the count's tile, and sees it built, for
+   (property, 2026), on the count's Entry screen);
+   `core/data/census_survey_repository_test.dart`, "S07-12" (2: the
+   years' records with their dates, other years, properties and deleted
+   rows left out; one statement, run again on a tap and on a date moved).
+   No line is added to Home.
+4. AC4: `census_season_test.dart`, "design 6.3's examples through the
+   season" (7: B and C, D, E, F, G, H, two routes);
+   `herd_figures_view_test.dart`, "S07-12 AC4" (1: no route, a route
+   without a measurement, Example G); `season_view_test.dart`, "S07-12
+   AC4" (4: two routes with Example E, Example H, no route, a count from
+   11:40 PM on Dec 31 to 12:50 AM in its start's year).
+5. AC5: `herd_figures_view_test.dart`, "S07-12 AC5" (1: an observation, an
+   other survey and a harvest record).
+6. AC6: `herd_figures_view_test.dart`, "S07-12 AC6" (1: the count's date
+   moved from 2026 to 2025 while its Entry screen shows; the heading
+   reads "2025 season · 2 counts · 15.40 miles").
+
+Also changed (nothing weakened): `features/log/census/count_view_test.dart`'s
+S07-8 AC6 test of a count naming two routes looked for "Two counts of"
+anywhere on the screen; the season's advice under it now rightly names
+the year's two counts of North Loop (AC2), so the finder is the count's
+own advice, and the season's is checked beside it (dated comment).
+
+How to verify: `flutter test test/core/domain/census
+test/core/app/census_providers_test.dart
+test/core/data/census_survey_repository_test.dart
+test/features/log/census`. On the phone: three counts of one route, then
+open one: "Herd figures" and "2026 season · 3 counts · …" under its
+counts.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean; `build_runner` not needed (no
+table changed). The story's changed tests (the eight files above, 111)
+pass with `TZ=UTC`, `TZ=America/Chicago` and `TZ=Australia/Sydney`.
+The layer, import and census scans pass. Committed shards, one at a
+time, `TMPDIR` on disk (`dart run tool/test_shards.dart --shard k --of 3
+--run -- --concurrency=2`): shard 1 of 3, 280 files, 4,104 passed and
+6 skipped; shard 2 of 3, 280 files, 3,699 passed and 3 skipped; shard 3
+of 3, 280 files, 3,847 passed and 3 skipped (840 files).
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. A count naming several lines has no single route (rule 1), so its
+   route line reads "No route", as its acres per deer does. The count's
+   part above still lists the lines with "This count names two routes."
+2. "Measured Jul 20, 2026" is the measurement's "In effect from" date.
+   Readings in effect from the beginning read "From 78 visibility
+   readings, in effect from the beginning" (not in "Texts and labels").
+   The readings are named only when the acres came from them (they need
+   miles, S07-3's reading 4); otherwise "Entered, …".
+3. Deer species are the species whose group has herd figures (the file's
+   `deer`, and a custom species of kind "Deer"). The count's block shows
+   those it counted, most first (ties by name); the season's, those the
+   year's spotlight counts counted; with none, the main species (S07-3
+   AC19). Observations add no species of their own.
+4. TPWD's note shows beside each acres per deer figure that is present:
+   under the count's own, under the season's, and under last year's line
+   when it has one. It isn't shown beside an absent figure.
+5. The 100 identified: one piece of advice for each deer species shown,
+   counting the year's observations with the counts when there are any
+   (Appendix M combines them), so it agrees with the "With daylight
+   observations" line; it shows at 0 identified too.
+6. The methods for deer: spotlight counts are any spotlight count of the
+   year (a count of no deer is still one); observations are an
+   incidental observation that counted a deer species; harvest data is a
+   harvest record of a deer species. Other surveys don't count. It shows
+   with one or two of the three, never with none or all three.
+7. "1 of 3 counts" compares the miles as shown, in hundredths (14.995
+   reads "15.00" and says nothing), like S07-6's reading 3. Counts with
+   no miles at all are under 15.
+8. The season's "Two counts of …": one for each route and date shared,
+   by date then route name. On the Entry screen of a count it names, the
+   season leaves it out, since the count's own part already shows it
+   (S07-8 AC6); on another count's screen the season shows it.
+9. Last year's line shows under each deer species shown, with that
+   species' figures; with none of the three figures, "2025 season · 2
+   counts". The daylight line without a ratio of bucks to does shows the
+   two counts ("3 bucks, 0 does"), and leaves out fawns per doe with no
+   does.
+10. Text not in "Texts and labels": "The herd figures couldn't be
+    loaded." (the herd block, when the season can't be read; the
+    season's block then shows nothing); "2026 season · 1 count" with no
+    miles (the miles left out).
+11. Nothing shows while the season loads; a count that isn't among the
+    season's counts (a moment while its date changes) shows no blocks.
+12. The provider reads the property's features in its own private
+    provider (`features/log/entry_providers.dart`'s
+    `propertyMapFeaturesProvider` is a feature's, which `core/` can't
+    import), so a count's Entry screen runs that query twice.
 
 ### S07-13 Census in the report
 

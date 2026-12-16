@@ -4,6 +4,7 @@
 // S07-10 AC6: a year of 500 observations.
 // S07-9 AC14: the count in progress on this phone, and `census.activeRun`
 // cleared once it names nothing in progress.
+// S07-12 AC3: the season the herd figures read, from S07-3's functions.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
@@ -20,8 +21,12 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_species_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/species_list.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_season.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/count_lines.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/herd_figures.dart';
 
 import '../../support/census_form_helpers.dart';
+import '../../support/count_form_helpers.dart';
 import '../../support/species_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -373,6 +378,205 @@ void main() {
       );
     });
   });
+
+  group('S07-12 AC3: the season the herd figures read', () {
+    /// The season's value once read, failing on an error.
+    Future<CensusSeason> seasonOf(
+      ProviderContainer container,
+      CensusSeasonKey key,
+    ) async {
+      final keep = container.listen(censusSeasonProvider(key), (_, _) {});
+      addTearDown(keep.close);
+      for (var i = 0; i < 200; i++) {
+        final value = container.read(censusSeasonProvider(key));
+        if (value.hasError) fail('${value.error}');
+        if (value.hasValue) return value.requireValue;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      fail('the season never loaded');
+    }
+
+    test("S07-12 AC3: for the same rows it gives what S07-3's functions "
+        'give: the runs with their routes and acres, the pooled figures, '
+        "the ratios with daylight observations and last year's", () async {
+      final ranch = await CountRanch.make();
+      final app = ranch.app;
+      final container = ProviderContainer(overrides: ranch.overrides());
+      addTearDown(container.dispose);
+      final ids = <String>[];
+      for (final (date, counts) in [
+        (
+          DateTime.utc(2026, 8, 12),
+          {deerBucks: 5, deerDoes: 12, deerFawns: 8, deerUnknown: 3},
+        ),
+        (
+          DateTime.utc(2026, 8, 26),
+          {deerBucks: 5, deerDoes: 14, deerFawns: 8, deerUnknown: 8},
+        ),
+        (
+          DateTime.utc(2026, 9, 9),
+          {deerBucks: 4, deerDoes: 10, deerFawns: 6, deerUnknown: 7},
+        ),
+      ]) {
+        final record = await ranch.logCount(
+          date: date,
+          featureIds: {ranch.northLoop.id},
+          counts: counts,
+        );
+        ids.add(record.entry.id);
+      }
+      await ranch.logCount(
+        date: DateTime.utc(2025, 8, 12),
+        featureIds: {ranch.northLoop.id},
+        counts: {deerUnknown: 30},
+      );
+      await logObservations(app, ranch.property.id, count: 1);
+
+      final season = await seasonOf(container, (
+        propertyId: ranch.property.id,
+        year: 2026,
+      ));
+      expect([for (final run in season.runs) run.entryId], ids);
+      for (final run in season.runs) {
+        expect(run.routeName, 'North Loop');
+        expect(run.acres.visibleAcres, 420);
+        expect(run.acres.miles, 7.7);
+      }
+      // The same numbers from S07-3's functions over plain values.
+      SpotlightRun plain(DateTime date, int b, int d, int f, int u) =>
+          SpotlightRun(
+            date: date,
+            hasRoute: true,
+            visibleAcres: 420,
+            miles: 7.7,
+            totals: SurveyTotals({
+              'white_tailed_deer': {
+                'adultMale': b,
+                'adultFemale': d,
+                'young': f,
+                'unidentified': u,
+              },
+            }),
+          );
+      final runs = [
+        plain(DateTime.utc(2026, 8, 12), 5, 12, 8, 3),
+        plain(DateTime.utc(2026, 8, 26), 5, 14, 8, 8),
+        plain(DateTime.utc(2026, 9, 9), 4, 10, 6, 7),
+      ];
+      final expected = seasonFigures(
+        runs: runs,
+        observations: [
+          IncidentalObservation(
+            date: DateTime.utc(2026, 11, 28),
+            totals: SurveyTotals({
+              'white_tailed_deer': {
+                'adultMale': 2,
+                'adultFemale': 5,
+                'young': 3,
+              },
+            }),
+          ),
+        ],
+        speciesKey: 'white_tailed_deer',
+        year: 2026,
+      );
+      final shown = season.species.single;
+      final figures = shown.figures.spotlight;
+      expect(figures.acresPerDeer.acres, expected.spotlight.acresPerDeer.acres);
+      expect(figures.acresPerDeer.deer, expected.spotlight.acresPerDeer.deer);
+      expect(figures.acresPerDeer.text, '14.00');
+      expect(figures.ratios.bucksToDoesText, '1 : 2.57');
+      expect(figures.ratios.fawnsPerDoe?.text, '0.61');
+      expect(
+        shown.figures.withDaylight?.bucksToDoesText,
+        expected.withDaylight?.bucksToDoesText,
+      );
+      expect(
+        shown.figures.withDaylight?.fawnsPerDoe?.text,
+        expected.withDaylight?.fawnsPerDoe?.text,
+      );
+      expect(twoDecimalsText(season.miles!), '23.10');
+      for (final (i, id) in ids.indexed) {
+        expect(
+          season.runFigures(id).single.figures.acresPerDeer.text,
+          herdFigures([runs[i]], 'white_tailed_deer').acresPerDeer.text,
+        );
+      }
+      expect(season.lastYearRuns, 1);
+      expect(shown.lastYear?.acresPerDeer.text, '14.00');
+    });
+
+    test('S07-12 AC3: it follows the rows: a count added, and a count whose '
+        'date moves to another year', () async {
+      final ranch = await CountRanch.make();
+      final container = ProviderContainer(overrides: ranch.overrides());
+      addTearDown(container.dispose);
+      final key = (propertyId: ranch.property.id, year: 2026);
+      final first = await ranch.logCount(
+        date: DateTime.utc(2026, 8, 12),
+        featureIds: {ranch.northLoop.id},
+        counts: {deerUnknown: 28},
+      );
+      expect((await seasonOf(container, key)).runs, hasLength(1));
+      await ranch.logCount(
+        date: DateTime.utc(2026, 8, 26),
+        featureIds: {ranch.northLoop.id},
+        counts: {deerUnknown: 35},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final two = await seasonOf(container, key);
+      expect(two.runs, hasLength(2));
+      expect(two.species.single.figures.spotlight.acresPerDeer.text, '13.33');
+      final row = await ranch.app.entries.getEntry(first.entry.id);
+      await ranch.app.entries.update(
+        first.entry.id,
+        EntryFields(
+          propertyId: row!.propertyId,
+          practiceKey: row.practiceKey,
+          activity: Activity.census,
+          startDate: DateTime.utc(2025, 8, 12),
+          amount: row.amount,
+          unit: row.unit,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final moved = await seasonOf(container, key);
+      expect(moved.runs, hasLength(1));
+      expect(moved.lastYearRuns, 1);
+      final last = await seasonOf(container, (
+        propertyId: ranch.property.id,
+        year: 2025,
+      ));
+      expect([for (final run in last.runs) run.entryId], [first.entry.id]);
+    });
+
+    test("S07-12 AC3: records that can't be read make it an error (an "
+        'Exception, v0.6.0 observation 27)', () async {
+      final ranch = await CountRanch.make();
+      final container = ProviderContainer(
+        overrides: [
+          ...ranch.overrides(),
+          censusServiceProvider.overrideWithValue(
+            censusServiceWith(ranch.app, _FailingYears(ranch.app)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await ranch.logCount(
+        date: DateTime.utc(2026, 8, 12),
+        featureIds: {ranch.northLoop.id},
+      );
+      final key = (propertyId: ranch.property.id, year: 2026);
+      final keep = container.listen(censusSeasonProvider(key), (_, _) {});
+      addTearDown(keep.close);
+      AsyncValue<CensusSeason> value = const AsyncLoading();
+      for (var i = 0; i < 200 && !value.hasError; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        value = container.read(censusSeasonProvider(key));
+      }
+      expect(value.error, isA<Exception>());
+    });
+  });
 }
 
 /// Census surveys whose tiles' query fails, with an [Exception] (v0.6.0
@@ -391,3 +595,16 @@ class _FailingSurveys extends CountingSurveyRepository {
 
 /// The entry write path [census] saves through.
 EntryService entryServiceOf(CensusService census) => census.entryService;
+
+/// Census surveys whose census records by year fail, with an [Exception]
+/// (v0.6.0 observation 27).
+class _FailingYears extends CountingSurveyRepository {
+  _FailingYears(super.app);
+
+  @override
+  Stream<List<DatedCensusSummary>> watchSummariesInYears(
+    String propertyId, {
+    required int fromYear,
+    required int toYear,
+  }) => Stream.error(Exception('the records failed'));
+}
