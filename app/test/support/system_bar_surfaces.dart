@@ -53,6 +53,7 @@ import 'package:wildlife_plan_tracker/features/import/import_wizard_screen.dart'
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/census/kind_choice_sheet.dart';
 import 'package:wildlife_plan_tracker/features/log/census/route_field.dart';
+import 'package:wildlife_plan_tracker/features/log/census/tally_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entries_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
@@ -898,6 +899,21 @@ final barSurfaces = <BarSurface>[
       (_) => find.byKey(const ValueKey('count-route-field')),
     ),
   ),
+  // S07-9 AC2, AC16: the tally, opened as the user opens it: "Start
+  // counting" on a new count's form.
+  BarSurface(
+    'The tally',
+    "route '/log/:entryId/tally'",
+    shows: find.byType(TallyScreen),
+    open: pushThenTap(
+      (w) => AppRoutes.logPractice(
+        w.practices
+            .firstWhere((p) => p.description == 'Spotlight counts')
+            .practiceKey,
+      ),
+      (_) => find.byKey(const ValueKey('count-start-counting')),
+    ),
+  ),
   BarSurface(
     'Add to the map',
     'sheet features/map/add_sheet.dart showAddToMapSheet',
@@ -1215,6 +1231,9 @@ final barSurfaces = <BarSurface>[
     'dialog features/schedule/chore_editor.dart _ChoreFormState._delete',
     // S07-6 AC10: "Delete this measurement?".
     'dialog features/map/measurement_editor.dart _MeasurementFormState._delete',
+    // S07-9 AC16: the tally's "Finish this count?" and "Set the count".
+    'dialog features/log/census/tally_screen.dart _TallyScreenState._finish',
+    'dialog features/log/census/tally_screen.dart _TallyScreenState._setCount',
     'dialog features/settings/backup_screen.dart _BackupScreenState._confirm',
     // S06-13 AC7 (2026-12-10): "Stop building the PDF?", asked before the
     // report screen is left while a build runs (D43).

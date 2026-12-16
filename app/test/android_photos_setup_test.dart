@@ -86,7 +86,8 @@ void main() {
         );
       }
       // S01-8's disk space check has the app's one channel; the photo code
-      // has none.
+      // has none. S07-9 (2026-12-15, O76) added the app's second, the
+      // tally's screen kept on (core/platform/screen_awake.dart).
       for (final MapEntry(:key, :value) in _photoSources().entries) {
         expect(value, isNot(contains('MethodChannel(')), reason: key);
         expect(value, isNot(contains('EventChannel(')), reason: key);
@@ -95,7 +96,13 @@ void main() {
         for (final MapEntry(:key, :value) in _libSources().entries)
           if (value.contains('MethodChannel(')) key,
       ];
-      expect(channels, ['lib/core/platform/disk_space.dart']);
+      expect(
+        channels,
+        unorderedEquals([
+          'lib/core/platform/disk_space.dart',
+          'lib/core/platform/screen_awake.dart',
+        ]),
+      );
     });
   });
 

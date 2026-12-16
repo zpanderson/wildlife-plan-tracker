@@ -5,6 +5,7 @@ import '../../core/app/current_property.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/widgets/add_property_prompt.dart';
+import '../../core/widgets/count_banner.dart';
 import '../../core/widgets/entry_tile.dart';
 import '../../core/widgets/log_work_fab.dart';
 import '../../core/widgets/year_button.dart';
@@ -76,7 +77,14 @@ class _PropertyEntries extends ConsumerWidget {
           actions: [if (hasPlan) const YearButton()],
         ),
         floatingActionButton: hasPlan ? const LogWorkFab() : null,
-        body: body,
+        // S07-9 AC11 (O82): a count in progress on this phone, at the top,
+        // in this Scaffold beside "Log work".
+        body: Column(
+          children: [
+            const CountBanner(),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }

@@ -487,12 +487,16 @@ void main() {
       // reminders.scheduledAt (the instants this phone scheduled), neither of
       // which the source has. The location prompt's two records (S03-19
       // AC3) were added following D03-191 (Q130); the source has neither.
+      // S07-9 (2026-12-15) added census.activeRun, the count the phone was
+      // tallying (census.md 6.10); the source has none.
       expect(SettingKeys.clearedByRestore, [
         SettingKeys.remindersPermissionAsked,
         SettingKeys.remindersScheduledAt,
         SettingKeys.locationAskedForEntries,
         SettingKeys.locationPermissionAsked,
+        SettingKeys.censusActiveRun,
       ]);
+      expect(sourceSettings.containsKey(SettingKeys.censusActiveRun), isFalse);
       expect(
         sourceSettings.containsKey(SettingKeys.remindersScheduledAt),
         isFalse,

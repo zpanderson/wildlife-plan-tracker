@@ -310,6 +310,11 @@ abstract final class AppRoutes {
   /// The "Edit entry" form of the log entry [entryId] (S02-14).
   static String editEntry(String entryId) => '/log/$entryId/edit';
 
+  /// The tally of the spotlight count [entryId] (S07-9 AC2; design 6.1):
+  /// "Start counting" puts it in the form's place, and the banner, the
+  /// Entry screen and a new count's form open it.
+  static String tally(String entryId) => '/log/$entryId/tally';
+
   /// The "Log work" form for unplanned work under [activity], with
   /// "Location on map" set to [mapFeatureId] when given (S03-10 AC7).
   static String logUnplannedWork(Activity activity, {String? mapFeatureId}) =>

@@ -1,19 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../catalog/species_provider.dart';
 import '../data/census_mappers.dart';
+import '../data/database.dart' show LogEntry;
 import '../data/providers.dart';
 import '../data/repositories/census_survey_repository.dart';
+import '../data/repositories/local_settings_repository.dart' show SettingKeys;
+import '../data/repositories/map_feature_repository.dart' show StoredMapFeature;
 import '../data/watch_providers.dart';
 import '../domain/activity.dart';
 import '../domain/census/census_kinds.dart';
 import '../domain/census/census_line.dart';
 import '../domain/census/census_records.dart';
 import '../domain/census/count_lines.dart';
-import '../domain/census/count_runs.dart' show LoggedRun;
+import '../domain/census/count_runs.dart' show LoggedRun, linkedShapes;
+import '../domain/census/route_rules.dart' show OneRoute, runRouteOf;
 import '../domain/census/species.dart';
 import '../domain/census/species_list.dart';
 import '../domain/entry_rules.dart';
+import '../platform/screen_awake.dart';
 
 /// Property [propertyId]'s `property_species` rows (S07-4 AC10) as the
 /// species rules read them, emitted again on each change.
@@ -249,3 +256,144 @@ final spotlightRunsProvider = StreamProvider.autoDispose
           .watchSpotlightRuns(propertyId),
       retry: noRetry,
     );
+
+// ---------------------------------------------------------------------------
+// The count in progress on this phone (S07-9; D62; design 6.1 and 6.10)
+
+/// The phone's screen, kept on while the tally shows (S07-9 AC2, AC15;
+/// O76). Widget tests give a fake.
+final screenAwakeProvider = Provider<ScreenAwake>(
+  (ref) => const ChannelScreenAwake(),
+);
+
+/// `census.activeRun`: the entry of the count this phone is tallying, or
+/// null; emitted again when it changes (S07-9).
+final activeRunSettingProvider = StreamProvider.autoDispose<String?>(
+  (ref) => ref
+      .watch(localSettingsRepositoryProvider)
+      .watchValue(SettingKeys.censusActiveRun),
+  retry: noRetry,
+);
+
+/// Entry [entryId], live, or null once deleted or when there is none.
+final _liveEntryProvider = StreamProvider.autoDispose.family<LogEntry?, String>(
+  (ref, entryId) => ref.watch(logEntryRepositoryProvider).watchEntry(entryId),
+  retry: noRetry,
+);
+
+/// The features entry [entryId] is linked to (deleted ones included).
+final _entryFeaturesProvider = StreamProvider.autoDispose
+    .family<List<StoredMapFeature>, String>(
+      (ref, entryId) => ref
+          .watch(entryFeatureRepositoryProvider)
+          .watchFeaturesForEntry(entryId),
+      retry: noRetry,
+    );
+
+/// The name of count [entryId]'s route (S07-9 AC7, AC11): its one live
+/// linked line (D61, rule 1); null with no line or several.
+final countRouteNameProvider = Provider.autoDispose
+    .family<AsyncValue<String?>, String>((ref, entryId) {
+      final features = ref.watch(_entryFeaturesProvider(entryId));
+      return features.whenData((list) {
+        final live = {
+          for (final feature in list)
+            if (feature.deletedAt == null) feature.id: feature.info,
+        };
+        return switch (runRouteOf(
+          linkedShapes(live.keys, {
+            for (final MapEntry(:key, :value) in live.entries) key: value.kind,
+          }),
+        )) {
+          OneRoute(:final featureId) => live[featureId]?.name,
+          _ => null,
+        };
+      });
+    });
+
+/// A spotlight count in progress on this phone (S07-9 AC11): what the
+/// banner says of it, and which entry the tile's chip and the Entry
+/// screen's "Continue counting" name.
+final class CountInProgress {
+  const CountInProgress({
+    required this.entryId,
+    required this.surveyId,
+    required this.propertyId,
+    required this.date,
+    this.startMinute,
+    this.routeName,
+  });
+
+  final String entryId;
+  final String surveyId;
+  final String propertyId;
+
+  /// The entry's date: the night the count started (O78).
+  final DateTime date;
+
+  /// The start time, in minutes after midnight; null when it has none.
+  final int? startMinute;
+
+  /// Its route's name; null with no route, or several.
+  final String? routeName;
+}
+
+/// The count in progress on this phone (S07-9 AC11, AC14; S07-3 AC14):
+/// `census.activeRun` when it names a live entry with a live spotlight
+/// survey and no end time; else null. A value that names anything else
+/// (a count since deleted, finished in its form, or no live entry) is
+/// cleared, only while it still holds that value, so a count started
+/// meanwhile keeps its own. A setting or a record that can't be read shows
+/// no count and clears nothing. Nothing opens the tally by itself.
+final countInProgressProvider =
+    Provider.autoDispose<AsyncValue<CountInProgress?>>((ref) {
+      final setting = ref.watch(activeRunSettingProvider);
+      if (setting.hasError) return const AsyncData(null);
+      if (!setting.hasValue) return const AsyncLoading();
+      final entryId = setting.requireValue;
+      if (entryId == null || entryId.isEmpty) return const AsyncData(null);
+      final entry = ref.watch(_liveEntryProvider(entryId));
+      final survey = ref.watch(entrySurveyProvider(entryId));
+      if (entry.hasError || survey.hasError) return const AsyncData(null);
+      if (!entry.hasValue || !survey.hasValue) return const AsyncLoading();
+      final row = entry.requireValue;
+      final run = survey.requireValue;
+      final state = activeRunState(
+        entryId,
+        row == null
+            ? null
+            : ActiveRunEntry(
+                survey: run == null
+                    ? null
+                    : SurveyDetail(
+                        method: run.method,
+                        endMinute: run.endMinute,
+                      ),
+              ),
+      );
+      if (row == null || run == null || state != ActiveRunState.inProgress) {
+        final settings = ref.read(localSettingsRepositoryProvider);
+        unawaited(
+          Future(() async {
+            try {
+              await settings.removeValue(SettingKeys.censusActiveRun, entryId);
+            } on Exception {
+              // Read again next time: the value still names nothing in
+              // progress, and shows nothing meanwhile.
+            }
+          }),
+        );
+        return const AsyncData(null);
+      }
+      final route = ref.watch(countRouteNameProvider(entryId));
+      return AsyncData(
+        CountInProgress(
+          entryId: entryId,
+          surveyId: run.id,
+          propertyId: row.propertyId,
+          date: row.startDate,
+          startMinute: run.startMinute,
+          routeName: route.value,
+        ),
+      );
+    });

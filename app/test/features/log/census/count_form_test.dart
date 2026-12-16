@@ -1,7 +1,9 @@
 // S07-8: the count's form. The count's part of the Log work form
 // (count_part.dart), its "Route" and picker (route_field.dart), its times
 // (count_times.dart) and weather (weather_fields.dart), and what the Log
-// work form gives it (entry_form_screen.dart's CensusFormHost).
+// work form gives it (entry_form_screen.dart's CensusFormHost). S07-9 AC1
+// and AC12: "Start counting" on the count's form, and the banner on a new
+// count's form.
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -9,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -17,6 +20,12 @@ import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/herd_figures.dart'
     show censusYearOf;
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart'
+    show LoggedFix;
+import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
+import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
+import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
+import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/census/counts_table.dart';
 
 import '../../../support/census_form_helpers.dart';
@@ -27,7 +36,9 @@ import '../../../support/route_visibility_helpers.dart' show routeLine;
 import '../../../support/schedule_helpers.dart' show pushTo;
 import '../../../support/species_helpers.dart'
     show expectNoClippedText, useNarrowLargeText;
+import '../../../support/tally_helpers.dart';
 import '../../../support/test_app.dart';
+import '../../../support/test_dates.dart';
 
 /// The text of the text form field labeled [label].
 String textOf(WidgetTester tester, String label) => tester
@@ -986,4 +997,246 @@ void main() {
       });
     }
   });
+
+  group('S07-9 AC1: "Start counting"', () {
+    testWidgets('S07-9 AC1: from Home it is three taps ("Log work", '
+        '"Spotlight counts", "Start counting"): the entry and the survey are '
+        "saved with the start time (now) and the phone's position, "
+        'census.activeRun names the count, the tally takes the form\'s place '
+        'and Back from it returns home', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      ranch.app.entryLocation = _FixedLocation(_fix);
+      await ranch.pump(tester);
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Log work'));
+      await tester.pumpAndSettle();
+      await tapShown(tester, find.text('Spotlight counts').first);
+      expect(countPart, findsOneWidget);
+      // Under the date, the route, the observers and TPWD's rules.
+      expect(find.text('Start counting'), findsOneWidget);
+      expect(
+        topOf(tester, startCountingButton),
+        greaterThan(topOf(tester, find.byKey(const ValueKey('count-rules')))),
+      );
+      expect(
+        topOf(tester, startCountingButton),
+        lessThan(topOf(tester, find.byKey(const ValueKey('counts-table')))),
+      );
+      await tester.ensureVisible(startCountingButton);
+      await tapAndSettle(tester, startCountingButton);
+
+      expect(tally, findsOneWidget);
+      final (entry, survey) = await newestCount(ranch);
+      expect(entry.activity, Activity.census);
+      expect(entry.practiceKey, ranch.spotlight.practiceKey);
+      expect(entry.startDate, localDate(ranch.app.now));
+      expect(entry.loggedLatitude, _fix.latitude);
+      expect(entry.loggedLongitude, _fix.longitude);
+      expect(survey.method, CensusMethods.spotlight);
+      expect(survey.startMinute, 15 * 60);
+      expect(survey.endMinute, isNull);
+      expect(await activeRun(ranch.app), entry.id);
+
+      // The form's session ended: Back from the tally asks nothing and
+      // returns to where "Log work" was tapped.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(discardChangesDialog, findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(EntryFormScreen), findsNothing);
+    });
+
+    testWidgets('S07-9 AC1: a typed start time is kept, and what the form '
+        'holds is saved with the count', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      await ranch.pump(tester);
+      await openPractice(tester, ranch.spotlight);
+      await pickTime(tester, startTimeField, 14, 10);
+      await tester.enterText(textIn(field('Observers')), 'Ana and Ben');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(startCountingButton);
+      await tapAndSettle(tester, startCountingButton);
+      expect(tally, findsOneWidget);
+      final (entry, survey) = await newestCount(ranch);
+      expect(survey.startMinute, 14 * 60 + 10);
+      expect(entry.performedBy, 'Ana and Ben');
+    });
+
+    testWidgets("S07-9 AC1: \"Start counting\" runs the form's validations: "
+        'an error saves nothing and the form stays', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      await ranch.pump(tester);
+      await openPractice(tester, ranch.spotlight);
+      await tester.enterText(textIn(field('Observers')), 'x' * 101);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(startCountingButton);
+      await tapAndSettle(tester, startCountingButton);
+      expect(tally, findsNothing);
+      expect(countPart, findsOneWidget);
+      expect(find.text('Use 100 characters or fewer'), findsOneWidget);
+      expect(await liveEntries(ranch.app), isEmpty);
+      expect(await activeRun(ranch.app), isNull);
+    });
+
+    testWidgets('S07-9 AC1: a refused write says "The entry couldn\'t be '
+        'saved." and the form stays', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final held = HeldCensus(ranch.app)
+        ..startFails = WriteRefused(WriteRefusalReason.invalid, 'refused');
+      await ranch.pump(
+        tester,
+        extra: [censusServiceProvider.overrideWithValue(held)],
+      );
+      await openPractice(tester, ranch.spotlight);
+      await tester.ensureVisible(startCountingButton);
+      await tapAndSettle(tester, startCountingButton);
+      expect(tally, findsNothing);
+      expect(countPart, findsOneWidget);
+      expect(find.text("The entry couldn't be saved."), findsOneWidget);
+      expect(await activeRun(ranch.app), isNull);
+    });
+
+    testWidgets('S07-9 AC1: it shows only while the date is today and the end '
+        'time is empty', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final yesterday = await ranch.logCount(
+        date: localDateAfter(ranch.app.now, -1),
+      );
+      await ranch.pump(tester);
+      await openPractice(tester, ranch.spotlight);
+      expect(startCountingButton, findsOneWidget);
+      await pickTime(tester, endTimeField, 23, 0);
+      expect(startCountingButton, findsNothing);
+      await tapShown(tester, find.byTooltip('Clear end time'));
+      expect(startCountingButton, findsOneWidget);
+
+      await pushTo(tester, AppRoutes.editEntry(yesterday.entry.id));
+      expect(find.byType(EditEntryScreen), findsOneWidget);
+      expect(startCountingButton, findsNothing);
+    });
+
+    testWidgets('S07-9 AC1 (Q249): on "Edit entry" of a saved count of today '
+        'with no start time, "Start counting" saves the form\'s changes '
+        '(D41), sets the start to now, writes no position, moves '
+        'census.activeRun from the count it named, and Back from the tally '
+        'returns to the count\'s Entry screen', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      ranch.app.entryLocation = _FixedLocation(_fix);
+      final other = await countInProgress(ranch);
+      final saved = await ranch.logCount(
+        date: localDate(ranch.app.now),
+        observers: 'Ana',
+      );
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.entry(saved.entry.id));
+      await tapAndSettle(tester, find.byTooltip('Edit entry'));
+      expect(find.byType(EditEntryScreen), findsOneWidget);
+      // Not a new count's form: no banner.
+      expect(countBanner, findsNothing);
+      expect(find.text('Start counting'), findsOneWidget);
+      await tester.enterText(textIn(field('Observers')), 'Ana and Ben');
+      await tester.pumpAndSettle();
+      // Another writer changes the weather notes meanwhile.
+      await ranch.db.customStatement(
+        "UPDATE census_surveys SET weather_notes = 'Clear' WHERE id = ?",
+        [saved.detailId],
+      );
+      await tester.ensureVisible(startCountingButton);
+      await tapAndSettle(tester, startCountingButton);
+
+      expect(tally, findsOneWidget);
+      final survey = await liveSurveyOf(ranch.app, saved.entry.id);
+      expect(survey.startMinute, 15 * 60);
+      expect(survey.weatherNotes, 'Clear');
+      final entry = (await liveEntries(ranch.app))
+          .singleWhere((e) => e.id == saved.entry.id);
+      expect(entry.performedBy, 'Ana and Ben');
+      expect(entry.loggedLatitude, isNull);
+      expect(await activeRun(ranch.app), saved.entry.id);
+      // The count it named before is left as it was.
+      final before = await liveSurveyOf(ranch.app, other.entry.id);
+      expect(before.endMinute, isNull);
+      expect(before.startMinute, 14 * 60);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryScreen), findsOneWidget);
+      expect(find.byType(EditEntryScreen), findsNothing);
+    });
+
+    testWidgets('S07-9 AC1 (Q249): a saved count with a start time reads '
+        '"Continue counting", and its start is kept', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final saved = await ranch.logCount(
+        date: localDate(ranch.app.now),
+        startMinute: 13 * 60 + 5,
+      );
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(saved.entry.id));
+      expect(find.text('Start counting'), findsNothing);
+      expect(
+        find.descendant(
+          of: startCountingButton,
+          matching: find.text('Continue counting'),
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(startCountingButton);
+      await tapAndSettle(tester, startCountingButton);
+      expect(tally, findsOneWidget);
+      expect(
+        (await liveSurveyOf(ranch.app, saved.entry.id)).startMinute,
+        13 * 60 + 5,
+      );
+      expect(await activeRun(ranch.app), saved.entry.id);
+    });
+  });
+
+  group('S07-9 AC12: a new count\'s form while a count is in progress', () {
+    testWidgets('S07-9 AC12: the banner shows on it as advice, and "Start '
+        'counting" still works', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final other = await countInProgress(
+        ranch,
+        featureIds: {ranch.creekRoad.id},
+      );
+      await ranch.pump(tester);
+      await openPractice(tester, ranch.spotlight);
+      expect(countBanner, findsOneWidget);
+      expect(
+        bannerText(tester),
+        'Count in progress · Creek Road · started 2:00 PM',
+      );
+      expect(
+        topOf(tester, countBanner),
+        lessThan(topOf(tester, find.byKey(const ValueKey('date-Date')))),
+      );
+      await tester.ensureVisible(startCountingButton);
+      await tapAndSettle(tester, startCountingButton);
+      expect(tally, findsOneWidget);
+      final (entry, _) = await newestCount(ranch);
+      expect(entry.id, isNot(other.entry.id));
+      expect(await activeRun(ranch.app), entry.id);
+      expect((await liveEntries(ranch.app)), hasLength(2));
+    });
+  });
+}
+
+final _fix = LoggedFix.tryCreate(30.0051234, -97.9951234, 8)!;
+
+/// The phone's position, found at once.
+class _FixedLocation implements EntryLocation {
+  _FixedLocation(this.fix);
+
+  final LoggedFix fix;
+
+  @override
+  Future<LoggedFix?> request() async => fix;
 }

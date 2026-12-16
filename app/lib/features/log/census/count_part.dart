@@ -10,10 +10,12 @@ import '../../../core/domain/census/census_records.dart';
 import '../../../core/domain/census/census_validation.dart';
 import '../../../core/domain/census/count_runs.dart';
 import '../../../core/domain/census/route_rules.dart';
+import '../../../core/domain/census/tally.dart' show TallyTexts;
 import '../../../core/domain/map/geometry.dart' show GeometryKind;
 import '../../../core/domain/map/map_feature.dart';
 import '../../../core/domain/map/map_views.dart' show featureHistory;
 import '../../../core/widgets/advice_view.dart';
+import '../../../core/widgets/count_banner.dart';
 import '../../../core/widgets/form_session.dart' show FormInput;
 import '../entry_providers.dart';
 import 'census_part.dart';
@@ -95,8 +97,13 @@ final countProposalsProvider = Provider.autoDispose
 /// as a `census_surveys` row of method `spotlight`; the route is the
 /// entry's one linked line (D61), saved as a link added and one removed.
 ///
-/// "Start counting" is S07-9's: until then a count is entered as a past
-/// count, by typing the table and tapping "Save".
+/// Under TPWD's counting rules, "Start counting" (S07-9 AC1) saves the
+/// count with its start time and puts the tally in the form's place; it
+/// shows while the form's date is today and its end time is empty, and
+/// reads "Continue counting" on a saved count that has a start time. A
+/// past count is entered by typing the table and tapping "Save". A new
+/// count's form shows the banner of a count in progress (S07-9 AC12), as
+/// advice.
 class CountPart extends CensusPart {
   CountPart(CensusPartSetup setup)
     : propertyId = setup.propertyId,
@@ -233,6 +240,9 @@ class CountPart extends CensusPart {
 
   @override
   List<Widget> layout(BuildContext context, CensusFormSlots slots) => [
+    // S07-9 AC12: another count in progress, so "Log work" doesn't quietly
+    // start a second count for the night; advice, never a block.
+    if (_saved == null) const CountBanner(padding: EdgeInsets.only(bottom: 16)),
     slots.date,
     if (_host case final host?)
       Padding(
@@ -271,6 +281,15 @@ class CountPart extends CensusPart {
           ],
         ),
       ),
+      if (_host case final host?)
+        ValueListenableBuilder<int?>(
+          valueListenable: _end,
+          builder: (context, end, _) => _StartCounting(
+            host: host,
+            shows: end == null && _sameDay(host.date, host.today),
+            continues: _saved?.startMinute != null,
+          ),
+        ),
       CountsTable(propertyId: propertyId, controller: _table),
       const SizedBox(height: 16),
       CountTimes(start: _start, end: _end),
@@ -285,6 +304,9 @@ class CountPart extends CensusPart {
     ],
   );
 
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   @override
   void dispose() {
     for (final controller in [_temperature, _wind, _cloud, _weatherNotes]) {
@@ -297,5 +319,36 @@ class CountPart extends CensusPart {
       ..removeListener(notifyListeners)
       ..dispose();
     super.dispose();
+  }
+}
+
+/// "Start counting", or "Continue counting" on a saved count with a start
+/// time (S07-9 AC1): shown while [shows], enabled while the form can save.
+class _StartCounting extends StatelessWidget {
+  const _StartCounting({
+    required this.host,
+    required this.shows,
+    required this.continues,
+  });
+
+  final CensusFormHost host;
+  final bool shows;
+  final bool continues;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!shows) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: FilledButton.icon(
+        key: const ValueKey('count-start-counting'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+        onPressed: host.canSave ? host.startCounting : null,
+        icon: const Icon(Icons.play_arrow),
+        label: Text(
+          continues ? TallyTexts.continueCounting : TallyTexts.startCounting,
+        ),
+      ),
+    );
   }
 }

@@ -2308,7 +2308,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-9 The tally
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-3, LOG-1, LOG-14, NFR-4, NFR-5, D10, D31, D42, D45, D47, D48, D58, D62, O76, O82; design 6.1 ("The tally", "A count in progress"), 6.10, 6.12
 
 As a landowner, I want to count deer at night with one tap each, so that
@@ -2434,6 +2434,222 @@ I keep my eyes on the field and lose nothing if the phone locks.
 - The banner is one widget in `core/widgets/count_banner.dart` over a
   provider in `core/app/census_providers.dart`, used by Home and
   Entries as `LogWorkFab` is.
+
+**Handoff** (developer, 2026-12-15)
+
+Built on `47ae3ef`. All eighteen ACs are built; AC17 is the owner's phone
+check (below). Paths under `app/`.
+
+What changed:
+
+- `lib/features/log/census/tally_screen.dart` (new): `TallyScreen` at
+  `/log/<id>/tally` (`AppRoutes.tally`, the route in `lib/app.dart`);
+  `tallyTheme` (the app's dark theme on black); `replaceWithTally`, which
+  pops the form and the "Log work" steps under it ("Pick a practice",
+  "Unplanned work") and pushes the tally, so Back returns to where "Log
+  work" was tapped (or to the Entry screen under "Edit entry"; a form a
+  notification opened alone is replaced, and the tally's Back then goes
+  Home). The four buttons, the undo bar, the chips and "+", "Set the
+  count", "Finish", the top line (refreshed every 20 s), `HapticFeedback`
+  on each tap, `ScreenAwake` on and off.
+- `lib/core/domain/census/tally.dart` (new, pure): `TallyTexts`,
+  `tallyButtonClasses`, `tallyChipClass`, `countBannerText`,
+  `tallyTopLine`, `undoBarText`, `readSetCount`, `setCountError`, and
+  `TallyLedger`, which shows a tap at once and steps back a failed one,
+  never counting a tap twice (its line id is made with the tap).
+- `lib/core/platform/screen_awake.dart` (new): `ScreenAwake`,
+  `ChannelScreenAwake` (channel `com.wildlifeplantracker.app/screen_awake`,
+  method `keepScreenOn`, argument `on`; any error is swallowed). Fake:
+  `test/support/screen_awake_fake.dart`, given by `TestApp`.
+- `android/.../MainActivity.kt`: the channel's handler (diff below).
+- `lib/core/widgets/count_banner.dart` (new): `CountBanner`, on Home and
+  Entries (top of each tab's own Scaffold, beside "Log work") and at the
+  top of a new count's form (`count_part.dart`).
+- `lib/core/app/census_providers.dart`: `screenAwakeProvider`,
+  `activeRunSettingProvider`, `countRouteNameProvider`, `CountInProgress`
+  and `countInProgressProvider` (S07-3 AC14's `activeRunState`; a value
+  naming nothing in progress is cleared with `removeValue`, only while it
+  still names that entry).
+- `lib/core/data/repositories/local_settings_repository.dart`:
+  `SettingKeys.censusActiveRun` (`census.activeRun`), in
+  `clearedByRestore`; `removeValue(key, value)`.
+- `lib/core/data/repositories/census_count_repository.dart` (AC18):
+  `addTap` reads the pair's live total with one `SUM` (`_liveTotal`) and
+  takes an optional `lineId` (the tally's UUID v4); `setCount`,
+  `applyChange` and `addCounts` are unchanged.
+  `lib/core/data/census_service.dart`: `addTap`'s `lineId`; `start` takes
+  the counts, photos and documents the form holds (passed to `add`).
+- `lib/features/log/census/count_part.dart`: "Start counting" / "Continue
+  counting" under TPWD's rules, above the counts table; the banner on a
+  new count's form. `census_part.dart`: `CensusFormHost` gains `today`,
+  `startCounting()` and `canSave`.
+- `lib/features/log/entry_form_screen.dart`: "Start counting" is a
+  session Save (`_startCounting`, `_checkStart`, `_writeStart`,
+  `_saveStarted`, `_markTallying`, `_openTally`): the form's checks,
+  the photo and position waits, then `CensusService.start` (new count,
+  with the position) or `CensusService.update` (saved count, D41, no
+  position; start set to now only when empty), `census.activeRun` set,
+  the session left after the frame and the tally in the form's place.
+  Save's "More details" reveal is shared (`_revealMoreDetails`).
+- `lib/core/widgets/entry_tile.dart`: the "In progress" chip;
+  `offerUndoOfDelete`, which `openEntry` and the tally's "Finish" share.
+  `lib/features/log/entry_screen.dart`: "Continue counting", first.
+  `lib/features/home/home_screen.dart`, `entries_screen.dart`: the banner.
+- `lib/core/app/app_theme.dart` (new): the theme moved out of `app.dart`
+  (which re-exports it) so the tally can build from it without importing
+  the app file (D10).
+- `test/support/system_bar_surfaces.dart`: the tally's route (opened by
+  "Start counting") and its two dialogs.
+
+Tests, by AC (new files unless named):
+
+1. `features/log/census/count_form_test.dart`, group "S07-9 AC1" (7:
+   three taps from Home with the start time and position, Back to Home;
+   a typed start kept; validations; a refused write; shown only today
+   with no end time; Q249 on a saved count with D41, no position and
+   `activeRun` moved, Back to the Entry screen; "Continue counting").
+2. `features/log/census/tally_screen_test.dart`, "S07-9 AC2" (5: dark
+   on a light phone; `ScreenAwake` off by Back, "Finish", a `go`, the
+   screen disposed, another screen over it, and kept on under its own
+   dialogs and picker).
+3. Same file, "S07-9 AC3" (4: labels and counts; at once before the
+   write, one line, the vibration; ten fast taps; a failed write).
+   `core/domain/census/tally_test.dart` (the ledger, 8).
+4. `tally_screen_test.dart`, "S07-9 AC4" (2); `tally_test.dart` (1).
+5. `tally_screen_test.dart`, "S07-9 AC5" (1); `tally_test.dart` (1).
+6. `tally_screen_test.dart`, "S07-9 AC6" (3: chips with other deer, the
+   chip's "Set the count" from 3, "+" and the picker); `tally_test.dart`.
+7. `tally_screen_test.dart`, "S07-9 AC7" (2); `tally_test.dart` (2).
+8. `tally_screen_test.dart`, "S07-9 AC8" (2, light and dark phones).
+9. `tally_screen_test.dart`, "S07-9 AC9" (4: "Keep counting"; end time,
+   `activeRun` cleared, Entry screen with its form; the form saves and
+   leaves the Entry screen; "Delete entry" offers "Undo").
+10. `tally_screen_test.dart`, "S07-9 AC10" (2: Back and again; the app
+    closed and opened again).
+11. `core/widgets/count_banner_test.dart`, "S07-9 AC11" (5);
+    `tally_test.dart` (5).
+12. `count_form_test.dart`, "S07-9 AC12" (1).
+13. `core/widgets/entry_tile_test.dart` (1, the chip);
+    `features/log/entry_screen_test.dart` (1, "Continue counting").
+14. `count_banner_test.dart`, "S07-9 AC14" (3: deleted, finished in its
+    form, nothing live and no tally at start);
+    `core/app/census_providers_test.dart`, "S07-9 AC14" (6);
+    `core/data/local_settings_repository_test.dart` (2).
+15. `core/platform/screen_awake_test.dart` (5: the channel call, errors
+    swallowed, the fake, the Kotlin read, no permission or package).
+16. `tally_screen_test.dart`, "S07-9 AC16" (2: D48's scan on the census
+    folder, the tally, the banner and the form's new waits; the guard's
+    list).
+18. `core/data/census_count_repository_test.dart`, "S07-9 AC18" (3: 300
+    live and 2 deleted lines, a `QueryInterceptor` holding no read over
+    one row, one `SUM`, one insert; the limit; `setCount` unchanged). It
+    fails with the old `_total` (checked).
+
+Also: a count that crosses midnight (start 10:40 PM, end 12:50 AM; "2 h
+10 min", "started Nov 28, 10:40 PM", the entry on Nov 28) in
+`tally_screen_test.dart`. Changed, nothing weakened:
+`core/app/restore_scheduled_at_round10b_qa_test.dart` pins
+`clearedByRestore` exactly, so it gains `censusActiveRun` (dated
+comment), as does `core/data/backup_restore_qa_test.dart`'s round trip
+(with the source holding none); `android_photos_setup_test.dart` pins the app's own platform
+channels, so it gains `screen_awake.dart` beside `disk_space.dart` (dated
+comment; the photo code still has none). Shared helpers:
+`test/support/tally_helpers.dart` (new).
+
+The Kotlin diff (AC15's manual check):
+
+```diff
+ import android.os.StatFs
++import android.view.WindowManager
+ import io.flutter.embedding.android.FlutterActivity
+@@ configureFlutterEngine, after the disk_space channel
++        // S07-9: keeps the screen on while the tally shows, read by
++        // ChannelScreenAwake (lib/core/platform/screen_awake.dart). The
++        // window's flag needs no permission (O76).
++        MethodChannel(
++            flutterEngine.dartExecutor.binaryMessenger,
++            "com.wildlifeplantracker.app/screen_awake",
++        ).setMethodCallHandler { call, result ->
++            if (call.method != "keepScreenOn") {
++                result.notImplemented()
++                return@setMethodCallHandler
++            }
++            val on = call.argument<Boolean>("on")
++            if (on == null) {
++                result.error("no_on", "on is missing", null)
++                return@setMethodCallHandler
++            }
++            if (on) {
++                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++            } else {
++                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++            }
++            result.success(null)
++        }
+```
+
+It wasn't compiled here (no Android SDK); CI's APK build compiles it.
+
+AC17, for the owner's phone checklist (Needs device):
+
+1. A count of 30 minutes at night, holding the phone in one hand: taps on
+   all four buttons and a chip, an "Undo", a long press to set a count,
+   "Finish". Note anything hard to reach or read.
+2. Mid-count, close the app (swipe it away) and lock the phone; open the
+   app again: Home shows "Count in progress · …"; "Continue" shows the
+   same counts. Also lock and unlock without closing: the tally is still
+   there.
+3. The time from a tap to the number changing (design risk 2): it should
+   feel instant, also after a few hundred taps; note any lag.
+4. The screen stays on with the tally showing for longer than the phone's
+   screen timeout, and sleeps as usual after leaving the tally (Back or
+   "Finish").
+
+How to verify: `flutter test test/features/log/census
+test/core/widgets/count_banner_test.dart
+test/core/widgets/entry_tile_test.dart
+test/features/log/entry_screen_test.dart test/core/domain/census/tally_test.dart
+test/core/data/census_count_repository_test.dart
+test/core/app/census_providers_test.dart test/core/platform/screen_awake_test.dart`.
+On the phone: AC17's list.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean; `build_runner` not needed (no
+table changed). The story's tests (306, the files above with the layer,
+scan and app tests) pass with `TZ=UTC`, `TZ=America/Chicago` and
+`TZ=Australia/Sydney`. Committed shards, one at a time, `TMPDIR` on disk (`dart run
+tool/test_shards.dart --shard k --of 3 --run -- --concurrency=2`): shard 1
+of 3, 276 files, 4,184 passed and 5 skipped; shard 2 of 3, 275 files,
+3,634 passed and 4 skipped; shard 3 of 3, 275 files, 3,646 passed and 3
+skipped (826 files). The first runs of shards 2 and 3 each failed one
+pin of what S07-9 changes (the app's channels; `clearedByRestore` in the
+backup round trip); both were updated as above and the two shards run
+again clean.
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. The tally's title is "Spotlight count" (the kind's label); not in
+   "Texts and labels".
+2. "+" counts the species picked once (one `unidentified` line, named on
+   the undo bar), so a sighting is two taps; picking the main species
+   adds to its "Unidentified" button.
+3. A failed "Undo" says "The count couldn't be saved." and the number
+   comes back.
+4. The screen is kept on while the tally's route shows, and also under
+   its own dialogs and the species picker; another screen over it (a
+   reminder's) lets the screen sleep until the tally shows again.
+5. The species picker opens in the phone's theme, not dark: it is S07-5's
+   shared widget.
+6. "Finish" stores the end time the question named (the time it was
+   asked), so the dialog and the record agree.
+7. After "Finish", a deletion's "Undo" shows in the app's messenger, above
+   the tabs, rather than in a tab's own (the tally isn't `openEntry`'s).
+8. "Undo" of a deleted count restores the entry but not as the count in
+   progress: the setting was cleared when it named a deleted count.
+9. The banner shows on a new count's form only, not on "Edit entry".
+10. A stale `census.activeRun` is cleared when the count in progress is
+    read (Home, Entries, a tile, an Entry screen or a new count's form),
+    not at start-up.
 
 ### S07-10 Observations (CEN-1)
 

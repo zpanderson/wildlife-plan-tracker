@@ -74,6 +74,17 @@ abstract interface class CensusFormHost {
   /// Proposes the amount (S07-3 AC15) from the part as it is now, when
   /// "Counts as" is empty: a count's miles once its route is chosen.
   void proposeAmount();
+
+  /// Today's date, as the form's date is checked against it (S07-9 AC1).
+  DateTime get today;
+
+  /// "Start counting" (S07-9 AC1): the form's Save, which saves the count
+  /// with its start time and puts the tally in the form's place.
+  void startCounting();
+
+  /// Whether the form can start a Save now: none runs, and it isn't
+  /// discarding or closing.
+  bool get canSave;
 }
 
 /// The entry's own fields as the form built them, each with its gap, for

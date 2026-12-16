@@ -1,7 +1,8 @@
 import 'dart:async';
 
 // S02-14: the Entry screen, editing an entry and deleting it, showing who
-// logged and changed it and when.
+// logged and changed it and when. S07-9 AC13: "Continue counting" on the
+// count in progress.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -17,8 +18,12 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
 
+import '../../support/count_form_helpers.dart' as counts;
 import '../../support/home_helpers.dart';
+import '../../support/schedule_helpers.dart' as schedule;
+import '../../support/tally_helpers.dart' as tallies;
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart' as dates;
 
 /// A UTC instant whose local wall clock is the given time, so the "Logged
 /// by" texts read the same in every time zone.
@@ -1219,4 +1224,42 @@ void main() {
       },
     );
   }
+
+  testWidgets('S07-9 AC13: the Entry screen of the count in progress has '
+      '"Continue counting" as its first button, which opens the tally; '
+      "another count's doesn't", (tester) async {
+    tester.view.physicalSize = const Size(1080, 4800);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final ranch = await counts.CountRanch.make();
+    final other = await ranch.logCount(
+      date: dates.localDate(ranch.app.now),
+      startMinute: 13 * 60,
+    );
+    final running = await tallies.countInProgress(ranch);
+    await ranch.pump(tester);
+    await schedule.pushTo(tester, AppRoutes.entry(other.entry.id));
+    expect(tallies.continueCountingButton, findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await schedule.pushTo(tester, AppRoutes.entry(running.entry.id));
+    expect(tallies.continueCountingButton, findsOneWidget);
+    expect(
+      find.descendant(
+        of: tallies.continueCountingButton,
+        matching: find.text('Continue counting'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(tallies.continueCountingButton).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('entry-date'))).dy),
+    );
+    await tallies.tapAndSettle(tester, tallies.continueCountingButton);
+    expect(tallies.tally, findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(EntryScreen), findsOneWidget);
+  });
 }

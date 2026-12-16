@@ -18,6 +18,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/backup.dart';
+import 'package:wildlife_plan_tracker/core/app/census_providers.dart'
+    show screenAwakeProvider;
 import 'package:wildlife_plan_tracker/core/app/debug_checks.dart';
 import 'package:wildlife_plan_tracker/core/app/notifications.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
@@ -61,6 +63,7 @@ import 'address_lookup_fakes.dart';
 import 'backup_fakes.dart';
 import 'fixture_ecoregions.dart';
 import 'notification_fakes.dart';
+import 'screen_awake_fake.dart';
 
 export 'address_lookup_fakes.dart';
 export 'backup_fakes.dart';
@@ -342,6 +345,9 @@ class TestApp {
   /// (`androidSdkVersionProvider`): unknown unless a test sets it.
   int? androidSdkVersion;
 
+  /// The phone's screen, kept on while the tally shows (S07-9 AC2).
+  final screenAwake = FakeScreenAwake();
+
   /// Where a new entry's form finds the phone (S03-19): nothing, at once,
   /// unless a test sets it before pumping.
   EntryLocation entryLocation = const NoEntryLocation();
@@ -431,6 +437,7 @@ class TestApp {
       (ref) => (speciesCatalog ?? diskSpeciesCatalog)(),
     ),
     networkCheckProvider.overrideWithValue(network),
+    screenAwakeProvider.overrideWithValue(screenAwake),
     urlLauncherProvider.overrideWithValue(launcher.call),
     if (linkOpener case final opener?)
       linkOpenerProvider.overrideWithValue(opener),
