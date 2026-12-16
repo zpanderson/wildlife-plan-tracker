@@ -7,6 +7,7 @@ import '../../../core/domain/census/census_texts.dart';
 import 'census_part.dart';
 import 'count_part.dart';
 import 'count_view.dart';
+import 'harvest_part.dart';
 import 'observation_part.dart';
 import 'other_survey_part.dart';
 
@@ -21,6 +22,7 @@ final Map<CensusKind, CensusPartMaker> builtCensusParts = {
   CensusKind.count: CountPart.new,
   CensusKind.observation: ObservationPart.new,
   CensusKind.otherSurvey: OtherSurveyPart.new,
+  CensusKind.harvest: HarvestPart.new,
 };
 
 /// The parts the forms use: [builtCensusParts]; a test may give its own
@@ -45,6 +47,7 @@ typedef CensusProposalsReader =
 /// nothing but its amount.
 final Map<CensusKind, CensusProposalsReader> censusProposals = {
   CensusKind.count: (key) => countProposalsProvider(key),
+  CensusKind.harvest: (key) => harvestProposalsProvider(key),
 };
 
 /// Builds a kind's own part of the Entry screen for entry [entryId] of

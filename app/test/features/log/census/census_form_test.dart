@@ -384,21 +384,22 @@ void main() {
       expect(censusRow, findsOneWidget);
     });
 
-    testWidgets('S07-7 AC4, S07-10 AC1: tapping it offers the kinds built '
-        '("Observation", "Other survey") with "Cancel", which adds nothing', (
-      tester,
-    ) async {
+    testWidgets('S07-7 AC4, S07-10 AC1, S07-11 AC1: tapping it offers the '
+        'kinds built ("Observation", "Other survey", "Harvest record") with '
+        '"Cancel", which adds nothing', (tester) async {
       useTallScreen(tester);
       final (app, _, practices) = await censusApp();
       // S07-8 (2026-12-14): the count is built now; the map without it.
       // S07-10 (2026-12-14, at the merge): with the observation, which the
       // row now offers.
+      // S07-11 (2026-12-15): with the harvest, which the row now offers.
       await pumpCensusApp(
         tester,
         app,
         parts: {
           ...otherSurveyOnly,
           CensusKind.observation: builtCensusParts[CensusKind.observation]!,
+          CensusKind.harvest: builtCensusParts[CensusKind.harvest]!,
         },
       );
       await openPractice(tester, practices[1]);
@@ -417,9 +418,10 @@ void main() {
       // S07-10 AC1: the row now offers "Observation".
       expect(kindOption(CensusKind.observation), findsOneWidget);
       expect(find.text('Observation'), findsOneWidget);
-      for (final kind in [CensusKind.count, CensusKind.harvest]) {
-        expect(kindOption(kind), findsNothing, reason: kind.name);
-      }
+      // S07-11 AC1: the row now offers "Harvest record".
+      expect(kindOption(CensusKind.harvest), findsOneWidget);
+      expect(find.text('Harvest record'), findsOneWidget);
+      expect(kindOption(CensusKind.count), findsNothing);
 
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
@@ -429,6 +431,7 @@ void main() {
         find.byKey(const ValueKey('census-part-observation')),
         findsNothing,
       );
+      expect(find.byKey(const ValueKey('census-part-harvest')), findsNothing);
       expect(censusRow, findsOneWidget);
     });
 

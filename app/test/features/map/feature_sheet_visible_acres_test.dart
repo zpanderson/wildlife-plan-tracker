@@ -8,11 +8,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 
 import '../../support/feature_helpers.dart';
 import '../../support/route_visibility_helpers.dart';
+
+/// Measurements that can't be read: an `Exception`, as drift's failures
+/// are (the sprint's test rule).
+class _UnreadableMeasurements extends RouteVisibilityRepository {
+  _UnreadableMeasurements(super.db, {required super.clock})
+    : super(currentUserId: () async => 'local:test-user');
+
+  @override
+  Stream<List<RouteVisibilityInfo>> watchMeasurementsFor(String featureId) =>
+      Stream.error(Exception('measurements unreadable'));
+}
 
 void main() {
   group('S07-6 AC1: a spotlight route\'s sheet', () {
@@ -186,6 +200,40 @@ void main() {
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
       }
+    });
+  });
+
+  group('S07-6 AC1 (D07-3): measurements that can\'t be read', () {
+    testWidgets('S07-6 AC1 (D07-3): a spotlight route\'s line says "This '
+        'feature couldn\'t be loaded." and the sheet has no "Visible acres" '
+        'button; a road\'s line says it too', (tester) async {
+      final ranch = await RouteRanch.make();
+      await ranch.measure(420);
+      final road = await ranch.addLine('Creek Road');
+      await ranch.pump(
+        tester,
+        overrides: [
+          routeVisibilityRepositoryProvider.overrideWithValue(
+            _UnreadableMeasurements(ranch.db, clock: ranch.map.app.clock),
+          ),
+        ],
+      );
+      await openSheetOf(tester, ranch.map, ranch.route.id);
+
+      expect(sheetAcresText(tester), "This feature couldn't be loaded.");
+      expect(sheetAcresButton, findsNothing);
+      // The rest of the sheet is there: the route's name and its buttons.
+      expect(inFeatureSheet(find.text('North Loop')), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('feature-sheet-where-its-been')),
+        findsOneWidget,
+      );
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await openSheetOf(tester, ranch.map, road.id);
+      expect(sheetAcresText(tester), "This feature couldn't be loaded.");
+      expect(sheetAcresButton, findsNothing);
     });
   });
 
