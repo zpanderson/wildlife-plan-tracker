@@ -3,15 +3,20 @@
 // "More species", a custom species turned off (in "More species" since
 // S07-21), a list with nothing left for
 // "More species", a second tap while a write is held, and rows that can't
-// be read.
+// be read. Round 5 (S07-21): a custom species turned off, picked from
+// "More species" in a count's form, counted and saved under its own key.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_species_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/widgets/species_picker.dart';
 
+import '../../support/census_form_helpers.dart';
+import '../../support/schedule_helpers.dart' show pushTo;
 import '../../support/species_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -221,5 +226,61 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(h.picked, [null]);
+  });
+
+  testWidgets('QA S07-21 AC1, AC2 (round 5): in a count\'s form, "Red stag" '
+      'turned off is picked from "More species", counted and saved under its '
+      'own key; its one row is listed again and no species is added', (
+    tester,
+  ) async {
+    final (app, property, practices) = await censusApp();
+    final species = PropertySpeciesRepository(
+      app.db,
+      clock: app.clock,
+      currentUserId: () async => 'local:test-user',
+    );
+    final stag = await species.addCustom(
+      property.id,
+      name: 'Red stag',
+      group: 'hoofed',
+    );
+    await species.setListed(property.id, stag.speciesKey, listed: false);
+    await pumpCensusApp(tester, app);
+    await pushTo(tester, AppRoutes.logPractice(practices[0].practiceKey));
+    await tapShown(tester, find.byKey(const ValueKey('count-another-species')));
+    expect(pick(stag.speciesKey), findsNothing);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      morePick(stag.speciesKey),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(SpeciesPicker),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(morePick(stag.speciesKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(SpeciesPicker), findsNothing);
+    expect(
+      find.byKey(ValueKey('counts-row-${stag.speciesKey}')),
+      findsOneWidget,
+    );
+    final males = (speciesKey: stag.speciesKey, classKey: 'adultMale');
+    await enterCount(tester, males, '2');
+    await tapSave(tester);
+
+    final entry = (await liveEntries(app)).single;
+    final survey = (await surveysOf(app, entry.id)).single;
+    expect(await countsOf(app, survey.id), {males: 2});
+    final rows = await species.speciesFor(property.id);
+    expect(rows, hasLength(1));
+    expect(rows.single.speciesKey, stag.speciesKey);
+    expect(rows.single.stamps.id, stag.stamps.id);
+    expect(rows.single.name, 'Red stag');
+    expect(rows.single.listed, isTrue);
   });
 }

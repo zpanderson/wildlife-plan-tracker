@@ -2,7 +2,10 @@
 // (features/map/measurement_editor.dart; S07-6 AC2 to AC5): a link to a
 // measurement deleted meanwhile, measurements that can't be read, a stored
 // date that isn't a real date kept by a Save of another field, writes that
-// fail rather than are refused, and a double tap of Save.
+// fail rather than are refused, and a double tap of Save. Round 5
+// (S07-20): the discard question when "From the beginning" is turned on
+// for such a date, and a Save that then replaces it while the screen's
+// other measurement keeps its own.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +15,8 @@ import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 
+import '../../support/discard_helpers.dart'
+    show discardChangesDialog, dialogButton;
 import '../../support/feature_helpers.dart';
 import '../../support/route_visibility_helpers.dart';
 
@@ -277,6 +282,62 @@ void main() {
         ),
         hasLength(1),
       );
+    });
+  });
+
+  group('QA S07-20 (round 5): replacing a stored date that isn\'t a real '
+      'date', () {
+    testWidgets('QA S07-20 AC1 (round 5): "From the beginning" turned on is '
+        'a change (Back asks); on and off again is none; on and saved, the '
+        'row reads "From the beginning" and the other measurement is as it '
+        'was', (tester) async {
+      final ranch = await RouteRanch.make();
+      final other = await ranch.measure(420, from: DateTime.utc(2026, 9, 1));
+      final odd = await ranch.measure(400, from: DateTime.utc(2026, 2, 1));
+      await ranch.db.customStatement(
+        "UPDATE route_visibility SET effective_from = '2026-02-30' "
+        'WHERE id = ?',
+        [odd.id],
+      );
+      await ranch.pump(tester);
+      final edit = AppRoutes.editRouteMeasurement(ranch.route.id, odd.id);
+
+      await pushTo(tester, edit);
+      await tester.tap(fromStartSwitch);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(discardChangesDialog, findsOneWidget);
+      await tester.tap(dialogButton('Discard'));
+      await tester.pumpAndSettle();
+      expect(measurementEditor, findsNothing);
+
+      await pushTo(tester, edit);
+      await tester.tap(fromStartSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(fromStartSwitch);
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, measurementDate), '2026-02-30');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(discardChangesDialog, findsNothing);
+      expect(measurementEditor, findsNothing);
+
+      await pushTo(tester, edit);
+      await tester.tap(fromStartSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+      expect(measurementEditor, findsNothing);
+      final rows = (await tester.runAsync(
+        () => ranch.measurements.measurementsFor(ranch.route.id),
+      ))!;
+      final replaced = rows.firstWhere((row) => row.id == odd.id);
+      final kept = rows.firstWhere((row) => row.id == other.id);
+      expect(replaced.effectiveFromText, isNull);
+      expect(replaced.visibleAcres, 400);
+      expect(kept.effectiveFromText, '2026-09-01');
+      expect(kept.stamps.updatedAt, other.stamps.updatedAt);
     });
   });
 }
