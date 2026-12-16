@@ -10,6 +10,8 @@ import '../catalog/catalog_provider.dart';
 import '../catalog/county_directory_provider.dart';
 import '../catalog/form_file_provider.dart';
 import '../catalog/form_fonts_provider.dart';
+import '../catalog/references_provider.dart';
+import '../catalog/species_provider.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
 import '../data/report_attached_pdfs.dart';
@@ -50,23 +52,32 @@ List<ResultSetImplementation<dynamic, dynamic>> reportTables(AppDatabase db) =>
       db.documents,
       db.fileStates,
       db.reportAnswers,
+      db.censusSurveys,
+      db.censusCounts,
+      db.harvestRecords,
+      db.routeVisibility,
+      db.propertySpecies,
     ];
 
 /// The year's report for a property and a year (S06-5; D51, D52): read by
 /// `ReportService.readInputs` and worked out by `buildYearReport` with
 /// today's local date, again whenever one of [reportTables] changes, and
-/// when today or the form, catalog or county directory changes (S06-8
-/// AC7). Null when the property is missing or deleted.
+/// when today or the form, catalog, county directory, species file or
+/// references change (S06-8 AC7). Null when the property is missing or
+/// deleted.
 ///
 /// It waits for the form's file; a form that can't be loaded is this
-/// provider's error. The catalog and the county directory are only names
-/// here: while either loads the report waits, and one that fails gives
-/// none (a county code then reads "County 48999").
+/// provider's error. The catalog, the county directory, the species file
+/// and the references are only names here: while one loads the report
+/// waits, and one that fails gives none (a county code then reads "County
+/// 48999"; a species, "Unknown species"; an advice prints no source).
 final yearReportProvider = StreamProvider.autoDispose
     .family<YearReport?, PropertyYear>((ref, key) {
       final form = ref.watch(formDefinitionProvider);
       final catalog = ref.watch(catalogProvider);
       final counties = ref.watch(countyDirectoryProvider);
+      final species = ref.watch(speciesCatalogProvider);
+      final references = ref.watch(referencesProvider);
       final today = ref.watch(todayProvider);
       final service = ref.watch(reportServiceProvider);
       final db = ref.watch(databaseProvider);
@@ -75,7 +86,11 @@ final yearReportProvider = StreamProvider.autoDispose
       }
       bool settled(AsyncValue<Object?> value) =>
           value.hasValue || value.hasError;
-      if (!settled(form) || !settled(catalog) || !settled(counties)) {
+      if (!settled(form) ||
+          !settled(catalog) ||
+          !settled(counties) ||
+          !settled(species) ||
+          !settled(references)) {
         return const Stream.empty();
       }
       Future<YearReport?> read() async {
@@ -85,6 +100,8 @@ final yearReportProvider = StreamProvider.autoDispose
           form: form.requireValue,
           catalog: catalog.value,
           counties: counties.value,
+          species: species.value,
+          references: references.value,
         );
         return inputs == null
             ? null

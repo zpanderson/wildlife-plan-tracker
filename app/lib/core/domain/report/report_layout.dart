@@ -1,7 +1,7 @@
 /// The evidence sections, laid out as a flat list of blocks (S06-12 AC1;
 /// D52, D53; reports design 6.7): the cover and index, the summary, "Work
-/// by activity", the photos and the supporting documents, in design 6.7's
-/// order, after the form's pages (`layoutForm`).
+/// by activity", the census (S07-13), the photos and the supporting
+/// documents, in design 6.7's order, after the form's pages (`layoutForm`).
 ///
 /// Pure: [layoutReport] reads the year's report (S06-5), the form's pages
 /// (for the form's page count and the page to sign) and the bundled fonts'
@@ -23,6 +23,15 @@ import 'package:characters/characters.dart';
 import '../about_texts.dart';
 import '../activity.dart';
 import '../attachments.dart';
+import '../census/census_line.dart' show nothingCountedText, surveyCountLines;
+import '../census/census_advice.dart' show smallAcreagesNote;
+import '../census/census_kinds.dart' show CensusKind;
+import '../census/census_texts.dart' show censusKindLabel;
+import '../census/count_texts.dart' show countWeatherLine, routeChoiceText;
+import '../census/figure_texts.dart';
+import '../census/observation.dart' show observedFromLabel, observedFromLine;
+import '../census/species.dart' show ClassLabel;
+import '../advice.dart';
 import '../entry_detail.dart';
 import '../formatting.dart';
 import '../map/geo_point.dart';
@@ -31,6 +40,7 @@ import '../photos/photo_labels.dart';
 import '../photos/photo_location.dart';
 import '../retired_practices.dart';
 import 'attached_pdfs.dart';
+import 'census_section.dart';
 import 'entry_columns.dart';
 import 'fill_rules.dart';
 import 'font_metrics.dart';
@@ -90,7 +100,8 @@ String? reportSectionTitle(ReportSection section) => switch (section) {
   ReportSection.work => 'Work by activity',
   ReportSection.photos => 'Photos',
   ReportSection.documents => 'Supporting documents',
-  ReportSection.census || ReportSection.map || ReportSection.expenses => null,
+  ReportSection.census => CensusReportTexts.title,
+  ReportSection.map || ReportSection.expenses => null,
 };
 
 /// "Work by activity"'s groups (S06-12 AC4).
@@ -632,16 +643,19 @@ final class _ReportLayouter {
         if (_section(section) case final blocks?)
           ReportSectionLayout(section, blocks),
     ];
+    // The footers repeat the cover's name in the cover's face, so they add
+    // no place of their own.
+    final propertyName = _p(
+      report.cover.propertyName,
+      ReportTextStyle.footer,
+      repeat: true,
+    );
+    // After the footers' name too, so a place recorded there and never
+    // taken is caught (S07-13 AC10; v0.6.0 observation 29).
     assert(_pending.isEmpty, 'Every replaced character is in a block');
     return ReportLayout(
       year: report.year,
-      // The footers repeat the cover's name in the cover's face, so they
-      // add no place of their own.
-      propertyName: _p(
-        report.cover.propertyName,
-        ReportTextStyle.footer,
-        repeat: true,
-      ),
+      propertyName: propertyName,
       formPageCount: formPageCount,
       signPage: signPage,
       index: [
@@ -663,10 +677,8 @@ final class _ReportLayouter {
     ReportSection.work => _work(),
     ReportSection.photos => _photos(),
     ReportSection.documents => _documents(),
-    ReportSection.form ||
-    ReportSection.census ||
-    ReportSection.map ||
-    ReportSection.expenses => null,
+    ReportSection.census => _census(),
+    ReportSection.form || ReportSection.map || ReportSection.expenses => null,
   };
 
   ReportHeading _heading(
@@ -984,6 +996,436 @@ final class _ReportLayouter {
     ].join(lineSeparator);
   }
 
+  // ----------------------------------------------------------- the census
+
+  /// The census section (S07-13 AC3; design 6.7): its five parts in order,
+  /// a part with nothing behind it left out. Typed text (names, observers,
+  /// weather notes, notes) is in paragraphs; a table cell holds a date, a
+  /// number or a value of [maxTableValueLength] characters or fewer (D53).
+  List<ReportBlock> _census() {
+    final census = report.census!;
+    _censusAt();
+    return [
+      _heading(CensusReportTexts.title, ReportTextStyle.heading),
+      if (census.runs.isNotEmpty) ..._spotlight(census),
+      if (census.observations.isNotEmpty) ..._observations(census),
+      if (census.otherSurveys.isNotEmpty) ..._otherSurveys(census),
+      if (census.harvests.isNotEmpty) ..._harvests(census),
+      if (census.advice.isNotEmpty) ..._censusAdvice(census),
+    ];
+  }
+
+  /// The place of the census' texts: "Census", or "Census, Aug 12, 2026"
+  /// for a record's.
+  void _censusAt([DateTime? date]) =>
+      _where = _placeOf(ReportSection.census, date);
+
+  /// A part's heading.
+  List<ReportBlock> _part(String title) {
+    _censusAt();
+    return [const ReportGap(6), _heading(title)];
+  }
+
+  /// A table (D53): [headers] in bold, then each row of [rows] at its
+  /// date's place; a cell over [maxTableValueLength] characters (only a
+  /// stored word this build doesn't know can be) is left empty and printed
+  /// after its row as a paragraph with its header.
+  List<ReportBlock> _table(
+    List<String> headers,
+    List<({DateTime? date, List<String> cells})> rows,
+    List<int> flex,
+  ) {
+    _censusAt();
+    final blocks = <ReportBlock>[
+      _row(
+        headers,
+        flex: flex,
+        style: ReportTextStyle.strong,
+        firstStyle: ReportTextStyle.strong,
+      ),
+    ];
+    for (final row in rows) {
+      _censusAt(row.date);
+      final long = [
+        for (final (i, cell) in row.cells.indexed)
+          if (cell.characters.length > maxTableValueLength) i,
+      ];
+      blocks.add(
+        _row([
+          for (final (i, cell) in row.cells.indexed)
+            long.contains(i) ? '' : cell,
+        ], flex: flex),
+      );
+      for (final i in long) {
+        blocks.add(
+          _paragraph('${headers[i]}: ${row.cells[i]}', indent: entryIndent),
+        );
+      }
+    }
+    return blocks;
+  }
+
+  /// [advice] as the section prints it: its text, then its source.
+  List<ReportBlock> _adviceBlocks(Advice advice, CensusSection census) => [
+    _paragraph(adviceText(advice), indent: entryIndent),
+    if (adviceSourceText(advice, census.references) case final source?)
+      _paragraph(source, style: ReportTextStyle.detail, indent: entryIndent),
+  ];
+
+  /// A detail line under a record: "Observers: Ana".
+  ReportParagraph _detail(String label, String value) =>
+      _paragraph('$label: $value', indent: entryIndent);
+
+  /// The spotlight counts (design 6.7, part 1): each route's line and
+  /// where its acres come from; for each deer species a table of runs with
+  /// the season's row and last year's, then the season's figures and
+  /// TPWD's note beside them; then each run's line and details.
+  List<ReportBlock> _spotlight(CensusSection census) {
+    final blocks = _part(CensusReportTexts.spotlight);
+    for (final route in census.routes) {
+      _censusAt();
+      blocks.add(
+        _paragraph(
+          routeChoiceText(route.name, route.acres),
+          style: ReportTextStyle.strong,
+        ),
+      );
+      if (acresSourceLine(route.acres) case final source?) {
+        blocks.add(
+          _paragraph(
+            source,
+            style: ReportTextStyle.detail,
+            indent: entryIndent,
+          ),
+        );
+      }
+    }
+    final year = census.year;
+    for (final figures in census.deer) {
+      final species = figures.species;
+      final key = species.key;
+      final columns = censusClassColumns(species);
+      List<String> sums(Iterable<CensusRun> runs, int total) => [
+        for (final column in columns)
+          '${runs.fold(0, (n, run) => n + run.record.survey.totals.count(key, column.key))}',
+        '$total',
+      ];
+      final season = figures.season.spotlight;
+      final lastYear = figures.lastYear;
+      _censusAt();
+      blocks
+        ..add(const ReportGap(4))
+        ..add(_heading(species.name, ReportTextStyle.groupHeading))
+        ..addAll(
+          _table(
+            [
+              CensusReportTexts.date,
+              CensusReportTexts.time,
+              for (final column in columns) capitalizedFirst(column.plural),
+              CensusReportTexts.total,
+              CensusReportTexts.acresPerDeer,
+            ],
+            [
+              for (final (i, run) in census.runs.indexed)
+                (
+                  date: run.record.date,
+                  cells: [
+                    formatDate(run.record.date),
+                    runTimeText(
+                      run.record.row.startMinute,
+                      run.record.row.endMinute,
+                    ),
+                    ...sums([run], figures.runs[i].deer),
+                    acresPerDeerValue(figures.runs[i]),
+                  ],
+                ),
+              (
+                date: null,
+                cells: [
+                  CensusReportTexts.season,
+                  '',
+                  ...sums(census.runs, season.deer),
+                  acresPerDeerValue(season),
+                ],
+              ),
+              if (lastYear != null)
+                (
+                  date: null,
+                  cells: [
+                    CensusReportTexts.seasonOf(year - 1),
+                    '',
+                    ...sums(census.lastYearRuns, lastYear.deer),
+                    acresPerDeerValue(lastYear),
+                  ],
+                ),
+            ],
+            [3, 4, for (final _ in columns) 2, 2, 4],
+          ),
+        );
+      _censusAt();
+      blocks
+        ..add(const ReportGap(3))
+        ..add(
+          _paragraph(
+            seasonHeading(year, census.runs.length, census.seasonMiles),
+            style: ReportTextStyle.strong,
+          ),
+        )
+        ..add(_paragraph(acresPerDeerLine(season), indent: entryIndent))
+        ..add(
+          _paragraph(
+            bucksToDoesLine(species, season.ratios),
+            indent: entryIndent,
+          ),
+        )
+        ..add(_paragraph(fawnsPerDoeLine(season.ratios), indent: entryIndent));
+      if (lastYear != null) {
+        blocks.add(
+          _paragraph(lastYearLine(year - 1, lastYear), indent: entryIndent),
+        );
+      }
+      // TPWD's note beside every acres per deer figure (design 6.6).
+      final anyFigure = [
+        ...figures.runs,
+        season,
+        ?lastYear,
+      ].any((f) => f.acresPerDeer.isPresent);
+      if (anyFigure) blocks.addAll(_adviceBlocks(smallAcreagesNote, census));
+    }
+    final shown = {for (final figures in census.deer) figures.speciesKey};
+    for (final run in census.runs) {
+      final record = run.record;
+      final row = record.row;
+      _censusAt(record.date);
+      blocks
+        ..add(const ReportGap(3))
+        ..add(_paragraph(runLineText(run), style: ReportTextStyle.strong));
+      if (record.observers case final observers?
+          when observers.trim().isNotEmpty) {
+        blocks.add(_detail(CensusReportTexts.observers, observers.trim()));
+      }
+      if (countWeatherLine(
+            temperatureF: row.temperatureF,
+            windMph: row.windMph,
+            windDirection: row.windDirection,
+            cloudCoverPct: row.cloudCoverPct,
+          )
+          case final weather?) {
+        blocks.add(_detail(CensusReportTexts.weather, weather));
+      }
+      blocks.addAll(_weatherNotes(row.weatherNotes));
+      if (otherSpeciesText(record.survey.totals, shown, census.speciesOf)
+          case final others?) {
+        blocks.add(_paragraph(others, indent: entryIndent));
+      }
+      blocks.addAll(_paragraphs(record.notes, indent: entryIndent));
+    }
+    return blocks;
+  }
+
+  /// "Weather notes: …", each typed line a paragraph of its own.
+  List<ReportBlock> _weatherNotes(String? notes) {
+    final lines = [
+      for (final line in (notes ?? '').split(RegExp('\r\n|\r|\n')))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+    return [
+      for (final (i, line) in lines.indexed)
+        i == 0
+            ? _detail(CensusReportTexts.weatherNotes, line)
+            : _paragraph(line, indent: entryIndent),
+    ];
+  }
+
+  /// The incidental observations (design 6.7, part 2): a table for each
+  /// set of class labels the observed species use (Date, Observed from,
+  /// Species, the class labels, Total), then each observation's details,
+  /// then the ratios with daylight observations.
+  List<ReportBlock> _observations(CensusSection census) {
+    final blocks = _part(CensusReportTexts.observations);
+    final tables = <String, List<({DateTime? date, List<String> cells})>>{};
+    final columnsOf = <String, List<ClassLabel>>{};
+    for (final record in census.observations) {
+      final totals = record.survey.totals;
+      final keys =
+          [
+            for (final key in totals.speciesKeys)
+              if (totals.speciesTotal(key) > 0) key,
+          ]..sort(
+            (a, b) => totals.speciesTotal(b).compareTo(totals.speciesTotal(a)),
+          );
+      for (final key in keys) {
+        final species = census.speciesOf(key);
+        final columns = censusClassColumns(species);
+        final set = columns.isEmpty ? '' : species.labels!.key;
+        columnsOf.putIfAbsent(set, () => columns);
+        tables.putIfAbsent(set, () => []).add((
+          date: record.date,
+          cells: [
+            formatDate(record.date),
+            switch (record.row.observedFrom) {
+              final word? when word.trim().isNotEmpty => observedFromLabel(
+                word,
+              ),
+              _ => '',
+            },
+            species.name,
+            for (final column in columns) '${totals.count(key, column.key)}',
+            '${totals.speciesTotal(key)}',
+          ],
+        ));
+      }
+    }
+    for (final MapEntry(key: set, value: rows) in tables.entries) {
+      final columns = columnsOf[set]!;
+      blocks
+        ..add(const ReportGap(4))
+        ..addAll(
+          _table(
+            [
+              CensusReportTexts.date,
+              CensusReportTexts.observedFrom,
+              CensusReportTexts.species,
+              for (final column in columns) column.label,
+              CensusReportTexts.total,
+            ],
+            rows,
+            [3, 3, 3, for (final _ in columns) 2, 2],
+          ),
+        );
+    }
+    for (final record in census.observations) {
+      final observers = record.observers?.trim() ?? '';
+      final notes = record.notes?.trim() ?? '';
+      final nothing = record.survey.totals.total == 0;
+      if (observers.isEmpty && notes.isEmpty && !nothing) continue;
+      _censusAt(record.date);
+      blocks
+        ..add(const ReportGap(3))
+        ..add(
+          _paragraph(
+            [
+              formatDate(record.date),
+              ?observedFromLine(record.row.observedFrom),
+            ].join(lineSeparator),
+            style: ReportTextStyle.strong,
+          ),
+        );
+      if (nothing) {
+        blocks.add(_paragraph(nothingCountedText, indent: entryIndent));
+      }
+      if (observers.isNotEmpty) {
+        blocks.add(_detail(CensusReportTexts.observers, observers));
+      }
+      blocks.addAll(_paragraphs(record.notes, indent: entryIndent));
+    }
+    for (final species in census.daylightSpecies) {
+      final ratios = census.seasonOf(species.key).withDaylight;
+      if (ratios == null) continue;
+      _censusAt();
+      blocks
+        ..add(const ReportGap(3))
+        ..add(_heading(species.name, ReportTextStyle.groupHeading))
+        ..add(_paragraph(withDaylightLine(species, ratios)));
+    }
+    return blocks;
+  }
+
+  /// The other surveys (design 6.7, part 3): each its date and name, then
+  /// its counts as on the Entry screen, its observers, weather and notes.
+  List<ReportBlock> _otherSurveys(CensusSection census) {
+    final blocks = _part(CensusReportTexts.otherSurveys);
+    for (final record in census.otherSurveys) {
+      final row = record.row;
+      _censusAt(record.date);
+      final name = row.methodName?.trim() ?? '';
+      blocks
+        ..add(const ReportGap(3))
+        ..add(
+          _paragraph(
+            [
+              formatDate(record.date),
+              name.isEmpty ? censusKindLabel(CensusKind.otherSurvey) : name,
+            ].join(lineSeparator),
+            style: ReportTextStyle.strong,
+          ),
+        );
+      final lines = surveyCountLines(
+        record.survey.totals,
+        census.catalog,
+        custom: census.custom,
+      );
+      for (final line in lines.isEmpty ? [nothingCountedText] : lines) {
+        blocks.add(_paragraph(line, indent: entryIndent));
+      }
+      if (record.observers case final observers?
+          when observers.trim().isNotEmpty) {
+        blocks.add(_detail(CensusReportTexts.observers, observers.trim()));
+      }
+      if (countWeatherLine(
+            temperatureF: row.temperatureF,
+            windMph: row.windMph,
+            windDirection: row.windDirection,
+            cloudCoverPct: row.cloudCoverPct,
+          )
+          case final weather?) {
+        blocks.add(_detail(CensusReportTexts.weather, weather));
+      }
+      blocks
+        ..addAll(_weatherNotes(row.weatherNotes))
+        ..addAll(_paragraphs(record.notes, indent: entryIndent));
+    }
+    return blocks;
+  }
+
+  /// The harvest records (design 6.7, part 4): a table, the totals by
+  /// species and sex, then each record's notes.
+  List<ReportBlock> _harvests(CensusSection census) {
+    final blocks = _part(CensusReportTexts.harvests)
+      ..addAll(
+        _table(
+          CensusReportTexts.harvestHeaders,
+          [
+            for (final record in census.harvests)
+              (date: record.date, cells: harvestRowCells(record)),
+          ],
+          const [3, 3, 2, 2, 2, 3, 3, 2, 3],
+        ),
+      );
+    _censusAt();
+    blocks
+      ..add(const ReportGap(3))
+      ..add(_paragraph(harvestTotalsText(census.harvestTotals)));
+    for (final record in census.harvests) {
+      final notes = record.entry.notes?.trim() ?? '';
+      if (notes.isEmpty) continue;
+      _censusAt(record.date);
+      blocks
+        ..add(const ReportGap(3))
+        ..add(
+          _paragraph(
+            [formatDate(record.date), record.species.name].join(lineSeparator),
+            style: ReportTextStyle.strong,
+          ),
+        )
+        ..addAll(_paragraphs(record.entry.notes, indent: entryIndent));
+    }
+    return blocks;
+  }
+
+  /// The advice that applies to the year (design 6.7, part 5), each with
+  /// its source.
+  List<ReportBlock> _censusAdvice(CensusSection census) {
+    final blocks = _part(CensusReportTexts.advice);
+    for (final advice in census.advice) {
+      _censusAt();
+      blocks
+        ..add(const ReportGap(2))
+        ..addAll(_adviceBlocks(advice, census));
+    }
+    return blocks;
+  }
+
   // -------------------------------------------------------- the documents
 
   List<ReportBlock> _documents() {
@@ -1065,6 +1507,7 @@ String entryLineText(ReportWorkEntry entry) {
     if (entry.featureNames.isNotEmpty) entry.featureNames.join(', '),
     if (entry.isLoggedOnSite) loggedOnSiteText,
     if (entry.isLate) enteredLateText,
+    if (entry.seeCensus) CensusReportTexts.seeCensus,
   ].join(lineSeparator);
 }
 
@@ -1081,6 +1524,11 @@ String entryReferenceText(ReportWorkEntry entry) {
 
 /// The longest a cell may be, in characters as the user sees them (D53).
 const maxCellLength = 200;
+
+/// The longest value a census table's cell holds (D53 as design 6.7 has
+/// it): every value the app validates there is a date, a number or 100
+/// characters or fewer; a longer stored value is printed after its row.
+const maxTableValueLength = 100;
 
 /// The cells of [blocks] longer than [maxCellLength] characters.
 List<String> overlongCells(Iterable<ReportBlock> blocks) => [

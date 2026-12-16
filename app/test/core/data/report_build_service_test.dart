@@ -18,30 +18,43 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:wildlife_plan_tracker/core/data/census_service.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/report_attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/report_photo_copies.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/display_copy.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_type.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_advice.dart'
+    show mailSizeLimitBytes;
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/platform/display_copy_maker.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 import 'package:wildlife_plan_tracker/core/report/pdf/pdf_report_renderer.dart';
+import 'package:wildlife_plan_tracker/core/report/render_isolate.dart'
+    show renderTimeLimit;
 import 'package:wildlife_plan_tracker/core/report/report_renderer.dart';
 
+import '../../support/census_helpers.dart';
 import '../../support/form_discard_helpers.dart' show refuseWrites;
+import '../../support/forms/form_fonts.dart';
 import '../../support/pdf_bytes.dart';
 import '../../support/pdf_page_fakes.dart';
 import '../../support/report_build_fakes.dart';
 import '../../support/report_copy_fakes.dart';
 import '../../support/report_fixtures.dart';
+import '../../support/test_app.dart' show diskReferences, diskSpeciesCatalog;
 import 'data_test_helpers.dart';
 
 void main() {
@@ -640,6 +653,110 @@ void main() {
       expect(File(marker).existsSync(), isTrue);
       expect(copyFolders(), isEmpty);
     });
+  });
+
+  group('S07-13 AC11: a year with 50 harvest records and a photo each', () {
+    test("S07-13 AC11: pdf's renderer builds the package with the Census "
+        'section within the build\'s time limit; its time and size are '
+        'printed for the handoff', () async {
+      final census = CensusData(data.db);
+      final photos = PhotoRepository(
+        data.db,
+        clock: data.stamps.clock,
+        currentUserId: data.stamps.currentUserId,
+      );
+      for (var i = 0; i < 50; i++) {
+        final record = await census.census.add(
+          EntryFields(
+            propertyId: ranch.id,
+            activity: Activity.census,
+            startDate: DateTime.utc(2026, 1, 1).add(Duration(days: i)),
+            description: 'Harvest record',
+            performedBy: 'Hunter ${i + 1}',
+            notes: 'Taken at Stand ${i % 7 + 1}.',
+          ),
+          HarvestFields(
+            speciesKey: i.isEven ? 'white_tailed_deer' : 'feral_hog',
+            sex: i % 3 == 0 ? HarvestSexes.female : HarvestSexes.male,
+            ageYears: 3.5,
+            weightLb: 142,
+            measurements: const {
+              HarvestMeasureKeys.pointsLeft: 4,
+              HarvestMeasureKeys.pointsRight: 4,
+              HarvestMeasureKeys.insideSpreadIn: 16.25,
+            },
+          ),
+        );
+        final rows = await photos.addAll([
+          PreparedPhoto(
+            id: newId(),
+            propertyId: ranch.id,
+            origin: PhotoOrigin.camera,
+            fileName: 'IMG_$i.jpg',
+            type: PhotoType.jpeg,
+            sizeBytes: 3000000,
+            contentHash: i.toRadixString(16).padLeft(64, 'b'),
+            size: PixelSize(4032, 3024),
+            displaySizeBytes: 600000,
+            galleryCopy: GalleryCopyState.saved,
+          ),
+        ], entryId: record.entry.id);
+        final key = FileKey(
+          kind: FileKind.photoDisplay,
+          propertyId: ranch.id,
+          rowId: rows.single.id,
+          extension: 'jpg',
+        );
+        File(p.join(root.path, key.relativePath))
+          ..parent.createSync(recursive: true)
+          ..writeAsBytesSync(headerJpeg(2048, 1536, payload: 600000));
+      }
+      // Report copies of about 250 KB (design's estimate) and thumbnails.
+      final copies = ReportPhotoCopies(
+        store: store,
+        copyMaker: HeaderJpegCopyMaker(bytesFor: (long) => long * 200),
+        sizes: HeaderSizeReader(),
+        cacheFolder: () async => Directory(p.join(tmp.path, 'cache')),
+      ).make;
+      final clock = Stopwatch()..start();
+      final outcome =
+          await service(
+                renderer: const PdfReportRenderer(),
+                copies: copies,
+                timeLimit: renderTimeLimit,
+              )
+              .start(
+                ReportBuildRequest(
+                  propertyId: ranch.id,
+                  year: 2026,
+                  form: bundledForm(),
+                  fonts: bundledFormFonts(),
+                  today: DateTime.utc(2026, 3, 14),
+                  species: diskSpeciesCatalog(),
+                  references: diskReferences(),
+                ),
+              )
+              .outcome;
+      clock.stop();
+      expect(outcome, isA<ReportBuilt>(), reason: _why(outcome));
+      final row = (await reportRows()).single;
+      expect(jsonDecode(row.sections), [
+        'form',
+        'cover',
+        'work',
+        'census',
+        'photos',
+      ]);
+      // ignore: avoid_print
+      print(
+        'S07-13 AC11: 50 harvest records with a photo each: built in '
+        '${clock.elapsedMilliseconds} ms, ${row.pageCount} pages, '
+        '${row.sizeBytes} bytes',
+      );
+      expect(clock.elapsed, lessThan(renderTimeLimit));
+      expect(row.sizeBytes, lessThan(mailSizeLimitBytes));
+      expect(filesUnder(work), isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 4)));
   });
 
   group('S06-13 AC3: a second build of the same year', () {

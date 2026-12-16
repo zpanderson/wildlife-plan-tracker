@@ -2,6 +2,10 @@ import 'package:drift/drift.dart';
 
 import '../catalog/catalog.dart';
 import '../catalog/county_directory.dart';
+import '../catalog/references.dart';
+import '../domain/census/count_lines.dart' show countTotals;
+import '../domain/census/route_rules.dart' show VisibilityMeasurement;
+import '../domain/census/species.dart' show SpeciesCatalog;
 import '../domain/dashboard.dart';
 import '../domain/document_kind.dart';
 import '../domain/map/geo_point.dart';
@@ -14,6 +18,8 @@ import '../domain/report/answer_rules.dart';
 import '../domain/report/form_definition.dart';
 import '../domain/report/report_inputs.dart';
 import '../domain/write_refusal.dart';
+import 'census_mappers.dart';
+import 'converters.dart';
 import 'database.dart';
 import 'mappers.dart';
 import 'repositories/appraisal_account_repository.dart';
@@ -85,6 +91,14 @@ class ReportService {
   /// Instants the report reads as dates are converted to the phone's local
   /// dates here, so the model reads no time zone.
   ///
+  /// The census (S07-13 AC1): the live surveys and harvest records of the
+  /// year and the year before whose entries are live, each with its
+  /// entry's start date, a survey with its entry's live links and the
+  /// sums of its live lines; the live measurements of the property's
+  /// routes (their shapes are the features'); the property's own species
+  /// rows; and [species] (the species file) and [references] (the census
+  /// advice's sources) as given.
+  ///
   /// Null when there is no such property, or it is deleted.
   Future<ReportInputs?> readInputs(
     String propertyId,
@@ -92,6 +106,8 @@ class ReportService {
     required FormDefinition form,
     Catalog? catalog,
     CountyDirectory? counties,
+    SpeciesCatalog? species,
+    References? references,
   }) => db.transaction(() async {
     final property =
         await (db.select(db.properties)
@@ -187,6 +203,7 @@ class ReportService {
             sizeBytes: row.readWithConverter(d.sizeBytes),
           ),
     ];
+    final census = await _readCensus(propertyId, year);
     final fileIds = [
       for (final photo in photos) photo.id,
       for (final document in documents) document.id,
@@ -318,8 +335,147 @@ class ReportService {
         for (final practice in catalog?.practices ?? const <CatalogPractice>[])
           practice.key: practice.name,
       },
+      surveys: census.surveys,
+      harvests: census.harvests,
+      measurements: census.measurements,
+      species: species,
+      propertySpecies: [
+        for (final row
+            in await (db.select(db.propertySpecies)
+                  ..where(
+                    (r) =>
+                        r.propertyId.equals(propertyId) & r.deletedAt.isNull(),
+                  )
+                  ..orderBy([
+                    (r) => OrderingTerm.asc(r.createdAt),
+                    (r) => OrderingTerm.asc(r.id),
+                  ]))
+                .get())
+          row.toInfo().toPropertySpeciesChoice(),
+      ],
+      references: {
+        for (final reference in references?.references ?? const <Reference>[])
+          reference.id: ReportReference(
+            title: reference.title,
+            url: reference.url,
+          ),
+      },
     );
   });
+
+  /// Property [propertyId]'s census records of [year] and the year before
+  /// (S07-13 AC1), and its routes' live measurements: live surveys and
+  /// harvest records of live entries dated in those two years; each
+  /// survey with its entry's live links in the order linked and the sums
+  /// of its live lines (D58).
+  Future<
+    ({
+      List<ReportSurvey> surveys,
+      List<ReportHarvest> harvests,
+      Map<String, List<VisibilityMeasurement>> measurements,
+    })
+  >
+  _readCensus(String propertyId, int year) async {
+    final e = db.logEntries;
+    final from = DateOnlyConverter.format(DateTime.utc(year - 1));
+    final to = DateOnlyConverter.format(DateTime.utc(year, 12, 31));
+    Expression<bool> liveEntryIn(GeneratedColumn<String> entryId) =>
+        e.id.equalsExp(entryId) &
+        e.deletedAt.isNull() &
+        e.startDate.isBetweenValues(from, to);
+
+    final s = db.censusSurveys;
+    final surveyRows = await (db.select(s).join([
+      innerJoin(e, liveEntryIn(s.logEntryId)),
+    ])..where(s.propertyId.equals(propertyId) & s.deletedAt.isNull())).get();
+    final surveys = [
+      for (final row in surveyRows)
+        (survey: row.readTable(s).toInfo(), date: row.readTable(e).startDate),
+    ];
+    final entryIds = [for (final survey in surveys) survey.survey.logEntryId];
+    // The live lines of those surveys, in one query.
+    final c = db.censusCounts;
+    final lines = <String, List<CensusCount>>{};
+    for (final row
+        in await (db.select(c).join([
+                innerJoin(
+                  s,
+                  s.id.equalsExp(c.surveyId) &
+                      s.propertyId.equals(propertyId) &
+                      s.deletedAt.isNull(),
+                ),
+                innerJoin(e, liveEntryIn(s.logEntryId)),
+              ])
+              ..where(c.deletedAt.isNull())
+              ..orderBy([
+                OrderingTerm.asc(c.createdAt),
+                OrderingTerm.asc(c.id),
+              ]))
+            .get()) {
+      final line = row.readTable(c);
+      lines.putIfAbsent(line.surveyId, () => []).add(line);
+    }
+    final links = <String, List<String>>{};
+    if (entryIds.isNotEmpty) {
+      for (final link
+          in await (db.select(db.entryFeatures)
+                ..where(
+                  (l) => l.logEntryId.isIn(entryIds) & l.deletedAt.isNull(),
+                )
+                ..orderBy([
+                  (l) => OrderingTerm.asc(l.createdAt),
+                  (l) => OrderingTerm.asc(l.id),
+                ]))
+              .get()) {
+        links.putIfAbsent(link.logEntryId, () => []).add(link.mapFeatureId);
+      }
+    }
+
+    final h = db.harvestRecords;
+    final harvestRows = await (db.select(h).join([
+      innerJoin(e, liveEntryIn(h.logEntryId)),
+    ])..where(h.propertyId.equals(propertyId) & h.deletedAt.isNull())).get();
+
+    final v = db.routeVisibility;
+    final measurements = <String, List<VisibilityMeasurement>>{};
+    for (final row
+        in await (db.select(v)
+              ..where(
+                (m) => m.propertyId.equals(propertyId) & m.deletedAt.isNull(),
+              )
+              ..orderBy([
+                (m) => OrderingTerm.asc(m.createdAt),
+                (m) => OrderingTerm.asc(m.id),
+              ]))
+            .get()) {
+      measurements
+          .putIfAbsent(row.mapFeatureId, () => [])
+          .add(row.toInfo().toMeasurement());
+    }
+
+    return (
+      surveys: [
+        for (final (:survey, :date) in surveys)
+          ReportSurvey(
+            survey: survey,
+            date: date,
+            featureIds: links[survey.logEntryId] ?? const [],
+            totals: countTotals([
+              for (final line in lines[survey.id] ?? const <CensusCount>[])
+                line.toLine().toCountLine(),
+            ]),
+          ),
+      ],
+      harvests: [
+        for (final row in harvestRows)
+          ReportHarvest(
+            harvest: row.readTable(h).toInfo(),
+            date: row.readTable(e).startDate,
+          ),
+      ],
+      measurements: measurements,
+    );
+  }
 
   static GeoPoint? _pointOf(double? latitude, double? longitude) {
     if (latitude == null || longitude == null) return null;

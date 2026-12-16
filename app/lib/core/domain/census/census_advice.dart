@@ -304,3 +304,92 @@ const harvestDataAdviceText = Advice.sourced(
   'TPWD asks for the age, weight and antler data of every deer harvested.',
   referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
 );
+
+// ---------------------------------------------------------------------------
+// S07-13 AC9: a season's advice, in the report (design 6.6). S07-12 shows
+// the same advice on a count's Entry screen.
+
+/// The counts TPWD asks for each year (Appendix A, "Spotlight Counts").
+const minimumSpotlightCounts = 3;
+
+/// The surveyed miles that stand for the three counts, in hundredths.
+const minimumSpotlightMilesHundredths = 1500;
+
+/// "1 of 3 counts. TPWD: a minimum of three counts, or 15 surveyed miles,
+/// each year." (sourced, Appendix A; design 6.6) for a year with [runs]
+/// spotlight counts, 1 or 2, under 15.00 miles ([miles], the season's
+/// miles, compared as shown, in hundredths; null counts as none). Null
+/// with no count, with three or more, or with 15.00 miles or more.
+Advice? seasonCountsAdvice({required int runs, required double? miles}) {
+  if (runs <= 0 || runs >= minimumSpotlightCounts) return null;
+  if (miles != null &&
+      miles.isFinite &&
+      miles >= 0 &&
+      hundredthsHalfUp(miles) >= minimumSpotlightMilesHundredths) {
+    return null;
+  }
+  return Advice.sourced(
+    '$runs of $minimumSpotlightCounts counts. TPWD: a minimum of three '
+    'counts, or 15 surveyed miles, each year.',
+    referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+  );
+}
+
+/// The deer identified that TPWD recommends for the ratios (Appendix M).
+const minimumIdentifiedDeer = 100;
+
+/// "72 white-tailed deer identified. TPWD recommends at least 100 for the
+/// ratios." (sourced, Appendix M; Q252: the species' own word, its
+/// `singular` after 1) for a deer species, [counted] being its words
+/// (`SpeciesInfo.counted`), with [identified] bucks, does and fawns in the
+/// season's ratios, under 100. Null at 100 or more.
+Advice? identifiedDeerAdvice({
+  required String Function(int count) counted,
+  required int identified,
+}) {
+  if (identified >= minimumIdentifiedDeer) return null;
+  return Advice.sourced(
+    '${counted(identified)} identified. TPWD recommends at least '
+    '$minimumIdentifiedDeer for the ratios.',
+    referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixM,
+  );
+}
+
+/// TPWD's note beside every acres per deer figure (sourced, the
+/// guidelines' "Census"; design 6.6): shown beside the figure, not in the
+/// advice list.
+const smallAcreagesNote = Advice.sourced(
+  "TPWD: spotlight counts aren't a reliable way to estimate deer density "
+  'on small acreages.',
+  referenceId: ReferenceIds.tpwdGuidelinesEpxtCensus,
+);
+
+/// "For deer, TPWD asks for spotlight counts, daylight or incidental
+/// observations, and harvest data together." (sourced, Appendix A's note;
+/// design 6.6) when the year's deer census work has one or two of the
+/// three methods: [spotlight] counts, [observations] that counted a deer,
+/// [harvest] records of a deer. Null with none or all three.
+Advice? deerMethodsAdvice({
+  required bool spotlight,
+  required bool observations,
+  required bool harvest,
+}) {
+  final methods = [spotlight, observations, harvest].where((m) => m).length;
+  if (methods == 0 || methods == 3) return null;
+  return const Advice.sourced(
+    'For deer, TPWD asks for spotlight counts, daylight or incidental '
+    'observations, and harvest data together.',
+    referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+  );
+}
+
+/// The report's count of [harvestDataAdvice] (S07-13 AC9; sourced,
+/// Appendix A, "Harvest Data Collection"): "3 deer harvested without age,
+/// weight or antler data." for [deer] deer (the records' numbers harvested
+/// added up), "1 deer harvested …" for one. Null for none.
+Advice? harvestDataCountAdvice(int deer) => deer <= 0
+    ? null
+    : Advice.sourced(
+        '$deer deer harvested without age, weight or antler data.',
+        referenceId: ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+      );

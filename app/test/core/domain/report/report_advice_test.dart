@@ -2,8 +2,10 @@
 // list, with the texts of "Texts and labels" (core/domain/report/
 // report_advice.dart; NFR-15, D55). One test per case; none blocks.
 // S06-21 AC1, AC2: "Characters that won't print" names the evidence
-// sections' places after the form's.
+// sections' places after the form's. S07-13 AC9: the census advice that
+// applies to the year is in the list too, with its sources.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
@@ -20,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
+import '../../../support/census_report_fixtures.dart';
 import '../../../support/forms/form_fonts.dart';
 import '../../../support/report_fixtures.dart';
 
@@ -871,6 +874,70 @@ void main() {
           '"$deer" in Work by activity, Feb 3, 2026; "\u{1F4F7}" in Photos, '
           'Feb 4, 2026; "\u{1F4C4}" in Supporting documents, Mar 5, 2026.',
         ),
+      );
+    });
+  });
+
+  group('S07-13 AC9: the census advice in "Before you build"', () {
+    test('S07-13 AC9: the year\'s census advice is in the list as the '
+        'Census section has it, with its sources, before the form\'s '
+        'revision, and none stops a build (D55)', () {
+      final report = censusReportOf(
+        entries: [
+          censusEntry('e1', DateTime.utc(2026, 8, 12)),
+          censusEntry('h1', DateTime.utc(2026, 1, 10)),
+          censusEntry('h2', DateTime.utc(2026, 1, 11)),
+          censusEntry('h3', DateTime.utc(2026, 1, 12)),
+        ],
+        surveys: [
+          surveyOf('e1', DateTime.utc(2026, 8, 12), counts: deer(4, 10, 6)),
+        ],
+        harvests: [
+          for (final id in ['h1', 'h2', 'h3'])
+            harvestOf(id, DateTime.utc(2026, 1, 10), sex: HarvestSexes.female),
+        ],
+      );
+      final census = report.census!.advice;
+      expect(
+        [for (final a in census) a.text],
+        [
+          '1 of 3 counts. TPWD: a minimum of three counts, or 15 surveyed '
+              'miles, each year.',
+          '20 white-tailed deer identified. TPWD recommends at least 100 for '
+              'the ratios.',
+          'For deer, TPWD asks for spotlight counts, daylight or incidental '
+              'observations, and harvest data together.',
+          '3 deer harvested without age, weight or antler data.',
+        ],
+      );
+      final advice = reportAdvice(report, today: reportToday);
+      expect(advice, containsAllInOrder([...census, advice.last]));
+      expect(advice.last.text, revisionText);
+      expect(
+        [for (final a in census) a.referenceId],
+        [
+          ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+          ReferenceIds.tpwdGuidelinesEpxtAppendixM,
+          ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+          ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+        ],
+      );
+      // Advice only: the levels are info or caution, never an error.
+      expect(advice.where((a) => a.level == AdviceLevel.error), isEmpty);
+    });
+
+    test('S07-13 AC9: a year with no census record adds no census advice', () {
+      final plain = reportOf(
+        entries: [workEntry('w1', DateTime.utc(2026, 3, 3), practice: brush)],
+        practices: [brush],
+      );
+      expect(plain.census, isNull);
+      expect(
+        reportAdvice(
+          plain,
+          today: reportToday,
+        ).where((a) => a.text.contains('TPWD') && a.text.contains('count')),
+        isEmpty,
       );
     });
   });

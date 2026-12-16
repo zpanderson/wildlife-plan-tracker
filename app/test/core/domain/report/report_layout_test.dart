@@ -16,6 +16,8 @@ import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/about_texts.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/species.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
@@ -35,6 +37,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
+import '../../../support/census_report_fixtures.dart';
 import '../../../support/forms/form_fonts.dart';
 import '../../../support/placement_helpers.dart';
 import '../../../support/report_fixtures.dart';
@@ -1190,9 +1193,12 @@ void main() {
       // Every place of the screen's function is a place of the blocks, and
       // the other way round, in the same order.
       expect(reportUnprintablePlaces(report, fonts: fonts), layout.unprintable);
+      // S07-13 AC6 (2026-12-16): the worst case has census records, whose
+      // places are "Census" (a route's line, a species' name, a table's
+      // rows of the season) and "Census, Aug 12, 2026" (a record's).
       final shapes = RegExp(
-        r'^(Cover and contents|Summary|'
-        r'(Work by activity|Photos|Supporting documents), '
+        r'^(Cover and contents|Summary|Census|'
+        r'(Work by activity|Census|Photos|Supporting documents), '
         r'[A-Z][a-z]{2} \d{1,2}, 2026)$',
       );
       for (final place in layout.unprintable) {
@@ -1204,6 +1210,7 @@ void main() {
           'Cover and contents',
           'Summary',
           'Work by activity',
+          'Census',
           'Photos',
           'Supporting documents',
         },
@@ -1381,7 +1388,505 @@ void main() {
       }
     });
   });
+
+  // S07-13: the Census section laid out (design 6.7; D53).
+  group('S07-13 AC3: the Census section\'s five parts, in order', () {
+    test('S07-13 AC3: "Census" after "Work by activity" in the sections '
+        'and the index, with its spotlight counts (the route\'s line and '
+        'where its acres come from, the table of runs with the season\'s '
+        'row and last year\'s, the figures and TPWD\'s note with its '
+        'source, each run\'s line), its observations (a table for each set '
+        'of class labels, then the ratios with daylight observations), '
+        'other surveys, harvest records (a table, then the totals) and the '
+        'advice with its sources', () {
+      final report = fullCensusReport();
+      final layout = laid(report);
+      // The harvest record's photo is the entry's: in the appendix.
+      expect(
+        [for (final s in layout.sections) s.section],
+        [
+          ReportSection.cover,
+          ReportSection.summary,
+          ReportSection.work,
+          ReportSection.census,
+          ReportSection.photos,
+        ],
+      );
+      expect(layout.index, [
+        ReportSection.form,
+        ...[for (final s in layout.sections) s.section],
+      ]);
+      final census = layout.sections.singleWhere(
+        (s) => s.section == ReportSection.census,
+      );
+      expect(census.title, 'Census');
+      expect(
+        texts(blocksOf(layout, ReportSection.cover)),
+        contains('Census'),
+        reason: "the index's line",
+      );
+      final blocks = census.blocks;
+      expect(
+        [for (final b in blocks.whereType<ReportHeading>()) (b.style, b.text)],
+        [
+          (ReportTextStyle.heading, 'Census'),
+          (ReportTextStyle.subheading, 'Spotlight counts'),
+          (ReportTextStyle.groupHeading, 'White-tailed deer'),
+          (ReportTextStyle.subheading, 'Incidental observations'),
+          (ReportTextStyle.groupHeading, 'White-tailed deer'),
+          (ReportTextStyle.subheading, 'Other surveys'),
+          (ReportTextStyle.subheading, 'Harvest records'),
+          (ReportTextStyle.subheading, 'Advice'),
+        ],
+      );
+      final lines = [
+        for (final b in blocks)
+          if (b is ReportRow)
+            b.cells.join(' | ')
+          else if (b is ReportParagraph || b is ReportHeading)
+            texts([b]).single,
+      ];
+      expect(lines, [
+        'Census',
+        'Spotlight counts',
+        'North Loop · 7.70 miles · 420.00 visible acres',
+        'Entered, in effect from the beginning',
+        'White-tailed deer',
+        'Date | Time | Bucks | Does | Fawns | Unidentified | Total | Acres '
+            'per deer',
+        'Aug 12, 2026 | 9:42 PM to 11:52 PM | 4 | 10 | 6 | 8 | 28 | 15.00',
+        'Aug 26, 2026 | 10:40 PM to 12:50 AM | 5 | 14 | 8 | 8 | 35 | 12.00',
+        'Sep 9, 2026 |  | 5 | 12 | 8 | 2 | 27 | 15.56',
+        'Season |  | 14 | 36 | 22 | 18 | 90 | 14.00',
+        '2025 season |  | 10 | 28 | 16 | 4 | 58 | 14.48',
+        '2026 season · 3 counts · 23.10 miles',
+        'Acres per deer: 14.00',
+        'Bucks to does: 1 : 2.57 (14 bucks, 36 does)',
+        'Fawns per doe: 0.61',
+        '2025 season · 2 counts: 14.48 acres per deer; bucks to does 1 : '
+            '2.80; 0.57 fawns per doe',
+        "TPWD: spotlight counts aren't a reliable way to estimate deer "
+            'density on small acreages.',
+        'Source: Comprehensive Wildlife Management Planning Guidelines for '
+            'the Edwards Plateau and Cross Timbers & Prairies Ecological '
+            'Regions: Census (https://tpwd.texas.gov/publications/pwdpubs/'
+            'media/pwd_bk_w7000_0788.pdf#page=35)',
+        'Aug 12, 2026 · North Loop',
+        'Observers: Ana, Pat',
+        'Weather: 72 °F · Wind 8 mph S · Cloud cover 20%',
+        'Weather notes: Light breeze',
+        'Other species: 2 feral hogs',
+        'Clear night.',
+        'Saw a bobcat.',
+        'Aug 26, 2026 · North Loop',
+        'Sep 9, 2026 · North Loop',
+        'Incidental observations',
+        'Date | Observed from | Species | Buck | Doe | Fawn | Unidentified | '
+            'Total',
+        'Aug 3, 2026 | Feeder | White-tailed deer | 2 | 4 | 3 | 0 | 9',
+        'Date | Observed from | Species | Boar | Sow | Piglet | Unidentified '
+            '| Total',
+        'Aug 3, 2026 | Feeder | Feral hog | 0 | 0 | 0 | 5 | 5',
+        'Aug 3, 2026 · Observed from: Feeder',
+        'Observers: Lee',
+        'White-tailed deer',
+        'With daylight observations: bucks to does 1 : 2.50; 0.63 fawns per '
+            'doe',
+        'Other surveys',
+        'Aug 5, 2026 · Stand count at the north feeder',
+        'Rio Grande turkey: 3 gobblers (3)',
+        'Harvest records',
+        'Date | Species | Number | Sex | Age | Weight | Points | Spread | '
+            'Hunter',
+        'Jan 10, 2026 | White-tailed deer | 1 | Buck | 3.5 years | 142 lb, '
+            'field dressed | 4 left, 4 right | 16.25 in | Pat Smith',
+        'Feb 1, 2026 | White-tailed deer | 1 | Doe |  |  |  |  | ',
+        'Feb 2, 2026 | Mourning dove | 12 |  |  |  |  |  | ',
+        'Totals: 12 mourning doves; 2 white-tailed deer (1 buck, 1 doe)',
+        'Jan 10, 2026 · White-tailed deer',
+        'Shot at Stand 3.',
+        'Advice',
+        '72 white-tailed deer identified. TPWD recommends at least 100 for '
+            'the ratios.',
+        'Source: Appendix M: Herd Composition: An Essential Element of '
+            'White-tailed Deer Population and Harvest Management in Central '
+            'Texas (https://tpwd.texas.gov/landwater/land/private/'
+            'agricultural_land/epxt2010/Appendix%20M%20Herd%20Composition-%20'
+            'An%20Essential%20Element%20of%20White-tailed%20Deer%20Population'
+            '%20and%20Harvest%20Management%20in%20Central%20Texas%20.pdf)',
+        '1 deer harvested without age, weight or antler data.',
+        'Source: Appendix A: Census (Edwards Plateau and Cross Timbers & '
+            'Prairies) (https://tpwd.texas.gov/landwater/land/private/'
+            'agricultural_land/epxt2010/app_a_census.pdf)',
+      ]);
+      // The headers are bold; observers, weather notes and notes are
+      // paragraphs, never cells (D53).
+      final rows = blocks.whereType<ReportRow>().toList();
+      expect(rows.first.firstStyle, ReportTextStyle.strong);
+      expect(rows.first.style, ReportTextStyle.strong);
+      expect(rows[1].style, ReportTextStyle.body);
+      final cells = [for (final b in blocks) ...b.cells];
+      for (final typed in ['Ana, Pat', 'Light breeze', 'Clear night.']) {
+        expect(cells.where((c) => c.contains(typed)), isEmpty);
+      }
+    });
+
+    test('S07-13 AC3: a part with nothing behind it is left out: a year with '
+        'a harvest record alone has "Harvest records" and no other part; '
+        'with an observation alone and no deer, no ratios', () {
+      final harvest = censusReportOf(
+        entries: [censusEntry('h1', DateTime.utc(2026, 2, 2))],
+        harvests: [
+          harvestOf(
+            'h1',
+            DateTime.utc(2026, 2, 2),
+            speciesKey: mourningDove,
+            quantity: 12,
+          ),
+        ],
+      );
+      expect(
+        [
+          for (final b in blocksOf(
+            laid(harvest),
+            ReportSection.census,
+          ).whereType<ReportHeading>())
+            b.text,
+        ],
+        ['Census', 'Harvest records'],
+      );
+      final observation = censusReportOf(
+        entries: [censusEntry('o1', DateTime.utc(2026, 8, 3))],
+        surveys: [
+          surveyOf(
+            'o1',
+            DateTime.utc(2026, 8, 3),
+            method: CensusMethods.incidental,
+            counts: {(coyote, CensusClassKeys.unidentified): 2},
+          ),
+        ],
+      );
+      final blocks = blocksOf(laid(observation), ReportSection.census);
+      expect(
+        [for (final b in blocks.whereType<ReportHeading>()) b.text],
+        ['Census', 'Incidental observations'],
+      );
+      expect(
+        [for (final b in blocks.whereType<ReportRow>()) b.cells.join(' | ')],
+        [
+          'Date | Observed from | Species | Total',
+          'Aug 3, 2026 |  | Coyote | 2',
+        ],
+      );
+      // An observation with nothing counted says so.
+      final nothing = censusReportOf(
+        entries: [censusEntry('o1', DateTime.utc(2026, 8, 3))],
+        surveys: [
+          surveyOf(
+            'o1',
+            DateTime.utc(2026, 8, 3),
+            method: CensusMethods.incidental,
+          ),
+        ],
+      );
+      expect(paragraphs(blocksOf(laid(nothing), ReportSection.census)), [
+        'Aug 3, 2026',
+        'Nothing counted',
+      ]);
+    });
+
+    test('S07-13 AC3: a count with no route, one naming two routes, and a '
+        'route without acres: "No route" and the names on the runs\' '
+        'lines, the reasons in the table, no note without a figure', () {
+      final routes = [
+        routeFeature('r1'),
+        routeFeature('r2', name: 'Creek Road', first: lineOf(5)),
+      ];
+      final report = censusReportOf(
+        entries: [
+          censusEntry('e1', DateTime.utc(2026, 8, 10)),
+          censusEntry('e2', DateTime.utc(2026, 8, 11)),
+          censusEntry('e3', DateTime.utc(2026, 8, 12)),
+        ],
+        surveys: [
+          surveyOf('e1', DateTime.utc(2026, 8, 10), counts: deer(1, 2, 0)),
+          surveyOf(
+            'e2',
+            DateTime.utc(2026, 8, 11),
+            counts: deer(1, 2, 0),
+            featureIds: ['r1', 'r2'],
+          ),
+          surveyOf(
+            'e3',
+            DateTime.utc(2026, 8, 12),
+            counts: deer(1, 2, 0),
+            featureIds: ['r1'],
+          ),
+        ],
+        features: routes,
+      );
+      final blocks = blocksOf(laid(report), ReportSection.census);
+      final all = texts(blocks);
+      expect(
+        all,
+        containsAllInOrder([
+          'North Loop · 6.89 miles · No visible acres',
+          'Date',
+          'No route',
+          'No route',
+          'No visible acres for this route',
+          'Season',
+          'No visible acres for this route',
+          'Aug 10, 2026 · No route',
+          'Aug 11, 2026 · North Loop, Creek Road',
+          'Aug 12, 2026 · North Loop',
+        ]),
+      );
+      expect(all.where((t) => t.startsWith('TPWD: spotlight')), isEmpty);
+    });
+  });
+
+  group('S07-13 AC6: every table cell is short; typed text is paragraphs '
+      '(D53)', () {
+    test('S07-13 AC6: on the worst case with census records, every census '
+        'table cell is a date, a number or 100 characters or fewer; a '
+        'stored place of 150 characters is a paragraph after its row; every '
+        'character of each route name, survey name, species name, '
+        'observers, hunter, weather notes and notes is on the pages', () {
+      final inputs = worstCaseInputs();
+      final report = buildYearReport(inputs, year: 2026, today: reportToday);
+      final layout = laid(report);
+      final census = blocksOf(layout, ReportSection.census);
+      expect(overlongCells(layout.blocks), isEmpty);
+      for (final row in census.whereType<ReportRow>()) {
+        for (final cell in row.cells) {
+          expect(
+            cell.characters.length,
+            lessThanOrEqualTo(maxTableValueLength),
+            reason: cell,
+          );
+        }
+      }
+      final all = texts(layout.blocks).join('\n');
+      final censusTexts = texts(census).join('\n');
+      final long = inputs.surveys
+          .singleWhere((s) => s.entryId == 'e401')
+          .survey
+          .observedFrom!;
+      expect(long.characters.length, 150);
+      expect(paragraphs(census), contains('Observed from: $long'));
+      for (final survey in inputs.surveys.where((s) => s.date.year == 2026)) {
+        final row = survey.survey;
+        for (final line in row.weatherNotes!.split('\n')) {
+          expect(censusTexts.contains(line), isTrue, reason: line);
+        }
+        if (row.methodName case final name?) {
+          expect(censusTexts.contains(name), isTrue, reason: name);
+        }
+      }
+      for (final entry in inputs.entries.skip(400)) {
+        expect(censusTexts.contains(entry.performedBy!), isTrue);
+        for (final line in entry.notes!.split('\n')) {
+          expect(censusTexts.contains(line.trim()), isTrue, reason: entry.id);
+        }
+      }
+      final route = inputs.features.last.info.name;
+      expect(route.characters.length, 100);
+      expect(censusTexts.contains(route), isTrue);
+      final own = inputs.propertySpecies.single.name!;
+      expect(own.characters.length, 60);
+      expect(censusTexts.contains(own), isTrue);
+      expect(all.contains(longest(200, 'Unplanned ')), isTrue);
+      expect(report.census!.runs, hasLength(25));
+      expect(report.census!.lastYearRuns, hasLength(10));
+      expect(report.census!.harvests, hasLength(25));
+    });
+  });
+
+  group('S07-13 AC7: a census entry in "Work by activity"', () {
+    test('S07-13 AC7: its line ends "See Census."; a census entry with no '
+        'record doesn\'t; its thumbnails stay under it', () {
+      final report = fullCensusReport();
+      final work = blocksOf(laid(report), ReportSection.work);
+      final lines = paragraphs(work);
+      expect(
+        lines,
+        contains('Aug 12, 2026 · Census e1 · North Loop · See Census.'),
+      );
+      expect(lines, contains('Jan 10, 2026 · Census h1 · See Census.'));
+      expect(lines, contains('Mar 3, 2026 · Census plain'));
+      final at = work.indexWhere(
+        (b) =>
+            b is ReportParagraph &&
+            b.text == 'Jan 10, 2026 · Census h1 · See Census.',
+      );
+      expect(work.skip(at + 1).whereType<ReportThumbnails>().first.photoIds, [
+        'harvest-photo',
+      ]);
+      expect(
+        entryLineText(markedEntry(LoggedSiteStatus.onSite)),
+        isNot(endsWith('See Census.')),
+      );
+    });
+  });
+
+  group("S07-13 AC10: the footers' place is checked too", () {
+    test('S07-13 AC10: in `_ReportLayouter.run`, the assert that every '
+        'replaced character is in a block comes after the footers\' `_p(…, '
+        'repeat: true)` (v0.6.0 observation 29; a scan)', () {
+      final source = File('lib/core/domain/report/report_layout.dart')
+          .readAsStringSync();
+      final unit = parseString(content: source, throwIfDiagnostics: false).unit;
+      final layouter = unit.declarations
+          .whereType<ClassDeclaration>()
+          .singleWhere((c) => c.namePart.typeName.lexeme == '_ReportLayouter');
+      final run = layouter.body.childEntities
+          .whereType<MethodDeclaration>()
+          .singleWhere((m) => m.name.lexeme == 'run');
+      final found = _RunParts();
+      run.accept(found);
+      expect(found.asserts, hasLength(1));
+      expect(found.asserts.single.toSource(), contains('_pending.isEmpty'));
+      expect(found.footers, hasLength(1), reason: "the footers' _p");
+      expect(
+        found.asserts.single.offset,
+        greaterThan(found.footers.single.offset),
+      );
+    });
+  });
 }
+
+/// S07-13 AC3's report: three counts of North Loop (Example B's), two of
+/// last year's, an observation, another survey, three harvest records with
+/// a photo, and a census entry with no record.
+YearReport fullCensusReport() {
+  DateTime d(int year, int month, int day) => DateTime.utc(year, month, day);
+  const r = ['r1'];
+  return censusReportOf(
+    entries: [
+      censusEntry(
+        'e1',
+        d(2026, 8, 12),
+        observers: 'Ana, Pat',
+        notes: 'Clear night.\nSaw a bobcat.',
+        featureIds: r,
+      ),
+      censusEntry('e2', d(2026, 8, 26), featureIds: r),
+      censusEntry('e3', d(2026, 9, 9), featureIds: r),
+      censusEntry('o1', d(2026, 8, 3), observers: 'Lee'),
+      censusEntry('x1', d(2026, 8, 5)),
+      censusEntry(
+        'h1',
+        d(2026, 1, 10),
+        observers: 'Pat Smith',
+        notes: 'Shot at Stand 3.',
+      ),
+      censusEntry('h2', d(2026, 2, 1)),
+      censusEntry('h3', d(2026, 2, 2)),
+      censusEntry('plain', d(2026, 3, 3)),
+    ],
+    surveys: [
+      surveyOf(
+        'e1',
+        d(2026, 8, 12),
+        counts: {
+          ...deer(4, 10, 6, 8),
+          (feralHog, CensusClassKeys.unidentified): 2,
+        },
+        featureIds: r,
+        startMinute: 21 * 60 + 42,
+        endMinute: 23 * 60 + 52,
+        temperatureF: 72,
+        windMph: 8,
+        windDirection: 'S',
+        cloudCoverPct: 20,
+        weatherNotes: 'Light breeze',
+      ),
+      surveyOf(
+        'e2',
+        d(2026, 8, 26),
+        counts: deer(5, 14, 8, 8),
+        featureIds: r,
+        startMinute: 22 * 60 + 40,
+        endMinute: 50,
+      ),
+      surveyOf('e3', d(2026, 9, 9), counts: deer(5, 12, 8, 2), featureIds: r),
+      surveyOf('f1', d(2025, 8, 20), counts: deer(5, 14, 8, 3), featureIds: r),
+      surveyOf('f2', d(2025, 9, 3), counts: deer(5, 14, 8, 1), featureIds: r),
+      surveyOf(
+        'o1',
+        d(2026, 8, 3),
+        method: CensusMethods.incidental,
+        observedFrom: ObservedFromWords.feeder,
+        counts: {...deer(2, 4, 3), (feralHog, CensusClassKeys.unidentified): 5},
+      ),
+      surveyOf(
+        'x1',
+        d(2026, 8, 5),
+        method: CensusMethods.custom,
+        methodName: 'Stand count at the north feeder',
+        counts: {('rio_grande_turkey', CensusClassKeys.adultMale): 3},
+      ),
+    ],
+    harvests: [
+      harvestOf(
+        'h1',
+        d(2026, 1, 10),
+        sex: HarvestSexes.male,
+        ageYears: 3.5,
+        weightLb: 142,
+        weightKind: WeightKinds.fieldDressed,
+        measures: const {
+          HarvestMeasureKeys.pointsLeft: 4,
+          HarvestMeasureKeys.pointsRight: 4,
+          HarvestMeasureKeys.insideSpreadIn: 16.25,
+        },
+      ),
+      harvestOf('h2', d(2026, 2, 1), sex: HarvestSexes.female),
+      harvestOf('h3', d(2026, 2, 2), speciesKey: mourningDove, quantity: 12),
+    ],
+    features: [routeFeature('r1')],
+    measurements: {
+      'r1': [measurementOf('m1', acres: 420, miles: 7.7)],
+    },
+    photos: [
+      ReportPhoto(
+        id: 'harvest-photo',
+        entryId: 'h1',
+        position: 1,
+        origin: PhotoOrigin.camera,
+        includeInReport: true,
+        addedOn: d(2026, 1, 10),
+        isOnPhone: true,
+      ),
+    ],
+  );
+}
+
+/// The `assert`s and the footers' `_p(…, repeat: true)` calls of a method.
+final class _RunParts extends RecursiveAstVisitor<void> {
+  final asserts = <AssertStatement>[];
+  final footers = <MethodInvocation>[];
+
+  @override
+  void visitAssertStatement(AssertStatement node) {
+    asserts.add(node);
+    super.visitAssertStatement(node);
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    final repeat = node.argumentList.arguments.whereType<NamedArgument>().any(
+      (a) => a.name.lexeme == 'repeat',
+    );
+    if (node.methodName.name == '_p' && repeat) footers.add(node);
+    super.visitMethodInvocation(node);
+  }
+}
+
+/// The worst case's route and its property's own species (S07-13 AC6).
+const worstRouteId = 'route';
+const worstSpeciesKey = 'custom.00000000-0000-4000-8000-000000000001';
 
 /// [length] characters of words, starting with [start].
 String longest(int length, [String start = '']) {
@@ -1396,6 +1901,15 @@ String longest(int length, [String start = '']) {
 /// 500 entries (400 planned, 100 unplanned) with 2,000-character notes of
 /// several paragraphs, 20 map features of 100-character names each, two
 /// captioned photos and a document of 255 characters' name each.
+///
+/// S07-13 AC6 (2026-12-16): the 100 unplanned entries are census records,
+/// each field at its longest or its widest value: 25 spotlight counts on a
+/// route of a 100-character name (with 10 of last year's), 25
+/// observations (one with a 150-character stored place this build doesn't
+/// know), 25 other surveys of 100-character names, 25 harvest records of
+/// 999 animals; 200-character weather notes; counts of 9,999 of each class
+/// of white-tailed deer, feral hogs and a property's own species of a
+/// 60-character name.
 ///
 /// With [plant] (S06-21 AC3), every text a person can type starts with it
 /// in place of its first characters, so none grows longer.
@@ -1425,6 +1939,12 @@ ReportInputs worstCaseInputs({String plant = ''}) {
         ),
       ),
   ];
+  final routeId = worstRouteId;
+  final route = routeFeature(
+    routeId,
+    name: typed(longest(100, 'Route ')),
+    first: lineOf(10),
+  );
   final notes = [
     typed(longest(600, 'First ')),
     typed(longest(600, 'Second ')),
@@ -1458,9 +1978,86 @@ ReportInputs worstCaseInputs({String plant = ''}) {
           loggedLatitude: 30.5,
           loggedLongitude: -98.5,
           loggedAccuracyM: 5,
-          featureIds: [for (final f in features) f.info.id],
+          featureIds: [
+            for (final f in features) f.info.id,
+            if (i >= 400 && i % 4 == 0) routeId,
+          ],
         );
       }(),
+  ];
+  // S07-13 AC6: the 100 unplanned entries' census records.
+  final ownSpecies = PropertySpeciesChoice(
+    key: worstSpeciesKey,
+    name: typed(longest(60, 'Species ')),
+    group: 'other',
+  );
+  final widest = {
+    ...deer(9999, 9999, 9999, 9999),
+    (feralHog, CensusClassKeys.unidentified): 9999,
+    (worstSpeciesKey, CensusClassKeys.unidentified): 9999,
+  };
+  final weatherNotes = typed(longest(200, 'Weather '))
+      .replaceRange(100, 101, '\n');
+  final census = [
+    for (final entry in entries.skip(400))
+      (entry, int.parse(entry.id.substring(1)) % 4),
+  ];
+  final surveys = [
+    for (final (entry, kind) in census)
+      if (kind < 3)
+        surveyOf(
+          entry.id,
+          entry.info.startDate,
+          method: switch (kind) {
+            0 => CensusMethods.spotlight,
+            1 => CensusMethods.incidental,
+            _ => CensusMethods.custom,
+          },
+          counts: widest,
+          featureIds: entry.featureIds,
+          startMinute: 1439,
+          endMinute: 1438,
+          methodName: kind == 2 ? typed(longest(100, 'Survey ')) : null,
+          observedFrom: kind != 1
+              ? null
+              : entry.id == 'e401'
+              ? typed(longest(150, 'treeStand '))
+              : 'other',
+          temperatureF: -60,
+          windMph: 200,
+          windDirection: 'variable',
+          cloudCoverPct: 100,
+          weatherNotes: weatherNotes,
+        ),
+    for (var i = 0; i < 10; i++)
+      surveyOf(
+        'last$i',
+        DateTime.utc(2025, 8, 1 + i),
+        counts: widest,
+        featureIds: [routeId],
+      ),
+  ];
+  final harvests = [
+    for (final (entry, kind) in census)
+      if (kind == 3)
+        harvestOf(
+          entry.id,
+          entry.info.startDate,
+          speciesKey: entry.id.endsWith('3') ? whitetail : worstSpeciesKey,
+          quantity: 999,
+          sex: HarvestSexes.male,
+          ageYears: 40,
+          ageClass: AgeClasses.juvenile,
+          weightLb: 3000,
+          weightKind: WeightKinds.fieldDressed,
+          lactating: true,
+          measures: {
+            HarvestMeasureKeys.pointsLeft: 50,
+            HarvestMeasureKeys.pointsRight: 50,
+            for (final key in HarvestMeasureKeys.all.skip(2)) key: 99.999,
+            HarvestMeasureKeys.grossScoreIn: 500,
+          },
+        ),
   ];
   return ReportInputs(
     year: 2026,
@@ -1496,7 +2093,24 @@ ReportInputs worstCaseInputs({String plant = ''}) {
       practicesByVersion: {'v1': practices},
     ),
     entries: entries,
-    features: features,
+    features: [...features, route],
+    surveys: surveys,
+    harvests: harvests,
+    measurements: {
+      routeId: [
+        measurementOf('m1', acres: 999999.99, miles: 999.99),
+        measurementOf(
+          'm2',
+          from: '2026-01-01',
+          readings: '[${List.filled(78, '[999, 999]').join(', ')}]',
+          miles: 999.99,
+          order: 1,
+        ),
+      ],
+    },
+    species: bundledSpecies,
+    propertySpecies: [ownSpecies],
+    references: bundledReportReferences,
     photos: [
       for (final entry in entries)
         for (var p = 1; p <= 2; p++)

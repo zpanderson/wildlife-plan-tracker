@@ -6,6 +6,10 @@
 /// stored (UTC).
 library;
 
+import '../census/census_records.dart';
+import '../census/count_lines.dart';
+import '../census/route_rules.dart' show VisibilityMeasurement;
+import '../census/species.dart';
 import '../dashboard.dart';
 import '../document_kind.dart';
 import '../entry_rules.dart';
@@ -226,6 +230,56 @@ final class ReportAnswerInfo {
   final int? copiedFromYear;
 }
 
+/// A live survey of the report's year or the year before (S07-13 AC1;
+/// D57): its row, its live entry's start date and live feature links, and
+/// the sums of its live lines.
+final class ReportSurvey {
+  ReportSurvey({
+    required this.survey,
+    required this.date,
+    Iterable<String> featureIds = const [],
+    SurveyTotals? totals,
+  }) : featureIds = List.unmodifiable(featureIds),
+       totals = totals ?? SurveyTotals.empty;
+
+  final CensusSurveyInfo survey;
+
+  /// Its entry's start date: the night a count started (O78), which gives
+  /// its census year (O77).
+  final DateTime date;
+
+  /// The map features its entry is linked to by live links, in the order
+  /// linked (a count's route is the one line among them, design 6.3).
+  final List<String> featureIds;
+
+  /// The sums of its live lines (D58).
+  final SurveyTotals totals;
+
+  String get entryId => survey.logEntryId;
+}
+
+/// A live harvest record of the report's year or the year before (S07-13
+/// AC1; D57), with its live entry's start date.
+final class ReportHarvest {
+  const ReportHarvest({required this.harvest, required this.date});
+
+  final HarvestInfo harvest;
+
+  /// Its entry's start date: the day it was taken (O77).
+  final DateTime date;
+
+  String get entryId => harvest.logEntryId;
+}
+
+/// A reference of `references.json`, as the report prints a source
+/// ("Source: <title>"; S07-13 AC9).
+final class ReportReference {
+  const ReportReference({required this.title, required this.url});
+
+  final String title;
+  final String url;
+}
+
 /// Everything the year's report is worked out from (S06-5 AC2).
 final class ReportInputs {
   ReportInputs({
@@ -244,6 +298,12 @@ final class ReportInputs {
     Iterable<ReportAnswerInfo> answers = const [],
     required this.form,
     Map<String, String> catalogNames = const {},
+    Iterable<ReportSurvey> surveys = const [],
+    Iterable<ReportHarvest> harvests = const [],
+    Map<String, List<VisibilityMeasurement>> measurements = const {},
+    this.species,
+    Iterable<PropertySpeciesChoice> propertySpecies = const [],
+    Map<String, ReportReference> references = const {},
   }) : owners = List.unmodifiable(owners),
        accounts = List.unmodifiable(accounts),
        entries = List.unmodifiable(entries),
@@ -253,7 +313,15 @@ final class ReportInputs {
        photos = List.unmodifiable(photos),
        documents = List.unmodifiable(documents),
        answers = List.unmodifiable(answers),
-       catalogNames = Map.unmodifiable(catalogNames);
+       catalogNames = Map.unmodifiable(catalogNames),
+       surveys = List.unmodifiable(surveys),
+       harvests = List.unmodifiable(harvests),
+       measurements = Map.unmodifiable({
+         for (final MapEntry(:key, :value) in measurements.entries)
+           key: List<VisibilityMeasurement>.unmodifiable(value),
+       }),
+       propertySpecies = List.unmodifiable(propertySpecies),
+       references = Map.unmodifiable(references);
 
   /// The year the rows were read for.
   final int year;
@@ -294,4 +362,32 @@ final class ReportInputs {
 
   /// The catalog's practice names by key.
   final Map<String, String> catalogNames;
+
+  /// The live surveys of the year and the year before whose entries are
+  /// live (S07-13 AC1): last year's spotlight counts are shown beside this
+  /// year's (AC8).
+  final List<ReportSurvey> surveys;
+
+  /// The live harvest records of the year and the year before whose
+  /// entries are live.
+  final List<ReportHarvest> harvests;
+
+  /// The live measurements of the property's routes (`route_visibility`,
+  /// D61), by route, as the route rules read them: a run reads the one in
+  /// effect on its date (D37, rule 3), its shape on that date coming from
+  /// [features].
+  final Map<String, List<VisibilityMeasurement>> measurements;
+
+  /// The species file (S07-2), which names species and classes and says
+  /// which are deer; null when it couldn't be loaded (every species then
+  /// reads as "Unknown species", and no figure is worked out).
+  final SpeciesCatalog? species;
+
+  /// The property's `property_species` rows: its own species' names and
+  /// the listed set (the main species, S07-3 AC19).
+  final List<PropertySpeciesChoice> propertySpecies;
+
+  /// The references the census advice cites, by id (`references.json`):
+  /// the section prints each advice's source (S07-13 AC9).
+  final Map<String, ReportReference> references;
 }

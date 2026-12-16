@@ -40,6 +40,8 @@ import 'package:path/path.dart' as p;
 import '../app_version.dart' as app;
 import '../catalog/catalog.dart';
 import '../catalog/county_directory.dart';
+import '../catalog/references.dart';
+import '../domain/census/species.dart' show SpeciesCatalog;
 import '../domain/report/font_metrics.dart';
 import '../domain/report/form_definition.dart';
 import '../domain/report/form_layout.dart';
@@ -60,7 +62,8 @@ import 'write/stamp.dart' show newId;
 
 /// What a build is asked for: property [propertyId]'s report for [year],
 /// on [form], measured with [fonts], with [today] the date built (D51).
-/// [catalog] and [counties] only name things, as on the review.
+/// [catalog], [counties], [species] and [references] only name things,
+/// as on the review.
 final class ReportBuildRequest {
   const ReportBuildRequest({
     required this.propertyId,
@@ -70,6 +73,8 @@ final class ReportBuildRequest {
     required this.today,
     this.catalog,
     this.counties,
+    this.species,
+    this.references,
   });
 
   final String propertyId;
@@ -81,6 +86,12 @@ final class ReportBuildRequest {
   final DateTime today;
   final Catalog? catalog;
   final CountyDirectory? counties;
+
+  /// The species file, which names the census section's species (S07-13).
+  final SpeciesCatalog? species;
+
+  /// The references the census advice cites (S07-13 AC9).
+  final References? references;
 }
 
 /// How a build ended.
@@ -219,6 +230,8 @@ class ReportBuildService implements ReportBuilder {
       form: request.form,
       catalog: request.catalog,
       counties: request.counties,
+      species: request.species,
+      references: request.references,
     );
     if (read == null) {
       return ReportBuildFailed(

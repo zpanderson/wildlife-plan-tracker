@@ -26,6 +26,7 @@ import '../plan_document.dart';
 import '../plan_rules.dart';
 import '../document_kind.dart';
 import 'answer_rules.dart';
+import 'census_section.dart';
 import 'entry_columns.dart';
 import 'form_definition.dart';
 import 'report_inputs.dart';
@@ -46,7 +47,8 @@ enum ReportSection {
   /// The year's logged work.
   work,
 
-  /// Census (later, with the census design).
+  /// Census: the year's counts, observations, other surveys and harvest
+  /// records (S07-13; RPT-2 section 5).
   census,
 
   /// The year's map (RPT-6, later).
@@ -118,6 +120,7 @@ final class ReportWorkEntry {
     required this.isLate,
     Iterable<ReportPhoto> photos = const [],
     required this.exported,
+    this.seeCensus = false,
   }) : featureNames = List.unmodifiable(featureNames),
        photos = List.unmodifiable(photos);
 
@@ -148,6 +151,10 @@ final class ReportWorkEntry {
   /// The same entry as the CSV's columns read it (S06-3), so the PDF and
   /// the CSV agree.
   final ExportedEntry exported;
+
+  /// Whether its census record is in the Census section, so its line ends
+  /// "See Census." (S07-13 AC7; design 6.7).
+  final bool seeCensus;
 }
 
 /// One heading of "Work by activity": the entries of one practice (counted,
@@ -208,6 +215,7 @@ final class YearReport {
     required Iterable<MapFeatureInfo> mapFeatures,
     required this.boundary,
     Iterable<ReportOwner> owners = const [],
+    this.census,
   }) : answers = Map.unmodifiable(answers),
        owners = List.unmodifiable(owners),
        work = List.unmodifiable(work),
@@ -267,14 +275,19 @@ final class YearReport {
   /// addresses and phones: Part I's lines (S06-6, design 7).
   final List<ReportOwner> owners;
 
+  /// The year's census (S07-13), or null when the year has no live survey
+  /// and no live harvest record (D52).
+  final CensusSection? census;
+
   /// The package's sections, in order (design 6.7): the form and the cover
-  /// always; the summary with a plan in effect; the work, photos and
-  /// documents when there is any. Census, the map and expenses are absent.
+  /// always; the summary with a plan in effect; the work, census, photos
+  /// and documents when there is any. The map and expenses are absent.
   List<ReportSection> get sections => [
     ReportSection.form,
     ReportSection.cover,
     if (summary != null) ReportSection.summary,
     if (work.isNotEmpty) ReportSection.work,
+    if (census != null) ReportSection.census,
     if (photos.isNotEmpty) ReportSection.photos,
     if (documents.isNotEmpty) ReportSection.documents,
   ];
@@ -386,6 +399,8 @@ YearReport buildYearReport(
     retired: retired,
   );
   final byId = {for (final entry in entries) entry.id: entry};
+  final census = buildCensusSection(inputs, year: year, entries: byId);
+  final inCensus = census?.entryIds ?? const <String>{};
   final featureNames = {
     for (final feature in inputs.features) feature.info.id: feature.info.name,
   };
@@ -405,6 +420,7 @@ YearReport buildYearReport(
           featureNames: featureNames,
           photos: photosOfEntry[info.id] ?? const [],
           documentCount: documentsOfEntry[info.id] ?? 0,
+          seeCensus: inCensus.contains(info.id),
         ),
     ]..sort((a, b) => _byExport(a.exported, b.exported));
     return ReportWorkGroup(
@@ -495,6 +511,7 @@ YearReport buildYearReport(
       rows: inputs.boundaryRows,
     ),
     owners: inputs.owners,
+    census: census,
   );
 }
 
@@ -506,6 +523,7 @@ ReportWorkEntry _workEntry(
   required Map<String, String> featureNames,
   required List<ReportPhoto> photos,
   required int documentCount,
+  bool seeCensus = false,
 }) {
   final info = entry.info;
   final names = [for (final id in entry.featureIds) ?featureNames[id]];
@@ -571,6 +589,7 @@ ReportWorkEntry _workEntry(
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
     ),
+    seeCensus: seeCensus,
   );
 }
 

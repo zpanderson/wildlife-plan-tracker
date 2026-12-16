@@ -175,8 +175,8 @@ int estimatedPdfBytes(YearReport report, {required bool pdfsGoIn}) {
   return bytes;
 }
 
-/// A section's name in "The package" (S06-8 AC6); null for the sections
-/// no report has yet (census, the map, expenses).
+/// A section's name in "The package" (S06-8 AC6; S07-13: "Census"); null
+/// for the sections no report has yet (the map, expenses).
 String? packageSectionName(ReportSection section) => switch (section) {
   ReportSection.form => 'Form',
   ReportSection.cover => 'Cover and index',
@@ -184,7 +184,8 @@ String? packageSectionName(ReportSection section) => switch (section) {
   ReportSection.work => 'Work by activity',
   ReportSection.photos => 'Photos',
   ReportSection.documents => 'Supporting documents',
-  ReportSection.census || ReportSection.map || ReportSection.expenses => null,
+  ReportSection.census => 'Census',
+  ReportSection.map || ReportSection.expenses => null,
 };
 
 /// "Sections: Form, Cover and index, Summary, Work by activity, Photos,
