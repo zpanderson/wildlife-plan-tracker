@@ -673,7 +673,8 @@ void main() {
     // count (S07-9 AC1, Q249) saves through CensusService.update with
     // `opened.featureIds: widget.featureIds` (`_saveStarted`), as the
     // census Save does, so a link another writer added while the form was
-    // open is removed. Skipped until D07-4 is fixed.
+    // open is removed. Failed on the round 6 build; unskipped with the fix
+    // (developer, 2026-12-16).
     testWidgets('QA S07-8 AC3 (round 6, D07-4): "Start counting" on "Edit '
         'entry" of a saved count keeps a link another writer added while '
         'the form was open', (tester) async {
@@ -701,7 +702,7 @@ void main() {
         ranch.northLoop.id,
         south.id,
       });
-      // Fails on this build: the south feeder's link is removed.
-    }, skip: true);
+      // Failed on the round 6 build: the south feeder's link was removed.
+    });
   });
 }

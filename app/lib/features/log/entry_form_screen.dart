@@ -433,6 +433,13 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   /// only on Save, like the other fields (S03-10 AC8).
   late Set<String> _featureIds;
 
+  /// The features the form opened with (D07-4; D41): a census Save gives
+  /// these as "opened", so only the links the user added or removed are
+  /// written. [EntryFormScreen.featureIds] follows the database while the
+  /// form is open, so a link another writer added meanwhile would read as
+  /// removed by the user.
+  late final Set<String> _openedFeatureIds;
+
   /// The entry's photos on the form: saved ones with pending edits, and new
   /// ones, written only on Save (S03-16 AC1 to AC5).
   late final FormPhotoList _photos;
@@ -526,6 +533,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     _endText = TextEditingController(text: formatDate(_end));
     _activity = widget.activity;
     _featureIds = {...widget.featureIds};
+    _openedFeatureIds = Set.unmodifiable(widget.featureIds);
     final intake = ref.read(photoIntakeProvider);
     _photos = FormPhotoList(
       propertyId: widget.propertyId,
@@ -891,7 +899,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       opened: CensusFormValues(
         entry: _openedEntry ?? _storedFields(saved),
         detail: part.openedDetail,
-        featureIds: widget.featureIds,
+        featureIds: _openedFeatureIds,
         counts: part.openedCounts,
       ),
       now: CensusFormValues(
@@ -1312,7 +1320,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       opened: CensusFormValues(
         entry: _openedEntry ?? _storedFields(saved),
         detail: part.openedDetail,
-        featureIds: widget.featureIds,
+        featureIds: _openedFeatureIds,
         counts: part.openedCounts,
       ),
       now: CensusFormValues(

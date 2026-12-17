@@ -165,8 +165,8 @@ void main() {
     // D07-4: the census Save's "opened" features are the edit screen's
     // current links (`widget.featureIds`), which follow the database, not
     // the ones the form opened with; so a link another writer adds while
-    // the form is open reads as removed by the user. Both tests fail on
-    // this build and are skipped until D07-4 is fixed.
+    // the form is open reads as removed by the user. Both tests failed on
+    // the round 5 build; unskipped with the fix (developer, 2026-12-16).
     Future<(CountRanch, String, String)> openWithLinkAdded(
       WidgetTester tester,
     ) async {
@@ -210,8 +210,8 @@ void main() {
         ranch.feeder.id,
         south,
       });
-      // Fails on this build: the south feeder's link is removed.
-    }, skip: true);
+      // Failed on the round 5 build: the south feeder's link was removed.
+    });
 
     testWidgets('QA S07-8 AC3 (round 5, D07-4): a Save of the notes alone '
         'keeps a link another writer added while "Edit entry" was open', (
@@ -232,8 +232,8 @@ void main() {
         ranch.feeder.id,
         south,
       });
-      // Fails on this build: the south feeder's link is removed.
-    }, skip: true);
+      // Failed on the round 5 build: the south feeder's link was removed.
+    });
 
     testWidgets('QA S07-8 AC3 (round 5): choosing the route the count '
         'already has changes nothing: leaving asks nothing and Save writes '
