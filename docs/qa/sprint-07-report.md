@@ -2293,3 +2293,450 @@ entered in the field"):
    not dark (reading 5). Is that bright enough to matter?
 3. S07-11: "Log work", "Harvest records", "Buck", "Save" (four taps);
    then "Take photo"; then "Log work here" on a stand.
+
+## Round 7: S07-12, S07-13, and the retest of S07-8 (D07-4, D07-5)
+
+On 2026-12-17, in its own git worktree (`.claude/worktrees/qa-s07-r7`),
+detached at `sprint-07` commit `153874b` ("Merge the D07-4 and D07-5
+fixes into sprint-07"), with Flutter at `/opt/flutter` and no Android
+SDK. S07-13 is `a8ca2f8` (merged as `daf04d1`); S07-12 is `a6c1d33`,
+merged with the unification of the two stories as `750487e` and into
+`sprint-07` as `2eac358`, after the analyst's round 2 readings
+(`99b6334`); D07-4's and D07-5's fix is `92d81f5` (merged as `153874b`).
+QA changed no file under `app/lib/`: each of 12 probes changed one place
+and was restored with `git checkout`; `git status --short app/lib` was
+empty after each and after them all. Two developers shared the machine.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S07-8 The count's form (CEN-1, CEN-3), retest of D07-4 and D07-5 | 11 (AC2 and AC3 rechecked in full) | 11 | 0 | 0 | Done |
+| S07-12 The herd figures on the count's entry (CEN-4) | 6 | 6 | 0 | 0 | Done |
+| S07-13 Census in the report | 12 | 10 | 1 (AC3) | 1 (AC12) | Failed QA (D07-6) |
+
+- **S07-8 is Done: D07-4 and D07-5 are fixed.** The census Save and
+  "Start counting" on a saved count give `CensusService.update` the links
+  the form opened with (`_openedFeatureIds`, set once in `initState`), so
+  a link another writer adds while "Edit entry" is open stays, for a
+  count, an observation and another survey (QA's new test), and a link
+  the user takes off still goes (the observation's and QA's tests; a
+  route changed before "Start counting" too). A line already named on
+  the form is the count's route alone, with the observers still proposed
+  (a road and a feeder; the last count's own route, once); a point or an
+  area still takes the last count's route, and "Log work here" on a
+  feeder still gives "Counts as" 7.7 from it. AC2 and AC3 pass in full.
+  The plain entry's Save that Developer 1 left unchanged is observation
+  24, for the analyst, not a defect against S07-8.
+- **S07-12 is Done; no defect.** The count's own block and the season's
+  read one provider, `censusSeasonProvider`, which reads rows and calls
+  `seasonRunOf` and `censusSeason` (S07-3's functions inside); only a
+  count's Entry screen builds it (Home, Entries, an observation's Entry
+  screen and a count's "Edit entry" don't: the developer's test and
+  QA's). While the season loads neither block shows; when it can't be
+  read, "The herd figures couldn't be loaded." and no season (QA's two
+  new tests). A count from 11:40 PM on Dec 31 to 12:50 AM is in its
+  start's season in UTC, `America/Chicago` and `Australia/Sydney`.
+- **S07-13 fails AC3 on one clause (D07-6, minor).** AC3, as the analyst
+  made it exact on 2026-12-16 and as "Texts and labels" has it, gives a
+  count naming several routes the line "Aug 11, 2026 · North Loop, Creek
+  Road". At the merge the report's line took the Entry screen's "No
+  route" (rule difference 3 of the "Unified at the merge" note), and the
+  developer's layout test was changed to expect it. The report is the
+  only place that line is printed, and the section prints no advice
+  naming the routes, so the district can't tell which roads were driven.
+  Everything else holds: the inputs of two years; the section absent
+  with no live record (D52), now also checked in the laid-out index and
+  on the work lines; the five parts; a past year's shapes and
+  measurements; one season for the screen and the report (AC5, also at
+  QA's edges); D53's cells, now with each field's own text; "See
+  Census."; last year beside this year's counts only; the advice in the
+  section and in "Before you build" before the photos' note, none an
+  error; AC10's assert; AC11's build. If the analyst would rather change
+  AC3 to "No route", D07-6 closes with no code change and its test is
+  deleted.
+- **The unification lost no rule, and one edge test (restored by QA).**
+  Of S07-13's removed tests, one edge wasn't carried: a species whose
+  labels have no buck or doe. The report and the screen now read the
+  file's "other" there ("2 other, 1 other") where S07-13 read "2 males, 1
+  female"; no herd figures group of the bundled file has such labels, so
+  nobody sees it today (observation 27, an "(as built)" test). Of the
+  five rule differences, 1, 2 and 4 follow the analyst's rulings or the
+  design, 3 doesn't (D07-6), and 5 has no rule (observation 26).
+- **Observations 24 to 27** are new; none blocks a story.
+- **Of 12 one-line probes, 12 fail at least one test** (R11 only after
+  QA's new layout test: the worst case's census fields shared one text).
+  QA's tests are the only ones that catch R1, R10 and R11.
+- QA added 19 tests (T1): five new QA files and seven more tests in
+  three QA files. One is skipped (D07-6's); three are "(as built)" (observations
+  24, 26 and 27). QA also lengthened two waits that failed once each in
+  a loaded run, one at the coordinator's request (below).
+
+### Results of analyze and test (round 7)
+
+Run from `app/` after `flutter pub get`, with `TMPDIR` on disk (the
+session's scratchpad). Each focused or shard run started only with at
+least 6 GB available (`free -g`).
+
+| Check | Result |
+| --- | --- |
+| `flutter analyze` | No issues found! (before QA's tests, and again with them) |
+| `dart format --set-exit-if-changed lib test tool` | 1,405 files, 0 changed (with QA's tests) |
+| `build_runner` | Not needed: no table or generated file changed in `a8ca2f8`, `a6c1d33`, `750487e` or `92d81f5` |
+| The stories' test files (`qa-s07-r7-focused.txt`: 92 files, `test/features/log/census`, `test/core/domain/census`, `test/core/domain/report`, `test/features/reports` and the census, report and provider files) | Before QA's tests, in UTC (87 files): **1,154 passed, 3 failed**. Two failed at the run's start, while 87 files were loading and another agent's shard ran: QA round 6's `census_providers_qa_test.dart` (its wait for the count in progress, 1 s) and `report_providers_test.dart`'s S06-5 test (a fixed 30 ms before reading the report, which S07-13 made wait for the species file, the references and five more tables). Both passed alone; QA made both wait until loaded, at most 5 s (below). The third was `entry_form_screen_qa_test.dart`, which QA was editing while the run loaded it. With QA's tests: in UTC (91 files: `report_layout_qa_test.dart` was written after the run started) **1,190 passed, 1 skipped**, and that file alone in UTC 1 passed; in `TZ=America/Chicago` (92 files) **1,191 passed, 1 skipped**; in `TZ=Australia/Sydney` **1,191 passed, 1 skipped**; none failed. The skip is D07-6's |
+| `flutter test`, the committed shards one at a time (T4), with QA's tests | All passed: **11,760 passed, 13 skipped, 0 failed** (855 files), each shard alone, started only with at least 6 GB available, `TMPDIR` on disk. The 13 skips are round 1's 12 and D07-6's; D07-4's three and D07-5's one are gone (their tests run and pass). `r7/run-all.sh` (the probes, the three focused runs, then the shards) was stopped while shard 1 ran, so the job's two-hour limit wouldn't cut shard 3; shard 1 ran on to its end (its exit read from its log) and `r7/run-shards-2-3.sh` then ran shards 2 and 3. After shard 2, QA made `census_providers_qa_test.dart`'s `inProgress` stop on an error too (the coordinator's request, below); that file then passed alone three times (`qa-s07-r7-census-providers-qa-1.log` to `-3.log`) |
+
+| Shard (`dart run tool/test_shards.dart --shard k --of 3 --run -- --concurrency=2`) | Files | Passed | Skipped | Failed | Time | QA's round 7 files in it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 285 | 3,981 | 4 | 0 | 28:01 | `census_section_qa_test.dart` (D07-6's skip), `count_part_qa_test.dart` (3 more), `entry_form_screen_qa_test.dart` (3 more) |
+| 2 | 285 | 3,982 | 4 | 0 | 23:48 | `report_advice_qa_test.dart`, `report_layout_qa_test.dart`, `census_providers_qa_test.dart` (1 more, and its wait) |
+| 3 | 285 | 3,797 | 5 | 0 | 26:47 | `herd_texts_qa_test.dart`, `herd_figures_view_qa_test.dart`, `report_providers_test.dart` (its wait) |
+| All | 855 | 11,760 | 13 | 0 | 78:36, one after another | 5 new files and 7 tests in three QA files, 19 tests |
+
+The developers' handoffs counted on other commits, and the shards move
+files as files are added, so only the totals compare.
+
+**S07-13 AC11's build, as run here:** built in 1,752 to 3,183 ms over this round's five runs of it (1,752 ms in the UTC focused run, 2,733 ms in shard 1, 3,183 ms in the first run with another agent's shard beside it), always 49 pages and 16,147,173 bytes. The handoff recorded
+2,344 ms, 49 pages and 16,147,173 bytes; the pages and bytes are the
+same, the time within the 3-minute render limit, the size under the 20
+MB mail limit.
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+`qa-s07-r7-pubget.log`, `qa-s07-r7-analyze.log`,
+`qa-s07-r7-analyze2.log`, `qa-s07-r7-format.log`,
+`qa-s07-r7-format2.log`, `qa-s07-r7-focused-pre.txt` and
+`qa-s07-r7-focused.txt`, `qa-s07-r7-focused-utc-pre.log` (before QA's
+tests), `qa-s07-r7-focused-utc.log`,
+`qa-s07-r7-focused-america-chicago.log`,
+`qa-s07-r7-focused-australia-sydney.log`, `qa-s07-r7-new-units.log`,
+`qa-s07-r7-new-widgets.log`, `qa-s07-r7-new-report.log`,
+`qa-s07-r7-rerun-report-providers.log`, `qa-s07-r7-d07-6-unskipped.log`
+(D07-6's test, unskipped, fails), `qa-s07-r7-shard1.log` to
+`qa-s07-r7-shard3.log` with `qa-s07-r7-shardk-files.txt`, `.free`,
+`.start`, `.end` and `.exit` for each, run one after the other by
+`r7/run-all.sh` (with the probes and the three focused runs); and
+`r7/probes.py`, `r7/probes.out` and `r7/probes/<id>.log`.
+
+QA added 19 tests (18 run, 1 skipped), all formatted, filed by unit
+(T1), importing no test file (T2; the helpers are `test/support/`'s):
+
+- `test/features/log/entry_form_screen_qa_test.dart` (3 more): D07-4 on
+  another survey ("Edit entry" with a feeder and Ranch Road; another
+  writer links the south feeder; the user takes Ranch Road off and
+  changes the notes: the feeder and the south feeder stay, Ranch Road
+  goes, the counts stay); "Start counting" on a saved count with its
+  route changed to Creek Road (Creek Road linked, North Loop gone, the
+  feeder and the other writer's feeder kept); observation 24's "(as
+  built)" test.
+- `test/features/log/census/count_part_qa_test.dart` (3 more): D07-5
+  with a road and a feeder chosen first (the road alone, the observers
+  proposed, no "two routes", Save links both); the last count's own
+  route chosen first (once); a food plot chosen first (the last route
+  joins it, the observers proposed).
+- `test/features/log/census/herd_figures_view_qa_test.dart` (3, new):
+  the year's records can't be read ("The herd figures couldn't be
+  loaded.", no season, the count's part stays); they never answer
+  (neither block, the count's part stays); an observation's Entry screen
+  and a count's "Edit entry" build no `censusSeasonProvider`, the
+  count's Entry screen builds it for (property, 2026).
+- `test/core/app/census_providers_qa_test.dart` (1 more): S07-13 AC5 at
+  the edges, on one database: an undone tap, a custom species of kind
+  "Deer" counted on two counts, Creek Road's measurement deleted, Old
+  Road deleted as `FeatureService` deletes (its measurements with it,
+  its links kept), a deleted entry, a count from 11:40 PM on Dec 31 to
+  12:50 AM, two counts of North Loop on one date, an observation and a
+  harvest; for 2025, 2026 and 2027 the provider's season and the
+  report's are the same, each count's own figures in the report's
+  tables are the Entry screen's, and the advice agrees. Its round 6
+  helper `inProgress` waits up to 5 s (above).
+- `test/core/domain/census/herd_texts_qa_test.dart` (3, new):
+  observation 27's "(as built)" test (and a check that every herd
+  figures group of the bundled file names a buck and a doe); one buck
+  and one doe in the singular; a custom species of kind "Deer" in the
+  deer words.
+- `test/core/domain/report/census_section_qa_test.dart` (4, new): D52
+  with a plain census entry, a deleted survey and a deleted harvest
+  record (no section in the model, the sections, the laid-out sections
+  or the index, no "Census" heading, no "See Census."); D07-6's skipped
+  test; observation 26's "(as built)" test; AC8's reading 12 (a 2027
+  report with 2026's count from Dec 31 and its own harvest has no
+  spotlight part and no "2026 season").
+- `test/core/domain/report/report_advice_qa_test.dart` (1, new): a 2026
+  report reviewed in 2027 with a photo not on the phone: the past year's
+  note, then the four census pieces in the section's order, each
+  sourced, then the photo's note; no error.
+- `test/core/domain/report/report_layout_qa_test.dart` (1, new): D53
+  with each census field at its longest and its own text: every cell 100
+  characters or fewer, the hunter its cell whole, the route, both
+  observers, the survey's name, the custom species, both lines of the
+  weather notes, the stored place of 150 (a paragraph after its row,
+  not a cell) and the notes found whole.
+
+QA also hardened two waits, each with a dated comment and nothing it
+checks weakened:
+
+- QA round 6's `test/core/app/census_providers_qa_test.dart`, the helper
+  `inProgress` of "QA S07-9 AC14 (round 6): a value naming a deleted
+  count, read just as another count is started, …": it waited about 1 s
+  and then called `requireValue` on `countInProgressProvider`, which was
+  still loading under load (it failed in QA's first focused run, in probe
+  R9's run, and once in a developer's shard 2, the coordinator reported;
+  it passed alone each time). It now waits for a value or an error, up to
+  5 s, before and after its 50 ms settle (at the coordinator's request
+  too). The file passed in shard 2 and alone three times after the last
+  change.
+- The developer's `test/core/app/report_providers_test.dart`: its
+  `listen` read the report after a fixed 30 ms, and the first report now
+  also waits for the species file, the references and five more tables
+  (S07-13); it failed once in QA's first focused run and passed alone.
+  `listen` now also waits for the first value or error, up to 5 s.
+
+**"(as built)" tests that remain (T3).** Ten in Sprint 7:
+
+- `route_rules_qa_test.dart`, "QA S07-3 AC4 (round 1, as built,
+  observation 2): …": S07-16 changes the rule and deletes it (Q261).
+- `entry_form_screen_qa_test.dart`, "QA S07-7 AC7 (round 4, as built,
+  observation 17): …": S07-25 deletes it.
+- `count_part_qa_test.dart`, "QA S07-8 AC9 (round 5, as built,
+  observation 18): …": S07-23 deletes it.
+- `count_view_qa_test.dart`, "QA S07-8 AC6, AC7 (round 5, as built,
+  observation 19): …": S07-24 deletes it.
+- `tally_screen_qa_test.dart`, "QA S07-9 AC4, AC6 (round 6, as built,
+  observation 21): …" and the two "QA S07-9 AC4, AC5 (round 6, as built,
+  observation 22): …": S07-26 deletes them.
+- New: `entry_form_screen_qa_test.dart`, "QA S07-8 AC3 (round 7, as
+  built, observation 24): …", until observation 24 is decided.
+- New: `census_section_qa_test.dart`, "QA S07-13 AC3 (round 7, as
+  built, observation 26): …", until observation 26 is decided.
+- New: `herd_texts_qa_test.dart`, "QA S07-13 AC3 (round 7, as built,
+  observation 27): …", until observation 27 is decided.
+
+### S07-8 retest: D07-4 and D07-5
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 2 (in full) | `count_form_test.dart`'s AC2 group (5) and its "D07-5" test (a road in "Location on map" is the route, the observers proposed, Save links the road alone); QA round 5's D07-5 test, unskipped, passes; round 5's other AC2 tests ("Log work here" on a feeder under "Spotlight miles": North Loop joins, "Counts as" 7.7, Save links both; "Edit entry" and the row on a saved plain entry propose nothing; "Performed by" typed first stays). QA round 7: a road and a feeder (the road alone, observers proposed, both linked); the last count's own route chosen first (once); a food plot (the last route joins, observers proposed). QA read `propose()`: the observers are proposed before the route; the route is skipped only when the form's features hold one of the property's lines (`lineIds`, deleted ones included), else added when on the map on the date; "Counts as" takes that route's miles when it is added or already on the form, none when another line is. Probes R3 (the line check out) and R4 (any feature stops the route) each fail three tests. Ran in UTC, `America/Chicago` and `Australia/Sydney` | PASS |
+| 3 (in full) | `count_form_test.dart`'s AC3 group (3), `count_runs_test.dart`, the repository's S07-8 group, `count_texts_test.dart`; QA round 5's `route_field_qa_test.dart` (the rows on the count's date, a redrawn and remeasured route, the same route chosen again, 320 dp at 200%), and its two D07-4 tests, unskipped, pass; QA round 6's "Start counting" test, unskipped, passes; `observation_part_test.dart`'s D07-4 test (an observation: the other writer's link stays, the one the user took off goes, the counts stay). QA round 7: another survey (the same, through `OtherSurveyPart`); "Start counting" with the route changed. QA read the fix: `_openedFeatureIds = Set.unmodifiable(widget.featureIds)` once in `initState`, and both census writes (`_writeCensus`, `_saveStarted`) give it as `opened.featureIds`; no other "opened" use of `widget.featureIds` remains. Probe R1 (`_saveStarted` back to `widget.featureIds`) fails QA's two "Start counting" tests only; R2 (`_writeCensus` back) fails four (QA round 5's two, the developer's observation test, QA round 7's other survey) | PASS |
+
+S07-8's other criteria passed in round 5; the fix changed only the
+proposal's line check and the opened links, and the story's files pass
+in the three zones. S07-8 is Done.
+
+**What the brief asked to check.**
+
+- **Census Save and "Start counting" keep a link added meanwhile, for
+  counts, observations and other surveys; removing a link still removes
+  it:** AC3 above. A harvest record saves through the same
+  `_writeCensus`, so it is covered by the same line.
+- **A plain entry's Save:** `EntryService.update` still compares the
+  form's links with the stored ones and writes the form's set whole, so
+  a link another writer added while a plain entry's "Edit entry" was
+  open is removed by its Save (QA's "(as built)" test). Observation 24,
+  for the analyst; not a defect against S07-8, whose criteria are the
+  census form's.
+- **With a line already named, the route is that line alone and the
+  observers are still proposed; "Log work here" on a feeder still brings
+  in the last route with "Counts as" 7.7:** AC2 above.
+
+### S07-12 The herd figures on the count's entry (CEN-4)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `herd_figures_view_test.dart`'s AC1 group (3: under the counts, the route with 7.70 miles and 420.00 visible acres, "Entered, in effect from the beginning", the figures and the note; "From 78 visibility readings, measured Jul 20, 2026"; each deer species most first, no hog, the main species when none), `herd_texts_test.dart` (every line and absence, a date that isn't a real date), `census_season_test.dart`'s "a count read with its route" (5, Example A) and "which species" (4). QA: one buck and one doe; a custom species of kind "Deer" (reading 3); observation 27. QA read `herdRouteLine` ("No route" for none and several, reading 1), `acresSourceLine` (readings named only with miles, reading 2) | PASS |
+| 2 | `season_view_test.dart`'s AC2 group (3) and "320 dp and 200% text" (2, light and dark), `census_advice_test.dart`'s S07-12 groups (each rule at its edges: 1, 2, 3 and 0 counts; 14.99, 14.994, 14.995, 15.00, 15.01 miles; 99, 100, 101, 72, 1, 0 identified; the eight method sets; two counts of one route), `census_season_test.dart`'s "the season's advice" (3). QA: while loading neither block shows; unreadable, "The herd figures couldn't be loaded." and no season (readings 10, 11). The note shows only beside a present acres per deer figure (the views' `isPresent` checks; the tests' "no note without a figure"). Probes R6 (the 100 identified over the counts alone) fails three tests, R7 (any year's harvest for the methods) one | PASS |
+| 3 | `census_providers_test.dart`'s AC3 group (3: S07-3's functions' figures for the same rows; it follows a count added and a date moved; an `Exception` when the records can't be read), `herd_figures_view_test.dart`'s AC3 test (a `ProviderObserver` sees nothing built on Home and Entries with the count's tile on both, and (property, 2026) on the count's Entry screen), the repository's S07-12 group (2). QA: nothing built on an observation's Entry screen or a count's "Edit entry". QA read the provider: it gathers the rows (the counts of the two years, the features with deleted ones, each line's measurements, the dated summaries, the species list) and calls `seasonRunOf` and `censusSeason`; it filters years and maps rows, works out no figure. `censusSeasonProvider` has two readers, `HerdFiguresView` and `SeasonView`, placed only in `CountView` (a count's Entry screen part); no line on Home (O83). Probe R8 (last year's records not read) fails four tests | PASS |
+| 4 | `census_season_test.dart`'s "design 6.3's examples through the season" (7: B and C, D, E, F, G, H, two routes), `herd_figures_view_test.dart`'s AC4 (1), `season_view_test.dart`'s AC4 (4, with the count from 11:40 PM on Dec 31 to 12:50 AM in its start's year). Ran in UTC, `America/Chicago` and `Australia/Sydney` | PASS |
+| 5 | `herd_figures_view_test.dart`'s AC5 test (an observation, another survey and a harvest record: no block, no "Herd figures"). QA: and no provider built for an observation | PASS |
+| 6 | `herd_figures_view_test.dart`'s AC6 test (the count moved from 2026 to 2025 while its Entry screen shows: "2025 season · 2 counts · 15.40 miles"); the season view shows nothing for a count not among the season's (reading 11). Probe R12 (the views given a fixed 2026 in place of the count's date) fails it | PASS |
+
+**What the brief asked to check.**
+
+- **Home and Entries don't build `censusSeasonProvider`:** AC3 above.
+- **A count from 11:40 PM on Dec 31 to 12:50 AM stays in its start
+  date's season, in UTC, Chicago and Sydney:** `season_view_test.dart`'s
+  AC4 test (the Entry screen), `census_section_test.dart`'s AC2 test and
+  `report_service_test.dart`'s AC1 test (the report, through the
+  database), and QA's AC5 edge test (both, on one database: the Dec 31
+  count is 2026's last run and one of 2027's last year's) passed in each
+  zone's focused run. The date is stored as the entry's calendar date
+  and read with `censusYearOf`, with no clock or zone read.
+
+**The developer's readings.** The analyst settled all twelve on
+2026-12-16 (accepted, into AC1, AC2, AC3 and AC6). QA agrees with each as
+built; reading 5's rule is the one the report now shares (below), and
+reading 12's second read of the features is accepted for v0.7.0.
+
+### S07-13 Census in the report
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `report_service_test.dart`'s "S07-13 AC1" test, read and run: two years' surveys through the census write path with dates, live links and live lines' sums (an undone tap adds nothing), a count of Dec 31 that crossed midnight, harvest records, a deleted measurement left out, the property's own species, the species file and references as given; nothing of 2024, of a deleted entry or another property; 2027's report reads 2026's count as last year's. QA read `_readCensus`: four queries and the species rows; the measurements are every live row of the property's routes, as the screen reads them | PASS |
+| 2 | `census_section_test.dart`'s AC2 group (4: the section after the work in the model and the sections; a harvest record alone; absent with a census entry with no record, a deleted survey, last year's count, a record whose entry isn't the year's; Dec 31 and Jan 3 in their years) and the AC3 test with the species file not loaded ("Unknown species", no figure). QA: D52 through the layout (no section, no index line, no "Census" heading, no "See Census.") with a plain census entry, a deleted survey and a deleted harvest record | PASS |
+| 3 | `report_layout_test.dart`'s AC3 group (3), `census_section_test.dart`'s AC3 group (6) and "the section's texts" (2), `herd_texts_test.dart`'s S07-13 group (2). QA: a count's line with two routes (D07-6); the counts of one night (observation 26). **A count naming several routes reads "Aug 11, 2026 · No route" where AC3 and "Texts and labels" say "North Loop, Creek Road" (D07-6).** The rest of AC3's exact text matches: the runs' tables per deer species with plural columns, "Time" in its three forms and empty on the season rows, the season's heading, three lines, last year's line and the note with its source; each count's lines and labels; the route lines per measurement; the observations' tables per label set with singular columns, the own line with observers, notes or nothing counted, the daylight ratios per species; "Other survey" with no name; the harvest table's cells, totals in the species' words, notes under "Jan 10, 2026 · White-tailed deer"; "Advice" with "Source: …" and "Based on: …" | **FAIL** (D07-6) |
+| 4 | `census_section_test.dart`'s AC4 test (the route redrawn and remeasured on Jun 1, 2027: 2026's report built in 2027 reads the 2026 line and 420 acres, 2027's the new line and 380). A deleted route reads "North Loop (deleted)" with its line's miles and no acres (reading 9; QA's AC5 edge test, with Old Road deleted as the app deletes) | PASS |
+| 5 | `census_providers_test.dart`'s "S07-13 AC5" test (one database; 2026 and 2025; the same counts, routes, miles, acres, figures, last year's, daylight ratios, identified and advice). QA: at the edges above, for 2025, 2026 and 2027, with each count's own figures in the report's tables compared to the Entry screen's `runFigures`. Probe R9 (the report reads no measurements) fails eight tests, R8 four | PASS |
+| 6 | `report_layout_test.dart`'s AC6 test on the worst case with census (every census cell 100 characters or fewer; the 150-character place after its row; the texts on the pages) and S06-12 AC1's worst case. **Gap found and closed by QA:** the worst case gives every entry the same 100-character "Performed by", so a "Hunter" cell cut to 50 characters still found its text in a count's "Observers" line (probe R11 passed every developer test). QA's `report_layout_qa_test.dart` gives each field its own text and finds each whole; R11 fails it. `_table` moves any cell over 100 user-perceived characters to a paragraph after its row, whichever field it is | PASS |
+| 7 | `report_layout_test.dart`'s AC7 test ("Aug 12, 2026 · Census e1 · North Loop · See Census.", a census entry with no record without it, the harvest's thumbnails under its line), `census_section_test.dart`'s AC7 test (the model's mark; the photo in the work and the appendix). QA: no "See Census." when the records are deleted | PASS |
+| 8 | `census_section_test.dart`'s AC8 test (14.48, 1 : 2.80, 0.57, 15.40 miles; none without last year's counts), the "2025 season" row and line in AC3's layout test. QA: reading 12, last year's counts with none of this year's give no spotlight part | PASS |
+| 9 | `census_section_test.dart`'s AC9 group (2), `census_advice_test.dart`'s S07-12 groups and "S07-13 AC9" (the harvest count: 3, 1, 0), `report_advice_test.dart`'s AC9 group (2: in "Before you build" with their sources before the revision note, no error level; none without census). QA: after the earlier items and before the photos' note, each sourced (D55: advice, never a block; "Build PDF" is enabled by the form's pages alone, `report_screen.dart`). Probe R10 (census after the photos) fails QA's test only. The 100 identified counts the spotlight counts and observations together, one function for the screen and the report (analyst's ruling) | PASS |
+| 10 | `report_layout_test.dart`'s AC10 scan: the one assert in `_ReportLayouter.run` comes after the footers' `_p(…, repeat: true)`; QA read it at lines 640 to 656. Probe R5 (the assert moved back before the footers) fails it | PASS |
+| 11 | `report_build_service_test.dart`'s AC11 test: 50 harvest records with a stored photo each, read by `readInputs` and built by `pdf`'s renderer, asserted within `renderTimeLimit` (3 min) and under `mailSizeLimitBytes` (20 MB). Here: 1,752 to 3,183 ms, 49 pages, 16,147,173 bytes in each of five runs. The handoff's record (2,344 ms, 49 pages, 16,147,173 bytes) matches in pages and bytes | PASS |
+| 12 | The owner's phone check (phone check 15) | Needs device (a phone, a built PDF, looking at the pages) |
+
+**What the brief asked to check.**
+
+- **D52, the section absent with no records:** AC2 above.
+- **D53, cells of 100 characters or fewer, and the longest-value test
+  finding every character:** AC6 above, with the gap QA closed.
+- **AC7 "See Census.", AC10 the assert's place, AC11 time and size:**
+  above.
+- **AC9, the advice in "Before you build" with sources, never stopping a
+  build (D55):** AC9 above.
+
+**The developer's readings.** The analyst settled all twelve on
+2026-12-16 (reading 6 changed into S07-28, reading 8's 100 identified
+changed to S07-12's rule). QA agrees with each as now built, except
+reading 2 as built after the merge: the line names no route for several
+(D07-6).
+
+### The unification of S07-12 and S07-13 (`750487e`)
+
+**Nothing lost.** QA compared S07-13's removed `figure_texts_test.dart`
+(8 tests) and its removed "S07-13 AC9" advice group (5) with what is now
+in `herd_texts_test.dart`, `census_advice_test.dart`,
+`census_season_test.dart` and `census_section_test.dart`. Every rule and
+edge is there (the counts' minimum at 0, 1, 2, 3 and 4 counts and 14.99
+to 15.01 miles; 99, 100 and 101 identified; the eight method sets; the
+harvest count; the figures' absences; the season's heading with one
+count and no miles; last year's line; the daylight line's forms; where
+the acres come from, a date that isn't a real date, one reading), but
+one: a species without buck or doe labels, whose words changed
+(observation 27; QA restored the edge as an "(as built)" test). S07-12's
+tests weren't changed at the merge beyond two comment lines.
+
+**The report calls S07-3's functions (design 6.3, "never copied").**
+`buildCensusSection` reads each count with `seasonRunOf` (`runRouteOf`,
+`linkedShapes`, `featureHistory`, `mappedLengthMetersOn`,
+`measurementInEffect`, `runAcres`) and the season with `censusSeason`
+(`seasonFigures`, `herdFigures`, `seasonMiles`, the season's advice);
+each run's table figures are `herdFigures([run], species)`; the
+species not in the season use `seasonFigures`; the harvest's data is
+S07-11's `harvestDataAdvice`. A search of `census_section.dart`,
+`census_season.dart`, `herd_texts.dart`, the provider, the two views and
+the layout for divisions, rounding and the acres' constants found none.
+The layout adds the class columns' counts for the "Season" rows, which
+isn't a 6.3 figure.
+
+**The five rule differences** ("Unified at the merge", S07-13):
+
+| # | Difference | Kept | Verdict |
+| --- | --- | --- | --- |
+| 1 | The 100 identified: spotlight counts alone, or with the observations | S07-12's (with them) | **Matches** the analyst's ruling (S07-12 reading 5, S07-13 reading 8 changed; gap 25; AC9's "Changed"). The report says 81 where it said 72 (QA round 7: probe R6 fails three tests) |
+| 2 | The advice's order | S07-12's: counts, identified, methods, two counts of one route; the report adds the harvest count last | **No rule against it.** Design 6.6's table isn't an order, S07-12 AC2 lists the season's advice in the kept order, and S07-13 AC9 lists which advice applies, not its order. The developer's test that said "in that order" was changed to the kept order, with a dated comment |
+| 3 | A count naming several routes: the names, or "No route" | S07-12's ("No route") | **Doesn't match** S07-13 AC3 (analyst, reading 2) and "Texts and labels" (the report's "Each count's lines": "several, 'North Loop, Creek Road'"). S07-12's reading 1 is about the Entry screen's herd block, where the count's own part above it names the lines with "This count names two routes."; the report has no such line. D07-6 |
+| 4 | The daylight line without a ratio of bucks to does | S07-12's ("0 bucks, 4 does; 0.50 fawns per doe") | **Matches** S07-12 AC2's text (reading 9). S07-13 AC3 says nothing of the case; S07-13's reading 4, also accepted, read it the other way ("one ratio absent is left out"). Observation 25, for the analyst to mark that half of S07-13's reading 4 superseded |
+| 5 | The counts' order within a day: by when logged, or by entry id | S07-12's (entry id) | **No rule** either way (AC3 and design 6.7 say "one row per run"). Entry ids are random, so two counts of one night can read in either order, the 11 PM one first. Observation 26 |
+
+A deleted route now reads "North Loop (deleted)" in the report, as on
+the Entry screen; S07-13 AC4 (reading 9) reads a count's route "as the
+count's Entry screen reads it", so QA agrees.
+
+**Probes.** Each changed one place of `app/lib/`, ran the files named in
+`r7/probes.py` in UTC, and was restored with `git checkout`.
+
+| # | The change | Caught by |
+| --- | --- | --- |
+| R1 | `_saveStarted` ("Start counting" on a saved count) gives `widget.featureIds` as opened | QA round 6's and round 7's "Start counting" tests only |
+| R2 | `_writeCensus` (the census Save) gives `widget.featureIds` as opened | QA round 5's two, `observation_part_test.dart`'s D07-4 test, QA round 7's other survey (4) |
+| R3 | `propose()` without the line check (D07-5 back) | `count_form_test.dart`'s D07-5 test, QA round 5's, QA round 7's road (3) |
+| R4 | `propose()` adds no route beside any feature (a point or an area too) | `count_form_test.dart`'s AC2 "Log work here" test, QA round 5's feeder, QA round 7's food plot (3) |
+| R5 | AC10's assert back before the footers' `_p` | `report_layout_test.dart`'s AC10 scan |
+| R6 | The 100 identified over the spotlight counts alone | `census_season_test.dart`, `report_layout_test.dart`'s AC3, `season_view_test.dart`'s AC2 (3) |
+| R7 | The methods count a deer harvest of any year | `census_season_test.dart`'s methods test |
+| R8 | The provider reads this year's records only | `census_providers_test.dart` (2), `season_view_test.dart`, QA's AC5 edges (4) |
+| R9 | The report's counts read no measurements | `census_section_test.dart` (5), `report_layout_test.dart`'s AC3, `census_providers_test.dart`'s AC5, QA's AC5 edges (8) |
+| R10 | The census advice after the photos' note | QA's `report_advice_qa_test.dart` only |
+| R11 | The harvest table's "Hunter" cut to 50 characters | QA's new `report_layout_qa_test.dart` only (it passed every developer test: the worst case's fields share one text; `r7/probes-r11b.log`, run again after QA's test was written) |
+| R12 | The two views read a fixed 2026 in place of the count's date | `herd_figures_view_test.dart`'s AC6 test |
+
+QA's tests are the only ones that catch R1, R10 and R11, and they also
+catch R2, R3, R4, R8 and R9. In R9's run QA round 6's
+`census_providers_qa_test.dart` helper also failed, from its short wait
+(fixed, above), not from the probe.
+
+### Defects (round 7)
+
+**D07-6 (S07-13, minor): a count naming several routes reads "No route"
+on its line in the report.**
+
+- Steps: QA's skipped test in `census_section_qa_test.dart`, "QA S07-13
+  AC3 (round 7, D07-6): …": a 2026 report with a count on Aug 10 with no
+  route and one on Aug 11 linked to North Loop and Creek Road. Remove its
+  `skip:` to run it (`qa-s07-r7-d07-6-unskipped.log`).
+- Expected (S07-13 AC3, analyst 2026-12-16, reading 2; "Texts and
+  labels", the report: "Aug 12, 2026 · North Loop" ("No route"; several,
+  "North Loop, Creek Road")): "Aug 11, 2026 · North Loop, Creek Road".
+- Actual: "Aug 11, 2026 · No route". `runLineText` prints
+  `run.routeName ?? HerdTexts.noRoute`, and `seasonRunOf` names a route
+  only for one. The merge changed the developer's layout test to expect
+  "No route" (rule difference 3, for the analyst). The count's acres per
+  deer correctly reads "No route" in the table (rule 1); only the line's
+  names are lost, and nothing else in the section names that count's
+  roads.
+- Fix: the line names the count's lines when it has several (the
+  entry's linked lines, deleted ones as "(deleted)"), as AC3 says; or,
+  if the analyst prefers "No route", AC3 and "Texts and labels" change,
+  D07-6 closes with no code change and QA's test is deleted.
+
+### Observations (round 7)
+
+24. **A plain entry's Save removes a link another writer added while its
+    "Edit entry" was open (S07-8 AC3's D41 clause, outside census; low;
+    for the analyst).** D07-4's fix covered the census writes only, as
+    Developer 1 noted. `EntryService.update` compares the form's links
+    with the stored ones and, when they differ, writes the form's set
+    whole (`setFeatures`), so another writer's new link goes. One phone
+    can't do this today (only sync could). QA's "(as built, observation
+    24)" test in `entry_form_screen_qa_test.dart` pins it. Suggested: the
+    plain Save sends the links added and removed since the form opened,
+    as the census Save now does; for the sync sprint, or a story of its
+    own (D41).
+25. **Two accepted readings disagreed on the daylight line without a
+    ratio of bucks to does (S07-12 AC2, S07-13 AC3; low; for the
+    analyst).** S07-12's reading 9 (in AC2's text) shows the two counts
+    ("0 bucks, 4 does; 0.50 fawns per doe"); S07-13's reading 4 (accepted
+    too) left the absent ratio out ("0.50 fawns per doe"). The merge kept
+    S07-12's for both, which is right for one function and matches the
+    only AC text. Suggested: mark that half of S07-13's reading 4
+    superseded, so the next reader doesn't take the report's line for a
+    defect.
+26. **Two counts of one night read in their entry ids' order, which is
+    random (S07-12 AC2, S07-13 AC3; low; for the analyst).** The season
+    orders its counts by date, then entry id (UUIDs), and the report's
+    rows and lines follow it, so a count from 11:00 PM can come before
+    one from 9:00 PM that was also logged first; the report's
+    observations and harvest records of one day read in the order
+    logged. No criterion orders them. QA's "(as built, observation 26)"
+    test pins it. Suggested: by date, then start time (none last), then
+    when logged, then entry id, in `censusSeason`, so the screen and the
+    report keep one order.
+27. **A species without buck or doe labels reads "2 other, 1 other" in
+    the ratios' lines (S07-12 AC1, S07-13 AC3; low; for the analyst).**
+    S07-13's removed `figure_texts.dart` fell back to "male" and
+    "female" (as the report's harvest totals still do: "4 males"); the
+    kept `herd_texts.dart` uses the species file's own label for a class
+    the set lacks, "other". Every herd figures group of the bundled file
+    uses the deer labels (QA's test checks it), so no screen or report
+    shows it today; a later species file with such a group would. QA's
+    "(as built, observation 27)" test in `herd_texts_qa_test.dart` pins
+    it. Suggested: fall back to "male" and "female" as the harvest totals
+    do, or close it "No change" while the file has no such group.
+
+### For the owner (round 7)
+
+Nothing to decide (D07-6 and observations 24 to 27 are the analyst's).
+The phone checks for these stories are already on the sprint file's
+list: 3 (the count's form and "10:40 PM to 12:50 AM (2 h 10 min)"), 5
+(three counts of one route: "Herd figures" and "2026 season · 3 counts ·
+…"), and 15 (S07-13 AC12: a report with census in it, built and looked
+at; with D07-6 open, a count with two routes reads "No route" on its
+line).
