@@ -208,9 +208,9 @@ void main() {
     });
 
     // D07-5: the count's proposal adds the last count's route beside a line
-    // the form already names. Fails on this build ("Creek Road, North
-    // Loop", with "This count names two routes."); skipped until D07-5 is
-    // fixed.
+    // the form already names. Failed on the round 5 build ("Creek Road,
+    // North Loop", with "This count names two routes."); unskipped with
+    // the fix (developer, 2026-12-16).
     testWidgets(
       'QA S07-8 AC2 (round 5, D07-5): unplanned census work with Creek '
       'Road chosen in "Location on map" before the row adds a count: '
@@ -231,7 +231,6 @@ void main() {
           findsNothing,
         );
       },
-      skip: true,
     );
   });
 

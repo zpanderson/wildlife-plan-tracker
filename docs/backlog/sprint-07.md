@@ -2101,7 +2101,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-8 The count's form (CEN-1, CEN-3)
 
-Status: Failed QA (QA round 5, 2026-12-15: D07-5, minor: a count added to new unplanned work whose "Location on map" names a line gets the last count's route beside it, so AC2 fails on that clause; D07-4, minor: "Edit entry" removes a link another writer added while the form was open, so AC3 fails on its D41 clause; AC1 and AC4 to AC11 pass; observations 18 and 19; `docs/qa/sprint-07-report.md`)
+Status: Ready for QA (retest D07-4, D07-5; failed in QA round 5, 2026-12-15: D07-5, minor: a count added to new unplanned work whose "Location on map" names a line gets the last count's route beside it, so AC2 fails on that clause; D07-4, minor: "Edit entry" removes a link another writer added while the form was open, so AC3 fails on its D41 clause; AC1 and AC4 to AC11 pass; observations 18 and 19; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, CEN-3, LOG-1, LOG-2, LOG-14, NFR-14, NFR-15, D2, D19, D37, D41, D42, D61, D64, O78; design 6.1 ("A spotlight count", "The count's form"), 6.4, 6.6
 
 As a landowner, I want to record a spotlight count's route, times,
@@ -2323,6 +2323,69 @@ Readings for the analyst (built as below; none changes an AC):
     that kind (`censusEntryViews`); its counts read as S07-7's
     (`surveyCountLines`), so "Feral hog: 2 unidentified (2)" (S07-7's
     reading 7).
+
+**Fixed D07-4 (developer, 2026-12-16, on `daf04d1`).** QA round 5 had
+failed AC3 on its D41 clause: "Edit entry" of a census entry removed a
+link another writer added while the form was open. QA round 6 found the
+same in "Start counting" on a saved count. Cause: both census writes in
+`lib/features/log/entry_form_screen.dart` (`_writeCensus`, the census
+Save, and `_saveStarted`, "Start counting" on a saved count) gave
+`CensusService.update` `opened.featureIds: widget.featureIds`, and
+`EditEntryScreen` rebuilds the form with the entry's links as they are
+now, so a new link read as one the user removed. Fix: the form keeps
+the features it opened with (`_openedFeatureIds`, set once in
+`initState`) and both writes give those as "opened". This is S07-7's
+census Save, so observations and other surveys are fixed with counts.
+Tests: QA's two "QA S07-8 AC3 (round 5, D07-4) …" in
+`test/features/log/census/route_field_qa_test.dart` and QA's "QA S07-8
+AC3 (round 6, D07-4) …" in `test/features/log/entry_form_screen_qa_test.dart`
+(from `c73e59b`), their `skip` removed; and "D07-4 (S07-8 AC3, D41): a
+link another writer adds while "Edit entry" of an observation is open
+stays …" in `test/features/log/census/observation_part_test.dart` (the
+user removes one link and changes the notes; the other writer's link
+stays, the removed one goes, the counts are kept). Each failed before
+the fix (the "Start counting" one checked with `_saveStarted` alone put
+back) and passes after. Not changed, for the analyst: a plain entry's
+Save (not census) doesn't keep its opened links either.
+`EntryService.update` compares the form's links with the stored ones and
+writes the form's set whole (`setFeatures`), so a link another writer
+added while a plain entry's "Edit entry" was open is removed by its
+Save. No phone can do that today (only sync could); it is D41's case for
+the sync sprint, or a story of its own.
+
+**Fixed D07-5 (developer, 2026-12-16, on `daf04d1`).** QA round 5 had
+failed AC2 on one clause: on new unplanned census work whose "Location
+on map" already named a line, adding a count through the row also added
+the last count's route ("Creek Road, North Loop", "This count names two
+routes. Remove one."). Cause: `CountPart.propose()` added the proposed
+route whenever the form didn't hold it, without asking whether the form
+already named a line. Fix: `CountProposals` gains `lineIds`, the
+property's lines (deleted ones included), and `propose()` adds the
+proposed route only when the form names no line, so a line already on
+the form is the count's route. The observers are still proposed, and a
+point or an area on the form still takes the last count's route
+("Log work here" on a feeder, QA's merge check with "Counts as" 7.7, still
+passes). With a line already named, no miles are proposed from the last
+count's route; choosing a route in "Route" proposes its miles as
+before. Tests: QA's "QA S07-8 AC2 (round 5, D07-5) …" in
+`test/features/log/census/count_part_qa_test.dart`, its `skip` removed,
+and "D07-5 (S07-8 AC2): unplanned census work with the road "Ranch Road"
+…" in `test/features/log/census/count_form_test.dart` (a road, not a
+spotlight route, is the route; the observers proposed; Save links the
+road alone). Both failed before the fix and pass after.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean. The five changed test files
+(91 tests) pass with `TZ=UTC`, `TZ=America/Chicago` and
+`TZ=Australia/Sydney`; `observation_part_test.dart` carries QA round 6's
+clock fix for Sydney (observation 23, from `c73e59b`, the same lines).
+All of `test/features/log/census` passes (227). Committed shards, one at a
+time, `TMPDIR` on disk (`dart run tool/test_shards.dart --shard k --of 3
+--run -- --concurrency=2`): shard 1 of 3, 281 files, 3,926 passed and
+2 skipped; shard 2 of 3, 281 files, 3,917 passed and 6 skipped; shard 3
+of 3, 281 files, 3,835 passed and 4 skipped (843 files). The three ran
+to the end before the container restarted on 2026-12-16; after it, the
+five changed files ran again in UTC (91 passed) with analyze and format.
 
 ### S07-9 The tally
 

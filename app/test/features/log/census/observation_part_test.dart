@@ -32,6 +32,7 @@ import '../../../support/feature_helpers.dart'
 import '../../../support/home_helpers.dart' show useTallScreen;
 import '../../../support/schedule_helpers.dart';
 import '../../../support/test_app.dart';
+import '../../../support/test_dates.dart' show localMoment;
 
 /// The observation's part.
 Finder get observationPart =>
@@ -345,8 +346,12 @@ void main() {
         'its five places, "Location on map", the counts table, "Observers", '
         'notes and photos', (tester) async {
       useTallScreen(tester);
+      // QA round 6 (2026-12-16, observation 23): the clock at 3 PM local
+      // time, so today is Nov 28 in every zone (the default clock, 3 PM
+      // UTC, is Nov 29 in Australia/Sydney).
       final (app, _, practices) = await censusApp(
         practices: observationPractices(),
+        now: localMoment(2026, 11, 28),
       );
       await pumpCensusApp(tester, app);
       await pushTo(tester, AppRoutes.logPractice(practices[0].practiceKey));
@@ -480,6 +485,73 @@ void main() {
 
       final survey = (await surveysOf(app, record.entry.id)).single;
       expect(survey.observedFrom, ObservedFromWords.foodPlot);
+      expect(await countsOf(app, survey.id), {deerDoes: 4});
+    });
+  });
+
+  group("D07-4: an observation's Save keeps another writer's link", () {
+    testWidgets('D07-4 (S07-8 AC3, D41): a link another writer adds while '
+        '"Edit entry" of an observation is open stays when its counts and '
+        'notes are saved; a link the user removes goes', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await censusApp(
+        practices: observationPractices(),
+      );
+      final feeder = await addFeature(
+        app,
+        property.id,
+        'North feeder',
+        MapFeatureType.feeder,
+      );
+      final plot = await addFeature(
+        app,
+        property.id,
+        'South plot',
+        MapFeatureType.foodPlot,
+      );
+      final blind = await addFeature(
+        app,
+        property.id,
+        'Blind 2',
+        MapFeatureType.blindOrStand,
+      );
+      final record = await logObservation(
+        app,
+        property.id,
+        practice: practices[0],
+        observedFrom: ObservedFromWords.feeder,
+        counts: {deerDoes: 4},
+        featureIds: [feeder.id, plot.id],
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.editEntry(record.entry.id));
+      expect(observationPart, findsOneWidget);
+      // Another writer (a later sync, say) links the blind.
+      await settle(
+        tester,
+        EntryFeatureRepository(
+          app.db,
+          clock: app.clock,
+          currentUserId: () async => 'other-user',
+        ).setFeatures(record.entry.id, {feeder.id, plot.id, blind.id}),
+      );
+      await tester.pumpAndSettle();
+      // The user takes the food plot off and changes the notes.
+      await chooseLocations(tester, [feeder]);
+      await tester.enterText(
+        find.descendant(
+          of: find.widgetWithText(TextFormField, 'Notes'),
+          matching: find.byType(EditableText),
+        ),
+        'Seen at dusk',
+      );
+      await tapSave(tester);
+
+      expect((await linksOf(app).featureIdsFor(record.entry.id)).toSet(), {
+        feeder.id,
+        blind.id,
+      });
+      final survey = (await surveysOf(app, record.entry.id)).single;
       expect(await countsOf(app, survey.id), {deerDoes: 4});
     });
   });

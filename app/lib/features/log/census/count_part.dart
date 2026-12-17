@@ -33,6 +33,7 @@ final class CountProposals {
     this.observers,
     this.route,
     this.measurements = const [],
+    this.lineIds = const {},
   });
 
   /// The last count's observers.
@@ -43,6 +44,10 @@ final class CountProposals {
 
   /// [route]'s live measurements.
   final List<VisibilityMeasurement> measurements;
+
+  /// The property's lines, deleted ones included: a form that already
+  /// names one has its route, and [route] doesn't join it (D07-5).
+  final Set<String> lineIds;
 }
 
 /// What a new count of a property proposes, given the feature "Log work
@@ -60,6 +65,10 @@ final countProposalsProvider = Provider.autoDispose
         }
       }
       if (!runs.hasValue || !features.hasValue) return const AsyncLoading();
+      final lineIds = {
+        for (final feature in features.requireValue)
+          if (feature.info.kind == GeometryKind.line) feature.id,
+      };
       final live = {
         for (final feature in features.requireValue)
           if (feature.deletedAt == null) feature.id: feature.info,
@@ -77,7 +86,9 @@ final countProposalsProvider = Provider.autoDispose
         if (lines.length == 1) routeId = lines.single;
       }
       if (routeId == null) {
-        return AsyncData(CountProposals(observers: last?.observers));
+        return AsyncData(
+          CountProposals(observers: last?.observers, lineIds: lineIds),
+        );
       }
       final rows = ref.watch(routeMeasurementsProvider(routeId));
       if (!rows.hasValue && !rows.hasError) return const AsyncLoading();
@@ -86,6 +97,7 @@ final countProposalsProvider = Provider.autoDispose
           observers: last?.observers,
           route: live[routeId],
           measurements: routeRuleMeasurements(rows.value ?? const []),
+          lineIds: lineIds,
         ),
       );
     });
@@ -206,8 +218,11 @@ class CountPart extends CensusPart {
   double? get miles => _miles;
 
   /// S07-8 AC2: the last count's observers when "Observers" is empty, and
-  /// its route when the form names none and the route is on the map on
-  /// the count's date (the line "Log work here" named is already there).
+  /// its route when the form names no line and the route is on the map on
+  /// the count's date (the line "Log work here" named is already there). A
+  /// line the form already names, from "Location on map" on unplanned
+  /// work, is the count's route, and the last count's doesn't join it
+  /// (D07-5); points and areas don't count as one.
   @override
   void propose() {
     final host = _host;
@@ -222,6 +237,7 @@ class CountPart extends CensusPart {
     final history = featureHistory(route);
     final date = host.date;
     if (!host.featureIds.contains(route.id)) {
+      if (host.featureIds.any(proposals.lineIds.contains)) return;
       if (history.onDate(date) == null) return;
       host.setFeatureIds({...host.featureIds, route.id});
     }

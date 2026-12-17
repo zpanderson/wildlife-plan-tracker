@@ -287,6 +287,55 @@ void main() {
     });
   });
 
+  group('D07-5: a line already on the form is the route', () {
+    testWidgets('D07-5 (S07-8 AC2): unplanned census work with the road '
+        '"Ranch Road" in "Location on map" before the row adds a count: the '
+        "road is the route, the last count's route doesn't join it, and Save "
+        'links the road alone', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      await ranch.logCount(
+        date: DateTime.utc(2026, 8, 20),
+        featureIds: {ranch.northLoop.id},
+        observers: 'Ana and Ben',
+      );
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.logUnplannedWork(Activity.census));
+      await tapShown(tester, find.byKey(const ValueKey('location-on-map')));
+      await tester.tap(
+        find.byKey(ValueKey('picker-feature-${ranch.ranchRoad.id}')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      await tapShown(tester, censusRow);
+      await tester.tap(kindOption(CensusKind.count));
+      await tester.pumpAndSettle();
+
+      expect(routeText(tester), startsWith('Ranch Road · '));
+      expect(find.textContaining('This count names'), findsNothing);
+      // The observers are still proposed.
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: find.widgetWithText(TextFormField, 'Observers'),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .controller
+            .text,
+        'Ana and Ben',
+      );
+      await tapSave(tester);
+      final saved = (await liveEntries(ranch.app)).firstWhere(
+        (entry) =>
+            entry.performedBy == 'Ana and Ben' && entry.practiceKey == null,
+      );
+      expect(await linksOf(ranch, saved.id), {ranch.ranchRoad.id});
+    });
+  });
+
   group('S07-8 AC3: "Route"', () {
     testWidgets("S07-8 AC3: the picker lists the property's lines on the "
         "count's date, spotlight routes first, with their miles and visible "

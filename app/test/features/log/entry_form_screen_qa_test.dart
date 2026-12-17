@@ -20,6 +20,12 @@
 // without a kind, the row on unplanned work changed to Census, a count
 // emptied on "Edit entry", the survey name's limit in user-perceived
 // characters, and the plain Log work form as it was before S07-7.
+//
+// QA Sprint 7 round 6 (2026-12-16), S07-9 and S07-11 as merged: "Start
+// counting" and Save both open "More details" for an error there, in the
+// entry's fields (a count's "Counts as") or in a harvest's own and the
+// entry's fields it puts there ("Hunter"); and D07-4 (S07-8's) on "Start
+// counting" of a saved count (Q249), which saves through the same path.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +36,7 @@ import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/app/property_route.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart'
     show EntryFields;
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
@@ -45,9 +52,15 @@ import 'package:wildlife_plan_tracker/core/domain/reminders/notification_request
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
 import '../../support/census_form_helpers.dart';
+import '../../support/count_form_helpers.dart' show CountRanch, linksOf;
+import '../../support/harvest_helpers.dart'
+    show HarvestRanch, harvestDetails, harvestField, openMoreDetails, typeInto;
+import '../../support/tally_helpers.dart'
+    show activeRun, startCountingButton, tally;
 import '../../support/home_helpers.dart' show useTallScreen;
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart' show localDate;
 
 /// A new form's position request that answers only when the test says.
 class _HeldLocation implements EntryLocation {
@@ -526,6 +539,170 @@ void main() {
       // As built: the form drops the range as it opens (`_setPart`), after
       // it read the values it opened with, so the end date is written.
       expect(saved.endDate, DateTime.utc(2026, 8, 1));
+    });
+  });
+
+  group('QA S07-9, S07-11 (round 6): "More details" opens for an error '
+      'there', () {
+    /// The fields under "More details", shown or not.
+    Finder moreFields() => find.byKey(
+      const ValueKey('census-more-details-fields'),
+      skipOffstage: false,
+    );
+
+    bool moreOpen(WidgetTester tester) => tester
+        .widget<Visibility>(
+          find
+              .ancestor(
+                of: moreFields(),
+                matching: find.byType(Visibility, skipOffstage: false),
+              )
+              .first,
+        )
+        .visible;
+
+    Finder amountField() => find.descendant(
+      of: find.widgetWithText(TextFormField, 'Counts as'),
+      matching: find.byType(EditableText),
+    );
+
+    testWidgets('QA S07-9 AC1 (round 6): "Start counting" with an error in '
+        '"Counts as" under a closed "More details" opens it, shows the '
+        'error, saves nothing and opens no tally; fixed, it starts', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.logPractice(ranch.spotlight.practiceKey));
+      await tapShown(tester, moreDetails);
+      await tester.enterText(amountField(), '-1');
+      await tester.pumpAndSettle();
+      await tapShown(tester, moreDetails);
+      expect(moreOpen(tester), isFalse);
+
+      await tapShown(tester, startCountingButton);
+      expect(tally, findsNothing);
+      expect(moreOpen(tester), isTrue);
+      final error = tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.widgetWithText(TextFormField, 'Counts as'),
+              matching: find.byType(TextField),
+            ),
+          )
+          .decoration
+          ?.errorText;
+      expect(error, isNotNull);
+      expect(await liveEntries(ranch.app), isEmpty);
+      expect(await activeRun(ranch.app), isNull);
+
+      await tester.enterText(amountField(), '1');
+      await tester.pumpAndSettle();
+      await tapShown(tester, startCountingButton);
+      expect(tally, findsOneWidget);
+      expect(await liveEntries(ranch.app), hasLength(1));
+    });
+
+    testWidgets('QA S07-9 AC1 (round 6): Save of a count with the same error '
+        'opens "More details" too', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.logPractice(ranch.spotlight.practiceKey));
+      await tapShown(tester, moreDetails);
+      await tester.enterText(amountField(), 'abc');
+      await tester.pumpAndSettle();
+      await tapShown(tester, moreDetails);
+      expect(moreOpen(tester), isFalse);
+      await tapSave(tester);
+      expect(moreOpen(tester), isTrue);
+      expect(await liveEntries(ranch.app), isEmpty);
+    });
+
+    testWidgets('QA S07-11 AC3 (round 6): a harvest\'s "Hunter" over 100 '
+        'characters under a closed "More details": Save opens it, shows the '
+        'error and writes nothing', (tester) async {
+      useTallScreen(tester);
+      final ranch = await HarvestRanch.make();
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.logPractice(ranch.harvest.practiceKey));
+      await openMoreDetails(tester);
+      await typeInto(
+        tester,
+        find.widgetWithText(TextFormField, 'Hunter'),
+        'x' * 101,
+      );
+      await tapShown(tester, moreDetails);
+      expect(harvestDetails, findsNothing);
+      await tapSave(tester);
+      expect(harvestDetails, findsOneWidget);
+      expect(find.text('Use 100 characters or fewer'), findsOneWidget);
+      expect(await liveEntries(ranch.app), isEmpty);
+    });
+
+    testWidgets('QA S07-11 AC3 (round 6): a harvest\'s antler field out of '
+        'range under a closed "More details": Save opens it; with the field '
+        'hidden by "Doe", it doesn\'t block', (tester) async {
+      useTallScreen(tester);
+      final ranch = await HarvestRanch.make();
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.logPractice(ranch.harvest.practiceKey));
+      await tapShown(tester, find.byKey(const ValueKey('harvest-sex-male')));
+      await openMoreDetails(tester);
+      await typeInto(tester, harvestField('harvest-measure-points_left'), '99');
+      await tapShown(tester, moreDetails);
+      expect(harvestDetails, findsNothing);
+      await tapSave(tester);
+      expect(harvestDetails, findsOneWidget);
+      expect(await liveEntries(ranch.app), isEmpty);
+
+      // Hidden by "Doe", its error doesn't count and nothing of it is
+      // written (S07-11 AC4).
+      await tapShown(tester, find.byKey(const ValueKey('harvest-sex-female')));
+      await tapSave(tester);
+      final saved = await liveEntries(ranch.app);
+      expect(saved, hasLength(1));
+      final record = await (ranch.db.select(
+        ranch.db.harvestRecords,
+      )..where((r) => r.logEntryId.equals(saved.single.id))).getSingle();
+      expect(record.measurements, '{}');
+    });
+
+    // D07-4 (S07-8, round 5): "Start counting" on "Edit entry" of a saved
+    // count (S07-9 AC1, Q249) saves through CensusService.update with
+    // `opened.featureIds: widget.featureIds` (`_saveStarted`), as the
+    // census Save does, so a link another writer added while the form was
+    // open is removed. Failed on the round 6 build; unskipped with the fix
+    // (developer, 2026-12-16).
+    testWidgets('QA S07-8 AC3 (round 6, D07-4): "Start counting" on "Edit '
+        'entry" of a saved count keeps a link another writer added while '
+        'the form was open', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final south = await ranch.map.feeder(ranch.property.id, 'South feeder');
+      final record = await ranch.logCount(
+        date: localDate(ranch.app.now),
+        featureIds: {ranch.northLoop.id},
+      );
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(record.entry.id));
+      await settle(
+        tester,
+        EntryFeatureRepository(
+          ranch.db,
+          clock: ranch.app.clock,
+          currentUserId: () async => 'other-user',
+        ).setFeatures(record.entry.id, {ranch.northLoop.id, south.id}),
+      );
+      await tester.pumpAndSettle();
+      await tapShown(tester, startCountingButton);
+      expect(tally, findsOneWidget);
+      expect(await linksOf(ranch, record.entry.id), {
+        ranch.northLoop.id,
+        south.id,
+      });
+      // Failed on the round 6 build: the south feeder's link was removed.
     });
   });
 }
