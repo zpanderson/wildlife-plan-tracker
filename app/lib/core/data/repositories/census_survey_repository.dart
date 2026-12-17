@@ -7,6 +7,7 @@ import '../../domain/census/count_lines.dart';
 import '../../domain/census/count_runs.dart' show LoggedRun;
 import '../../domain/census/census_validation.dart' show countTimeError;
 import '../../domain/ids.dart';
+import '../../domain/map/placement.dart' show readWorkDate;
 import '../../domain/write_refusal.dart';
 import '../census_fields.dart';
 import '../census_mappers.dart';
@@ -52,6 +53,10 @@ final class HarvestSummary extends EntryCensusSummary {
   final double? ageYears;
   final double? weightLb;
 }
+
+/// A census record's summary with its entry's date (S07-12): the night a
+/// count started, the day of an observation or a harvest (O77, O78).
+typedef DatedCensusSummary = ({DateTime date, EntryCensusSummary summary});
 
 /// Census surveys (S07-4; D57; census design 6.2 and 6.4): what a survey
 /// has beyond its entry, one row per entry, with the id derived from the
@@ -304,6 +309,74 @@ class CensusSurveyRepository extends StampedRepository {
       }
       return runs.values.toList();
     });
+  }
+
+  // -------------------------------------------------------------------------
+  // A property's census records by year (S07-12)
+
+  /// Property [propertyId]'s live census records whose live entry starts in
+  /// [fromYear] to [toYear], each with its entry's date (S07-12: the
+  /// season's counts, observations and harvests): a survey's method and
+  /// the sums of its live lines, or a harvest record's parts, as
+  /// [watchSummaries] reads them. An entry whose stored date isn't a real
+  /// date is left out. Emits again whenever an entry, a survey, a line or a
+  /// harvest record changes. In no order.
+  Stream<List<DatedCensusSummary>> watchSummariesInYears(
+    String propertyId, {
+    required int fromYear,
+    required int toYear,
+  }) {
+    String yearStart(int year) => '${year.toString().padLeft(4, '0')}-01-01';
+    return db
+        .customSelect(
+          "SELECT 'survey' AS kind, s.log_entry_id AS entry_id, "
+          'e.start_date AS start_date, '
+          's.method AS method, c.species_key AS species_key, '
+          'c.class_key AS class_key, SUM(c.count) AS total, '
+          'NULL AS quantity, NULL AS sex, NULL AS age_years, '
+          'NULL AS weight_lb '
+          'FROM census_surveys s '
+          'JOIN log_entries e ON e.id = s.log_entry_id '
+          'AND e.deleted_at IS NULL '
+          'LEFT JOIN census_counts c '
+          'ON c.survey_id = s.id AND c.deleted_at IS NULL '
+          'WHERE s.deleted_at IS NULL AND s.property_id = ?1 '
+          'AND e.start_date >= ?2 AND e.start_date < ?3 '
+          'GROUP BY s.id, c.species_key, c.class_key '
+          'UNION ALL '
+          "SELECT 'harvest', h.log_entry_id, e.start_date, NULL, "
+          'h.species_key, NULL, NULL, '
+          'h.quantity, h.sex, h.age_years, h.weight_lb '
+          'FROM harvest_records h '
+          'JOIN log_entries e ON e.id = h.log_entry_id '
+          'AND e.deleted_at IS NULL '
+          'WHERE h.deleted_at IS NULL AND h.property_id = ?1 '
+          'AND e.start_date >= ?2 AND e.start_date < ?3',
+          variables: [
+            Variable<String>(propertyId),
+            Variable<String>(yearStart(fromYear)),
+            Variable<String>(yearStart(toYear + 1)),
+          ],
+          readsFrom: {
+            db.logEntries,
+            db.censusSurveys,
+            db.censusCounts,
+            db.harvestRecords,
+          },
+        )
+        .watch()
+        .map((rows) {
+          final dates = <String, DateTime>{};
+          for (final row in rows) {
+            final date = readWorkDate(row.read<String>('start_date'));
+            if (date != null) dates[row.read<String>('entry_id')] = date;
+          }
+          return [
+            for (final summary in _readSummaries(rows).values)
+              if (dates[summary.entryId] case final date?)
+                (date: date, summary: summary),
+          ];
+        });
   }
 
   // -------------------------------------------------------------------------

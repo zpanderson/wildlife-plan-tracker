@@ -1506,7 +1506,8 @@ void main() {
         'Jan 10, 2026 · White-tailed deer',
         'Shot at Stand 3.',
         'Advice',
-        '72 white-tailed deer identified. TPWD recommends at least 100 for '
+        // With daylight observations: 72 + 9 (S07-12's reading, unified).
+        '81 white-tailed deer identified. TPWD recommends at least 100 for '
             'the ratios.',
         'Source: Appendix M: Herd Composition: An Essential Element of '
             'White-tailed Deer Population and Harvest Management in Central '
@@ -1596,8 +1597,9 @@ void main() {
     });
 
     test('S07-13 AC3: a count with no route, one naming two routes, and a '
-        'route without acres: "No route" and the names on the runs\' '
-        'lines, the reasons in the table, no note without a figure', () {
+        'route without acres: "No route" on the lines of the first two (as '
+        'the Entry screen reads them, S07-12), the reasons in the table, no '
+        'note without a figure', () {
       final routes = [
         routeFeature('r1'),
         routeFeature('r2', name: 'Creek Road', first: lineOf(5)),
@@ -1638,7 +1640,7 @@ void main() {
           'Season',
           'No visible acres for this route',
           'Aug 10, 2026 · No route',
-          'Aug 11, 2026 · North Loop, Creek Road',
+          'Aug 11, 2026 · No route',
           'Aug 12, 2026 · North Loop',
         ]),
       );

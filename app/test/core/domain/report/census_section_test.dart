@@ -263,7 +263,9 @@ void main() {
       expect(byEntry['e4']!.route, isA<NoRoute>());
       expect(byEntry['e4']!.acres.visibleAcres, isNull);
       expect(byEntry['e5']!.route, isA<SeveralRoutes>());
-      expect(byEntry['e5']!.routeNames, ['North Loop', 'Creek Road']);
+      // Several routes give no single route (rule 1): "No route" (S07-12).
+      expect(byEntry['e5']!.routeName, isNull);
+      expect(runLineText(byEntry['e5']!), 'Aug 14, 2026 · No route');
       expect(byEntry['e5']!.acres.visibleAcres, isNull);
       // Example F's season: (420 + 380) / (2 + 2) over the runs with acres.
       expect(census.deer.single.season.spotlight.acresPerDeer.acres, 800);
@@ -435,8 +437,8 @@ void main() {
   });
 
   group('S07-13 AC9: the advice that applies to the year', () {
-    test('S07-13 AC9: one count under 15 miles, two counts of North Loop '
-        'on Aug 12, 72 deer identified, the methods for deer, and "3 deer '
+    test('S07-13 AC9: one count under 15 miles, 72 deer identified, the '
+        'methods for deer, two counts of North Loop on Aug 12, and "3 deer '
         'harvested without age, weight or antler data.", in that order, '
         'each sourced or a Recommendation', () {
       final runs = [
@@ -486,14 +488,16 @@ void main() {
       expect(
         [for (final a in census.advice) a.text],
         [
+          // Unified at the merge of S07-12 (2026-12-16): the season's
+          // advice in `censusSeason`'s order, then the report's count.
           '2 of 3 counts. TPWD: a minimum of three counts, or 15 surveyed '
               'miles, each year.',
-          'Two counts of North Loop on Aug 12. If they are one count, delete '
-              'one: each adds its acres.',
           '72 white-tailed deer identified. TPWD recommends at least 100 for '
               'the ratios.',
           'For deer, TPWD asks for spotlight counts, daylight or incidental '
               'observations, and harvest data together.',
+          'Two counts of North Loop on Aug 12. If they are one count, delete '
+              'one: each adds its acres.',
           '3 deer harvested without age, weight or antler data.',
         ],
       );
@@ -501,9 +505,9 @@ void main() {
         [for (final a in census.advice) a.kind],
         [
           AdviceKind.sourced,
+          AdviceKind.sourced,
+          AdviceKind.sourced,
           AdviceKind.recommendation,
-          AdviceKind.sourced,
-          AdviceKind.sourced,
           AdviceKind.sourced,
         ],
       );
@@ -511,8 +515,10 @@ void main() {
         adviceSourceText(census.advice.first, census.references),
         startsWith('Source: Appendix A: Census (Edwards Plateau'),
       );
-      expect(adviceSourceText(census.advice[1], census.references), isNull);
-      expect(adviceText(census.advice[1]), startsWith('Recommendation: Two '));
+      expect(adviceSourceText(census.advice[3], census.references), isNull);
+      expect(adviceText(census.advice[3]), startsWith('Recommendation: Two '));
+      // The season's advice is the Entry screen's (S07-12), as it is.
+      expect(census.advice.take(4), census.season.advice);
     });
 
     test('S07-13 AC9: with three counts, 100 deer identified, all three '
