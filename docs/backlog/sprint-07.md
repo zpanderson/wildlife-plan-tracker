@@ -2174,7 +2174,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-8 The count's form (CEN-1, CEN-3)
 
-Status: Ready for QA (retest D07-4, D07-5; failed in QA round 5, 2026-12-15: D07-5, minor: a count added to new unplanned work whose "Location on map" names a line gets the last count's route beside it, so AC2 fails on that clause; D07-4, minor: "Edit entry" removes a link another writer added while the form was open, so AC3 fails on its D41 clause; AC1 and AC4 to AC11 pass; observations 18 and 19; `docs/qa/sprint-07-report.md`)
+Status: Done (QA round 7, 2026-12-17: D07-4 and D07-5 fixed; AC2 and AC3 pass in full, AC1 and AC4 to AC11 passed in round 5; no defect open; observations 18 and 19 (round 5) and 24; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, CEN-3, LOG-1, LOG-2, LOG-14, NFR-14, NFR-15, D2, D19, D37, D41, D42, D61, D64, O78; design 6.1 ("A spotlight count", "The count's form"), 6.4, 6.6
 
 As a landowner, I want to record a spotlight count's route, times,
@@ -3325,7 +3325,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-12 The herd figures on the count's entry (CEN-4)
 
-Status: Ready for QA
+Status: Done (QA round 7, 2026-12-17: AC1 to AC6 pass, no defect; observations 25 to 27; `docs/qa/sprint-07-report.md`)
 Traces: CEN-4, NFR-3, NFR-15, D10, D60, D61, D64, D65, O77, O83; design 6.1 ("The herd figures"), 6.3, 6.6
 
 As a landowner, I want to see acres per deer and the herd's ratios right
@@ -3607,7 +3607,7 @@ Nothing of this story's behavior changed.
 
 ### S07-13 Census in the report
 
-Status: Ready for QA (AC1 to AC11; AC5 added at the merge of S07-12; AC12 Needs device)
+Status: Failed QA (QA round 7, 2026-12-17: D07-6, minor: a count naming several routes reads "No route" on its line in the report where AC3 and "Texts and labels" say "North Loop, Creek Road", so AC3 fails on that clause; AC1, AC2 and AC4 to AC11 pass; AC12 Needs device (phone check 15); observations 25 to 27; `docs/qa/sprint-07-report.md`)
 Traces: RPT-1, RPT-2, CEN-4, CEN-6, D37, D51, D52, D53, D60, D65, O77; design 6.7; v0.6.0 observation 29
 
 As a landowner, I want my counts, observations and harvests in the

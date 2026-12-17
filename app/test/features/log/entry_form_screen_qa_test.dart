@@ -26,6 +26,12 @@
 // entry's fields (a count's "Counts as") or in a harvest's own and the
 // entry's fields it puts there ("Hunter"); and D07-4 (S07-8's) on "Start
 // counting" of a saved count (Q249), which saves through the same path.
+//
+// QA Sprint 7 round 7 (2026-12-17), D07-4's retest: the census Save keeps
+// a link another writer added while "Edit entry" was open, and removes the
+// one the user took off, for another survey too; "Start counting" on a
+// saved count does the same with its route changed; and a plain entry's
+// Save, which D07-4's fix left as it was (observation 24, as built).
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,6 +40,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/app/property_route.dart';
+import 'package:wildlife_plan_tracker/core/data/census_fields.dart'
+    show SurveyFields;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
@@ -41,6 +49,8 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
     show EntryFields;
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
+    show CensusMethods;
 import 'package:wildlife_plan_tracker/core/domain/attachments.dart'
     show receiptsSectionTitle;
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart'
@@ -52,7 +62,8 @@ import 'package:wildlife_plan_tracker/core/domain/reminders/notification_request
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
 import '../../support/census_form_helpers.dart';
-import '../../support/count_form_helpers.dart' show CountRanch, linksOf;
+import '../../support/count_form_helpers.dart'
+    show CountRanch, chooseRoute, linksOf, routeChoice;
 import '../../support/harvest_helpers.dart'
     show HarvestRanch, harvestDetails, harvestField, openMoreDetails, typeInto;
 import '../../support/tally_helpers.dart'
@@ -703,6 +714,170 @@ void main() {
         south.id,
       });
       // Failed on the round 6 build: the south feeder's link was removed.
+    });
+  });
+  group('QA S07-8 AC3 (round 7): D07-4 retested on each census Save', () {
+    /// Another writer (a later sync, say) sets entry [entryId]'s links to
+    /// [ids] while its "Edit entry" is open.
+    Future<void> otherWriterLinks(
+      WidgetTester tester,
+      CountRanch ranch,
+      String entryId,
+      Set<String> ids,
+    ) async {
+      await settle(
+        tester,
+        EntryFeatureRepository(
+          ranch.db,
+          clock: ranch.app.clock,
+          currentUserId: () async => 'other-user',
+        ).setFeatures(entryId, ids),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Chooses exactly [ids] in "Location on map".
+    Future<void> chooseLocations(
+      WidgetTester tester,
+      Iterable<String> ids,
+    ) async {
+      await tapShown(tester, find.byKey(const ValueKey('location-on-map')));
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      for (final id in ids) {
+        final box = find.byKey(ValueKey('picker-feature-$id'));
+        await tester.ensureVisible(box);
+        await tester.pumpAndSettle();
+        await tester.tap(box);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> typeNotes(WidgetTester tester, String text) async {
+      final notes = find.descendant(
+        of: find.widgetWithText(TextFormField, 'Notes'),
+        matching: find.byType(EditableText),
+      );
+      await tester.ensureVisible(notes);
+      await tester.pumpAndSettle();
+      await tester.enterText(notes, text);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('QA S07-8 AC3 (round 7, D07-4): "Edit entry" of another '
+        'survey: a link another writer adds while it is open stays when the '
+        'user takes one link off and saves; the one taken off goes, the '
+        'counts stay', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final south = await ranch.map.feeder(ranch.property.id, 'South feeder');
+      ranch.app.now = ranch.app.now.add(const Duration(seconds: 1));
+      final record = await censusServiceOf(ranch.app).add(
+        EntryFields(
+          propertyId: ranch.property.id,
+          practiceKey: ranch.camera.practiceKey,
+          activity: Activity.census,
+          startDate: DateTime.utc(2026, 8, 3),
+          amount: 1,
+          unit: ranch.camera.unit,
+        ),
+        const SurveyFields(
+          method: CensusMethods.custom,
+          methodName: 'Stand count',
+        ),
+        featureIds: {ranch.feeder.id, ranch.ranchRoad.id},
+        counts: {deerDoes: 2},
+      );
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(record.entry.id));
+      expect(otherSurveyPart, findsOneWidget);
+      await otherWriterLinks(tester, ranch, record.entry.id, {
+        ranch.feeder.id,
+        ranch.ranchRoad.id,
+        south.id,
+      });
+      expect(otherSurveyPart, findsOneWidget);
+      // The user takes Ranch Road off and changes the notes.
+      await chooseLocations(tester, [ranch.feeder.id]);
+      await typeNotes(tester, 'Checked the stand');
+      await tapSave(tester);
+
+      expect(find.byType(EditEntryScreen), findsNothing);
+      expect(await linksOf(ranch, record.entry.id), {
+        ranch.feeder.id,
+        south.id,
+      });
+      final survey = (await surveysOf(ranch.app, record.entry.id)).single;
+      expect(survey.methodName, 'Stand count');
+      expect(await countsOf(ranch.app, survey.id), {deerDoes: 2});
+    });
+
+    testWidgets('QA S07-8 AC3 (round 7, D07-4): "Start counting" on "Edit '
+        'entry" of a saved count with its route changed: the new route is '
+        'linked, the old one goes, the feeder stays and a link another '
+        'writer added while the form was open stays', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final south = await ranch.map.feeder(ranch.property.id, 'South feeder');
+      final record = await ranch.logCount(
+        date: localDate(ranch.app.now),
+        featureIds: {ranch.northLoop.id, ranch.feeder.id},
+      );
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(record.entry.id));
+      await otherWriterLinks(tester, ranch, record.entry.id, {
+        ranch.northLoop.id,
+        ranch.feeder.id,
+        south.id,
+      });
+      await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+      await tapShown(tester, startCountingButton);
+      expect(tally, findsOneWidget);
+      expect(await linksOf(ranch, record.entry.id), {
+        ranch.creekRoad.id,
+        ranch.feeder.id,
+        south.id,
+      });
+    });
+
+    testWidgets('QA S07-8 AC3 (round 7, as built, observation 24): a plain '
+        'entry\'s Save still removes a link another writer added while its '
+        '"Edit entry" was open (EntryService.update writes the form\'s set '
+        'whole; D07-4 fixed the census Save only)', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final south = await ranch.map.feeder(ranch.property.id, 'South feeder');
+      ranch.app.now = ranch.app.now.add(const Duration(seconds: 1));
+      final entry = await censusServiceOf(ranch.app).entryService.add(
+        EntryFields(
+          propertyId: ranch.property.id,
+          practiceKey: ranch.camera.practiceKey,
+          activity: Activity.census,
+          startDate: DateTime.utc(2026, 8, 3),
+          amount: 1,
+          unit: ranch.camera.unit,
+        ),
+        featureIds: [ranch.feeder.id],
+      );
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(otherSurveyPart, findsNothing);
+      await otherWriterLinks(tester, ranch, entry.id, {
+        ranch.feeder.id,
+        south.id,
+      });
+      await typeNotes(tester, 'Checked the cameras');
+      await tapSave(tester);
+
+      expect(find.byType(EditEntryScreen), findsNothing);
+      expect(
+        (await liveEntries(ranch.app)).single.notes,
+        'Checked the cameras',
+      );
+      // As built: the south feeder's link is removed (D41 wants it kept).
+      expect(await linksOf(ranch, entry.id), {ranch.feeder.id});
     });
   });
 }

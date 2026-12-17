@@ -55,6 +55,14 @@ void main() {
       fireImmediately: true,
     );
     await settle();
+    // QA Sprint 7 round 7 (2026-12-17): the first report now also waits
+    // for the species file, the references and five more tables (S07-13),
+    // and with other files loading beside it 30 ms wasn't always enough
+    // (the next line met the loading state once). Wait up to 5 s for the
+    // first value or error; what each test checks is unchanged.
+    for (var i = 0; i < 500 && (seen.isEmpty || seen.last.isLoading); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
   }
 
   setUp(() {

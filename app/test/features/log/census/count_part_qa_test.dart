@@ -5,6 +5,10 @@
 // the amount from its miles) after S07-8 and S07-10 were merged; "Edit
 // entry" and the row on a saved plain entry proposing nothing; the route's
 // advice never blocking Save; and "Counts as" after the route is changed.
+//
+// Round 7 (2026-12-17), D07-5's retest: a line the form already names is
+// the count's route alone, while a point or an area still takes the last
+// count's route, and the observers are proposed either way.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -12,10 +16,13 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_kinds.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart'
+    show AreaGeometry;
 
 import '../../../support/census_form_helpers.dart';
 import '../../../support/count_form_helpers.dart';
 import '../../../support/discard_helpers.dart';
+import '../../../support/feature_helpers.dart' show gp;
 import '../../../support/home_helpers.dart' show useTallScreen;
 import '../../../support/route_visibility_helpers.dart' show routeLine;
 import '../../../support/schedule_helpers.dart' show pushTo;
@@ -334,6 +341,112 @@ void main() {
       final entry = (await liveEntries(ranch.app)).last;
       expect(await linksOf(ranch, entry.id), {ranch.creekRoad.id});
       expect(entry.amount, 7.7);
+    });
+  });
+  group('QA S07-8 AC2 (round 7): D07-5 retested: a line on the form is the '
+      'route', () {
+    /// Unplanned census work on a property whose last count ran North Loop
+    /// with "Ana and Ben"; [chosen] picked in "Location on map", then the
+    /// row adds a count.
+    Future<CountRanch> countAfterChoosing(
+      WidgetTester tester,
+      Future<List<String>> Function(CountRanch ranch) chosen,
+    ) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      await ranch.logCount(
+        date: DateTime.utc(2026, 8, 20),
+        featureIds: {ranch.northLoop.id},
+        observers: 'Ana and Ben',
+      );
+      final ids = await chosen(ranch);
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.logUnplannedWork(Activity.census));
+      await tapShown(tester, find.byKey(const ValueKey('location-on-map')));
+      for (final id in ids) {
+        final box = find.byKey(ValueKey('picker-feature-$id'));
+        await tester.ensureVisible(box);
+        await tester.pumpAndSettle();
+        await tester.tap(box);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      await tapShown(tester, censusRow);
+      await tester.tap(kindOption(CensusKind.count));
+      await tester.pumpAndSettle();
+      expect(countPart, findsOneWidget);
+      return ranch;
+    }
+
+    /// Saves and returns the new count's links.
+    Future<Set<String>> savedLinks(
+      WidgetTester tester,
+      CountRanch ranch,
+    ) async {
+      await tapSave(tester);
+      expect(countPart, findsNothing);
+      final saved = (await liveEntries(ranch.app))
+          .singleWhere((entry) => entry.practiceKey == null);
+      expect(saved.performedBy, 'Ana and Ben');
+      return linksOf(ranch, saved.id);
+    }
+
+    testWidgets('QA S07-8 AC2 (round 7, D07-5): a road and a feeder chosen '
+        'first: "Route" is the road alone, the observers are proposed, no '
+        '"two routes" advice, and Save links the road and the feeder', (
+      tester,
+    ) async {
+      final ranch = await countAfterChoosing(
+        tester,
+        (ranch) async => [ranch.ranchRoad.id, ranch.feeder.id],
+      );
+      expect(routeText(tester), startsWith('Ranch Road · '));
+      expect(_textOf(tester, 'Observers'), 'Ana and Ben');
+      expect(find.textContaining('This count names'), findsNothing);
+      expect(await savedLinks(tester, ranch), {
+        ranch.ranchRoad.id,
+        ranch.feeder.id,
+      });
+    });
+
+    testWidgets('QA S07-8 AC2 (round 7, D07-5): the last count\'s own route '
+        'chosen first is the route, once', (tester) async {
+      final ranch = await countAfterChoosing(
+        tester,
+        (ranch) async => [ranch.northLoop.id],
+      );
+      expect(
+        routeText(tester),
+        'North Loop · 7.70 miles · 420.00 visible acres',
+      );
+      expect(find.textContaining('This count names'), findsNothing);
+      expect(await savedLinks(tester, ranch), {ranch.northLoop.id});
+    });
+
+    testWidgets('QA S07-8 AC2 (round 7, D07-5): an area chosen first (a food '
+        'plot) still takes the last count\'s route beside it, with the '
+        'observers', (tester) async {
+      late String plot;
+      final ranch = await countAfterChoosing(tester, (ranch) async {
+        plot = (await ranch.map.add(
+          ranch.property.id,
+          'East plot',
+          AreaGeometry.ring([
+            gp(30.00, -98.00),
+            gp(30.00, -98.01),
+            gp(30.01, -98.01),
+            gp(30.00, -98.00),
+          ]),
+        )).id;
+        return [plot];
+      });
+      expect(
+        routeText(tester),
+        'North Loop · 7.70 miles · 420.00 visible acres',
+      );
+      expect(_textOf(tester, 'Observers'), 'Ana and Ben');
+      expect(await savedLinks(tester, ranch), {plot, ranch.northLoop.id});
     });
   });
 }
