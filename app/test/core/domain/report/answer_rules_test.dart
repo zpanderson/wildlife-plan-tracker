@@ -365,12 +365,22 @@ void main() {
         final rule = field.fill?.known?.name;
         // A field the app fills from the year's facts (its own box, an
         // amount, dates, Part I and II) never carries; "Additional
-        // Information" (`workSummary`) does.
+        // Information" (`workSummary`) does. S07-14 (2026-12-17): so do the
+        // census items' blanks and boxes, whose copied answer the review
+        // compares with this year's records (design 6.7; S07-14 AC5).
+        const census = {
+          'censusSpecies',
+          'routeLength',
+          'routeVisibility',
+          'censusSummary',
+          'observedFrom',
+          'harvestHas',
+        };
         final isFact =
             key.startsWith('pwd888.part1.') ||
             key.startsWith('pwd888.part2.') ||
             field.key == 'checked' ||
-            (rule != null && rule != 'workSummary');
+            (rule != null && rule != 'workSummary' && !census.contains(rule));
         if (isFact) expect(spec.carry, isFalse, reason: key);
       }
       expect(answerSpec(bundled, 'pwd888.part3.member')!.carry, isTrue);
@@ -379,6 +389,10 @@ void main() {
           bundled,
           'pwd888.habitat.brush_management.additional',
         )!.carry,
+        isTrue,
+      );
+      expect(
+        answerSpec(bundled, 'pwd888.census.spotlight.route_length')!.carry,
         isTrue,
       );
     });

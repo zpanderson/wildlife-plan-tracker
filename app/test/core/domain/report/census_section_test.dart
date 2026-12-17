@@ -8,6 +8,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/harvest.dart'
+    show harvestRecordLines;
 import 'package:wildlife_plan_tracker/core/domain/census/herd_figures.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/route_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/species.dart';
@@ -660,6 +662,153 @@ void main() {
         isNull,
       );
       expect(adviceText(const Advice.sourced('Text.')), 'Text.');
+    });
+  });
+
+  group("S07-28: what a harvest record's row doesn't hold", () {
+    final species = resolveSpecies(whitetail, bundledSpecies);
+    CensusHarvestRecord record(ReportHarvest harvest) => CensusHarvestRecord(
+      harvest: harvest,
+      entry: censusEntry(harvest.entryId, harvest.date),
+      species: resolveSpecies(harvest.harvest.speciesKey, bundledSpecies),
+    );
+
+    test("S07-28 AC1: a buck's main beams, base circumferences and gross "
+        "score in one block, in the Entry screen's words and order, joined "
+        'with " · "; the points and the spread stay in the row', () {
+      final buck = record(
+        harvestOf(
+          'h1',
+          _d(2026, 11, 14),
+          sex: HarvestSexes.male,
+          ageYears: 3.5,
+          weightLb: 142,
+          weightKind: WeightKinds.fieldDressed,
+          measures: const {
+            HarvestMeasureKeys.pointsLeft: 4,
+            HarvestMeasureKeys.pointsRight: 4,
+            HarvestMeasureKeys.insideSpreadIn: 16.25,
+            HarvestMeasureKeys.mainBeamLeftIn: 18.5,
+            HarvestMeasureKeys.mainBeamRightIn: 18.25,
+            HarvestMeasureKeys.baseLeftIn: 4.5,
+            HarvestMeasureKeys.baseRightIn: 4.625,
+            HarvestMeasureKeys.grossScoreIn: 142.625,
+          },
+        ),
+      );
+      expect(
+        harvestOtherMeasuresText(buck),
+        'Main beam left: 18.5 in · Main beam right: 18.25 in · Base '
+        'circumference left: 4.5 in · Base circumference right: 4.625 in · '
+        'Gross score: 142.625 in',
+      );
+      // Each part is a line of the Entry screen's, never worded again.
+      final lines = harvestRecordLines(buck.row, species);
+      for (final part in harvestOtherMeasuresText(buck)!.split(' · ')) {
+        expect(lines, contains(part));
+      }
+    });
+
+    test('S07-28 AC2: a doe\'s "Lactating: Yes" or "Lactating: No"', () {
+      for (final (lactating, text) in [
+        (true, 'Lactating: Yes'),
+        (false, 'Lactating: No'),
+      ]) {
+        expect(
+          harvestOtherMeasuresText(
+            record(
+              harvestOf(
+                'h1',
+                _d(2026, 11, 14),
+                sex: HarvestSexes.female,
+                ageYears: 2.5,
+                weightLb: 98,
+                lactating: lactating,
+              ),
+            ),
+          ),
+          text,
+        );
+      }
+    });
+
+    test('S07-28 AC3: an age class, a weight type or a measure key this '
+        'build doesn\'t know, as the Entry screen shows them; an age class '
+        'beside the years and a weight type with no weight too, which the '
+        'row\'s cells leave out', () {
+      expect(
+        harvestOtherMeasuresText(
+          record(
+            harvestOf(
+              'h1',
+              _d(2026, 11, 14),
+              ageClass: 'subadult',
+              weightLb: 142,
+              weightKind: 'hanging',
+              measures: const {'beard_length_in': 10.5},
+            ),
+          ),
+        ),
+        'Age: subadult · Weight: 142 lb, hanging · beard_length_in: 10.5',
+      );
+      expect(
+        harvestOtherMeasuresText(
+          record(
+            harvestOf(
+              'h2',
+              _d(2026, 11, 14),
+              ageYears: 3.5,
+              ageClass: AgeClasses.adult,
+              weightKind: WeightKinds.live,
+            ),
+          ),
+        ),
+        'Age: 3.5 years · Adult · Weight: live',
+      );
+    });
+
+    test('S07-28 AC4: a record with none of these has no block: the '
+        "table's cells hold all of it", () {
+      expect(
+        harvestOtherMeasuresText(
+          record(
+            harvestOf(
+              'h1',
+              _d(2026, 11, 14),
+              sex: HarvestSexes.male,
+              ageYears: 3.5,
+              weightLb: 142,
+              weightKind: WeightKinds.fieldDressed,
+              quantity: 2,
+              measures: const {
+                HarvestMeasureKeys.pointsLeft: 4,
+                HarvestMeasureKeys.insideSpreadIn: 16.25,
+              },
+            ),
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        harvestOtherMeasuresText(
+          record(
+            harvestOf(
+              'h2',
+              _d(2026, 11, 14),
+              speciesKey: mourningDove,
+              quantity: 12,
+            ),
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        harvestOtherMeasuresText(
+          record(harvestOf('h3', _d(2026, 11, 14), ageClass: AgeClasses.adult)),
+        ),
+        isNull,
+        reason: 'the row says "Adult"',
+      );
     });
   });
 }

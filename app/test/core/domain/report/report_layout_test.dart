@@ -28,6 +28,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/census_section.dart'
+    show CensusReportTexts, harvestOtherMeasuresText;
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/font_metrics.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
@@ -1702,6 +1704,20 @@ void main() {
       expect(report.census!.runs, hasLength(25));
       expect(report.census!.lastYearRuns, hasLength(10));
       expect(report.census!.harvests, hasLength(25));
+      // S07-28 AC5: what a harvest row doesn't hold (the beams, bases and
+      // gross score at their longest, "Lactating", the age class beside the
+      // years, and the 100-character unknown key) prints under it, every
+      // character on the pages.
+      expect(worstMeasureKey.characters.length, 100);
+      final censusParagraphs = paragraphs(census);
+      for (final record in report.census!.harvests) {
+        final others = harvestOtherMeasuresText(record)!;
+        expect(others, contains('Gross score: 500 in'));
+        expect(others, contains('Main beam left: 99.999 in'));
+        expect(others, contains('Lactating: Yes'));
+        expect(others, contains('$worstMeasureKey: 10.5'));
+        expect(censusParagraphs, contains(others));
+      }
     });
   });
 
@@ -1728,6 +1744,75 @@ void main() {
       expect(
         entryLineText(markedEntry(LoggedSiteStatus.onSite)),
         isNot(endsWith('See Census.')),
+      );
+    });
+  });
+
+  group("S07-28: what a harvest row doesn't hold, under it", () {
+    test("S07-28 AC1, AC2, AC4: under the record's date and species, one "
+        'block before its notes: the beams, bases and gross score of a '
+        'buck; a doe\'s "Lactating: Yes"; nothing for a record the row '
+        'holds whole', () {
+      DateTime d(int month, int day) => DateTime.utc(2026, month, day);
+      final report = censusReportOf(
+        entries: [
+          censusEntry('h1', d(1, 10), notes: 'Shot at Stand 3.'),
+          censusEntry('h2', d(2, 1)),
+          censusEntry('h3', d(2, 2)),
+        ],
+        harvests: [
+          harvestOf(
+            'h1',
+            d(1, 10),
+            sex: HarvestSexes.male,
+            ageYears: 3.5,
+            weightLb: 142,
+            measures: const {
+              HarvestMeasureKeys.pointsLeft: 4,
+              HarvestMeasureKeys.insideSpreadIn: 16.25,
+              HarvestMeasureKeys.mainBeamLeftIn: 18.5,
+              HarvestMeasureKeys.mainBeamRightIn: 18.25,
+              HarvestMeasureKeys.baseLeftIn: 4.5,
+              HarvestMeasureKeys.baseRightIn: 4.625,
+              HarvestMeasureKeys.grossScoreIn: 142.625,
+            },
+          ),
+          harvestOf('h2', d(2, 1), sex: HarvestSexes.female, lactating: true),
+          harvestOf('h3', d(2, 2), speciesKey: mourningDove, quantity: 12),
+        ],
+      );
+      final blocks = blocksOf(laid(report), ReportSection.census);
+      final totals = blocks.indexWhere(
+        (b) => b is ReportParagraph && b.text.startsWith('Totals: '),
+      );
+      final advice = blocks.indexWhere(
+        (b) => b is ReportHeading && b.text == CensusReportTexts.advice,
+      );
+      final after = blocks
+          .sublist(totals + 1, advice < 0 ? blocks.length : advice)
+          .whereType<ReportParagraph>();
+      expect(
+        [for (final p in after) (p.text, p.style, p.indent)],
+        [
+          ('Jan 10, 2026 · White-tailed deer', ReportTextStyle.strong, 0.0),
+          (
+            'Main beam left: 18.5 in · Main beam right: 18.25 in · Base '
+                'circumference left: 4.5 in · Base circumference right: 4.625 '
+                'in · Gross score: 142.625 in',
+            ReportTextStyle.body,
+            entryIndent,
+          ),
+          ('Shot at Stand 3.', ReportTextStyle.body, entryIndent),
+          ('Feb 1, 2026 · White-tailed deer', ReportTextStyle.strong, 0.0),
+          ('Lactating: Yes', ReportTextStyle.body, entryIndent),
+        ],
+      );
+      // The table keeps its columns; the block is a paragraph, never a cell.
+      final rows = blocks.whereType<ReportRow>().toList();
+      expect(rows.first.cells, CensusReportTexts.harvestHeaders);
+      expect(
+        [for (final r in rows) ...r.cells].where((c) => c.contains('beam')),
+        isEmpty,
       );
     });
   });
@@ -1888,6 +1973,9 @@ final class _RunParts extends RecursiveAstVisitor<void> {
 
 /// The worst case's route and its property's own species (S07-13 AC6).
 const worstRouteId = 'route';
+
+/// A measure key this build doesn't know, at 100 characters (S07-28 AC5).
+final worstMeasureKey = longest(100, 'beard_length_in ');
 const worstSpeciesKey = 'custom.00000000-0000-4000-8000-000000000001';
 
 /// [length] characters of words, starting with [start].
@@ -2058,6 +2146,9 @@ ReportInputs worstCaseInputs({String plant = ''}) {
             HarvestMeasureKeys.pointsRight: 50,
             for (final key in HarvestMeasureKeys.all.skip(2)) key: 99.999,
             HarvestMeasureKeys.grossScoreIn: 500,
+            // S07-28 AC5: a measure this build doesn't know, its key at
+            // 100 characters.
+            worstMeasureKey: 10.5,
           },
         ),
   ];

@@ -248,7 +248,51 @@ String harvestNumberText(num value, int decimals) => switch (decimals) {
 /// with its key and its value as stored, in JSON ("beard_length_in: 10.5",
 /// `inside_spread_in: "wide"`). A word this
 /// build doesn't know is shown as stored. A part not recorded is left out.
-List<String> harvestRecordLines(HarvestInfo record, SpeciesInfo species) {
+List<String> harvestRecordLines(HarvestInfo record, SpeciesInfo species) => [
+  for (final line in harvestRecordLineParts(record, species)) line.text,
+];
+
+/// What a line of [harvestRecordLines] says, so the year's report can
+/// print the lines its harvest table doesn't hold (S07-28).
+enum HarvestLineKind {
+  /// "White-tailed deer · Buck".
+  species,
+
+  /// "Age: 3.5 years · Adult".
+  age,
+
+  /// "Weight: 142 lb, field dressed".
+  weight,
+
+  /// "Antler points: 4 left, 4 right".
+  points,
+
+  /// One of this build's inch measures ("Inside spread: 16.25 in"), its
+  /// key in [HarvestLine.key].
+  measure,
+
+  /// "Lactating: Yes".
+  lactating,
+
+  /// "Number harvested: 12".
+  quantity,
+
+  /// A stored measure this build doesn't know, or whose value isn't a
+  /// number, as stored ("beard_length_in: 10.5"), its key in
+  /// [HarvestLine.key].
+  asStored,
+}
+
+/// One line of [harvestRecordLines]: what it says, the measure's key for
+/// a measure, and its text.
+typedef HarvestLine = ({HarvestLineKind kind, String? key, String text});
+
+/// [harvestRecordLines], each line with what it says (S07-28): the same
+/// lines in the same order.
+List<HarvestLine> harvestRecordLineParts(
+  HarvestInfo record,
+  SpeciesInfo species,
+) {
   final measures = record.measurements;
   final sex = switch (record.sex) {
     HarvestSexes.male => harvestSexChips(species).male,
@@ -274,20 +318,36 @@ List<String> harvestRecordLines(HarvestInfo record, SpeciesInfo species) {
     if (left != null) '${harvestNumberText(left, 3)} left',
     if (right != null) '${harvestNumberText(right, 3)} right',
   ];
+  HarvestLine line(HarvestLineKind kind, String text, [String? key]) =>
+      (kind: kind, key: key, text: text);
   return [
-    [species.name, ?sex].join(' · '),
-    if (age.isNotEmpty) 'Age: ${age.join(' · ')}',
-    if (weight.isNotEmpty) 'Weight: ${weight.join(', ')}',
-    if (points.isNotEmpty) 'Antler points: ${points.join(', ')}',
+    line(HarvestLineKind.species, [species.name, ?sex].join(' · ')),
+    if (age.isNotEmpty) line(HarvestLineKind.age, 'Age: ${age.join(' · ')}'),
+    if (weight.isNotEmpty)
+      line(HarvestLineKind.weight, 'Weight: ${weight.join(', ')}'),
+    if (points.isNotEmpty)
+      line(HarvestLineKind.points, 'Antler points: ${points.join(', ')}'),
     for (final measure in harvestMeasures.skip(2))
       if (measures[measure.key] case final value?)
-        '${measure.lineLabel}: ${harvestNumberText(value, measure.decimals)} in',
+        line(
+          HarvestLineKind.measure,
+          '${measure.lineLabel}: '
+          '${harvestNumberText(value, measure.decimals)} in',
+          measure.key,
+        ),
     if (record.lactating case final lactating?)
-      '${HarvestTexts.lactating}: '
-          '${lactating ? HarvestTexts.yes : HarvestTexts.no}',
-    if (record.quantity > 1) '${HarvestTexts.quantity}: ${record.quantity}',
+      line(
+        HarvestLineKind.lactating,
+        '${HarvestTexts.lactating}: '
+        '${lactating ? HarvestTexts.yes : HarvestTexts.no}',
+      ),
+    if (record.quantity > 1)
+      line(
+        HarvestLineKind.quantity,
+        '${HarvestTexts.quantity}: ${record.quantity}',
+      ),
     for (final MapEntry(:key, :value) in measures.stored.entries)
       if (!HarvestMeasureKeys.all.contains(key) || measures[key] == null)
-        '$key: ${jsonEncode(value)}',
+        line(HarvestLineKind.asStored, '$key: ${jsonEncode(value)}', key),
   ];
 }

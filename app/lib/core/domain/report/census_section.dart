@@ -24,7 +24,12 @@ import '../census/census_season.dart';
 import '../census/count_lines.dart' show SurveyTotals;
 import '../census/count_runs.dart' show LoggedRun;
 import '../census/harvest.dart'
-    show ageClassLabel, harvestNumberText, weightKindLabel;
+    show
+        HarvestLineKind,
+        ageClassLabel,
+        harvestNumberText,
+        harvestRecordLineParts,
+        weightKindLabel;
 import '../census/herd_figures.dart';
 import '../census/herd_texts.dart' show HerdTexts;
 import '../census/route_rules.dart';
@@ -521,28 +526,7 @@ CensusSection? buildCensusSection(
         species: speciesOf(harvest.harvest.speciesKey),
       ),
   ]..sort(_byHarvest);
-  final byKey = <String, ({int quantity, int males, int females})>{};
-  for (final record in harvests) {
-    final row = record.row;
-    final now = byKey[row.speciesKey] ?? (quantity: 0, males: 0, females: 0);
-    byKey[row.speciesKey] = (
-      quantity: now.quantity + row.quantity,
-      males: now.males + (row.sex == HarvestSexes.male ? row.quantity : 0),
-      females:
-          now.females + (row.sex == HarvestSexes.female ? row.quantity : 0),
-    );
-  }
-  final harvestTotals = [
-    for (final key in _mostFirst({
-      for (final MapEntry(:key, :value) in byKey.entries) key: value.quantity,
-    }, speciesOf))
-      CensusHarvestTotal(
-        species: speciesOf(key),
-        quantity: byKey[key]!.quantity,
-        males: byKey[key]!.males,
-        females: byKey[key]!.females,
-      ),
-  ];
+  final harvestTotals = harvestTotalsOf(harvests, speciesOf);
 
   // The deer harvested without their data (S07-11's rule, counted).
   var deerWithoutData = 0;
@@ -576,6 +560,37 @@ CensusSection? buildCensusSection(
     advice: [...season.advice, ?harvestDataCountAdvice(deerWithoutData)],
     references: inputs.references,
   );
+}
+
+/// [harvests] by species (S07-13 AC3; S07-14's `censusSummary`): the
+/// numbers harvested and of them the males and females recorded, most
+/// first, then by name.
+List<CensusHarvestTotal> harvestTotalsOf(
+  Iterable<CensusHarvestRecord> harvests,
+  SpeciesInfo Function(String key) speciesOf,
+) {
+  final byKey = <String, ({int quantity, int males, int females})>{};
+  for (final record in harvests) {
+    final row = record.row;
+    final now = byKey[row.speciesKey] ?? (quantity: 0, males: 0, females: 0);
+    byKey[row.speciesKey] = (
+      quantity: now.quantity + row.quantity,
+      males: now.males + (row.sex == HarvestSexes.male ? row.quantity : 0),
+      females:
+          now.females + (row.sex == HarvestSexes.female ? row.quantity : 0),
+    );
+  }
+  return [
+    for (final key in _mostFirst({
+      for (final MapEntry(:key, :value) in byKey.entries) key: value.quantity,
+    }, speciesOf))
+      CensusHarvestTotal(
+        species: speciesOf(key),
+        quantity: byKey[key]!.quantity,
+        males: byKey[key]!.males,
+        females: byKey[key]!.females,
+      ),
+  ];
 }
 
 /// [counts]' keys, most first, then by name, then by key.
@@ -686,6 +701,40 @@ List<String> harvestRowCells(CensusHarvestRecord record) {
     spread == null ? '' : '${harvestNumberText(spread, 3)} in',
     record.hunter?.trim() ?? '',
   ];
+}
+
+/// What a harvest record holds that its table row doesn't (S07-28; D16,
+/// D53), as one block under the row, before the record's notes: the
+/// Entry screen's lines (`harvestRecordLineParts`, S07-11 AC8), in its
+/// order, joined with " · ": the main beams, the base circumferences and
+/// the gross score ("Main beam left: 18.5 in"); "Lactating: Yes"; the
+/// measures this build doesn't know or can't read, as stored
+/// ("beard_length_in: 10.5"); and the age or weight line when the row's
+/// cell can't hold it all: an age class beside the years, or one this
+/// build doesn't know ("Age: subadult"); a weight type with no weight, or
+/// one this build doesn't know ("Weight: 142 lb, hanging"). Null when
+/// there is none of these.
+String? harvestOtherMeasuresText(CensusHarvestRecord record) {
+  final row = record.row;
+  final parts = [
+    for (final line in harvestRecordLineParts(row, record.species))
+      if (switch (line.kind) {
+        HarvestLineKind.age =>
+          row.ageClass != null &&
+              (row.ageYears != null || row.knownAgeClass == null),
+        HarvestLineKind.weight =>
+          row.weightKind != null &&
+              (row.weightLb == null || row.knownWeightKind == null),
+        HarvestLineKind.measure =>
+          line.key != HarvestMeasureKeys.insideSpreadIn,
+        HarvestLineKind.lactating || HarvestLineKind.asStored => true,
+        HarvestLineKind.species ||
+        HarvestLineKind.points ||
+        HarvestLineKind.quantity => false,
+      })
+        line.text,
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 /// "4 white-tailed deer (1 buck, 3 does)", "12 mourning doves": a

@@ -27,7 +27,11 @@ final _sha256 = RegExp(r'^[0-9a-f]{64}$');
 /// and entries it doesn't read are left alone. A file with no `logo` entry
 /// has no logo, and one with no `layout` has none; a `layout` is read with
 /// design 6.4's tolerance (`form_page_file.dart`).
-FormDefinition parseFormDefinition(String json) {
+///
+/// [rules] are the fill rules this build knows: all of them by default. A
+/// test gives an older build's list to read a newer file as that build
+/// does (S07-14 AC3).
+FormDefinition parseFormDefinition(String json, {Set<FillRuleName>? rules}) {
   final Object? decoded;
   try {
     decoded = jsonDecode(json);
@@ -48,7 +52,7 @@ FormDefinition parseFormDefinition(String json) {
   if (!_segment.hasMatch(form)) {
     throw FormatException('Form file "form" is not a key segment: $form');
   }
-  final parser = _Parser(form);
+  final parser = _Parser(form, rules ?? FillRuleName.values.toSet());
   final parts = _list(decoded, 'parts', 'form file');
   return FormDefinition(
     format: format,
@@ -115,9 +119,12 @@ FormLogo _logo(Map<String, Object?> json) {
 }
 
 final class _Parser {
-  _Parser(this.form);
+  _Parser(this.form, this.rules);
 
   final String form;
+
+  /// The fill rules this build knows.
+  final Set<FillRuleName> rules;
   final _seen = <String>{};
   final _partKeys = <String>{};
 
@@ -203,7 +210,9 @@ final class _Parser {
       wordField: _optionalPositiveInt(json, 'wordField', where),
       options: options,
       carry: carry == true,
-      fill: json['fill'] == null ? null : _fill(_map(json, 'fill', where)),
+      fill: json['fill'] == null
+          ? null
+          : _fill(_map(json, 'fill', where), rules),
       fields: _fields(json, fullKey, where),
     );
   }
@@ -246,20 +255,24 @@ final class _Parser {
   }
 }
 
-/// A `fill` entry: a rule this build doesn't know, or whose parameters it
-/// can't read, is kept by name and fills nothing (design 6.4, D16).
-FillRule _fill(Map<String, Object?> json) {
+/// A `fill` entry: a rule this build doesn't know (not among [rules]), or
+/// whose parameters it can't read, is kept by name and fills nothing
+/// (design 6.4, D16).
+FillRule _fill(Map<String, Object?> json, Set<FillRuleName> rules) {
   final name = json['rule'];
   if (name is! String || name.isEmpty) {
     throw const FormatException('A "fill" entry has no "rule"');
   }
   var known = FillRuleName.fromName(name);
+  if (!rules.contains(known)) known = null;
   final unit = json['unit'];
   final number = json['number'];
   final featureType = json['featureType'];
   final activityName = json['activity'];
   final catalogKeys = json['catalogKeys'];
   final scope = json['scope'];
+  final from = json['from'];
+  final what = json['what'];
   final activity = activityName is String
       ? Activity.values.asNameMap()[activityName]
       : null;
@@ -271,6 +284,8 @@ FillRule _fill(Map<String, Object?> json) {
     FillRuleName.workDate => number is! int || number < 1,
     FillRuleName.featureCount => featureType is! String,
     FillRuleName.anyChecked => activity == null,
+    FillRuleName.observedFrom => from is! String || from.isEmpty,
+    FillRuleName.harvestHas => what is! String || what.isEmpty,
     _ => false,
   };
   if (unreadable) known = null;
@@ -283,6 +298,8 @@ FillRule _fill(Map<String, Object?> json) {
     activity: activity,
     catalogKeys: List.unmodifiable(keys),
     scope: scope is String ? scope : null,
+    from: from is String ? from : null,
+    what: what is String ? what : null,
   );
 }
 
