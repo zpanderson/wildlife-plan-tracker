@@ -76,7 +76,8 @@ final class _Mounted {
 }
 
 /// A tap made in this tally, for the undo bar: its class or species as
-/// named on its button or chip, and the count after it.
+/// named on its button or chip, and the number after it (a button's
+/// class count, a chip's species total; [undoBarCount]).
 final class _Tapped {
   _Tapped(this.tap, this.label, this.after);
 
@@ -112,7 +113,8 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final _ledger = TallyLedger();
 
-  /// Taps made in this tally, the last on top (AC4).
+  /// Taps made in this tally, the last on top (AC4). A "Set the count"
+  /// takes the taps of the pair it set out (S07-26).
   final _taps = <_Tapped>[];
 
   /// Species added with "+" in this tally, in order: each keeps its chip.
@@ -185,12 +187,18 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
   // Taps (AC3, AC4, AC6)
 
   /// A tap of [key]: shown at once, with a short vibration; its line is
-  /// written next (AC3).
-  void _tap(String surveyId, CountKey key, String label) {
+  /// written next (AC3). The undo bar names [label] with the button's
+  /// number after the tap, or with [chip] the chip's (S07-26).
+  void _tap(String surveyId, CountKey key, String label, {bool chip = false}) {
     if (_finishing) return;
     unawaited(HapticFeedback.lightImpact());
     final tap = _ledger.tap(key.speciesKey, key.classKey, newId());
-    final after = _ledger.shown(_lines).count(key.speciesKey, key.classKey);
+    final after = undoBarCount(
+      _ledger.shown(_lines),
+      key.speciesKey,
+      key.classKey,
+      chip: chip,
+    );
     setState(() => _taps.add(_Tapped(tap, label, after)));
     unawaited(_writeTap(surveyId, key, tap));
   }
@@ -283,14 +291,33 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
       _cover(false);
     }
     if (!asked.still) return;
-    if (value == null || value == current) return;
+    if (value == null) return;
     final key = (speciesKey: speciesKey, classKey: classKey ?? tallyChipClass);
-    try {
-      await census.setCount(surveyId, key, value - others);
-    } on Exception {
-      if (!asked.still) return;
-      _say(TallyTexts.countFailed);
+    // The pair's taps so far leave the undo history once the set is
+    // written, so "Undo" never reaches behind it (S07-26); a failed set
+    // leaves the history as it was. A set to the number shown writes
+    // nothing and takes them out all the same.
+    final setOver = [
+      for (final tapped in _taps)
+        if (tapped.tap.speciesKey == key.speciesKey &&
+            tapped.tap.classKey == key.classKey)
+          tapped,
+    ];
+    if (value != current) {
+      final alive = _Mounted(this);
+      try {
+        await census.setCount(surveyId, key, value - others);
+      } on Exception {
+        if (!asked.still) return;
+        _say(TallyTexts.countFailed);
+        return;
+      }
+      // The history is the tally's own, so it changes while the tally is
+      // mounted, even under another screen (D48).
+      if (!alive.still) return;
     }
+    if (setOver.isEmpty) return;
+    setState(() => _taps.removeWhere(setOver.contains));
   }
 
   /// "+" (AC6): the species picker (S07-5); the species picked is counted
@@ -317,7 +344,7 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
       return;
     }
     if (!_added.contains(picked.key)) _added.add(picked.key);
-    _tap(surveyId, key, picked.name);
+    _tap(surveyId, key, picked.name, chip: true);
   }
 
   // -------------------------------------------------------------------------
@@ -609,10 +636,12 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
     final others = total - shown.count(speciesKey, tallyChipClass);
     return _TallyChip(
       key: ValueKey('tally-chip-$speciesKey'),
-      onTap: () => _tap(surveyId, (
-        speciesKey: speciesKey,
-        classKey: tallyChipClass,
-      ), info.name),
+      onTap: () => _tap(
+        surveyId,
+        (speciesKey: speciesKey, classKey: tallyChipClass),
+        info.name,
+        chip: true,
+      ),
       onLongPress: () => _setCount(
         surveyId: surveyId,
         speciesKey: speciesKey,

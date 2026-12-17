@@ -1,5 +1,6 @@
 // S07-9: the tally's pure rules (core/domain/census/tally.dart): the
-// banner's line (AC11), the top line (AC7), the undo bar (AC4), "Set the
+// banner's line (AC11), the top line (AC7), the undo bar (AC4; S07-26 AC1,
+// the number after a chip's tap), "Set the
 // count"'s rule (AC5, AC6), the buttons' classes (AC3, Q255), and the
 // ledger that shows a tap before its line is read back (AC3, AC4; design
 // risk 2).
@@ -119,6 +120,37 @@ void main() {
       'tap: "Doe · 12"', () {
     expect(undoBarText('Doe', 12), 'Doe · 12');
     expect(undoBarText('Feral hog', 3), 'Feral hog · 3');
+  });
+
+  test("S07-26 AC1: a chip's tap names the chip's number after the tap, the "
+      "species' total (\"Feral hog · 6\"); a button's tap its class's count "
+      '("Doe · 12")', () {
+    // 3 boars and 2 unidentified feral hogs (the chip "Feral hog 5"), and
+    // 11 does, each with the tap counted by the ledger.
+    CountLine hog(String id, String classKey) => CountLine(
+      id: id,
+      speciesKey: 'feral_hog',
+      classKey: classKey,
+      count: 1,
+    );
+    final lines = [
+      for (var i = 0; i < 3; i++) hog('boar$i', _buck),
+      for (var i = 0; i < 2; i++) hog('hog$i', tallyChipClass),
+      for (var i = 0; i < 11; i++) _line('doe$i'),
+    ];
+    final ledger = TallyLedger();
+    ledger.tap('feral_hog', tallyChipClass, 'tap-hog');
+    final shown = ledger.shown(lines);
+    final hogs = undoBarCount(shown, 'feral_hog', tallyChipClass, chip: true);
+    expect(hogs, 6);
+    expect(undoBarText('Feral hog', hogs), 'Feral hog · 6');
+    // Not the class's count (3), which a button's tap of the same pair
+    // would name.
+    expect(undoBarCount(shown, 'feral_hog', tallyChipClass, chip: false), 3);
+
+    ledger.tap(_deer, _doe, 'tap-doe');
+    final doe = undoBarCount(ledger.shown(lines), _deer, _doe, chip: false);
+    expect(undoBarText('Doe', doe), 'Doe · 12');
   });
 
   group('S07-9 AC5, AC6: "Set the count"', () {

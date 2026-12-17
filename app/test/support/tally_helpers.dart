@@ -158,8 +158,8 @@ Future<CensusRecord> countInProgress(
 }
 
 /// The census write path over [app]'s database whose taps can be held
-/// ([gate]) or refused ([failWith]), and whose "Start" can be refused
-/// ([startFails]).
+/// ([gate]) or refused ([failWith]), and whose "Start" and "Set the count"
+/// can be refused ([startFails], [setFails]).
 class HeldCensus extends CensusService {
   HeldCensus(TestApp app) : this._(censusServiceOf(app));
 
@@ -175,6 +175,9 @@ class HeldCensus extends CensusService {
   /// While set, "Start" throws it instead of writing.
   Object? startFails;
 
+  /// While set, "Set the count" throws it instead of writing.
+  Object? setFails;
+
   /// How many taps were asked for.
   var taps = 0;
 
@@ -185,6 +188,12 @@ class HeldCensus extends CensusService {
     if (wait != null) await wait.future;
     if (failWith case final error?) throw error;
     return super.addTap(surveyId, key, lineId: lineId);
+  }
+
+  @override
+  Future<void> setCount(String surveyId, CountKey key, int count) async {
+    if (setFails case final error?) throw error;
+    return super.setCount(surveyId, key, count);
   }
 
   @override

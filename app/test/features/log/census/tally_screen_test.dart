@@ -3,6 +3,8 @@
 // count" (AC5), other species (AC6), the top line (AC7), the layout (AC8),
 // "Finish" (AC9), nothing lost (AC10), and D48's check (AC16). A count
 // that crosses midnight is tested in both zones (the sprint's dates rule).
+// S07-26: the undo bar after a chip's tap (AC1, AC2) and after "Set the
+// count" (AC3 to AC5).
 import 'dart:async';
 import 'dart:io';
 
@@ -438,6 +440,247 @@ void main() {
       );
       expect(await liveCounts(ranch, survey.id), {
         (speciesKey: 'coyote', classKey: 'unidentified'): 1,
+      });
+    });
+  });
+
+  group('S07-26: the undo bar after a chip and after a set', () {
+    const boars = (speciesKey: 'feral_hog', classKey: 'adultMale');
+
+    testWidgets("S07-26 AC1: a chip's tap names the chip's number after the "
+        'tap ("Feral hog · 6" beside "Feral hog 6"); a button\'s tap is '
+        'unchanged ("Doe · 12")', (tester) async {
+      useTallScreen(tester);
+      final (ranch, entryId) = await openTally(
+        tester,
+        counts: {hogsUnknown: 2, boars: 3, deerDoes: 11},
+      );
+      final survey = await liveSurveyOf(ranch.app, entryId);
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 5');
+      await tapAndSettle(tester, tallyChip('feral_hog'));
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 6');
+      expect(undoText(tester), 'Feral hog · 6');
+      expect(
+        find.descendant(of: undoBar, matching: find.text('Undo')),
+        findsOneWidget,
+      );
+      await tapAndSettle(tester, tallyButton(doeClass));
+      expect(undoText(tester), 'Doe · 12');
+      final counts = await liveCounts(ranch, survey.id);
+      expect(counts[hogsUnknown], 3);
+      expect(counts[boars], 3);
+      expect(counts[deerDoes], 12);
+    });
+
+    testWidgets('S07-26 AC1: "+" picking a species already on a chip names '
+        "the chip's number after the tap too", (tester) async {
+      useTallScreen(tester);
+      await openTally(tester, counts: {hogsUnknown: 2, boars: 3});
+      await tapAndSettle(tester, addSpeciesChip);
+      await tapAndSettle(
+        tester,
+        find.byKey(const ValueKey('species-pick-feral_hog')),
+      );
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 6');
+      expect(undoText(tester), 'Feral hog · 6');
+    });
+
+    testWidgets('S07-26 AC2: "Undo" of a chip\'s tap: the chip reads 5 and '
+        'the bar names the tap before, a button\'s or a chip\'s', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (ranch, entryId) = await openTally(
+        tester,
+        counts: {hogsUnknown: 2, boars: 3, deerDoes: 11},
+      );
+      final survey = await liveSurveyOf(ranch.app, entryId);
+      await tapAndSettle(tester, tallyButton(doeClass));
+      await tapAndSettle(tester, tallyChip('feral_hog'));
+      await tapAndSettle(tester, tallyChip('feral_hog'));
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 7');
+      expect(undoText(tester), 'Feral hog · 7');
+
+      await tapAndSettle(tester, undoButton);
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 6');
+      expect(undoText(tester), 'Feral hog · 6');
+      await tapAndSettle(tester, undoButton);
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 5');
+      expect(undoText(tester), 'Doe · 12');
+      final counts = await liveCounts(ranch, survey.id);
+      expect(counts[hogsUnknown], 2);
+      expect(counts[boars], 3);
+      expect(counts[deerDoes], 12);
+    });
+
+    testWidgets('S07-26 AC3: "Set the count" of Doe takes the Doe taps out '
+        'of the undo history: the bar names the latest tap of another class, '
+        'and "Undo" removes no line the set wrote', (tester) async {
+      useTallScreen(tester);
+      final (ranch, entryId) = await openTally(tester, counts: {deerDoes: 11});
+      final survey = await liveSurveyOf(ranch.app, entryId);
+      await tapAndSettle(tester, tallyButton(doeClass));
+      await tapAndSettle(tester, tallyButton(buckClass));
+      await tapAndSettle(tester, tallyButton(doeClass));
+      expect(undoText(tester), 'Doe · 13');
+
+      await longPressAndSettle(tester, tallyButton(doeClass));
+      await tester.enterText(setCountField, '5');
+      await tester.pump();
+      await tapAndSettle(tester, setCountConfirm);
+      expect(buttonCount(tester, doeClass), '5');
+      expect(undoText(tester), 'Buck · 1');
+
+      await tapAndSettle(tester, undoButton);
+      expect(buttonCount(tester, buckClass), '0');
+      expect(buttonCount(tester, doeClass), '5');
+      expect(undoBar, findsNothing);
+      expect(find.text("The count couldn't be saved."), findsNothing);
+      expect(await liveCounts(ranch, survey.id), {deerDoes: 5});
+    });
+
+    testWidgets('S07-26 AC3: a set that lowers the count below a tap whose '
+        'line is newest hides the bar: no "Undo" is refused', (tester) async {
+      useTallScreen(tester);
+      final (ranch, entryId) = await openTally(tester, counts: {deerDoes: 11});
+      final survey = await liveSurveyOf(ranch.app, entryId);
+      // The tap's line is the newest (the clock moves on first), so the set
+      // lowers it first.
+      ranch.app.now = ranch.app.now.add(const Duration(seconds: 1));
+      await tapAndSettle(tester, tallyButton(doeClass));
+      expect(undoText(tester), 'Doe · 12');
+      await longPressAndSettle(tester, tallyButton(doeClass));
+      await tester.enterText(setCountField, '5');
+      await tester.pump();
+      await tapAndSettle(tester, setCountConfirm);
+      expect(buttonCount(tester, doeClass), '5');
+      expect(undoBar, findsNothing);
+      expect(await liveCounts(ranch, survey.id), {deerDoes: 5});
+    });
+
+    testWidgets('S07-26 AC3: a set that raises the count hides the bar, so no '
+        '"Undo" lowers it; a tap after the set is undone to the set number', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (ranch, entryId) = await openTally(tester, counts: {deerDoes: 11});
+      final survey = await liveSurveyOf(ranch.app, entryId);
+      await tapAndSettle(tester, tallyButton(doeClass));
+      await longPressAndSettle(tester, tallyButton(doeClass));
+      await tester.enterText(setCountField, '20');
+      await tester.pump();
+      await tapAndSettle(tester, setCountConfirm);
+      expect(buttonCount(tester, doeClass), '20');
+      expect(undoBar, findsNothing);
+      expect(await liveCounts(ranch, survey.id), {deerDoes: 20});
+
+      await tapAndSettle(tester, tallyButton(doeClass));
+      expect(undoText(tester), 'Doe · 21');
+      await tapAndSettle(tester, undoButton);
+      expect(buttonCount(tester, doeClass), '20');
+      expect(undoBar, findsNothing);
+      expect(await liveCounts(ranch, survey.id), {deerDoes: 20});
+    });
+
+    testWidgets('S07-26 AC3 (reading): "Set" with the number shown writes '
+        'nothing and takes the taps out all the same; "Cancel" keeps them', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (ranch, entryId) = await openTally(tester, counts: {deerDoes: 11});
+      final survey = await liveSurveyOf(ranch.app, entryId);
+      await tapAndSettle(tester, tallyButton(doeClass));
+      await longPressAndSettle(tester, tallyButton(doeClass));
+      await tapAndSettle(tester, setCountCancel);
+      expect(undoText(tester), 'Doe · 12');
+
+      await longPressAndSettle(tester, tallyButton(doeClass));
+      expect(tester.widget<TextField>(setCountField).controller!.text, '12');
+      await tapAndSettle(tester, setCountConfirm);
+      expect(buttonCount(tester, doeClass), '12');
+      expect(undoBar, findsNothing);
+      expect(await liveCounts(ranch, survey.id), {deerDoes: 12});
+      expect(await linesOf(ranch.app, survey.id), hasLength(2));
+    });
+
+    testWidgets("S07-26 AC4: a chip's \"Set the count\" takes the chip's taps "
+        'out of the history in the same way; the taps of other pairs stay', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (ranch, entryId) = await openTally(
+        tester,
+        counts: {hogsUnknown: 2, boars: 3, deerDoes: 11},
+      );
+      final survey = await liveSurveyOf(ranch.app, entryId);
+      await tapAndSettle(tester, tallyButton(doeClass));
+      await tapAndSettle(tester, tallyChip('feral_hog'));
+      await tapAndSettle(tester, tallyChip('feral_hog'));
+      expect(undoText(tester), 'Feral hog · 7');
+
+      await longPressAndSettle(tester, tallyChip('feral_hog'));
+      await tester.enterText(setCountField, '4');
+      await tester.pump();
+      await tapAndSettle(tester, setCountConfirm);
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 4');
+      expect(undoText(tester), 'Doe · 12');
+
+      await tapAndSettle(tester, undoButton);
+      expect(buttonCount(tester, doeClass), '11');
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 4');
+      expect(undoBar, findsNothing);
+      final counts = await liveCounts(ranch, survey.id);
+      expect(counts[hogsUnknown], 1);
+      expect(counts[boars], 3);
+      expect(counts[deerDoes], 11);
+    });
+
+    testWidgets('S07-26 AC5: a "Set the count" that fails says "The count '
+        'couldn\'t be saved." and leaves the history as it was', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      late HeldCensus held;
+      final (ranch, entryId) = await openTally(
+        tester,
+        counts: {hogsUnknown: 2, deerDoes: 11},
+        census: (ranch) => held = HeldCensus(ranch.app),
+      );
+      final survey = await liveSurveyOf(ranch.app, entryId);
+      await tapAndSettle(tester, tallyChip('feral_hog'));
+      await tapAndSettle(tester, tallyButton(doeClass));
+      expect(undoText(tester), 'Doe · 12');
+      held.setFails = WriteRefused(WriteRefusalReason.invalid, 'refused');
+
+      // A chip's failed set (first: the message then covers the chips).
+      await longPressAndSettle(tester, tallyChip('feral_hog'));
+      await tester.enterText(setCountField, '9');
+      await tester.pump();
+      await tapAndSettle(tester, setCountConfirm);
+      expect(find.text("The count couldn't be saved."), findsOneWidget);
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 3');
+      expect(undoText(tester), 'Doe · 12');
+
+      // A button's failed set.
+      await longPressAndSettle(tester, tallyButton(doeClass));
+      await tester.enterText(setCountField, '5');
+      await tester.pump();
+      await tapAndSettle(tester, setCountConfirm);
+      expect(find.text("The count couldn't be saved."), findsOneWidget);
+      expect(buttonCount(tester, doeClass), '12');
+      expect(undoText(tester), 'Doe · 12');
+
+      // "Undo" still reaches both taps.
+      held.setFails = null;
+      await tapAndSettle(tester, undoButton);
+      expect(buttonCount(tester, doeClass), '11');
+      expect(undoText(tester), 'Feral hog · 3');
+      await tapAndSettle(tester, undoButton);
+      expect(chipText(tester, 'feral_hog'), 'Feral hog 2');
+      expect(undoBar, findsNothing);
+      expect(await liveCounts(ranch, survey.id), {
+        hogsUnknown: 2,
+        deerDoes: 11,
       });
     });
   });

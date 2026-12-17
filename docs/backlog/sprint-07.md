@@ -4505,7 +4505,7 @@ backup or a later sync can bring one.
 
 ### S07-26 The tally's undo bar after a chip's tap and after "Set the count"
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-3, LOG-1, D58, D62; S07-9 AC4 to AC6, its reading 3; QA round 6's observations 21 and 22
 Added by the analyst on 2026-12-16.
 
@@ -4551,6 +4551,87 @@ removes a line the set kept.
 - The bar's text pattern is "Texts and labels"' ("the label · the count
   after the tap · Undo"); the chip's case is added there.
 - No schema change; nothing stored changes.
+
+**Handoff** (developer, 2026-12-17)
+
+Built on `99b6334`. AC1 to AC6 are built. Paths under `app/`. No schema
+change, nothing stored changes, no package added. The ledger
+(`TallyLedger`) is unchanged, so S07-9 AC3's rules hold, and QA round 6's
+four ordering tests in `tally_screen_qa_test.dart` pass unchanged.
+
+What changed:
+
+- `lib/core/domain/census/tally.dart`: `undoBarCount(shown, speciesKey,
+  classKey, chip:)`, the number the bar names after a tap: a button's
+  class count, a chip's species total (AC1). `undoBarText` is unchanged.
+- `lib/features/log/census/tally_screen.dart`: `_tap` takes `chip:` (a
+  chip's tap and "+" picking a species other than the main one name the
+  chip's number; "+" picking the main species is the "Unidentified"
+  button's tap, as before). `_setCount` takes the pair's taps out of the
+  undo history once the set is written: the taps in the history when
+  "Set" was tapped, so a tap made while the write runs stays (AC3, AC4);
+  a failed set returns before that, leaving the history as it was (AC5).
+  The check after the write is a `_Mounted` token, as `_writeTap`'s is
+  (D48: the history is the tally's own).
+- `test/support/tally_helpers.dart`: `HeldCensus.setFails`, a "Set the
+  count" that throws (AC5).
+- No other file changed. The "Texts and labels" line for the chip's case
+  ("Feral hog · 6 · Undo") and the "after 'Set the count'" note on the
+  undo bar's row were already there (the analyst's, 2026-12-16), so that
+  table is unchanged.
+
+Tests, by AC:
+
+1. `test/core/domain/census/tally_test.dart`, "S07-26 AC1" (1: 3 boars, 2
+   unidentified hogs and the tap give 6, not the class's 3; a Doe tap
+   gives 12). `test/features/log/census/tally_screen_test.dart`, group
+   "S07-26: the undo bar after a chip and after a set", "S07-26 AC1" (2:
+   the chip's tap "Feral hog 6" and "Feral hog · 6", then a Doe tap "Doe ·
+   12"; "+" picking feral hog names "Feral hog · 6").
+2. Same group, "S07-26 AC2" (1: Doe, chip, chip; "Undo" twice: the chip
+   reads 6 then 5, the bar "Feral hog · 6" then "Doe · 12").
+3. Same group, "S07-26 AC3" (3: Doe, Buck, Doe, then Doe set to 5: the bar
+   "Buck · 1", its "Undo" leaves 5 and hides the bar; a set lowering below
+   the tap's newest line hides the bar, no refused "Undo"; a set raising
+   to 20 hides the bar, and a tap after it undoes to 20), and "S07-26 AC3
+   (reading)" (1, reading 1 below).
+4. Same group, "S07-26 AC4" (1: Doe, chip, chip, the chip set to 4: the
+   bar "Doe · 12", its "Undo" leaves the hogs at 4 and hides the bar).
+5. Same group, "S07-26 AC5" (1: a chip's and a button's failed set each
+   say "The count couldn't be saved.", the bar still "Doe · 12"; "Undo"
+   then reaches both taps).
+6. `test/features/log/census/tally_screen_qa_test.dart`: QA's three
+   "(as built, observation 21/22)" tests deleted, with their two groups;
+   the header comment says so. The four round 6 ordering tests are
+   untouched.
+
+Eight of the nine new widget tests fail on the old `tally_screen.dart`
+(checked); AC5's passes there, as the old build kept the history too.
+
+How to verify: `flutter test test/core/domain/census/tally_test.dart
+test/features/log/census/tally_screen_test.dart
+test/features/log/census/tally_screen_qa_test.dart` (62 tests); on the
+phone, S07-9 AC17's count with a chip and a long press.
+
+Checks (from `app/`): `flutter analyze` no issues; `dart format
+--set-exit-if-changed lib test tool` clean; `build_runner` not needed.
+The three files above pass in `TZ=UTC`, `TZ=America/Chicago` and
+`TZ=Australia/Sydney` (62 passed each). Committed shards, one at a time,
+`TMPDIR` on disk (`dart run tool/test_shards.dart --shard k --of 3 --run
+-- --concurrency=2`): shard 1 of 3, 283 files,
+3,920 passed and 2 skipped; shard 2 of 3, 282 files, 3,977 passed and 4
+skipped; shard 3 of 3, 282 files, 3,797 passed and 10 skipped (847
+files, all passed). Shard 1's first run was stopped by a container
+restart, not a failure, and was run again whole.
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. "Set" with the number already shown writes nothing (as before) and
+   still takes the pair's taps out of the history, so "Undo" never
+   reaches behind a count the user confirmed; "Cancel" keeps them.
+2. A Set takes out only the taps of the pair it wrote (a chip's:
+   the species' `unidentified` taps, the only ones a chip makes); the
+   bar then names the latest remaining tap, or hides.
 
 ### S07-27 Lists and "Edit entry" keep what they show while census lines load
 
