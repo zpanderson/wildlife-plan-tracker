@@ -14,13 +14,18 @@ import '../domain/activity.dart';
 import '../domain/census/census_kinds.dart';
 import '../domain/census/census_line.dart';
 import '../domain/census/census_records.dart';
+import '../domain/census/census_season.dart';
 import '../domain/census/count_lines.dart';
 import '../domain/census/count_runs.dart' show LoggedRun, linkedShapes;
+import '../domain/census/herd_figures.dart'
+    show IncidentalObservation, censusYearOf;
 import '../domain/census/route_rules.dart' show OneRoute, runRouteOf;
 import '../domain/census/species.dart';
 import '../domain/census/species_list.dart';
 import '../domain/entry_rules.dart';
+import '../domain/map/feature_details.dart' show NamedFeature;
 import '../platform/screen_awake.dart';
+import 'route_visibility.dart';
 
 /// Property [propertyId]'s `property_species` rows (S07-4 AC10) as the
 /// species rules read them, emitted again on each change.
@@ -394,6 +399,135 @@ final countInProgressProvider =
           date: row.startDate,
           startMinute: run.startMinute,
           routeName: route.value,
+        ),
+      );
+    });
+
+// ---------------------------------------------------------------------------
+// The herd figures' season (S07-12; CEN-4, D60, O77)
+
+/// A census season: a property and a calendar year (O77).
+typedef CensusSeasonKey = ({String propertyId, int year});
+
+/// Property [propertyId]'s map features, deleted ones included, as they
+/// change: a count's route may since have been deleted (rule 1).
+final _seasonFeaturesProvider = StreamProvider.autoDispose
+    .family<List<StoredMapFeature>, String>(
+      (ref, propertyId) => ref
+          .watch(mapFeatureRepositoryProvider)
+          .watchForProperty(propertyId, includeDeleted: true),
+      retry: noRetry,
+    );
+
+/// The season's and last year's census records with their dates, as they
+/// change.
+final _seasonSummariesProvider = StreamProvider.autoDispose
+    .family<List<DatedCensusSummary>, CensusSeasonKey>(
+      (ref, key) => ref
+          .watch(censusServiceProvider)
+          .surveys
+          .watchSummariesInYears(
+            key.propertyId,
+            fromYear: key.year - 1,
+            toYear: key.year,
+          ),
+      retry: noRetry,
+    );
+
+/// Property `propertyId`'s census season `year` (S07-12 AC1 to AC3; design
+/// 6.1, "The herd figures"): the year's spotlight counts, each read with
+/// its route and the measurement in effect on its date, each deer
+/// species' pooled figures, last year's, and the season's advice
+/// ([CensusSeason]). Both blocks of a count's Entry screen read it (the
+/// count's own figures by its entry id, and the season's); only that
+/// screen reads it, so Home and Entries never build it (NFR-3).
+///
+/// It reads the rows and hands them to S07-3's rules through
+/// `seasonRunOf` and `censusSeason`; it works nothing out itself. An error
+/// when the counts, the map, the records, a route's measurements or the
+/// species list can't be read; loading until each has been read.
+final censusSeasonProvider = Provider.autoDispose
+    .family<AsyncValue<CensusSeason>, CensusSeasonKey>((ref, key) {
+      final runs = ref.watch(spotlightRunsProvider(key.propertyId));
+      final features = ref.watch(_seasonFeaturesProvider(key.propertyId));
+      final summaries = ref.watch(_seasonSummariesProvider(key));
+      final species = ref.watch(propertySpeciesListProvider(key.propertyId));
+      for (final value in <AsyncValue<Object>>[
+        runs,
+        features,
+        summaries,
+        species,
+      ]) {
+        if (value case AsyncError(:final error, :final stackTrace)) {
+          return AsyncError(error, stackTrace);
+        }
+      }
+      if (!runs.hasValue ||
+          !features.hasValue ||
+          !summaries.hasValue ||
+          !species.hasValue) {
+        return const AsyncLoading();
+      }
+      final named = <String, NamedFeature>{
+        for (final feature in features.requireValue)
+          feature.id: (info: feature.info, deleted: feature.deletedAt != null),
+      };
+      final logged = [
+        for (final run in runs.requireValue)
+          if (censusYearOf(run.date) >= key.year - 1 &&
+              censusYearOf(run.date) <= key.year)
+            run,
+      ];
+      final rows = {
+        for (final id in seasonLineIds(
+          logged,
+          named,
+          fromYear: key.year - 1,
+          toYear: key.year,
+        ))
+          id: ref.watch(routeMeasurementsProvider(id)),
+      };
+      for (final value in rows.values) {
+        if (value case AsyncError(:final error, :final stackTrace)) {
+          return AsyncError(error, stackTrace);
+        }
+      }
+      if (rows.values.any((value) => !value.hasValue)) {
+        return const AsyncLoading();
+      }
+      final measurements = {
+        for (final MapEntry(:key, :value) in rows.entries)
+          key: routeRuleMeasurements(value.requireValue),
+      };
+      final dated = summaries.requireValue;
+      final totals = {
+        for (final (date: _, :summary) in dated)
+          if (summary is SurveySummary) summary.entryId: summary.totals,
+      };
+      return AsyncData(
+        censusSeason(
+          year: key.year,
+          runs: [
+            for (final run in logged)
+              seasonRunOf(
+                run,
+                totals: totals[run.entryId] ?? SurveyTotals.empty,
+                features: named,
+                measurements: measurements,
+              ),
+          ],
+          observations: [
+            for (final (:date, :summary) in dated)
+              if (summary case SurveySummary(:final method, :final totals)
+                  when method == CensusMethods.incidental)
+                IncidentalObservation(date: date, totals: totals),
+          ],
+          harvests: [
+            for (final (:date, :summary) in dated)
+              if (summary case HarvestSummary(:final speciesKey))
+                (date: date, speciesKey: speciesKey),
+          ],
+          species: species.requireValue,
         ),
       );
     });

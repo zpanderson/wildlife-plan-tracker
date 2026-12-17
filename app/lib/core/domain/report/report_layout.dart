@@ -28,7 +28,7 @@ import '../census/census_advice.dart' show smallAcreagesNote;
 import '../census/census_kinds.dart' show CensusKind;
 import '../census/census_texts.dart' show censusKindLabel;
 import '../census/count_texts.dart' show countWeatherLine, routeChoiceText;
-import '../census/figure_texts.dart';
+import '../census/herd_texts.dart';
 import '../census/observation.dart' show observedFromLabel, observedFromLine;
 import '../census/species.dart' show ClassLabel;
 import '../advice.dart';
@@ -1167,21 +1167,24 @@ final class _ReportLayouter {
         ..add(const ReportGap(3))
         ..add(
           _paragraph(
-            seasonHeading(year, census.runs.length, census.seasonMiles),
+            seasonHeading(census.season),
             style: ReportTextStyle.strong,
           ),
         )
         ..add(_paragraph(acresPerDeerLine(season), indent: entryIndent))
         ..add(
           _paragraph(
-            bucksToDoesLine(species, season.ratios),
+            bucksToDoesLine(season.ratios, species),
             indent: entryIndent,
           ),
         )
         ..add(_paragraph(fawnsPerDoeLine(season.ratios), indent: entryIndent));
       if (lastYear != null) {
         blocks.add(
-          _paragraph(lastYearLine(year - 1, lastYear), indent: entryIndent),
+          _paragraph(
+            lastYearLine(year - 1, census.season.lastYearRuns, lastYear),
+            indent: entryIndent,
+          ),
         );
       }
       // TPWD's note beside every acres per deer figure (design 6.6).
@@ -1326,7 +1329,7 @@ final class _ReportLayouter {
       blocks
         ..add(const ReportGap(3))
         ..add(_heading(species.name, ReportTextStyle.groupHeading))
-        ..add(_paragraph(withDaylightLine(species, ratios)));
+        ..add(_paragraph(daylightLine(ratios, species)));
     }
     return blocks;
   }

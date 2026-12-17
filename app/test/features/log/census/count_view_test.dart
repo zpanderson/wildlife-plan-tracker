@@ -209,7 +209,27 @@ void main() {
         findsOneWidget,
       );
       // A count with two routes has no route of its own: no "Two counts".
-      expect(find.textContaining('Two counts of'), findsNothing);
+      // S07-12 (2026-12-16): the count's part says nothing of it; the
+      // season's advice under it names the year's two counts of North Loop
+      // (S07-12 AC2), so the finder is the count's part's advice, and the
+      // season's is checked beside it.
+      expect(
+        find.descendant(
+          of: viewAdvice,
+          matching: find.textContaining('Two counts of'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('season-advice')),
+          matching: find.text(
+            'Two counts of North Loop on Aug 12. If they are one count, '
+            'delete one: each adds its acres.',
+          ),
+        ),
+        findsOneWidget,
+      );
       await tester.pageBack();
       await tester.pumpAndSettle();
 

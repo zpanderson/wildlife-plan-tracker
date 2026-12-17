@@ -2,10 +2,10 @@
 // that changed after its visible acres were measured (design 6.6;
 // Recommendation, O18; based on Appendix L). S07-8 AC2, AC6: a count's
 // counting rules and advice, each at its edges. S07-11 AC9: the data TPWD
-// asks of each deer harvested. S07-13 AC9: a season's advice in the
-// report (the counts' minimum, the deer identified, the methods for deer,
-// the deer harvested without their data, and the note on small acreages),
-// each at its edges.
+// asks of each deer harvested. S07-12 AC2: the season's advice, each at
+// its edges (3 counts, 15.00 miles, 100 identified), and TPWD's note on small
+// acreages. S07-13 AC9: the report's count of the deer harvested without
+// their data.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -571,89 +571,10 @@ void main() {
     });
   });
 
-  group("S07-13 AC9: a season's advice", () {
-    test('S07-13 AC9: "1 of 3 counts" and "2 of 3 counts" under 15.00 '
-        'miles, sourced to Appendix A; nothing with no count, three counts, '
-        'or 15.00 miles (as shown, 14.995 is 15.00)', () {
-      final one = seasonCountsAdvice(runs: 1, miles: 7.7);
-      expect(
-        one?.text,
-        '1 of 3 counts. TPWD: a minimum of three counts, or 15 surveyed '
-        'miles, each year.',
-      );
-      expect(one?.kind, AdviceKind.sourced);
-      expect(one?.referenceId, ReferenceIds.tpwdGuidelinesEpxtAppendixACensus);
-      expect(
-        seasonCountsAdvice(runs: 2, miles: 14.99)?.text,
-        startsWith('2 of 3 counts. '),
-      );
-      expect(seasonCountsAdvice(runs: 2, miles: null), isNotNull);
-      expect(seasonCountsAdvice(runs: 0, miles: null), isNull);
-      expect(seasonCountsAdvice(runs: 3, miles: 3), isNull);
-      expect(seasonCountsAdvice(runs: 2, miles: 15), isNull);
-      expect(seasonCountsAdvice(runs: 1, miles: 14.995), isNull);
-      expect(seasonCountsAdvice(runs: 1, miles: 14.994), isNotNull);
-    });
-
-    test('S07-13 AC9: "72 white-tailed deer identified. TPWD recommends at '
-        'least 100 for the ratios." under 100, sourced to Appendix M; the '
-        'species\' singular after 1; nothing at 100', () {
-      String whitetail(int n) => '$n white-tailed deer';
-      final advice = identifiedDeerAdvice(counted: whitetail, identified: 72);
-      expect(
-        advice?.text,
-        '72 white-tailed deer identified. TPWD recommends at least 100 for '
-        'the ratios.',
-      );
-      expect(advice?.referenceId, ReferenceIds.tpwdGuidelinesEpxtAppendixM);
-      expect(
-        identifiedDeerAdvice(
-          counted: (n) => '$n ${n == 1 ? 'duck' : 'ducks'}',
-          identified: 1,
-        )?.text,
-        startsWith('1 duck identified.'),
-      );
-      expect(
-        identifiedDeerAdvice(counted: whitetail, identified: 99),
-        isNotNull,
-      );
-      expect(identifiedDeerAdvice(counted: whitetail, identified: 100), isNull);
-    });
-
-    test('S07-13 AC9: the methods for deer with one or two of the three, '
-        'none with all three or none', () {
-      const text =
-          'For deer, TPWD asks for spotlight counts, daylight or incidental '
-          'observations, and harvest data together.';
-      for (final (spotlight, observations, harvest, advises) in [
-        (true, false, false, true),
-        (false, true, false, true),
-        (false, false, true, true),
-        (true, true, false, true),
-        (true, false, true, true),
-        (false, true, true, true),
-        (true, true, true, false),
-        (false, false, false, false),
-      ]) {
-        final advice = deerMethodsAdvice(
-          spotlight: spotlight,
-          observations: observations,
-          harvest: harvest,
-        );
-        expect(
-          advice?.text,
-          advises ? text : isNull,
-          reason: '$spotlight $observations $harvest',
-        );
-        if (advises) {
-          expect(
-            advice?.referenceId,
-            ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
-          );
-        }
-      }
-    });
-
+  // Unified at the merge of S07-12 (2026-12-16): S07-12's season advice
+  // and its tests are kept (each rule at its edges above and below); of
+  // S07-13 AC9's, the report's own count of deer without their data.
+  group('S07-13 AC9: the deer harvested without their data, counted', () {
     test('S07-13 AC9: "3 deer harvested without age, weight or antler '
         'data." and "1 deer …", sourced to Appendix A; nothing for none', () {
       expect(
@@ -664,25 +585,187 @@ void main() {
         harvestDataCountAdvice(1)?.text,
         '1 deer harvested without age, weight or antler data.',
       );
+      expect(harvestDataCountAdvice(1)?.kind, AdviceKind.sourced);
       expect(
         harvestDataCountAdvice(1)?.referenceId,
         ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
       );
       expect(harvestDataCountAdvice(0), isNull);
     });
+  });
 
-    test("S07-13 AC9: TPWD's note on small acreages, sourced to the "
-        'guidelines\' "Census"', () {
+  group("S07-12 AC2: the season's counts (Appendix A)", () {
+    const one =
+        '1 of 3 counts. TPWD: a minimum of three counts, or 15 surveyed '
+        'miles, each year.';
+
+    test('S07-12 AC2: 1 and 2 counts under 15.00 miles advise, sourced from '
+        'Appendix A; 3 counts, or none, say nothing', () {
+      final advice = seasonCountsAdvice(runs: 1, miles: 7.7);
+      expect(advice?.text, one);
+      expect(advice?.kind, AdviceKind.sourced);
       expect(
-        smallAcreagesNote.text,
-        "TPWD: spotlight counts aren't a reliable way to estimate deer "
-        'density on small acreages.',
+        advice?.referenceId,
+        ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
       );
-      expect(smallAcreagesNote.kind, AdviceKind.sourced);
       expect(
-        smallAcreagesNote.referenceId,
-        ReferenceIds.tpwdGuidelinesEpxtCensus,
+        seasonCountsAdvice(runs: 2, miles: 7.7)?.text,
+        startsWith('2 of 3 counts. TPWD:'),
+      );
+      expect(seasonCountsAdvice(runs: 3, miles: 7.7), isNull);
+      expect(seasonCountsAdvice(runs: 4, miles: null), isNull);
+      // No count: no advice here (the backlog's gap 16).
+      expect(seasonCountsAdvice(runs: 0, miles: null), isNull);
+    });
+
+    test('S07-12 AC2: 14.99 miles advise; 15.00 miles say nothing, compared '
+        'as shown (14.995 reads "15.00"); no miles at all advise', () {
+      expect(seasonCountsAdvice(runs: 2, miles: 14.99), isNotNull);
+      expect(seasonCountsAdvice(runs: 2, miles: 14.994), isNotNull);
+      expect(seasonCountsAdvice(runs: 2, miles: 14.995), isNull);
+      expect(seasonCountsAdvice(runs: 2, miles: 15.0), isNull);
+      expect(seasonCountsAdvice(runs: 1, miles: 15.01), isNull);
+      expect(seasonCountsAdvice(runs: 1, miles: null)?.text, one);
+    });
+  });
+
+  group('S07-12 AC2: 100 deer identified (Appendix M)', () {
+    final catalog = parseSpeciesCatalog(
+      File('assets/catalog/species.json').readAsStringSync(),
+    );
+    final deer = resolveSpecies('white_tailed_deer', catalog);
+    final axis = resolveSpecies('axis_deer', catalog);
+
+    test("S07-12 AC2: 99 identified advise in the species' own word, "
+        'sourced from Appendix M; 100 say nothing', () {
+      final advice = identifiedDeerAdvice(deer, 99);
+      expect(
+        advice?.text,
+        '99 white-tailed deer identified. TPWD recommends at least 100 for '
+        'the ratios.',
+      );
+      expect(advice?.kind, AdviceKind.sourced);
+      expect(advice?.referenceId, ReferenceIds.tpwdGuidelinesEpxtAppendixM);
+      expect(identifiedDeerAdvice(deer, 100), isNull);
+      expect(identifiedDeerAdvice(deer, 101), isNull);
+    });
+
+    test('S07-12 AC2: 72, 1 and 0 identified (Q252: "1 axis deer")', () {
+      expect(
+        identifiedDeerAdvice(deer, 72)?.text,
+        startsWith('72 white-tailed deer identified.'),
+      );
+      expect(
+        identifiedDeerAdvice(axis, 1)?.text,
+        startsWith('1 axis deer identified.'),
+      );
+      expect(
+        identifiedDeerAdvice(deer, 0)?.text,
+        startsWith('0 white-tailed deer identified.'),
       );
     });
+  });
+
+  group('S07-12 AC2: the methods for deer (Appendix A)', () {
+    test('S07-12 AC2: one or two of the three methods advise, sourced from '
+        'Appendix A; none or all three say nothing', () {
+      const text =
+          'For deer, TPWD asks for spotlight counts, daylight or incidental '
+          'observations, and harvest data together.';
+      for (final spotlight in [false, true]) {
+        for (final observations in [false, true]) {
+          for (final harvest in [false, true]) {
+            final count = [
+              spotlight,
+              observations,
+              harvest,
+            ].where((m) => m).length;
+            final advice = deerMethodsAdvice(
+              spotlight: spotlight,
+              observations: observations,
+              harvest: harvest,
+            );
+            final reason = '$spotlight $observations $harvest';
+            if (count == 0 || count == 3) {
+              expect(advice, isNull, reason: reason);
+            } else {
+              expect(advice?.text, text, reason: reason);
+              expect(advice?.kind, AdviceKind.sourced);
+              expect(
+                advice?.referenceId,
+                ReferenceIds.tpwdGuidelinesEpxtAppendixACensus,
+              );
+            }
+          }
+        }
+      }
+    });
+  });
+
+  group("S07-12 AC2: the season's two counts of one route on one date", () {
+    RunOnRoute run(String id, DateTime date, RunRoute route) =>
+        (entryId: id, date: date, route: route);
+
+    test('S07-12 AC2: one for each route and date two counts share, by '
+        'date then name, with the counts it names; "3 counts of" for '
+        'three', () {
+      final advice = seasonSameRouteAdvice(
+        [
+          run('a', _day(2026, 8, 26), const OneRoute('cr')),
+          run('b', _day(2026, 8, 26), const OneRoute('cr')),
+          run('c', _day(2026, 8, 12), const OneRoute('nl')),
+          run('d', _day(2026, 8, 12), const OneRoute('nl')),
+          run('e', _day(2026, 8, 12), const OneRoute('nl')),
+          run('f', _day(2026, 8, 12), const OneRoute('cr')),
+        ],
+        routeNames: const {'nl': 'North Loop', 'cr': 'Creek Road'},
+      );
+      expect(
+        [for (final a in advice) a.advice.text],
+        [
+          '3 counts of North Loop on Aug 12. If they are one count, delete '
+              'one: each adds its acres.',
+          'Two counts of Creek Road on Aug 26. If they are one count, delete '
+              'one: each adds its acres.',
+        ],
+      );
+      expect(advice.first.advice.kind, AdviceKind.recommendation);
+      expect(
+        [for (final a in advice) a.entryIds],
+        [
+          {'c', 'd', 'e'},
+          {'a', 'b'},
+        ],
+      );
+    });
+
+    test('S07-12 AC2: the next day, another route, several routes or none '
+        'match nothing', () {
+      expect(
+        seasonSameRouteAdvice([
+          run('a', _day(2026, 8, 12), const OneRoute('nl')),
+          run('b', _day(2026, 8, 13), const OneRoute('nl')),
+          run('c', _day(2026, 8, 12), const OneRoute('cr')),
+          run('d', _day(2026, 8, 12), SeveralRoutes(const ['nl', 'cr'])),
+          run('e', _day(2026, 8, 12), const NoRoute()),
+          run('f', _day(2026, 8, 12), const NoRoute()),
+        ]),
+        isEmpty,
+      );
+    });
+  });
+
+  test("S07-12 AC1, AC2: TPWD's note on small acreages is sourced from the "
+      "guidelines' \"Census\"", () {
+    expect(
+      smallAcreagesNote.text,
+      "TPWD: spotlight counts aren't a reliable way to estimate deer density "
+      'on small acreages.',
+    );
+    expect(smallAcreagesNote.kind, AdviceKind.sourced);
+    expect(
+      smallAcreagesNote.referenceId,
+      ReferenceIds.tpwdGuidelinesEpxtCensus,
+    );
   });
 }

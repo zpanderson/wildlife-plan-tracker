@@ -5,13 +5,14 @@
 /// the other surveys; the harvest records with their totals; and the
 /// census advice that applies to the year.
 ///
-/// Worked out by [buildCensusSection] from the report's inputs with S07-3's
-/// functions, which it calls and never copies (design 6.3): a run's route
-/// (`runRouteOf`), its shape and length on its date (`mappedLengthMetersOn`,
-/// D37), the measurement then in effect (`measurementInEffect`, D61), its
-/// miles and acres (`runAcres`), and the figures (`herdFigures`,
-/// `seasonFigures`). Nothing is stored (D51): a past year rebuilt today
-/// reads that year's shapes and measurements.
+/// Worked out by [buildCensusSection] from the report's inputs through the
+/// same path as a count's Entry screen (S07-12; AC5): each count is read
+/// by `seasonRunOf` (S07-3's rules 1 to 5: its route, its shape and length
+/// on its date, D37, the measurement then in effect, D61, its miles and
+/// acres) and the season by `censusSeason` (S07-3's `seasonFigures` and
+/// `herdFigures`, and the season's advice). Nothing is worked out again
+/// here, and nothing is stored (D51): a past year rebuilt today reads that
+/// year's shapes and measurements.
 library;
 
 import '../advice.dart';
@@ -19,17 +20,18 @@ import '../census/census_advice.dart';
 import '../census/census_kinds.dart';
 import '../census/census_line.dart' show harvestSexLabel;
 import '../census/census_records.dart';
+import '../census/census_season.dart';
 import '../census/count_lines.dart' show SurveyTotals;
-import '../census/count_runs.dart' show RunOnRoute, linkedShapes;
-import '../census/figure_texts.dart' show HerdFigureTexts;
+import '../census/count_runs.dart' show LoggedRun;
 import '../census/harvest.dart'
     show ageClassLabel, harvestNumberText, weightKindLabel;
 import '../census/herd_figures.dart';
+import '../census/herd_texts.dart' show HerdTexts;
 import '../census/route_rules.dart';
 import '../census/species.dart';
+import '../census/species_list.dart';
 import '../formatting.dart' show formatDate, formatTimeOfDay;
-import '../map/geometry.dart' show GeometryKind;
-import '../map/map_views.dart' show featureHistory;
+import '../map/feature_details.dart' show NamedFeature;
 import 'report_inputs.dart';
 
 /// The section's words (the backlog's "Texts and labels", "The report, the
@@ -116,33 +118,29 @@ final class CensusSurveyRecord {
   String? get notes => entry?.notes;
 }
 
-/// A spotlight run, read with S07-3's rules: its route (rule 1), the
-/// route's name, and its miles and visible acres on its date (rules 2 to
-/// 5), as [run] for the figures.
+/// A spotlight count of the section: its survey and entry, and the count
+/// as `seasonRunOf` reads it (S07-12; S07-3's rules 1 to 5): its route,
+/// the route's name, and its miles and visible acres on its date.
 final class CensusRun {
-  CensusRun({
-    required this.record,
-    required this.route,
-    Iterable<String> routeNames = const [],
-    required this.acres,
-  }) : routeNames = List.unmodifiable(routeNames);
+  const CensusRun({required this.record, required this.season});
 
   final CensusSurveyRecord record;
-  final RunRoute route;
 
-  /// The names of the lines its entry names: one for its route, several
-  /// when it names several, none with no route.
-  final List<String> routeNames;
-  final RunAcres acres;
+  /// The count as the season reads it (the Entry screen's, AC5).
+  final SeasonRun season;
+
+  /// Its route (rule 1).
+  RunRoute get route => season.route;
+
+  /// Its one route's name ("North Loop", "North Loop (deleted)"); null
+  /// without one route.
+  String? get routeName => season.routeName;
+
+  /// Its miles, visible acres and the measurement they come from.
+  RunAcres get acres => season.acres;
 
   /// The run as the figures read it.
-  SpotlightRun get run => SpotlightRun(
-    date: record.date,
-    hasRoute: route is OneRoute,
-    totals: record.survey.totals,
-    visibleAcres: acres.visibleAcres,
-    miles: acres.miles,
-  );
+  SpotlightRun get run => season.run;
 }
 
 /// A route's line in the section: its name, and its miles and visible
@@ -160,31 +158,32 @@ final class CensusRouteLine {
   final RunAcres acres;
 }
 
-/// A deer species' figures (D60; Q252: one species, one set of figures):
-/// each of the year's runs, the season, and last year's season when last
-/// year has spotlight counts (AC8).
+/// A deer species' table (D60; Q252: one species, one set of figures):
+/// each of the year's runs, and the season's figures as `censusSeason`
+/// gives them (the year's, with daylight observations, and last year's,
+/// AC8).
 final class CensusSpeciesFigures {
   CensusSpeciesFigures({
-    required this.species,
+    required this.seasonSpecies,
     required Iterable<HerdFigures> runs,
-    required this.season,
-    this.lastYear,
   }) : runs = List.unmodifiable(runs);
 
-  final SpeciesInfo species;
+  /// The species' season, as the Entry screen shows it (AC5).
+  final SeasonSpecies seasonSpecies;
 
   /// Each run's own figures, in [CensusSection.runs]' order.
   final List<HerdFigures> runs;
 
+  SpeciesInfo get species => seasonSpecies.species;
+  String get speciesKey => species.key;
+
   /// The season's: the year's runs, and the ratios with the year's
-  /// observations (`seasonFigures`).
-  final SeasonFigures season;
+  /// observations.
+  SeasonFigures get season => seasonSpecies.figures;
 
   /// Last year's spotlight figures, or null when last year has no
   /// spotlight count.
-  final HerdFigures? lastYear;
-
-  String get speciesKey => species.key;
+  HerdFigures? get lastYear => seasonSpecies.lastYear;
 }
 
 /// A harvest record of the year with its entry and species.
@@ -227,8 +226,8 @@ final class CensusHarvestTotal {
 final class CensusSection {
   CensusSection({
     required this.year,
-    required this.catalog,
-    required Map<String, PropertySpeciesChoice> custom,
+    required this.speciesList,
+    required this.season,
     required Iterable<CensusRun> runs,
     required Iterable<CensusRun> lastYearRuns,
     required Iterable<CensusRouteLine> routes,
@@ -240,8 +239,7 @@ final class CensusSection {
     required Iterable<CensusHarvestTotal> harvestTotals,
     required Iterable<Advice> advice,
     required Map<String, ReportReference> references,
-  }) : custom = Map.unmodifiable(custom),
-       runs = List.unmodifiable(runs),
+  }) : runs = List.unmodifiable(runs),
        lastYearRuns = List.unmodifiable(lastYearRuns),
        routes = List.unmodifiable(routes),
        deer = List.unmodifiable(deer),
@@ -255,12 +253,20 @@ final class CensusSection {
 
   final int year;
 
+  /// The species file with the property's rows, which names the species.
+  final PropertySpeciesList speciesList;
+
+  /// The year's season as `censusSeason` works it out: what a count's
+  /// Entry screen shows for the same rows (S07-12; AC5).
+  final CensusSeason season;
+
   /// The species file the names come from, and the property's own species
   /// by key.
-  final SpeciesCatalog catalog;
-  final Map<String, PropertySpeciesChoice> custom;
+  SpeciesCatalog get catalog => speciesList.catalog;
+  Map<String, PropertySpeciesChoice> get custom => speciesList.rows;
 
-  /// The year's spotlight counts, by date, then when logged, then id.
+  /// The year's spotlight counts in the season's order (by date, then
+  /// entry id).
   final List<CensusRun> runs;
 
   /// Last year's, in the same order (AC8).
@@ -270,8 +276,8 @@ final class CensusSection {
   /// measurement its runs read.
   final List<CensusRouteLine> routes;
 
-  /// The deer species of the year's runs (each counted, most first; or the
-  /// main species when none was), each with its figures.
+  /// The season's deer species (each counted, most first; or the main
+  /// species when none was), each with its runs' figures.
   final List<CensusSpeciesFigures> deer;
 
   /// The year's incidental observations, by date.
@@ -292,40 +298,44 @@ final class CensusSection {
   /// The harvest by species, most first.
   final List<CensusHarvestTotal> harvestTotals;
 
-  /// The census advice that applies to the year (AC9; design 6.6), each
-  /// with its source; none stops a build (D55).
+  /// The census advice that applies to the year (AC9; design 6.6): the
+  /// season's ([CensusSeason.advice]), then the deer harvested without
+  /// their data; none stops a build (D55).
   final List<Advice> advice;
 
   /// The sources the advice cites, by reference id.
   final Map<String, ReportReference> references;
 
   /// The year's season miles (TPWD's 15 miles).
-  double? get seasonMiles => seasonMilesOf(runs);
+  double? get seasonMiles => season.miles;
 
   /// Last year's season miles.
   double? get lastYearMiles => seasonMilesOf(lastYearRuns);
 
   /// [speciesKey] as the file and the property's rows name it.
-  SpeciesInfo speciesOf(String speciesKey) =>
-      resolveSpecies(speciesKey, catalog, custom: custom);
+  SpeciesInfo speciesOf(String speciesKey) => speciesList.info(speciesKey);
 
-  /// [speciesKey]'s season figures for the year (`seasonFigures` over the
-  /// runs and observations of both years): what S07-12's season block
-  /// shows for the same rows (AC5).
-  SeasonFigures seasonOf(String speciesKey) => seasonFigures(
-    runs: [
-      for (final run in [...runs, ...lastYearRuns]) run.run,
-    ],
-    observations: [
-      for (final observation in observations)
-        IncidentalObservation(
-          date: observation.date,
-          totals: observation.survey.totals,
-        ),
-    ],
-    speciesKey: speciesKey,
-    year: year,
-  );
+  /// [speciesKey]'s season figures for the year: the season's for one of
+  /// its deer species ([CensusSeason.species]); for another,
+  /// `seasonFigures` over the same runs and observations (a deer species
+  /// only the observations counted).
+  SeasonFigures seasonOf(String speciesKey) {
+    for (final species in season.species) {
+      if (species.species.key == speciesKey) return species.figures;
+    }
+    return seasonFigures(
+      runs: [for (final run in runs) run.run],
+      observations: [
+        for (final observation in observations)
+          IncidentalObservation(
+            date: observation.date,
+            totals: observation.survey.totals,
+          ),
+      ],
+      speciesKey: speciesKey,
+      year: year,
+    );
+  }
 
   /// The entries of the year's census records: their lines in "Work by
   /// activity" end "See Census." (AC7).
@@ -381,59 +391,46 @@ CensusSection? buildCensusSection(
   ];
   if (yearSurveys.isEmpty && yearHarvests.isEmpty) return null;
 
-  final catalog = inputs.species ?? _noSpeciesFile;
-  final custom = {for (final row in inputs.propertySpecies) row.key: row};
-  SpeciesInfo speciesOf(String key) =>
-      resolveSpecies(key, catalog, custom: custom);
+  final speciesList = PropertySpeciesList.of(
+    inputs.species ?? _noSpeciesFile,
+    inputs.propertySpecies,
+  );
+  SpeciesInfo speciesOf(String key) => speciesList.info(key);
   bool isDeer(String key) => speciesOf(key).group?.herdFigures ?? false;
 
-  // The runs, read with S07-3's rules (design 6.3, rules 1 to 5).
-  final features = {
-    for (final feature in inputs.features) feature.info.id: feature.info,
+  // The counts of the year and the year before, read as the Entry screen
+  // reads them (`seasonRunOf`, S07-12): the property's features, deleted
+  // ones included, and the routes' live measurements.
+  final features = <String, NamedFeature>{
+    for (final feature in inputs.features)
+      feature.info.id: (info: feature.info, deleted: feature.deleted),
   };
-  final measurements = inputs.measurements;
-  CensusRun runOf(CensusSurveyRecord record) {
-    final kinds = {
-      for (final id in record.survey.featureIds)
-        if (features[id] case final feature?) id: feature.kind,
-    };
-    final route = runRouteOf(linkedShapes(record.survey.featureIds, kinds));
-    final names = [
-      for (final id in record.survey.featureIds)
-        if (kinds[id] == GeometryKind.line) features[id]!.name,
-    ];
-    final acres = switch (route) {
-      OneRoute(:final featureId) => runAcres(
-        measurementInEffect(measurements[featureId] ?? const [], record.date),
-        mappedLengthMeters: mappedLengthMetersOn(
-          featureHistory(features[featureId]!),
-          record.date,
-        ),
+  CensusRun runOf(CensusSurveyRecord record) => CensusRun(
+    record: record,
+    season: seasonRunOf(
+      LoggedRun(
+        entryId: record.entryId,
+        date: record.date,
+        createdAt: record.row.stamps.createdAt,
+        observers: record.observers,
+        featureIds: {...record.survey.featureIds},
       ),
-      _ => const RunAcres(),
-    };
-    return CensusRun(
-      record: record,
-      route: route,
-      routeNames: names,
-      acres: acres,
-    );
-  }
-
-  final runs = [
+      totals: record.survey.totals,
+      features: features,
+      measurements: inputs.measurements,
+    ),
+  );
+  final yearRuns = {
     for (final record in yearSurveys)
-      if (record.kind == CensusKind.count) runOf(record),
-  ];
+      if (record.kind == CensusKind.count) record.entryId: runOf(record),
+  };
   final lastYearRuns = [
-    for (final record in [
-      for (final survey in inputs.surveys)
-        if (!survey.survey.isDeleted &&
-            censusYearOf(survey.date) == year - 1 &&
-            surveyKindOf(survey.survey.method) == CensusKind.count)
-          CensusSurveyRecord(survey),
-    ]..sort(_bySurvey))
-      runOf(record),
-  ];
+    for (final survey in inputs.surveys)
+      if (!survey.survey.isDeleted &&
+          censusYearOf(survey.date) == year - 1 &&
+          surveyKindOf(survey.survey.method) == CensusKind.count)
+        runOf(CensusSurveyRecord(survey)),
+  ]..sort(_byRun);
   final observations = [
     for (final record in yearSurveys)
       if (record.kind == CensusKind.observation) record,
@@ -443,18 +440,35 @@ CensusSection? buildCensusSection(
       if (record.kind == CensusKind.otherSurvey) record,
   ];
 
+  // The season, as the Entry screen works it out (AC5).
+  final season = censusSeason(
+    year: year,
+    runs: [
+      for (final run in [...yearRuns.values, ...lastYearRuns]) run.season,
+    ],
+    observations: [
+      for (final record in observations)
+        IncidentalObservation(date: record.date, totals: record.survey.totals),
+    ],
+    harvests: [
+      for (final harvest in yearHarvests)
+        (date: harvest.date, speciesKey: harvest.harvest.speciesKey),
+    ],
+    species: speciesList,
+  );
+  final runs = [for (final run in season.runs) yearRuns[run.entryId]!];
+
   // The routes: one line for each measurement the year's runs read.
   final routeLines = <String, CensusRouteLine>{};
   for (final run in runs) {
-    if (run.route case OneRoute(:final featureId)) {
-      final key = '$featureId ${run.acres.measurement?.id}';
+    if ((run.route, run.routeName) case (
+      OneRoute(:final featureId),
+      final name?,
+    )) {
       routeLines.putIfAbsent(
-        key,
-        () => CensusRouteLine(
-          featureId: featureId,
-          name: features[featureId]!.name,
-          acres: run.acres,
-        ),
+        '$featureId ${run.acres.measurement?.id}',
+        () =>
+            CensusRouteLine(featureId: featureId, name: name, acres: run.acres),
       );
     }
   }
@@ -470,59 +484,23 @@ CensusSection? buildCensusSection(
       return compareMeasurements(am, bm);
     });
 
-  // The figures (D60), for each deer species counted, or the main species.
-  final allRuns = [
-    for (final run in [...runs, ...lastYearRuns]) run.run,
-  ];
-  final allObservations = [
-    for (final record in observations)
-      IncidentalObservation(date: record.date, totals: record.survey.totals),
-  ];
-  final counted = <String, int>{};
-  for (final run in runs) {
-    final totals = run.record.survey.totals;
-    for (final key in totals.speciesKeys) {
-      final total = totals.speciesTotal(key);
-      if (total > 0 && isDeer(key)) {
-        counted[key] = (counted[key] ?? 0) + total;
-      }
-    }
-  }
-  final main = mainSpeciesKey(catalog, inputs.propertySpecies);
-  final deerKeys = runs.isEmpty
-      ? const <String>[]
-      : counted.isEmpty
-      ? [?main]
-      : _mostFirst(counted, speciesOf);
-  SeasonFigures seasonOf(String key) => seasonFigures(
-    runs: allRuns,
-    observations: allObservations,
-    speciesKey: key,
-    year: year,
-  );
+  // Each deer species' table: the season's figures, and each run's own.
   final deer = [
-    for (final key in deerKeys)
+    for (final species in season.species)
       CensusSpeciesFigures(
-        species: speciesOf(key),
+        seasonSpecies: species,
         runs: [
-          for (final run in runs) herdFigures([run.run], key),
+          for (final run in runs) herdFigures([run.run], species.species.key),
         ],
-        season: seasonOf(key),
-        lastYear: lastYearRuns.isEmpty
-            ? null
-            : seasonFigures(
-                runs: allRuns,
-                speciesKey: key,
-                year: year - 1,
-              ).spotlight,
       ),
   ];
+  final shownKeys = {for (final species in season.species) species.species.key};
   final observedDeer = <String, int>{};
   for (final record in observations) {
     final totals = record.survey.totals;
     for (final key in totals.speciesKeys) {
       final total = totals.speciesTotal(key);
-      if (total > 0 && isDeer(key) && !deerKeys.contains(key)) {
+      if (total > 0 && isDeer(key) && !shownKeys.contains(key)) {
         observedDeer[key] = (observedDeer[key] ?? 0) + total;
       }
     }
@@ -530,11 +508,8 @@ CensusSection? buildCensusSection(
   final daylightSpecies = observations.isEmpty
       ? const <SpeciesInfo>[]
       : [
-          for (final key in [
-            ...deerKeys,
-            ..._mostFirst(observedDeer, speciesOf),
-          ])
-            speciesOf(key),
+          for (final species in season.species) species.species,
+          for (final key in _mostFirst(observedDeer, speciesOf)) speciesOf(key),
         ];
 
   // The harvest records, by date, and their totals.
@@ -569,66 +544,7 @@ CensusSection? buildCensusSection(
       ),
   ];
 
-  return CensusSection(
-    year: year,
-    catalog: catalog,
-    custom: custom,
-    runs: runs,
-    lastYearRuns: lastYearRuns,
-    routes: routes,
-    deer: deer,
-    observations: observations,
-    daylightSpecies: daylightSpecies,
-    otherSurveys: otherSurveys,
-    harvests: harvests,
-    harvestTotals: harvestTotals,
-    advice: _advice(
-      runs: runs,
-      deer: deer,
-      observations: observations,
-      harvests: harvests,
-      isDeer: isDeer,
-    ),
-    references: inputs.references,
-  );
-}
-
-/// The census advice that applies to the year (AC9; design 6.6), in the
-/// table's order: the counts' minimum, two counts of one route on one
-/// date, the deer identified for the ratios, the methods for deer, and the
-/// deer harvested without their data. TPWD's note on small acreages is
-/// beside each acres per deer figure, not here.
-List<Advice> _advice({
-  required List<CensusRun> runs,
-  required List<CensusSpeciesFigures> deer,
-  required List<CensusSurveyRecord> observations,
-  required List<CensusHarvestRecord> harvests,
-  required bool Function(String key) isDeer,
-}) {
-  final onRoutes = <RunOnRoute>[
-    for (final run in runs)
-      (entryId: run.record.entryId, date: run.record.date, route: run.route),
-  ];
-  final sameRoute = <Advice>[];
-  final seen = <String>{};
-  for (final run in runs) {
-    if (run.route case OneRoute(:final featureId)) {
-      final day = run.record.date;
-      if (!seen.add('$featureId ${day.year}-${day.month}-${day.day}')) {
-        continue;
-      }
-      if (sameRouteSameDateAdvice(
-            entryId: run.record.entryId,
-            routeId: featureId,
-            routeName: run.routeNames.single,
-            date: day,
-            others: onRoutes,
-          )
-          case final advice?) {
-        sameRoute.add(advice);
-      }
-    }
-  }
+  // The deer harvested without their data (S07-11's rule, counted).
   var deerWithoutData = 0;
   for (final record in harvests) {
     final row = record.row;
@@ -643,25 +559,23 @@ List<Advice> _advice({
       deerWithoutData += row.quantity;
     }
   }
-  return [
-    ?seasonCountsAdvice(runs: runs.length, miles: seasonMilesOf(runs)),
-    ...sameRoute,
-    for (final figures in deer)
-      ?identifiedDeerAdvice(
-        counted: figures.species.counted,
-        identified: figures.season.spotlight.ratios.identified,
-      ),
-    ?deerMethodsAdvice(
-      spotlight: runs.isNotEmpty,
-      observations: observations.any(
-        (record) => record.survey.totals.speciesKeys.any(
-          (key) => isDeer(key) && record.survey.totals.speciesTotal(key) > 0,
-        ),
-      ),
-      harvest: harvests.any((record) => isDeer(record.row.speciesKey)),
-    ),
-    ?harvestDataCountAdvice(deerWithoutData),
-  ];
+
+  return CensusSection(
+    year: year,
+    speciesList: speciesList,
+    season: season,
+    runs: runs,
+    lastYearRuns: lastYearRuns,
+    routes: routes,
+    deer: deer,
+    observations: observations,
+    daylightSpecies: daylightSpecies,
+    otherSurveys: otherSurveys,
+    harvests: harvests,
+    harvestTotals: harvestTotals,
+    advice: [...season.advice, ?harvestDataCountAdvice(deerWithoutData)],
+    references: inputs.references,
+  );
 }
 
 /// [counts]' keys, most first, then by name, then by key.
@@ -677,6 +591,12 @@ List<String> _mostFirst(
         .compareTo(speciesOf(b).name.toLowerCase());
     return byName != 0 ? byName : a.compareTo(b);
   });
+
+/// The season's order (`censusSeason`): by date, then entry id.
+int _byRun(CensusRun a, CensusRun b) {
+  final byDate = a.record.date.compareTo(b.record.date);
+  return byDate != 0 ? byDate : a.record.entryId.compareTo(b.record.entryId);
+}
 
 /// By date, then when the entry was logged, then the entry's id.
 int _bySurvey(CensusSurveyRecord a, CensusSurveyRecord b) {
@@ -723,11 +643,13 @@ String runTimeText(int? startMinute, int? endMinute) =>
       _ => '',
     };
 
-/// A run's line under the tables: "Aug 12, 2026 · North Loop"; "No route"
-/// with none; with several, their names ("North Loop, Creek Road").
+/// A run's line under the tables: "Aug 12, 2026 · North Loop" (a route
+/// since deleted, "North Loop (deleted)"); "No route" with none, and with
+/// several, which give no single route (rule 1), as the count's Entry
+/// screen says (S07-12).
 String runLineText(CensusRun run) => [
   formatDate(run.record.date),
-  run.routeNames.isEmpty ? HerdFigureTexts.noRoute : run.routeNames.join(', '),
+  run.routeName ?? HerdTexts.noRoute,
 ].join(' · ');
 
 /// A harvest record's row (design 6.7's columns): date, species, number,

@@ -20,7 +20,9 @@ import '../../../core/domain/map/map_feature.dart';
 import '../../../core/widgets/advice_view.dart';
 import '../../../core/widgets/entry_texts.dart';
 import '../entry_providers.dart';
+import 'herd_figures_view.dart';
 import 'route_field.dart';
+import 'season_view.dart';
 
 /// A spotlight count's part of the Entry screen (S07-8 AC6, AC7; design
 /// 6.1): its heading, its times ("10:40 PM to 12:50 AM (2 h 10 min)"), its
@@ -160,6 +162,9 @@ class CountView extends ConsumerWidget {
               ],
             ),
           ),
+        // S07-12 AC1, AC2: the count's herd figures, then its season's.
+        HerdFiguresView(entryId: entryId, propertyId: propertyId, date: date),
+        SeasonView(entryId: entryId, propertyId: propertyId, date: date),
       ],
     );
   }
