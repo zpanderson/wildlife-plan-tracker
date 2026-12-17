@@ -280,6 +280,94 @@ void main() {
       expect(fill('general').scope, 'activity');
     });
 
+    test("S07-14 AC1: the census rules' parameters are read: "
+        "`observedFrom`'s `from`, `harvestHas`'s `what`; without one, the "
+        'rule is kept and fills nothing', () {
+      final form = parseFormDefinition(
+        formFile((json) {
+          _fields(json).addAll([
+            for (final (i, (key, fill)) in [
+              ('species', {'rule': 'censusSpecies'}),
+              ('route_length', {'rule': 'routeLength'}),
+              ('visibility', {'rule': 'routeVisibility'}),
+              ('summary', {'rule': 'censusSummary'}),
+              ('feeders', {'rule': 'observedFrom', 'from': 'feeder'}),
+              ('deer', {'rule': 'harvestHas', 'what': 'deer'}),
+              ('nowhere', {'rule': 'observedFrom'}),
+              ('nothing', {'rule': 'harvestHas', 'what': ''}),
+            ].indexed)
+              {'key': key, 'kind': 'text', 'wordField': 20 + i, 'fill': fill},
+          ]);
+        }),
+      );
+      FillRule fill(String key) =>
+          form.fieldByKey('fixture.habitat.brush.$key')!.fill!;
+      expect(fill('species').known, FillRuleName.censusSpecies);
+      expect(fill('route_length').known, FillRuleName.routeLength);
+      expect(fill('visibility').known, FillRuleName.routeVisibility);
+      expect(fill('summary').known, FillRuleName.censusSummary);
+      expect(fill('feeders').known, FillRuleName.observedFrom);
+      expect(fill('feeders').from, 'feeder');
+      expect(fill('deer').known, FillRuleName.harvestHas);
+      expect(fill('deer').what, 'deer');
+      expect(fill('nowhere').name, 'observedFrom');
+      expect(fill('nowhere').known, isNull);
+      expect(fill('nothing').known, isNull);
+    });
+
+    test("S07-14 AC3: the bundled version 2 read with v0.6.0's list of rules "
+        'parses; each census rule is kept by name and known to none, the '
+        'rest as before', () {
+      const v060 = {
+        FillRuleName.workLogged,
+        FillRuleName.loggedAmount,
+        FillRuleName.workDates,
+        FillRuleName.workDate,
+        FillRuleName.featureCount,
+        FillRuleName.workSummary,
+        FillRuleName.anyChecked,
+        FillRuleName.year,
+        FillRuleName.accounts,
+        FillRuleName.ownerNames,
+        FillRuleName.ownerStreet,
+        FillRuleName.ownerCityStateZip,
+        FillRuleName.ownerPhone,
+        FillRuleName.propertyName,
+        FillRuleName.propertyCounty,
+        FillRuleName.propertyAdditionalCounties,
+        FillRuleName.attachments,
+      };
+      expect(FillRuleName.values.length - v060.length, 6);
+      final text = File('assets/forms/pwd_888.json').readAsStringSync();
+      final old = parseFormDefinition(text, rules: v060);
+      final now = parseFormDefinition(text);
+      expect(old.version, 2);
+      const census = {
+        'censusSpecies',
+        'routeLength',
+        'routeVisibility',
+        'censusSummary',
+        'observedFrom',
+        'harvestHas',
+      };
+      var kept = 0;
+      for (final field in old.allFields) {
+        final fill = field.fill;
+        if (fill == null) continue;
+        if (census.contains(fill.name)) {
+          kept++;
+          expect(fill.known, isNull, reason: field.fullKey);
+        } else {
+          expect(
+            fill.known,
+            now.fieldByKey(field.fullKey)!.fill!.known,
+            reason: field.fullKey,
+          );
+        }
+      }
+      expect(kept, 23);
+    });
+
     test('S06-2 AC2: a file with no "logo" entry is read with no logo', () {
       final form = parseFormDefinition(formFile((json) => json.remove('logo')));
       expect(form.logo, isNull);

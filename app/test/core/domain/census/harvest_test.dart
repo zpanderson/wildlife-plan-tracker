@@ -338,4 +338,41 @@ void main() {
       expect(harvestNumberText(3.5, 1), '3.5');
     });
   });
+
+  group("S07-28: the Entry screen's lines with what each says", () {
+    test('S07-28: `harvestRecordLineParts` gives `harvestRecordLines`\' '
+        'lines in its order, each with its kind and a measure\'s key', () {
+      final record = _record(
+        'white_tailed_deer',
+        sex: HarvestSexes.male,
+        ageYears: 3.5,
+        weightLb: 142,
+        lactating: false,
+        quantity: 2,
+        measurements:
+            '{"points_left":4,"inside_spread_in":16.25,'
+            '"main_beam_left_in":17.5,"gross_score_in":142.625,'
+            '"beard_length_in":10.5}',
+      );
+      final parts = harvestRecordLineParts(record, info('white_tailed_deer'));
+      expect([
+        for (final p in parts) p.text,
+      ], harvestRecordLines(record, info('white_tailed_deer')));
+      expect(
+        [for (final p in parts) (p.kind, p.key)],
+        [
+          (HarvestLineKind.species, null),
+          (HarvestLineKind.age, null),
+          (HarvestLineKind.weight, null),
+          (HarvestLineKind.points, null),
+          (HarvestLineKind.measure, HarvestMeasureKeys.insideSpreadIn),
+          (HarvestLineKind.measure, HarvestMeasureKeys.mainBeamLeftIn),
+          (HarvestLineKind.measure, HarvestMeasureKeys.grossScoreIn),
+          (HarvestLineKind.lactating, null),
+          (HarvestLineKind.quantity, null),
+          (HarvestLineKind.asStored, 'beard_length_in'),
+        ],
+      );
+    });
+  });
 }

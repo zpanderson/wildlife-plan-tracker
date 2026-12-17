@@ -116,7 +116,32 @@ enum FillRuleName {
   propertyAdditionalCounties,
 
   /// Part V: the package's sections with their counts.
-  attachments;
+  attachments,
+
+  /// Census (S07-14; design 6.7): the species the item's surveys counted,
+  /// most first ("White-tailed deer, Feral hog").
+  censusSpecies,
+
+  /// Census: the item's counts' route lengths ("7.70 miles"; with several
+  /// routes, each by name).
+  routeLength,
+
+  /// Census: the item's counts' visible acres ("420.00 visible acres").
+  routeVisibility,
+
+  /// Census: the item's records, summed up with their figures ("3 counts,
+  /// … See Census."); with no census record behind the item,
+  /// [workSummary]'s sentence.
+  censusSummary,
+
+  /// Census: checked when one of the item's observations was made from
+  /// `from` (an `observed_from` word).
+  observedFrom,
+
+  /// Census: checked when one of the item's harvest records has `what`:
+  /// `deer`, `gameBirds` (a species' form box), `age`, `weight`, `sex`,
+  /// `antlerData` or `harvestDate`.
+  harvestHas;
 
   /// The rule stored as [name], or null when this build doesn't know it.
   static FillRuleName? fromName(String name) => values.asNameMap()[name];
@@ -134,6 +159,8 @@ final class FillRule {
     this.activity,
     this.catalogKeys = const [],
     this.scope,
+    this.from,
+    this.what,
   });
 
   /// The rule's name as stored.
@@ -160,6 +187,12 @@ final class FillRule {
   /// `workSummary`'s scope: null for the item's practices, `activity` for
   /// every practice of the part's activity.
   final String? scope;
+
+  /// `observedFrom`'s place, as an `observed_from` word (`feeder`).
+  final String? from;
+
+  /// `harvestHas`'s datum (`deer`, `age`, `antlerData`, …).
+  final String? what;
 
   @override
   String toString() => 'FillRule($name)';

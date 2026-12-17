@@ -3929,7 +3929,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-14 The form's census items
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-9, CEN-1, D13, D16, D49, D50, D65, O64; design 6.7 ("The form's part 7")
 
 As a landowner, I want the PWD-888's census items filled in from my
@@ -3971,6 +3971,166 @@ records, so that I don't type what the app knows.
   the generator don't change.
 - The `pwd888.` keys are the form file's own; the design names them
   without the prefix.
+
+**Handoff** (developer, 2026-12-17)
+
+Built on `2eac358`, after S07-28 in the same batch. Every AC is built. No
+package added. Paths under `app/`.
+
+What changed:
+
+- `lib/core/domain/report/form_definition.dart`: `FillRuleName` gains the
+  six rules, after `attachments`. `FillRule` gains `from` and `what`.
+- `lib/core/catalog/form_file.dart`: reads `from` and `what`. A census
+  rule without its parameter is kept and fills nothing, as a known rule
+  whose parameters can't be read does. `parseFormDefinition(json,
+  rules:)` takes the rules a build knows (all by default), so a test
+  reads the file as v0.6.0 would (AC3).
+- `lib/core/domain/report/census_fill_rules.dart` (new; the file list's
+  name):
+  - `CensusItemRecords`: the records behind an item, filtered from S07-13's
+    Census section by the entries the item's practices count.
+  - The six rules' values: `censusSpeciesText`, `routeLengthText`,
+    `routeVisibilityText`, `censusSummaryText`, `observedFromChecked`,
+    `harvestHasChecked`.
+  - The figures come from S07-3's `herdFigures`, `HerdRatios.of` and
+    `seasonMiles`, over the item's records only. The words are the
+    section's (`harvestTotalText`, `visibleAcresText`).
+- `lib/core/domain/report/form_values.dart`: the six cases in
+  `_ruleValue`, over `_records(practices)`, which takes the same entries
+  `workLogged` counts. `censusSummary` falls back to `workSummaryText`.
+- `lib/core/domain/report/census_section.dart`: `harvestTotalsOf`, the
+  section's totals by species, shared with `censusSummary`.
+- `lib/core/domain/report/report_advice.dart`: `_copiedDiffers`, after the
+  copied-answers note (AC5).
+- `assets/forms/pwd_888.json`: `version` 2, and 23 `fill` entries.
+  - Design 6.7's table: the spotlight counts' species, length, visibility
+    and summary; the incidental observations' species, five places and
+    summary; the harvest data's two boxes, five data and summary.
+  - The "Species" blanks of the aerial counts, protected species, nongame
+    and miscellaneous counts.
+  - The three summaries were `workSummary`. Nothing else changed.
+
+Tests, by AC:
+
+1. `test/core/domain/report/census_fill_rules_test.dart` (new; 12 tests):
+   - the spotlight counts' item (Example B; several routes; a second deer
+     species; O64: unplanned and another item's records fill nothing here,
+     and unplanned work alone fills nothing at all);
+   - the observations' item (places checked, a place this build doesn't
+     know checks nothing);
+   - the harvest data's item;
+   - an empty set of records.
+
+   `test/core/catalog/form_file_test.dart`, "S07-14 AC1" (each rule and
+   its parameter read; missing ones fill nothing).
+2. `test/core/catalog/pwd_888_bundled_test.dart`, group "S07-14 AC2" (2):
+   - version 2, format 1, the 23 fields and their rules listed whole, the
+     dates still `workDate` and `workDates`;
+   - with the census rules taken back out, the file hashes as version 1
+     did (the decoded file re-encoded without `version`, SHA-256 pinned
+     from `2eac358`), so `parts` and `layout` are otherwise unchanged.
+3. `form_file_test.dart`, "S07-14 AC3" (the bundled version 2 read with
+   v0.6.0's 17 rules: it parses, the 23 census fills are kept by name and
+   known to none, every other rule as before); `census_fill_rules_test.dart`,
+   "S07-14 AC3" (filled with that form, the census fields print blank and
+   the rest still fills).
+4. `census_fill_rules_test.dart`, "S07-14 AC4" (plain entries under the
+   practice give "2 entries, Aug 12 to Aug 26, 2026. See Work by
+   activity."; the year's answer wins, with the app's value beside it).
+5. `test/core/domain/report/report_advice_test.dart`, "S07-14 AC5" (one
+   note for the copied blank that differs; none for one that agrees, one
+   not copied, a box, a blank the app has nothing for; after the copied
+   answers' note).
+6. Unchanged and passing: `form_layout_test.dart`, `form_layout_qa_test.dart`,
+   `pdf_report_renderer_test.dart` and `pdf_report_renderer_pdfium_test.dart`.
+   The blank form's pages are read back with PDFium against TPWD's table.
+7. `census_fill_rules_test.dart`, "S07-14 AC1, AC7" (design 6.7's
+   strings; "Deer" and "Game birds" by the groups' form boxes, a feral hog
+   neither).
+
+Also changed, with dated comments, nothing weakened:
+
+- `pwd_888_bundled_test.dart`:
+  - S06-2 AC1 pins version 2;
+  - the three census summaries are `censusSummary`;
+  - the S06-2 list of proposed rules leaves the census rules to S07-14
+    AC2's test;
+  - the census rules' fields carry.
+- `answer_rules_test.dart`'s S06-4 AC5: the census rules' fields carry
+  (design 6.7: "These fields are marked carry").
+
+Shared helpers: `test/support/census_report_fixtures.dart` gains a
+practice for `censusEntry`, and answers and a form for
+`censusReportOf`.
+
+How to verify: `flutter test test/core/domain/report/census_fill_rules_test.dart
+test/core/catalog test/core/domain/report/report_advice_test.dart
+test/core/domain/report/answer_rules_test.dart`.
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. "The 'Species' blanks of the other census items" (design 6.7's last
+   row) are the aerial counts', protected species', nongame and
+   miscellaneous counts' (four). Their "Additional Information" stays
+   `workSummary`.
+2. `censusSpecies` names every species the item's surveys counted (above
+   0), most first, each once. "Unknown species" is named once for those
+   this build doesn't know. Harvest records add no species.
+3. `routeLength` and `routeVisibility`: one route with one value is the
+   value alone. Otherwise each route is named, in the order of its first
+   count, as "Texts and labels" orders them. A route measured again with
+   other miles or acres gives each value with its name. A count with no
+   route, or several, adds nothing.
+4. `censusSummary`'s two deer species (Q252, left to the analyst): the
+   first species is in the counts' sentence and each other species has a
+   sentence of its own: "1 count, 7.70 miles, 420.00 visible acres, 20
+   white-tailed deer: 21.00 acres per deer; bucks to does 1 : 2.50; 0.60
+   fawns per doe. 3 mule deer: 140.00 acres per deer; …. See Census."
+   - Acres per deer from some counts carries "(from 4 of 5 counts)", as on
+     the screen.
+   - An absent figure is left out with its "; ".
+   - The miles and acres are left out when no count has them.
+   - Observations of no deer read "1 observation." alone.
+   - An item with records of several kinds has a sentence for each, then
+     "See Census."; other surveys read "2 other surveys.".
+5. The harvest's sentence lists species most first, as the section's
+   totals do: "5 records: 12 mourning doves, 4 white-tailed deer (1 buck,
+   3 does). See Census." The design's example has the deer first. If
+   that order is wanted, the section's totals change with it.
+6. `harvestHas`: `age` is years or an age class; `antlerData` is any of
+   the eight antler measures as a number; `harvestDate` is any record (a
+   record always has its date); `deer` and `gameBirds` are the species'
+   group's `formBox` (Q253). A `from` or `what` this build doesn't know
+   checks nothing.
+7. AC5's note is a Note. It is given only for the four census blanks
+   (`censusSpecies`, `routeLength`, `routeVisibility`, `censusSummary`)
+   whose answer was copied and differs from a non-empty app value. Boxes
+   don't get one: a copied box's "yes" against an app's empty value would
+   say only that this year has no record. Its words say "counts" for every
+   item, as AC5 gives them.
+8. An older build (v0.6.0) reading version 2 fills nothing in the three
+   summaries, where it printed `workSummary` before. That is design 6.7's
+   rule for a rule it doesn't know (`_fill`).
+
+Checks (S07-28 and S07-14 together, from `app/`):
+
+- `flutter analyze`: no issues. `dart format --set-exit-if-changed lib test
+  tool`: clean. `build_runner`: not needed.
+- The changed test files (eight, 188 tests) pass with `TZ=UTC`,
+  `TZ=America/Chicago` and `TZ=Australia/Sydney`.
+- The committed shards, run one at a time with at least 6 GB free, `TMPDIR`
+  on disk, `-- --concurrency=2`:
+  - shard 1 of 3: 284 files, 3,964 passed, 2 skipped;
+  - shard 2 of 3: 284 files, 3,918 passed, 4 skipped. That is its second
+    run. The first failed one test, QA's "QA S07-9 AC14 (round 6): a value
+    naming a deleted count, read just as another count is started, …" in
+    `census_providers_qa_test.dart`, which neither story touches. Its
+    `inProgress` helper waits at most a second, then reads
+    `countInProgressProvider` with `requireValue`, which found it loading
+    under the shard's load. The file passes alone three times out of
+    three. It is for QA: a flaky wait, not a defect of these stories.
+  - shard 3 of 3: 283 files, 3,877 passed, 10 skipped.
 
 ### S07-15 The census and harvest CSVs (RPT-4)
 
@@ -4825,7 +4985,7 @@ don't see it.
 
 ### S07-28 The harvest record's other measures in the report
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-6, RPT-2, D16, D53, D65, O80; S07-13 AC3, its reading 6; design 6.7
 Added by the analyst on 2026-12-16.
 
@@ -4871,6 +5031,95 @@ notes do.
 - This departs from design 6.7's columns by adding a line, not a column
   ("Gaps and readings of the design", 24). The owner sees it in S07-13
   AC12's report on the phone.
+
+**Handoff** (developer, 2026-12-17)
+
+Built on `2eac358`. Every AC is built. No package added, nothing stored
+changes. Paths under `app/`.
+
+What changed:
+
+- `lib/core/domain/census/harvest.dart`: `harvestRecordLineParts` gives
+  `harvestRecordLines`' lines, unchanged and in the same order, each with
+  what it says (`HarvestLineKind`) and a measure's key. `harvestRecordLines`
+  now maps over it, so the Entry screen's words are the one source.
+- `lib/core/domain/report/census_section.dart`: `harvestOtherMeasuresText`
+  picks the lines the table's row doesn't hold and joins them with " · ".
+  These are the beams, bases and gross score, "Lactating", and the
+  measures shown as stored, plus the age or weight line when the row's
+  cell can't hold it all (reading 2).
+- `lib/core/domain/report/report_layout.dart`: under each record's own
+  line ("Jan 10, 2026 · White-tailed deer"), the block comes first, then
+  the notes. A record with neither has no line, as before.
+
+Tests, by AC:
+
+1. `test/core/domain/report/census_section_test.dart`, group "S07-28"
+   (AC1: the five measures in order, each a line of the Entry screen's);
+   `report_layout_test.dart`, group "S07-28" (AC1, AC2, AC4 laid out: the
+   block a paragraph under the record's line, before its notes, never a
+   cell; the table's headers unchanged).
+2. `census_section_test.dart`, "S07-28 AC2" ("Lactating: Yes" and "No").
+3. `census_section_test.dart`, "S07-28 AC3" ("Age: subadult · Weight: 142
+   lb, hanging · beard_length_in: 10.5"; an age class beside the years
+   and a weight type with no weight).
+4. `census_section_test.dart`, "S07-28 AC4" (a buck the row holds whole, a
+   bag of doves, a known age class alone: no block);
+   `report_layout_test.dart` (the dove's record has no line).
+5. `report_layout_test.dart`, S07-13 AC6's worst case: its harvest records
+   gain a 100-character unknown key (`worstMeasureKey`) beside the
+   measures at their longest. Each record's block, with "Gross score: 500
+   in", "Main beam left: 99.999 in", "Lactating: Yes" and the key, is a
+   paragraph of the section.
+
+Also: `test/core/domain/census/harvest_test.dart`, group "S07-28" (the
+parts give the same lines in the same order, each kind and key).
+
+How to verify: `flutter test test/core/domain/report/census_section_test.dart
+test/core/domain/report/report_layout_test.dart
+test/core/domain/census/harvest_test.dart`.
+
+Readings for the analyst (built as below):
+
+1. **AC1's example and the Entry screen's words differ.** AC1 and its
+   notes say the block uses the Entry screen's words, from
+   `harvestRecordLines`, never copied. The Entry screen says "Main beam
+   left: 18.5 in" (S07-11 AC8, the CSV headers' words; pinned by
+   `census_entry_view_test.dart` and `harvest_test.dart`). AC1's example
+   and "Texts and labels" say "Main beam, left: 18.5 in". Built to the
+   rule: "Main beam left: 18.5 in · Main beam right: 18.25 in · Base
+   circumference left: 4.5 in · Base circumference right: 4.625 in · Gross
+   score: 142.625 in". If the commas are wanted, both the Entry screen and
+   the report should change together, in S07-11's `lineLabel`s. I didn't
+   change the AC or the "Texts and labels" line.
+2. The age and weight lines print when the row's cell leaves part out,
+   not only for a word this build doesn't know. That covers an age class
+   beside the years ("Age: 3.5 years · Adult"; the cell says "3.5
+   years"), and a weight type with no weight ("Weight: live"; the cell is
+   empty). A known age class alone is in the cell ("Adult"), so it adds
+   nothing.
+3. A known measure whose stored value isn't a number ("inside_spread_in":
+   "wide") prints as stored in the block, as on the Entry screen; its cell
+   is empty.
+
+Checks (S07-28 and S07-14 together, from `app/`):
+
+- `flutter analyze`: no issues. `dart format --set-exit-if-changed lib test
+  tool`: clean. `build_runner`: not needed.
+- The changed test files (eight, 188 tests) pass with `TZ=UTC`,
+  `TZ=America/Chicago` and `TZ=Australia/Sydney`.
+- The committed shards, run one at a time with at least 6 GB free, `TMPDIR`
+  on disk, `-- --concurrency=2`:
+  - shard 1 of 3: 284 files, 3,964 passed, 2 skipped;
+  - shard 2 of 3: 284 files, 3,918 passed, 4 skipped. That is its second
+    run. The first failed one test, QA's "QA S07-9 AC14 (round 6): a value
+    naming a deleted count, read just as another count is started, …" in
+    `census_providers_qa_test.dart`, which neither story touches. Its
+    `inProgress` helper waits at most a second, then reads
+    `countInProgressProvider` with `requireValue`, which found it loading
+    under the shard's load. The file passes alone three times out of
+    three. It is for QA: a flaky wait, not a defect of these stories.
+  - shard 3 of 3: 283 files, 3,877 passed, 10 skipped.
 
 ## Out of scope for v0.7.0
 

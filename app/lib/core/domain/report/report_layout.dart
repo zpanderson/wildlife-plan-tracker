@@ -1382,7 +1382,8 @@ final class _ReportLayouter {
   }
 
   /// The harvest records (design 6.7, part 4): a table, the totals by
-  /// species and sex, then each record's notes.
+  /// species and sex, then for each record what its row doesn't hold
+  /// (S07-28) and its notes, under its date and species.
   List<ReportBlock> _harvests(CensusSection census) {
     final blocks = _part(CensusReportTexts.harvests)
       ..addAll(
@@ -1401,7 +1402,9 @@ final class _ReportLayouter {
       ..add(_paragraph(harvestTotalsText(census.harvestTotals)));
     for (final record in census.harvests) {
       final notes = record.entry.notes?.trim() ?? '';
-      if (notes.isEmpty) continue;
+      // What the row doesn't hold, then the notes (S07-28).
+      final others = harvestOtherMeasuresText(record);
+      if (notes.isEmpty && others == null) continue;
       _censusAt(record.date);
       blocks
         ..add(const ReportGap(3))
@@ -1410,8 +1413,11 @@ final class _ReportLayouter {
             [formatDate(record.date), record.species.name].join(lineSeparator),
             style: ReportTextStyle.strong,
           ),
-        )
-        ..addAll(_paragraphs(record.entry.notes, indent: entryIndent));
+        );
+      if (others != null) {
+        blocks.add(_paragraph(others, indent: entryIndent));
+      }
+      blocks.addAll(_paragraphs(record.entry.notes, indent: entryIndent));
     }
     return blocks;
   }

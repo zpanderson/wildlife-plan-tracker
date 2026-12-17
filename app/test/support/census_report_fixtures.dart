@@ -19,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
@@ -72,21 +73,24 @@ CensusRowStamps _stamps(String id, DateTime date) {
   );
 }
 
-/// A census entry [id] on [date], unplanned, with [observers] and [notes].
+/// A census entry [id] on [date], with [observers] and [notes]: under
+/// [practice] when given, else unplanned.
 ReportEntry censusEntry(
   String id,
   DateTime date, {
   String? observers,
   String? notes,
   Iterable<String> featureIds = const [],
+  PlannedPracticeInfo? practice,
 }) {
   final created = date.add(Duration(hours: 23, seconds: _order++));
   return ReportEntry(
     info: EntryInfo(
       id: id,
+      practiceKey: practice?.practiceKey,
       activity: Activity.census,
       startDate: date,
-      description: 'Census $id',
+      description: practice == null ? 'Census $id' : null,
     ),
     loggedOn: date,
     createdAt: created,
@@ -245,8 +249,14 @@ YearReport censusReportOf({
   bool noSpeciesFile = false,
   int year = 2026,
   DateTime? today,
+  Map<String, String?> answers = const {},
+  Map<String, int> copiedFrom = const {},
+  FormDefinition? form,
 }) => buildYearReport(
   censusInputsOf(
+    answers: answers,
+    copiedFrom: copiedFrom,
+    form: form,
     entries: entries,
     surveys: surveys,
     harvests: harvests,
@@ -274,6 +284,9 @@ ReportInputs censusInputsOf({
   List<ReportPhoto> photos = const [],
   SpeciesCatalog? species,
   int year = 2026,
+  Map<String, String?> answers = const {},
+  Map<String, int> copiedFrom = const {},
+  FormDefinition? form,
 }) => ReportInputs(
   year: year,
   property: const ReportProperty(id: 'property-1', name: 'Home Ranch'),
@@ -285,7 +298,15 @@ ReportInputs censusInputsOf({
   entries: entries,
   features: features,
   photos: photos,
-  form: pwd888,
+  form: form ?? pwd888,
+  answers: [
+    for (final MapEntry(:key, :value) in answers.entries)
+      ReportAnswerInfo(
+        fieldKey: key,
+        value: value,
+        copiedFromYear: copiedFrom[key],
+      ),
+  ],
   surveys: surveys,
   harvests: harvests,
   measurements: measurements,

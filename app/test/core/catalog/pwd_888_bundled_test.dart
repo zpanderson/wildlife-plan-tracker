@@ -208,10 +208,12 @@ List<String> logoNamers(Directory dir) => [
 
 void main() {
   group('S06-2 AC1: the bundled form file', () {
-    test('S06-2 AC1: format 1, version 1, form pwd888, number "PWD 888-W7000" '
+    test('S06-2 AC1: format 1, version 2, form pwd888, number "PWD 888-W7000" '
         'and revision "07/08"', () {
       expect(form.format, 1);
-      expect(form.version, 1);
+      // S07-14 (2026-12-17): version 2 adds the census items' fill rules
+      // (AC2 below holds that nothing else changed).
+      expect(form.version, 2);
       expect(form.form, 'pwd888');
       expect(form.number, 'PWD 888-W7000');
       expect(form.revision, '07/08');
@@ -361,10 +363,24 @@ void main() {
           if (f.key == 'additional') f,
       ];
       expect(additional, hasLength(42));
+      // S07-14 (2026-12-17): the spotlight counts', the incidental
+      // observations' and the harvest data's are `censusSummary`, which
+      // gives `workSummary`'s sentence with no census record behind them.
+      const census = {
+        'pwd888.census.spotlight.additional',
+        'pwd888.census.incidental.additional',
+        'pwd888.census.harvest_data.additional',
+      };
       for (final field in additional) {
         expect(field.kind, FormFieldKind.longText, reason: field.fullKey);
         expect(field.label, 'Additional Information:');
-        expect(field.fill!.known, FillRuleName.workSummary);
+        expect(
+          field.fill!.known,
+          census.contains(field.fullKey)
+              ? FillRuleName.censusSummary
+              : FillRuleName.workSummary,
+          reason: field.fullKey,
+        );
         expect(field.carry, isTrue);
       }
       expect(
@@ -384,9 +400,13 @@ void main() {
 
     test('S06-2 AC1: the fill rules are section 7\'s "The app proposes", '
         'and no other field has one', () {
+      // S07-14 (2026-12-17): the census rules are pinned by S07-14 AC2.
       final rules = {
         for (final f in form.allFields)
-          if (f.fill != null && f.key != 'checked' && f.key != 'additional')
+          if (f.fill != null &&
+              f.key != 'checked' &&
+              f.key != 'additional' &&
+              !_censusRules.contains(f.fill!.known))
             f.fullKey: describe(f.fill!),
         'pwd888.predator.general.additional': describe(
           form.fieldByKey('pwd888.predator.general.additional')!.fill!,
@@ -409,7 +429,12 @@ void main() {
         '"Additional Information" copy forward; Part I, Part II, each '
         'item\'s own box and what a rule fills (amounts, dates) don\'t', () {
       for (final f in form.allFields) {
-        final ruled = f.fill != null && f.key != 'additional';
+        // S07-14 (2026-12-17): a census rule's field is carried too (design
+        // 6.7), so a copied answer can be compared (S07-14 AC5).
+        final ruled =
+            f.fill != null &&
+            f.key != 'additional' &&
+            !_censusRules.contains(f.fill!.known);
         final carried =
             !ruled &&
             !f.fullKey.startsWith('pwd888.part1.') &&
@@ -817,4 +842,145 @@ void main() {
       expect(found, isEmpty);
     });
   });
+
+  group("S07-14 AC2: version 2, the census items' fill rules", () {
+    /// The six census rules (S07-14 AC1).
+    const censusRules = {
+      'censusSpecies',
+      'routeLength',
+      'routeVisibility',
+      'censusSummary',
+      'observedFrom',
+      'harvestHas',
+    };
+
+    /// Every field with one of [censusRules], as `key rule parameter`.
+    List<String> censusFills(Map<String, Object?> decoded) {
+      final found = <String>[];
+      void walk(List<Object?> fields, String prefix) {
+        for (final f in fields.cast<Map<String, Object?>>()) {
+          final key = '$prefix.${f['key']}';
+          final fill = f['fill'] as Map<String, Object?>?;
+          if (fill != null && censusRules.contains(fill['rule'])) {
+            found.add(
+              [key, fill['rule'], ?fill['from'], ?fill['what']].join(' '),
+            );
+          }
+          walk((f['fields'] as List<Object?>?) ?? const [], key);
+        }
+      }
+
+      for (final part
+          in (decoded['parts']! as List<Object?>)
+              .cast<Map<String, Object?>>()) {
+        for (final item
+            in (part['items']! as List<Object?>).cast<Map<String, Object?>>()) {
+          walk(
+            (item['fields'] as List<Object?>?) ?? const [],
+            'pwd888.${item['key']}',
+          );
+        }
+      }
+      return found;
+    }
+
+    /// [decoded] as version 1 had it: no `version`, and each census rule
+    /// taken back out (`censusSummary` back to `workSummary`).
+    Map<String, Object?> asVersionOne(Map<String, Object?> decoded) {
+      void walk(List<Object?> fields) {
+        for (final f in fields.cast<Map<String, Object?>>()) {
+          final fill = f['fill'] as Map<String, Object?>?;
+          if (fill != null && censusRules.contains(fill['rule'])) {
+            if (fill['rule'] == 'censusSummary') {
+              f['fill'] = {'rule': 'workSummary'};
+            } else {
+              f.remove('fill');
+            }
+          }
+          walk((f['fields'] as List<Object?>?) ?? const []);
+        }
+      }
+
+      for (final part
+          in (decoded['parts']! as List<Object?>)
+              .cast<Map<String, Object?>>()) {
+        for (final item
+            in (part['items']! as List<Object?>).cast<Map<String, Object?>>()) {
+          walk((item['fields'] as List<Object?>?) ?? const []);
+        }
+      }
+      return decoded..remove('version');
+    }
+
+    final text = File('assets/forms/pwd_888.json').readAsStringSync();
+
+    test('S07-14 AC2: version 2, format 1; the census blanks and boxes of '
+        "design 6.7's table name the new rules; the items' dates keep "
+        '`workDate` and `workDates`', () {
+      final decoded = jsonDecode(text) as Map<String, Object?>;
+      expect(decoded['format'], 1);
+      expect(decoded['version'], 2);
+      expect(censusFills(decoded), [
+        'pwd888.census.spotlight.species censusSpecies',
+        'pwd888.census.spotlight.route_length routeLength',
+        'pwd888.census.spotlight.visibility routeVisibility',
+        'pwd888.census.spotlight.additional censusSummary',
+        'pwd888.census.incidental.species censusSpecies',
+        'pwd888.census.incidental.feeders observedFrom feeder',
+        'pwd888.census.incidental.food_plots observedFrom foodPlot',
+        'pwd888.census.incidental.blinds observedFrom blind',
+        'pwd888.census.incidental.vehicle observedFrom vehicle',
+        'pwd888.census.incidental.other observedFrom other',
+        'pwd888.census.incidental.additional censusSummary',
+        'pwd888.census.aerial.species censusSpecies',
+        'pwd888.census.harvest_data.deer harvestHas deer',
+        'pwd888.census.harvest_data.game_birds harvestHas gameBirds',
+        'pwd888.census.harvest_data.age harvestHas age',
+        'pwd888.census.harvest_data.weight harvestHas weight',
+        'pwd888.census.harvest_data.sex harvestHas sex',
+        'pwd888.census.harvest_data.antler_data harvestHas antlerData',
+        'pwd888.census.harvest_data.harvest_date harvestHas harvestDate',
+        'pwd888.census.harvest_data.additional censusSummary',
+        'pwd888.census.protected_species.species censusSpecies',
+        'pwd888.census.nongame.species censusSpecies',
+        'pwd888.census.miscellaneous.species censusSpecies',
+      ]);
+      String rule(String key) =>
+          form.allFields.singleWhere((f) => f.fullKey == key).fill!.name;
+      for (final date in ['date_a', 'date_b', 'date_c']) {
+        expect(rule('pwd888.census.spotlight.$date'), 'workDate');
+      }
+      expect(rule('pwd888.census.incidental.dates'), 'workDates');
+      // Every census rule is one this build knows, its parameter read.
+      for (final field in form.allFields) {
+        if (censusRules.contains(field.fill?.name)) {
+          expect(field.fill!.known, isNotNull, reason: field.fullKey);
+        }
+      }
+    });
+
+    test('S07-14 AC2: nothing else changed: with the census rules taken '
+        'back out, the file is version 1 to the byte (its decoded text '
+        'hashed as it was at v0.6.0), `layout` included', () {
+      final canonical = jsonEncode(
+        asVersionOne(jsonDecode(text) as Map<String, Object?>),
+      );
+      expect(sha256.convert(utf8.encode(canonical)).toString(), _versionOne);
+    });
+  });
 }
+
+/// The SHA-256 of version 1 (`sprint-07` at `2eac358`) decoded and encoded
+/// again without its `version` (S07-14 AC2).
+const _versionOne =
+    'ae34bce5823e5aaa20692c6c83e4c002a4d3c83ecfbb9e2836cfee00ac24c129';
+
+/// The census fill rules (S07-14), whose fields are carried.
+const _censusRules = {
+  FillRuleName.censusSpecies,
+  FillRuleName.routeLength,
+  FillRuleName.routeVisibility,
+  FillRuleName.censusSummary,
+  FillRuleName.observedFrom,
+  FillRuleName.harvestHas,
+};

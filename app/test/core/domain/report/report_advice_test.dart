@@ -941,4 +941,72 @@ void main() {
       );
     });
   });
+
+  group('S07-14 AC5: a copied census answer that differs from this year\'s '
+      'records', () {
+    test('S07-14 AC5: "Copied from 2025: "7.7 miles". This year\'s counts '
+        'give "7.70 miles"." for each census blank whose copied answer '
+        "differs from the app's value; nothing for one that agrees, one "
+        'not copied, a box, or a blank the app has nothing for; the copied '
+        'answer still prints (D50)', () {
+      final spotlight = planPractice(
+        'spot',
+        Activity.census,
+        catalogKey: 'spotlight_counts',
+      );
+      final entry = censusEntry(
+        'c1',
+        DateTime.utc(2026, 8, 12),
+        practice: spotlight,
+        featureIds: const ['nl'],
+      );
+      final report = censusReportOf(
+        practices: [spotlight],
+        entries: [entry],
+        surveys: [
+          surveyOf(
+            'c1',
+            DateTime.utc(2026, 8, 12),
+            counts: deer(4, 10, 6),
+            featureIds: const ['nl'],
+          ),
+        ],
+        features: [routeFeature('nl')],
+        measurements: {
+          'nl': [measurementOf('m1', acres: 420, miles: 7.7)],
+        },
+        answers: {
+          _k('census.spotlight.route_length'): '7.7 miles',
+          _k('census.spotlight.visibility'): '420.00 visible acres',
+          _k('census.spotlight.species'): 'Deer',
+          _k('census.incidental.species'): 'Turkey',
+          _k('census.incidental.feeders'): 'yes',
+        },
+        copiedFrom: {
+          _k('census.spotlight.route_length'): 2025,
+          _k('census.spotlight.visibility'): 2025,
+          _k('census.incidental.species'): 2025,
+          _k('census.incidental.feeders'): 2025,
+        },
+      );
+      final filled = report.filledForm;
+      expect(filled[_k('census.spotlight.route_length')]!.value, '7.7 miles');
+      final advice = reportAdvice(report, today: reportToday);
+      final differs = [
+        for (final a in advice)
+          if (a.text.startsWith('Copied from ')) a,
+      ];
+      expect(differs, [
+        const Advice.note(
+          'Copied from 2025: "7.7 miles". This year\'s counts give "7.70 '
+          'miles".',
+        ),
+      ]);
+      // After the note on copied answers not yet looked at; none blocks.
+      expect(
+        advice.indexWhere((a) => a.text.contains('copied from 2025')),
+        lessThan(advice.indexOf(differs.single)),
+      );
+    });
+  });
 }
