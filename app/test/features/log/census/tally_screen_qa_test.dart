@@ -1,7 +1,8 @@
 // QA for the tally (features/log/census/tally_screen.dart), S07-9, round 6:
 // a tap never counts twice when its write is slow, answers late or fails;
-// "Undo" of a tap still on its way when the tally is left; a failed tap
-// among others; and observation 21's undo bar after a chip's tap.
+// "Undo" of a tap still on its way when the tally is left; and a failed tap
+// among others. (Observations 21 and 22's "(as built)" tests were deleted
+// by S07-26, whose tests in tally_screen_test.dart took their place.)
 //
 // Imports only `lib/`, packages and `test/support/` (T2).
 import 'dart:async';
@@ -238,69 +239,6 @@ void main() {
       expect(find.text("That tap couldn't be saved."), findsNothing);
       await tapAndSettle(tester, bannerContinue);
       expect(buttonCount(tester, fawnClass), '1');
-    });
-  });
-
-  group('QA S07-9 AC4, AC5 (round 6): the undo bar after "Set the count"', () {
-    testWidgets('QA S07-9 AC4, AC5 (round 6, as built, observation 22): '
-        'after a tap and a "Set" that lowers the count, the bar still names '
-        'the tap with its old count, and its "Undo" says "The count '
-        'couldn\'t be saved."', (tester) async {
-      useTallScreen(tester);
-      final (ranch, entryId) = await _openTally(tester, counts: {deerDoes: 11});
-      final survey = await liveSurveyOf(ranch.app, entryId);
-      // The tap's line is the newest (the clock moves on first), so the set
-      // lowers it first.
-      ranch.app.now = ranch.app.now.add(const Duration(seconds: 1));
-      await tapAndSettle(tester, tallyButton(doeClass));
-      expect(undoText(tester), 'Doe · 12');
-      await longPressAndSettle(tester, tallyButton(doeClass));
-      await tester.enterText(setCountField, '5');
-      await tester.pump();
-      await tapAndSettle(tester, setCountConfirm);
-      expect(buttonCount(tester, doeClass), '5');
-      // As built: the bar still names the tap, beside a button that reads 5.
-      expect(undoText(tester), 'Doe · 12');
-      await tapAndSettle(tester, undoButton);
-      // The set removed the tap's line (newest first), so its "Undo" is
-      // refused: a message, and the number stays.
-      expect(find.text("The count couldn't be saved."), findsOneWidget);
-      expect(buttonCount(tester, doeClass), '5');
-      expect(await countsOf(ranch.app, survey.id), {deerDoes: 5});
-    });
-
-    testWidgets('QA S07-9 AC4, AC5 (round 6, as built, observation 22): '
-        'after a tap and a "Set" that raises the count, "Undo" removes the '
-        'tap, not the set: 20 becomes 19', (tester) async {
-      useTallScreen(tester);
-      final (ranch, entryId) = await _openTally(tester, counts: {deerDoes: 11});
-      final survey = await liveSurveyOf(ranch.app, entryId);
-      await tapAndSettle(tester, tallyButton(doeClass));
-      await longPressAndSettle(tester, tallyButton(doeClass));
-      await tester.enterText(setCountField, '20');
-      await tester.pump();
-      await tapAndSettle(tester, setCountConfirm);
-      expect(buttonCount(tester, doeClass), '20');
-      expect(undoText(tester), 'Doe · 12');
-      await tapAndSettle(tester, undoButton);
-      expect(buttonCount(tester, doeClass), '19');
-      expect(await countsOf(ranch.app, survey.id), {deerDoes: 19});
-    });
-  });
-
-  group('QA S07-9 AC4, AC6 (round 6): the undo bar after a chip', () {
-    testWidgets('QA S07-9 AC4, AC6 (round 6, as built, observation 21): '
-        "after a chip's tap the bar names the species with its "
-        "unidentified count, not the chip's total", (tester) async {
-      useTallScreen(tester);
-      const boars = (speciesKey: 'feral_hog', classKey: 'adultMale');
-      await _openTally(tester, counts: {hogsUnknown: 2, boars: 3});
-      expect(chipText(tester, 'feral_hog'), 'Feral hog 5');
-      await tapAndSettle(tester, tallyChip('feral_hog'));
-      expect(chipText(tester, 'feral_hog'), 'Feral hog 6');
-      // As built: the class's count after the tap (unidentified 3), under
-      // the species' name, beside a chip that reads 6.
-      expect(undoText(tester), 'Feral hog · 3');
     });
   });
 }

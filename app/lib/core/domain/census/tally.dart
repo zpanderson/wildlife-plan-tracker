@@ -124,8 +124,22 @@ String tallyTopLine({
 ].join(' · ');
 
 /// The undo bar's line for the last tap (AC4): the class or the species
-/// ([label]) and the count after the tap: "Doe · 12".
+/// ([label]) and the count after the tap ([undoBarCount]): "Doe · 12",
+/// "Feral hog · 6".
 String undoBarText(String label, int countAfter) => '$label · $countAfter';
+
+/// The number the undo bar names after a tap of [speciesKey] and
+/// [classKey], read from the totals shown with the tap counted ([shown]):
+/// a button's tap names its class's count, the button's number ("Doe ·
+/// 12"); a chip's tap ([chip]) names the species' total, the chip's
+/// number ("Feral hog · 6" beside the chip "Feral hog 6", though its
+/// `unidentified` lines hold 3; S07-26).
+int undoBarCount(
+  SurveyTotals shown,
+  String speciesKey,
+  String classKey, {
+  required bool chip,
+}) => chip ? shown.speciesTotal(speciesKey) : shown.count(speciesKey, classKey);
 
 /// The number "Set the count" reads from [text]: an empty field is 0
 /// (an empty cell is 0, "Fields and their rules"); null when it isn't a
