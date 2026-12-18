@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 import '../accessibility_qa_test.dart' show expectGuidelines;
 import 'entry_screen_test.dart'
     show
@@ -443,9 +444,11 @@ void main() {
       'message; the dates can\'t be typed and the picker ends today',
       (tester) async {
         useTallScreen(tester);
+        // QA round 9 (2026-12-18): the clock at 6 PM local time, so today is
+        // Jan 20 in every zone (6 PM UTC is Jan 21 in Australia/Sydney).
         final (app, property, [brush, _]) = await ranch(
           startYear: 2025,
-          now: DateTime.utc(2026, 1, 20, 18),
+          now: localMoment(2026, 1, 20, 18),
         );
         final entry = await addEntry(
           app,
