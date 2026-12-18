@@ -5421,6 +5421,23 @@ Checks (S07-28 and S07-14 together, from `app/`):
     three. It is for QA: a flaky wait, not a defect of these stories.
   - shard 3 of 3: 283 files, 3,877 passed, 10 skipped.
 
+### S07-29 "Location on map" under "Observed from" on the observation form
+
+Status: Todo
+Traces: CEN-1, O84, Q263; S07-10 AC2; QA round 5's observation 20
+Added by the main session on 2026-12-18 from the owner's answer (O84).
+
+As a landowner logging what I saw, I want "Location on map" right under
+"Observed from", so that the two places I'm asked about sit together.
+
+**Acceptance criteria**
+
+1. Given the observation form (new, and "Edit entry"), then "Location on
+   map" is directly under "Observed from"; every other field keeps its
+   order. [widget]
+2. Given a place picked there, then "Observed from" is still proposed
+   from it as before (S07-10 AC2). Nothing stored changes. [widget]
+
 ## Out of scope for v0.7.0
 
 What a reader might expect here, and where it goes instead.
