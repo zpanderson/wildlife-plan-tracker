@@ -3992,7 +3992,7 @@ Readings for the analyst (built as below; none changes an AC):
 
 ### S07-14 The form's census items
 
-Status: Ready for QA
+Status: Done (QA round 8, 2026-12-17: AC1 to AC7 pass, no defect; observations 31 and 32; `docs/qa/sprint-07-report.md`)
 Traces: RPT-9, CEN-1, D13, D16, D49, D50, D65, O64; design 6.7 ("The form's part 7")
 
 As a landowner, I want the PWD-888's census items filled in from my
@@ -4955,7 +4955,7 @@ backup or a later sync can bring one.
 
 ### S07-26 The tally's undo bar after a chip's tap and after "Set the count"
 
-Status: Ready for QA
+Status: Done (QA round 8, 2026-12-17: AC1 to AC6 pass, no defect; observations 28 and 29; `docs/qa/sprint-07-report.md`)
 Traces: CEN-3, LOG-1, D58, D62; S07-9 AC4 to AC6, its reading 3; QA round 6's observations 21 and 22
 Added by the analyst on 2026-12-16.
 
@@ -5129,7 +5129,7 @@ don't see it.
 
 ### S07-28 The harvest record's other measures in the report
 
-Status: Ready for QA
+Status: Done (QA round 8, 2026-12-17: AC1 to AC5 pass, no defect; observation 30 (AC1's example and the Entry screen's words); `docs/qa/sprint-07-report.md`)
 Traces: CEN-6, RPT-2, D16, D53, D65, O80; S07-13 AC3, its reading 6; design 6.7
 Added by the analyst on 2026-12-16.
 

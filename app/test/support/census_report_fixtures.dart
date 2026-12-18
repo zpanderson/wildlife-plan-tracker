@@ -150,7 +150,9 @@ ReportSurvey surveyOf(
   ]),
 );
 
-/// Entry [entryId]'s harvest record on [date].
+/// Entry [entryId]'s harvest record on [date]. [measuresJson], when given,
+/// is the stored `measurements` text in place of [measures] (QA S07-28,
+/// round 8: a value that isn't a number).
 ReportHarvest harvestOf(
   String entryId,
   DateTime date, {
@@ -163,6 +165,7 @@ ReportHarvest harvestOf(
   String? weightKind,
   bool? lactating,
   Map<String, num> measures = const {},
+  String? measuresJson,
 }) => ReportHarvest(
   harvest: HarvestInfo(
     stamps: _stamps('$entryId-harvest', date),
@@ -177,7 +180,8 @@ ReportHarvest harvestOf(
     weightKind: weightKind,
     lactating: lactating,
     measurements: HarvestMeasurements.read(
-      '{${[for (final e in measures.entries) '"${e.key}": ${e.value}'].join(', ')}}',
+      measuresJson ??
+          '{${[for (final e in measures.entries) '"${e.key}": ${e.value}'].join(', ')}}',
     ),
   ),
   date: date,

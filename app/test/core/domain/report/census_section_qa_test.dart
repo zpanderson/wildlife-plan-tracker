@@ -8,6 +8,11 @@
 // 'North Loop, Creek Road'"); and the counts of one night in the order
 // the season gives them (observation 26); and last year's counts in a year
 // with none of its own (AC8, reading 12).
+//
+// QA round 8 (2026-12-17), S07-28: what a harvest row doesn't hold at its
+// edges: known measures stored as text, a measure of 0, the age and weight
+// lines the row leaves part of out (reading 2), and the row's own parts
+// (number, sex, points, spread, a known age class alone) never repeated.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/census_section.dart';
@@ -238,6 +243,129 @@ void main() {
       final all = _texts(layout);
       expect(all.where((t) => t.contains('2026 season')), isEmpty);
       expect(all.where((t) => t.contains('Dec 31, 2026')), isEmpty);
+    });
+  });
+
+  group("QA S07-28 (round 8): what a harvest row doesn't hold, at its edges", () {
+    CensusHarvestRecord record(ReportHarvest harvest) {
+      final report = censusReportOf(
+        entries: [censusEntry(harvest.harvest.logEntryId, harvest.date)],
+        harvests: [harvest],
+      );
+      return report.census!.harvests.single;
+    }
+
+    test('QA S07-28 AC1, AC3 (round 8, reading 3): known measures stored as '
+        'text print as stored, in the Entry screen\'s order (the spread too, '
+        'whose cell is then empty); a gross score of 0 prints', () {
+      final r = record(
+        harvestOf(
+          'h1',
+          _d(2026, 1, 10),
+          sex: HarvestSexes.male,
+          measuresJson:
+              '{"inside_spread_in": "wide", "main_beam_left_in": "long", '
+              '"main_beam_right_in": 18.25, "gross_score_in": 0}',
+        ),
+      );
+      expect(
+        harvestOtherMeasuresText(r),
+        'Main beam right: 18.25 in · Gross score: 0 in · '
+        'inside_spread_in: "wide" · main_beam_left_in: "long"',
+      );
+      expect(harvestRowCells(r)[7], '');
+    });
+
+    test('QA S07-28 AC3 (round 8, reading 2): the age line prints when the '
+        'row leaves part of it out (a class beside the years, a class this '
+        "build doesn't know); the weight line when the row leaves part out (a "
+        "type with no weight, a type this build doesn't know); never "
+        'otherwise', () {
+      String? others(ReportHarvest h) => harvestOtherMeasuresText(record(h));
+      expect(
+        others(
+          harvestOf('a', _d(2026, 1, 10), ageYears: 3.5, ageClass: 'adult'),
+        ),
+        'Age: 3.5 years · Adult',
+      );
+      expect(
+        others(harvestOf('b', _d(2026, 1, 10), ageClass: 'subadult')),
+        'Age: subadult',
+      );
+      expect(
+        others(harvestOf('c', _d(2026, 1, 10), ageClass: 'adult')),
+        isNull,
+      );
+      expect(others(harvestOf('d', _d(2026, 1, 10), ageYears: 2)), isNull);
+      expect(
+        others(harvestOf('e', _d(2026, 1, 10), weightKind: 'live')),
+        'Weight: live',
+      );
+      expect(
+        others(
+          harvestOf('f', _d(2026, 1, 10), weightLb: 142, weightKind: 'Hanging'),
+        ),
+        'Weight: 142 lb, Hanging',
+      );
+      expect(
+        others(
+          harvestOf(
+            'g',
+            _d(2026, 1, 10),
+            weightLb: 142,
+            weightKind: 'fieldDressed',
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('QA S07-28 AC4 (round 8): the row\'s own parts are never repeated '
+        'under it: a bag of 12, the sex, the points and the spread print no '
+        'block; "Lactating: No" alone prints', () {
+      expect(
+        harvestOtherMeasuresText(
+          record(
+            harvestOf(
+              'h1',
+              _d(2026, 1, 10),
+              speciesKey: mourningDove,
+              quantity: 12,
+            ),
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        harvestOtherMeasuresText(
+          record(
+            harvestOf(
+              'h2',
+              _d(2026, 1, 10),
+              sex: HarvestSexes.male,
+              measures: const {
+                HarvestMeasureKeys.pointsLeft: 4,
+                HarvestMeasureKeys.pointsRight: 5,
+                HarvestMeasureKeys.insideSpreadIn: 16.25,
+              },
+            ),
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        harvestOtherMeasuresText(
+          record(
+            harvestOf(
+              'h3',
+              _d(2026, 1, 10),
+              sex: HarvestSexes.female,
+              lactating: false,
+            ),
+          ),
+        ),
+        'Lactating: No',
+      );
     });
   });
 }

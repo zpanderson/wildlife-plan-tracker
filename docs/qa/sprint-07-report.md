@@ -2740,3 +2740,366 @@ list: 3 (the count's form and "10:40 PM to 12:50 AM (2 h 10 min)"), 5
 …"), and 15 (S07-13 AC12: a report with census in it, built and looked
 at; with D07-6 open, a count with two routes reads "No route" on its
 line).
+
+## Round 8: S07-26, S07-28 and S07-14
+
+On 2026-12-17, in its own git worktree (`.claude/worktrees/qa-s07-r8`),
+detached at `sprint-07` commit `7f899a5` ("Merge QA Sprint 7 round 7 into
+sprint-07"), with Flutter at `/opt/flutter` and no Android SDK. S07-26 is
+`aa529ca` (merged as `8cabec2`); S07-28 and S07-14 are one commit,
+`38b219f` (merged as `a4f311c`). QA changed no file under `app/lib/`:
+each of 12 probes changed one place and was restored with `git checkout`
+(two were run again, below); `git status --short app/lib` was empty after
+each and after them all. Two developers shared the machine.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S07-26 The tally's undo bar after a chip's tap and after "Set the count" | 6 | 6 | 0 | 0 | Done |
+| S07-28 The harvest record's other measures in the report | 5 | 5 | 0 | 0 | Done |
+| S07-14 The form's census items | 7 | 7 | 0 | 0 | Done |
+
+- **S07-26 is Done; no defect.** A chip's tap names the chip's number
+  ("Feral hog · 6"), a button's its class's ("Doe · 12"), "+" the chip's
+  too (QA: a species new to the tally, "Coyote · 1"). A successful "Set
+  the count" takes out the taps of the pair it set that were in the
+  history when "Set" was tapped; a failed one leaves the history whole.
+  QA round 6's four ordering tests pass unchanged (the diff touches the
+  file's header comment and deletes the two observation groups only), and
+  the three "(as built, observation 21/22)" tests are gone (AC6). The
+  check after the set's write is a `_Mounted` token, and both D48 scans
+  pass; with it taken out, they fail (probe Q2). QA found two races
+  around a set and a tap, each needing a tap within the set's write or a
+  tap's write still on its way when "Set" is tapped (observations 28 and
+  29, low; three "(as built)" tests). Neither breaks an AC: a tap made
+  while a set writes, whose line is written after the set's, stays
+  undoable to the set number (QA's test).
+- **S07-28 is Done; no defect.** Under the record's line ("Jan 10, 2026 ·
+  White-tailed deer") one paragraph, then the notes, never a cell; the
+  table's headers are unchanged. The words are `harvestRecordLines`' own
+  (`harvestRecordLineParts`), so the block says "Main beam left: 18.5 in"
+  where AC1's example says "Main beam, left: 18.5 in": the rule (the Entry
+  screen's words, never copied) is built, the example isn't (observation
+  30, for the analyst; not failed on the comma). D53: QA's longest-value
+  test gives each beam, base, the gross score, the unknown age class,
+  weight type and key (100 characters, no spaces) and a value stored as
+  300 characters of text their own text, and finds the block whole as one
+  paragraph between its record's line and its notes, in no cell. A
+  rendered 120-character key with no spaces wraps on the page and every
+  character reads back with PDFium (a scratch check, not kept).
+- **S07-14 is Done; no defect.** The file is version 2, format 1, with
+  23 census `fill` entries and nothing else changed (QA's own structural
+  diff against `2eac358`, and the developer's hash, which QA recomputed
+  from v0.6.0's own bundled file). v0.6.0's own parser (its `app/` at
+  `2e184b2`, run here) reads version 2: the 23 rules kept by name and
+  known to none, 34 known. The six rules read only the item's records;
+  unplanned work fills nothing (O64), also at the year's edges. AC5's
+  note and D49's tests, the PDFium read-back included, pass. Harvest
+  species print most first where the "Texts and labels" example has the
+  deer first (observation 31), and AC5's note says "counts" for every
+  item (observation 32); both for the analyst.
+- **Of 12 one-line probes, 12 fail at least one test** (Q7 and Q12 after
+  a rerun: Q7's first form didn't compile, and Q12 passed every test
+  until QA's AC5 test gained another item's carried blank). QA's tests
+  are the only ones that catch Q1, Q3 and Q12.
+- QA added 17 tests (T1): one new QA file and 11 tests in three QA files;
+  three are "(as built)" (observations 28 and 29). No test is skipped
+  for this round; no defect was found.
+
+### Results of analyze and test (round 8)
+
+Run from `app/` after `flutter pub get`, with `TMPDIR` on disk (the
+session's scratchpad). Each focused or shard run started only with at
+least 6 GB available (`free -g`).
+
+| Check | Result |
+| --- | --- |
+| `flutter analyze` | No issues found! before QA's tests. With them, the first run found one info in QA's own test (`prefer_single_quotes`, `tally_screen_qa_test.dart`), fixed before shard 2 loaded that file; run again after the shards: No issues found! |
+| `dart format --set-exit-if-changed lib test tool` | 1,408 files, 0 changed (with QA's tests, before and after the shards) |
+| `build_runner` | Not needed: no table or generated file changed in `aa529ca` or `38b219f` |
+| The stories' test files (21 paths, `qa-s07-r8-focused-*.log`: the tally's three files and the census scan, the census section, layout, harvest, entry view, fill rules, advice, answer rules and form values files with their QA files, `test/core/catalog`, the form layout files and both PDF renderer files) | Before QA's tests, in UTC (36 files): **540 passed**. With QA's tests (45 files): in UTC **602 passed, 1 skipped**; in `TZ=America/Chicago` **602 passed, 1 skipped**; in `TZ=Australia/Sydney` **602 passed, 1 skipped**; none failed. The skip is D07-6's (round 7, S07-13) |
+| v0.6.0 reads version 2 (S07-14 AC3) | v0.6.0's `app/` (`2e184b2`, from `git archive`) in the scratchpad, with a scratch test that parses this round's `pwd_888.json` with v0.6.0's `parseFormDefinition`: version 2, 23 fills kept by name and unknown, 34 known; v0.6.0's 17 rule names are this build's first 17. A second scratch test there hashes v0.6.0's own file without `version` to the developer's pin `ae34bce5…` (`qa-s07-r8-v060-reads-v2.log`, `qa-s07-r8-v060-v1-hash.log`) |
+| `flutter test`, the committed shards one at a time (T4), with QA's tests | All passed: **11,807 passed, 13 skipped, 0 failed** (857 files), each shard alone, started only with at least 6 GB available, `TMPDIR` on disk. The 13 skips are round 1's 12 and D07-6's, as in round 7 |
+
+| Shard (`dart run tool/test_shards.dart --shard k --of 3 --run -- --concurrency=2`) | Files | Passed | Skipped | Failed | Time | QA's round 8 files in it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 286 | 3,931 | 5 | 0 | 28:40 | `census_fill_rules_qa_test.dart` (new), `report_layout_qa_test.dart` (1 more) |
+| 2 | 286 | 3,912 | 1 | 0 | 22:52 | `tally_screen_qa_test.dart` (7 more) |
+| 3 | 285 | 3,964 | 7 | 0 | 15:12 | `census_section_qa_test.dart` (3 more) |
+| All | 857 | 11,807 | 13 | 0 | 66:44, one after another | 1 new file and 11 tests in three QA files, 17 tests |
+
+The developers' handoffs counted on other commits, and the shards move
+files as files are added, so only the totals compare. The handoff's
+shard 2 failure (QA round 6's `census_providers_qa_test.dart`, its
+`inProgress` wait) was on a branch built on `2eac358`, before round 7's
+fix of that wait (5 s, merged in `7f899a5`); here it passed in shard 2, beside the other files, with no change.
+
+Logs are in the session's scratchpad
+(`/tmp/claude-0/-home-user-wildlife-plan-tracker/acca52a9-fd29-571d-9a29-225777c9e56e/scratchpad/`):
+`qa-s07-r8-analyze.log`, `qa-s07-r8-analyze2.log`, `qa-s07-r8-analyze3.log`,
+`qa-s07-r8-format.log`, `qa-s07-r8-format2.log`,
+`qa-s07-r8-focused-utc-pre.log` (before QA's tests),
+`qa-s07-r8-focused-utc.log`, `qa-s07-r8-focused-america-chicago.log`,
+`qa-s07-r8-focused-australia-sydney.log` (each with `.free`),
+`qa-s07-r8-d49-pdf.log`, `qa-s07-r8-v060-reads-v2.log`,
+`qa-s07-r8-v060-v1-hash.log`, `qa-s07-r8-shard1.log` to
+`qa-s07-r8-shard3.log` with `-files.txt`, `.free`, `.start`, `.end` and
+`.exit` for each, run one after the other by `r8/shards.sh`; and
+`r8/probes.py`, `r8/probes.out` and `r8/probes/<id>.log`.
+
+QA added 17 tests, all formatted, filed by unit (T1), importing no test
+file (T2; the helpers are `test/support/`'s):
+
+- `test/features/log/census/tally_screen_qa_test.dart` (7 more, group
+  "QA S07-26 (round 8)"): a tap made while a set writes, its line written
+  after the set's (it stays; "Undo" leaves 5); observation 28's "(as
+  built)" test (the bar "Doe · 13" beside 6); observation 29's two "(as
+  built)" tests (the tap's line written before the set's: its "Undo" is
+  refused; a tap still on its way at "Set": 5 reads 6 with no "Undo");
+  the tally left while a set writes (stored, nothing said or thrown, 5
+  and no bar when opened again); a chip's set leaves the main species'
+  "Unidentified" taps (same class, another species); "+" picking a
+  species new to the tally ("Coyote · 1").
+- `test/core/domain/report/census_section_qa_test.dart` (3 more, group
+  "QA S07-28 (round 8)"): known measures stored as text and a gross score
+  of 0 (reading 3); the age and weight lines exactly when the row leaves
+  part out (reading 2); the row's own parts never repeated, "Lactating:
+  No" alone.
+- `test/core/domain/report/report_layout_qa_test.dart` (1 more): S07-28
+  AC5 with each field its own text (above).
+- `test/core/domain/report/census_fill_rules_qa_test.dart` (6, new): a
+  count on Dec 31 crossing midnight in 2026's form, one on Jan 1 in
+  2027's; a planned entry whose survey was deleted (`workSummary`) beside
+  unplanned counts, and no plan (nothing fills); a route measured again
+  with other miles and acres, a count with two routes and one with none;
+  a deleted route beside another; two species this build doesn't know
+  ("Unknown species" once); AC5's notes in the form's order with their
+  years, `censusSummary`'s `workSummary` fallback as the app's value, and
+  none for a copied box, a blank with no app value, or another item's
+  `workSummary` blank (reading 7).
+
+Two helpers gained an optional parameter each, with a dated comment:
+`test/support/tally_helpers.dart`'s `HeldCensus.setGate` (a "Set the
+count" held at its start) and `test/support/census_report_fixtures.dart`'s
+`harvestOf(measuresJson:)` (a stored `measurements` text, for values that
+aren't numbers).
+
+**"(as built)" tests that remain (T3).** Ten in Sprint 7:
+
+- `route_rules_qa_test.dart`, "QA S07-3 AC4 (round 1, as built,
+  observation 2): …": S07-16 changes the rule and deletes it (Q261).
+- `entry_form_screen_qa_test.dart`, "QA S07-7 AC7 (round 4, as built,
+  observation 17): …": S07-25 deletes it.
+- `count_part_qa_test.dart`, "QA S07-8 AC9 (round 5, as built,
+  observation 18): …": S07-23 deletes it.
+- `count_view_qa_test.dart`, "QA S07-8 AC6, AC7 (round 5, as built,
+  observation 19): …": S07-24 deletes it.
+- `entry_form_screen_qa_test.dart`, "QA S07-8 AC3 (round 7, as built,
+  observation 24): …", until observation 24 is decided.
+- `census_section_qa_test.dart`, "QA S07-13 AC3 (round 7, as built,
+  observation 26): …", until observation 26 is decided.
+- `herd_texts_qa_test.dart`, "QA S07-13 AC3 (round 7, as built,
+  observation 27): …", until observation 27 is decided.
+- New: `tally_screen_qa_test.dart`, "QA S07-26 AC1, AC3 (round 8, as
+  built, observation 28): …", until observation 28 is decided.
+- New: `tally_screen_qa_test.dart`, the two "QA S07-26 AC3 (round 8, as
+  built, observation 29): …", until observation 29 is decided.
+
+Gone: QA round 6's three "(as built, observation 21/22)" tests, deleted
+by S07-26 (AC6).
+
+### S07-26 The tally's undo bar after a chip's tap and after "Set the count"
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `tally_test.dart`'s "S07-26 AC1" (`undoBarCount`: 3 boars, 2 unidentified hogs and the tap give 6; a Doe tap 12); `tally_screen_test.dart`'s "S07-26 AC1" (2: "Feral hog 6" and "Feral hog · 6 · Undo", then "Doe · 12"; "+" picking feral hog). QA: "+" picking a species new to the tally, "Coyote · 1". QA read `_tap`: the chip and "+" (a species other than the main one) pass `chip: true`; "+" picking the main species stays the "Unidentified" button's tap. Probe Q5 (a chip names its class's count) fails five tests | PASS |
+| 2 | `tally_screen_test.dart`'s "S07-26 AC2" (Doe, chip, chip; "Undo" twice: the chip 7, 6, 5 and the bar "Feral hog · 6" then "Doe · 12") | PASS |
+| 3 | `tally_screen_test.dart`'s "S07-26 AC3" (3: Doe, Buck, Doe, set Doe to 5: "Buck · 1", its "Undo" leaves 5 and hides the bar, no refusal; a set lowering below the tap's newest line hides the bar; a set raising to 20 hides it and a tap after it undoes to 20) and "S07-26 AC3 (reading)" (the number shown writes nothing and still takes the taps out; "Cancel" keeps them). QA: a tap made while the set writes, its line written after the set's, stays and its "Undo" leaves 5 (probe Q3, which takes out the pair's taps made during the write too, fails it and observation 28's and 29's tests); the tally left while the set writes (probe Q2 fails it and both D48 scans); the two races (observations 28 and 29). QA read `_setCount`: `setOver` is read when "Set" is tapped, after the dialog; the set's write is awaited; the taps are removed only after a written set, under a `_Mounted` check | PASS |
+| 4 | `tally_screen_test.dart`'s "S07-26 AC4" (Doe, chip, chip, the chip set to 4: "Doe · 12", its "Undo" leaves the hogs at 4 and hides the bar). QA: a chip's set leaves the main species' "Unidentified" taps, the same class key; probe Q1 (taps taken out by class only) fails QA's test only | PASS |
+| 5 | `tally_screen_test.dart`'s "S07-26 AC5" (a chip's and a button's failed set each say "The count couldn't be saved.", the bar still "Doe · 12"; "Undo" then reaches both taps). Probe Q4 (a failed set takes the taps out) fails it | PASS |
+| 6 | The diff of `tally_screen_qa_test.dart` in `aa529ca`: the header comment and the deletion of the two groups holding the three "(as built, observation 21/22)" tests; nothing else. No test in `app/test` names observation 21 or 22 of this sprint (searched). QA round 6's four ordering tests pass unchanged in all three zones | PASS |
+
+**What the brief asked to check.**
+
+- **QA round 6's four ordering tests:** unchanged and passing (AC6).
+- **The three "(as built)" tests gone (T3):** AC6.
+- **A tap never counts twice (S07-9 AC3):** `TallyLedger` is unchanged
+  (`aa529ca` touches `tally.dart` only to add `undoBarCount`); round 6's
+  tests pass; in each of QA's race tests the stored counts show the tap's
+  line written once (and `HeldCensus.taps` is 2 in the first).
+- **A tap made while "Set the count" writes stays undoable:** yes when its
+  line is written after the set's, which is the order drift's one
+  connection gives a tap made after the set's transaction began (QA's
+  test). When the tap's line is written first (a tap within the set's
+  first few milliseconds, before its transaction opens) the set lowers
+  that line, and the tap's "Undo" is refused (observation 29).
+- **A failed set leaves the history as it was:** AC5.
+- **The D48 scan passes; the after-write check is a mounted token:**
+  `census_scan_test.dart` (S07-7 AC13) and `tally_screen_test.dart`'s
+  S07-9 AC16 scan pass; `alive` is `_Mounted(this)`, as `_writeTap`'s
+  and `_undoLine`'s are.
+
+**The developer's readings.** QA agrees with both: "Set" with the number
+shown confirms the count and takes the taps out ("Cancel" keeps them);
+a set takes out only its own pair's taps.
+
+### S07-28 The harvest record's other measures in the report
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `census_section_test.dart`'s "S07-28 AC1" (the five measures in the Entry screen's order, each a line of `harvestRecordLines`); `report_layout_test.dart`'s S07-28 test (a paragraph under "Jan 10, 2026 · White-tailed deer", before "Shot at Stand 3.", never a cell; the headers unchanged); `harvest_test.dart`'s S07-28 group (the parts give the same lines in the same order). QA: the block's paragraph sits right after its own record's line and right before its notes, with two records of one day. The words are "Main beam left: 18.5 in" where AC1's example says "Main beam, left: 18.5 in" (observation 30): AC1's rule and its notes ("the Entry screen's words", "never copied") are met. Probes Q6 (the right base left out) and Q8 (the block after the notes) fail three and two tests | PASS |
+| 2 | `census_section_test.dart`'s "S07-28 AC2" ("Lactating: Yes" and "No"); the layout test's doe. QA: "Lactating: No" alone | PASS |
+| 3 | `census_section_test.dart`'s "S07-28 AC3" ("Age: subadult · Weight: 142 lb, hanging · beard_length_in: 10.5"; an age class beside the years; a weight type with no weight). QA: a known measure stored as text (`inside_spread_in: "wide"`, `main_beam_left_in: "long"`) as stored, after the known lines, and the spread's cell then empty; each age and weight case on both sides of reading 2's rule | PASS |
+| 4 | `census_section_test.dart`'s "S07-28 AC4" (a buck the row holds whole, a bag of doves, a known age class alone); the layout test (the dove's record has no line). QA: number, sex, points and spread never repeated. Probe Q7 (the points repeated) fails five tests | PASS |
+| 5 | `report_layout_test.dart`'s S07-13 AC6 worst case, which gained a 100-character unknown key and checks each record's block is a paragraph of the section. **Gap found and closed by QA,** as in round 7: the worst case gives every inch measure "99.999", and the test checks the block by `contains` on four parts and finds the function's own result among the paragraphs, so a block missing one beam or base still passes it (probe Q6 fails it only through AC1's tests). QA's test gives every field of the block its own text, expects the block letter for letter, and finds it whole between its line and its notes, in no cell, every cell 100 characters or fewer. A key of 120 characters with no spaces, rendered and read back with PDFium, wraps onto a second line with every character | PASS |
+
+**What the brief asked to check.**
+
+- **Developer reading 1, AC1's rule or its example:** observation 30.
+- **The block under the record's line and before its notes, never in a
+  cell; the headers unchanged:** AC1, AC4 and AC5 above.
+- **D53 with the block's own text:** AC5 above.
+
+**The developer's readings.** Reading 1 is observation 30. QA agrees
+with readings 2 (the age or weight line when the row's cell leaves part
+of it out; tested on both sides) and 3 (a known measure stored as text
+prints as stored; tested).
+
+### S07-14 The form's census items
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `census_fill_rules_test.dart` (12: Example B, several routes, a second deer species, O64's unplanned and another item's records, the observations' places, the harvest's boxes, an empty set) and `form_file_test.dart`'s "S07-14 AC1" (each rule and its parameter read; a missing one fills nothing). QA read `census_fill_rules.dart`: the figures are `herdFigures`, `HerdRatios.of` and `seasonMiles` over the item's runs or observations; the words are `harvestTotalText` and `visibleAcresText`; no division or rounding of its own. `_records(practices)` takes the entries `_entriesOf` gives each practice, the ones `workLogged` counts. QA: Dec 31 and Jan 1 in their years; a deleted survey under the practice; unplanned beside planned plain entries; no plan; a route remeasured, two routes on one count, no route, a deleted route; species this build doesn't know. Probes Q9 (every census record), Q10 (one route always named) and Q11 (`age` from years only) fail four, seven and one tests | PASS |
+| 2 | `pwd_888_bundled_test.dart`'s "S07-14 AC2" (2: version 2, format 1, the 23 fields listed with their rules and parameters, the dates `workDate` and `workDates`; the file without the census rules hashes as version 1). QA: a structural diff of the decoded files at `2eac358` and now finds 24 differences, the 23 fills and `version`; `parts` otherwise and `layout` are equal. The pinned hash equals v0.6.0's own file hashed the same way (scratch test above) | PASS |
+| 3 | `form_file_test.dart`'s "S07-14 AC3" (version 2 read with the first 17 rules: parses, the 23 kept by name, unknown); `census_fill_rules_test.dart`'s "S07-14 AC3" (the census fields print blank, the rest fills). QA ran v0.6.0's own parser on the file (above): it parses, 23 unknown kept, 34 known | PASS |
+| 4 | `census_fill_rules_test.dart`'s "S07-14 AC4" (2: plain entries give "2 entries, Aug 12 to Aug 26, 2026. See Work by activity."; the year's answer wins, the app's value beside it). QA: a planned entry whose survey was deleted reads as a plain entry; with no census record in the year at all, the same | PASS |
+| 5 | `report_advice_test.dart`'s "S07-14 AC5" (one note for the copied blank that differs; none for one that agrees, one not copied, a box, a blank the app has nothing for; after the copied answers' note). QA: three notes in the form's order with their own years, `censusSummary`'s `workSummary` sentence as the app's value, none for another item's `workSummary` blank (reading 7). Probe Q12 (a note for every carried field) passed every test until QA's test gained that blank | PASS |
+| 6 | `form_layout_test.dart`, `form_layout_qa_test.dart`, `pdf_report_renderer_test.dart` and `pdf_report_renderer_pdfium_test.dart` unchanged since `2eac358` (`git diff` empty) and passing in the three zones; the PDFium test reads the built blank form's words back against TPWD's table ("within design 6.7's tolerances … and nothing else is on its Letter pages") | PASS |
+| 7 | `census_fill_rules_test.dart`'s AC7 tests (Example B's four strings; several routes by name; "2 observations, 96 white-tailed deer identified: …"; "5 records: 12 mourning doves, 4 white-tailed deer (1 buck, 3 does). See Census."; "Deer" and "Game birds" by the groups' form boxes, a feral hog neither). The harvest's species are most first, as the section's totals are; the "Texts and labels" example lists the deer first (observation 31) | PASS |
+
+**What the brief asked to check.**
+
+- **AC2: the 23 fill entries; the hash without the census rules;
+  `parts` and `layout` unchanged:** AC2 above.
+- **AC3: v0.6.0's rules read version 2, the unknown rules kept, the
+  fields blank:** AC3 above, with v0.6.0's own code.
+- **AC1, AC4, AC7: S07-3's functions over the item's records only; O64:**
+  AC1 above.
+- **AC5: the copied-answer note:** AC5 above; observation 32.
+- **AC6: D49's tests, the PDFium read-back included:** AC6 above.
+
+**The developer's readings.** QA agrees with each:
+
+1. The four "Species" blanks are the aerial, protected species, nongame
+   and miscellaneous counts' (the only other census items with a species
+   blank in the file), their "Additional Information" still
+   `workSummary`.
+2. `censusSpecies`: most first, "Unknown species" once (QA's test), no
+   harvest species.
+3. `routeLength` and `routeVisibility`: tested at the edges above. A
+   deleted route is named "North Loop (deleted)" beside another, as the
+   section names it.
+4. Two deer species (Q252): the second has its own sentence; for the
+   analyst to accept the words.
+5. The harvest's order: observation 31.
+6. `harvestHas`: as read; `weight` needs a weight (a weight type alone
+   doesn't check it).
+7. AC5's note for the four census blanks only, never a box: QA's test
+   pins it; its words, observation 32.
+8. v0.6.0 reading version 2 prints the three summaries blank where it
+   printed `workSummary`: confirmed with v0.6.0's parser. It can happen
+   only if a newer form file reached an older build, and today the file
+   is only the bundled asset (no download exists, design 6.4).
+
+### Probes (round 8)
+
+Each changed one place of `app/lib/`, ran the files named in
+`r8/probes.py` in UTC, and was restored with `git checkout`.
+
+| # | The change | Caught by |
+| --- | --- | --- |
+| Q1 | A set takes out the taps of its class in any species | QA's chip-set test only |
+| Q2 | No mounted check after the set's write | `census_scan_test.dart`'s S07-7 AC13 scan, `tally_screen_test.dart`'s S07-9 AC16 scan, QA's "tally left" test (3) |
+| Q3 | A set takes out every tap of its pair, those made during its write too | QA's three race tests only |
+| Q4 | A failed set takes the taps out too | `tally_screen_test.dart`'s S07-26 AC5 |
+| Q5 | A chip's tap names its class's count | `tally_test.dart`'s and `tally_screen_test.dart`'s AC1, AC2 and AC4 tests (5) |
+| Q6 | The block leaves out the right base | `census_section_test.dart`'s AC1, `report_layout_test.dart`'s S07-28 test, QA's D53 test (3) |
+| Q7 | The block repeats the points (run again: the first form didn't compile) | `census_section_test.dart`'s AC1 and AC4, `report_layout_test.dart`'s S07-13 AC3 and S07-28 tests, QA's AC4 test (5) |
+| Q8 | The block after the notes | `report_layout_test.dart`'s S07-28 test, QA's D53 test (2) |
+| Q9 | An item's records are every census record, unplanned too | `census_fill_rules_test.dart`'s O64 test, `report_advice_test.dart`'s AC5, QA's two (4) |
+| Q10 | One route with one value is still named | Seven tests: the developer's four, QA's three |
+| Q11 | `harvestHas` `age` from the years only | `census_fill_rules_test.dart`'s hog test |
+| Q12 | AC5's note for every carried field with an app value | QA's AC5 test only (run again after the test gained another item's `workSummary` blank; it passed every test before) |
+
+### Defects (round 8)
+
+None. No test is skipped for this round.
+
+### Observations (round 8)
+
+28. **The bar of a tap made while "Set the count" writes names the number
+    shown at the tap (S07-26 AC1, AC3; low; for the analyst).** A Doe
+    tap made after "Set" (Doe at 12, set to 5) but before the set's
+    write lands reads "Doe · 13", and keeps saying it beside the button's
+    6 once the set is written. Its "Undo" is right (6 to 5). It needs a
+    tap within the set's write, milliseconds on the phone. QA's "(as
+    built, observation 28)" test pins it. Suggested: none for v0.7.0, or
+    the bar reads the tap's number again when its pair's lines change.
+29. **Two races leave "Undo" wrong around a set (S07-26 AC3, S07-9 AC5;
+    low; for the analyst).** The set brings the stored lines to the
+    number typed (`setCount`, absolute), not by the difference from what
+    is shown, and takes out the pair's taps that were in the history
+    when "Set" was tapped. (a) A tap whose line is written after "Set"
+    was tapped but before the set's transaction opens is lowered by the
+    set (it is the newest line), stays in the history, and its "Undo" is
+    refused: "The count couldn't be saved." (observation 22's first case,
+    in a window of milliseconds). (b) A tap still on its way when "Set"
+    is tapped is taken out of the history, then its line lands on the
+    set number: Doe set to 5 reads 6, with no "Undo". Before S07-26 its
+    "Undo" brought 5 back. (b) needs a tap's write to take the whole of
+    the long press, the typing and "Set", which a phone's local write
+    doesn't. QA's two "(as built, observation 29)" tests pin them.
+    Suggested: "Set" waits until no tap of its pair is on its way, then
+    writes, and takes out the taps whose lines it saw; or it writes the
+    difference from what it showed (S07-9 AC5's "writes the difference").
+30. **AC1's example and the Entry screen's words differ (S07-28 AC1,
+    "Texts and labels"; low; for the analyst; the developer's reading
+    1).** AC1 and the "Texts and labels" row say "Main beam, left: 18.5
+    in · …"; AC1's rule, its notes ("the words come from
+    `harvestRecordLines`, never copied") and S07-11 AC8 give the Entry
+    screen's "Main beam left: 18.5 in", which the build prints, the same
+    words as the CSV's headers (design 6.8). QA reads the rule as the
+    criterion and passed AC1. Suggested: correct the example and the
+    "Texts and labels" row to the Entry screen's words; if the commas are
+    wanted, change S07-11's `lineLabel`s, so the screen and the report
+    change together (the CSV's headers are design 6.8's and stay).
+31. **The harvest's species print most first, where two "Texts and
+    labels" examples list the deer first (S07-14 AC7, S07-13 AC3; low;
+    for the analyst; S07-14's reading 5).** `censusSummary` gives "5
+    records: 12 mourning doves, 4 white-tailed deer (1 buck, 3 does). See
+    Census." and the section's totals "Totals: 12 mourning doves; 2
+    white-tailed deer (1 buck, 1 doe)" (S07-13's tests), one function,
+    most first; the
+    examples ("6 records: 4 white-tailed deer (1 buck, 3 does), 12
+    mourning doves." and "Totals: 4 white-tailed deer …; 12 mourning
+    doves") read as deer first, and design 6.7's too. Suggested: mark the
+    order most first in both rows (no code change), or decide deer first
+    for both, in `harvestTotalsOf`.
+32. **AC5's note says "counts" for every item (S07-14 AC5; low; for the
+    analyst; S07-14's reading 7).** For the harvest's "Additional
+    Information" it reads "This year's counts give "5 records: …"", and
+    where `censusSummary` falls back to `workSummary` it reads "This
+    year's counts give "1 entry, Jan 10, 2026. See Work by activity."".
+    The words are AC5's and design 6.7's, and the note is advice. QA's
+    AC5 test pins the fallback's note. Suggested: "This year's records
+    give …", or keep AC5's words for the owner's text review.
+
+### For the owner (round 8)
+
+Nothing to decide (observations 28 to 32 are the analyst's). The phone
+checks for these stories are on the sprint file's list: 6 (S07-9 AC17's
+count, with a chip and a long press: the bar after a chip's tap names
+the chip's number, and after a set it names no tap of the pair set) and
+15 (S07-13 AC12's report: a buck's main beams and bases under its row,
+S07-28). For S07-14, QA suggests adding to check 15: look at the form's
+census items in the same PDF (Part IV, "Spotlight counts", "Incidental
+observations" and "Harvest data collection").
