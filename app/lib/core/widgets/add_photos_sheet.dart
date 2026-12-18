@@ -170,6 +170,10 @@ String photoSourceMessage(PhotoSourceFailure failure) => switch (failure) {
 /// added. Nothing is asked of the phone before the user taps a row
 /// (S03-15 AC4).
 ///
+/// With [only], that source opens at once, without the sheet (a
+/// harvest's "Take photo", S07-11 AC6); when no more photos fit, the
+/// sheet's text for that says so instead.
+///
 /// [notices] keeps the once-only messages to once while the caller's form
 /// is open; without it they are once for this sheet.
 ///
@@ -194,6 +198,7 @@ Future<List<PreparedPhoto>> addPhotos(
   BuildContext context,
   WidgetRef ref, {
   required PhotoIntakeTarget target,
+  AddPhotosChoice? only,
   PhotoNotices? notices,
   void Function(int count, PhotoOrigin origin)? onPicked,
   Future<PreparedOutcome> Function(List<PreparedPhoto> photos)? onPrepared,
@@ -201,11 +206,18 @@ Future<List<PreparedPhoto>> addPhotos(
 }) async {
   // Photos still being prepared from an earlier pick count too (D03-172).
   final remaining = target.remaining;
-  final choice = await showAddPhotosSheet(
-    context,
-    remaining: remaining,
-    fullText: photosFullText(target.kind, limit: target.limit),
-  );
+  final fullText = photosFullText(target.kind, limit: target.limit);
+  if (only != null && remaining <= 0) {
+    _show(onMessage ?? _snackBarIn(ScaffoldMessenger.of(context)), [fullText]);
+    return const [];
+  }
+  final choice =
+      only ??
+      await showAddPhotosSheet(
+        context,
+        remaining: remaining,
+        fullText: fullText,
+      );
   if (choice == null || !context.mounted) return const [];
   final source = ref.read(photoSourceProvider);
   final picked = switch (choice) {

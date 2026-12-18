@@ -2,8 +2,10 @@ import '../domain/map/logged_site.dart' show LoggedFix;
 import '../domain/photos/prepared_photo.dart';
 import 'attachment_service.dart';
 import 'database.dart';
+import 'repositories/census_survey_repository.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/entry_feature_repository.dart';
+import 'repositories/harvest_record_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/photo_repository.dart';
 
@@ -16,17 +18,37 @@ typedef EntryUpdate = ({LogEntry entry, bool changed});
 /// Saves a log entry with the map features it names (S03-10 AC8; O9, M1,
 /// D19), its photos (S03-16 AC3) and its receipts and documents (S03-18
 /// AC2; D10: a service owns a write across repositories), and deletes and
-/// restores it with them (S03-16 AC13, S03-18 AC7, D3).
+/// restores it with them and with its census survey, lines or harvest
+/// record (S03-16 AC13, S03-18 AC7, S07-4 AC6, D3, D57).
 class EntryService {
-  /// [photos] and [documents] default to repositories on [db] that stamp as
-  /// [entries] does and report to the same change sink.
+  /// [photos], [documents], [surveys] and [harvests] default to
+  /// repositories on [db] that stamp as [entries] does and report to the
+  /// same change sink.
   EntryService({
     required this.db,
     required this.entries,
     required this.entryFeatures,
     PhotoRepository? photos,
     DocumentRepository? documents,
-  }) : photos =
+    CensusSurveyRepository? surveys,
+    HarvestRecordRepository? harvests,
+  }) : surveys =
+           surveys ??
+           CensusSurveyRepository(
+             db,
+             clock: entries.clock,
+             currentUserId: entries.currentUserId,
+             changeSink: entries.changeSink,
+           ),
+       harvests =
+           harvests ??
+           HarvestRecordRepository(
+             db,
+             clock: entries.clock,
+             currentUserId: entries.currentUserId,
+             changeSink: entries.changeSink,
+           ),
+       photos =
            photos ??
            PhotoRepository(
              db,
@@ -48,6 +70,8 @@ class EntryService {
   final EntryFeatureRepository entryFeatures;
   final PhotoRepository photos;
   final DocumentRepository documents;
+  final CensusSurveyRepository surveys;
+  final HarvestRecordRepository harvests;
 
   /// Stores a new entry from [fields], then links it to [featureIds] and
   /// stores its [newPhotos] (with the captions and settings in
@@ -125,23 +149,28 @@ class EntryService {
     );
   });
 
-  /// Marks entry [id] deleted with its photos, receipts and documents, all
-  /// with the same
-  /// `deleted_at`, in one transaction (S03-16 AC13, Q63, D3). Their files
-  /// stay (S03-15 AC10). Returns the delete, for [restore], or null when
-  /// the entry is already deleted or doesn't exist.
+  /// Marks entry [id] deleted with its photos, receipts and documents, and
+  /// its census survey with its live lines or its harvest record, all with
+  /// the same `deleted_at`, in one transaction (S03-16 AC13, S07-4 AC6,
+  /// Q63, D3). Their files stay (S03-15 AC10). Returns the delete, for
+  /// [restore], or null when the entry is already deleted or doesn't
+  /// exist.
   Future<EntryDeletion?> softDelete(String id) => db.transaction(() async {
     final deletion = await entries.softDelete(id);
     if (deletion != null) {
       await photos.softDeleteForEntry(id, deletion.deletedAt);
       await documents.softDeleteForEntry(id, deletion.deletedAt);
+      await surveys.softDeleteForEntry(id, deletion.deletedAt);
+      await harvests.softDeleteForEntry(id, deletion.deletedAt);
     }
     return deletion;
   });
 
   /// Undoes [deletion] ("Undo" after "Entry deleted"): the entry, and the
-  /// photos deleted with it, come back (D3). Returns false, writing
-  /// nothing, when the entry isn't deleted by that delete any more.
+  /// rows deleted with it, come back (D3): exactly those that share its
+  /// `deleted_at`, so a line undone earlier stays deleted (S07-4 AC6).
+  /// Returns false, writing nothing, when the entry isn't deleted by that
+  /// delete any more.
   Future<bool> restore(EntryDeletion deletion) => db.transaction(() async {
     final restored = await entries.restore(deletion);
     if (restored) {
@@ -150,6 +179,8 @@ class EntryService {
         deletedAt: deletion.deletedAt,
       );
       await documents.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
+      await surveys.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
+      await harvests.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
     }
     return restored;
   });

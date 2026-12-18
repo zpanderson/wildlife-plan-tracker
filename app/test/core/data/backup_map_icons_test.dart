@@ -162,7 +162,8 @@ void main() {
     final service = phone.service();
     await service.restore(await service.prepareRestore(zip));
     // S05-1 (2026-12-05): on to schema 5. S06-1 (2026-12-08): on to schema 6.
-    expect(await phone.db.storedSchemaVersion(), 6);
+    // S07-1 (2026-12-12): on to schema 7.
+    expect(await phone.db.storedSchemaVersion(), 7);
     expect((await phone.rows())['map_symbol_choices'], isEmpty);
 
     final restored = await choicesOn(phone).getChoices(propertyId);

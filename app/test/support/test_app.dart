@@ -18,6 +18,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/backup.dart';
+import 'package:wildlife_plan_tracker/core/app/census_providers.dart'
+    show screenAwakeProvider;
 import 'package:wildlife_plan_tracker/core/app/debug_checks.dart';
 import 'package:wildlife_plan_tracker/core/app/notifications.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
@@ -28,6 +30,8 @@ import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/species.dart';
+import 'package:wildlife_plan_tracker/core/catalog/species_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
@@ -59,6 +63,7 @@ import 'address_lookup_fakes.dart';
 import 'backup_fakes.dart';
 import 'fixture_ecoregions.dart';
 import 'notification_fakes.dart';
+import 'screen_awake_fake.dart';
 
 export 'address_lookup_fakes.dart';
 export 'backup_fakes.dart';
@@ -91,6 +96,11 @@ Catalog diskCatalog() =>
 /// The bundled references, read from disk (S02-19).
 References diskReferences() =>
     parseReferences(File('assets/catalog/references.json').readAsStringSync());
+
+/// The bundled species file, read from disk (S07-2), so widget tests need
+/// no asset I/O.
+SpeciesCatalog diskSpeciesCatalog() =>
+    parseSpeciesCatalog(File('assets/catalog/species.json').readAsStringSync());
 
 /// A [PlanFilePicker] that returns [nextFiles], or else [next] alone (null
 /// means canceled), and records what each pick asked for.
@@ -289,6 +299,7 @@ class TestApp {
     this.countyDirectory,
     this.ecoregionData,
     this.references,
+    this.speciesCatalog,
   }) : now = now ?? DateTime.utc(2026, 11, 28, 15),
        db = newTestDatabase();
 
@@ -299,6 +310,9 @@ class TestApp {
   /// Replaces the references read from disk (S02-19); it may fail or never
   /// complete.
   final FutureOr<References> Function()? references;
+
+  /// Replaces the species file read from disk (S07-5 AC9); it may fail.
+  final FutureOr<SpeciesCatalog> Function()? speciesCatalog;
   final LinkOpener? linkOpener;
   final network = FakeNetworkCheck();
   final launcher = FakeUrlLauncher();
@@ -330,6 +344,9 @@ class TestApp {
   /// The phone's Android API level as the check screen reads it
   /// (`androidSdkVersionProvider`): unknown unless a test sets it.
   int? androidSdkVersion;
+
+  /// The phone's screen, kept on while the tally shows (S07-9 AC2).
+  final screenAwake = FakeScreenAwake();
 
   /// Where a new entry's form finds the phone (S03-19): nothing, at once,
   /// unless a test sets it before pumping.
@@ -416,7 +433,11 @@ class TestApp {
       (ref) => (ecoregionData ?? fixtureEcoregionData)(),
     ),
     referencesProvider.overrideWith((ref) => (references ?? diskReferences)()),
+    speciesCatalogProvider.overrideWith(
+      (ref) => (speciesCatalog ?? diskSpeciesCatalog)(),
+    ),
     networkCheckProvider.overrideWithValue(network),
+    screenAwakeProvider.overrideWithValue(screenAwake),
     urlLauncherProvider.overrideWithValue(launcher.call),
     if (linkOpener case final opener?)
       linkOpenerProvider.overrideWithValue(opener),

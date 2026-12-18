@@ -143,18 +143,24 @@ app/                         Flutter project (package: wildlife_plan_tracker)
     core/domain/             pure Dart: models and rules (no Flutter or Drift
                              imports, nothing from outside core/domain/, no
                              clock or time zone reads)
+    core/domain/census/      census rules: species, visible acres by date,
+                             TPWD's herd figures, count lines (census.md)
     core/data/               Drift database, tables, repositories
     core/catalog/            catalog loading
     core/map/                map rules and the MapSurface seam (map.md, D21);
                              flutter_map types stay in core/map/surface/
     core/platform/           platform adapters behind interfaces (D10): files,
-                             links, documents, network, device id
+                             links, documents, network, device id, keeping
+                             the screen on (screen_awake.dart, the tally)
     core/report/             the report's renderer and its isolate; only
                              core/report/pdf/ imports `pdf` (S06-11)
     features/<feature>/      screens and widgets: home, properties, plan,
                              import, log, schedule, settings, reports. A feature
                              imports core/ and itself, never another feature
                              (D10; test/core/layers_test.dart)
+    features/log/census/     the Log work form's census parts, one file per
+                             kind, mapped in census_parts.dart (census.md 6.4),
+                             and the tally; there is no features/census (O75)
   test/                      mirrors lib/
 docs/                        requirements, backlog, QA reports
 tool/forms/                  Python scripts that measure TPWD's form (run by hand)

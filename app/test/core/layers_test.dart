@@ -38,6 +38,39 @@ List<String> pdfiumImportViolations(String path, String source) => [
 ];
 
 void main() {
+  test('S07-3 AC18: core/domain/census/ imports nothing outside core/domain/, '
+      'no Flutter and no Drift, and reads no clock or time zone', () {
+    final sources = libSources('core/domain/census');
+    expect(
+      sources.keys,
+      containsAll([
+        'core/domain/census/species.dart',
+        'core/domain/census/route_rules.dart',
+        'core/domain/census/herd_figures.dart',
+        'core/domain/census/count_lines.dart',
+        'core/domain/census/census_kinds.dart',
+        'core/domain/census/census_validation.dart',
+        'core/domain/census/census_amount.dart',
+        'core/domain/census/census_line.dart',
+      ]),
+    );
+    final violations = [
+      for (final MapEntry(key: path, value: source) in sources.entries)
+        ...domainViolations(path, source),
+    ];
+    expect(violations, isEmpty);
+    // The check would catch each kind of break in this folder.
+    const path = 'core/domain/census/sample.dart';
+    for (final source in [
+      "import 'package:flutter/foundation.dart';\n",
+      "import 'package:drift/drift.dart';\n",
+      "import '../../catalog/species.dart';\n",
+      'final now = DateTime.now();\n',
+    ]) {
+      expect(domainViolations(path, source), hasLength(1), reason: source);
+    }
+  });
+
   group('S06-11 AC1: only core/report/pdf/ imports package:pdf (D52)', () {
     test('S06-11 AC1: no file under lib/ outside core/report/pdf/ imports '
         'package:pdf', () {

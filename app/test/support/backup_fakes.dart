@@ -76,6 +76,20 @@ class FakeShareSheet implements ShareSheet {
     if (failWith case final error?) throw error;
     shared.add((path: file.path, mimeType: mimeType));
   }
+
+  /// Each [shareFiles]' paths, one list a sheet (S07-15 AC6).
+  final sharedTogether = <List<String>>[];
+
+  /// One sheet for [files]: each also in [shared].
+  @override
+  Future<void> shareFiles(List<File> files, {required String mimeType}) async {
+    if (hold case final hold?) await hold.future;
+    if (failWith case final error?) throw error;
+    sharedTogether.add([for (final file in files) file.path]);
+    for (final file in files) {
+      shared.add((path: file.path, mimeType: mimeType));
+    }
+  }
 }
 
 class FakeBackupFilePicker implements BackupFilePicker {

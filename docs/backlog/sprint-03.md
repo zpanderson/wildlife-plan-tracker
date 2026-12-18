@@ -2939,8 +2939,21 @@ round 2b.
 
 ### S03-27 Drive sharing spike: two accounts, one folder, `drive.file`
 
-Status: Todo
+Status: In progress (2026-12-12: the prototype and its workflow built; AC5 to AC7 wait for the owner's run)
+Carried to Sprint 7 as S07-18 (`docs/backlog/sprint-07.md`, 2026-12-12).
 Traces: Release phases (Phase 0 spike: "Drive sharing between two accounts under drive.file"), Risks ("A spouse's app can't read a shared folder under the narrow drive.file permission"), SYN-2, SYN-3, SYN-7, SYN-9, USR-4, USR-7, NFR-6; O6 (the spike runs during Sprint 3)
+
+**The owner's setup is done (Q96; main session, 2026-12-12).** The owner
+created a Google Cloud project with the Google Drive API on, a consent screen
+in Testing with the `drive.file` scope and both accounts as test users, and
+three OAuth clients: Android for `com.wildlifeplantracker.app` with the
+release key's SHA-1; Android for `com.wildlifeplantracker.drivespike` with
+**the committed debug key's** SHA-1 (`app/android/keystores/debug.keystore`),
+not the release key's, so the spike is built and signed without the owner's
+secrets; and a Web application client, whose id is the repository secret
+`WPT_GOOGLE_WEB_CLIENT_ID`, passed only at build time. This replaces the notes'
+"signed with S02-20's release key secrets" and Q96's step 5 for the spike. The
+spike is built in Sprint 7, alongside census.
 
 Spike story. A throwaway prototype, kept out of the app, answers the
 requirements' biggest open risk before any sync code is written: can a
@@ -3028,6 +3041,30 @@ never go in the repository.
   token it gives.
 - Keep the code short and plain. It is evidence, not a base for the sync
   code, which waits for the architect's design pass.
+
+**Handoff (developer, 2026-12-12)**
+
+- Built: `spikes/drive_sharing/`, its own Flutter project
+  (`com.wildlifeplantracker.drivespike`, "WPT Drive spike"), asking only for
+  `drive.file`, with one or more buttons per AC5 check and a copyable log
+  that shows accounts as A and B, shortens ids to 6 characters and never
+  holds an address, token or client id (`lib/redact.dart`, 8 tests in
+  `test/redact_test.dart`). README: how to build, and the owner's steps with
+  two accounts. `.github/workflows/drive-spike.yml` (by hand, or a push
+  changing the spike) builds the release APK signed with the committed debug
+  key, with `WPT_GOOGLE_WEB_CLIENT_ID` passed by `--dart-define`, fails
+  if that secret is empty, and uploads `drive-spike-apk` for 7 days.
+  `ci.yml` is unchanged and doesn't build the spike. `docs/design/drive-spike.md`
+  is a skeleton with AC7's sections, AC5's table and the package versions.
+- AC2 departs from the story: `googleapis` needs `_discoveryapis_commons`
+  (google.dev), outside the package policy, so the spike calls Drive's REST
+  API with `http` (dart.dev). Recorded in `drive-spike.md`, for the owner.
+- `google_sign_in` 7.2.0 needs the web client id as `serverClientId` on
+  Android (no `google-services.json`).
+- Verified here: `flutter pub get`, `flutter analyze` and `flutter test` in
+  the spike; `flutter analyze` and the workflow-scanning tests in `app/`.
+  Not built here (no Android SDK): the first build is the workflow's run.
+  Nothing under `app/` changed. AC5 to AC7 wait for the owner's run and logs.
 
 ---
 

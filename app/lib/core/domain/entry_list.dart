@@ -19,6 +19,7 @@ final class EntryRow {
     required this.isLate,
     this.isOutsidePlanYears = false,
     this.isRetired = false,
+    this.censusLine,
   });
 
   final EntryInfo entry;
@@ -47,6 +48,11 @@ final class EntryRow {
   /// Saved after its year had ended (LOG-8).
   final bool isLate;
 
+  /// A census entry's line (S07-7 AC10; S07-3 AC16): "90 white-tailed deer:
+  /// 14 bucks, …" or a harvest's "White-tailed deer · Buck · 3.5 years";
+  /// null for a plain entry, or while it can't be read.
+  final String? censusLine;
+
   Activity get activity => entry.activity;
 }
 
@@ -64,7 +70,8 @@ final class EntryRow {
 /// done" text, else the activity label. It is late when its `createdAt`,
 /// in local time, falls after its year. [localTime] turns a stored UTC
 /// instant into local time (`(t) => t.toLocal()` in the app), so the domain
-/// never reads the time zone (D2, S03-24 AC3).
+/// never reads the time zone (D2, S03-24 AC3). [censusLines] are the census
+/// entries' lines by entry id (S07-7 AC10), read for the whole list at once.
 List<EntryRow> entryRows({
   required int year,
   required YearPlan? plan,
@@ -72,6 +79,7 @@ List<EntryRow> entryRows({
   required Iterable<EntryInfo> entries,
   required DateTime Function(DateTime utc) localTime,
   Iterable<RetiredPractice> retired = const [],
+  Map<String, String> censusLines = const {},
 }) {
   final retiredByKey = {
     for (final practice in retired) practice.practiceKey: practice.practice,
@@ -85,6 +93,7 @@ List<EntryRow> entryRows({
           plans: plans,
           retired: retiredByKey,
           localTime: localTime,
+          censusLine: censusLines[entry.id],
         ),
   ];
 }
@@ -95,6 +104,7 @@ EntryRow _row(
   required PropertyPlans? plans,
   required Map<String, PlannedPracticeInfo> retired,
   required DateTime Function(DateTime utc) localTime,
+  String? censusLine,
 }) {
   final key = entry.practiceKey;
   final planned = key == null ? null : plan?.practice(key);
@@ -112,6 +122,7 @@ EntryRow _row(
     isOutsidePlanYears: planned == null && dropped == null && saved != null,
     isRetired: dropped != null,
     isLate: createdAt != null && isLate(entry.startDate, localTime(createdAt)),
+    censusLine: censusLine,
   );
 }
 

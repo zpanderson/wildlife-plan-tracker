@@ -407,6 +407,42 @@ class MapFeatureRepository extends StampedRepository {
     });
   }
 
+  /// Undoes the delete at [deletedAt] of feature [id] (D3, S07-4 AC8):
+  /// clears `deleted_at` on the feature and on its placements that have
+  /// exactly that time, stamped as the user's own action. Returns false,
+  /// writing nothing, when the feature isn't deleted by that delete any
+  /// more.
+  Future<bool> restore(String id, DateTime deletedAt) async {
+    final s = await stamp();
+    final at = stampTime(deletedAt);
+    return db.transaction(() async {
+      final row = await _byId(id);
+      if (row == null || !(row.deletedAt?.isAtSameMomentAs(at) ?? false)) {
+        return false;
+      }
+      await writer.update(
+        db.mapFeatures,
+        id,
+        const MapFeaturesCompanion(deletedAt: Value(null)),
+        s,
+      );
+      final places =
+          await (db.select(db.mapFeaturePlacements)..where(
+                (p) => p.mapFeatureId.equals(id) & p.deletedAt.equals(at),
+              ))
+              .get();
+      for (final place in places) {
+        await writer.update(
+          db.mapFeaturePlacements,
+          place.id,
+          const MapFeaturePlacementsCompanion(deletedAt: Value(null)),
+          s,
+        );
+      }
+      return true;
+    });
+  }
+
   /// Property [propertyId]'s features that aren't deleted, oldest
   /// `created_at` first, then by id, each with its live placements (S05-1
   /// AC8). Every row is returned, whatever its type or shape (D16). With

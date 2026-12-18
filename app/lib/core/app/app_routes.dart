@@ -95,6 +95,21 @@ abstract final class AppRoutes {
   static String featurePhoto(String featureId, String photoId) =>
       '/map-features/$featureId/photos/$photoId';
 
+  /// "Visible acres" of route [featureId] (S07-6 AC2; design 6.1): its
+  /// measurements by date, newest first. The feature sheet opens it, and
+  /// the count's form reaches it here (S07-8; D10).
+  static String routeVisibility(String featureId) =>
+      '/map-features/$featureId/visible-acres';
+
+  /// "Add a measurement" of route [featureId] (S07-6 AC3).
+  static String newRouteMeasurement(String featureId) =>
+      '${routeVisibility(featureId)}/new';
+
+  /// "Edit measurement" of route [featureId]'s measurement [measurementId]
+  /// (S07-6 AC4).
+  static String editRouteMeasurement(String featureId, String measurementId) =>
+      '${routeVisibility(featureId)}/$measurementId';
+
   /// The photo viewer at entry [entryId]'s saved photo [photoId] (S03-16
   /// AC6), outside the shell.
   static String entryPhoto(String entryId, String photoId) =>
@@ -158,6 +173,10 @@ abstract final class AppRoutes {
   /// The picker "Icon for Feeder" of [symbol] on [propertyId] (S04-9 AC7).
   static String mapIconPicker(String propertyId, MapSymbol symbol) =>
       '${mapIcons(propertyId)}/${symbol.name}';
+
+  /// "Species": property [propertyId]'s species list (S07-5 AC1; CEN-7),
+  /// reached from Property details.
+  static String species(String propertyId) => '/properties/$propertyId/species';
 
   /// The query parameter of [annualReport]'s year.
   static const reportYearParam = 'year';
@@ -290,6 +309,11 @@ abstract final class AppRoutes {
 
   /// The "Edit entry" form of the log entry [entryId] (S02-14).
   static String editEntry(String entryId) => '/log/$entryId/edit';
+
+  /// The tally of the spotlight count [entryId] (S07-9 AC2; design 6.1):
+  /// "Start counting" puts it in the form's place, and the banner, the
+  /// Entry screen and a new count's form open it.
+  static String tally(String entryId) => '/log/$entryId/tally';
 
   /// The "Log work" form for unplanned work under [activity], with
   /// "Location on map" set to [mapFeatureId] when given (S03-10 AC7).

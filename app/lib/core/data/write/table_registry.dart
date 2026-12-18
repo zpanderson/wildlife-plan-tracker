@@ -224,7 +224,7 @@ const stampColumns = {'updated_at', 'updated_by'};
 /// The columns [RowWriter] sets when it makes a row.
 const creationColumns = {'id', 'created_at', 'created_by'};
 
-/// The registry of today's schema (version 6). A test fails when a table or
+/// The registry of today's schema (version 7). A test fails when a table or
 /// column in the Drift schema is missing from it, so a schema change updates
 /// it in the same story.
 final tableRegistry = TableRegistry(const [
@@ -826,6 +826,276 @@ final tableRegistry = TableRegistry(const [
             'sections is a JSON list of section keys; keys this build '
             "doesn't know are kept, and sections that isn't a list of "
             'strings is read as unknown and never rewritten (D16, D17)',
+      ),
+    ],
+  ),
+  // S07-1 (D57; census design 6.2): what a survey has beyond its entry, one
+  // row per entry at most. Its method is set once; every other field is
+  // shared, each alone, and every change is kept, as its entry's are
+  // (LOG-9).
+  TableSpec(
+    name: 'census_surveys',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    history: true,
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'log_entry_id': ColumnRole.setOnce,
+      'method': ColumnRole.setOnce,
+      'method_name': ColumnRole.shared,
+      'start_minute': ColumnRole.shared,
+      'end_minute': ColumnRole.shared,
+      'observed_from': ColumnRole.shared,
+      'temperature_f': ColumnRole.shared,
+      'wind_mph': ColumnRole.shared,
+      'wind_direction': ColumnRole.shared,
+      'cloud_cover_pct': ColumnRole.shared,
+      'weather_notes': ColumnRole.shared,
+    },
+    rules: [
+      RowRule(
+        columns: {'id', 'log_entry_id'},
+        rule:
+            'the id is derived from log_entry_id: derivedId([census_surveys, '
+            'log_entry_id]) (censusSurveyId), so an entry has one survey at '
+            'most',
+      ),
+      RowRule(
+        columns: {'property_id', 'log_entry_id'},
+        rule: "property_id is the entry's",
+      ),
+      RowRule(
+        columns: {'log_entry_id'},
+        rule: "the entry's activity is census",
+      ),
+      RowRule(
+        columns: {'log_entry_id'},
+        rule:
+            'an entry has at most one of the two: a census_surveys row or a '
+            'harvest_records row',
+      ),
+      RowRule(
+        columns: {'deleted_at', 'log_entry_id'},
+        rule:
+            "a live row whose entry is deleted takes the entry's deleted_at "
+            '(D3)',
+      ),
+      RowRule(
+        columns: {'method', 'observed_from', 'wind_direction'},
+        rule:
+            "a method, observed_from or wind_direction word this build doesn't "
+            'know is kept, read with a fallback and never rewritten (D16, '
+            'D17); no CHECK lists them',
+      ),
+    ],
+  ),
+  // S07-1 (D58; design 6.2): a survey's counts as lines that add up. Only a
+  // line's count and its deletion ever change; the history of the count is
+  // kept.
+  TableSpec(
+    name: 'census_counts',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'survey_id': ColumnRole.setOnce,
+      'species_key': ColumnRole.setOnce,
+      'class_key': ColumnRole.setOnce,
+      'count': ColumnRole.shared,
+    },
+    historyColumns: {'count'},
+    rules: [
+      RowRule(
+        columns: {'id'},
+        rule: 'the id is a UUID v4, always, never derived (D58)',
+      ),
+      RowRule(
+        columns: {'property_id', 'survey_id'},
+        rule: "property_id is the survey's",
+      ),
+      RowRule(
+        columns: {'deleted_at', 'survey_id'},
+        rule: "a deleted survey's lines take its deleted_at (D3)",
+      ),
+      RowRule(
+        columns: {'survey_id', 'species_key', 'class_key', 'count'},
+        rule:
+            'the count of a species and class in a survey is the sum of its '
+            'live lines; only count and deleted_at ever change on a line',
+      ),
+      RowRule(
+        columns: {'species_key', 'class_key'},
+        rule:
+            "a species_key in neither the species file nor the property's "
+            "rows, or a class_key this build doesn't know, is kept, read with "
+            'a fallback and never rewritten (D16, D17); no CHECK lists them',
+      ),
+    ],
+  ),
+  // S07-1 (D57, O80; design 6.2): what a harvest has beyond its entry, one
+  // row per entry at most. The age and the weight each merge with their
+  // kind; the measurements are one field (D15's reasoning, D59). Every
+  // change is kept, as its entry's are (LOG-9).
+  TableSpec(
+    name: 'harvest_records',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    history: true,
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'log_entry_id': ColumnRole.setOnce,
+      'species_key': ColumnRole.shared,
+      'quantity': ColumnRole.shared,
+      'sex': ColumnRole.shared,
+      'age_years': ColumnRole.shared,
+      'age_class': ColumnRole.shared,
+      'weight_lb': ColumnRole.shared,
+      'weight_kind': ColumnRole.shared,
+      'lactating': ColumnRole.shared,
+      'measurements': ColumnRole.shared,
+    },
+    groups: [
+      {'age_years', 'age_class'},
+      {'weight_lb', 'weight_kind'},
+    ],
+    rules: [
+      RowRule(
+        columns: {'id', 'log_entry_id'},
+        rule:
+            'the id is derived from log_entry_id: derivedId([harvest_records, '
+            'log_entry_id]) (harvestRecordId), so an entry has one harvest '
+            'record at most',
+      ),
+      RowRule(
+        columns: {'property_id', 'log_entry_id'},
+        rule: "property_id is the entry's",
+      ),
+      RowRule(
+        columns: {'log_entry_id'},
+        rule: "the entry's activity is census",
+      ),
+      RowRule(
+        columns: {'log_entry_id'},
+        rule:
+            'an entry has at most one of the two: a census_surveys row or a '
+            'harvest_records row',
+      ),
+      RowRule(
+        columns: {'deleted_at', 'log_entry_id'},
+        rule:
+            "a live row whose entry is deleted takes the entry's deleted_at "
+            '(D3)',
+      ),
+      RowRule(
+        columns: {'measurements'},
+        rule:
+            'measurements is one JSON object of numbers by key; a key this '
+            "build doesn't know is kept, a value that isn't a number is read "
+            'as not recorded and kept, and a Save writes the stored object '
+            'with its changed keys, never a rebuilt one (D16, D59)',
+      ),
+      RowRule(
+        columns: {'species_key', 'age_class', 'weight_kind'},
+        rule:
+            "a species_key, age_class or weight_kind this build doesn't know "
+            'is kept, read with a fallback and never rewritten (D16, D17); '
+            'no CHECK lists them',
+      ),
+    ],
+  ),
+  // S07-1 (D61; design 6.2): a route's visible acres, by date. A
+  // measurement merges whole; its date is its own field, as a placement's
+  // is (D35). The history of both is kept.
+  TableSpec(
+    name: 'route_visibility',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'map_feature_id': ColumnRole.setOnce,
+      'effective_from': ColumnRole.shared,
+      'visible_acres': ColumnRole.shared,
+      'readings': ColumnRole.shared,
+      'route_miles': ColumnRole.shared,
+      'notes': ColumnRole.shared,
+    },
+    groups: [
+      {'visible_acres', 'readings', 'route_miles'},
+    ],
+    historyColumns: {
+      'effective_from',
+      'visible_acres',
+      'readings',
+      'route_miles',
+    },
+    rules: [
+      RowRule(
+        columns: {'id', 'map_feature_id'},
+        rule:
+            "the route's first row has the id derivedId([route_visibility, "
+            'map_feature_id]) (firstRouteVisibilityId); every later one a '
+            'UUID v4',
+      ),
+      RowRule(
+        columns: {'property_id', 'map_feature_id'},
+        rule: 'the feature is a line of the same property',
+      ),
+      RowRule(
+        columns: {'deleted_at', 'map_feature_id'},
+        rule:
+            "a deleted feature's rows take its deleted_at (D3, D38), as its "
+            'placements do',
+      ),
+      RowRule(
+        columns: {'visible_acres', 'readings'},
+        rule:
+            'a row with neither acres nor readable readings says nothing and '
+            'is ignored',
+      ),
+      RowRule(
+        columns: {'readings'},
+        rule:
+            "readings that aren't a list of pairs of numbers are read as no "
+            'readings and kept (D16)',
+      ),
+    ],
+  ),
+  // S07-1 (D59, D27's shape; design 6.2): a property's species list. The
+  // key is set once; a custom species' name and kind, and whether a
+  // species is listed, are shared, each alone. No history beyond the row.
+  TableSpec(
+    name: 'property_species',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'species_key': ColumnRole.setOnce,
+      'name': ColumnRole.shared,
+      'species_group': ColumnRole.shared,
+      'listed': ColumnRole.shared,
+    },
+    rules: [
+      RowRule(
+        columns: {'id', 'property_id', 'species_key'},
+        rule:
+            'the id is derived: derivedId([property_species, property_id, '
+            'species_key]) (propertySpeciesId), so there is one row per '
+            'property and species',
+      ),
+      RowRule(
+        columns: {'species_key', 'name'},
+        rule: 'a custom key (custom. and a UUID v4) has a name',
+      ),
+      RowRule(
+        columns: {'deleted_at', 'listed'},
+        rule:
+            'a row is never deleted by the app: remove writes listed = 0, so '
+            'a count never points at a species with no name',
       ),
     ],
   ),

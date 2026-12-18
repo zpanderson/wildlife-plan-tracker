@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/census_providers.dart' show watchCensusLines;
+import '../../core/app/route_visibility.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
@@ -14,6 +16,10 @@ import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/domain/advice.dart';
+import '../../core/domain/census/census_advice.dart';
+import '../../core/domain/census/route_rules.dart';
+import '../../core/domain/census/visible_acres.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
 import '../../core/domain/formatting.dart' show formatDate;
@@ -65,6 +71,10 @@ abstract final class FeatureSheetTexts {
   static const logEntries = 'Log entries';
   static const noEntries = 'No log entries yet.';
   static const entriesFailed = "The log entries couldn't be loaded.";
+
+  /// The sheet's, when the feature or a route's measurements can't be
+  /// read (S07-6 AC1).
+  static const loadFailed = "This feature couldn't be loaded.";
   static const deleteFailed = "The feature couldn't be deleted.";
 
   /// After "Log work here" saved an entry, as "Log work" says it (S01-11).
@@ -165,6 +175,11 @@ final featureEntryRowsProvider = Provider.autoDispose
         }
       }
       if (!entries.hasValue || !plans.hasValue) return const AsyncLoading();
+      // S07-7 AC10: the census entries' lines, in one query for the list.
+      final lines = watchCensusLines(ref, key.propertyId, [
+        for (final entry in entries.requireValue) entry.toInfo(),
+      ]);
+      if (!lines.hasValue) return const AsyncLoading();
       final all = plans.requireValue;
       final retired = <int, List<RetiredPractice>>{};
       return AsyncData([
@@ -179,6 +194,7 @@ final featureEntryRowsProvider = Provider.autoDispose
               entry.startDate.year,
               () => all.retiredIn(entry.startDate.year, today),
             ),
+            censusLines: lines.requireValue,
           ),
       ]);
     });
@@ -686,6 +702,49 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     _close(FeatureSheetPlaces(action));
   }
 
+  /// "Visible acres" (S07-6 AC1): the route's measurements, over the Map
+  /// tab. The sheet stays open and shows the line for what was saved.
+  Future<void> _openVisibleAcres() => _run(
+    () => context.push<Object?>(AppRoutes.routeVisibility(widget.featureId)),
+  );
+
+  /// A line's visible acres on the sheet (S07-6 AC1, AC6): for a spotlight
+  /// route, and for another line once it has a live measurement; null for
+  /// a point or an area, and for a line without one. [line] is null while
+  /// the measurements load. The line reads the measurement in effect on
+  /// the date the map shows the route for ([routeDateShown]). Measurements
+  /// that can't be read say "This feature couldn't be loaded." in the
+  /// line, with no "Visible acres" button, for any line (D07-3): an error
+  /// isn't loading.
+  _RouteAcres? _routeAcres(
+    MapFeatureInfo feature,
+    Place? place,
+    MapShown view,
+    DateTime today,
+  ) {
+    if (feature.type.kind != GeometryKind.line) return null;
+    final measured = ref.watch(routeMeasurementsProvider(feature.id));
+    if (measured.hasError) return const _RouteAcres.unreadable();
+    final rows = measured.value;
+    final spotlight = feature.type == MapFeatureType.spotlightRoute;
+    if (!spotlight && (rows == null || rows.isEmpty)) return null;
+    if (rows == null) return const _RouteAcres(line: null, advice: null);
+    final history = featureHistory(feature);
+    final date = routeDateShown(view, place: place, today: today);
+    final measurements = routeRuleMeasurements(rows);
+    final acres = runAcres(
+      measurementInEffect(measurements, date),
+      mappedLengthMeters: mappedLengthMetersOn(history, date),
+    );
+    return _RouteAcres(
+      line: sheetAcresLine(acres),
+      advice: routeChangedAdvice(
+        shapeChangedOn: routeShapeChangedOn(history),
+        measurements: measurements,
+      ),
+    );
+  }
+
   Future<T?> _run<T>(Future<T?> Function() action) async {
     if (_busy || _closing) return null;
     _busy = true;
@@ -709,7 +768,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     );
     final plans = ref.watch(propertyPlansProvider(widget.propertyId));
     if (features.hasError || plans.hasError) {
-      return const _Padded(Text("This feature couldn't be loaded."));
+      return const _Padded(Text(FeatureSheetTexts.loadFailed));
     }
     if (!features.hasValue || !plans.hasValue) {
       return const _Padded(Center(child: CircularProgressIndicator()));
@@ -774,6 +833,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     // back on (S05-5 AC5, `offerBack`).
     final offersBack = question != null && offerBack(question).isOffered;
     final notThereOn = widget.notThereOn;
+    final routeAcres = _routeAcres(feature, place, resolved.view, today);
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
@@ -796,6 +856,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
               today: ref.watch(todayProvider),
             ),
             placeLine: line,
+            acresLine: routeAcres?.line,
+            acresAdvice: routeAcres?.advice,
             notThereLine: notThereOn == null
                 ? null
                 : FeatureSheetTexts.wasntOnMap(notThereOn),
@@ -813,6 +875,9 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
                 _remove(feature!, question, rows.value?.length ?? 0),
             // In every view: the sheet has no gate left (S05-14).
             onPlaces: _openPlaces,
+            onVisibleAcres: routeAcres == null || routeAcres.unreadable
+                ? null
+                : _openVisibleAcres,
           ),
           // S03-17 AC1: below the notes; after S03-10's buttons, so they
           // stay in the sheet's first view.
@@ -897,6 +962,8 @@ class _Details extends StatelessWidget {
     required this.choices,
     required this.practice,
     this.placeLine,
+    this.acresLine,
+    this.acresAdvice,
     this.notThereLine,
     this.showBack = false,
     this.onBack,
@@ -911,6 +978,15 @@ class _Details extends StatelessWidget {
   /// The line for the place shown: "Here since Jun 14, 2022", "Removed Jun
   /// 2, 2025" and so on (S05-3 AC6); null for none.
   final String? placeLine;
+
+  /// A route's visible acres on the date the map shows it for: "420.00
+  /// visible acres, from the beginning" or "Visible acres not measured
+  /// yet" (S07-6 AC1); null for none.
+  final String? acresLine;
+
+  /// "The route changed on Jun 1, 2027, after its visible acres were
+  /// measured. Measure again." under it (S07-6 AC6); null for none.
+  final Advice? acresAdvice;
 
   /// "It wasn't on the map on Mar 3, 2021." (S05-12 AC2 (c)); null for
   /// none.
@@ -998,6 +1074,19 @@ class _Details extends StatelessWidget {
                     key: const ValueKey('feature-sheet-area-advice'),
                   ),
           ),
+          if (acresLine case final line?)
+            _Line(
+              key: const ValueKey('feature-sheet-visible-acres'),
+              icon: Icons.visibility_outlined,
+              text: line,
+              below: switch (acresAdvice) {
+                null => null,
+                final advice => AdviceView(
+                  advice,
+                  key: const ValueKey('feature-sheet-route-changed'),
+                ),
+              },
+            ),
           if (placeLine case final line?)
             _Line(
               key: const ValueKey('feature-sheet-place-line'),
@@ -1066,9 +1155,10 @@ class _Line extends StatelessWidget {
 
 /// "Log work here", "Edit", "Move" (a point with a shape this version can
 /// read), "Edit shape" (a line, or an area of one part with no holes,
-/// S03-11 AC6, Q103), "Remove" (AC1; S05-5 AC1) and "Where it's been"
-/// (S05-6 AC1), each at least 48 dp high, and on in every view (S05-10,
-/// S05-14).
+/// S03-11 AC6, Q103), "Remove" (AC1; S05-5 AC1), "Where it's been"
+/// (S05-6 AC1) and a route's "Visible acres" (S07-6 AC1), each at least 48
+/// dp high, wrapping onto more rows as needed (D47), and on in every view
+/// (S05-10, S05-14).
 class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.feature,
@@ -1078,6 +1168,7 @@ class _Buttons extends StatelessWidget {
     required this.onEditShape,
     required this.onRemove,
     required this.onPlaces,
+    this.onVisibleAcres,
   });
 
   final MapFeatureInfo feature;
@@ -1087,6 +1178,9 @@ class _Buttons extends StatelessWidget {
   final VoidCallback onEditShape;
   final VoidCallback onRemove;
   final VoidCallback onPlaces;
+
+  /// "Visible acres" (S07-6 AC1), beside "Where it's been"; null for none.
+  final VoidCallback? onVisibleAcres;
 
   @override
   Widget build(BuildContext context) {
@@ -1137,10 +1231,36 @@ class _Buttons extends StatelessWidget {
             icon: const Icon(Icons.timeline),
             label: const Text(PlaceListTexts.title),
           ),
+          if (onVisibleAcres case final open?)
+            OutlinedButton.icon(
+              key: const ValueKey('feature-sheet-visible-acres-button'),
+              style: outlined,
+              onPressed: open,
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text(VisibleAcresTexts.title),
+            ),
         ],
       ),
     );
   }
+}
+
+/// A route's line on the sheet and its advice (S07-6 AC1, AC6).
+final class _RouteAcres {
+  const _RouteAcres({required this.line, required this.advice})
+    : unreadable = false;
+
+  /// The route's measurements can't be read (D07-3): the sheet's own
+  /// "This feature couldn't be loaded." in the line, and no button.
+  const _RouteAcres.unreadable()
+    : line = FeatureSheetTexts.loadFailed,
+      advice = null,
+      unreadable = true;
+
+  /// The line, or null while the measurements load.
+  final String? line;
+  final Advice? advice;
+  final bool unreadable;
 }
 
 /// "Log entries" (AC2): the linked entries as Entries rows, or "No log

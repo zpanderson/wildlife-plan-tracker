@@ -17,6 +17,7 @@ import '../practice_progress.dart';
 import '../practice_unit.dart';
 import '../three_of_seven.dart';
 import 'answer_rules.dart';
+import 'census_fill_rules.dart';
 import 'entry_columns.dart' show ExportPlanStatus;
 import 'fill_rules.dart';
 import 'form_definition.dart';
@@ -420,6 +421,21 @@ final class _Filler {
   int _entryCount(Iterable<PlannedPracticeInfo> practices) =>
       practices.fold(0, (sum, p) => sum + _entriesOf(p).length);
 
+  /// The census records behind [practices] (S07-14; design 6.7, "the
+  /// item's records"): the year's surveys and harvest records whose entry
+  /// counts toward them, the entries `workLogged` counts. Unplanned census
+  /// work isn't among them (O64).
+  CensusItemRecords _records(Iterable<PlannedPracticeInfo> practices) {
+    final census = report.census;
+    final ids = {
+      for (final practice in practices)
+        for (final entry in _entriesOf(practice)) entry.id,
+    };
+    return census == null
+        ? CensusItemRecords.none
+        : CensusItemRecords(census, ids);
+  }
+
   // ---------------------------------------------------------- placement
 
   String? _answer(String key) {
@@ -587,6 +603,35 @@ final class _Filler {
       case FillRuleName.anyChecked:
         // Worked out once Part IV is (run's second pass).
         return _noValue;
+      case FillRuleName.censusSpecies:
+        return log(censusSpeciesText(_records(practices)));
+      case FillRuleName.routeLength:
+        return log(routeLengthText(_records(practices)));
+      case FillRuleName.routeVisibility:
+        return log(routeVisibilityText(_records(practices)));
+      case FillRuleName.censusSummary:
+        // With no census record behind the item, `workSummary`'s sentence
+        // (S07-14 AC4): a plain entry reads as in v0.6.0.
+        return log(
+          censusSummaryText(_records(practices)) ??
+              workSummaryText(
+                entryCount: _entryCount(practices),
+                totals: _totals(practices),
+                spans: _spans(practices),
+              ),
+        );
+      case FillRuleName.observedFrom:
+        final from = rule.from;
+        if (from == null) return _noValue;
+        return log(
+          observedFromChecked(_records(practices), from) ? answerYes : '',
+        );
+      case FillRuleName.harvestHas:
+        final what = rule.what;
+        if (what == null) return _noValue;
+        return log(
+          harvestHasChecked(_records(practices), what) ? answerYes : '',
+        );
       case FillRuleName.year:
         return (value: '${report.year}', source: FormValueSource.report);
       case FillRuleName.accounts:

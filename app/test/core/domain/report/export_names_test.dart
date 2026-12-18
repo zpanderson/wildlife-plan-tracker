@@ -113,6 +113,9 @@ void main() {
         '2026 entries - Home Ranch.csv',
         '2025 entries - Other Place.csv',
         csvExportFileName(2026, 'Ñandú'),
+        // S07-15 (2026-12-17): the census counts and harvest records too.
+        '2026 census counts - Home Ranch.csv',
+        '2025 harvest records - Other Place.csv',
       ]) {
         expect(isCsvExportFileName(name), isTrue, reason: name);
       }
@@ -149,6 +152,44 @@ void main() {
         '8f0c1e3a-0000-4000-8000-000000000000.pdf',
       ]) {
         expect(isReportShareFileName(name), isFalse, reason: name);
+      }
+    });
+  });
+
+  group("S07-15 AC6: the census and harvest files' names", () {
+    test('S07-15 AC6: "2026 census counts - Home Ranch.csv" and "2026 '
+        'harvest records - Home Ranch.csv", the name made safe as the '
+        "entries' is", () {
+      expect(
+        censusCountsFileName(2026, 'Home Ranch'),
+        '2026 census counts - Home Ranch.csv',
+      );
+      expect(
+        harvestRecordsFileName(2026, 'Home Ranch'),
+        '2026 harvest records - Home Ranch.csv',
+      );
+      expect(
+        censusCountsFileName(2026, 'Smith/Jones: "North"'),
+        '2026 census counts - Smith-Jones- -North-.csv',
+      );
+      expect(
+        harvestRecordsFileName(2026, '   '),
+        '2026 harvest records - Property.csv',
+      );
+      final long = 'a' * 400;
+      for (final name in [
+        censusCountsFileName(2026, long),
+        harvestRecordsFileName(2026, long),
+      ]) {
+        expect(_bytes(name), lessThanOrEqualTo(maxFileNameBytes));
+        expect(isCsvExportFileName(name), isTrue);
+      }
+      for (final name in [
+        '2026 census counts.csv',
+        'census counts - Home Ranch.csv',
+        '2026 harvest records - Home Ranch.csv.tmp',
+      ]) {
+        expect(isCsvExportFileName(name), isFalse, reason: name);
       }
     });
   });

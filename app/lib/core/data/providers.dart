@@ -9,6 +9,7 @@ import '../platform/file_store.dart';
 import '../platform/link_opener.dart';
 import '../platform/network_check.dart';
 import '../platform/plan_file_picker.dart';
+import 'census_service.dart';
 import 'content_hash_backfill.dart';
 import 'database.dart';
 import 'device_identity.dart';
@@ -31,9 +32,11 @@ import 'repositories/map_symbol_choice_repository.dart';
 import 'repositories/photo_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
+import 'repositories/property_species_repository.dart';
 import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/reminder_repository.dart';
+import 'repositories/route_visibility_repository.dart';
 import 'repositories/report_answer_repository.dart';
 import 'repositories/report_repository.dart';
 import 'repositories/stamped_repository.dart';
@@ -274,12 +277,40 @@ final entryServiceProvider = Provider<EntryService>(
   ),
 );
 
-/// Deletes a map feature with its photos, and adds photos to it (S03-17).
+/// Deletes a map feature with its photos and a route's visible acres, and
+/// adds photos to it (S03-17, S07-4 AC8).
 final featureServiceProvider = Provider<FeatureService>(
   (ref) => FeatureService(
     db: ref.watch(databaseProvider),
     features: ref.watch(mapFeatureRepositoryProvider),
     photos: ref.watch(photoRepositoryProvider),
+    measurements: ref.watch(routeVisibilityRepositoryProvider),
+  ),
+);
+
+/// Saves census records and the tally's taps (S07-4; D57, D58, D62).
+final censusServiceProvider = Provider<CensusService>(
+  (ref) => CensusService(
+    db: ref.watch(databaseProvider),
+    entryService: ref.watch(entryServiceProvider),
+  ),
+);
+
+/// A route's visible acres by date (S07-4 AC9, D61).
+final routeVisibilityRepositoryProvider = Provider<RouteVisibilityRepository>(
+  (ref) => RouteVisibilityRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// A property's species list (S07-4 AC10, CEN-7).
+final propertySpeciesRepositoryProvider = Provider<PropertySpeciesRepository>(
+  (ref) => PropertySpeciesRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
   ),
 );
 

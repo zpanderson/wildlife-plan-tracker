@@ -38,6 +38,12 @@ const tables = [
   // S06-1 (2026-12-08): a year's report answers and the built reports.
   'report_answers',
   'reports',
+  // S07-1 (2026-12-12): the census tables.
+  'census_surveys',
+  'census_counts',
+  'harvest_records',
+  'route_visibility',
+  'property_species',
 ];
 
 const commonColumns = [
@@ -67,22 +73,26 @@ void main() {
     // S02-5 AC1 replaces S01-6 AC1's version 1 and adds three tables;
     // S03-7 AC1 makes it version 3 with six more; S04-2 AC1 version 4
     // with one more; S05-1 AC1 (2026-12-05) version 5 with two more;
-    // S06-1 AC1 (2026-12-08) version 6 with two more.
-    test('S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1, S05-1 AC1, S06-1 AC1: '
-        'the twenty-one tables exist and schemaVersion is 6', () async {
-      final rows = await data.db
-          .customSelect(
-            "SELECT name FROM sqlite_master WHERE type = 'table' "
-            "AND name NOT LIKE 'sqlite_%'",
-          )
-          .get();
-      expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-      expect(data.db.schemaVersion, 6);
-      final version = await data.db
-          .customSelect('PRAGMA user_version')
-          .getSingle();
-      expect(version.read<int>('user_version'), 6);
-    });
+    // S06-1 AC1 (2026-12-08) version 6 with two more; S07-1 AC1 to AC4
+    // (2026-12-12) version 7 with five more.
+    test(
+      'S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1, S05-1 AC1, S06-1 AC1, '
+      'S07-1 AC1: the twenty-six tables exist and schemaVersion is 7',
+      () async {
+        final rows = await data.db
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' "
+              "AND name NOT LIKE 'sqlite_%'",
+            )
+            .get();
+        expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
+        expect(data.db.schemaVersion, 7);
+        final version = await data.db
+            .customSelect('PRAGMA user_version')
+            .getSingle();
+        expect(version.read<int>('user_version'), 7);
+      },
+    );
 
     test('S01-6 AC1: every table has the common columns', () async {
       for (final table in tables) {

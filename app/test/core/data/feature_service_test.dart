@@ -5,12 +5,16 @@
 // "On the property since" (S05-5 AC4, AC6): the fields and the first
 // place's date in one transaction, a refusal writing neither, and no wait
 // that can hang.
+//
+// S07-4 AC8 (D38, D3): deleting a route takes its visible acres with it,
+// and its restore brings them back; "No longer there" leaves them live.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
 import 'package:wildlife_plan_tracker/core/data/place_writes.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
@@ -21,6 +25,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
+import '../../support/census_helpers.dart';
 import '../../support/test_dates.dart';
 import 'photo_test_helpers.dart';
 
@@ -302,5 +307,100 @@ void main() {
       expect(await dates(other.id), ['2024-02-01']);
       expect(seen, isNotEmpty);
     });
+  });
+
+  group('S07-4 AC8: a route\'s visible acres go and come back with it', () {
+    late CensusData c;
+    late String ranch;
+    late String route;
+
+    setUp(() async {
+      c = CensusData();
+      c.stamps.now = DateTime.utc(2026, 9, 1, 12);
+      ranch = await c.property();
+      route = await c.route(ranch);
+    });
+    tearDown(() => c.close());
+
+    RouteVisibilityRepository measurements() => c.featureService.measurements;
+
+    Future<Map<String, DateTime?>> rows() async => {
+      for (final row in await c.db.select(c.db.routeVisibility).get())
+        row.id: row.deletedAt,
+    };
+
+    test('S07-4 AC8: FeatureService.softDelete gives the route\'s live measurements its deleted_at; its restore brings back exactly those', () async {
+      final first = await measurements().add(
+        propertyId: ranch,
+        featureId: route,
+        fields: const MeasurementFields(visibleAcres: 420),
+      );
+      c.tick();
+      final second = await measurements().add(
+        propertyId: ranch,
+        featureId: route,
+        fields: MeasurementFields(
+          effectiveFrom: DateTime.utc(2026, 8, 1),
+          visibleAcres: 380,
+        ),
+      );
+      c.tick();
+      final removed = await measurements().add(
+        propertyId: ranch,
+        featureId: route,
+        fields: const MeasurementFields(visibleAcres: 10),
+      );
+      c.tick();
+      await measurements().softDelete(removed.id);
+      final removedAt = (await rows())[removed.id];
+      c.tick();
+      final deletedAt = (await c.featureService.softDelete(route))!;
+      final deleted = await rows();
+      expect(deleted[first.id], deletedAt);
+      expect(deleted[second.id], deletedAt);
+      expect(deleted[removed.id], removedAt);
+      expect(await measurements().measurementsFor(route), isEmpty);
+
+      c.tick();
+      expect(await c.featureService.restore(route, deletedAt), isTrue);
+      final restored = await rows();
+      expect(restored[first.id], isNull);
+      expect(restored[second.id], isNull);
+      expect(restored[removed.id], removedAt);
+      expect((await c.features.getFeature(route))!.deletedAt, isNull);
+      expect(
+        (await c.features.getFeature(route))!.placements,
+        hasLength(1),
+        reason: 'its placement came back with it',
+      );
+      expect(await c.featureService.restore(route, deletedAt), isFalse);
+    });
+
+    test(
+      'S07-4 AC8: "No longer there" leaves the route\'s measurements live',
+      () async {
+        final measurement = await measurements().add(
+          propertyId: ranch,
+          featureId: route,
+          fields: const MeasurementFields(visibleAcres: 420),
+        );
+        c.tick();
+        final history = PlaceHistory(
+          (await c.features.getFeature(route))!.placements,
+        );
+        await c.features.places.notThereFrom(
+          route,
+          ShownDates.of(history.today!),
+          date: DateTime.utc(2026, 8, 20),
+          view: MapShown.today,
+        );
+        expect((await c.features.getFeature(route))!.deletedAt, isNull);
+        expect((await rows())[measurement.id], isNull);
+        expect(
+          [for (final m in await measurements().measurementsFor(route)) m.id],
+          [measurement.id],
+        );
+      },
+    );
   });
 }

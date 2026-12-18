@@ -20,6 +20,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import '../../support/discard_helpers.dart';
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
 
@@ -655,7 +656,13 @@ void main() {
     'QA S01-11 AC11 AC12: unplanned work with an amount lists "12 head" and Unplanned; a unit with no amount is kept (developer decision)',
     (tester) async {
       useTallScreen(tester);
-      final (app, _, _) = await appWithPlan(brushAndSpotlight());
+      // QA round 9 (2026-12-18): the clock at 3 PM local time, so today is
+      // Nov 28 in every zone (the default clock, 3 PM UTC, is Nov 29 in
+      // Australia/Sydney).
+      final (app, _, _) = await appWithPlan(
+        brushAndSpotlight(),
+        now: localMoment(2026, 11, 28),
+      );
       await app.pump(tester);
 
       Future<void> logUnplanned(String work, {String? amount}) async {

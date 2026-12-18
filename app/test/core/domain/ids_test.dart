@@ -210,4 +210,95 @@ void main() {
       }
     });
   });
+
+  group('S07-1 AC8: the census ids (D1 wire format)', () {
+    // Worked out with Python's uuid.uuid5 over the netstring name
+    // (2026-12-12), as the values above were. Don't update them; restore
+    // the format. The species keys are examples, not the species file's.
+    const entry = '0b6f1f0e-3333-4aaa-8bbb-000000000001';
+    const feature = '0b6f1f0e-4444-4aaa-8bbb-000000000001';
+    const property = '8a2c1f4e-3b7d-4e9a-9c1f-2d6e8b4a7c30';
+    const custom = 'custom.0b6f1f0e-7777-4aaa-8bbb-000000000001';
+
+    test('S07-1 AC8: censusSurveyId is derivedId of census_surveys and the '
+        "entry id, pinned by Python's uuid5", () {
+      expect(censusSurveyId(entry), '98482dab-2782-5643-821e-98ca392fc3ad');
+      expect(censusSurveyId('e'), 'b54bef72-841a-5f2f-82a3-ea41c007d1a2');
+      expect(censusSurveyId(entry), derivedId(['census_surveys', entry]));
+      expect(censusSurveyId(entry), matches(_uuidV5));
+    });
+
+    test('S07-1 AC8: harvestRecordId is derivedId of harvest_records and the '
+        "entry id, pinned by Python's uuid5", () {
+      expect(harvestRecordId(entry), '0039b8b1-8f2a-56f8-b221-de962721df95');
+      expect(harvestRecordId('e'), 'a014cae8-e1c0-50a5-8f69-c6a504d94bb1');
+      expect(harvestRecordId(entry), derivedId(['harvest_records', entry]));
+      expect(harvestRecordId(entry), matches(_uuidV5));
+    });
+
+    test('S07-1 AC8: firstRouteVisibilityId is derivedId of route_visibility '
+        "and the feature id, pinned by Python's uuid5", () {
+      expect(
+        firstRouteVisibilityId(feature),
+        '3d95d094-6721-5f28-878b-db70a99d425f',
+      );
+      expect(
+        firstRouteVisibilityId('f'),
+        '958b889a-d383-5133-9930-281df7d8157c',
+      );
+      expect(
+        firstRouteVisibilityId(feature),
+        derivedId(['route_visibility', feature]),
+      );
+      expect(firstRouteVisibilityId(feature), matches(_uuidV5));
+    });
+
+    test('S07-1 AC8: propertySpeciesId is derivedId of property_species, the '
+        "property id and the species key, pinned by Python's uuid5", () {
+      expect(
+        propertySpeciesId(property, 'white_tailed_deer'),
+        '467a5f80-76ec-5b36-a471-c9991eac17ac',
+      );
+      expect(
+        propertySpeciesId(property, custom),
+        '1c951f02-d1a0-56c4-80f5-327f691df97e',
+      );
+      expect(
+        propertySpeciesId('p', 'k'),
+        'cf0de1b1-d58a-580b-81a6-082aae99b7bb',
+      );
+      expect(
+        propertySpeciesId(property, custom),
+        derivedId(['property_species', property, custom]),
+      );
+      expect(propertySpeciesId(property, custom), matches(_uuidV5));
+    });
+
+    test('S07-1 AC8: each is the same on every call (nothing but its parts '
+        'goes in) and different when any part differs, or for another '
+        'table', () {
+      expect(censusSurveyId(entry), censusSurveyId(entry));
+      expect(harvestRecordId(entry), harvestRecordId(entry));
+      expect(firstRouteVisibilityId(feature), firstRouteVisibilityId(feature));
+      expect(
+        propertySpeciesId(property, custom),
+        propertySpeciesId(property, custom),
+      );
+      expect({
+        censusSurveyId(entry),
+        censusSurveyId('${entry}x'),
+        harvestRecordId(entry),
+        harvestRecordId('${entry}x'),
+        firstRouteVisibilityId(entry),
+        firstRouteVisibilityId(feature),
+        firstPlacementId(feature),
+        propertySpeciesId(property, custom),
+        propertySpeciesId('other', custom),
+        propertySpeciesId(property, 'custom.other'),
+        mapSymbolChoiceId(property, custom),
+      }, hasLength(11));
+      // The property and the key are separate parts.
+      expect(propertySpeciesId('ab', 'c'), isNot(propertySpeciesId('a', 'bc')));
+    });
+  });
 }

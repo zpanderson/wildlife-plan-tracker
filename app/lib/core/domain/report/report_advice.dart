@@ -90,7 +90,9 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 /// The advice for the year's [report] (S06-6 AC8), in the order of "Texts
 /// and labels": 3 of 7, Part II's count and readings, no plan, Part I's
 /// empty lines, owners' other addresses, a past year, copied answers,
-/// practices with several candidate items, photos and documents, the
+/// copied census answers that differ from this year's records (S07-14),
+/// practices with several candidate items, the census advice (S07-13
+/// AC9), photos and documents, the
 /// characters that won't print, the PDF's size, the form's length, and the
 /// form's revision, always last.
 ///
@@ -147,12 +149,16 @@ List<Advice> reportAdvice(
         'was different in $year.',
       ),
     ..._copied(filled),
+    ..._copiedDiffers(filled),
     for (final line in filled.ownLines)
       if (line.reason == OwnLineReason.severalCandidates)
         Advice.note(
           'Your plan\'s "${line.practice.description}" could go under more '
           'than one item. Choose where it goes in Part IV.',
         ),
+    // The census advice that applies to the year, as the Census section
+    // prints it (S07-13 AC9; D55: none stops a build).
+    ...?report.census?.advice,
     ?_photos(report),
     ..._documents(report, pdfsGoIn: pdfsGoIn),
     ?_unprintable(unprintable),
@@ -234,6 +240,34 @@ List<Advice> _copied(FilledForm filled) {
       ),
   ];
 }
+
+/// The census fill rules whose blanks are carried to the next year
+/// (S07-14 AC5; design 6.7).
+const _censusRules = {
+  FillRuleName.censusSpecies,
+  FillRuleName.routeLength,
+  FillRuleName.routeVisibility,
+  FillRuleName.censusSummary,
+};
+
+/// "Copied from 2026: "7.7 miles". This year's counts give "8.10 miles"."
+/// (S07-14 AC5; design 6.7): one note for each census blank whose answer
+/// was copied from an earlier year (`carry`) and differs from what the
+/// app now works out for it. The copied answer still prints (D50). A
+/// blank the app has nothing for says nothing.
+List<Advice> _copiedDiffers(FilledForm filled) => [
+  for (final field in filled.fields)
+    if (field.copiedFromYear case final from?
+        when _censusRules.contains(field.field.fill?.known) &&
+            (field.field.kind == FormFieldKind.text ||
+                field.field.kind == FormFieldKind.longText) &&
+            (field.appValue ?? '').isNotEmpty &&
+            field.appValue != field.value)
+      Advice.note(
+        'Copied from $from: "${field.value}". This year\'s counts give '
+        '"${field.appValue}".',
+      ),
+];
 
 Advice? _photos(YearReport report) {
   final missing = report.photos.where((photo) => photo.isMissing).length;

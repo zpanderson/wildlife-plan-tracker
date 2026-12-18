@@ -154,10 +154,33 @@ String discardNewText(int photos, [int files = 0]) => photos + files == 1
 /// it.", "Its 3 photos and 2 files are deleted with it.", "Its 1 file is
 /// deleted with it.", then "Copies in the phone's gallery stay." when any
 /// has a copy there, as the criteria write it. Empty with none.
-String deletedWithText(int photos, {int files = 0, bool anyInGallery = false}) {
-  if (photos + files <= 0) return '';
-  final verb = photos + files == 1 ? 'is' : 'are';
-  final line = 'Its ${_photosAndFiles(photos, files)} $verb deleted with it.';
+///
+/// With [census], what a census entry's delete takes besides ("counts",
+/// "harvest details"; S07-7 AC9), named first: "Its counts are deleted with
+/// it.", "Its counts and 2 photos are deleted with it.", "Its harvest
+/// details, 1 photo and 2 files are deleted with it."
+String deletedWithText(
+  int photos, {
+  int files = 0,
+  bool anyInGallery = false,
+  String? census,
+}) {
+  final items = photos + files;
+  if (items <= 0 && census == null) return '';
+  final String what;
+  if (census == null) {
+    what = _photosAndFiles(photos, files);
+  } else if (items <= 0) {
+    what = census;
+  } else if (photos > 0 && files > 0) {
+    what =
+        '$census, ${photos == 1 ? '1 photo' : '$photos photos'} and '
+        '${files == 1 ? '1 file' : '$files files'}';
+  } else {
+    what = '$census and ${_photosAndFiles(photos, files)}';
+  }
+  final verb = census == null && items == 1 ? 'is' : 'are';
+  final line = 'Its $what $verb deleted with it.';
   return anyInGallery ? '$line ${galleryCopiesStayText(2)}' : line;
 }
 

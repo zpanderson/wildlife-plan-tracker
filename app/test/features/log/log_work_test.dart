@@ -8,6 +8,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
 
@@ -284,9 +285,12 @@ void main() {
       'S01-11 AC4: the date defaults to today, or Dec 31 of a past year; '
       'the picker runs from Jan 1 of the oldest year to today',
       (tester) async {
+        // QA round 9 (2026-12-18): the clock at 3 PM local time, so today is
+        // Nov 28 in every zone (the default clock, 3 PM UTC, is Nov 29 in Australia/Sydney).
         final (app, _, _) = await appWithPlan(
           brushAndSpotlight(),
           startYear: 2024,
+          now: localMoment(2026, 11, 28),
         );
         await app.pump(tester);
         await tester.tap(logWorkFab());
@@ -333,9 +337,11 @@ void main() {
       (tester) async {
         // Tall enough that Home builds the practice rows without scrolling.
         useTallScreen(tester);
+        // QA round 9 (2026-12-18): the clock at 3 PM local time, so today is
+        // Mar 14 in every zone (3 PM UTC is Mar 15 in Australia/Sydney).
         final (app, property, practices) = await appWithPlan(
           brushAndSpotlight(),
-          now: DateTime.utc(2026, 3, 14, 15),
+          now: localMoment(2026, 3, 14),
         );
         final brush = practices.first;
         final version = (await app.plans.getVersions(property.id)).single;
@@ -372,7 +378,12 @@ void main() {
       'entry" and "In progress"',
       (tester) async {
         useTallScreen(tester);
-        final (app, _, practices) = await appWithPlan(brushAndSpotlight());
+        // QA round 9 (2026-12-18): the clock at 3 PM local time, so today is
+        // Nov 28 in every zone (the default clock, 3 PM UTC, is Nov 29 in Australia/Sydney).
+        final (app, _, practices) = await appWithPlan(
+          brushAndSpotlight(),
+          now: localMoment(2026, 11, 28),
+        );
         final spotlight = practices.last;
         await app.pump(tester);
         expect(inRow(spotlight, find.text('No entries')), findsOneWidget);

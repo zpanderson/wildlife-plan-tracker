@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 1,
+  "version": 2,
   "form": "pwd888",
   "number": "PWD 888-W7000",
   "revision": "07/08",
@@ -1576,13 +1576,13 @@
           "catalogKeys": ["spotlight_counts"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 380, "fill": {"rule": "workLogged"}},
-            {"key": "species", "kind": "text", "label": "Targeted species:", "wordField": 381, "carry": true},
-            {"key": "route_length", "kind": "text", "label": "Length of route:", "wordField": 382, "carry": true},
-            {"key": "visibility", "kind": "text", "label": "Visibility of route:", "wordField": 383, "carry": true},
+            {"key": "species", "kind": "text", "label": "Targeted species:", "wordField": 381, "carry": true, "fill": {"rule": "censusSpecies"}},
+            {"key": "route_length", "kind": "text", "label": "Length of route:", "wordField": 382, "carry": true, "fill": {"rule": "routeLength"}},
+            {"key": "visibility", "kind": "text", "label": "Visibility of route:", "wordField": 383, "carry": true, "fill": {"rule": "routeVisibility"}},
             {"key": "date_a", "kind": "text", "label": "A.", "group": "Dates (3 required)", "wordField": 384, "fill": {"rule": "workDate", "number": 1}},
             {"key": "date_b", "kind": "text", "label": "B.", "group": "Dates (3 required)", "wordField": 385, "fill": {"rule": "workDate", "number": 2}},
             {"key": "date_c", "kind": "text", "label": "C.", "group": "Dates (3 required)", "wordField": 386, "fill": {"rule": "workDate", "number": 3}},
-            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 387, "carry": true, "fill": {"rule": "workSummary"}}
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 387, "carry": true, "fill": {"rule": "censusSummary"}}
           ]
         },
         {
@@ -1591,11 +1591,11 @@
           "catalogKeys": ["incidental_observations"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 388, "fill": {"rule": "workLogged"}},
-            {"key": "species", "kind": "text", "label": "Targeted species:", "wordField": 389, "carry": true},
-            {"key": "feeders", "kind": "check", "label": "Feeders", "group": "Observations from:", "wordField": 391, "carry": true},
-            {"key": "food_plots", "kind": "check", "label": "Food plots", "group": "Observations from:", "wordField": 392, "carry": true},
-            {"key": "blinds", "kind": "check", "label": "Blinds", "group": "Observations from:", "wordField": 393, "carry": true},
-            {"key": "vehicle", "kind": "check", "label": "Vehicle", "group": "Observations from:", "wordField": 394, "carry": true},
+            {"key": "species", "kind": "text", "label": "Targeted species:", "wordField": 389, "carry": true, "fill": {"rule": "censusSpecies"}},
+            {"key": "feeders", "kind": "check", "label": "Feeders", "group": "Observations from:", "wordField": 391, "carry": true, "fill": {"rule": "observedFrom", "from": "feeder"}},
+            {"key": "food_plots", "kind": "check", "label": "Food plots", "group": "Observations from:", "wordField": 392, "carry": true, "fill": {"rule": "observedFrom", "from": "foodPlot"}},
+            {"key": "blinds", "kind": "check", "label": "Blinds", "group": "Observations from:", "wordField": 393, "carry": true, "fill": {"rule": "observedFrom", "from": "blind"}},
+            {"key": "vehicle", "kind": "check", "label": "Vehicle", "group": "Observations from:", "wordField": 394, "carry": true, "fill": {"rule": "observedFrom", "from": "vehicle"}},
             {
               "key": "other",
               "kind": "check",
@@ -1603,12 +1603,13 @@
               "group": "Observations from:",
               "wordField": 395,
               "carry": true,
+              "fill": {"rule": "observedFrom", "from": "other"},
               "fields": [
                 {"key": "describe", "kind": "text", "wordField": 396, "carry": true}
               ]
             },
             {"key": "dates", "kind": "text", "label": "Dates:", "wordField": 397, "fill": {"rule": "workDates"}},
-            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 398, "carry": true, "fill": {"rule": "workSummary"}}
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 398, "carry": true, "fill": {"rule": "censusSummary"}}
           ]
         },
         {
@@ -1628,7 +1629,7 @@
           "catalogKeys": ["aerial_counts"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 403, "fill": {"rule": "workLogged"}},
-            {"key": "species", "kind": "text", "label": "Species counted:", "wordField": 404, "carry": true},
+            {"key": "species", "kind": "text", "label": "Species counted:", "wordField": 404, "carry": true, "fill": {"rule": "censusSpecies"}},
             {"key": "helicopter", "kind": "check", "label": "Helicopter", "group": "Type of survey:", "wordField": 406, "carry": true},
             {"key": "fixed_wing", "kind": "check", "label": "Fixed-wing", "group": "Type of survey:", "wordField": 407, "carry": true},
             {"key": "total", "kind": "check", "label": "Total", "group": "Percent of area surveyed:", "wordField": 409, "carry": true},
@@ -1699,14 +1700,14 @@
           "catalogKeys": ["harvest_records"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 430, "fill": {"rule": "workLogged"}},
-            {"key": "deer", "kind": "check", "label": "Deer", "wordField": 431, "carry": true},
-            {"key": "game_birds", "kind": "check", "label": "Game birds", "wordField": 432, "carry": true},
-            {"key": "age", "kind": "check", "label": "Age", "wordField": 433, "carry": true},
-            {"key": "weight", "kind": "check", "label": "Weight", "wordField": 434, "carry": true},
-            {"key": "sex", "kind": "check", "label": "Sex", "wordField": 435, "carry": true},
-            {"key": "antler_data", "kind": "check", "label": "Antler data", "wordField": 436, "carry": true},
-            {"key": "harvest_date", "kind": "check", "label": "Harvest date", "wordField": 437, "carry": true},
-            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 438, "carry": true, "fill": {"rule": "workSummary"}}
+            {"key": "deer", "kind": "check", "label": "Deer", "wordField": 431, "carry": true, "fill": {"rule": "harvestHas", "what": "deer"}},
+            {"key": "game_birds", "kind": "check", "label": "Game birds", "wordField": 432, "carry": true, "fill": {"rule": "harvestHas", "what": "gameBirds"}},
+            {"key": "age", "kind": "check", "label": "Age", "wordField": 433, "carry": true, "fill": {"rule": "harvestHas", "what": "age"}},
+            {"key": "weight", "kind": "check", "label": "Weight", "wordField": 434, "carry": true, "fill": {"rule": "harvestHas", "what": "weight"}},
+            {"key": "sex", "kind": "check", "label": "Sex", "wordField": 435, "carry": true, "fill": {"rule": "harvestHas", "what": "sex"}},
+            {"key": "antler_data", "kind": "check", "label": "Antler data", "wordField": 436, "carry": true, "fill": {"rule": "harvestHas", "what": "antlerData"}},
+            {"key": "harvest_date", "kind": "check", "label": "Harvest date", "wordField": 437, "carry": true, "fill": {"rule": "harvestHas", "what": "harvestDate"}},
+            {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 438, "carry": true, "fill": {"rule": "censusSummary"}}
           ]
         },
         {
@@ -1725,7 +1726,7 @@
           "catalogKeys": ["nongame_species_surveys"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 441, "fill": {"rule": "workLogged"}},
-            {"key": "species", "kind": "text", "label": "Species:", "wordField": 442, "carry": true},
+            {"key": "species", "kind": "text", "label": "Species:", "wordField": 442, "carry": true, "fill": {"rule": "censusSpecies"}},
             {"key": "method_dates", "kind": "text", "label": "Method and dates:", "wordField": 443, "carry": true},
             {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 444, "carry": true, "fill": {"rule": "workSummary"}}
           ]
@@ -1736,7 +1737,7 @@
           "catalogKeys": ["nongame_species_surveys"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 445, "fill": {"rule": "workLogged"}},
-            {"key": "species", "kind": "text", "label": "Species:", "wordField": 446, "carry": true},
+            {"key": "species", "kind": "text", "label": "Species:", "wordField": 446, "carry": true, "fill": {"rule": "censusSpecies"}},
             {"key": "method_dates", "kind": "text", "label": "Method and dates:", "wordField": 447, "carry": true},
             {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 448, "carry": true, "fill": {"rule": "workSummary"}}
           ]
@@ -1747,7 +1748,7 @@
           "catalogKeys": ["camera_survey"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 449, "fill": {"rule": "workLogged"}},
-            {"key": "species", "kind": "text", "label": "Species being counted:", "wordField": 450, "carry": true},
+            {"key": "species", "kind": "text", "label": "Species being counted:", "wordField": 450, "carry": true, "fill": {"rule": "censusSpecies"}},
             {"key": "remote_detection", "kind": "check", "label": "Remote detection (i.e., cameras)", "wordField": 451, "fill": {"rule": "workLogged"}},
             {"key": "hahn_line", "kind": "check", "label": "Hahn (walking) line", "wordField": 452, "carry": true},
             {"key": "roost", "kind": "check", "label": "Roost counts", "wordField": 453, "carry": true},

@@ -13,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
 import 'package:wildlife_plan_tracker/core/domain/high_fence.dart';
@@ -260,6 +261,62 @@ const sharedTableNames = <String, List<String>>{
     'filed_on',
     'drive_file_id',
   ],
+  // Schema 7 (S07-1 AC7, 2026-12-12; D57 to D59, D61; census design 6.2).
+  'census_surveys': [
+    ..._common,
+    'property_id',
+    'log_entry_id',
+    'method',
+    'method_name',
+    'start_minute',
+    'end_minute',
+    'observed_from',
+    'temperature_f',
+    'wind_mph',
+    'wind_direction',
+    'cloud_cover_pct',
+    'weather_notes',
+  ],
+  'census_counts': [
+    ..._common,
+    'property_id',
+    'survey_id',
+    'species_key',
+    'class_key',
+    'count',
+  ],
+  'harvest_records': [
+    ..._common,
+    'property_id',
+    'log_entry_id',
+    'species_key',
+    'quantity',
+    'sex',
+    'age_years',
+    'age_class',
+    'weight_lb',
+    'weight_kind',
+    'lactating',
+    'measurements',
+  ],
+  'route_visibility': [
+    ..._common,
+    'property_id',
+    'map_feature_id',
+    'effective_from',
+    'visible_acres',
+    'readings',
+    'route_miles',
+    'notes',
+  ],
+  'property_species': [
+    ..._common,
+    'property_id',
+    'species_key',
+    'name',
+    'species_group',
+    'listed',
+  ],
 };
 
 /// Values stored as plain text in a shared column whose CHECK lists them
@@ -271,6 +328,8 @@ const checkedTextValues = <String, List<String>>{
   'photos.mime_type': ['image/jpeg', 'image/png', 'image/heic', 'image/heif'],
   'photos.taken_at_source': ['exif', 'device'],
   'photos.location_source': ['exif', 'device'],
+  // S07-1 AC7 (2026-12-12): the one census list that can't grow (D17).
+  'harvest_records.sex': ['male', 'female'],
 };
 
 /// Values stored as plain text in a shared column whose list will grow, so
@@ -293,6 +352,58 @@ const openTextValues = <String, List<String>>{
     'expenses',
   ],
 };
+
+/// The census words stored in shared columns whose lists will grow, so no
+/// CHECK lists them (D17; S07-1 AC7, census design 6.2): wire names all the
+/// same (D6). `harvest_records.measurements` holds a JSON object whose keys
+/// are these.
+const censusTextValues = <String, List<String>>{
+  'census_surveys.method': ['spotlight', 'incidental', 'custom'],
+  'census_counts.class_key': [
+    'adultMale',
+    'adultFemale',
+    'young',
+    'adult',
+    'unidentified',
+  ],
+  'census_surveys.observed_from': [
+    'feeder',
+    'foodPlot',
+    'blind',
+    'vehicle',
+    'other',
+  ],
+  // Q254: the eight compass points, calm and variable.
+  'census_surveys.wind_direction': [
+    'N',
+    'NE',
+    'E',
+    'SE',
+    'S',
+    'SW',
+    'W',
+    'NW',
+    'calm',
+    'variable',
+  ],
+  'harvest_records.age_class': ['juvenile', 'adult'],
+  'harvest_records.weight_kind': ['fieldDressed', 'live'],
+  'harvest_records.measurements': [
+    'points_left',
+    'points_right',
+    'inside_spread_in',
+    'main_beam_left_in',
+    'main_beam_right_in',
+    'base_left_in',
+    'base_right_in',
+    'gross_score_in',
+  ],
+};
+
+/// The start of a property's own species key, `custom.` and a UUID v4, in
+/// `property_species.species_key`, `census_counts.species_key` and
+/// `harvest_records.species_key` (S07-1 AC7, D59).
+const customSpeciesPrefix = 'custom.';
 
 /// The forms of `report_answers.field_key` that aren't the form's own
 /// fields (S06-4; design 6.2, 6.4 and 6.6 at `76e82ff`, Q228 (b)):
@@ -579,5 +690,76 @@ void main() {
     expect([
       for (final section in ReportSection.values) section.name,
     ], openTextValues['reports.sections']);
+  });
+
+  test('S07-1 AC7, D6, D17: the census words are listed, match the code\'s '
+      'lists, sit in listed shared columns, and no CHECK of the five tables '
+      'lists any of them but sex', () async {
+    expect({
+      'census_surveys.method': CensusMethods.all,
+      'census_counts.class_key': CensusClassKeys.all,
+      'census_surveys.observed_from': ObservedFromWords.all,
+      'census_surveys.wind_direction': WindDirections.all,
+      'harvest_records.age_class': AgeClasses.all,
+      'harvest_records.weight_kind': WeightKinds.all,
+      'harvest_records.measurements': HarvestMeasureKeys.all,
+    }, censusTextValues);
+    expect(HarvestSexes.all, checkedTextValues['harvest_records.sex']);
+    expect(customSpeciesKeyPrefix, customSpeciesPrefix);
+    for (final column in [
+      ...censusTextValues.keys,
+      'harvest_records.sex',
+      'census_counts.species_key',
+      'harvest_records.species_key',
+      'property_species.species_key',
+    ]) {
+      final [table, name] = column.split('.');
+      expect(sharedTableNames[table], contains(name), reason: column);
+      expect(schema[table], contains(name), reason: column);
+      expect(tableRegistry[table].isShared, isTrue, reason: column);
+    }
+    final words = {
+      for (final values in censusTextValues.values) ...values,
+      customSpeciesPrefix,
+    };
+    for (final table in [
+      'census_surveys',
+      'census_counts',
+      'harvest_records',
+      'route_visibility',
+      'property_species',
+    ]) {
+      final row = await db
+          .customSelect(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+            variables: [Variable<String>(table)],
+          )
+          .getSingle();
+      final sql = row.read<String>('sql');
+      for (final word in words) {
+        expect(sql, isNot(contains("'$word'")), reason: '$table $word');
+        expect(sql, isNot(contains("'$word")), reason: '$table $word');
+      }
+      // The CHECKs' own words only: SQLite's type names, the JSON object
+      // test, the date shape, and sex's list; and measurements' default.
+      final listed = RegExp(r"'([^']*)'").allMatches(sql).map((m) => m[1]);
+      expect(
+        listed.where(
+          (w) => !{
+            'integer',
+            'real',
+            'object',
+            '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]',
+            '{}',
+            ...HarvestSexes.all,
+          }.contains(w),
+        ),
+        isEmpty,
+        reason: '$table lists only its CHECKs\' own words',
+      );
+      if (table != 'harvest_records') {
+        expect(sql, isNot(contains("'male'")), reason: table);
+      }
+    }
   });
 }

@@ -169,10 +169,11 @@ void main() {
         packageSectionsText(report.sections),
         'Sections: Form, Cover and index, Summary, Work by activity, Photos',
       );
+      // S07-13 (2026-12-16): "Census" is named after "Work by activity".
       expect(
         packageSectionsText(ReportSection.values),
         'Sections: Form, Cover and index, Summary, Work by activity, '
-        'Photos, Supporting documents',
+        'Census, Photos, Supporting documents',
       );
       // 150 KB and 250 KB a photo.
       // With no documents, whether PDFs go in changes nothing.

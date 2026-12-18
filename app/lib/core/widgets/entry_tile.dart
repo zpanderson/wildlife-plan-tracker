@@ -3,8 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_routes.dart';
+import '../app/census_providers.dart';
+import '../data/entry_service.dart' show EntryService;
 import '../data/providers.dart';
 import '../data/repositories/log_entry_repository.dart';
+import '../domain/activity.dart';
+import '../domain/census/tally.dart' show TallyTexts;
 import '../domain/entry_list.dart';
 import '../domain/retired_practices.dart';
 import 'entry_texts.dart';
@@ -23,7 +27,19 @@ Future<void> openEntry(
   // The entry and what was deleted with it (S03-16 AC13, D3).
   final entries = ref.read(entryServiceProvider);
   final result = await context.push<Object?>(AppRoutes.entry(entryId));
-  if (result is! EntryDeletion) return;
+  offerUndoOfDelete(messenger, entries, result);
+}
+
+/// After the Entry screen closed with [result]: when it deleted the entry
+/// (an [EntryDeletion]), "Entry deleted" with "Undo" in [messenger]
+/// (S02-14 AC10). [openEntry] offers it, and so does the tally's "Finish",
+/// whose Entry screen `openEntry` didn't open (S07-9 AC9).
+void offerUndoOfDelete(
+  ScaffoldMessengerState messenger,
+  EntryService entries,
+  Object? result,
+) {
+  if (result is! EntryDeletion || !messenger.mounted) return;
   messenger.showSnackBar(
     SnackBar(
       content: const Text(EntryTexts.deleted),
@@ -45,9 +61,9 @@ Future<void> openEntry(
   );
 }
 
-/// One entry: date or range, practice (or "What was done"), activity, the
-/// amount with its unit, and the "Unplanned", "Outside plan years" and
-/// "Late" chips. Tapping it opens the Entry screen (S02-14 AC1), from the
+/// One entry: date or range, practice (or "What was done"), activity, a
+/// census entry's line (S07-7 AC10), the amount with its unit, and the
+/// "Unplanned", "Outside plan years" and "Late" chips. Tapping it opens the Entry screen (S02-14 AC1), from the
 /// Entries tab and from Home's "Recent entries" (S02-18 AC11), with "Undo"
 /// after a delete.
 class EntryTile extends ConsumerWidget {
@@ -62,6 +78,10 @@ class EntryTile extends ConsumerWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final amount = row.amountLabel;
+    // S07-9 AC13: the count in progress on this phone.
+    final inProgress =
+        row.entry.activity == Activity.census &&
+        ref.watch(countInProgressProvider).value?.entryId == row.entry.id;
     return InkWell(
       key: ValueKey('entry-${row.entry.id}'),
       onTap: () => openEntry(context, ref, row.entry.id),
@@ -77,7 +97,15 @@ class EntryTile extends ConsumerWidget {
                   Text(row.dateLabel, style: secondary),
                   Text(row.title, style: theme.textTheme.bodyLarge),
                   Text(row.activity.label, style: secondary),
-                  if (row.isUnplanned ||
+                  // S07-7 AC10: a census entry's counts or harvest.
+                  if (row.censusLine case final line?)
+                    Text(
+                      line,
+                      key: ValueKey('entry-census-${row.entry.id}'),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  if (inProgress ||
+                      row.isUnplanned ||
                       row.isOutsidePlanYears ||
                       row.isRetired ||
                       row.isLate)
@@ -87,6 +115,14 @@ class EntryTile extends ConsumerWidget {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
+                          if (inProgress)
+                            StatusPill(
+                              key: ValueKey(
+                                'entry-in-progress-${row.entry.id}',
+                              ),
+                              label: TallyTexts.inProgress,
+                              tone: PillTone.progress,
+                            ),
                           if (row.isUnplanned)
                             const StatusPill(
                               label: 'Unplanned',

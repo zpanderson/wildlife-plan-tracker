@@ -5,26 +5,40 @@ import 'database.dart';
 import 'place_writes.dart' show ShownDates;
 import 'repositories/map_feature_repository.dart';
 import 'repositories/photo_repository.dart';
+import 'repositories/route_visibility_repository.dart';
 
-/// Writes that take a map feature and its photos together (S03-17; D10:
-/// a service owns a write across repositories).
+/// Writes that take a map feature and its photos and a route's visible
+/// acres together (S03-17, S07-4 AC8; D10: a service owns a write across
+/// repositories).
 class FeatureService {
+  /// [measurements] defaults to a repository on [db] that stamps as
+  /// [features] does and reports to the same change sink.
   FeatureService({
     required this.db,
     required this.features,
     required this.photos,
-  });
+    RouteVisibilityRepository? measurements,
+  }) : measurements =
+           measurements ??
+           RouteVisibilityRepository(
+             db,
+             clock: features.clock,
+             currentUserId: features.currentUserId,
+             changeSink: features.changeSink,
+           );
 
   final AppDatabase db;
   final MapFeatureRepository features;
   final PhotoRepository photos;
+  final RouteVisibilityRepository measurements;
 
   /// Marks feature [featureId] deleted with its live placements (S05-1 AC6,
-  /// `MapFeatureRepository.softDelete`) and its photos, all with the same
-  /// `deleted_at`, in one transaction (S03-17 AC5, Q63, D3). Their files
-  /// stay (S03-15 AC10); its links to entries stay, and entries keep their
-  /// own photos. Returns the delete's time, or null when it was already
-  /// deleted or doesn't exist.
+  /// `MapFeatureRepository.softDelete`), its photos and a route's visible
+  /// acres (S07-4 AC8, D38), all with the same `deleted_at`, in one
+  /// transaction (S03-17 AC5, Q63, D3). Their files stay (S03-15 AC10);
+  /// its links to entries stay, and entries keep their own photos. Returns
+  /// the delete's time, for [restore], or null when it was already deleted
+  /// or doesn't exist.
   Future<DateTime?> softDelete(String featureId) => db.transaction(() async {
     final before = await features.getFeature(featureId);
     if (before == null || before.deletedAt != null) return null;
@@ -32,9 +46,28 @@ class FeatureService {
     final deletedAt = (await features.getFeature(featureId))?.deletedAt;
     if (deletedAt != null) {
       await photos.softDeleteForFeature(featureId, deletedAt);
+      await measurements.softDeleteForFeature(featureId, deletedAt);
     }
     return deletedAt;
   });
+
+  /// Undoes the delete at [deletedAt] of feature [featureId] (D3): the
+  /// feature, and the placements, photos and visible acres deleted with
+  /// it, come back, exactly those that share its `deleted_at` (S07-4 AC8).
+  /// Returns false, writing nothing, when the feature isn't deleted by
+  /// that delete any more. No screen offers it yet (LOG-10's restore).
+  Future<bool> restore(String featureId, DateTime deletedAt) =>
+      db.transaction(() async {
+        final restored = await features.restore(featureId, deletedAt);
+        if (restored) {
+          await photos.restoreDeletedWith(
+            featureId: featureId,
+            deletedAt: deletedAt,
+          );
+          await measurements.restoreDeletedWith(featureId, deletedAt);
+        }
+        return restored;
+      });
 
   /// "Edit" saved (S03-10 AC4, S05-5 AC4): feature [featureId]'s
   /// [fields], and, with [firstPlace], "On the property since" (D35): the

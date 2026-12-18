@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app/app_routes.dart';
+import 'core/app/app_theme.dart';
 import 'core/app/current_property.dart';
 import 'core/app/debug_checks.dart';
 import 'core/app/import_steps.dart';
@@ -20,6 +21,7 @@ import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
 import 'features/import/import_wizard_screen.dart';
 import 'features/import/practice_editor_screen.dart';
+import 'features/log/census/tally_screen.dart';
 import 'features/log/entries_screen.dart';
 import 'features/log/entry_form_screen.dart';
 import 'features/log/entry_screen.dart';
@@ -28,12 +30,15 @@ import 'features/log/unplanned_activity_screen.dart';
 import 'features/map/feature_form_screen.dart';
 import 'features/map/map_icons_screen.dart';
 import 'features/map/map_screen.dart';
+import 'features/map/measurement_editor.dart';
+import 'features/map/visible_acres_screen.dart';
 import 'features/photos/photo_viewer_screen.dart';
 import 'features/plan/plan_screen.dart';
 import 'features/properties/place_on_map_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_details_screen.dart';
 import 'features/properties/property_form_screen.dart';
+import 'features/properties/species_screen.dart';
 import 'features/reports/item_editor_screen.dart';
 import 'features/reports/report_screen.dart';
 import 'features/schedule/agenda_screen.dart';
@@ -45,27 +50,11 @@ import 'features/settings/backup_screen.dart';
 import 'features/settings/reminders_screen.dart';
 
 export 'core/app/app_routes.dart';
+// The theme lives in core/app/ so the tally can build from it (S07-9 AC2).
+export 'core/app/app_theme.dart';
 
 /// App name, used as the window title (Q15: placeholder until the owner picks one).
 const appTitle = 'Wildlife Plan Tracker';
-
-/// Seed for both the light and the dark color scheme.
-const appSeedColor = Color(0xFF2E7D32);
-
-/// Material 3 theme for [brightness], built from [appSeedColor].
-///
-/// `materialTapTargetSize` stays at its padded default so controls are at
-/// least 48 dp (NFR-5).
-ThemeData buildAppTheme(Brightness brightness) => ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: appSeedColor,
-    brightness: brightness,
-  ),
-);
-
-final ThemeData lightTheme = buildAppTheme(Brightness.light);
-final ThemeData darkTheme = buildAppTheme(Brightness.dark);
 
 /// Whether the guided import may open for a property (S01-9 AC17).
 typedef ImportGuard = Future<bool> Function(String propertyId);
@@ -202,6 +191,28 @@ GoRouter buildRouter({
         year: state.uri.queryParameters[AppRoutes.formYearParam],
       ),
     ),
+    // "Visible acres" of a route and its measurement editor (S07-6 AC2 to
+    // AC4), opened from the feature sheet and, later, the count's form.
+    GoRoute(
+      path: '/map-features/:featureId/visible-acres',
+      builder: (_, state) =>
+          VisibleAcresScreen(featureId: state.pathParameters['featureId']!),
+      routes: [
+        GoRoute(
+          path: 'new',
+          builder: (_, state) => MeasurementEditorScreen(
+            featureId: state.pathParameters['featureId']!,
+          ),
+        ),
+        GoRoute(
+          path: ':measurementId',
+          builder: (_, state) => MeasurementEditorScreen(
+            featureId: state.pathParameters['featureId']!,
+            measurementId: state.pathParameters['measurementId'],
+          ),
+        ),
+      ],
+    ),
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),
     // Debug builds only (S04-1 AC9, Q171): a release build has no route.
@@ -256,6 +267,12 @@ GoRouter buildRouter({
           },
         ),
       ],
+    ),
+    // "Species" (S07-5 AC1, AC2).
+    GoRoute(
+      path: '/properties/:propertyId/species',
+      builder: (_, state) =>
+          SpeciesScreen(propertyId: state.pathParameters['propertyId']!),
     ),
     // "Repeating chores" and the chore editor (S03-4 AC6 to AC9).
     GoRoute(
@@ -399,6 +416,12 @@ GoRouter buildRouter({
       path: '/log/:entryId/edit',
       builder: (_, state) =>
           EditEntryScreen(entryId: state.pathParameters['entryId']!),
+    ),
+    // A spotlight count's tally (S07-9 AC2), dark whatever the theme.
+    GoRoute(
+      path: '/log/:entryId/tally',
+      builder: (_, state) =>
+          TallyScreen(entryId: state.pathParameters['entryId']!),
     ),
     // The photo viewer (S03-16 AC6, S03-17 AC3): an entry's or a feature's
     // saved photos, or a form's photos passed as `extra`.

@@ -12,6 +12,8 @@
 // A dialog may give `clearBy: showDialogSafeArea` instead of an opener:
 // showDialog keeps it clear on its own, and the scan refuses
 // `useSafeArea: false`.
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 
 import 'dart:math' as math;
@@ -30,22 +32,28 @@ import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_reposit
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/restore_swap.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
 import 'package:wildlife_plan_tracker/core/widgets/county_picker_screen.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_switcher_sheet.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
+import 'package:wildlife_plan_tracker/core/widgets/species_picker.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/catalog_picker_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/import_wizard_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
+import 'package:wildlife_plan_tracker/features/log/census/kind_choice_sheet.dart';
+import 'package:wildlife_plan_tracker/features/log/census/route_field.dart';
+import 'package:wildlife_plan_tracker/features/log/census/tally_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entries_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
@@ -60,16 +68,19 @@ import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_icons_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_layers_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/measurement_editor.dart';
 import 'package:wildlife_plan_tracker/features/map/not_on_map_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/places_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/property_marker_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/visible_acres_screen.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/properties_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
+import 'package:wildlife_plan_tracker/features/properties/species_screen.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
     show beforeYouBuildTitle;
 import 'package:wildlife_plan_tracker/features/schedule/agenda_screen.dart';
@@ -83,6 +94,7 @@ import 'package:wildlife_plan_tracker/features/settings/restore_recovery_screen.
 
 import 'feature_helpers.dart';
 import 'photo_widget_helpers.dart';
+import 'route_visibility_helpers.dart' show routeLine;
 import 'plan_edit_helpers.dart'
     show burning, hogControl, nextStep, spotlightCounts, waterChecks;
 import 'test_app.dart';
@@ -348,6 +360,35 @@ SurfaceOpener editPlanStep(int step) => (tester, w) async {
   expect(find.textContaining('Step $step of 5'), findsOneWidget);
 };
 
+/// Adds the spotlight route "North Loop" with a measurement of 420 visible
+/// acres (miles and notes filled), pumps the app and opens [location] for
+/// the route and the measurement (S07-6 AC10).
+SurfaceOpener _routeMeasured(
+  String Function(String routeId, String measurementId) location,
+) => (tester, w) async {
+  final route = await w.map.add(
+    w.property.id,
+    'North Loop',
+    routeLine(7.42),
+    type: MapFeatureType.spotlightRoute,
+  );
+  final measured =
+      await RouteVisibilityRepository(
+        w.app.db,
+        clock: w.app.clock,
+        currentUserId: () async => 'local:test-user',
+      ).add(
+        propertyId: w.property.id,
+        featureId: route.id,
+        fields: const MeasurementFields(
+          visibleAcres: 420,
+          routeMiles: 8.4,
+          notes: 'Measured with the county biologist in August',
+        ),
+      );
+  await push((_) => location(route.id, measured.id))(tester, w);
+};
+
 /// The Map tab, with the current property's features.
 Future<void> _openMap(WidgetTester tester, GuardWorld w) =>
     tab('Map')(tester, w);
@@ -405,6 +446,25 @@ final barSurfaces = <BarSurface>[
     "route '/map-features/:featureId/edit'",
     shows: find.byType(FeatureFormScreen),
     open: push((w) => AppRoutes.editMapFeature(w.feature.id)),
+  ),
+  // S07-6 AC10: a route's "Visible acres" and its measurement editor.
+  BarSurface(
+    "A route's visible acres",
+    "route '/map-features/:featureId/visible-acres'",
+    shows: find.byType(VisibleAcresScreen),
+    open: _routeMeasured((route, _) => AppRoutes.routeVisibility(route)),
+  ),
+  BarSurface(
+    'Add a measurement',
+    "route '/map-features/:featureId/visible-acres' > 'new'",
+    shows: find.byType(MeasurementEditorScreen),
+    open: _routeMeasured((route, _) => AppRoutes.newRouteMeasurement(route)),
+  ),
+  BarSurface(
+    'Edit measurement',
+    "route '/map-features/:featureId/visible-acres' > ':measurementId'",
+    shows: find.byType(MeasurementEditorScreen),
+    open: _routeMeasured(AppRoutes.editRouteMeasurement),
   ),
   BarSurface(
     'Backup and restore',
@@ -491,6 +551,39 @@ final barSurfaces = <BarSurface>[
     open: push(
       (w) => AppRoutes.mapIconPicker(w.property.id, MapSymbol.values.first),
     ),
+  ),
+  // S07-5 AC2, AC3, AC6, AC10: "Species", its box and the forms' picker.
+  BarSurface(
+    'Species',
+    "route '/properties/:propertyId/species'",
+    shows: find.byType(SpeciesScreen),
+    open: push((w) => AppRoutes.species(w.property.id)),
+  ),
+  BarSurface(
+    'Add a species',
+    'dialog core/widgets/species_box.dart showSpeciesBox',
+    shows: find.byKey(const ValueKey('species-box-name')),
+    open: pushThenTap(
+      (w) => AppRoutes.species(w.property.id),
+      (_) => find.byKey(const ValueKey('species-add-button')),
+    ),
+  ),
+  BarSurface(
+    'The species picker, with "More species" open',
+    'page core/widgets/species_picker.dart SpeciesPicker.open',
+    shows: find.byKey(const ValueKey('species-more-mule_deer')),
+    open: (tester, w) async {
+      await w.pump(tester);
+      unawaited(
+        SpeciesPicker.open(
+          tester.element(find.byType(HomeScreen)),
+          propertyId: w.property.id,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('species-more')));
+      await tester.pumpAndSettle();
+    },
   ),
   BarSurface(
     'Repeating chores',
@@ -780,6 +873,45 @@ final barSurfaces = <BarSurface>[
     open: pushThenTap(
       (w) => AppRoutes.entry(w.entry.id),
       (_) => find.byKey(const ValueKey('entry-location-on-map')),
+    ),
+  ),
+  // S07-7 AC4, AC13: the choice "Add counts or a harvest record" opens.
+  BarSurface(
+    'Add counts or a harvest record',
+    'sheet features/log/census/kind_choice_sheet.dart showKindChoice',
+    shows: find.byType(KindChoiceSheet),
+    open: pushThenTap(
+      (_) => AppRoutes.logUnplannedWork(Activity.census),
+      (_) => find.byKey(const ValueKey('census-add-row')),
+    ),
+  ),
+  // S07-8 AC3: the count's route picker opens from "Route".
+  BarSurface(
+    "A count's route",
+    'sheet features/log/census/route_field.dart showRoutePicker',
+    shows: find.byType(RoutePickerSheet),
+    open: pushThenTap(
+      (w) => AppRoutes.logPractice(
+        w.practices
+            .firstWhere((p) => p.description == 'Spotlight counts')
+            .practiceKey,
+      ),
+      (_) => find.byKey(const ValueKey('count-route-field')),
+    ),
+  ),
+  // S07-9 AC2, AC16: the tally, opened as the user opens it: "Start
+  // counting" on a new count's form.
+  BarSurface(
+    'The tally',
+    "route '/log/:entryId/tally'",
+    shows: find.byType(TallyScreen),
+    open: pushThenTap(
+      (w) => AppRoutes.logPractice(
+        w.practices
+            .firstWhere((p) => p.description == 'Spotlight counts')
+            .practiceKey,
+      ),
+      (_) => find.byKey(const ValueKey('count-start-counting')),
     ),
   ),
   BarSurface(
@@ -1097,6 +1229,11 @@ final barSurfaces = <BarSurface>[
     'dialog features/photos/photo_viewer_screen.dart '
         '_PhotoViewerScreenState._delete',
     'dialog features/schedule/chore_editor.dart _ChoreFormState._delete',
+    // S07-6 AC10: "Delete this measurement?".
+    'dialog features/map/measurement_editor.dart _MeasurementFormState._delete',
+    // S07-9 AC16: the tally's "Finish this count?" and "Set the count".
+    'dialog features/log/census/tally_screen.dart _TallyScreenState._finish',
+    'dialog features/log/census/tally_screen.dart _TallyScreenState._setCount',
     'dialog features/settings/backup_screen.dart _BackupScreenState._confirm',
     // S06-13 AC7 (2026-12-10): "Stop building the PDF?", asked before the
     // report screen is left while a build runs (D43).

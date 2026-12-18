@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/census_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/document_providers.dart';
 import '../../core/data/photo_providers.dart';
@@ -15,10 +16,13 @@ import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/logged_site.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/attachments.dart';
+import '../../core/domain/census/census_texts.dart';
+import '../../core/domain/census/tally.dart' show TallyTexts;
 import '../../core/domain/photos/photo_messages.dart';
 import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/entry_texts.dart';
 import '../../core/widgets/failed_write.dart';
@@ -26,6 +30,7 @@ import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/status_pill.dart';
 import '../../core/widgets/system_bar.dart';
+import 'census/census_entry_view.dart';
 import 'entry_providers.dart';
 import 'logged_site_line.dart';
 import 'map_location_picker.dart';
@@ -42,7 +47,8 @@ class EntryScreen extends ConsumerStatefulWidget {
   ConsumerState<EntryScreen> createState() => _EntryScreenState();
 }
 
-class _EntryScreenState extends ConsumerState<EntryScreen> {
+class _EntryScreenState extends ConsumerState<EntryScreen>
+    with SheetAsking<EntryScreen> {
   /// The view shown last, kept while the screen closes after a delete, so
   /// it doesn't flash "This entry was deleted.".
   EntryView? _shown;
@@ -107,18 +113,28 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     }
   }
 
+  /// "Delete entry" (S02-14 AC10): its question names what goes with the
+  /// entry: its photos and files (S03-16 AC13, S03-18 AC7), and a census
+  /// entry's counts or harvest details (S07-7 AC9). After each wait, what
+  /// pops or announces checks that this screen's route is still the
+  /// current one (D48).
   Future<void> _delete(LogEntry entry) async {
     if (_deleting) return;
+    final asked = ask();
+    final router = GoRouter.of(context);
     // S03-16 AC13: its photos go with it.
     final photos = ref.read(entryPhotosProvider(entry.id)).value ?? const [];
     // S03-18 AC7: and its receipts and documents.
     final files = ref.read(entryDocumentsProvider(entry.id)).value ?? const [];
+    // S07-7 AC9: and its counts or harvest details.
+    final kind = ref.read(entryCensusProvider(entry.id)).value?.kind;
     final withIt = deletedWithText(
       photos.length,
       files: files.length,
       anyInGallery:
           photos.any((photo) => photo.hasGalleryCopy) ||
           files.any((file) => file.hasGalleryCopy),
+      census: censusDeletedWith(kind),
     );
     final confirmed = await showDialog<bool>(
       context: context,
@@ -142,21 +158,28 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !asked.still) return;
     setState(() => _deleting = true);
-    final router = GoRouter.of(context);
     try {
       final deletion = await ref
           .read(entryServiceProvider)
           .softDelete(entry.id);
-      if (!mounted) return;
+      // Covered meanwhile (a reminder's screen): the entry is deleted, and
+      // this screen says so when it shows again.
+      if (!asked.still) {
+        if (mounted) setState(() => _deleting = false);
+        return;
+      }
       if (router.canPop()) {
         router.pop(deletion);
       } else {
         router.go(AppRoutes.entries);
       }
     } on Exception {
-      if (!mounted) return;
+      if (!asked.still) {
+        if (mounted) setState(() => _deleting = false);
+        return;
+      }
       setState(() => _deleting = false);
       _messengerKey.currentState?.showSnackBar(
         const SnackBar(content: Text(EntryTexts.notDeleted)),
@@ -175,8 +198,30 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     if (shown != null) {
       final entry = shown.entry;
       final photos = ref.watch(entryPhotosProvider(entry.id)).value;
+      // Kept while the screen shows, for "Delete entry"'s question (S07-7
+      // AC9).
+      ref.watch(entryCensusProvider(entry.id));
+      // S07-9 AC13: the count in progress on this phone continues here.
+      final inProgress =
+          ref.watch(countInProgressProvider).value?.entryId == entry.id;
       body = _EntryDetails(
+        continueCounting: inProgress && !_deleting
+            ? FilledButton.icon(
+                key: const ValueKey('entry-continue-counting'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                ),
+                onPressed: () => context.push(AppRoutes.tally(entry.id)),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text(TallyTexts.continueCounting),
+              )
+            : null,
         detail: shown.detail,
+        // S07-7 AC8: a census entry's counts, under its fields.
+        census: CensusEntryView(
+          entryId: entry.id,
+          propertyId: entry.propertyId,
+        ),
         // S03-19 AC6, AC7: from the boundary as it is now.
         loggedSite: watchLoggedSite(ref, entry),
         location: _LocationOnMap(
@@ -284,14 +329,23 @@ class _Centered extends StatelessWidget {
 
 class _EntryDetails extends StatelessWidget {
   const _EntryDetails({
+    this.continueCounting,
     required this.detail,
+    required this.census,
     required this.location,
     this.loggedSite,
     this.photos,
     this.documents,
   });
 
+  /// "Continue counting", first, for the count in progress on this phone
+  /// (S07-9 AC13); null otherwise.
+  final Widget? continueCounting;
+
   final EntryDetail detail;
+
+  /// A census entry's part (S07-7 AC8); it shows nothing for a plain entry.
+  final Widget census;
 
   /// Where it was logged (S03-19 AC6); null while the boundary loads.
   final LoggedSite? loggedSite;
@@ -317,6 +371,10 @@ class _EntryDetails extends StatelessWidget {
     return ListView(
       padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
       children: [
+        if (continueCounting case final button?) ...[
+          button,
+          const SizedBox(height: 16),
+        ],
         Text(
           detail.dateText,
           key: const ValueKey('entry-date'),
@@ -380,6 +438,7 @@ class _EntryDetails extends StatelessWidget {
         ?_field('performed-by', EntryTexts.performedBy, detail.performedBy),
         ?_field('notes', EntryTexts.notes, detail.notes),
         ?_field('version', EntryTexts.planVersion, detail.versionText),
+        census,
         location,
         ?photos,
         ?documents,

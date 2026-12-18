@@ -78,4 +78,58 @@ void main() {
       isFalse,
     );
   });
+
+  test('S07-15 AC6: writeAll writes the entries, the census counts and the '
+      'harvest records together, after deleting earlier exports of all '
+      'three once, and returns them in order', () async {
+    for (final name in [
+      '2025 entries - Home Ranch.csv',
+      '2025 census counts - Home Ranch.csv',
+      '2025 harvest records - Home Ranch.csv',
+      'notes.csv',
+    ]) {
+      inCache(name).writeAsStringSync('old');
+    }
+    final files = await CacheCsvExporter(cacheFolder: () async => cache)
+        .writeAll([
+          (fileName: '2026 entries - Home Ranch.csv', bytes: [0x61]),
+          (fileName: '2026 census counts - Home Ranch.csv', bytes: [0x62]),
+          (fileName: '2026 harvest records - Home Ranch.csv', bytes: [0x63]),
+        ]);
+    expect(
+      [for (final f in files) p.basename(f.path)],
+      [
+        '2026 entries - Home Ranch.csv',
+        '2026 census counts - Home Ranch.csv',
+        '2026 harvest records - Home Ranch.csv',
+      ],
+    );
+    expect([for (final f in files) f.readAsStringSync()], ['a', 'b', 'c']);
+    expect(names(), [
+      '2026 census counts - Home Ranch.csv',
+      '2026 entries - Home Ranch.csv',
+      '2026 harvest records - Home Ranch.csv',
+      'notes.csv',
+    ]);
+  });
+
+  test('S07-15 AC6: when one file can\'t be written, writeAll throws and '
+      'leaves none of them', () async {
+    // A folder in the second file's place: its write fails.
+    Directory(p.join(cache.path, '2026 census counts - Home Ranch.csv'))
+        .createSync();
+    await expectLater(
+      CacheCsvExporter(cacheFolder: () async => cache).writeAll([
+        (fileName: '2026 entries - Home Ranch.csv', bytes: [0x61]),
+        (fileName: '2026 census counts - Home Ranch.csv', bytes: [0x62]),
+        (fileName: '2026 harvest records - Home Ranch.csv', bytes: [0x63]),
+      ]),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(inCache('2026 entries - Home Ranch.csv').existsSync(), isFalse);
+    expect(
+      inCache('2026 harvest records - Home Ranch.csv').existsSync(),
+      isFalse,
+    );
+  });
 }

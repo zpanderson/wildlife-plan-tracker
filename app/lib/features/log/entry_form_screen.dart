@@ -5,19 +5,27 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/census_providers.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/data/attachment_service.dart' show DocumentChanges;
+import '../../core/data/census_service.dart';
 import '../../core/data/database.dart';
 import '../../core/data/document_providers.dart';
 import '../../core/data/entry_location.dart';
 import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/repositories/local_settings_repository.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
+import '../../core/data/repositories/photo_repository.dart' show PhotoChanges;
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/attachments.dart';
+import '../../core/domain/census/census_amount.dart';
+import '../../core/domain/census/census_kinds.dart';
+import '../../core/domain/census/census_texts.dart';
 import '../../core/domain/document_kind.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
@@ -35,6 +43,7 @@ import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/document_list.dart';
 import '../../core/widgets/documents_section.dart';
@@ -43,6 +52,10 @@ import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/photo_list.dart';
 import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/system_bar.dart';
+import 'census/census_part.dart';
+import 'census/census_parts.dart';
+import 'census/kind_choice_sheet.dart';
+import 'census/tally_screen.dart' show replaceWithTally;
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
@@ -139,6 +152,8 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       if (practice == null) {
         return _Message("This practice isn't in your plan for $year.");
       }
+      final proposals = _censusProposals(propertyId, practice.activity);
+      if (proposals == null) return const _Message(null);
       _keep(propertyId, year);
       return _EntryForm(
         key: ValueKey('log-$key'),
@@ -148,10 +163,13 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         planned: _plannedOf(practice),
         activity: practice.activity,
         featureIds: {?widget.mapFeatureId},
+        proposals: proposals,
       );
     }
     final forActivity = widget.activity;
     if (forActivity == null) return const _Message('Choose a practice first.');
+    final proposals = _censusProposals(propertyId, forActivity);
+    if (proposals == null) return const _Message(null);
     _keep(propertyId, year);
     return _EntryForm(
       key: const ValueKey('log-unplanned'),
@@ -160,7 +178,37 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       plans: plans,
       activity: forActivity,
       featureIds: {?widget.mapFeatureId},
+      proposals: proposals,
     );
+  }
+
+  /// The census proposals the form was first shown with, kept from then
+  /// on, as its property and year are.
+  Map<CensusKind, Object?>? _proposals;
+
+  /// What a new census record of each kind built proposes (S07-8 AC2), for
+  /// census work; null while it loads, so the form opens with it and its
+  /// discard question compares with it (D42). A kind whose proposals can't
+  /// be read proposes nothing. Other work proposes nothing. Once the form
+  /// shows, it keeps what it was shown with: a count saved meanwhile (the
+  /// form's own Save) never takes the form away to load again.
+  Map<CensusKind, Object?>? _censusProposals(
+    String propertyId,
+    Activity activity,
+  ) {
+    if (_proposals case final kept?) return kept;
+    if (activity != Activity.census) return _proposals = const {};
+    final parts = ref.watch(censusPartsProvider);
+    final found = <CensusKind, Object?>{};
+    for (final MapEntry(key: kind, value: read) in censusProposals.entries) {
+      if (!parts.containsKey(kind)) continue;
+      final value = ref.watch(
+        read((propertyId: propertyId, featureId: widget.mapFeatureId)),
+      );
+      if (!value.hasValue && !value.hasError) return null;
+      found[kind] = value.hasError ? null : value.value;
+    }
+    return _proposals = found;
   }
 }
 
@@ -227,16 +275,20 @@ class EditEntryScreen extends ConsumerWidget {
     final photos = ref.watch(entryPhotosProvider(entryId));
     // And its receipts and documents (S03-18 AC1).
     final documents = ref.watch(entryDocumentsProvider(entryId));
+    // And what it has, which says which form (S07-7 AC1, AC3).
+    final census = ref.watch(entryCensusProvider(entryId));
     if (plans.hasError ||
         linked.hasError ||
         photos.hasError ||
-        documents.hasError) {
+        documents.hasError ||
+        census.hasError) {
       return const _Message(EntryTexts.loadFailed, title: EntryTexts.editTitle);
     }
     if (!plans.hasValue ||
         !linked.hasValue ||
         !photos.hasValue ||
-        !documents.hasValue) {
+        !documents.hasValue ||
+        !census.hasValue) {
       return const _Message(null, title: EntryTexts.editTitle);
     }
     final key = saved.practiceKey;
@@ -256,9 +308,11 @@ class EditEntryScreen extends ConsumerWidget {
                   saved.activity.label,
               activity: saved.activity,
               unit: saved.unit ?? latest?.unit,
+              catalogKey: latest?.catalogKey,
             ),
       activity: saved.activity,
       saved: saved,
+      census: census.requireValue,
       featureIds: {for (final feature in linked.requireValue) feature.id},
       savedPhotos: photos.requireValue,
       savedDocuments: documents.requireValue,
@@ -272,6 +326,7 @@ typedef _Planned = ({
   String description,
   Activity activity,
   PracticeUnit? unit,
+  String? catalogKey,
 });
 
 _Planned _plannedOf(PlannedPracticeInfo practice) => (
@@ -279,6 +334,7 @@ _Planned _plannedOf(PlannedPracticeInfo practice) => (
   description: practice.description,
   activity: practice.activity,
   unit: practice.unit,
+  catalogKey: practice.catalogKey,
 );
 
 class _EntryForm extends ConsumerStatefulWidget {
@@ -290,9 +346,11 @@ class _EntryForm extends ConsumerStatefulWidget {
     required this.activity,
     this.planned,
     this.saved,
+    this.census,
     this.featureIds = const {},
     this.savedPhotos = const [],
     this.savedDocuments = const [],
+    this.proposals = const {},
   });
 
   final String propertyId;
@@ -311,6 +369,10 @@ class _EntryForm extends ConsumerStatefulWidget {
   /// The entry being edited (S02-14); null when logging new work.
   final LogEntry? saved;
 
+  /// The edited entry's census record (S07-7 AC1): its form follows what
+  /// it has. Null when logging new work.
+  final EntryCensus? census;
+
   /// The map features "Location on map" starts with: the edited entry's,
   /// or the one "Log work here" names (S03-10 AC7, AC8).
   final Set<String> featureIds;
@@ -321,11 +383,17 @@ class _EntryForm extends ConsumerStatefulWidget {
   /// The edited entry's saved receipts and documents (S03-18 AC1).
   final List<DocumentItem> savedDocuments;
 
+  /// What a new census record proposes, by kind (S07-8 AC2); empty when
+  /// editing.
+  final Map<CensusKind, Object?> proposals;
+
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
 }
 
-class _EntryFormState extends ConsumerState<_EntryForm> {
+class _EntryFormState extends ConsumerState<_EntryForm>
+    with SheetAsking<_EntryForm>
+    implements CensusFormHost {
   final _formKey = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _hours = TextEditingController();
@@ -340,6 +408,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   late Activity _activity;
   PracticeUnit? _unit;
   var _range = false;
+
+  /// The stored end date of a census entry saved with a date range, which
+  /// the census part's one "Date" turned off as the form opened (S07-25;
+  /// D41): a Save keeps it while the date isn't changed. Null otherwise,
+  /// and when the user turned "Date range" off.
+  DateTime? _keptEnd;
 
   /// The form's life: its inputs, question, discard, Save and leaving
   /// (D42, S05-19). While Save runs (waiting for photos or the position
@@ -364,6 +438,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// "Location on map": the chosen features, kept in memory and written
   /// only on Save, like the other fields (S03-10 AC8).
   late Set<String> _featureIds;
+
+  /// The features the form opened with (D07-4; D41): a census Save gives
+  /// these as "opened", so only the links the user added or removed are
+  /// written. [EntryFormScreen.featureIds] follows the database while the
+  /// form is open, so a link another writer added meanwhile would read as
+  /// removed by the user.
+  late final Set<String> _openedFeatureIds;
 
   /// The entry's photos on the form: saved ones with pending edits, and new
   /// ones, written only on Save (S03-16 AC1 to AC5).
@@ -395,6 +476,31 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   final _startKey = GlobalKey<FormFieldState<String>>();
   final _endKey = GlobalKey<FormFieldState<String>>();
   final _unitKey = GlobalKey<FormFieldState<PracticeUnit>>();
+
+  /// The census part (S07-7; design 6.1): the kind's fields, first in the
+  /// form, saved through `CensusService`. Null for the plain Log work form,
+  /// which saves through `EntryService` as before.
+  CensusPart? _part;
+
+  /// The kinds whose part is built, each with its maker (S07-7 AC1), as
+  /// the form opened.
+  late final Map<CensusKind, CensusPartMaker> _parts;
+
+  /// Whether "More details" is open (S07-7 AC6).
+  var _moreOpen = false;
+
+  /// The amount as the form last proposed it, as shown: a harvest's
+  /// "Counts as" follows its number harvested while it still holds this
+  /// (S07-11 AC10).
+  String? _proposedAmountText;
+
+  /// The edited entry's fields as the form opened with them, for a census
+  /// Save (D41); null for new work.
+  EntryFields? _openedEntry;
+
+  /// Whether `initState` has run: a part's proposals before then change
+  /// the form's values without a rebuild.
+  var _opened = false;
 
   bool get _isUnplanned => widget.planned == null;
 
@@ -433,6 +539,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _endText = TextEditingController(text: formatDate(_end));
     _activity = widget.activity;
     _featureIds = {...widget.featureIds};
+    _openedFeatureIds = Set.unmodifiable(widget.featureIds);
     final intake = ref.read(photoIntakeProvider);
     _photos = FormPhotoList(
       propertyId: widget.propertyId,
@@ -443,6 +550,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       saved: widget.savedDocuments,
       discardFiles: ref.read(attachmentServiceProvider).discard,
     )..addListener(_photosChanged);
+    // S07-7 AC1: the census part the form opens with, if any.
+    _openCensus();
+    // S07-10 AC3: the part hears the features' types once they are read.
+    ref.listenManual(
+      propertyMapFeaturesProvider(widget.propertyId),
+      (_, _) => _tellPartFeatures(),
+    );
+    _opened = true;
     // S03-19 AC1: one fix for a new entry, while the user fills in the
     // form; never when editing (NFR-8). The result is ignored once the
     // form has gone.
@@ -463,6 +578,418 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   void _photosChanged() {
     if (mounted) setState(() {});
   }
+
+  // -------------------------------------------------------------------------
+  // The census part (S07-7)
+
+  /// The form a census entry opens with (S07-7 AC1): new work follows its
+  /// practice's `catalogKey` (`censusFormFor`), "Edit entry" what the entry
+  /// has (`censusKindOf`), never its practice. A kind whose part isn't
+  /// built opens the plain form, with the row "Add counts or a harvest
+  /// record" while it has no detail row (AC4).
+  void _openCensus() {
+    _parts = ref.read(censusPartsProvider);
+    final saved = widget.saved;
+    if (saved == null) {
+      final kind = censusFormFor(widget.planned?.catalogKey);
+      if (kind != null && _parts.containsKey(kind)) _addPart(kind);
+      return;
+    }
+    _openedEntry = switch (_validate().values) {
+      final values? => _entryFields(values),
+      null => _storedFields(saved),
+    };
+    final census = widget.census;
+    final maker = switch (census?.kind) {
+      final kind? => _parts[kind],
+      null => null,
+    };
+    if (census == null || maker == null) return;
+    _setPart(
+      maker(
+        CensusPartSetup(
+          propertyId: widget.propertyId,
+          plannedDescription: widget.planned?.description,
+          survey: census.survey,
+          harvest: census.harvest,
+          totals: census.totals,
+          host: this,
+        ),
+      ),
+      propose: false,
+    );
+  }
+
+  /// Whether the edited entry has a detail row: then the row doesn't show
+  /// (QA round 2's observation 9), whatever its kind.
+  bool get _hasDetail => widget.census?.kind != null;
+
+  /// "Add counts or a harvest record" shows while the activity is Census
+  /// and "Date range" is off, until a kind is added, on new work and on a
+  /// saved plain entry (S07-7 AC4).
+  bool get _showsCensusRow =>
+      _part == null &&
+      !_hasDetail &&
+      _activity == Activity.census &&
+      !_range &&
+      _parts.isNotEmpty;
+
+  /// The row: a saved entry whose practice names a kind that is built gets
+  /// it without asking (design 6.4); otherwise the kinds built are offered.
+  Future<void> _addCensus() async {
+    final named = censusFormFor(widget.planned?.catalogKey);
+    if (widget.saved != null && named != null && _parts.containsKey(named)) {
+      setState(() => _addPart(named));
+      return;
+    }
+    final asked = ask();
+    final kind = await showKindChoice(context, kinds: builtKinds(_parts));
+    if (!asked.still || kind == null) return;
+    setState(() => _addPart(kind));
+  }
+
+  /// Adds [kind]'s part to the form, with its proposals.
+  void _addPart(CensusKind kind) => _setPart(
+    _parts[kind]!(
+      CensusPartSetup(
+        propertyId: widget.propertyId,
+        plannedDescription: widget.planned?.description,
+        host: this,
+        proposals: widget.proposals[kind],
+      ),
+    ),
+    propose: true,
+  );
+
+  /// Puts [part] in the form's one place for it. The activity stays Census
+  /// and the form has one date (AC4, AC6). With [propose], the amount
+  /// (S07-3 AC15) and an unplanned entry's "What was done" (design 6.4)
+  /// are proposed once, each only when empty; the user's text then stays.
+  void _setPart(CensusPart part, {required bool propose}) {
+    _part = part;
+    _activity = Activity.census;
+    // S07-25: a saved range the form drops here (it opened with it, not
+    // the user's choice) keeps its end date while the date stays.
+    if (_range) _keptEnd = widget.saved?.endDate;
+    _range = false;
+    // S07-8 AC2: the part's own proposals (a count's route and observers)
+    // come first, so the amount can follow the route's miles.
+    if (propose) part.propose();
+    _tellPartFeatures();
+    final proposed = _proposedAmount(part);
+    if (propose) {
+      if (_amount.text.trim().isEmpty && proposed != null) {
+        _amount.text = _proposedAmountText = formatNumber(proposed);
+      }
+      if (_isUnplanned && _whatWasDone.text.trim().isEmpty) {
+        _whatWasDone.text = censusUnplannedDescription(part.kind);
+      }
+    }
+    // "More details" opens when any of its fields has a value of the
+    // user's: the proposed amount isn't one (AC6).
+    final amount = _amount.text.trim();
+    // A part's own fields there, and the entry's it puts there (S07-11
+    // AC3: a harvest's "Hunter" and "Notes", the user's on a saved entry),
+    // count too.
+    _moreOpen =
+        (amount.isNotEmpty &&
+            (proposed == null || amount != formatNumber(proposed))) ||
+        _hours.text.trim().isNotEmpty ||
+        _cost.text.trim().isNotEmpty ||
+        _documents.items.isNotEmpty ||
+        part.moreDetailsHaveValue ||
+        (widget.saved != null &&
+            part.entryFieldsInMoreDetails.any(
+              (field) => switch (field) {
+                EntryField.performedBy => _performedBy.text.trim().isNotEmpty,
+                EntryField.notes => _notes.text.trim().isNotEmpty,
+                _ => false,
+              },
+            ));
+  }
+
+  /// Tells the census part the types of the features under "Location on
+  /// map", once the property's features are read (S07-10 AC3).
+  void _tellPartFeatures() {
+    final part = _part;
+    final features = ref
+        .read(propertyMapFeaturesProvider(widget.propertyId))
+        .value;
+    if (part == null || features == null) return;
+    final byId = {for (final feature in features) feature.id: feature};
+    part.featuresChanged([
+      for (final id in _featureIds)
+        if (byId[id] case final feature?) feature.info.type,
+    ]);
+  }
+
+  /// The amount [part] proposes (S07-3 AC15), in the practice's unit (an
+  /// unplanned entry's chosen one).
+  double? _proposedAmount(CensusPart part) => proposedCensusAmount(
+    kind: part.kind,
+    unit: _isUnplanned ? _unit : widget.planned?.unit,
+    quantity: part.quantity,
+    miles: part.miles,
+  );
+
+  // -------------------------------------------------------------------------
+  // What a census part reads and changes (S07-8; CensusFormHost)
+
+  @override
+  DateTime get date => _start;
+
+  @override
+  String? get entryId => widget.saved?.id;
+
+  @override
+  Set<String> get featureIds => {..._featureIds};
+
+  @override
+  void setFeatureIds(Set<String> ids) {
+    if (!_opened) {
+      _featureIds = {...ids};
+      return;
+    }
+    setState(() => _featureIds = {...ids});
+  }
+
+  @override
+  TextEditingController get performedBy => _performedBy;
+
+  /// S07-11 AC10: a harvest's amount follows its number harvested while
+  /// "Counts as" is empty or still holds what the form proposed. S07-23: a
+  /// count's, in miles, follows its route the same way (a route chosen
+  /// proposes into an empty "Counts as" too, S07-8 AC9; a date moved only
+  /// into the form's own value, [whenEmpty] false), and a route or date
+  /// that gives no miles empties a value that is still the proposal. A
+  /// value typed equal to the proposal reads as the proposal; any other
+  /// value of the user's stays. Neither opens "More details" (S07-7 AC6).
+  /// The amount of a record opened for editing is never proposed (S07-3
+  /// AC15).
+  @override
+  void proposeAmount({bool whenEmpty = true}) {
+    final part = _part;
+    if (part == null || part.openedDetail != null) return;
+    final unit = _isUnplanned ? _unit : widget.planned?.unit;
+    final text = _amount.text.trim();
+    final holdsProposal =
+        _proposedAmountText != null && text == _proposedAmountText;
+    final proposes = part.kind == CensusKind.harvest
+        ? text.isEmpty || holdsProposal
+        : unit == PracticeUnit.miles &&
+              (holdsProposal || (whenEmpty && text.isEmpty));
+    if (!proposes) return;
+    final proposed = _proposedAmount(part);
+    if (proposed == null) {
+      // S07-23 AC3: no miles on the date: the form's value goes.
+      if (part.kind == CensusKind.count && holdsProposal && text.isNotEmpty) {
+        setState(() => _amount.text = _proposedAmountText = '');
+      }
+      return;
+    }
+    final shown = formatNumber(proposed);
+    if (shown == text) return;
+    setState(() => _amount.text = _proposedAmountText = shown);
+  }
+
+  @override
+  DateTime get today => _today();
+
+  @override
+  bool get canSave => _session.canSave;
+
+  @override
+  void startCounting() => unawaited(_startCounting());
+
+  // -------------------------------------------------------------------------
+  // "Start counting" (S07-9 AC1; D62; design 6.1)
+
+  /// "Start counting" (or "Continue counting"): a Save (D42) that runs the
+  /// form's checks, saves the count with its start time (a new count as
+  /// S07-4 AC5's `start`, with the phone's position as any new entry's,
+  /// LOG-14; a saved one through `CensusService.update`, D41, writing no
+  /// position), makes it this phone's count in progress
+  /// (`census.activeRun`, which then names no other count) and puts the
+  /// tally in the form's place. A refused write says "The entry couldn't
+  /// be saved." and the form stays.
+  Future<void> _startCounting() {
+    EntryValues? values;
+    return _session.save<String?>(
+      check: () async => (values = await _checkStart()) != null,
+      write: () => _writeStart(values!),
+      refused: CensusTexts.saveFailed,
+      done: _openTally,
+    );
+  }
+
+  /// Save's checks for "Start counting": every error shows and the first
+  /// is brought into view, as Save's do; the form's values when there is
+  /// none.
+  Future<EntryValues?> _checkStart() async {
+    ref.read(todayProvider.notifier).refresh();
+    if (_revealMoreDetails()) return null;
+    final asked = ask();
+    final valid = await validateAndReveal(_formKey.currentState!);
+    if (!asked.still) return null;
+    return valid ? _validate().values : null;
+  }
+
+  /// An error under a closed "More details" opens it (S07-7 AC6), and once
+  /// it shows, every error shows and the first is brought into view.
+  /// Whether it opened.
+  bool _revealMoreDetails() {
+    if (_part == null || _moreOpen || !_moreHasError()) return false;
+    setState(() => _moreOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final form = _formKey.currentState;
+      if (mounted && form != null) unawaited(validateAndReveal(form));
+    });
+    return true;
+  }
+
+  /// "Start counting"'s wait and write: as Save's, the photos still being
+  /// prepared and the position are waited for (S03-16 AC2, S03-19 AC2);
+  /// then the count is saved with its start time (the one typed, else
+  /// now) and named by `census.activeRun`. The entry's id, or null when
+  /// the form was covered meanwhile.
+  Future<String?> _writeStart(EntryValues values) async {
+    final asked = ask();
+    final settings = ref.read(localSettingsRepositoryProvider);
+    final position = _startPositionWait();
+    if (_photos.isPreparing) {
+      setState(() => _waitingForPhotos = true);
+      await _photos.idle;
+      if (!asked.still) return null;
+      setState(() => _waitingForPhotos = false);
+    }
+    if (position != null) {
+      if (!position.isDone) setState(() => _findingPosition = true);
+      await position.future;
+      if (!asked.still) return null;
+      if (_findingPosition) setState(() => _findingPosition = false);
+    }
+    final entryId = await _saveStarted(values);
+    // Saved: it is this phone's count in progress, even if the form was
+    // covered meanwhile and the tally doesn't open (the banner finds it).
+    if (!asked.still) {
+      unawaited(_markTallying(settings, entryId));
+      return null;
+    }
+    await _markTallying(settings, entryId);
+    if (!asked.still) return null;
+    return entryId;
+  }
+
+  /// Saves the count with its start time (S07-9 AC1): the one the form
+  /// holds, else now. Returns the entry's id.
+  Future<String> _saveStarted(EntryValues values) async {
+    final part = _part!;
+    final detail = part.detailNow();
+    final now = ref.read(clockProvider)().toLocal();
+    final survey = switch (detail) {
+      final SurveyFields fields => SurveyFields(
+        method: fields.method,
+        methodName: fields.methodName,
+        startMinute: fields.startMinute ?? now.hour * 60 + now.minute,
+        endMinute: fields.endMinute,
+        observedFrom: fields.observedFrom,
+        temperatureF: fields.temperatureF,
+        windMph: fields.windMph,
+        windDirection: fields.windDirection,
+        cloudCoverPct: fields.cloudCoverPct,
+        weatherNotes: fields.weatherNotes,
+      ),
+      _ => throw StateError('only a count starts counting'),
+    };
+    final census = ref.read(censusServiceProvider);
+    final fields = _entryFields(values);
+    final featureIds = _savedFeatureIds();
+    final saved = widget.saved;
+    if (saved == null) {
+      final record = await census.start(
+        fields,
+        survey,
+        featureIds: featureIds,
+        counts: part.countsNow(),
+        photoChanges: _photos.changes,
+        documentChanges: _documents.changes,
+        loggedPosition: _position,
+      );
+      return record.entry.id;
+    }
+    await census.update(
+      saved.id,
+      opened: CensusFormValues(
+        entry: _openedEntry ?? _storedFields(saved),
+        detail: part.openedDetail,
+        featureIds: _openedFeatureIds,
+        counts: part.openedCounts,
+      ),
+      now: CensusFormValues(
+        entry: fields,
+        detail: survey,
+        featureIds: featureIds,
+        counts: part.countsNow(),
+      ),
+      photoChanges: _photos.changes,
+      documentChanges: _documents.changes,
+    );
+    return saved.id;
+  }
+
+  /// Makes [entryId] this phone's count in progress (`census.activeRun`).
+  /// A setting that can't be written leaves the tally to open: the count
+  /// is saved, and only the banner won't find it.
+  static Future<void> _markTallying(
+    LocalSettingsRepository settings,
+    String entryId,
+  ) async {
+    try {
+      await settings.setValue(SettingKeys.censusActiveRun, entryId);
+    } on Exception {
+      // Nothing more to do.
+    }
+  }
+
+  /// The count is saved: the form's session ends (D42) and the tally takes
+  /// its place once the frame lets it (D05-1).
+  Future<void> _openTally(String? entryId) async {
+    if (entryId == null) return;
+    final router = GoRouter.of(context);
+    await _session.leaveAfterFrame(() => replaceWithTally(router, entryId));
+  }
+
+  /// Whether a field under "More details" has an error: the entry's, and
+  /// the part's own there (S07-11 AC3).
+  bool _moreHasError() {
+    final errors = _validate();
+    final part = _part;
+    return [
+          EntryField.amount,
+          EntryField.unit,
+          EntryField.hours,
+          EntryField.cost,
+          ...?part?.entryFieldsInMoreDetails,
+        ].any((field) => errors[field] != null) ||
+        (part?.moreDetailsHaveError ?? false);
+  }
+
+  /// The saved entry's fields as stored: what a census Save compares with
+  /// when the form's own values couldn't be read as it opened.
+  static EntryFields _storedFields(LogEntry saved) => EntryFields(
+    propertyId: saved.propertyId,
+    practiceKey: saved.practiceKey,
+    activity: saved.activity,
+    startDate: saved.startDate,
+    endDate: saved.endDate,
+    amount: saved.amount,
+    unit: saved.unit,
+    description: saved.description,
+    hours: saved.hours,
+    costCents: saved.costCents,
+    performedBy: saved.performedBy,
+    notes: saved.notes,
+  );
 
   static String _numberText(double? value) =>
       value == null ? '' : formatNumber(value);
@@ -488,6 +1015,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _documents
       ..removeListener(_photosChanged)
       ..dispose();
+    _part?.dispose();
     _positionWait?.cancel();
     super.dispose();
   }
@@ -642,6 +1170,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         // The date is checked against today as it is now, as the
         // repository checks it (S03-24 AC2).
         ref.read(todayProvider.notifier).refresh();
+        // S07-7 AC6: an error under a closed "More details" opens it, and
+        // once it shows, every error shows and the first is brought into
+        // view. Nothing is written.
+        if (_revealMoreDetails()) return false;
         // Every error shows, and the first is brought into view (S02-7
         // AC7).
         if (!await validateAndReveal(_formKey.currentState!)) return false;
@@ -696,27 +1228,24 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final loggedPosition = _position;
     final photoChanges = _photos.changes;
     final documentChanges = _documents.changes;
-    final practice = widget.planned;
     final saved = widget.saved;
-    final entries = ref.read(entryServiceProvider);
     final featureIds = _savedFeatureIds();
+    final fields = _entryFields(values);
+    // S07-7 AC7: a form with a census part saves through CensusService.
+    if (_part case final part?) {
+      return _writeCensus(
+        part,
+        fields,
+        featureIds: featureIds,
+        photoChanges: photoChanges,
+        documentChanges: documentChanges,
+        loggedPosition: loggedPosition,
+      );
+    }
+    final entries = ref.read(entryServiceProvider);
     if (saved == null) {
       await entries.add(
-        EntryFields(
-          propertyId: widget.propertyId,
-          practiceKey: practice?.practiceKey,
-          activity: practice?.activity ?? _activity,
-          startDate: values.startDate,
-          endDate: values.endDate,
-          amount: values.amount,
-          // The practice's unit is copied onto the entry (LOG-3).
-          unit: practice?.unit ?? values.unit,
-          description: values.description,
-          hours: values.hours,
-          costCents: values.costCents,
-          performedBy: values.performedBy,
-          notes: values.notes,
-        ),
+        fields,
         featureIds: featureIds,
         photoChanges: photoChanges,
         documentChanges: documentChanges,
@@ -724,28 +1253,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       );
       return true;
     } else {
-      // A planned entry keeps its practice, activity, unit and text; an
-      // unplanned one takes the form's (Q27).
       final updated = await entries.update(
         saved.id,
-        EntryFields(
-          propertyId: saved.propertyId,
-          practiceKey: saved.practiceKey,
-          activity: practice == null ? _activity : saved.activity,
-          startDate: values.startDate,
-          endDate: values.endDate,
-          amount: values.amount,
-          unit: practice == null
-              ? values.unit
-              : saved.unit ?? (values.amount == null ? null : practice.unit),
-          description: practice == null
-              ? values.description
-              : saved.description,
-          hours: values.hours,
-          costCents: values.costCents,
-          performedBy: values.performedBy,
-          notes: values.notes,
-        ),
+        fields,
         featureIds: featureIds,
         photoChanges: photoChanges,
         documentChanges: documentChanges,
@@ -755,6 +1265,104 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       // AC4).
       return updated.changed;
     }
+  }
+
+  /// The entry's fields from the form's checked [values]: for new work,
+  /// the practice's (its unit copied onto the entry, LOG-3) or the form's;
+  /// when editing, a planned entry keeps its practice, activity, unit and
+  /// text, and an unplanned one takes the form's (Q27).
+  EntryFields _entryFields(EntryValues values) {
+    final practice = widget.planned;
+    final saved = widget.saved;
+    if (saved == null) {
+      return EntryFields(
+        propertyId: widget.propertyId,
+        practiceKey: practice?.practiceKey,
+        activity: practice?.activity ?? _activity,
+        startDate: values.startDate,
+        endDate: values.endDate,
+        amount: values.amount,
+        unit: practice?.unit ?? values.unit,
+        description: values.description,
+        hours: values.hours,
+        costCents: values.costCents,
+        performedBy: values.performedBy,
+        notes: values.notes,
+      );
+    }
+    final keptEnd = _keptEnd;
+    return EntryFields(
+      propertyId: saved.propertyId,
+      practiceKey: saved.practiceKey,
+      activity: practice == null ? _activity : saved.activity,
+      startDate: values.startDate,
+      // S07-25: the stored end date stays unless the date is changed;
+      // changed, the entry has the one date, as a new census entry does.
+      endDate:
+          keptEnd != null &&
+              !startDateChanged(saved.startDate, values.startDate)
+          ? keptEnd
+          : values.endDate,
+      amount: values.amount,
+      unit: practice == null
+          ? values.unit
+          : saved.unit ?? (values.amount == null ? null : practice.unit),
+      description: practice == null ? values.description : saved.description,
+      hours: values.hours,
+      costCents: values.costCents,
+      performedBy: values.performedBy,
+      notes: values.notes,
+    );
+  }
+
+  /// A census form's write (S07-7 AC7; S07-4 AC1 to AC3): new work is the
+  /// entry with its detail row, links, counts and photos in one
+  /// transaction; an edit gives the values the form opened with beside the
+  /// values now, so only what changed is written (D41), and the row's
+  /// detail row on a saved plain entry is added with them. The result is
+  /// whether "Entry updated" has something to say.
+  Future<bool> _writeCensus(
+    CensusPart part,
+    EntryFields fields, {
+    required Set<String> featureIds,
+    required PhotoChanges photoChanges,
+    required DocumentChanges documentChanges,
+    required LoggedFix? loggedPosition,
+  }) async {
+    final census = ref.read(censusServiceProvider);
+    final saved = widget.saved;
+    final detail = part.detailNow();
+    final counts = part.countsNow();
+    if (saved == null) {
+      await census.add(
+        fields,
+        detail,
+        featureIds: featureIds,
+        counts: counts,
+        photoChanges: photoChanges,
+        documentChanges: documentChanges,
+        loggedPosition: loggedPosition,
+      );
+      return true;
+    }
+    final updated = await census.update(
+      saved.id,
+      opened: CensusFormValues(
+        entry: _openedEntry ?? _storedFields(saved),
+        detail: part.openedDetail,
+        featureIds: _openedFeatureIds,
+        counts: part.openedCounts,
+      ),
+      now: CensusFormValues(
+        entry: fields,
+        detail: detail,
+        featureIds: featureIds,
+        counts: counts,
+      ),
+      photoChanges: photoChanges,
+      documentChanges: documentChanges,
+    );
+    return updated.changed;
   }
 
   /// The wait for the position Save starts (S03-19 AC2): none when editing
@@ -768,16 +1376,18 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   }
 
   /// "Add photos" (S03-16 AC1, AC2): S03-15's sheet; each photo shows at
-  /// once with a progress indicator until it is prepared.
+  /// once with a progress indicator until it is prepared. With [only] (a
+  /// harvest's "Take photo", S07-11 AC6), that source at once, no sheet.
   ///
   /// The prepared photos reach the form through [FormPhotoList.preparing],
   /// which discards them if the form has gone meanwhile.
-  Future<void> _addPhotos() async {
+  Future<void> _addPhotos({AddPhotosChoice? only}) async {
     final prepared = Completer<List<PreparedPhoto>>();
     try {
       final photos = await addPhotos(
         context,
         ref,
+        only: only,
         target: PhotoIntakeTarget(
           kind: PhotoTarget.entry,
           propertyId: widget.propertyId,
@@ -823,7 +1433,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   ///
   /// Only what Save would write counts: the end date only while "Date
   /// range" is on, since it is hidden and not saved when it is off
-  /// (observation 59).
+  /// (observation 59). A census part's inputs are the part's (S07-7 AC7).
   List<Object?> _inputs() => [
     _activity,
     _whatWasDone,
@@ -848,6 +1458,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       [for (final item in _documents.items) (item.id, item.kind)],
       listenables: [_documents],
     ),
+    // S07-7 AC7: the census part's inputs, counts included; a part added
+    // with the row is a change.
+    switch (_part) {
+      final part? => FormInput([part.kind, part.inputs], listenables: [part]),
+      null => null,
+    },
   ];
 
   /// Whether the form holds new photos or files, ones still being
@@ -989,6 +1605,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     );
     if (chosen == null || !mounted) return;
     setState(() => _featureIds = chosen);
+    _tellPartFeatures();
   }
 
   @override
@@ -1094,230 +1711,250 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               excluding: _locked,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (practice != null)
-                    Padding(
-                      key: const ValueKey('log-header'),
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            practice.description,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          Text(
-                            practice.activity.label,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else ...[
-                    _gap(
-                      DropdownButtonFormField<Activity>(
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        initialValue: _activity,
-                        decoration: _decoration('Activity'),
-                        isExpanded: true,
-                        items: [
-                          for (final activity in Activity.values)
-                            DropdownMenuItem(
-                              value: activity,
-                              child: Text(activity.label),
-                            ),
-                        ],
-                        onChanged: (value) =>
-                            setState(() => _activity = value ?? _activity),
-                      ),
-                    ),
-                    _gap(
-                      TextFormField(
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        controller: _whatWasDone,
-                        decoration: _decoration('What was done'),
-                        validator: (_) => _error(EntryField.whatWasDone),
-                        textCapitalization: TextCapitalization.sentences,
-                      ),
-                    ),
-                  ],
-                  if (!_range)
-                    _dateField(
-                      'Date',
-                      _startText,
-                      EntryField.startDate,
-                      end: false,
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: SwitchListTile(
-                      title: const Text('Date range'),
-                      value: _range,
-                      onChanged: _setRange,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    ),
-                  ),
-                  if (_range) ...[
-                    _dateField(
-                      'Start date',
-                      _startText,
-                      EntryField.startDate,
-                      end: false,
-                    ),
-                    _dateField(
-                      'End date',
-                      _endText,
-                      EntryField.endDate,
-                      end: true,
-                    ),
-                  ],
-                  if (practice != null)
-                    _gap(
-                      TextFormField(
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        controller: _amount,
-                        decoration: _decoration('Amount').copyWith(
-                          suffixText: practice.unit?.label,
-                          floatingLabelBehavior: FloatingLabelBehavior.always,
-                          helper: warning,
-                        ),
-                        onChanged: _amountChanged,
-                        validator: (_) => _error(EntryField.amount),
-                        keyboardType: number,
-                      ),
-                    )
-                  else
-                    _gap(
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: TextFormField(
-                              autovalidateMode:
-                                  AutovalidateMode.onUserInteraction,
-                              controller: _amount,
-                              decoration: _decoration('Amount')
-                                  .copyWith(helper: warning),
-                              onChanged: _amountChanged,
-                              validator: (_) => _error(EntryField.amount),
-                              keyboardType: number,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            flex: 2,
-                            child: DropdownButtonFormField<PracticeUnit>(
-                              autovalidateMode:
-                                  AutovalidateMode.onUserInteraction,
-                              key: _unitKey,
-                              initialValue: _unit,
-                              decoration: _decoration('Unit'),
-                              isExpanded: true,
-                              items: [
-                                for (final unit in PracticeUnit.values)
-                                  DropdownMenuItem(
-                                    value: unit,
-                                    child: Text(unit.label),
-                                  ),
-                              ],
-                              validator: (_) => _error(EntryField.unit),
-                              onChanged: (value) =>
-                                  setState(() => _unit = value),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  _gap(
-                    TextFormField(
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      controller: _hours,
-                      decoration: _decoration('Hours worked'),
-                      validator: (_) => _error(EntryField.hours),
-                      keyboardType: number,
-                    ),
-                  ),
-                  _gap(
-                    TextFormField(
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      controller: _cost,
-                      decoration: _decoration('Cost').copyWith(
-                        prefixText: r'$',
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                      ),
-                      validator: (_) => _error(EntryField.cost),
-                      keyboardType: number,
-                    ),
-                  ),
-                  _gap(
-                    TextFormField(
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      controller: _performedBy,
-                      decoration: _decoration('Performed by'),
-                      validator: (_) => _error(EntryField.performedBy),
-                      textCapitalization: TextCapitalization.words,
-                    ),
-                  ),
-                  _gap(
-                    TextFormField(
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      controller: _notes,
-                      decoration: _decoration('Notes'),
-                      validator: (_) => _error(EntryField.notes),
-                      minLines: 2,
-                      maxLines: 6,
-                      textCapitalization: TextCapitalization.sentences,
-                    ),
-                  ),
-                  _gap(_locationOnMap()),
-                  // S03-16 AC1: below "Location on map".
-                  _gap(
-                    PhotoSection(
-                      items: _photos.items,
-                      onOpen: _openPhoto,
-                      onAdd: _addPhotos,
-                    ),
-                  ),
-                  // S03-18 AC1: below "Photos"; changes apply with Save.
-                  _gap(
-                    DocumentsSection(
-                      title: receiptsSectionTitle,
-                      items: _documents.items,
-                      removeTarget: PhotoTarget.entry.thisLabel,
-                      onOpen: (item) => openDocumentItem(context, ref, item),
-                      onKindChanged: (item, kind) =>
-                          _documents.setKind(item.id, kind),
-                      onRemove: (item) => _documents.remove(item.id),
-                      buttons: [
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          onPressed: _addReceiptPhoto,
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          label: const Text(addReceiptPhotoLabel),
-                        ),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          onPressed: _attachFiles,
-                          icon: const Icon(Icons.attach_file),
-                          label: const Text(attachFilesLabel),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                children: _fields(theme, practice, number, warning),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// The form's fields, top to bottom. A census form (S07-7 AC6) has its
+  /// part first, one "Date" and no "Date range", "Observers" for
+  /// "Performed by", and the entry's amount ("Counts as"), hours, cost and
+  /// receipts under "More details".
+  List<Widget> _fields(
+    ThemeData theme,
+    _Planned? practice,
+    TextInputType number,
+    FieldWarning? warning,
+  ) {
+    final part = _part;
+    final amount = practice != null
+        ? TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            controller: _amount,
+            decoration:
+                _decoration(part == null ? 'Amount' : CensusTexts.countsAs)
+                    .copyWith(
+                      suffixText: practice.unit?.label,
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      helper: warning,
+                    ),
+            onChanged: _amountChanged,
+            validator: (_) => _error(EntryField.amount),
+            keyboardType: number,
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  controller: _amount,
+                  decoration: _decoration(
+                    part == null ? 'Amount' : CensusTexts.countsAs,
+                  ).copyWith(helper: warning),
+                  onChanged: _amountChanged,
+                  validator: (_) => _error(EntryField.amount),
+                  keyboardType: number,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<PracticeUnit>(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  key: _unitKey,
+                  initialValue: _unit,
+                  decoration: _decoration('Unit'),
+                  isExpanded: true,
+                  items: [
+                    for (final unit in PracticeUnit.values)
+                      DropdownMenuItem(value: unit, child: Text(unit.label)),
+                  ],
+                  validator: (_) => _error(EntryField.unit),
+                  onChanged: (value) => setState(() => _unit = value),
+                ),
+              ),
+            ],
+          );
+    final hours = TextFormField(
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      controller: _hours,
+      decoration: _decoration('Hours worked'),
+      validator: (_) => _error(EntryField.hours),
+      keyboardType: number,
+    );
+    final cost = TextFormField(
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      controller: _cost,
+      decoration: _decoration('Cost').copyWith(
+        prefixText: r'$',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+      ),
+      validator: (_) => _error(EntryField.cost),
+      keyboardType: number,
+    );
+    final performedBy = TextFormField(
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      controller: _performedBy,
+      decoration: _decoration(
+        part == null ? 'Performed by' : censusPerformedByLabel(part.kind),
+      ),
+      validator: (_) => _error(EntryField.performedBy),
+      textCapitalization: TextCapitalization.words,
+    );
+    final notes = TextFormField(
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      controller: _notes,
+      decoration: _decoration('Notes'),
+      validator: (_) => _error(EntryField.notes),
+      minLines: 2,
+      maxLines: 6,
+      textCapitalization: TextCapitalization.sentences,
+    );
+    // S03-16 AC1: below "Location on map".
+    final photos = PhotoSection(
+      items: _photos.items,
+      onOpen: _openPhoto,
+      onAdd: _addPhotos,
+    );
+    // S03-18 AC1: below "Photos"; changes apply with Save.
+    final receipts = DocumentsSection(
+      title: receiptsSectionTitle,
+      items: _documents.items,
+      removeTarget: PhotoTarget.entry.thisLabel,
+      onOpen: (item) => openDocumentItem(context, ref, item),
+      onKindChanged: (item, kind) => _documents.setKind(item.id, kind),
+      onRemove: (item) => _documents.remove(item.id),
+      buttons: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: _addReceiptPhoto,
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: const Text(addReceiptPhotoLabel),
+        ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: _attachFiles,
+          icon: const Icon(Icons.attach_file),
+          label: const Text(attachFilesLabel),
+        ),
+      ],
+    );
+    // "More details" (S07-7 AC6), with a part's own fields first (S07-11
+    // AC3).
+    Widget moreDetailsWith(List<Widget> leading) => _MoreDetails(
+      open: _moreOpen,
+      onToggle: () => setState(() => _moreOpen = !_moreOpen),
+      children: [
+        ...leading,
+        _gap(amount),
+        _gap(hours),
+        _gap(cost),
+        _gap(receipts),
+      ],
+    );
+    return [
+      if (practice != null)
+        Padding(
+          key: const ValueKey('log-header'),
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(practice.description, style: theme.textTheme.titleMedium),
+              Text(
+                practice.activity.label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        )
+      else ...[
+        _gap(
+          DropdownButtonFormField<Activity>(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            initialValue: _activity,
+            decoration: _decoration('Activity'),
+            isExpanded: true,
+            items: [
+              for (final activity in Activity.values)
+                DropdownMenuItem(value: activity, child: Text(activity.label)),
+            ],
+            // S07-7 AC4: once a kind is added, or the entry has a detail
+            // row, the activity stays Census.
+            onChanged: part != null || _hasDetail
+                ? null
+                : (value) => setState(() => _activity = value ?? _activity),
+          ),
+        ),
+        _gap(
+          TextFormField(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            controller: _whatWasDone,
+            decoration: _decoration('What was done'),
+            validator: (_) => _error(EntryField.whatWasDone),
+            textCapitalization: TextCapitalization.sentences,
+          ),
+        ),
+      ],
+      // S07-7 AC4: "Add counts or a harvest record", at the top.
+      if (_showsCensusRow) _gap(_CensusRow(onTap: _addCensus)),
+      // S07-7 AC6: the census part comes first; it places the entry's own
+      // fields among its own (S07-8 AC2).
+      if (part != null)
+        ...part.layout(
+          context,
+          CensusFormSlots(
+            date: _dateField(
+              'Date',
+              _startText,
+              EntryField.startDate,
+              end: false,
+            ),
+            performedBy: _gap(performedBy),
+            notes: _gap(notes),
+            locationOnMap: _gap(_locationOnMap()),
+            photos: _gap(photos),
+            moreDetails: moreDetailsWith(const []),
+            moreDetailsWith: moreDetailsWith,
+            takePhoto: () =>
+                unawaited(_addPhotos(only: AddPhotosChoice.camera)),
+          ),
+        ),
+      if (part == null && !_range)
+        _dateField('Date', _startText, EntryField.startDate, end: false),
+      if (part == null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: SwitchListTile(
+            title: const Text('Date range'),
+            value: _range,
+            onChanged: _setRange,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          ),
+        ),
+      if (_range) ...[
+        _dateField('Start date', _startText, EntryField.startDate, end: false),
+        _dateField('End date', _endText, EntryField.endDate, end: true),
+      ],
+      if (part == null) ...[
+        _gap(amount),
+        _gap(hours),
+        _gap(cost),
+        _gap(performedBy),
+        _gap(notes),
+        _gap(_locationOnMap()),
+        _gap(photos),
+        _gap(receipts),
+      ],
+    ];
   }
 
   /// "Location on map": "None", or the chosen features in section 1's
@@ -1401,6 +2038,73 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+/// "Add counts or a harvest record" (S07-7 AC4; design 6.1, rule 2): the
+/// row at the top of a census entry's Log work form.
+class _CensusRow extends StatelessWidget {
+  const _CensusRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card.outlined(
+    margin: EdgeInsets.zero,
+    child: ListTile(
+      key: const ValueKey('census-add-row'),
+      minTileHeight: 56,
+      leading: const Icon(Icons.add_chart_outlined),
+      title: const Text(CensusTexts.addRow),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    ),
+  );
+}
+
+/// "More details" (S07-7 AC6): a census form's fold for the entry's
+/// amount, hours, cost and receipts. Closed, its fields stay built, so
+/// Save checks them; an error in one opens it first.
+class _MoreDetails extends StatelessWidget {
+  const _MoreDetails({
+    required this.open,
+    required this.onToggle,
+    required this.children,
+  });
+
+  final bool open;
+  final VoidCallback onToggle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(
+        expanded: open,
+        child: ListTile(
+          key: const ValueKey('census-more-details'),
+          minTileHeight: 56,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          title: Text(
+            CensusTexts.moreDetails,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          trailing: Icon(open ? Icons.expand_less : Icons.expand_more),
+          onTap: onToggle,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Visibility(
+        visible: open,
+        maintainState: true,
+        child: Column(
+          key: const ValueKey('census-more-details-fields'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ],
+  );
 }
 
 /// The app bar's Save label (D03-193): "Save", or while Save waits
