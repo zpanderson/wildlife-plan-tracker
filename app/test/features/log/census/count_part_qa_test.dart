@@ -13,6 +13,9 @@
 // 2026-12-17 (developer, S07-23): the "(as built, observation 18)" test of
 // "Counts as" after the route changes is deleted (T3); S07-23's tests in
 // `count_form_test.dart` take its place ("Counts as" follows the route).
+//
+// Round 9 (2026-12-18), S07-23: a "Counts as" the user emptied isn't
+// followed when the date moves, and a route chosen then proposes again.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -418,6 +421,70 @@ void main() {
       );
       expect(_textOf(tester, 'Observers'), 'Ana and Ben');
       expect(await savedLinks(tester, ranch), {plot, ranch.northLoop.id});
+    });
+  });
+
+  group('QA S07-23 (round 9)', () {
+    /// "Counts as", read whether "More details" is open or not.
+    String amountText(WidgetTester tester) => tester
+        .widget<TextFormField>(
+          find.widgetWithText(TextFormField, 'Counts as', skipOffstage: false),
+        )
+        .controller!
+        .text;
+
+    testWidgets('QA S07-23 AC2, AC4 (round 9): "Counts as" the user emptied '
+        'stays empty when the date moves (an empty field is followed only '
+        'when a route is chosen, S07-8 AC9), and a route chosen then '
+        'proposes its miles again', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      await ranch.logCount(
+        date: DateTime.utc(2026, 8, 20),
+        featureIds: {ranch.northLoop.id},
+        practice: ranch.spotlightMiles,
+        amount: 7.7,
+      );
+      await ranch.measure(
+        400,
+        featureId: ranch.northLoop.id,
+        from: DateTime.utc(2026, 9, 1),
+        miles: 8.1,
+      );
+      await ranch.pump(tester);
+      await pushTo(
+        tester,
+        AppRoutes.logPractice(ranch.spotlightMiles.practiceKey),
+      );
+      expect(amountText(tester), '8.1');
+
+      await tapShown(tester, moreDetails);
+      await tester.enterText(
+        find.descendant(
+          of: field('Counts as'),
+          matching: find.byType(EditableText),
+        ),
+        '',
+      );
+      await tester.pumpAndSettle();
+      // The date moved to Aug 20, when North Loop was 7.70 miles.
+      await tapShown(tester, find.widgetWithText(TextFormField, 'Date'));
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(TextField),
+        ),
+        '08/20/2026',
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(routeText(tester), startsWith('North Loop · 7.70 miles'));
+      expect(amountText(tester), '');
+
+      await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+      expect(amountText(tester), '4.1');
     });
   });
 }

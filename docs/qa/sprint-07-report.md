@@ -3103,3 +3103,22 @@ the chip's number, and after a set it names no tap of the pair set) and
 S07-28). For S07-14, QA suggests adding to check 15: look at the form's
 census items in the same PDF (Part IV, "Spotlight counts", "Incidental
 observations" and "Harvest data collection").
+
+## Round 9: S07-15, S07-13 (D07-6), S07-23, S07-24, S07-25, S07-29
+
+QA, 2026-12-18, on `db13bf1`. All six **Done**; no defect; observations 17 to 20 close (their "(as built)" tests are gone, diff read). No new observation.
+
+- **S07-15 (Done).** AC1: `census_columns_test.dart` "S07-15 AC1" (27 headers and types compared by QA with design 6.8, letter for letter; rows and order) and QA's new `census_columns_qa_test.dart` (same date: logged first wins over id; lines all 0 give the one empty row; "Last changed at" with no lines changed). AC2: `harvest_columns_test.dart` "S07-15 AC2" (28 headers checked against 6.8) and QA's harvest order by when logged. AC3: both files' "S07-15 AC3". AC4: both files and `report_service_test.dart` "S07-15 AC4". AC5: both files' "S07-15 AC5" (`=`, `-`, `+`, `@` guarded). AC6: `report_screen_test.dart` and `csv_export_test.dart` "S07-15 AC6" (fake share sheet; diff read: one file through `shareFile`, several through `shareFiles`, all or none written).
+- **S07-13 (Done, D07-6 retest).** AC3: "QA S07-13 AC3 (round 7, D07-6)" in `census_section_qa_test.dart` runs unskipped and passes ("Aug 11, 2026 · North Loop, Creek Road"). The other ACs as in round 7; AC12 stays Needs device (owner's list).
+- **S07-23 (Done).** AC1, AC5: `count_form_test.dart` "S07-23 AC1, AC5". AC2: "S07-23 AC2", and QA's new "QA S07-23 AC2, AC4 (round 9)" in `count_part_qa_test.dart` (a value the user emptied isn't filled by a date move; a route chosen then proposes). AC3, AC4, AC6: their "S07-23" tests. AC7: observation 18's test deleted (diff).
+- **S07-24 (Done).** AC1: `count_form_test.dart` "S07-24 AC1". AC2, AC4: `count_view_test.dart` "S07-24". AC3: `census_advice_test.dart` "S07-24 AC3" (`offersAddVisibleAcres`, diff read in both callers). AC5: observation 19's test deleted (diff).
+- **S07-25 (Done).** AC1 to AC4: `census_form_test.dart` "S07-25" (8: Aug 5 kept for each kind and `changes` naming `notes` alone; Aug 2 to Aug 2; Start and Continue counting; the Entry screen's range). AC5: observation 17's test deleted (diff).
+- **S07-29 (Done).** AC1, AC2: `observation_part_test.dart` "S07-29" (fields' tops in order, new and "Edit entry"; under 40 px from the chips; a feeder proposes and saves "Feeder").
+
+**Probes (3).** Two on S07-15's rows (same-day order, all-zero lines, harvest order) and one on S07-23's rule (an emptied "Counts as" and a moved date); all three behaved as the ACs say and are kept as the QA tests above.
+
+**Sydney triage.** The 7 failures in `TZ=Australia/Sydney` are all test clocks, no app bug (no D07-7). Each test's clock was a UTC moment (3 PM, 6 PM or the fake camera's 20:42 UTC) that is already the next day in Sydney; the app reads today in local time (`localToday`: `clock().toLocal()`), and every failure was the app showing the local date one day after the test's UTC one. Fixed, each with a dated "QA round 9" comment: `log_work_test.dart` (S01-11 AC4, AC5, AC6), `log_work_qa_test.dart` (QA S01-11 AC11 AC12), `log_form_today_qa_test.dart` (QA S03-24 AC4 D03-41, go route), `entry_screen_qa_test.dart` (QA S02-14 AC6) with `localMoment`; `entry_documents_test.dart` (S03-18 AC1) reads the receipt name's date in local time, as it already read the time (the clock is the shared fake's). The five files pass in UTC, Chicago and Sydney (83 or 84 each).
+
+**Analyze and test (focused, no shards; `-- --concurrency=2`).** `flutter analyze`: no issues. `dart format --set-exit-if-changed lib test tool`: 0 changed. `test/features/log`, `test/core/domain/report`, `test/features/reports`, `test/core/domain/census` and `report_service_test.dart`: UTC 1,571 passed, 1 skipped (run started before QA's 3 new tests, which then passed in UTC on their own); `America/Chicago` 1,575 passed; `Australia/Sydney` 1,574 passed, 1 skipped (the skips are existing, zone-dependent). Import scans (`test_imports_test.dart`, `test_imports_qa_test.dart`) pass.
+
+**"(as built)" tests that remain (T3).** Seven: observation 2 (Q261, S07-16), 24, 26, 27, 28 and the two of 29, as round 8 lists them; those of 17, 18 and 19 are gone.

@@ -23,6 +23,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import '../../support/home_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 import 'log_work_test.dart' show dateText, saveForm, storedEntries;
 
 /// The UTC instant of a local wall-clock time.
@@ -562,7 +563,10 @@ void main() {
       tester,
     ) async {
       useTallScreen(tester);
-      final (app, home, _) = await scheduleApp();
+      // QA round 9 (2026-12-18): the clock at 3 PM local time, so today is
+      // Dec 10 in every zone (`dec10`, 3 PM UTC, is Dec 11 in
+      // Australia/Sydney).
+      final (app, home, _) = await scheduleApp(now: localMoment(2026, 12, 10));
       final (creek, nestBox) = await _creek(app);
       final entries = await _pumpGated(tester, app);
       entries.gate = Completer<void>();

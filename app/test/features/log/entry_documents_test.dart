@@ -107,7 +107,7 @@ void main() {
           photos.app.picker.requests.last.extensions,
           containsAll(['pdf', 'docx', 'jpg', 'heic', 'tiff']),
         );
-        final receiptName = 'Receipt 2026-03-14 ${_hhmm()}.jpg';
+        final receiptName = 'Receipt ${_receiptStamp()}.jpg';
         expect(find.text(receiptName), findsOneWidget);
         expect(find.text('Invoice.pdf'), findsOneWidget);
         expect(find.text('Receipt · 1.2 MB'), findsNWidgets(2));
@@ -488,9 +488,13 @@ void main() {
   });
 }
 
-/// The fake service's camera time, Mar 14, 2026 20:42:07 UTC, as local
-/// "HHmm".
-String _hhmm() {
+/// The fake service's camera time, Mar 14, 2026 20:42:07 UTC, as the app
+/// names a receipt by it, in local time: "2026-03-14 2042" in UTC.
+// QA round 9 (2026-12-18): the date is read in local time too, as the app
+// reads it (that moment is Mar 15 in Australia/Sydney); it was "2026-03-14"
+// in every zone.
+String _receiptStamp() {
   final t = DateTime.utc(2026, 3, 14, 20, 42, 7).toLocal();
-  return '${t.hour.toString().padLeft(2, '0')}${t.minute.toString().padLeft(2, '0')}';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}${two(t.minute)}';
 }

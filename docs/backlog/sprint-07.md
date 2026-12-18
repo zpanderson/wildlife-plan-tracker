@@ -3607,7 +3607,7 @@ Nothing of this story's behavior changed.
 
 ### S07-13 Census in the report
 
-Status: Ready for QA (retest D07-6)
+Status: Done (QA round 9, 2026-12-18: D07-6 fixed, AC3 passes; AC1, AC2, AC4 to AC11 pass as in round 7, AC12 Needs device on the owner's list; `docs/qa/sprint-07-report.md`)
 Traces: RPT-1, RPT-2, CEN-4, CEN-6, D37, D51, D52, D53, D60, D65, O77; design 6.7; v0.6.0 observation 29
 
 As a landowner, I want my counts, observations and harvests in the
@@ -4220,7 +4220,7 @@ Checks (S07-28 and S07-14 together, from `app/`):
 
 ### S07-15 The census and harvest CSVs (RPT-4)
 
-Status: Ready for QA
+Status: Done (QA round 9, 2026-12-18: AC1 to AC6 pass, no defect; `docs/qa/sprint-07-report.md`)
 Traces: RPT-4, RPT-3, D54, D65; design 6.8
 
 As a landowner, I want my census counts and harvest records as
@@ -4972,7 +4972,7 @@ be built whenever a developer waits and doesn't hold v0.7.0.
 
 ### S07-23 A count's "Counts as" follows its route while the form's proposal stands
 
-Status: Ready for QA
+Status: Done (QA round 9, 2026-12-18: AC1 to AC7 pass, no defect; observation 18 closed; `docs/qa/sprint-07-report.md`)
 Traces: CEN-3, LOG-3, LOG-5, D42, D57; S07-8 AC9, its reading 3; QA round 5's observation 18
 Added by the analyst on 2026-12-16.
 
@@ -5037,7 +5037,7 @@ route is chosen; a moved date then proposes nothing.
 
 ### S07-24 A deleted route offers no "Add visible acres"
 
-Status: Ready for QA
+Status: Done (QA round 9, 2026-12-18: AC1 to AC5 pass, no defect; observation 19 closed; `docs/qa/sprint-07-report.md`)
 Traces: CEN-3, CEN-4, NFR-15, D38, D64; S07-8 AC6 and AC7, its reading 4; QA round 5's observation 19
 Added by the analyst on 2026-12-16.
 
@@ -5089,7 +5089,7 @@ deleted, with its unused import. No new text.
 
 ### S07-25 A census entry stored with a date range keeps its end date
 
-Status: Ready for QA
+Status: Done (QA round 9, 2026-12-18: AC1 to AC5 pass, no defect; observation 17 closed; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, CEN-8, LOG-2, LOG-9, D16, D41; S07-7 AC7; QA round 4's observation 17
 Added by the analyst on 2026-12-16.
 
@@ -5452,7 +5452,7 @@ Checks (S07-28 and S07-14 together, from `app/`):
 
 ### S07-29 "Location on map" under "Observed from" on the observation form
 
-Status: Ready for QA
+Status: Done (QA round 9, 2026-12-18: AC1 and AC2 pass, no defect; observation 20 closed; `docs/qa/sprint-07-report.md`)
 Traces: CEN-1, O84, Q263; S07-10 AC2; QA round 5's observation 20
 Added by the main session on 2026-12-18 from the owner's answer (O84).
 
