@@ -157,7 +157,13 @@ class CountView extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final a in advice) AdviceView(a),
-                if (one != null && acres != null && acres.visibleAcres == null)
+                // S07-24: a deleted route offers no button.
+                if (one != null &&
+                    offersAddVisibleAcres(
+                      route,
+                      routeDeleted: lines.single.deletedAt != null,
+                      acres: acres,
+                    ))
                   AddVisibleAcresButton(featureId: one.id),
               ],
             ),

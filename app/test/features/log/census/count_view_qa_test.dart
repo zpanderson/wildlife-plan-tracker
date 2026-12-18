@@ -3,12 +3,16 @@
 // acres on the count's own date (redrawn and measured since), "The route
 // changed on …" on a count before and after the change, a count after
 // midnight, and a count whose route was deleted.
+//
+// 2026-12-17 (developer, S07-24): the "(as built, observation 19)" test of a
+// count whose route was deleted is deleted (T3); S07-24's tests in
+// `count_view_test.dart` and `count_form_test.dart` take its place (the
+// advice stays, "Add visible acres" goes).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 
-import '../../../support/census_form_helpers.dart' show tapShown;
 import '../../../support/count_form_helpers.dart';
 import '../../../support/home_helpers.dart' show useTallScreen;
 import '../../../support/route_visibility_helpers.dart' show routeLine;
@@ -149,45 +153,6 @@ void main() {
         '11:59 PM to 12:00 AM (1 min)',
       );
       expect(record.entry.startDate, DateTime.utc(2026, 11, 28));
-    });
-
-    testWidgets('QA S07-8 AC6, AC7 (round 5, as built, observation 19): a '
-        'count whose route was deleted reads "North Loop (deleted)", which '
-        'opens nothing, yet its advice offers "Add visible acres", which '
-        'opens "This feature was deleted."', (tester) async {
-      useTallScreen(tester);
-      final ranch = await CountRanch.make();
-      final record = await ranch.logCount(
-        date: DateTime.utc(2026, 8, 12),
-        featureIds: {ranch.northLoop.id},
-      );
-      await ranch.map.features.softDelete(ranch.northLoop.id);
-      await ranch.db.customStatement(
-        'UPDATE route_visibility SET deleted_at = (SELECT deleted_at FROM '
-        'map_features WHERE id = ?) WHERE map_feature_id = ?',
-        [ranch.northLoop.id, ranch.northLoop.id],
-      );
-      await ranch.pump(tester);
-      await pushTo(tester, AppRoutes.entry(record.entry.id));
-      final line = find.byKey(
-        ValueKey('count-view-route-${ranch.northLoop.id}'),
-      );
-      expect(
-        _routeLine(tester, ranch.northLoop.id),
-        startsWith('North Loop (deleted)'),
-      );
-      expect(tester.widget<InkWell>(line).onTap, isNull);
-      expect(
-        find.descendant(of: line, matching: find.byIcon(Icons.chevron_right)),
-        findsNothing,
-      );
-      // As built (observation 19): the deleted route's measurements went
-      // with it (D38), so the count asks for visible acres, and offers a
-      // button to a screen that can't add them.
-      expect(_advice(_needs), findsOneWidget);
-      expect(addVisibleAcres, findsOneWidget);
-      await tapShown(tester, addVisibleAcres);
-      expect(find.text('This feature was deleted.'), findsOneWidget);
     });
   });
 }

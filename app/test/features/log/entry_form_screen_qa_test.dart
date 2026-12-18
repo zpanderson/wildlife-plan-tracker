@@ -26,6 +26,10 @@
 // entry's fields (a count's "Counts as") or in a harvest's own and the
 // entry's fields it puts there ("Hunter"); and D07-4 (S07-8's) on "Start
 // counting" of a saved count (Q249), which saves through the same path.
+//
+// 2026-12-17 (developer, S07-25): the "(as built, observation 17)" test of a
+// census entry stored with a date range is deleted (T3); S07-25's tests in
+// `census/census_form_test.dart` take its place (the end date is kept).
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -497,48 +501,6 @@ void main() {
         (await tester.runAsync(() => surveysOf(app, entry.id)))!,
         hasLength(1),
       );
-    });
-
-    testWidgets('QA S07-7 AC7 (round 4, as built, observation 17): '
-        '"Edit entry" of a census entry stored with a date range (Aug 1 to '
-        'Aug 5, from data this build\'s forms don\'t write) shows one '
-        '"Date", and a Save of the notes alone writes its end date as Aug 1', (
-      tester,
-    ) async {
-      useTallScreen(tester);
-      final (app, property, practices) = await censusApp();
-      app.now = app.now.add(const Duration(seconds: 1));
-      final entry = await app.entries.add(
-        EntryFields(
-          propertyId: property.id,
-          practiceKey: practices[1].practiceKey,
-          activity: Activity.census,
-          startDate: DateTime.utc(2026, 8, 1),
-          endDate: DateTime.utc(2026, 8, 5),
-          amount: 1,
-          unit: practices[1].unit,
-        ),
-      );
-      await tester.runAsync(
-        () => seedSurvey(app, entry.id, method: 'custom', name: 'Old range'),
-      );
-      await pumpCensusApp(tester, app);
-      await pushTo(tester, AppRoutes.editEntry(entry.id));
-      expect(otherSurveyPart, findsOneWidget);
-      expect(find.text('Date range'), findsNothing);
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Notes'),
-        'Checked the cameras',
-      );
-      await tester.pumpAndSettle();
-      await tapSave(tester);
-
-      expect(find.byType(EditEntryScreen), findsNothing);
-      final saved = (await tester.runAsync(() => liveEntries(app)))!.single;
-      expect(saved.notes, 'Checked the cameras');
-      // As built: the form drops the range as it opens (`_setPart`), after
-      // it read the values it opened with, so the end date is written.
-      expect(saved.endDate, DateTime.utc(2026, 8, 1));
     });
   });
 

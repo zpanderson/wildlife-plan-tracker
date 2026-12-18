@@ -22,6 +22,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
+import 'package:wildlife_plan_tracker/core/widgets/photo_section.dart'
+    show PhotoSection;
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 
 import '../../../support/census_form_helpers.dart';
@@ -553,6 +555,69 @@ void main() {
       });
       final survey = (await surveysOf(app, record.entry.id)).single;
       expect(await countsOf(app, survey.id), {deerDoes: 4});
+    });
+  });
+
+  group('S07-29: "Location on map" under "Observed from"', () {
+    /// The tops of the observation form's fields, in the order expected.
+    List<double> tops(WidgetTester tester) => [
+      for (final finder in [
+        find.descendant(
+          of: observationPart,
+          matching: find.text('Observed from'),
+        ),
+        find.byKey(const ValueKey('location-on-map')),
+        find.byKey(const ValueKey('counts-table')),
+        find.byKey(const ValueKey('date-Date')),
+        field('Observers'),
+        field('Notes'),
+        find.byType(PhotoSection),
+      ])
+        topOf(tester, finder),
+    ];
+
+    testWidgets('S07-29 AC1, AC2: a new observation and its "Edit entry" '
+        'show "Location on map" directly under "Observed from", the other '
+        'fields in their order; a feeder picked there still proposes '
+        '"Feeder"', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await censusApp(
+        practices: observationPractices(),
+        now: localMoment(2026, 11, 28),
+      );
+      final feeder = await addFeature(
+        app,
+        property.id,
+        'North feeder',
+        MapFeatureType.feeder,
+      );
+      await pumpCensusApp(tester, app);
+      await pushTo(tester, AppRoutes.logPractice(practices[0].practiceKey));
+      final opened = tops(tester);
+      expect(opened, orderedEquals([...opened]..sort()));
+      // Directly under: nothing of the form between the two.
+      final chips = find.byKey(
+        ValueKey('observed-from-${ObservedFromWords.other}'),
+      );
+      expect(
+        topOf(tester, find.byKey(const ValueKey('location-on-map'))) -
+            tester.getBottomLeft(chips).dy,
+        lessThan(40),
+      );
+
+      await chooseLocations(tester, [feeder]);
+      expect(selectedPlace(tester), ObservedFromWords.feeder);
+      await tapSave(tester);
+      final entry = (await liveEntries(app)).single;
+      expect(
+        (await surveysOf(app, entry.id)).single.observedFrom,
+        ObservedFromWords.feeder,
+      );
+
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(observationPart, findsOneWidget);
+      final edited = tops(tester);
+      expect(edited, orderedEquals([...edited]..sort()));
     });
   });
 

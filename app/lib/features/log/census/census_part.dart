@@ -73,8 +73,10 @@ abstract interface class CensusFormHost {
   TextEditingController get performedBy;
 
   /// Proposes the amount (S07-3 AC15) from the part as it is now, when
-  /// "Counts as" is empty: a count's miles once its route is chosen.
-  void proposeAmount();
+  /// "Counts as" still holds what the form proposed or, with [whenEmpty],
+  /// is empty: a count's miles once its route is chosen (S07-8 AC9) or its
+  /// date moved (S07-23 AC2, without [whenEmpty]).
+  void proposeAmount({bool whenEmpty = true});
 
   /// Today's date, as the form's date is checked against it (S07-9 AC1).
   DateTime get today;

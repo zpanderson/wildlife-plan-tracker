@@ -103,6 +103,7 @@ class RouteField extends ConsumerStatefulWidget {
     required this.propertyId,
     required this.host,
     required this.onChosen,
+    this.onDateMoved,
   });
 
   final String propertyId;
@@ -111,12 +112,36 @@ class RouteField extends ConsumerStatefulWidget {
   /// A route was chosen: its miles on the count's date, or null.
   final ValueChanged<double?> onChosen;
 
+  /// The count's date moved: the route's miles on the new date, or null
+  /// with no route, several, or no miles that day (S07-23 AC2). Called
+  /// after the frame, once the route's measurements are read.
+  final ValueChanged<double?>? onDateMoved;
+
   @override
   ConsumerState<RouteField> createState() => _RouteFieldState();
 }
 
 class _RouteFieldState extends ConsumerState<RouteField>
     with SheetAsking<RouteField> {
+  /// The date the route's miles were last read for; null before the
+  /// first read.
+  DateTime? _milesDate;
+
+  /// Tells [RouteField.onDateMoved] the route's miles on [date] when the
+  /// date has moved since they were last read: [ready] once the one
+  /// route's measurements are read (or there is no single route).
+  void _followDate(DateTime date, {required bool ready, double? miles}) {
+    if (!ready) return;
+    final last = _milesDate;
+    _milesDate = date;
+    if (last == null || last == date) return;
+    final moved = widget.onDateMoved;
+    if (moved == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) moved(miles);
+    });
+  }
+
   /// The property's features, deleted ones included, by id; null while
   /// they load.
   Map<String, StoredMapFeature>? _features() {
@@ -167,6 +192,11 @@ class _RouteFieldState extends ConsumerState<RouteField>
         ? null
         : routeAcresOn(one, rows, date);
     final runs = ref.watch(spotlightRunsProvider(widget.propertyId)).value;
+    _followDate(
+      date,
+      ready: features != null && (route is! OneRoute || acres != null),
+      miles: acres?.miles,
+    );
     final String text;
     switch (route) {
       case NoRoute():
@@ -212,8 +242,14 @@ class _RouteFieldState extends ConsumerState<RouteField>
                   namedFeatureOf(feature),
             ], date: date),
           ];
+    // S07-24: a deleted route keeps the advice and offers no button.
     final needsAcres =
-        one != null && acres != null && acres.visibleAcres == null;
+        one != null &&
+        offersAddVisibleAcres(
+          route,
+          routeDeleted: features?[one.id]?.deletedAt != null,
+          acres: acres,
+        );
     return Column(
       key: const ValueKey('count-route'),
       crossAxisAlignment: CrossAxisAlignment.stretch,

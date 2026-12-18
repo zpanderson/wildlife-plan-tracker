@@ -5,6 +5,10 @@
 // the amount from its miles) after S07-8 and S07-10 were merged; "Edit
 // entry" and the row on a saved plain entry proposing nothing; the route's
 // advice never blocking Save; and "Counts as" after the route is changed.
+//
+// 2026-12-17 (developer, S07-23): the "(as built, observation 18)" test of
+// "Counts as" after the route changes is deleted (T3); S07-23's tests in
+// `count_form_test.dart` take its place ("Counts as" follows the route).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -301,39 +305,6 @@ void main() {
         ranch.northLoop.id,
         ranch.creekRoad.id,
       });
-    });
-  });
-
-  group('QA S07-8 AC9 (round 5): "Counts as" after the route changes', () {
-    testWidgets('QA S07-8 AC9 (round 5, as built, observation 18): a new '
-        'count under "Spotlight miles" proposed North Loop\'s 7.7 keeps 7.7 '
-        'when Creek Road (about 4.1 miles) is chosen, and saves it', (
-      tester,
-    ) async {
-      useTallScreen(tester);
-      final ranch = await CountRanch.make();
-      await ranch.logCount(
-        date: DateTime.utc(2026, 8, 20),
-        featureIds: {ranch.northLoop.id},
-        practice: ranch.spotlightMiles,
-        amount: 7.7,
-      );
-      await ranch.pump(tester);
-      await pushTo(
-        tester,
-        AppRoutes.logPractice(ranch.spotlightMiles.practiceKey),
-      );
-      await tapShown(tester, moreDetails);
-      expect(_textOf(tester, 'Counts as'), '7.7');
-      await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
-      expect(routeText(tester), startsWith('Creek Road · 4.1'));
-      // As built: the proposal isn't worked out again (D57, "proposed
-      // once"), so the run's miles stay North Loop's.
-      expect(_textOf(tester, 'Counts as'), '7.7');
-      await tapSave(tester);
-      final entry = (await liveEntries(ranch.app)).last;
-      expect(await linksOf(ranch, entry.id), {ranch.creekRoad.id});
-      expect(entry.amount, 7.7);
     });
   });
 }

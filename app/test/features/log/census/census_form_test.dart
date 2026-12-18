@@ -4,6 +4,7 @@
 // (other_survey_part.dart) and its counts table (counts_table.dart).
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,12 +25,16 @@ import 'package:wildlife_plan_tracker/features/log/census/census_parts.dart';
 import 'package:wildlife_plan_tracker/features/log/census/counts_table.dart';
 
 import '../../../support/census_form_helpers.dart';
+import '../../../support/census_helpers.dart' show buck;
+import '../../../support/count_form_helpers.dart' show CountRanch;
 import '../../../support/discard_helpers.dart';
 import '../../../support/home_helpers.dart' show useTallScreen;
 import '../../../support/schedule_helpers.dart' show pushTo;
 import '../../../support/species_helpers.dart'
     show expectNoClippedText, useNarrowLargeText;
+import '../../../support/tally_helpers.dart' show startCountingButton, tally;
 import '../../../support/test_app.dart';
+import '../../../support/test_dates.dart' show localDate, localDateAfter;
 
 /// The Log work form's heading, under the app bar.
 Finder get header => find.byKey(const ValueKey('log-header'));
@@ -1214,4 +1219,181 @@ void main() {
       });
     }
   });
+
+  group(
+    'S07-25: a census entry stored with a date range keeps its end date',
+    () {
+      /// A census entry of [kind] stored from Aug 1 to Aug 5, 2026 (data this
+      /// build's forms don't write), through the census write path.
+      Future<String> rangedEntry(
+        TestApp app,
+        String propertyId,
+        List<PlannedPractice> practices,
+        CensusKind kind,
+      ) async {
+        app.now = app.now.add(const Duration(seconds: 1));
+        final fields = EntryFields(
+          propertyId: propertyId,
+          practiceKey: kind == CensusKind.count
+              ? practices[0].practiceKey
+              : practices[1].practiceKey,
+          activity: Activity.census,
+          startDate: DateTime.utc(2026, 8, 1),
+          endDate: DateTime.utc(2026, 8, 5),
+          amount: 1,
+          unit: PracticeUnit.each,
+        );
+        final census = censusServiceOf(app);
+        final record = await switch (kind) {
+          CensusKind.count => census.add(
+            fields,
+            const SurveyFields(method: CensusMethods.spotlight),
+            counts: {deerDoes: 3},
+          ),
+          CensusKind.observation => census.add(
+            fields,
+            const SurveyFields(method: CensusMethods.incidental),
+            counts: {deerDoes: 3},
+          ),
+          CensusKind.otherSurvey => census.add(
+            fields,
+            const SurveyFields(
+              method: CensusMethods.custom,
+              methodName: 'Old range',
+            ),
+            counts: {deerDoes: 3},
+          ),
+          CensusKind.harvest => census.add(fields, buck),
+        };
+        return record.entry.id;
+      }
+
+      Future<LogEntry> entryOf(TestApp app, String id) async =>
+          (await liveEntries(app)).singleWhere((entry) => entry.id == id);
+
+      /// The fields of `changes` written for entry [id].
+      Future<Set<String>> changedFields(TestApp app, String id) async => {
+        for (final change in await (app.db.select(
+          app.db.changes,
+        )..where((c) => c.changedRowId.equals(id))).get())
+          change.field,
+      };
+
+      Finder notesField() => find.descendant(
+        of: find.widgetWithText(TextFormField, 'Notes'),
+        matching: find.byType(EditableText),
+      );
+
+      for (final kind in CensusKind.values) {
+        testWidgets('S07-25 AC1 (${kind.name}): "Edit entry" that changes only '
+            'the notes keeps the end date Aug 5; `changes` names the notes '
+            'alone', (tester) async {
+          useTallScreen(tester);
+          final (app, property, practices) = await censusApp();
+          final id = await tester.runAsync(
+            () => rangedEntry(app, property.id, practices, kind),
+          );
+          final before = (await tester.runAsync(
+            () => changedFields(app, id!),
+          ))!;
+          await pumpCensusApp(tester, app);
+          await pushTo(tester, AppRoutes.editEntry(id!));
+          expect(find.text('Date range'), findsNothing);
+          await tester.ensureVisible(notesField());
+          await tester.enterText(notesField(), 'Checked again');
+          await tester.pumpAndSettle();
+          await tapSave(tester);
+
+          final saved = (await tester.runAsync(() => entryOf(app, id)))!;
+          expect(saved.notes, 'Checked again');
+          expect(saved.startDate, DateTime.utc(2026, 8, 1));
+          expect(saved.endDate, DateTime.utc(2026, 8, 5));
+          final after = (await tester.runAsync(() => changedFields(app, id)))!;
+          expect(after.difference(before), {'notes'});
+        });
+      }
+
+      testWidgets('S07-25 AC2: "Date" changed to Aug 2: the entry is saved '
+          'with the one date Aug 2', (tester) async {
+        useTallScreen(tester);
+        final (app, property, practices) = await censusApp();
+        final id = await tester.runAsync(
+          () =>
+              rangedEntry(app, property.id, practices, CensusKind.otherSurvey),
+        );
+        await pumpCensusApp(tester, app);
+        await pushTo(tester, AppRoutes.editEntry(id!));
+        await tapShown(tester, find.widgetWithText(TextFormField, 'Date'));
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byType(TextField),
+          ),
+          '08/02/2026',
+        );
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tapSave(tester);
+
+        final saved = (await tester.runAsync(() => entryOf(app, id)))!;
+        expect(saved.startDate, DateTime.utc(2026, 8, 2));
+        expect(saved.endDate, DateTime.utc(2026, 8, 2));
+      });
+
+      for (final continues in [false, true]) {
+        testWidgets('S07-25 AC3: "${continues ? 'Continue' : 'Start'} '
+            'counting" on "Edit entry" of a count starting today and stored '
+            'with an end date keeps that end date', (tester) async {
+          useTallScreen(tester);
+          final ranch = await CountRanch.make();
+          final today = localDate(ranch.app.now);
+          final tomorrow = localDateAfter(ranch.app.now, 1);
+          final record = await ranch.logCount(
+            date: today,
+            featureIds: {ranch.northLoop.id},
+            startMinute: continues ? 20 * 60 : null,
+          );
+          // Another version stored it with a range (no form here writes one).
+          await (ranch.db.update(ranch.db.logEntries)
+                ..where((e) => e.id.equals(record.entry.id)))
+              .write(LogEntriesCompanion(endDate: Value(tomorrow)));
+          await ranch.pump(tester);
+          await pushTo(tester, AppRoutes.editEntry(record.entry.id));
+          expect(
+            find.descendant(
+              of: startCountingButton,
+              matching: find.text(
+                continues ? 'Continue counting' : 'Start counting',
+              ),
+            ),
+            findsOneWidget,
+          );
+          await tapShown(tester, startCountingButton);
+          expect(tally, findsOneWidget);
+
+          final saved = await (ranch.db.select(
+            ranch.db.logEntries,
+          )..where((e) => e.id.equals(record.entry.id))).getSingle();
+          expect(saved.startDate, today);
+          expect(saved.endDate, tomorrow);
+        });
+      }
+
+      testWidgets('S07-25 AC4: the Entry screen shows the stored range', (
+        tester,
+      ) async {
+        useTallScreen(tester);
+        final (app, property, practices) = await censusApp();
+        final id = await tester.runAsync(
+          () =>
+              rangedEntry(app, property.id, practices, CensusKind.observation),
+        );
+        await pumpCensusApp(tester, app);
+        await pushTo(tester, AppRoutes.entry(id!));
+        expect(find.text('Aug 1, 2026 – Aug 5, 2026'), findsOneWidget);
+      });
+    },
+  );
 }

@@ -130,7 +130,11 @@ class ObservationPart extends CensusPart {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => _part(context);
+
+  /// "Observed from", then [locationOnMap] when given (S07-29, O84: the
+  /// two places together), then the counts table.
+  Widget _part(BuildContext context, {Widget? locationOnMap}) => Column(
     key: const ValueKey('census-part-observation'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -142,9 +146,25 @@ class ObservationPart extends CensusPart {
               _ObservedFrom(place: place, onChanged: _choose),
         ),
       ),
+      ?locationOnMap,
       CountsTable(propertyId: propertyId, controller: _table),
     ],
   );
+
+  /// S07-29 (O84): "Location on map" directly under "Observed from"; the
+  /// other fields in S07-7's order.
+  @override
+  List<Widget> layout(BuildContext context, CensusFormSlots slots) => [
+    Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: _part(context, locationOnMap: slots.locationOnMap),
+    ),
+    slots.date,
+    slots.performedBy,
+    slots.notes,
+    slots.photos,
+    slots.moreDetails,
+  ];
 
   @override
   void dispose() {
