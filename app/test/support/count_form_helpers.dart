@@ -1,6 +1,7 @@
 // S07-8: the count's form. "Home Ranch" with a plan of spotlight practices,
 // two spotlight routes, a road and a feeder on its map, the app pumped with
-// the map's fakes, counts logged through the census write path, and finders
+// the map's fakes, counts logged through the census write path, a route
+// deleted as the map deletes it (S07-24), and finders
 // for the count's part of the form and of the Entry screen.
 //
 // Imports only `lib/`, packages and `test/support/` (T2).
@@ -11,8 +12,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/census_service.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_kinds.dart';
@@ -295,6 +298,21 @@ Future<void> pickTime(
   await tester.pumpAndSettle();
   await tester.tap(find.text('OK'));
   await tester.pumpAndSettle();
+}
+
+/// Deletes map feature [featureId] of [ranch] as the map's "Delete" does
+/// (`FeatureService.softDelete`): its photos and, for a route, its
+/// measurements go with it (D38) (S07-24).
+Future<void> deleteRoute(CountRanch ranch, String featureId) async {
+  await FeatureService(
+    db: ranch.db,
+    features: ranch.map.features,
+    photos: PhotoRepository(
+      ranch.db,
+      clock: ranch.app.clock,
+      currentUserId: () async => 'local:test-user',
+    ),
+  ).softDelete(featureId);
 }
 
 /// Entry [entryId]'s live links, as feature ids.

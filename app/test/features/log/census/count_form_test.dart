@@ -937,6 +937,238 @@ void main() {
     });
   });
 
+  group(
+    'S07-23: "Counts as" follows the route while it holds the proposal',
+    () {
+      /// "Counts as", read whether "More details" is open or not.
+      String amountText(WidgetTester tester) => tester
+          .widget<TextFormField>(
+            find.widgetWithText(
+              TextFormField,
+              'Counts as',
+              skipOffstage: false,
+            ),
+          )
+          .controller!
+          .text;
+
+      /// Whether "More details" is open.
+      bool moreOpen(WidgetTester tester) => tester
+          .widget<Visibility>(
+            find
+                .ancestor(
+                  of: find.byKey(
+                    const ValueKey('census-more-details-fields'),
+                    skipOffstage: false,
+                  ),
+                  matching: find.byType(Visibility, skipOffstage: false),
+                )
+                .first,
+          )
+          .visible;
+
+      /// Types [text] in "Counts as", opening "More details" first.
+      Future<void> typeAmount(WidgetTester tester, String text) async {
+        if (!moreOpen(tester)) await tapShown(tester, moreDetails);
+        await tester.enterText(
+          find.descendant(
+            of: field('Counts as'),
+            matching: find.byType(EditableText),
+          ),
+          text,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      /// Moves the count's date to [day] (typed in the picker's input mode).
+      Future<void> moveDate(WidgetTester tester, DateTime day) async {
+        await tapShown(tester, find.widgetWithText(TextFormField, 'Date'));
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byType(TextField),
+          ),
+          '${day.month.toString().padLeft(2, '0')}/'
+          '${day.day.toString().padLeft(2, '0')}/${day.year}',
+        );
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+
+      /// A ranch whose last count was on North Loop, and a new count under
+      /// "Spotlight miles" proposed on it.
+      Future<CountRanch> proposedOnNorthLoop(WidgetTester tester) async {
+        useTallScreen(tester);
+        final ranch = await CountRanch.make();
+        await ranch.logCount(
+          date: DateTime.utc(2026, 8, 20),
+          featureIds: {ranch.northLoop.id},
+          practice: ranch.spotlightMiles,
+          amount: 7.7,
+        );
+        return ranch;
+      }
+
+      testWidgets('S07-23 AC1, AC5: proposed on North Loop (7.7), Creek Road '
+          'chosen: "Counts as" reads 4.1, "More details" stays closed, and '
+          'Save writes 4.1', (tester) async {
+        final ranch = await proposedOnNorthLoop(tester);
+        await ranch.pump(tester);
+        await openPractice(tester, ranch.spotlightMiles);
+        expect(amountText(tester), '7.7');
+        expect(moreOpen(tester), isFalse);
+        await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+        expect(routeText(tester), startsWith('Creek Road · 4.10 miles'));
+        expect(amountText(tester), '4.1');
+        expect(moreOpen(tester), isFalse);
+        await chooseRoute(tester, routeChoice(ranch.northLoop.id));
+        expect(amountText(tester), '7.7');
+        await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+        await tapSave(tester);
+        final (entry, _) = await newestCount(ranch);
+        expect(await linksOf(ranch, entry.id), {ranch.creekRoad.id});
+        expect(entry.amount, 4.1);
+      });
+
+      testWidgets('S07-23 AC2: the date moved to a day with other miles (a '
+          'measurement from Sep 1 says 8.10): "Counts as" follows that day\'s '
+          'miles while it holds the proposal; a typed value stays', (
+        tester,
+      ) async {
+        final ranch = await proposedOnNorthLoop(tester);
+        await ranch.measure(
+          400,
+          featureId: ranch.northLoop.id,
+          from: DateTime.utc(2026, 9, 1),
+          miles: 8.1,
+        );
+        await ranch.pump(tester);
+        await openPractice(tester, ranch.spotlightMiles);
+        expect(amountText(tester), '8.1');
+        await moveDate(tester, DateTime.utc(2026, 8, 20));
+        expect(amountText(tester), '7.7');
+        expect(moreOpen(tester), isFalse);
+        await moveDate(tester, DateTime.utc(2026, 10, 2));
+        expect(amountText(tester), '8.1');
+
+        await typeAmount(tester, '8');
+        await moveDate(tester, DateTime.utc(2026, 8, 20));
+        expect(amountText(tester), '8');
+      });
+
+      testWidgets('S07-23 AC3: "No route" empties the proposal, and a route '
+          'with no miles on the date moved to empties it too', (tester) async {
+        final ranch = await proposedOnNorthLoop(tester);
+        // Creek Road is off the map from Nov 1.
+        await ranch.map.rawPlacement(
+          'creek-gone',
+          ranch.property.id,
+          ranch.creekRoad.id,
+          from: '2026-11-01',
+        );
+        await ranch.pump(tester);
+        await openPractice(tester, ranch.spotlightMiles);
+        expect(amountText(tester), '7.7');
+        await chooseRoute(tester, noRouteChoice);
+        expect(amountText(tester), '');
+        expect(moreOpen(tester), isFalse);
+
+        await moveDate(tester, DateTime.utc(2026, 8, 20));
+        await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+        expect(amountText(tester), '4.1');
+        await moveDate(tester, DateTime.utc(2026, 11, 20));
+        expect(routeText(tester), 'Creek Road · No visible acres');
+        expect(amountText(tester), '');
+        await moveDate(tester, DateTime.utc(2026, 8, 21));
+        expect(amountText(tester), '4.1');
+      });
+
+      testWidgets('S07-23 AC4: a typed 8 stays when another route is chosen; '
+          'typed equal to the proposal, it reads as the proposal', (
+        tester,
+      ) async {
+        final ranch = await proposedOnNorthLoop(tester);
+        await ranch.pump(tester);
+        await openPractice(tester, ranch.spotlightMiles);
+        await typeAmount(tester, '8');
+        await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+        expect(amountText(tester), '8');
+        await chooseRoute(tester, routeChoice(ranch.northLoop.id));
+        expect(amountText(tester), '8');
+
+        await typeAmount(tester, '7.7');
+        await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+        expect(amountText(tester), '4.1');
+      });
+
+      testWidgets('S07-23 AC6: "Edit entry" of a saved count, or a practice '
+          'not counted in miles, proposes nothing when a route is chosen', (
+        tester,
+      ) async {
+        final ranch = await proposedOnNorthLoop(tester);
+        final saved = await ranch.logCount(
+          date: DateTime.utc(2026, 8, 21),
+          featureIds: {ranch.northLoop.id},
+          practice: ranch.spotlightMiles,
+          amount: 7.7,
+        );
+        await ranch.pump(tester);
+        await pushTo(tester, AppRoutes.editEntry(saved.entry.id));
+        await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+        expect(amountText(tester), '7.7');
+        await moveDate(tester, DateTime.utc(2026, 8, 22));
+        expect(amountText(tester), '7.7');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(dialogButton('Discard'));
+        await tester.pumpAndSettle();
+
+        await openPractice(tester, ranch.spotlight);
+        expect(amountText(tester), '1');
+        await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
+        expect(amountText(tester), '1');
+        await chooseRoute(tester, noRouteChoice);
+        expect(amountText(tester), '1');
+      });
+    },
+  );
+
+  group('S07-24: a deleted route on "Edit entry"', () {
+    testWidgets('S07-24 AC1: "Edit entry" of a count whose route was '
+        'deleted shows the acres advice without "Add visible acres", and '
+        '"Route" still offers the live routes', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final record = await ranch.logCount(
+        date: DateTime.utc(2026, 8, 12),
+        featureIds: {ranch.northLoop.id},
+      );
+      await deleteRoute(ranch, ranch.northLoop.id);
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(record.entry.id));
+      expect(routeText(tester), startsWith('North Loop (deleted)'));
+      expect(
+        find.descendant(
+          of: routeAdvice,
+          matching: find.text(
+            "Acres per deer needs the route's visible acres.",
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(addVisibleAcres, findsNothing);
+      await tapShown(tester, routeField);
+      expect(routeChoice(ranch.creekRoad.id), findsOneWidget);
+      expect(routeChoice(ranch.northLoop.id), findsNothing);
+      await tester.tap(routeChoice(ranch.creekRoad.id));
+      await tester.pumpAndSettle();
+      // A live route without acres gets the button again (S07-8 AC6).
+      expect(addVisibleAcres, findsOneWidget);
+    });
+  });
+
   group('S07-8 AC10: a date moved to another year', () {
     testWidgets("S07-8 AC10: moved to a year the plan doesn't cover, the "
         "entry's existing advice shows; saved, the run joins that year's "

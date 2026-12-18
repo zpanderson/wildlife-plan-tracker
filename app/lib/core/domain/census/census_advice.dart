@@ -161,6 +161,22 @@ Advice? countAcresAdvice(RunRoute route, {required double? visibleAcres}) {
   );
 }
 
+/// Whether "Add visible acres" goes beside [countAcresAdvice] (S07-24 AC3;
+/// S07-8 AC6): only for a count with one route ([OneRoute]) that is live
+/// ([routeDeleted] false) and has no [acres] on its date. A deleted route
+/// can't be measured (its measurements went with it, D38), so it gets
+/// none, as several routes and no route get none. [acres] is null while the
+/// route's measurements load: no button yet.
+bool offersAddVisibleAcres(
+  RunRoute route, {
+  required bool routeDeleted,
+  required RunAcres? acres,
+}) =>
+    route is OneRoute &&
+    !routeDeleted &&
+    acres != null &&
+    acres.visibleAcres == null;
+
 /// "This count names two routes. Remove one." (Recommendation; S07-8 AC6;
 /// O18) for a count whose entry names several lines (rule 1); with three
 /// or more, "This count names 3 routes. Remove all but one.". Null with

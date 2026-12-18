@@ -409,6 +409,12 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   PracticeUnit? _unit;
   var _range = false;
 
+  /// The stored end date of a census entry saved with a date range, which
+  /// the census part's one "Date" turned off as the form opened (S07-25;
+  /// D41): a Save keeps it while the date isn't changed. Null otherwise,
+  /// and when the user turned "Date range" off.
+  DateTime? _keptEnd;
+
   /// The form's life: its inputs, question, discard, Save and leaving
   /// (D42, S05-19). While Save runs (waiting for photos or the position
   /// included), Back and a tapped reminder say "Saving… The form closes
@@ -662,6 +668,9 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   void _setPart(CensusPart part, {required bool propose}) {
     _part = part;
     _activity = Activity.census;
+    // S07-25: a saved range the form drops here (it opened with it, not
+    // the user's choice) keeps its end date while the date stays.
+    if (_range) _keptEnd = widget.saved?.endDate;
     _range = false;
     // S07-8 AC2: the part's own proposals (a count's route and observers)
     // come first, so the amount can follow the route's miles.
@@ -747,23 +756,37 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   @override
   TextEditingController get performedBy => _performedBy;
 
-  /// S07-8 AC9: a part added on this form proposes its amount in miles
-  /// again when "Counts as" is empty (a count's route chosen); the user's
-  /// value stays. S07-11 AC10: a harvest's follows its number harvested
-  /// while "Counts as" is empty or still holds what the form proposed. The
-  /// amount of a record opened for editing is never proposed (S07-3 AC15).
+  /// S07-11 AC10: a harvest's amount follows its number harvested while
+  /// "Counts as" is empty or still holds what the form proposed. S07-23: a
+  /// count's, in miles, follows its route the same way (a route chosen
+  /// proposes into an empty "Counts as" too, S07-8 AC9; a date moved only
+  /// into the form's own value, [whenEmpty] false), and a route or date
+  /// that gives no miles empties a value that is still the proposal. A
+  /// value typed equal to the proposal reads as the proposal; any other
+  /// value of the user's stays. Neither opens "More details" (S07-7 AC6).
+  /// The amount of a record opened for editing is never proposed (S07-3
+  /// AC15).
   @override
-  void proposeAmount() {
+  void proposeAmount({bool whenEmpty = true}) {
     final part = _part;
     if (part == null || part.openedDetail != null) return;
     final unit = _isUnplanned ? _unit : widget.planned?.unit;
     final text = _amount.text.trim();
+    final holdsProposal =
+        _proposedAmountText != null && text == _proposedAmountText;
     final proposes = part.kind == CensusKind.harvest
-        ? text.isEmpty || text == _proposedAmountText
-        : unit == PracticeUnit.miles && text.isEmpty;
+        ? text.isEmpty || holdsProposal
+        : unit == PracticeUnit.miles &&
+              (holdsProposal || (whenEmpty && text.isEmpty));
     if (!proposes) return;
     final proposed = _proposedAmount(part);
-    if (proposed == null) return;
+    if (proposed == null) {
+      // S07-23 AC3: no miles on the date: the form's value goes.
+      if (part.kind == CensusKind.count && holdsProposal && text.isNotEmpty) {
+        setState(() => _amount.text = _proposedAmountText = '');
+      }
+      return;
+    }
     final shown = formatNumber(proposed);
     if (shown == text) return;
     setState(() => _amount.text = _proposedAmountText = shown);
@@ -1267,12 +1290,19 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         notes: values.notes,
       );
     }
+    final keptEnd = _keptEnd;
     return EntryFields(
       propertyId: saved.propertyId,
       practiceKey: saved.practiceKey,
       activity: practice == null ? _activity : saved.activity,
       startDate: values.startDate,
-      endDate: values.endDate,
+      // S07-25: the stored end date stays unless the date is changed;
+      // changed, the entry has the one date, as a new census entry does.
+      endDate:
+          keptEnd != null &&
+              !startDateChanged(saved.startDate, values.startDate)
+          ? keptEnd
+          : values.endDate,
       amount: values.amount,
       unit: practice == null
           ? values.unit

@@ -248,10 +248,17 @@ class CountPart extends CensusPart {
   }
 
   /// A route chosen in "Route": its miles, for "Counts as" when it is
-  /// empty (S07-8 AC9).
+  /// empty or still holds the form's proposal (S07-8 AC9; S07-23 AC1, AC3).
   void _routeChosen(double? miles) {
     _miles = miles;
     _host?.proposeAmount();
+  }
+
+  /// The count's date moved: the route's miles that day, which "Counts as"
+  /// follows only while it still holds the form's proposal (S07-23 AC2).
+  void _dateMoved(double? miles) {
+    _miles = miles;
+    _host?.proposeAmount(whenEmpty: false);
   }
 
   @override
@@ -267,6 +274,7 @@ class CountPart extends CensusPart {
           propertyId: propertyId,
           host: host,
           onChosen: _routeChosen,
+          onDateMoved: _dateMoved,
         ),
       ),
     slots.performedBy,

@@ -249,4 +249,52 @@ void main() {
       );
     });
   });
+
+  group('S07-24: a deleted route offers no "Add visible acres"', () {
+    testWidgets('S07-24 AC2: a count whose route was deleted: its Entry '
+        'screen shows the acres advice without the button, and "North Loop '
+        '(deleted)" opens nothing', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final record = await ranch.logCount(
+        date: DateTime.utc(2026, 8, 12),
+        featureIds: {ranch.northLoop.id},
+      );
+      await deleteRoute(ranch, ranch.northLoop.id);
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.entry(record.entry.id));
+      expect(
+        adviceText("Acres per deer needs the route's visible acres."),
+        findsOneWidget,
+      );
+      expect(addVisibleAcres, findsNothing);
+      final line = find.byKey(
+        ValueKey('count-view-route-${ranch.northLoop.id}'),
+      );
+      expect(
+        find.descendant(
+          of: line,
+          matching: find.textContaining('North Loop (deleted)'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<InkWell>(line).onTap, isNull);
+    });
+
+    testWidgets('S07-24 AC4: a live route without visible acres still '
+        'offers "Add visible acres", which opens its "Visible acres"', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final record = await ranch.logCount(
+        date: DateTime.utc(2026, 8, 12),
+        featureIds: {ranch.creekRoad.id},
+      );
+      await ranch.pump(tester);
+      await pushTo(tester, AppRoutes.entry(record.entry.id));
+      await tapShown(tester, addVisibleAcres);
+      expect(appBarText('Visible acres'), findsOneWidget);
+    });
+  });
 }

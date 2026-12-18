@@ -4972,7 +4972,7 @@ be built whenever a developer waits and doesn't hold v0.7.0.
 
 ### S07-23 A count's "Counts as" follows its route while the form's proposal stands
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-3, LOG-3, LOG-5, D42, D57; S07-8 AC9, its reading 3; QA round 5's observation 18
 Added by the analyst on 2026-12-16.
 
@@ -5024,9 +5024,20 @@ already follows its number while it holds the proposal (S07-11 AC10).
 - Build it after D07-5's fix (the count's proposals, the same files).
 - No new text, no schema change.
 
+**Handoff** (developer, 2026-12-18). Files: `entry_form_screen.dart`
+(`proposeAmount({whenEmpty})`), `census/census_part.dart`, `count_part.dart`
+(`_dateMoved`), `route_field.dart` (`onDateMoved`). Tests in
+`count_form_test.dart`, group "S07-23": AC1 and AC5 (7.7 to 4.1, the fold
+stays closed, saved 4.1); AC2 (8.1 to 7.7 and back with the date, a typed 8
+stays); AC3 ("No route", and a date when the route is off the map, both
+empty it); AC4 (8 stays; "7.7" typed reads as the proposal); AC6 ("Edit
+entry", and a practice counted each). AC7: QA's observation 18 test deleted.
+Reading: with D07-5 (a line already named), nothing is proposed until a
+route is chosen; a moved date then proposes nothing.
+
 ### S07-24 A deleted route offers no "Add visible acres"
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-3, CEN-4, NFR-15, D38, D64; S07-8 AC6 and AC7, its reading 4; QA round 5's observation 19
 Added by the analyst on 2026-12-16.
 
@@ -5067,9 +5078,18 @@ count can be given another route.
 - No new text. The herd figures (S07-12) and the report (S07-13) are
   unchanged: such a count has its line's miles and no acres.
 
+**Handoff** (developer, 2026-12-18). Files: `census_advice.dart`
+(`offersAddVisibleAcres`), `census/route_field.dart`, `count_view.dart`;
+`test/support/count_form_helpers.dart` (`deleteRoute`, through
+`FeatureService.softDelete`). Tests: AC3 in `census_advice_test.dart`, "S07-24
+AC3" (2); AC1 in `count_form_test.dart`, "S07-24" (the advice with no button;
+"Route" offers live routes; Creek Road brings the button back); AC2 and AC4
+in `count_view_test.dart`, "S07-24" (2). AC5: QA's observation 19 test
+deleted, with its unused import. No new text.
+
 ### S07-25 A census entry stored with a date range keeps its end date
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-1, CEN-8, LOG-2, LOG-9, D16, D41; S07-7 AC7; QA round 4's observation 17
 Added by the analyst on 2026-12-16.
 
@@ -5108,6 +5128,15 @@ backup or a later sync can bring one.
   rows arriving from elsewhere must satisfy is the sync design pass's,
   with Q262.
 - No new text, no schema change.
+
+**Handoff** (developer, 2026-12-18). File: `entry_form_screen.dart`.
+`_setPart` keeps the stored end date when it turns off a range the form
+opened with (`_keptEnd`). `_entryFields` writes that end date while the date
+is unchanged, else the one date, for both Save and `_saveStarted`. Tests in
+`census/census_form_test.dart`, group "S07-25" (8): AC1 for each of the four
+kinds (Aug 5 kept; `changes` names `notes` alone); AC2 (moved to Aug 2: Aug 2
+to Aug 2); AC3 ("Start counting" and "Continue counting"); AC4 (the Entry
+screen's range). AC5: QA's observation 17 test deleted.
 
 ### S07-26 The tally's undo bar after a chip's tap and after "Set the count"
 
@@ -5423,7 +5452,7 @@ Checks (S07-28 and S07-14 together, from `app/`):
 
 ### S07-29 "Location on map" under "Observed from" on the observation form
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-1, O84, Q263; S07-10 AC2; QA round 5's observation 20
 Added by the main session on 2026-12-18 from the owner's answer (O84).
 
@@ -5437,6 +5466,13 @@ As a landowner logging what I saw, I want "Location on map" right under
    order. [widget]
 2. Given a place picked there, then "Observed from" is still proposed
    from it as before (S07-10 AC2). Nothing stored changes. [widget]
+
+**Handoff** (developer, 2026-12-18). File: `census/observation_part.dart`.
+Its `layout` puts "Location on map" inside the part, between "Observed from"
+and the counts table; the rest keep S07-7's order. Test in
+`observation_part_test.dart`, "S07-29" (1): AC1, the order on a new
+observation and on "Edit entry" (it failed before the change); AC2, a feeder
+picked there proposes "Feeder", which is saved.
 
 ## Out of scope for v0.7.0
 

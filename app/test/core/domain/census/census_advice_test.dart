@@ -768,4 +768,65 @@ void main() {
       ReferenceIds.tpwdGuidelinesEpxtCensus,
     );
   });
+
+  group('S07-24 AC3: "Add visible acres" beside the acres advice', () {
+    const noAcres = RunAcres(miles: 7.7);
+    const someAcres = RunAcres(miles: 7.7, visibleAcres: 420);
+
+    test('S07-24 AC3: offered for one live route without visible acres on '
+        "the count's date", () {
+      expect(
+        offersAddVisibleAcres(
+          const OneRoute('nl'),
+          routeDeleted: false,
+          acres: noAcres,
+        ),
+        isTrue,
+      );
+    });
+
+    test('S07-24 AC3: not for a deleted route, several routes, no route, a '
+        'route with acres, or while its measurements load', () {
+      expect(
+        offersAddVisibleAcres(
+          const OneRoute('nl'),
+          routeDeleted: true,
+          acres: noAcres,
+        ),
+        isFalse,
+      );
+      expect(
+        offersAddVisibleAcres(
+          SeveralRoutes(const ['nl', 'cr']),
+          routeDeleted: false,
+          acres: noAcres,
+        ),
+        isFalse,
+      );
+      expect(
+        offersAddVisibleAcres(
+          const NoRoute(),
+          routeDeleted: false,
+          acres: noAcres,
+        ),
+        isFalse,
+      );
+      expect(
+        offersAddVisibleAcres(
+          const OneRoute('nl'),
+          routeDeleted: false,
+          acres: someAcres,
+        ),
+        isFalse,
+      );
+      expect(
+        offersAddVisibleAcres(
+          const OneRoute('nl'),
+          routeDeleted: false,
+          acres: null,
+        ),
+        isFalse,
+      );
+    });
+  });
 }
