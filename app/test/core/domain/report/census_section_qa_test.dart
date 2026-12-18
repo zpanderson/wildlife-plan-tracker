@@ -115,8 +115,8 @@ void main() {
     // read "Aug 12, 2026 · North Loop" ("No route"; several, "North Loop,
     // Creek Road"). At the merge of S07-12 (750487e) the report's line took
     // the Entry screen's "No route" for several routes too, and the
-    // developer's test was changed to expect it. Skipped until D07-6 is
-    // fixed, or until the analyst changes AC3 (then this test is deleted).
+    // developer's test was changed to expect it. Fixed by D07-6's fix
+    // (2026-12-17): the report's line names the routes again.
     test('QA S07-13 AC3 (round 7, D07-6): a count naming North Loop and Creek '
         'Road reads "Aug 11, 2026 · North Loop, Creek Road" on its line, as '
         'AC3 says; a count with none reads "No route"', () {
@@ -148,7 +148,7 @@ void main() {
         _texts(_laid(report)),
         contains('Aug 11, 2026 · North Loop, Creek Road'),
       );
-    }, skip: 'D07-6: several routes read "No route" on the report\'s line');
+    });
   });
   group('QA S07-13 AC3 (round 7): the counts of one night', () {
     test('QA S07-13 AC3 (round 7, as built, observation 26): two counts on '

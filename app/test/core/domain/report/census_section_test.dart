@@ -265,9 +265,14 @@ void main() {
       expect(byEntry['e4']!.route, isA<NoRoute>());
       expect(byEntry['e4']!.acres.visibleAcres, isNull);
       expect(byEntry['e5']!.route, isA<SeveralRoutes>());
-      // Several routes give no single route (rule 1): "No route" (S07-12).
+      // Several routes give no single route (rule 1): the herd figures say
+      // "No route" (S07-12), the report's line names them (D07-6).
       expect(byEntry['e5']!.routeName, isNull);
-      expect(runLineText(byEntry['e5']!), 'Aug 14, 2026 · No route');
+      expect(byEntry['e5']!.routeNames, ['North Loop', 'Creek Road']);
+      expect(
+        runLineText(byEntry['e5']!),
+        'Aug 14, 2026 · North Loop, Creek Road',
+      );
       expect(byEntry['e5']!.acres.visibleAcres, isNull);
       // Example F's season: (420 + 380) / (2 + 2) over the runs with acres.
       expect(census.deer.single.season.spotlight.acresPerDeer.acres, 800);

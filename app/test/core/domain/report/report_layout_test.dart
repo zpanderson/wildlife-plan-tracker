@@ -1599,9 +1599,9 @@ void main() {
     });
 
     test('S07-13 AC3: a count with no route, one naming two routes, and a '
-        'route without acres: "No route" on the lines of the first two (as '
-        'the Entry screen reads them, S07-12), the reasons in the table, no '
-        'note without a figure', () {
+        'route without acres: "No route" on the first\'s line, the two '
+        'routes\' names on the second\'s (D07-6), the reasons in the table, '
+        'no note without a figure', () {
       final routes = [
         routeFeature('r1'),
         routeFeature('r2', name: 'Creek Road', first: lineOf(5)),
@@ -1642,7 +1642,7 @@ void main() {
           'Season',
           'No visible acres for this route',
           'Aug 10, 2026 · No route',
-          'Aug 11, 2026 · No route',
+          'Aug 11, 2026 · North Loop, Creek Road',
           'Aug 12, 2026 · North Loop',
         ]),
       );

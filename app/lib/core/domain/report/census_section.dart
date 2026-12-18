@@ -36,7 +36,8 @@ import '../census/route_rules.dart';
 import '../census/species.dart';
 import '../census/species_list.dart';
 import '../formatting.dart' show formatDate, formatTimeOfDay;
-import '../map/feature_details.dart' show NamedFeature;
+import '../map/feature_details.dart' show NamedFeature, featureNameWithState;
+import '../map/geometry.dart' show GeometryKind;
 import 'report_inputs.dart';
 
 /// The section's words (the backlog's "Texts and labels", "The report, the
@@ -127,9 +128,19 @@ final class CensusSurveyRecord {
 /// as `seasonRunOf` reads it (S07-12; S07-3's rules 1 to 5): its route,
 /// the route's name, and its miles and visible acres on its date.
 final class CensusRun {
-  const CensusRun({required this.record, required this.season});
+  CensusRun({
+    required this.record,
+    required this.season,
+    Iterable<String> routeNames = const [],
+  }) : routeNames = List.unmodifiable(routeNames);
 
   final CensusSurveyRecord record;
+
+  /// The names of the lines its entry names, in the order linked, a
+  /// deleted one as "North Loop (deleted)": one for its route, several
+  /// when it names several (which give no single route, rule 1), none with
+  /// no route. The report's line names them all (S07-13 AC3; D07-6).
+  final List<String> routeNames;
 
   /// The count as the season reads it (the Entry screen's, AC5).
   final SeasonRun season;
@@ -412,6 +423,12 @@ CensusSection? buildCensusSection(
   };
   CensusRun runOf(CensusSurveyRecord record) => CensusRun(
     record: record,
+    routeNames: [
+      for (final id in record.survey.featureIds)
+        if (features[id] case final feature?
+            when feature.info.kind == GeometryKind.line)
+          featureNameWithState(feature.info.name, deleted: feature.deleted),
+    ],
     season: seasonRunOf(
       LoggedRun(
         entryId: record.entryId,
@@ -658,13 +675,15 @@ String runTimeText(int? startMinute, int? endMinute) =>
       _ => '',
     };
 
-/// A run's line under the tables: "Aug 12, 2026 · North Loop" (a route
-/// since deleted, "North Loop (deleted)"); "No route" with none, and with
-/// several, which give no single route (rule 1), as the count's Entry
-/// screen says (S07-12).
+/// A run's line under the tables (S07-13 AC3, the analyst's reading 2):
+/// "Aug 12, 2026 · North Loop" (a route since deleted, "North Loop
+/// (deleted)"); "No route" with none; with several, their names in the
+/// order linked: "North Loop, Creek Road" (D07-6). The Entry screen's herd
+/// figures say "No route" for several (S07-12's reading 1); this line
+/// names what the count names.
 String runLineText(CensusRun run) => [
   formatDate(run.record.date),
-  run.routeName ?? HerdTexts.noRoute,
+  run.routeNames.isEmpty ? HerdTexts.noRoute : run.routeNames.join(', '),
 ].join(' · ');
 
 /// A harvest record's row (design 6.7's columns): date, species, number,

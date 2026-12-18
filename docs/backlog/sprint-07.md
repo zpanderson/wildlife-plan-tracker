@@ -3607,7 +3607,7 @@ Nothing of this story's behavior changed.
 
 ### S07-13 Census in the report
 
-Status: Failed QA (QA round 7, 2026-12-17: D07-6, minor: a count naming several routes reads "No route" on its line in the report where AC3 and "Texts and labels" say "North Loop, Creek Road", so AC3 fails on that clause; AC1, AC2 and AC4 to AC11 pass; AC12 Needs device (phone check 15); observations 25 to 27; `docs/qa/sprint-07-report.md`)
+Status: Ready for QA (retest D07-6)
 Traces: RPT-1, RPT-2, CEN-4, CEN-6, D37, D51, D52, D53, D60, D65, O77; design 6.7; v0.6.0 observation 29
 
 As a landowner, I want my counts, observations and harvests in the
@@ -3990,6 +3990,29 @@ Readings for the analyst (built as below; none changes an AC):
 12. Last year's row and line show only beside this year's counts: a year
     with last year's counts and none of its own has no spotlight part.
 
+**Fixed D07-6** (developer, 2026-12-17, with S07-15). A count naming
+several routes read "Aug 11, 2026 · No route" on its report line; AC3
+and "Texts and labels" say "Aug 11, 2026 · North Loop, Creek Road".
+
+- **Cause:** at the merge of S07-12 the report's `runLineText` took the
+  season run's `routeName`, which is null for several routes (S07-12's
+  reading 1).
+- **Fix:** `CensusRun.routeNames` (`census_section.dart`) holds the names
+  of the lines the count's entry names, in the order linked, a deleted one
+  as "North Loop (deleted)". `runLineText` prints them: none gives "No
+  route", one its name, several "North Loop, Creek Road". The Entry
+  screen's herd figures still say "No route" for several routes (S07-12's
+  reading 1), and the figures are unchanged (the count still has no single
+  route, rule 1).
+- **Tests:** QA's `census_section_qa_test.dart`, "QA S07-13 AC3 (round 7,
+  D07-6)", now runs and passes (its `skip` removed). The
+  developer's tests changed at the merge are back to AC3:
+  - `census_section_test.dart`'s routes test expects `routeNames` and
+    "Aug 14, 2026 · North Loop, Creek Road";
+  - `report_layout_test.dart`'s "no route, two routes" test expects "Aug
+    11, 2026 · North Loop, Creek Road".
+- **Checks:** with S07-15's below.
+
 ### S07-14 The form's census items
 
 Status: Ready for QA
@@ -4197,7 +4220,7 @@ Checks (S07-28 and S07-14 together, from `app/`):
 
 ### S07-15 The census and harvest CSVs (RPT-4)
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-4, RPT-3, D54, D65; design 6.8
 
 As a landowner, I want my census counts and harvest records as
@@ -4240,6 +4263,139 @@ spreadsheets, so that I can keep my own records over the years.
   out from columns 17 and 20 to 22.
 - The Sheet's tabs (SYN-8) will be written from the same two lists
   later.
+
+**Handoff** (developer, 2026-12-17)
+
+Built on `a4f311c`. Every AC is built. No package added, nothing stored
+changes. D07-6 (S07-13) is fixed in the same batch. Paths under `app/`.
+
+What changed:
+
+- `lib/core/domain/report/census_columns.dart` (new):
+  - `censusCountColumns`, "Census counts, version 1": 27 columns, design
+    6.8's headers and types.
+  - The fixed lists' own words: `exportSurveyText`,
+    `exportObservedFromText`, `exportWindDirectionText`, `exportClassText`.
+  - `fixedWord`: a stored word this build doesn't know writes as stored.
+  - `ExportedCensusCount` and `exportedCensusCounts(YearReport)`: the rows,
+    from S07-13's Census section (its counts, observations and other
+    surveys) and their "Work by activity" entries.
+- `lib/core/domain/report/harvest_columns.dart` (new):
+  - `harvestColumns`, "Harvest records, version 1": 28 columns.
+  - "Sex", "Age class" and "Weight type" words.
+  - `ExportedHarvest` and `exportedHarvests(YearReport)`.
+- `lib/core/domain/report/report_inputs.dart`: `ReportSurvey.linesChangedAt`.
+  `lib/core/data/report_service.dart`: the census lines are read with the
+  deleted ones (one query), the totals still adding the live ones, and
+  `linesChangedAt` is their latest `updated_at` (AC4, Q259).
+- `lib/core/domain/report/export_names.dart`: `censusCountsFileName` and
+  `harvestRecordsFileName`; `isCsvExportFileName` matches all three
+  exports, so the next export deletes them all.
+- `lib/core/platform/share_sheet.dart`: `ShareSheet.shareFiles` (one
+  `share_plus` call with every file).
+- `lib/features/reports/csv_export.dart`: `CsvExporter.writeAll` deletes
+  earlier exports once, then writes every file. When one fails, none is
+  left and it throws. `write` is `writeAll` of one.
+- `lib/features/reports/report_screen.dart`: "Export CSV" writes the
+  entries and each census file that has rows.
+  - One file: `write` and `shareFile`, as before.
+  - Several: `writeAll` and `shareFiles`, in one sheet.
+  - A failed write says "The CSV file couldn't be written."; a failed share
+    of several says "The CSV files couldn't be shared."
+    (`csvFilesShareFailedMessage`).
+
+Tests, by AC (under `test/`):
+
+1. `core/domain/report/census_columns_test.dart` (new), "S07-15 AC1" (2):
+   - the 27 headers and types listed whole, and the header line written;
+   - the rows of five surveys in order (by date, then when logged, then
+     species name), classes in the labels' order then unknown ones, a
+     survey with no counts as one row with no species and a count of 0;
+   - one row written whole (the route's "7.70" and "420.00", "21:42" and
+     "00:50", the entry's practice, status, map features and photos);
+   - no Census section, no rows.
+2. `core/domain/report/harvest_columns_test.dart` (new), "S07-15 AC2" (2:
+   the 28 headers and types; the rows by date, then when logged; a buck
+   written whole).
+3. `census_columns_test.dart` and `harvest_columns_test.dart`, "S07-15
+   AC3":
+   - each list's words;
+   - a method, place, class key, age class or weight type this build
+     doesn't know, as stored ("cameraSurvey", "treeStand", "yearling",
+     "subadult", "hanging"); "Calm".
+4. "S07-15 AC4" in both files (the lines' change, the entry's, the same
+   on every row; the later of entry and record).
+   `core/data/report_service_test.dart`, "S07-15 AC4" (through the write
+   path: an undone tap's deleted line moves `linesChangedAt`, and the
+   totals add the live lines alone).
+5. "S07-15 AC5" in both files (each row's survey or record and entry are
+   the report's model's; "=", "-", "+" and "@" cells guarded in the
+   written text).
+6. `features/reports/report_screen_test.dart`, "S07-15 AC6" (3, with the
+   fake share sheet):
+   - three files written and shared together, each byte for byte the
+     model's;
+   - a harvest record alone gives two files; no census record gives the
+     entries file alone, through `shareFile` as before;
+   - "The CSV file couldn't be written." with nothing shared, and "The CSV
+     files couldn't be shared.".
+
+   `features/reports/csv_export_test.dart`, "S07-15 AC6" (2: `writeAll`
+   writes all three after deleting earlier exports of all three; one that
+   can't be written leaves none). `core/domain/report/export_names_test.dart`:
+   the two names, made safe and cut as the entries' is, and
+   `isCsvExportFileName` for all three (S06-7 AC4's test gained two
+   names).
+
+Shared helpers: `test/support/census_report_fixtures.dart` takes
+`updatedAt` for an entry, a survey or a harvest record, and
+`linesChangedAt` for a survey. `csv_export_fakes.dart` gains `writeAll`
+(and `batches`), and `backup_fakes.dart`'s `FakeShareSheet` gains
+`shareFiles` (and `sharedTogether`).
+
+How to verify: `flutter test test/core/domain/report/census_columns_test.dart
+test/core/domain/report/harvest_columns_test.dart
+test/features/reports test/core/domain/report/export_names_test.dart
+test/core/data/report_service_test.dart`. On the phone: "Annual report",
+"Export CSV" with counts and a harvest in the year; the share sheet
+offers three files.
+
+Checks (from `app/`, S07-15 and D07-6 together):
+
+- `flutter analyze`: no issues. `dart format --set-exit-if-changed lib test
+  tool`: clean. `build_runner`: not needed.
+- The changed test files (nine, 168 tests) pass with `TZ=UTC`,
+  `TZ=America/Chicago` and `TZ=Australia/Sydney`.
+- The committed shards, one at a time, each with at least 6 GB free,
+  `TMPDIR` on disk, `-- --concurrency=2`:
+  - shard 1 of 3: 285 files, 3,973 passed, 1 skipped;
+  - shard 2 of 3: 285 files, 3,896 passed, 4 skipped;
+  - shard 3 of 3: 284 files, 3,924 passed, 7 skipped.
+
+Readings for the analyst (built as below; none changes an AC):
+
+1. **"Class" for a class key this build doesn't know writes the key as
+   stored**, as AC3 says, rather than design 6.8's "Other". "Class label"
+   (the species' own word) says "Other" for a class its labels don't name,
+   as the screens do. A known key on a species whose labels don't name it
+   (an "adult" deer line) writes "Adult" and "Other".
+2. A survey's rows are its species by name (then key), each species'
+   classes in its labels' order, then the classes they don't name. A class
+   whose live lines add up to 0 has no row; a survey with no row left has
+   the one empty row.
+3. "Survey" for a method this build doesn't know writes the method as
+   stored; "Survey name" is the custom survey's name.
+4. "Route miles" and "Visible acres" are the count's (S07-12's
+   `seasonRunOf`), rounded once, half up, to two decimals as the app shows
+   them (D60's rounding), so the file and the report agree. They're blank
+   for observations and other surveys.
+5. "Map features" and "Practice", "Plan status", "Photos" and "Logged on
+   site" are the entry's as the entries' file writes them. A measure
+   stored as something other than a number is blank (D16: not recorded).
+6. With only the entries file to share, the export calls `write` and
+   `shareFile` as before, and its messages are S06-7's. With several
+   files, the whole lot is written or none (`writeAll`), and a share
+   failure says "files".
 
 ### S07-16 Visibility readings (optional, last)
 

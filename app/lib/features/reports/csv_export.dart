@@ -16,7 +16,15 @@ abstract interface class CsvExporter {
   /// earlier CSV exports there, and returns the file. Throws when the file
   /// can't be written; nothing is left under [fileName] then.
   Future<File> write(String fileName, List<int> bytes);
+
+  /// Writes each of [files] as its name in the cache folder, after deleting
+  /// the earlier CSV exports there once, and returns them in order (S07-15
+  /// AC6). Throws when any can't be written; none of them is left then.
+  Future<List<File>> writeAll(List<CsvFile> files);
 }
+
+/// A CSV file to write: its name and its bytes.
+typedef CsvFile = ({String fileName, List<int> bytes});
 
 /// [CsvExporter] in the app's cache folder ([cacheFolder]), as backup
 /// exports are (S03-26).
@@ -26,17 +34,27 @@ class CacheCsvExporter implements CsvExporter {
   final Future<Directory> Function() cacheFolder;
 
   @override
-  Future<File> write(String fileName, List<int> bytes) async {
+  Future<File> write(String fileName, List<int> bytes) async =>
+      (await writeAll([(fileName: fileName, bytes: bytes)])).single;
+
+  @override
+  Future<List<File>> writeAll(List<CsvFile> files) async {
     final cache = await cacheFolder();
     await deleteEarlierCsvExports(cache);
-    final file = File(p.join(cache.path, fileName));
+    final written = <File>[];
     try {
-      await file.writeAsBytes(bytes, flush: true);
+      for (final csv in files) {
+        final file = File(p.join(cache.path, csv.fileName));
+        written.add(file);
+        await file.writeAsBytes(csv.bytes, flush: true);
+      }
     } on Object {
-      await _quietly(file.delete);
+      for (final file in written) {
+        await _quietly(file.delete);
+      }
       rethrow;
     }
-    return file;
+    return written;
   }
 }
 

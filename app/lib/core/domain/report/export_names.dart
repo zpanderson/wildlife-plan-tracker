@@ -70,11 +70,32 @@ String csvExportFileName(int year, String propertyName) {
       '$suffix';
 }
 
+/// The census counts' file name (S07-15 AC6; census design 6.8): "2026
+/// census counts - Home Ranch.csv".
+String censusCountsFileName(int year, String propertyName) {
+  final prefix = '$year census counts - ';
+  const suffix = '.csv';
+  return '$prefix${safeFileNamePart(propertyName, prefix: prefix, suffix: suffix)}'
+      '$suffix';
+}
+
+/// The harvest records' file name (S07-15 AC6; census design 6.8): "2026
+/// harvest records - Home Ranch.csv".
+String harvestRecordsFileName(int year, String propertyName) {
+  final prefix = '$year harvest records - ';
+  const suffix = '.csv';
+  return '$prefix${safeFileNamePart(propertyName, prefix: prefix, suffix: suffix)}'
+      '$suffix';
+}
+
 /// Whether [name] is a CSV export's file name, of any year and property
-/// (S06-7 AC4): "`<year>` entries - `<name>`.csv". The next export deletes
-/// those from the cache folder, and nothing else.
-bool isCsvExportFileName(String name) =>
-    RegExp(r'^\d{4} entries - .+\.csv$', dotAll: true).hasMatch(name);
+/// (S06-7 AC4; S07-15): "`<year>` entries - `<name>`.csv", "`<year>` census
+/// counts - `<name>`.csv" or "`<year>` harvest records - `<name>`.csv". The
+/// next export deletes those from the cache folder, and nothing else.
+bool isCsvExportFileName(String name) => RegExp(
+  r'^\d{4} (entries|census counts|harvest records) - .+\.csv$',
+  dotAll: true,
+).hasMatch(name);
 
 /// A built report's share name for [year] and [propertyName] (S06-13 AC5;
 /// design 6.8): "2026 Annual Report - Home Ranch.pdf", with the property's

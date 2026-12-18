@@ -366,8 +366,9 @@ class ReportService {
   /// Property [propertyId]'s census records of [year] and the year before
   /// (S07-13 AC1), and its routes' live measurements: live surveys and
   /// harvest records of live entries dated in those two years; each
-  /// survey with its entry's live links in the order linked and the sums
-  /// of its live lines (D58).
+  /// survey with its entry's live links in the order linked, the sums of
+  /// its live lines (D58), and when its lines, deleted ones too, last
+  /// changed (S07-15 AC4).
   Future<
     ({
       List<ReportSurvey> surveys,
@@ -393,11 +394,14 @@ class ReportService {
         (survey: row.readTable(s).toInfo(), date: row.readTable(e).startDate),
     ];
     final entryIds = [for (final survey in surveys) survey.survey.logEntryId];
-    // The live lines of those surveys, in one query.
+    // The lines of those surveys, deleted ones too (a line's change, an
+    // undone tap among them, changes the survey's "Last changed at",
+    // S07-15 AC4), in one query; the totals add the live ones.
     final c = db.censusCounts;
     final lines = <String, List<CensusCount>>{};
     for (final row
-        in await (db.select(c).join([
+        in await (db.select(c).join(
+              [
                 innerJoin(
                   s,
                   s.id.equalsExp(c.surveyId) &
@@ -405,12 +409,8 @@ class ReportService {
                       s.deletedAt.isNull(),
                 ),
                 innerJoin(e, liveEntryIn(s.logEntryId)),
-              ])
-              ..where(c.deletedAt.isNull())
-              ..orderBy([
-                OrderingTerm.asc(c.createdAt),
-                OrderingTerm.asc(c.id),
-              ]))
+              ],
+            )..orderBy([OrderingTerm.asc(c.createdAt), OrderingTerm.asc(c.id)]))
             .get()) {
       final line = row.readTable(c);
       lines.putIfAbsent(line.surveyId, () => []).add(line);
@@ -464,6 +464,10 @@ class ReportService {
               for (final line in lines[survey.id] ?? const <CensusCount>[])
                 line.toLine().toCountLine(),
             ]),
+            linesChangedAt: _latest([
+              for (final line in lines[survey.id] ?? const <CensusCount>[])
+                line.updatedAt,
+            ]),
           ),
       ],
       harvests: [
@@ -475,6 +479,15 @@ class ReportService {
       ],
       measurements: measurements,
     );
+  }
+
+  /// The latest of [instants], or null with none.
+  static DateTime? _latest(Iterable<DateTime> instants) {
+    DateTime? latest;
+    for (final at in instants) {
+      if (latest == null || at.isAfter(latest)) latest = at;
+    }
+    return latest;
   }
 
   static GeoPoint? _pointOf(double? latitude, double? longitude) {
