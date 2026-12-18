@@ -23,11 +23,13 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/about_texts.dart' show annualReportFormFailedMessage;
 import '../../core/domain/report/answer_rules.dart';
 import '../../core/domain/report/built_report_texts.dart';
+import '../../core/domain/report/census_columns.dart';
 import '../../core/domain/report/csv_text.dart';
 import '../../core/domain/report/entry_columns.dart';
 import '../../core/domain/report/export_names.dart';
 import '../../core/domain/report/form_definition.dart';
 import '../../core/domain/report/form_values.dart';
+import '../../core/domain/report/harvest_columns.dart';
 import '../../core/domain/report/report_advice.dart';
 import '../../core/domain/report/report_labels.dart';
 import '../../core/domain/report/report_review.dart';
@@ -55,6 +57,10 @@ const csvExportFailedMessage = "The CSV file couldn't be written.";
 
 /// Shown when the CSV was written but the share sheet failed (S06-13 AC11).
 const csvShareFailedMessage = "The CSV file couldn't be shared.";
+
+/// Shown when several CSV files were written but the share sheet failed
+/// (S07-15 AC6).
+const csvFilesShareFailedMessage = "The CSV files couldn't be shared.";
 
 /// Shown when the property's year can't be worked out.
 const reportLoadFailedMessage = "This year's report couldn't be loaded.";
@@ -130,20 +136,47 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Writes [report]'s entries as CSV and shares the file (S06-7 AC2, AC5).
-  /// A late answer is used only while this screen's route is current (D48,
-  /// AC6): after it was left, nothing is shown or shared.
+  /// Writes [report]'s entries as CSV, and its census counts and harvest
+  /// records when it has any, and shares them in one share sheet (S06-7
+  /// AC2, AC5; S07-15 AC6). A late answer is used only while this screen's
+  /// route is current (D48, AC6): after it was left, nothing is shown or
+  /// shared.
   Future<void> _exportCsv(YearReport report) async {
     final exporter = ref.read(csvExporterProvider);
     final shareSheet = ref.read(shareSheetProvider);
-    final name = csvExportFileName(report.year, report.cover.propertyName);
-    final bytes = csvBytes(entryColumns, report.exportedEntries);
+    final year = report.year;
+    final property = report.cover.propertyName;
+    final counts = exportedCensusCounts(report);
+    final harvests = exportedHarvests(report);
+    final csvFiles = <CsvFile>[
+      (
+        fileName: csvExportFileName(year, property),
+        bytes: csvBytes(entryColumns, report.exportedEntries),
+      ),
+      if (counts.isNotEmpty)
+        (
+          fileName: censusCountsFileName(year, property),
+          bytes: csvBytes(censusCountColumns, counts),
+        ),
+      if (harvests.isNotEmpty)
+        (
+          fileName: harvestRecordsFileName(year, property),
+          bytes: csvBytes(harvestColumns, harvests),
+        ),
+    ];
     final asked = ask();
     setState(() => _exporting = true);
     try {
-      final File file;
+      final List<File> files;
       try {
-        file = await exporter.write(name, bytes);
+        files = csvFiles.length == 1
+            ? [
+                await exporter.write(
+                  csvFiles.single.fileName,
+                  csvFiles.single.bytes,
+                ),
+              ]
+            : await exporter.writeAll(csvFiles);
         if (!asked.still) return;
       } on Object {
         if (!asked.still) return;
@@ -152,11 +185,19 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       }
       // Written, but the share sheet failed (S06-13 AC11).
       try {
-        await shareSheet.shareFile(file, mimeType: csvMimeType);
+        if (files.length == 1) {
+          await shareSheet.shareFile(files.single, mimeType: csvMimeType);
+        } else {
+          await shareSheet.shareFiles(files, mimeType: csvMimeType);
+        }
         if (!asked.still) return;
       } on Object {
         if (!asked.still) return;
-        _show(csvShareFailedMessage);
+        _show(
+          files.length == 1
+              ? csvShareFailedMessage
+              : csvFilesShareFailedMessage,
+        );
       }
     } finally {
       if (mounted) setState(() => _exporting = false);

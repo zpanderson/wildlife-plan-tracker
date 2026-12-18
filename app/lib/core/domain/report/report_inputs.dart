@@ -239,6 +239,7 @@ final class ReportSurvey {
     required this.date,
     Iterable<String> featureIds = const [],
     SurveyTotals? totals,
+    this.linesChangedAt,
   }) : featureIds = List.unmodifiable(featureIds),
        totals = totals ?? SurveyTotals.empty;
 
@@ -254,6 +255,11 @@ final class ReportSurvey {
 
   /// The sums of its live lines (D58).
   final SurveyTotals totals;
+
+  /// The latest `updated_at` of its lines, deleted ones included (an
+  /// undone tap changed the count; S07-15 AC4, Q259), as stored (UTC); null
+  /// with no line.
+  final DateTime? linesChangedAt;
 
   String get entryId => survey.logEntryId;
 }

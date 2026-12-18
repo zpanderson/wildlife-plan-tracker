@@ -62,13 +62,13 @@ Map<(String, String), int> deer(
 
 var _order = 0;
 
-CensusRowStamps _stamps(String id, DateTime date) {
+CensusRowStamps _stamps(String id, DateTime date, {DateTime? updatedAt}) {
   final at = date.add(Duration(hours: 22, seconds: _order++));
   return CensusRowStamps(
     id: id,
     createdAt: at,
     createdBy: 'local:test-user',
-    updatedAt: at,
+    updatedAt: updatedAt ?? at,
     updatedBy: 'local:test-user',
   );
 }
@@ -82,6 +82,7 @@ ReportEntry censusEntry(
   String? notes,
   Iterable<String> featureIds = const [],
   PlannedPracticeInfo? practice,
+  DateTime? updatedAt,
 }) {
   final created = date.add(Duration(hours: 23, seconds: _order++));
   return ReportEntry(
@@ -94,7 +95,7 @@ ReportEntry censusEntry(
     ),
     loggedOn: date,
     createdAt: created,
-    updatedAt: created,
+    updatedAt: updatedAt ?? created,
     performedBy: observers,
     notes: notes,
     featureIds: featureIds,
@@ -118,9 +119,12 @@ ReportSurvey surveyOf(
   String? windDirection,
   int? cloudCoverPct,
   String? weatherNotes,
+  DateTime? linesChangedAt,
+  DateTime? updatedAt,
 }) => ReportSurvey(
+  linesChangedAt: linesChangedAt,
   survey: CensusSurveyInfo(
-    stamps: _stamps('$entryId-survey', date),
+    stamps: _stamps('$entryId-survey', date, updatedAt: updatedAt),
     propertyId: 'property-1',
     logEntryId: entryId,
     method: method,
@@ -163,9 +167,10 @@ ReportHarvest harvestOf(
   String? weightKind,
   bool? lactating,
   Map<String, num> measures = const {},
+  DateTime? updatedAt,
 }) => ReportHarvest(
   harvest: HarvestInfo(
-    stamps: _stamps('$entryId-harvest', date),
+    stamps: _stamps('$entryId-harvest', date, updatedAt: updatedAt),
     propertyId: 'property-1',
     logEntryId: entryId,
     speciesKey: speciesKey,

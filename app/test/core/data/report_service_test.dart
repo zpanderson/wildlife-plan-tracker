@@ -685,6 +685,43 @@ void censusInputsTests() {
     });
     tearDown(() => c.close());
 
+    test("S07-15 AC4: a survey's lines' latest change is read, deleted lines "
+        'included: an undone tap moves it', () async {
+      final record = await c.census.add(
+        c.countEntry(ranch, date: DateTime.utc(2026, 8, 12)),
+        spotlight,
+        counts: {bucks: 3},
+      );
+      Future<DateTime?> read() async => (await service.readInputs(
+        ranch,
+        2026,
+        form: form,
+      ))!.surveys.single.linesChangedAt;
+      Future<DateTime> latestStored() async =>
+          [for (final line in await c.allLines(record.detailId)) line.updatedAt]
+              .reduce((a, b) => b.isAfter(a) ? b : a);
+      expect(await read(), await latestStored());
+      c.stamps.advance(const Duration(minutes: 5));
+      final tap = await c.census.addTap(record.detailId, does);
+      c.stamps.advance(const Duration(minutes: 5));
+      await c.census.undoTap(tap);
+      final undone = (await c.allLines(record.detailId))
+          .singleWhere((line) => line.id == tap);
+      expect(undone.deletedAt, isNotNull);
+      expect(await read(), undone.updatedAt);
+      expect(await read(), await latestStored());
+      // The totals still add the live lines alone.
+      final inputs = (await service.readInputs(ranch, 2026, form: form))!;
+      expect(
+        inputs.surveys.single.totals.count('white_tailed_deer', 'adultFemale'),
+        0,
+      );
+      expect(
+        inputs.surveys.single.totals.count('white_tailed_deer', 'adultMale'),
+        3,
+      );
+    });
+
     test("S07-13 AC1: the year's and the year before's live surveys, each "
         "with its entry's date, its live links and the sums of "
         'its live lines; live harvest records with their dates; the '

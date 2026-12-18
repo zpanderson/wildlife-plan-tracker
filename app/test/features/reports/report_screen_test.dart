@@ -4,7 +4,8 @@
 // layout, and "Start from last year" (design 6.1, 6.6, 6.10). "The form"
 // itself is form_review_test.dart's. S06-21 AC4: the characters that won't
 // print, as the rows change. S06-25 AC5: "The package" and the advice
-// give the same size before a build.
+// give the same size before a build. S07-15 AC6: "Export CSV" with the
+// census counts and the harvest records, in one share sheet.
 import 'dart:async';
 import 'dart:io';
 
@@ -32,8 +33,16 @@ import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart'
     show NoPdfPages, pdfPagesProvider;
 import 'package:wildlife_plan_tracker/features/reports/csv_export.dart';
+import 'package:wildlife_plan_tracker/core/data/census_service.dart'
+    show HarvestFields, SurveyFields;
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
+    show CensusMethods, HarvestSexes;
+import 'package:wildlife_plan_tracker/core/domain/report/census_columns.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/harvest_columns.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
+import '../../support/census_form_helpers.dart'
+    show censusServiceOf, deerBucks, deerDoes;
 import '../../support/csv_export_fakes.dart';
 import '../../support/late_answer_scan.dart';
 import '../../support/photo_widget_helpers.dart' show preparedPhoto;
@@ -347,6 +356,124 @@ void main() {
       expect(write.fileName, '2026 entries - Other Place.csv');
       expect(write.bytes, csvBytes(entryColumns, const <ExportedEntry>[]));
       expect(app.shareSheet.shared.single.path, '/cache/${write.fileName}');
+    });
+  });
+
+  group('S07-15 AC6: the census and harvest files', () {
+    /// A spotlight count and a harvest record of Home Ranch in 2026, through
+    /// the census write path; [count] false leaves the count out.
+    Future<void> census({bool count = true}) async {
+      final service = censusServiceOf(app);
+      if (count) {
+        await service.add(
+          EntryFields(
+            propertyId: ranch.id,
+            activity: Activity.census,
+            startDate: DateTime.utc(2026, 8, 12),
+            description: 'Spotlight count',
+          ),
+          const SurveyFields(method: CensusMethods.spotlight),
+          counts: const {deerBucks: 4, deerDoes: 10},
+        );
+      }
+      await service.add(
+        EntryFields(
+          propertyId: ranch.id,
+          activity: Activity.census,
+          startDate: DateTime.utc(2026, 11, 14),
+          description: 'Harvest record',
+        ),
+        const HarvestFields(
+          speciesKey: 'white_tailed_deer',
+          sex: HarvestSexes.male,
+        ),
+      );
+    }
+
+    const entries = '2026 entries - Home Ranch.csv';
+    const counts = '2026 census counts - Home Ranch.csv';
+    const records = '2026 harvest records - Home Ranch.csv';
+
+    testWidgets('S07-15 AC6: with a count and a harvest record, the entries, '
+        'the census counts and the harvest records are written and shared '
+        "in one share sheet, each byte for byte the report's model's", (
+      tester,
+    ) async {
+      await seed();
+      await census();
+      await pumpApp(tester);
+      await go(tester, AppRoutes.annualReport(ranch.id, 2026));
+      await tapExport(tester);
+      await tester.pumpAndSettle();
+      expect(exporter.batches.single, [entries, counts, records]);
+      expect(app.shareSheet.sharedTogether.single, [
+        for (final name in [entries, counts, records]) '/cache/$name',
+      ]);
+      expect({for (final s in app.shareSheet.shared) s.mimeType}, {'text/csv'});
+      final report = container(tester)
+          .read(yearReportProvider((propertyId: ranch.id, year: 2026)))
+          .value!;
+      final written = {for (final w in exporter.writes) w.fileName: w.bytes};
+      expect(written[entries], csvBytes(entryColumns, report.exportedEntries));
+      expect(
+        written[counts],
+        csvBytes(censusCountColumns, exportedCensusCounts(report)),
+      );
+      expect(
+        written[records],
+        csvBytes(harvestColumns, exportedHarvests(report)),
+      );
+      expect(exportedCensusCounts(report), hasLength(2));
+      expect(exportedHarvests(report), hasLength(1));
+    });
+
+    testWidgets('S07-15 AC6: a file with no rows isn\'t written: a harvest '
+        'record alone gives the entries and the harvest records; no census '
+        'record, the entries file alone, shared as before', (tester) async {
+      await seed();
+      await census(count: false);
+      await pumpApp(tester);
+      await go(tester, AppRoutes.annualReport(ranch.id, 2026));
+      await tapExport(tester);
+      await tester.pumpAndSettle();
+      expect(exporter.batches.single, [entries, records]);
+      expect(app.shareSheet.sharedTogether.single, hasLength(2));
+
+      await go(tester, AppRoutes.annualReport(other.id, 2026));
+      await tapExport(tester);
+      await tester.pumpAndSettle();
+      expect(exporter.batches, hasLength(1), reason: 'one file: write()');
+      expect(exporter.writes.last.fileName, '2026 entries - Other Place.csv');
+      expect(app.shareSheet.sharedTogether, hasLength(1));
+      expect(
+        app.shareSheet.shared.last.path,
+        '/cache/2026 entries - Other Place.csv',
+      );
+    });
+
+    testWidgets('S07-15 AC6: a file not written says "The CSV file couldn\'t '
+        'be written." and nothing is shared; files written but not shared '
+        'say "The CSV files couldn\'t be shared."', (tester) async {
+      await seed();
+      await census();
+      await pumpApp(tester);
+      await go(tester, AppRoutes.annualReport(ranch.id, 2026));
+      exporter.failWith = const FileSystemException('No space left');
+      await tapExport(tester);
+      await tester.pumpAndSettle();
+      expect(find.text("The CSV file couldn't be written."), findsOneWidget);
+      expect(app.shareSheet.shared, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      exporter.failWith = null;
+      app.shareSheet.failWith = StateError('No share sheet');
+      await tapExport(tester);
+      await tester.pumpAndSettle();
+      expect(find.text("The CSV files couldn't be shared."), findsOneWidget);
+      expect(find.text("The CSV file couldn't be shared."), findsNothing);
+      expect(find.text("The CSV file couldn't be written."), findsNothing);
+      expect(app.shareSheet.shared, isEmpty);
     });
   });
 
