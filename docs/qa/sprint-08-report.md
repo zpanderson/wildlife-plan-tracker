@@ -207,3 +207,73 @@ tests (0 of 3 probes).
 
 **T3 (round 2).** No "(as built)" test was added or removed. The seven
 from Sprint 7 remain.
+
+## Round 3: D08-1 and the follow-ups (2026-12-21, commit 6c8dac1)
+
+This round used a fresh set of 96 screenshots, all of which rendered. The
+light shots checked were 01, 02, 12, 14, 15, 19, 22, 30, 33, 40, 60 and 61.
+
+| Item | Evidence | Result |
+| --- | --- | --- |
+| D08-1 / S08-9 (L3): the amount is labeled with what is counted | `count_word_test` D08-1: "Acres", "Miles", "Gallons", "Hours", "Head", the count word "Boxes" for `each` practices, else "How many times"; `log_work_folds_test` D08-1: no "Amount", no unit at the end of the field. Shots 12 ("Acres") and 19 ("How many times") | PASS, fixed |
+| Observation 1: plan target | `count_word_test`; shot 30 shows "4 a year" and "3 a year", and progress lines keep "done" | PASS |
+| Observation 2: `SourceLink` green | `app_theme_test` pins the primary color above 4.5 to 1 on the amber and info backgrounds; `advice_view_test`. Shots 14, 22, 60: "Source" is green on every background | PASS |
+| Observation 3: whole map title | `zoom_buttons_test` ("QA Sprint 8 observation 3": Roboto at 393 dp, the name not cut, "Map layers" in the filter sheet); shot 40 shows "Cedar Hollow Ranch" whole | PASS (judged below) |
+| Observation 4: count times float | `count_form_folds_test`; shots 14 and 15 | PASS |
+| Round 2: "Built reports" only once a PDF exists | `built_reports_test` S08-11 A1 and S06-22 AC4; shot 60 opens with "Before you build" | PASS |
+| Round 2: Home says "Started" | `dashboard_test` and the Home pins; shots 01 and 02 | PASS (judged below) |
+| Round 2: Part IV is one row | `form_review_test` and `report_review_test` (round 2); shot 61 shows "Part IV … 6 activities with work", five rows in all | PASS |
+
+**Judgments.**
+- *"Map layers" in the filter sheet*: acceptable for v0.7.2. It is a
+  setting used once, for gloves, and the cut name was seen on every
+  visit. However, "Filter" is not where a user looks for layers, and the
+  "All properties" map keeps its own layers button, so the two maps now
+  differ. Recommendation: batch 3's M4, one "Layers" button for filter,
+  legend and layers on both maps.
+- *"Started" on Home and "In progress" in the agenda*: not consistent
+  enough. "See all in agenda" goes from Home's "Started" chips to the
+  same practices, in the same rows, marked "In progress" (shot 33). The
+  entries list shows no status chip, so it is not affected.
+  Recommendation: use `homeStatusWord` in the agenda too. This is one
+  line, either before v0.7.2 or as the first item of the next pass. It
+  is not a defect: no finding asked for it.
+
+**QA's change (round 3).** `today_qa_test` "QA S03-24 AC4: B's form with
+date=today …" failed in Sydney only, as it already did before this sprint.
+The cause is the same test clock as in round 2: `dec10` at 3 PM UTC is
+Dec 11 in Sydney. It now expects `localDateText(dec10)`, with a dated
+comment. QA added no new tests (0 of 2 probes).
+
+**Runs (round 3).**
+- `flutter analyze`: no issues.
+- Focused, UTC: 1126 passed, 3 skipped (the Central-time-only tests), 0
+  failed. The files run were `log_work_folds`, `count_word`, `app_theme`,
+  `advice_view`, `advice_contrast_qa`, `advice_sources_qa`,
+  `zoom_buttons`, `county_lines`, `map_buttons`, `count_form_folds`,
+  `test/features/reports`, `report_review`, `test/features/home`,
+  `test/features/schedule`, `log_work`, `log_work_qa`, `entry_screen`,
+  `log_form_today` and its QA test, `test/features/forms`, `end_to_end_qa`,
+  `today_qa`, `test/features/plan`, `system_bar_guard`,
+  `core/system_bar_scan` and `layers`.
+- The date-related set (Log work folds and today, the count form, Home,
+  schedule, end-to-end, `today_qa`, built reports, form review):
+  America/Chicago 266 passed; Australia/Sydney 263 passed and 3 skipped,
+  after the fix.
+- Screenshots: 3 passed.
+
+**Verdict.** S08-9 is Done. Every Sprint 8 story in this report is Done.
+S08-10 and S08-11 stay Done after their follow-ups.
+
+**Shots for the owner (light).** The four that best show v0.7.2:
+- `01-home-light.png`: one practice list, met activities first,
+  "Started", and the report row.
+- `12-log-form-light.png`: the short Log work form, "Acres", and Save
+  under the thumb.
+- `25-tally-light.png`: the tally readable with the phone in light mode,
+  with Finish and Species in the bottom row.
+- `60-report-light.png`: one recommendation card, green "Source" links,
+  and Build PDF pinned.
+
+**T3 (round 3).** No "(as built)" test was added or removed. The seven
+from Sprint 7 remain.
