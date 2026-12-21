@@ -4,7 +4,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
+import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
 import 'package:wildlife_plan_tracker/features/map/map_layers_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
 
 import '../../support/feature_helpers.dart';
 
@@ -89,5 +91,55 @@ void main() {
   ) async {
     await _propertyMap(tester, stored: 'yes');
     expect(_zoomIn, findsNothing);
+  });
+
+  group('QA S08-12 (2026-12-21)', () {
+    // The "All properties" map reads the same switch: off on a fresh
+    // install, and its own "Map layers" sheet turns it on for both maps.
+    testWidgets('QA S08-12 Q285: on a fresh install the "All properties" map '
+        'has no "+" or "−"; "Zoom buttons" in its "Map layers" shows them, '
+        'and then on the property map too', (tester) async {
+      final f = FeatureTestApp(zoomButtons: false);
+      final home = await f.app.addProperty('Home Ranch', county: 'Llano');
+      await f.app.setLastProperty(home.id);
+      await f.app.properties.setBoundary(home.id, rectangle);
+      final other = await f.app.addProperty('Bar B');
+      await f.app.properties.setMapPoint(other.id, gp(30.6012, -98.4123));
+      await f.pump(tester);
+      await openMapTab(tester);
+      expect(_zoomIn, findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(PropertyTitle),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('switcher-all-properties')));
+      await tester.pumpAndSettle();
+      expect(find.byType(OverviewMap), findsOneWidget);
+      expect(_zoomIn, findsNothing);
+      expect(_zoomOut, findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('overview-map-layers')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('map-layers-county-lines')),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(_zoomSwitch).value, isFalse);
+      await tester.tap(_zoomSwitch);
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(_zoomSwitch)).pop();
+      await tester.pumpAndSettle();
+      expect(_zoomIn, findsOneWidget);
+      expect(_zoomOut, findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(OverviewMap), findsNothing);
+      expect(_zoomIn, findsOneWidget);
+      expect(_zoomOut, findsOneWidget);
+    });
   });
 }
