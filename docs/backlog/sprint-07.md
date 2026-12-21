@@ -5508,6 +5508,24 @@ Found by the owner on v0.7.0 (Pixel 10, Android 17): "Build PDF" says only "The 
 - Next: the owner builds once on v0.7.1 and sends "Details"; the emulator job's first run says whether Android itself fails.
 
 
+### S07-31 "Counts as" says what a census entry counts
+
+Status: Todo
+Traces: LOG-1, CEN-1, Q280 (owner, 2026-12-21: "Both"); `docs/design/nest-boxes.md` (sprint-08) section 8, N6
+Added by the main session on 2026-12-21. For v0.7.1.
+
+As a landowner logging a count, I want "Counts as" to name what it counts,
+so that "1 each" doesn't read as nonsense.
+
+**Acceptance criteria**
+
+1. Given a census form whose practice's unit is `each`, then "Counts as"
+   reads "1 count" for a spotlight count, "1 observation", "1 survey" and
+   "1 harvest record" (plural for more than one); other units are unchanged,
+   and nothing stored changes. [widget]
+2. Given the Entry screen and the entry tile, then they use the same words.
+   [widget]
+
 ## Out of scope for v0.7.0
 
 What a reader might expect here, and where it goes instead.
@@ -5577,24 +5595,6 @@ nothing is built differently while it is open. Q264 is the next number.)
 | Q261 | The architect (added 2026-12-14; QA round 1's observation 2) | A reading may be 0 yards ("Fields and their rules", 0 to 999), so a measurement whose readings total 0 yards is readable: rule 5 gives 0 visible acres, and the run's and the season's acres per deer read "0.00" rather than absent. Entered acres can't be 0 (the field and S07-1's CHECK say over 0), and D60 makes a figure absent rather than zero or infinite when its divisor is 0, but says nothing of a numerator of 0. Is 0 visible acres "no acres"? A half-entered list can start with zeros (Q260 writes stop by stop). | Yes: rule 5 gives none when the readings total 0 yards, so the entered acres apply, else none, and the figure is absent with "No visible acres for this route", as for entered acres, which must be over 0. A list that totals more than 0 is read as today. S07-16, the story that makes readings enterable, carries the change in `route_rules.dart` with a test, and deletes QA's "(as built, observation 2)" test (T3); if S07-16 is cut, the change is one line of S07-3's rule and its test, as a story of its own | As built: 0 yards give 0 acres and "0.00". No v0.7.0 form writes readings until S07-16, so no user meets it before then; QA's "(as built, observation 2)" test in `route_rules_qa_test.dart` stays until this is answered |
 | Q262 | The architect (added 2026-12-14; QA round 2's observation 11) | A blob passes v7's TEXT CHECKs (`length(trim(x, …)) > 0` on the keys, the date GLOB on `effective_from`), as it would every TEXT column in the schema, and drift reads a TEXT column as a `String`. Only a hand-edited backup or a later merge can store one. Should v7's new tables gain `typeof(x) = 'text'` in their TEXT CHECKs before v0.7.0 ships (once it ships, a CHECK can't change without rebuilding the table), or is it the sync design pass's, with v0.6.0 observation 3? And does a typed read of such a row throw, as `documents.size_bytes` did before S07-17? | Leave v7's CHECKs as they are (S07-1 is Done, and its CHECKs are D63's for numbers): a TEXT type CHECK on the five new tables alone would leave every older table's TEXT columns open and give two rules. The sync design pass decides one rule for every table, with observation 3: refuse such values where rows enter (a restore and a merge), or add the CHECKs in the sync sprint's schema step. Before v1.0, a hand-edited backup is outside O15's promise | No change: S07-1 stays Done and no story changes a CHECK. If the architect answers "add the CHECKs now", that is a change to `_from6To7` before v0.7.0 ships, as a new story |
 | Q263 | The owner (added 2026-12-16; QA's observation 20; **answered 2026-12-18, O84: yes, move "Location on map" up under "Observed from"; the analyst writes the story**) | On the observation form ("Log work", "Incidental observations"), "Observed from" and the counts come first, then the date, "Observers", notes, "Location on map" and photos. The app suggests "Observed from" from the place chosen in "Location on map" (a feeder suggests "Feeder"), but the two are far apart on the screen. Should "Location on map" move up, right under "Observed from"? | Yes: put "Location on map" directly under "Observed from", as a spotlight count puts its "Route" near the top. The two say where you were, and picking the place fills in "Observed from". It changes the order on the screen only, nothing saved, and is about an hour's work as a new story | As built (S07-10 AC2): the order above. If the owner says yes, the change is a small story in the next batch; if no, observation 20 closes with no change |
-
-### S07-31 "Counts as" says what a census entry counts
-
-Status: Todo
-Traces: LOG-1, CEN-1, Q280 (owner, 2026-12-21: "Both"); `docs/design/nest-boxes.md` (sprint-08) section 8, N6
-Added by the main session on 2026-12-21. For v0.7.1.
-
-As a landowner logging a count, I want "Counts as" to name what it counts,
-so that "1 each" doesn't read as nonsense.
-
-**Acceptance criteria**
-
-1. Given a census form whose practice's unit is `each`, then "Counts as"
-   reads "1 count" for a spotlight count, "1 observation", "1 survey" and
-   "1 harvest record" (plural for more than one); other units are unchanged,
-   and nothing stored changes. [widget]
-2. Given the Entry screen and the entry tile, then they use the same words.
-   [widget]
 
 ### The architect's answers in full
 
