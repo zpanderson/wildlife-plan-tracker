@@ -27,12 +27,21 @@ foundation is merged.
 | S08-3 The tally reads its own theme; Finish and Species in the bottom row; larger labels; stays dark | S | C1, C3, C4, Q287 | Dev 1 | Todo |
 | S08-4 Log work form: essentials first, the rest under "More details" | M | L2, L4, L7, Q289 | Dev 1, after S08-2 | Todo |
 | S08-5 Count form: start first, rules and weather folded | M | C2, C5, C7 | Dev 1, after S08-2 | Todo |
-| S08-6 Sources are a short link | S | H3, E2 (part), A2 (part), change 3 | Dev 2 | Todo |
-| S08-7 Destructive buttons look destructive | S | E3, I3 | Dev 2 | Todo |
-| S08-8 Plain words (labels and messages only) | S | L6, R4, A5, I1, P1, H7 | Dev 2 | Todo |
-| S08-9 Units say what is counted ("12 of 12 boxes", else "done"), including the report PDF's "1 each" | S to M | U1, L3, Q280, Q283 | Dev 2 | Todo |
+| S08-6 Sources are a short link | S | H3, E2 (part), A2 (part), change 3 | Dev 2 | Ready for QA |
+| S08-7 Destructive buttons look destructive | S | E3, I3 | Dev 2 | Ready for QA |
+| S08-8 Plain words (labels and messages only) | S | L6, R4, A5, I1, P1, H7 | Dev 2 | Ready for QA |
+| S08-9 Units say what is counted ("12 of 12 boxes", else "done"), including the report PDF's "1 each" | S to M | U1, L3, Q280, Q283 | Dev 2 | Ready for QA |
 | S08-10 Home: each practice once, grouped by activity, due this month first, every row logs work; the list clears Log work; the year control hides with one year | M | H1, H2, H4, H5, H6, H8, Q284 | Dev 2, after S08-1 and S08-2 | Todo |
 | S08-11 Report screen: Build PDF pinned, parts collapsed, one mismatch card | L | A1 to A4 | Dev 2, after S08-2 | Todo |
-| S08-12 Map: + and − off by default, a switch in the layers sheet | S | Q285 | Dev 2 | Todo |
+| S08-12 Map: + and − off by default, a switch in the layers sheet | S | Q285 | Dev 2 | Ready for QA |
+
+
+**Handoffs (Developer 2, 2026-12-21; screenshots: `UX_SHOTS_DIR` run of `screens_test.dart`, after shots in the scratchpad `ux-after-2`).**
+
+- **S08-6:** every source is one short "Source" link (`SourceLink` in `core/widgets/advice_view.dart`, also for the 3-of-7 card's `ReferenceLink`); its tooltip is the full citation, and a tap opens a sheet with the citation, the host and "Open source" (offline still reads the citation). Medium weight, not underlined. Tests: `advice_view_test` S08-6 group, `advice_sources_test` H3, `report_screen_test` change 3; old finders moved to `test/support/source_links.dart`. Shots: `01-home`, `14-log-count`, `22-entry-count-scrolled`, `60-report`. The 3-of-7 card's state label now wraps (half the row at most): with the shorter card it overflowed at 2x text.
+- **S08-7:** `core/widgets/destructive.dart` (error color, text and outlined). On every delete, remove, discard, clear and replace dialog verb, and on Delete practice, Delete boundary, Delete measurement, Remove (feature, change, map point), the PDF row's Delete and Backup's "Restore from a backup" (I3; its two explanations are body size now). Tests: `destructive_test`, `built_reports_test` and `backup_screen_test` S08-7. Shots: `24-entry-delete-dialog`, `70-backup`. The tally's dialogs are untouched (Developer 1).
+- **S08-8:** labels only, no stored word: "Who did it" (L6), "Work that isn't in the plan" (L6; row subtitle "Pick the activity it was for"), "Species you count" and "Other species" (R4), the long-answer note (A5, keeps the page count), import step 1 (I1; types stay in the picker's error), the plan's "40 acres a year" with the window and frequency only when they say something (P1), and no "Year-round" on Home's and the agenda's rows (H7). Pinned tests updated with dated comments. Shots: `01-home`, `12-log-form`, `30-plan`, `55-species`, `80-import-step-1`.
+- **S08-9:** `CountWord` and `amountWord` (`core/domain/count_word.dart`); `practices.json` version 6 adds an optional `countWord` to the 21 `each` practices (bad or missing reads as absent; v5 kept as a test fixture). Home, the agenda, the plan, the entries, the form's suffix, the report's work lines (census entries now "1 count", from their record) and the form's per-practice amounts read "12 of 12 boxes", else "done". Not stored (D6). Reminders' text still reads "done" for `each` (the reminder sync has no catalog). Tests: `count_word_test`, `catalog_test` S08-9. Shots: `03-home-end` ("2 of 3 counts"; the demo's other practices are typed by hand, so they read "done"), `19-log-nest-boxes`, `20-entries`, `30-plan`.
+- **S08-12:** "+" and "−" are off until "Zoom buttons" is turned on in "Map layers" (`map.zoomButtons` in `local_settings`, per phone, no schema change). The property map gets a "Map layers" app bar button whose sheet has only that switch (no county lines, O44); the overview's sheet has both. Map tests that measure the full button stack run with `TestApp(mapZoomButtons: true)`; the default is pinned in `zoom_buttons_test`. Shots: `40-map`.
 
 Batch 3 of the review waits for the next UX pass.

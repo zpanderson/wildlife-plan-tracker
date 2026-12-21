@@ -48,12 +48,15 @@ class PracticeRow extends StatelessWidget {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    Text(
-                      practice.window.label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    // The window only when there is one (S08-8 H7): no
+                    // "Year-round" on every row.
+                    if (!practice.window.coversWholeYear)
+                      Text(
+                        practice.window.label,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

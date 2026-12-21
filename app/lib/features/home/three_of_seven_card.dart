@@ -73,19 +73,27 @@ class _ActivityStateRow extends StatelessWidget {
     return Padding(
       key: ValueKey('activity-state-${activity.name}'),
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 12),
-          Expanded(child: Text(activity.label)),
-          const SizedBox(width: 8),
-          Text(
-            state.label,
-            style: state == ActivityState.notInPlan
-                ? TextStyle(color: scheme.onSurfaceVariant)
-                : null,
-          ),
-        ],
+      // The state wraps within at most half the row, so a short card (its
+      // source is a short link since S08-6) never overflows at large text.
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 12),
+            Expanded(child: Text(activity.label)),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+              child: Text(
+                state.label,
+                textAlign: TextAlign.end,
+                style: state == ActivityState.notInPlan
+                    ? TextStyle(color: scheme.onSurfaceVariant)
+                    : null,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

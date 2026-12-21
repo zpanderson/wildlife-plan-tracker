@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../catalog/catalog_provider.dart';
 import '../data/mappers.dart';
 import '../data/watch_providers.dart';
 import '../domain/dashboard.dart';
@@ -29,11 +30,18 @@ final propertyPlansProvider = Provider.autoDispose
       final practices = ref.watch(savedPracticesProvider(propertyId));
       final pending = _pending([versions, practices]);
       if (pending != null) return pending;
+      // What each practice counts (S08-9): its catalog word, once the
+      // catalog has loaded; until then, or if it fails, "done".
+      final catalog = ref.watch(catalogProvider).value;
       final byVersion = <String, List<PlannedPracticeInfo>>{};
       for (final practice in practices.requireValue) {
         byVersion
             .putIfAbsent(practice.planVersionId, () => [])
-            .add(practice.toInfo());
+            .add(
+              practice.toInfo(
+                countWord: catalog?.countWordOf(practice.catalogKey),
+              ),
+            );
       }
       return AsyncData(
         PropertyPlans(

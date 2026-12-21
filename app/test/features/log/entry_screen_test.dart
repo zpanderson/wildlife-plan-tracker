@@ -1,3 +1,5 @@
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by".
 import 'dart:async';
 
 // S02-14: the Entry screen, editing an entry and deleting it, showing who
@@ -239,10 +241,7 @@ void main() {
         expect(fieldTexts(tester, 'amount'), ['Amount', '12.5 acres']);
         expect(fieldTexts(tester, 'hours'), ['Hours worked', '3.5 hours']);
         expect(fieldTexts(tester, 'cost'), ['Cost', r'$1,250.00']);
-        expect(fieldTexts(tester, 'performed-by'), [
-          'Performed by',
-          'Jane Doe',
-        ]);
+        expect(fieldTexts(tester, 'performed-by'), ['Who did it', 'Jane Doe']);
         expect(fieldTexts(tester, 'notes'), [
           'Notes',
           'North pasture, second pass',
@@ -452,7 +451,7 @@ void main() {
       expect(textFieldOf(tester, 'Amount').controller!.text, '12.5');
       expect(textFieldOf(tester, 'Hours worked').controller!.text, '3.5');
       expect(textFieldOf(tester, 'Cost').controller!.text, '1,250.50');
-      expect(textFieldOf(tester, 'Performed by').controller!.text, 'Jane Doe');
+      expect(textFieldOf(tester, 'Who did it').controller!.text, 'Jane Doe');
       expect(textFieldOf(tester, 'Notes').controller!.text, 'North pasture');
       // The practice and activity are shown as text, not fields.
       final header = find.byKey(const ValueKey('log-header'));
@@ -637,7 +636,7 @@ void main() {
           ('Hours worked', '10,000.01', 'Use 10,000 or less'),
           ('Cost', '-0.01', 'Enter a cost of 0 or more'),
           ('Cost', '1.005', 'Use at most 2 decimal places'),
-          ('Performed by', 'x' * 101, 'Use 100 characters or fewer'),
+          ('Who did it', 'x' * 101, 'Use 100 characters or fewer'),
           ('Notes', 'x' * 2001, 'Use 2,000 characters or fewer'),
         ];
         for (final (label, text, message) in blocks) {

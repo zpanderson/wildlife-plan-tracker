@@ -1,4 +1,5 @@
 import 'activity.dart';
+import 'count_word.dart';
 import 'entry_rules.dart';
 import 'formatting.dart' as formatting;
 import 'plan_rules.dart';
@@ -76,13 +77,14 @@ final class PracticeProgress {
     return value > 1.0 ? 1.0 : value;
   }
 
-  /// "40 of 60 acres" (LOG-6); null without a target.
+  /// "40 of 60 acres" (LOG-6), "12 of 12 boxes" or "2 of 3 done" for
+  /// `each` (S08-9); null without a target.
   String? get progressLabel {
     final target = practice.targetAmount;
     if (!hasTarget || target == null) return null;
     return '${formatting.formatNumber(loggedTotal)} of '
         '${formatting.formatNumber(target)} '
-        '${practice.unit.label}';
+        '${amountWord(practice.unit, target, word: practice.countWord)}';
   }
 
   /// "No entries", "1 entry" or `"<n> entries"`.

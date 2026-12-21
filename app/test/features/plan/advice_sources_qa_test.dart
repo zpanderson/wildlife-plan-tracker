@@ -4,6 +4,8 @@
 // Recommendation, with links opened through the real BrowserLinkOpener on
 // TestApp's fake network check and launcher, and the guidelines in both
 // themes. Reads use plain queries.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -35,6 +37,7 @@ import '../../support/fixture_ecoregions.dart';
 import '../../support/home_helpers.dart';
 import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 final _references = diskReferences();
 final _rule = _references.byId('three_of_seven_rule')!;
@@ -165,7 +168,7 @@ void _expectCoverage(WidgetTester tester, int n) {
   final scheme = Theme.of(tester.element(banner)).colorScheme;
   expect(_in(banner, find.text(_covers(n))), findsOneWidget, reason: '$n');
   expect(_in(banner, find.text(recommendationLabel)), findsOneWidget);
-  expect(_in(banner, find.text(_ruleLink)), findsOneWidget);
+  expect(_in(banner, sourceLink(_ruleLink)), findsOneWidget);
   expect(
     _in(
       banner,
@@ -195,17 +198,17 @@ void main() {
         // Four activities and three on track: no other advice on Home.
         expect(find.byType(AdviceView), findsNothing);
         expect(find.text(recommendationLabel), findsNothing);
-        final link = _in(threeOfSevenCard(), find.text(_cardLink));
+        final link = _in(threeOfSevenCard(), sourceLink(_cardLink));
         expect(link, findsOneWidget);
 
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(app.launcher.calls, [
           (url: Uri.parse(_rule.url), mode: LaunchMode.externalApplication),
         ]);
         expect(find.text(LinkMessages.offline), findsNothing);
 
         app.network.online = false;
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(app.launcher.calls, hasLength(1));
         expect(find.text(LinkMessages.offline), findsOneWidget);
         await tester.tap(
@@ -241,15 +244,15 @@ void main() {
         await app.pump(tester);
         expect(find.text('3 of 7'), findsOneWidget);
         expect(find.text('Minimum met'), findsOneWidget);
-        expect(_in(threeOfSevenCard(), find.text(_cardLink)), findsOneWidget);
+        expect(_in(threeOfSevenCard(), sourceLink(_cardLink)), findsOneWidget);
         expect(
-          tester.getTopLeft(find.text(_cardLink)).dy,
+          tester.getTopLeft(sourceLink(_cardLink)).dy,
           greaterThan(tester.getBottomLeft(find.text('Minimum met')).dy),
         );
 
         await chooseYear(tester, 2025);
         expect(find.text('Minimum not met'), findsOneWidget);
-        expect(_in(threeOfSevenCard(), find.text(_cardLink)), findsOneWidget);
+        expect(_in(threeOfSevenCard(), sourceLink(_cardLink)), findsOneWidget);
       },
     );
 
@@ -321,7 +324,7 @@ void main() {
           } else {
             expect(find.textContaining('This plan covers'), findsNothing);
             expect(find.text(recommendationLabel), findsNothing);
-            expect(find.text(_ruleLink), findsNothing);
+            expect(sourceLink(_ruleLink), findsNothing);
             expect(find.byType(AdviceView), findsNothing);
           }
           final next = tester.widget<FilledButton>(
@@ -353,9 +356,9 @@ void main() {
         ]);
         await app.pump(tester);
         _expectCoverage(tester, 2);
-        await tapVisible(
+        await openSource(
           tester,
-          _in(find.byType(CoverageBanner), find.text(_ruleLink)),
+          _in(find.byType(CoverageBanner), sourceLink(_ruleLink)),
         );
         expect(app.launcher.calls, [
           (url: Uri.parse(_rule.url), mode: LaunchMode.externalApplication),
@@ -422,7 +425,7 @@ void main() {
             _in(_onTrack(), find.text(recommendationLabel)),
             findsOneWidget,
           );
-          expect(_in(_onTrack(), find.text(_ruleLink)), findsOneWidget);
+          expect(_in(_onTrack(), sourceLink(_ruleLink)), findsOneWidget);
           expect(
             _in(_onTrack(), find.byIcon(Icons.warning_amber)),
             findsOneWidget,
@@ -475,8 +478,8 @@ void main() {
             brightness,
           );
           _expectCoverage(tester, 3);
-          expect(_in(_onTrack(), find.text(_ruleLink)), findsOneWidget);
-          expect(find.text(_cardLink), findsOneWidget);
+          expect(_in(_onTrack(), sourceLink(_ruleLink)), findsOneWidget);
+          expect(sourceLink(_cardLink), findsOneWidget);
           for (final link in find.byType(TextButton).evaluate()) {
             expect(
               tester.getSize(find.byWidget(link.widget)).height,
@@ -554,7 +557,7 @@ void main() {
             await tester.enterText(field('Wildlife acres'), '10');
             await tester.pumpAndSettle();
 
-            final link = _in(field('Wildlife acres'), find.text(_noteLink));
+            final link = _in(field('Wildlife acres'), sourceLink(_noteLink));
             expect(link, findsOneWidget);
             await tester.ensureVisible(link);
             await tester.pumpAndSettle();
@@ -602,7 +605,7 @@ void main() {
               sourced ? findsNothing : findsOneWidget,
             );
             expect(
-              _in(advice, find.textContaining('Source: ')),
+              _in(advice, sourceLinkContaining('Source: ')),
               sourced ? findsOneWidget : findsNothing,
             );
             final save = tester.widget<TextButton>(
@@ -645,7 +648,7 @@ void main() {
         await tapVisible(tester, find.text('Continue'));
         final wildlife = field('Wildlife acres');
         final notice = find.byKey(const ValueKey('acreage-notice'));
-        final link = _in(wildlife, find.text(_noteLink));
+        final link = _in(wildlife, sourceLink(_noteLink));
 
         Future<void> type(String text) async {
           await tester.ensureVisible(wildlife);
@@ -691,7 +694,7 @@ void main() {
         expect(_in(wildlife, find.byType(TextButton)), findsNothing);
 
         await type('99.99');
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(app.launcher.calls, [
           (
             url: Uri.parse(
@@ -741,7 +744,7 @@ void main() {
           '$minimumAcreageExplanation $checkDistrictEnding',
         );
         expect(
-          _in(field('Wildlife acres'), find.text(_noteLink)),
+          _in(field('Wildlife acres'), sourceLink(_noteLink)),
           findsOneWidget,
         );
       },
@@ -912,7 +915,7 @@ void main() {
           expect(
             _in(
               advice,
-              find.text('Source: ${practice.references.first.title}'),
+              sourceLink('Source: ${practice.references.first.title}'),
             ),
             findsOneWidget,
             reason: name,

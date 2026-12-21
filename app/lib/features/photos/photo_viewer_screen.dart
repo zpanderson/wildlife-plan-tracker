@@ -11,6 +11,7 @@ import '../../core/domain/photos/photo_screening.dart';
 import '../../core/widgets/photo_list.dart';
 import '../../core/widgets/photo_section.dart';
 import 'caption_dialog.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The full-screen photo viewer (S03-16 AC6 to AC10, S03-17 AC3), outside
 /// the shell. One viewer with two modes: a form's photos in memory
@@ -173,6 +174,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
             child: const Text(deletePhotoCancel),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(deletePhotoConfirm),
           ),

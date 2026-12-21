@@ -7,6 +7,7 @@ import '../../core/domain/map/placement_texts.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/change_date.dart';
 import 'place_change_box.dart';
+import '../../core/widgets/destructive.dart';
 
 /// What the boundary's delete box answered (S05-8 AC2, AC5): "No boundary
 /// from" a date, "No boundary yet" until a date (a past year), or "Remove
@@ -315,6 +316,7 @@ class _BoundaryAnswersState extends State<_BoundaryAnswers>
         'boundary-remove-every-year',
         BoundaryBoxTexts.removeFromEveryYear,
         () => _close(const BoundaryDeleteAnswer.fromEveryYear()),
+        destructive: true,
       ),
       const SizedBox(height: 4),
       const Text(
@@ -436,13 +438,20 @@ class _BoundaryAnswersState extends State<_BoundaryAnswers>
         child: Text(label),
       );
 
-  Widget _secondary(String key, String label, VoidCallback onPressed) =>
-      OutlinedButton(
-        key: ValueKey(key),
-        style: OutlinedButton.styleFrom(minimumSize: _tall),
-        onPressed: onPressed,
-        child: Text(label),
-      );
+  Widget _secondary(
+    String key,
+    String label,
+    VoidCallback onPressed, {
+    bool destructive = false,
+  }) => OutlinedButton(
+    key: ValueKey(key),
+    style: destructive
+        ? destructiveOutlinedStyle(context)
+              .merge(OutlinedButton.styleFrom(minimumSize: _tall))
+        : OutlinedButton.styleFrom(minimumSize: _tall),
+    onPressed: onPressed,
+    child: Text(label),
+  );
 
   Widget _changeDateButton(PlaceAnswer answer) => Align(
     alignment: AlignmentDirectional.centerStart,

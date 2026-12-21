@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -257,6 +258,28 @@ void main() {
       );
       expect(w.app.store.deleted, isEmpty);
       expect(find.byType(SnackBar), findsNothing);
+    });
+    testWidgets('S08-7 E3: the row\'s "Delete" and the dialog\'s "Delete" '
+        'are in the error color; "Cancel" is not', (tester) async {
+      await w.seedRanch();
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      await openReport(tester);
+      Color? colorOf(Finder text) =>
+          tester.renderObject<RenderParagraph>(text).text.style?.color;
+      await showInReview(tester, inRow(built, 'Delete'));
+      final error = Theme.of(tester.element(row(built))).colorScheme.error;
+      expect(colorOf(inRow(built, 'Delete')), error);
+      expect(colorOf(inRow(built, 'Share')), isNot(error));
+      await tapInRow(tester, built, 'Delete');
+      final dialog = find.byType(AlertDialog);
+      expect(
+        colorOf(find.descendant(of: dialog, matching: find.text('Delete'))),
+        error,
+      );
+      expect(
+        colorOf(find.descendant(of: dialog, matching: find.text('Cancel'))),
+        isNot(error),
+      );
     });
   });
 

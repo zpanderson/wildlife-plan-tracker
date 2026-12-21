@@ -178,7 +178,8 @@ void main() {
       expect(detail.title, 'Counted turkeys');
       expect(detail.dateText, 'Dec 1, 2025 – Dec 3, 2025');
       expect(detail.activity, Activity.census);
-      expect(detail.amountText, '4 each');
+      // S08-9 (2026-12-21, Q283): unplanned work counted `each` has no word.
+      expect(detail.amountText, '4 done');
       expect(detail.costText, r'$0.00');
       expect(detail.isUnplanned, isTrue);
       expect(detail.isLate, isTrue);

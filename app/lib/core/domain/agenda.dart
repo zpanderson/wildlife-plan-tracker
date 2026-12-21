@@ -164,10 +164,10 @@ const maxRecentEntries = 5;
 
 /// An agenda row's subtitle (S02-18 AC2): "`<activity>` · `<window>`", then
 /// " · `<tag>`" when it has one, e.g. "Habitat control · Dec–Mar · Opens this
-/// month".
+/// month". The window only when there is one: no "Year-round" (S08-8 H7).
 String agendaSubtitle(AgendaItem item) => [
   item.practice.activity.label,
-  item.practice.window.label,
+  if (!item.practice.window.coversWholeYear) item.practice.window.label,
   if (item.tag case final tag?) tag.label,
 ].join(' · ');
 

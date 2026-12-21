@@ -815,7 +815,8 @@ void main() {
       expect(form[_k('water.watering_facilities.checked')]!.isChecked, isTrue);
       expect(
         form[_k('water.watering_facilities.additional')]!.value,
-        '3 entries, 3 each, 6 hours, May 1 to May 3, 2026. '
+        // S08-9 (2026-12-21, Q283): `each` with no word reads "done".
+        '3 entries, 3 done, 6 hours, May 1 to May 3, 2026. '
         'See Work by activity.',
       );
       final item = form.items.singleWhere(

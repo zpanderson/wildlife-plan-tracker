@@ -24,6 +24,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/attachments.dart';
 import '../../core/domain/census/census_amount.dart';
+import '../../core/domain/count_word.dart';
 import '../../core/domain/census/census_kinds.dart';
 import '../../core/domain/census/census_texts.dart';
 import '../../core/domain/document_kind.dart';
@@ -60,6 +61,7 @@ import 'census/tally_screen.dart' show replaceWithTally;
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The "Log work" form (S01-11 AC3–AC11): for the planned practice
 /// [practiceKey] of the shown year's plan, or for unplanned work under
@@ -310,6 +312,7 @@ class EditEntryScreen extends ConsumerWidget {
               activity: saved.activity,
               unit: saved.unit ?? latest?.unit,
               catalogKey: latest?.catalogKey,
+              countWord: latest?.countWord,
             ),
       activity: saved.activity,
       saved: saved,
@@ -328,6 +331,7 @@ typedef _Planned = ({
   Activity activity,
   PracticeUnit? unit,
   String? catalogKey,
+  CountWord? countWord,
 });
 
 _Planned _plannedOf(PlannedPracticeInfo practice) => (
@@ -336,6 +340,7 @@ _Planned _plannedOf(PlannedPracticeInfo practice) => (
   activity: practice.activity,
   unit: practice.unit,
   catalogKey: practice.catalogKey,
+  countWord: practice.countWord,
 );
 
 class _EntryForm extends ConsumerStatefulWidget {
@@ -1509,6 +1514,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             child: const Text(keepEditingLabel),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(discardLabel),
           ),
@@ -1739,9 +1745,18 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             decoration:
                 _decoration(part == null ? 'Amount' : CensusTexts.countsAs)
                     .copyWith(
-                      // S07-31 AC1: "1 count", "2 observations".
+                      // S07-31 AC1: "1 count", "2 observations"; S08-9
+                      // (L3): what the practice counts, "boxes" or "done",
+                      // never "each".
                       suffixText: part == null
-                          ? practice.unit?.label
+                          ? switch (practice.unit) {
+                              final unit? => amountWord(
+                                unit,
+                                readPositiveNumber(_amount.text).value ?? 2,
+                                word: practice.countWord,
+                              ),
+                              null => null,
+                            }
                           : censusUnitWord(
                               practice.unit,
                               part.kind,
@@ -1810,7 +1825,9 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       autovalidateMode: AutovalidateMode.onUserInteraction,
       controller: _performedBy,
       decoration: _decoration(
-        part == null ? 'Performed by' : censusPerformedByLabel(part.kind),
+        part == null
+            ? EntryTexts.performedBy
+            : censusPerformedByLabel(part.kind),
       ),
       validator: (_) => _error(EntryField.performedBy),
       textCapitalization: TextCapitalization.words,

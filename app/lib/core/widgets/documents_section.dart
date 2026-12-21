@@ -17,6 +17,7 @@ import '../domain/plan_document.dart';
 import '../platform/document_opener.dart';
 import '../platform/photo_source.dart';
 import 'add_photos_sheet.dart';
+import 'destructive.dart';
 
 /// "Receipts and documents" on an entry, and "Documents" on the property
 /// (S03-18 AC1, AC3, AC5, AC9): a row per item, the section's buttons, and
@@ -72,6 +73,7 @@ class DocumentsSection extends StatelessWidget {
             child: const Text(removeDocumentCancel),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(removeDocumentLabel),
           ),

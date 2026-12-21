@@ -1,6 +1,8 @@
 // S02-8 AC2–AC4 and AC6–AC8: wildlife acres limited to total acres, and the
 // ecoregion's minimum acreage note, on the property form and the wizard's
 // property step, with fixture ecoregion data (not the real values).
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/property_input.dart';
 
 import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 const cantExceed = "Wildlife acres can't be more than total acres";
 const blacklandNote =
@@ -216,7 +219,7 @@ void main() {
         expect(
           find.descendant(
             of: buttons,
-            matching: find.textContaining(
+            matching: sourceLinkContaining(
               'Source: Guidelines for Qualification',
             ),
           ),

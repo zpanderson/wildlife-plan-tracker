@@ -19,6 +19,7 @@ import '../../core/widgets/asked.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'boundary_change_box.dart';
 import 'map_data.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The property boundary's texts (S03-12).
 abstract final class BoundaryTexts {
@@ -472,7 +473,7 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet>
                   label: const Text(BoundaryTexts.useAsTotalAcres),
                 ),
               OutlinedButton.icon(
-                style: outlined,
+                style: destructiveOutlinedStyle(context).merge(outlined),
                 onPressed: _busy || !changeable ? null : _delete,
                 icon: const Icon(Icons.delete_outline),
                 label: const Text(BoundaryTexts.delete),

@@ -2,6 +2,8 @@
 // part (entry_form_screen.dart), the row "Add counts or a harvest record"
 // and its choice (kind_choice_sheet.dart), the Other survey part
 // (other_survey_part.dart) and its counts table (counts_table.dart).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by".
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -259,7 +261,7 @@ void main() {
       expect(appBarText('Edit entry'), findsOneWidget);
       expect(otherSurveyPart, findsNothing);
       expect(censusRow, findsNothing);
-      expect(field('Performed by'), findsOneWidget);
+      expect(field('Who did it'), findsOneWidget);
     });
   });
 
@@ -301,11 +303,11 @@ void main() {
 
       expect(otherSurveyPart, findsNothing);
       expect(censusRow, findsOneWidget);
-      expect(field('Performed by'), findsOneWidget);
+      expect(field('Who did it'), findsOneWidget);
       expect(field('Amount'), findsOneWidget);
       expect(dateRange, findsOneWidget);
 
-      await tester.enterText(field('Performed by'), 'Ana and Luis');
+      await tester.enterText(field('Who did it'), 'Ana and Luis');
       await tapSave(tester);
 
       final saved = (await liveEntries(app)).single;
@@ -726,7 +728,7 @@ void main() {
       expect(dateField('Start date'), findsNothing);
       expect(dateRange, findsNothing);
       expect(field('Observers'), findsOneWidget);
-      expect(field('Performed by'), findsNothing);
+      expect(field('Who did it'), findsNothing);
       expect(partTop, lessThan(tester.getTopLeft(field('Observers')).dy));
       expect(moreDetails, findsOneWidget);
       for (final label in ['Counts as', 'Hours worked', 'Cost']) {

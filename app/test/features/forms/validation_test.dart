@@ -2,6 +2,8 @@
 // are checked again, Save and Next reveal the first error, owners can't
 // repeat, and acreage over the property's total gets a warning. Also the
 // practice editor's dropdowns on a 320 dp screen with large text.
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -117,7 +119,7 @@ Future<TestApp> openLogForm(
   await tester.tap(find.widgetWithText(FloatingActionButton, 'Log work'));
   await tester.pumpAndSettle();
   if (unplanned) {
-    await tapVisible(tester, find.text('Unplanned work'));
+    await tapVisible(tester, find.text("Work that isn't in the plan"));
     await tapVisible(tester, find.text(Activity.habitatControl.label).last);
   } else {
     await tapVisible(tester, find.text('Brush management'));

@@ -42,6 +42,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
+import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart'
+    show sourceLinkLabel;
 import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
 import 'package:wildlife_plan_tracker/core/widgets/county_picker_screen.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_switcher_sheet.dart';
@@ -838,6 +840,22 @@ final barSurfaces = <BarSurface>[
       (w) => AppRoutes.editEntry(w.entry.id),
       (_) => find.widgetWithText(OutlinedButton, 'Add photos'),
     ),
+  ),
+  // S08-6 (2026-12-21): a "Source" link's citation sheet, from the 3-of-7
+  // card on Home.
+  BarSurface(
+    'A source\'s citation',
+    'sheet core/widgets/advice_view.dart showSourceSheet',
+    shows: find.byKey(const ValueKey('source-sheet')),
+    open: (tester, w) async {
+      await w.pump(tester);
+      final link = find.descendant(
+        of: find.byKey(const ValueKey('three-of-seven')),
+        matching: find.text(sourceLinkLabel),
+      );
+      await reveal(tester, link);
+      await tapVisible(tester, link);
+    },
   ),
   BarSurface(
     'Learn more',

@@ -19,6 +19,7 @@ import '../../core/widgets/asked.dart';
 import '../../core/widgets/change_date.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'map_data.dart' show mapFeaturesProvider;
+import '../../core/widgets/destructive.dart';
 
 /// What "Where it's been" asks the map to do once it and the feature's
 /// sheet have closed (S05-6 AC1, AC2, AC4): each names the row's
@@ -384,7 +385,7 @@ class _Row extends StatelessWidget {
             if (row.remove)
               OutlinedButton(
                 key: ValueKey('place-remove-$id'),
-                style: outlined,
+                style: destructiveOutlinedStyle(context).merge(outlined),
                 onPressed: onRemove,
                 child: const Text(PlaceListTexts.removeChange),
               ),

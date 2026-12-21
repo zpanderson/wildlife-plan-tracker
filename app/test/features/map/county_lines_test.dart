@@ -161,17 +161,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets("S04-45 AC1: a property's own map has no such button (O44)", (
-      tester,
-    ) async {
+    testWidgets("S04-45 AC1: a property's own map has no county lines switch "
+        '(O44)', (tester) async {
       final (f, _, _) = await twoPlaced();
       await f.app.settings.setValue(SettingKeys.mapCountyLines, 'true');
       await f.pump(tester);
       await openMapTab(tester);
       expect(overview, findsNothing);
       expect(find.byTooltip('Go to my location'), findsOneWidget);
-      expect(layersButton, findsNothing);
+      // S08-12 (2026-12-21): a property's map has "Map layers" in its app
+      // bar for the zoom buttons' switch (Q285), but no county lines
+      // switch in it (O44), and no overview map button.
       expect(find.byKey(const ValueKey('overview-map-layers')), findsNothing);
+      expect(layersButton, findsOneWidget);
+      await openLayers(tester);
+      expect(countySwitch, findsNothing);
+      expect(
+        find.byKey(const ValueKey('map-layers-zoom-buttons')),
+        findsOneWidget,
+      );
     });
 
     for (final brightness in Brightness.values) {

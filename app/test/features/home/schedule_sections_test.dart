@@ -1,3 +1,5 @@
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -104,7 +106,8 @@ void main() {
         ]);
         expect(textsIn(tester, scheduledRow(feeders)), [
           'Feeders and mineral supplements',
-          'Supplemental food · Year-round',
+          // S08-8 H7 (2026-12-21): no "Year-round"; the window only when there is one.
+          'Supplemental food',
           'Not started',
         ]);
         final rows = [burning, feeders, harvest];
@@ -377,7 +380,7 @@ void main() {
         find.text('Overdue practices'),
         find.text('Planned practices'),
         // "Retired practices" (S02-16) goes here: see the next test.
-        find.text('Unplanned work'),
+        find.text("Work that isn't in the plan"),
         find.text("Outside the plan's years"),
         find.text('Recent entries'),
       ];
@@ -438,7 +441,7 @@ void main() {
         find.text('Overdue practices'),
         find.text('Planned practices'),
         find.text('Retired practices'),
-        find.text('Unplanned work'),
+        find.text("Work that isn't in the plan"),
         find.text("Outside the plan's years"),
         find.text('Recent entries'),
       ];

@@ -1,4 +1,5 @@
 import '../catalog/property_location.dart';
+import '../domain/count_word.dart';
 import '../domain/document_kind.dart';
 import '../domain/entry_rules.dart';
 import '../domain/frequency.dart';
@@ -33,7 +34,9 @@ extension PlannedPracticeMapping on PlannedPractice {
 
   Frequency get frequency => Frequency.of(frequencyKind, frequencyCount);
 
-  PlannedPracticeInfo toInfo() => PlannedPracticeInfo(
+  /// The practice's info; [countWord] is what its catalog entry counts
+  /// (S08-9), for whoever has the catalog.
+  PlannedPracticeInfo toInfo({CountWord? countWord}) => PlannedPracticeInfo(
     practiceKey: practiceKey,
     activity: activity,
     description: description,
@@ -45,6 +48,7 @@ extension PlannedPracticeMapping on PlannedPractice {
     location: location,
     catalogKey: catalogKey,
     sortOrder: sortOrder,
+    countWord: countWord,
   );
 }
 

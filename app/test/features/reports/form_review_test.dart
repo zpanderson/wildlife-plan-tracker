@@ -409,8 +409,9 @@ void main() {
       );
       expect(
         find.text(
-          'One answer is longer than its blank. The form will have 10 '
-          'pages, not 9.',
+          // S08-8 A5 (2026-12-21): was "One answer is longer than its blank.".
+          "One answer doesn't fit its box, so it continues on an extra page. "
+          'The form will have 10 pages, not 9.',
         ),
         findsOneWidget,
       );
@@ -437,7 +438,8 @@ void main() {
       );
       expect(
         find.textContaining(
-          'Three answers are longer than their blanks. The form will have',
+          // S08-8 A5 (2026-12-21): was "… are longer than their blanks.".
+          "Three answers don't fit their boxes, so they continue on",
         ),
         findsOneWidget,
       );

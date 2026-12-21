@@ -1,3 +1,7 @@
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by"; "Work that isn't in the plan" was "Unplanned work".
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -9,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
+import '../../support/source_links.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
 
@@ -203,13 +208,18 @@ void main() {
 
         final unplanned = pickSection('unplanned');
         expect(
-          find.descendant(of: unplanned, matching: find.text('Unplanned work')),
+          find.descendant(
+            of: unplanned,
+            matching: find.text("Work that isn't in the plan"),
+          ),
           findsOneWidget,
         );
         expect(
           find.descendant(
             of: unplanned,
-            matching: find.text("Work that isn't in your plan"),
+            // S08-8 L6 (2026-12-21): the title took these words; the
+            // subtitle says what the row asks next.
+            matching: find.text('Pick the activity it was for'),
           ),
           findsOneWidget,
         );
@@ -230,7 +240,7 @@ void main() {
       expect(tileTitles(tester, pickSection(Activity.habitatControl.name)), [
         'Brush management',
       ]);
-      expect(find.text('Unplanned work'), findsOneWidget);
+      expect(find.text("Work that isn't in the plan"), findsOneWidget);
     });
 
     testWidgets(
@@ -259,12 +269,7 @@ void main() {
           find.widgetWithText(SwitchListTile, 'Date range'),
           findsOneWidget,
         );
-        for (final label in [
-          'Amount',
-          'Hours worked',
-          'Cost',
-          'Performed by',
-        ]) {
+        for (final label in ['Amount', 'Hours worked', 'Cost', 'Who did it']) {
           await tester.ensureVisible(field(label));
           expect(field(label), findsOneWidget, reason: label);
         }
@@ -515,7 +520,7 @@ void main() {
           await expectError('Cost', cost, 'Enter a cost of 0 or more');
         }
         await expectError(
-          'Performed by',
+          'Who did it',
           'a' * 101,
           'Use 100 characters or fewer',
         );
@@ -523,7 +528,7 @@ void main() {
         await tester.enterText(field('Amount'), '1,250');
         await tester.enterText(field('Hours worked'), '3.5');
         await tester.enterText(field('Cost'), '1,250.5');
-        await tester.enterText(field('Performed by'), ' Pat Smith ');
+        await tester.enterText(field('Who did it'), ' Pat Smith ');
         await tester.enterText(field('Notes'), ' East pasture ');
         await saveForm(tester);
 
@@ -577,7 +582,7 @@ void main() {
         expect(
           find.descendant(
             of: advice,
-            matching: find.textContaining('Based on: Guidelines for '),
+            matching: sourceLinkContaining('Based on: Guidelines for '),
           ),
           findsOneWidget,
         );
@@ -604,9 +609,9 @@ void main() {
         await app.pump(tester);
         await tester.tap(logWorkFab());
         await tester.pumpAndSettle();
-        await tapVisible(tester, find.text('Unplanned work'));
+        await tapVisible(tester, find.text("Work that isn't in the plan"));
 
-        expect(appBarText('Unplanned work'), findsOneWidget);
+        expect(appBarText("Work that isn't in the plan"), findsOneWidget);
         expect(
           tester
               .widgetList<ListTile>(find.byType(ListTile))
@@ -628,7 +633,7 @@ void main() {
           find.byType(DropdownButtonFormField<PracticeUnit>),
           findsOneWidget,
         );
-        for (final label in ['Hours worked', 'Cost', 'Performed by', 'Notes']) {
+        for (final label in ['Hours worked', 'Cost', 'Who did it', 'Notes']) {
           expect(field(label), findsOneWidget, reason: label);
         }
         expect(dateField('Date'), findsOneWidget);

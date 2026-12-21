@@ -9,6 +9,7 @@ import '../../core/domain/plan_document.dart';
 import '../../core/platform/plan_file_picker.dart';
 import '../../core/widgets/plan_files.dart';
 import 'wizard_layout.dart';
+import '../../core/widgets/destructive.dart';
 
 enum _FileAction { moveUp, moveDown, replace, remove }
 
@@ -141,6 +142,7 @@ class _AttachStepState extends ConsumerState<AttachStep> {
               child: const Text('Cancel'),
             ),
             TextButton(
+              style: destructiveTextStyle(context),
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Remove'),
             ),
@@ -295,11 +297,11 @@ class _AttachStepState extends ConsumerState<AttachStep> {
   Widget _empty() {
     return WizardStepBody(
       content: [
+        // Plain words (S08-8 I1, 2026-12-21): the file types are named only
+        // in the picker's error (unsupportedFileMessage).
         const Text(
-          'Attach your plan so you can open it while you enter it: documents '
-          '(PDF, Word, OpenDocument, RTF or text), photos or scans of its '
-          'pages (JPG, PNG, HEIC or TIFF), or both. You can also enter your '
-          'plan without it.',
+          'Attach your plan so you can read it while you type it in. You can '
+          'skip this.',
         ),
         const SizedBox(height: 24),
         FilledButton.icon(

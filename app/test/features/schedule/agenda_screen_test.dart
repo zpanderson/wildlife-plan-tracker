@@ -137,7 +137,8 @@ void main() {
         // No target: no progress text.
         expect(textsIn(tester, agendaRow(feeders, 2026, 12)), [
           'Feeders and mineral supplements',
-          'Supplemental food · Year-round',
+          // S08-8 H7 (2026-12-21): no "Year-round"; the window only when there is one.
+          'Supplemental food',
           'Not started',
         ]);
         expect(textsIn(tester, agendaRow(harvest, 2027, 1)), [

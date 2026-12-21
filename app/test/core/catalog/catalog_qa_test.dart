@@ -79,14 +79,17 @@ void main() {
     });
     // S03-32 AC3: version 4, which changes only `source`.
     // S06-16 AC1: version 5 adds two practices, on 2026-12-10.
-    expect(doc['version'], 5);
-    expect(doc['updated'], '2026-12-10');
+    // S08-9 (2026-12-21): version 6 adds `countWord` to every practice
+    // counted `each`, and to no other.
+    expect(doc['version'], 6);
+    expect(doc['updated'], '2026-12-21');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
         'key',
         'activity',
         'name',
         'defaultUnit',
+        if (p['defaultUnit'] == 'each') 'countWord',
         'defaultWindow',
         'defaultFrequency',
         'tpwdRef',

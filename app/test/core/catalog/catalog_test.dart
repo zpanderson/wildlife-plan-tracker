@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/count_word.dart';
 import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
@@ -129,10 +130,11 @@ void main() {
   // S02-22 AC4: version 3 changes warm-season food plots' window.
   // S03-32 AC3: version 4 changes only `source`, on 2026-12-02.
   // S06-16 AC1: version 5 adds two practices (51), on 2026-12-10.
+  // S08-9: version 6 adds what `each` practices count, on 2026-12-21.
   test('S01-3 AC1: the bundled file parses to 51 practices with metadata', () {
     expect(catalog.practices, hasLength(51));
-    expect(catalog.version, 5);
-    expect(catalog.updated, '2026-12-10');
+    expect(catalog.version, 6);
+    expect(catalog.updated, '2026-12-21');
     expect(catalog.source.trim(), isNotEmpty);
   });
 
@@ -418,5 +420,72 @@ void main() {
         .where((p) => p.activity == Activity.census)
         .toList();
     expect(census, fileOrder);
+  });
+
+  group('S08-9: what an `each` practice counts (countWord, Q283)', () {
+    test('S08-9: every bundled `each` practice says what it counts, and no '
+        'other practice has a word', () {
+      for (final p in catalog.practices) {
+        if (p.defaultUnit == PracticeUnit.each) {
+          expect(p.countWord, isNotNull, reason: p.key);
+        } else {
+          expect(p.countWord, isNull, reason: p.key);
+        }
+      }
+      expect(
+        catalog.countWordOf('nest_boxes'),
+        const CountWord(one: 'box', other: 'boxes'),
+      );
+      expect(
+        catalog.countWordOf('troughs_and_drinkers'),
+        const CountWord(one: 'trough', other: 'troughs'),
+      );
+      expect(
+        catalog.countWordOf('spotlight_counts'),
+        const CountWord(one: 'count', other: 'counts'),
+      );
+      expect(catalog.countWordOf(null), isNull);
+      expect(catalog.countWordOf('no_such_practice'), isNull);
+    });
+
+    test('S08-9: version 6 is version 5 with the words added: nothing else '
+        'changes', () {
+      List<Map<String, Object?>> practicesIn(String path) =>
+          ((jsonDecode(File(path).readAsStringSync())
+                      as Map<String, Object?>)['practices']!
+                  as List<Object?>)
+              .cast<Map<String, Object?>>();
+      final v5 = practicesIn('test/core/catalog/fixtures/practices_v5.json');
+      final v6 = practicesIn('assets/catalog/practices.json');
+      expect(v6, hasLength(v5.length));
+      for (final (i, before) in v5.indexed) {
+        final after = {...v6[i]}..remove('countWord');
+        expect(after, before, reason: '${before['key']}');
+      }
+    });
+
+    test('S08-9: the field is optional; a word that is missing, empty, '
+        'padded or not an object reads as absent and the file still loads', () {
+      CountWord? read(Object? value) =>
+          parseCatalog(catalogJson(edit: (p) => p['countWord'] = value))
+              .practices
+              .single
+              .countWord;
+      expect(parseCatalog(catalogJson()).practices.single.countWord, isNull);
+      expect(
+        read({'one': 'box', 'other': 'boxes'}),
+        const CountWord(one: 'box', other: 'boxes'),
+      );
+      for (final bad in <Object?>[
+        null,
+        'boxes',
+        <String, Object?>{'one': 'box'},
+        <String, Object?>{'one': '', 'other': 'boxes'},
+        <String, Object?>{'one': ' box', 'other': 'boxes'},
+        <String, Object?>{'one': 'box', 'other': 2},
+      ]) {
+        expect(read(bad), isNull, reason: '$bad');
+      }
+    });
   });
 }

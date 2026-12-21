@@ -350,14 +350,20 @@ Advice? _size(int? bytes, {required bool built}) {
   );
 }
 
-/// "Three answers are longer than their blanks. The form will have 10
-/// pages, not 9.", when the answers make the form longer than TPWD's.
+/// "Three answers don't fit their boxes, so they continue on an extra page.
+/// The form will have 10 pages, not 9.", when the answers make the form
+/// longer than TPWD's. Plain words (S08-8 A5, 2026-12-21); it was "One
+/// answer is longer than its blank. …".
 Advice? _length(int? pages, int longAnswers) {
   if (pages == null || pages <= blankFormPages || longAnswers < 1) return null;
+  final extra = pages - blankFormPages;
+  final where = extra == 1
+      ? 'an extra page'
+      : '${countWord(extra)} extra pages';
   final answers = longAnswers == 1
-      ? 'One answer is longer than its blank.'
-      : '${_capitalized(countWord(longAnswers))} answers are longer than '
-            'their blanks.';
+      ? "One answer doesn't fit its box, so it continues on $where."
+      : "${_capitalized(countWord(longAnswers))} answers don't fit their "
+            'boxes, so they continue on $where.';
   return Advice.note(
     '$answers The form will have $pages pages, not $blankFormPages.',
   );

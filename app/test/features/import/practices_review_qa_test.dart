@@ -347,7 +347,8 @@ void main() {
         expect(
           inSection(
             Activity.habitatControl,
-            find.text('3.5 miles · Nov–Jan · Monthly'),
+            // S08-8 P1 (2026-12-21): the target reads "a year".
+            find.text('3.5 miles a year · Nov–Jan · Monthly'),
           ),
           findsOneWidget,
         );

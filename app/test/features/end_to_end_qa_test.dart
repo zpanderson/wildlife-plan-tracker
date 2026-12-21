@@ -6,6 +6,8 @@
 //
 // Reads go through plain queries, never `.first` of a stream the app
 // watches (see test/support/test_app.dart).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -243,7 +245,7 @@ void main() {
       app.now = app.now.add(const Duration(minutes: 1));
       await tester.tap(logWorkFab());
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Unplanned work'));
+      await tapVisible(tester, find.text("Work that isn't in the plan"));
       await tester.tap(find.text('Supplemental food'));
       await tester.pumpAndSettle();
       await tester.enterText(field('What was done'), 'Filled the deer feeder');

@@ -1,3 +1,5 @@
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
@@ -398,7 +400,8 @@ void main() {
       );
 
       expect(inRow(brush, find.text('Brush management')), findsOneWidget);
-      expect(inRow(brush, find.text('Year-round')), findsOneWidget);
+      // S08-8 H7 (2026-12-21): the window only when there is one.
+      expect(inRow(brush, find.text('Year-round')), findsNothing);
       expect(inRow(brush, find.text('In progress')), findsOneWidget);
       expect(inRow(burning, find.text('Dec–Mar')), findsOneWidget);
       expect(inRow(burning, find.text('Not started')), findsOneWidget);
@@ -508,7 +511,7 @@ void main() {
         fourPractices().sublist(0, 1),
       );
       await app.pump(tester);
-      expect(find.text('Unplanned work'), findsNothing);
+      expect(find.text("Work that isn't in the plan"), findsNothing);
       expect(find.byKey(const ValueKey('unplanned-work')), findsNothing);
 
       for (final day in [1, 2]) {
@@ -532,11 +535,17 @@ void main() {
       final section = find.byKey(const ValueKey('unplanned-work'));
       expect(section, findsOneWidget);
       expect(
-        find.descendant(of: section, matching: find.text('Unplanned work')),
+        find.descendant(
+          of: section,
+          matching: find.text("Work that isn't in the plan"),
+        ),
         findsOneWidget,
       );
       expect(
-        find.text('Unplanned work may not count until your plan is amended.'),
+        find.text(
+          "Work that isn't in the plan may not count until your plan is "
+          'amended.',
+        ),
         findsOneWidget,
       );
       final water = find.byKey(const ValueKey('unplanned-supplementalWater'));
@@ -660,7 +669,7 @@ void main() {
         );
         expect(find.textContaining('This plan covers 3'), findsOneWidget);
         expect(find.textContaining('On track:'), findsOneWidget);
-        expect(find.text('Unplanned work'), findsOneWidget);
+        expect(find.text("Work that isn't in the plan"), findsOneWidget);
         expect(find.text('Undo'), findsOneWidget);
         expect(find.text('Mark done'), findsOneWidget);
         expect(find.byType(LinearProgressIndicator), findsNWidgets(2));

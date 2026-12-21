@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/form_guards.dart';
 import '../domain/form_changes.dart';
 import 'form_session.dart';
+import 'destructive.dart';
 
 export 'form_session.dart';
 
@@ -129,6 +130,7 @@ Future<bool> askDiscardChanges(
           child: const Text(DiscardTexts.keepEditing),
         ),
         TextButton(
+          style: destructiveTextStyle(context),
           onPressed: () => Navigator.of(context).pop(true),
           child: const Text(DiscardTexts.discard),
         ),

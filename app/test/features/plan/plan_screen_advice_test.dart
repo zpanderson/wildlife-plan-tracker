@@ -3,6 +3,8 @@
 // activities'. In its own file: with the test font, the contrast check
 // reads the 12 sp "Based on" link's colors exactly (Roboto, loaded by
 // other files' 320 dp tests, blends its thin strokes into the background).
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -12,6 +14,7 @@ import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
 import '../../support/plan_edit_helpers.dart';
 import '../../support/test_app.dart';
 import '../accessibility_qa_test.dart' show expectGuidelines;
+import '../../support/source_links.dart';
 
 final _ruleTitle = diskReferences().byId(ReferenceIds.threeOfSevenRule)!.title;
 
@@ -43,7 +46,7 @@ void main() {
         expect(inAdvice(find.text('Recommendation')), findsOneWidget);
         expect(inAdvice(find.byIcon(Icons.warning_amber)), findsOneWidget);
         expect(
-          inAdvice(find.textContaining('Based on: $_ruleTitle')),
+          inAdvice(sourceLinkContaining('Based on: $_ruleTitle')),
           findsOneWidget,
         );
         expect(

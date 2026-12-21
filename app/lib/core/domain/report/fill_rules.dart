@@ -7,6 +7,7 @@
 /// Which practices and entries a rule reads is `form_values.dart`'s.
 library;
 
+import '../count_word.dart';
 import '../formatting.dart';
 import '../practice_unit.dart';
 import '../text_input.dart';
@@ -76,18 +77,22 @@ typedef UnitTotals = Map<PracticeUnit, double>;
 
 /// The amounts of [totals] other than zero, each with its unit: "42.5
 /// acres", joined with [separator]; [first] first when it is among them.
+/// `each` reads [countWord] ("12 boxes") or "done", never "each" (S08-9).
 String amountsText(
   UnitTotals totals, {
   PracticeUnit? first,
   String separator = ', ',
+  CountWord? countWord,
 }) {
   final units = [
     if (first != null && (totals[first] ?? 0) != 0) first,
     for (final MapEntry(key: unit, value: total) in totals.entries)
       if (unit != first && total != 0) unit,
   ];
-  return [for (final unit in units) formatAmount(totals[unit]!, unit)]
-      .join(separator);
+  return [
+    for (final unit in units)
+      formatAmount(totals[unit]!, unit, countWord: countWord),
+  ].join(separator);
 }
 
 /// `loggedAmount` with [unit] (design 6.6; S06-6 AC7): the total in

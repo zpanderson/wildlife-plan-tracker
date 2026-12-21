@@ -55,7 +55,8 @@ void main() {
         window: TimingWindow(12, 3),
         frequency: Frequency.once,
       ),
-      '200 acres · Dec–Mar · Once',
+      // S08-8 P1 (2026-12-21): "a year", and no "Once".
+      '200 acres a year · Dec–Mar',
     );
     expect(
       practiceSummary(
@@ -64,7 +65,7 @@ void main() {
         window: TimingWindow(12, 3),
         frequency: Frequency.once,
       ),
-      'No target amount · Dec–Mar · Once',
+      'No target amount · Dec–Mar',
     );
     expect(targetLabel(0, PracticeUnit.each), 'No target amount');
     expect(targetLabel(1250.5, PracticeUnit.gallons), '1,250.5 gallons');

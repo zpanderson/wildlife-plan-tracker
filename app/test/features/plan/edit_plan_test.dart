@@ -1,3 +1,5 @@
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -8,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import '../../support/location_helpers.dart';
 import '../../support/plan_edit_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 String fieldText(WidgetTester tester, String label) =>
     tester.widget<TextFormField>(field(label)).controller!.text;
@@ -529,7 +532,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('40 acres'), findsOneWidget);
+      // S08-8 P1 (2026-12-21): "40 acres a year", no "Year-round · Once".
+      expect(find.text('40 acres a year'), findsOneWidget);
+      expect(find.text('Year-round'), findsNothing);
+      expect(find.text('Once'), findsNothing);
     });
 
     testWidgets(
@@ -551,7 +557,8 @@ void main() {
         await reviewAndSave(tester);
 
         final card = planActivity(Activity.habitatControl);
-        for (final text in ['250 acres', 'Jan–Feb', 'Weekly']) {
+        // S08-8 P1 (2026-12-21): the target reads "a year".
+        for (final text in ['250 acres a year', 'Jan–Feb', 'Weekly']) {
           expect(
             find.descendant(of: card, matching: find.text(text)),
             findsOneWidget,
@@ -658,7 +665,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(cautionThree), findsOneWidget);
         expect(find.text('Recommendation'), findsOneWidget);
-        expect(find.textContaining('Based on: '), findsOneWidget);
+        expect(sourceLinkContaining('Based on: '), findsOneWidget);
         expect(find.byIcon(Icons.warning_amber), findsOneWidget);
 
         for (final activity in [
@@ -678,7 +685,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.byIcon(Icons.error_outline), findsOneWidget);
-        expect(find.textContaining('Based on: '), findsOneWidget);
+        expect(sourceLinkContaining('Based on: '), findsOneWidget);
 
         await nextStep(tester);
         expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
