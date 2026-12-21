@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
-import '../../core/app/census_providers.dart' show watchCensusLines;
+import '../../core/app/census_providers.dart'
+    show watchCensusKinds, watchCensusLines;
 import '../../core/app/route_visibility.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
@@ -176,10 +177,10 @@ final featureEntryRowsProvider = Provider.autoDispose
       }
       if (!entries.hasValue || !plans.hasValue) return const AsyncLoading();
       // S07-7 AC10: the census entries' lines, in one query for the list.
-      final lines = watchCensusLines(ref, key.propertyId, [
-        for (final entry in entries.requireValue) entry.toInfo(),
-      ]);
+      final infos = [for (final entry in entries.requireValue) entry.toInfo()];
+      final lines = watchCensusLines(ref, key.propertyId, infos);
       if (!lines.hasValue) return const AsyncLoading();
+      final kinds = watchCensusKinds(ref, key.propertyId, infos);
       final all = plans.requireValue;
       final retired = <int, List<RetiredPractice>>{};
       return AsyncData([
@@ -195,6 +196,7 @@ final featureEntryRowsProvider = Provider.autoDispose
               () => all.retiredIn(entry.startDate.year, today),
             ),
             censusLines: lines.requireValue,
+            censusKinds: kinds,
           ),
       ]);
     });

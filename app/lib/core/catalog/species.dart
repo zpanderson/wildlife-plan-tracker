@@ -198,5 +198,7 @@ CatalogSpecies? _readSpecies(Object? raw, Set<String> groupKeys) {
     plural: _text(raw['plural']) ?? name,
     group: groupKeys.contains(group) ? group! as String : SpeciesGroups.other,
     listed: raw['listed'] == true,
+    nestBox: raw['nestBox'] == true,
+    unprotectedBird: raw['unprotectedBird'] == true,
   );
 }

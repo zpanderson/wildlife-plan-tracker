@@ -33,6 +33,7 @@ import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/logged_site.dart';
+import '../../core/domain/number_input.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_location.dart';
 import '../../core/domain/photos/photo_messages.dart';
@@ -1738,7 +1739,14 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             decoration:
                 _decoration(part == null ? 'Amount' : CensusTexts.countsAs)
                     .copyWith(
-                      suffixText: practice.unit?.label,
+                      // S07-31 AC1: "1 count", "2 observations".
+                      suffixText: part == null
+                          ? practice.unit?.label
+                          : censusUnitWord(
+                              practice.unit,
+                              part.kind,
+                              readPositiveNumber(_amount.text).value ?? 1,
+                            ),
                       floatingLabelBehavior: FloatingLabelBehavior.always,
                       helper: warning,
                     ),

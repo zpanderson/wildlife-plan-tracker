@@ -16,6 +16,7 @@ import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/species.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/widgets/species_box.dart';
+import 'package:wildlife_plan_tracker/core/widgets/species_group_heading.dart';
 import 'package:wildlife_plan_tracker/core/widgets/species_picker.dart';
 
 import 'system_bar_checks.dart' show GuardView;
@@ -233,4 +234,60 @@ Future<void> pushLocation(WidgetTester tester, String location) async {
     GoRouter.of(tester.element(find.byType(Navigator).first)).push(location),
   );
   await tester.pumpAndSettle();
+}
+
+/// Opens every closed group heading ([SpeciesGroupHeading], S07-30) under
+/// [within] (the picker's open "More species", or the "Species" screen's
+/// "Not shown"), scrolling down through the list, then scrolls back to the
+/// top.
+Future<void> openSpeciesGroups(WidgetTester tester, Finder within) async {
+  final scrollable = find
+      .descendant(of: within, matching: find.byType(Scrollable))
+      .first;
+  final position = tester.state<ScrollableState>(scrollable).position;
+  final closed = find.descendant(
+    of: within,
+    matching: find.byWidgetPredicate(
+      (w) => w is SpeciesGroupHeading && !w.open,
+    ),
+  );
+  for (var i = 0; i < 200; i++) {
+    if (closed.evaluate().isNotEmpty) {
+      await tester.ensureVisible(closed.first);
+      await tester.pumpAndSettle();
+      await tester.tap(closed.first);
+      await tester.pumpAndSettle();
+      continue;
+    }
+    final before = position.pixels;
+    position.jumpTo(
+      (before + 300).clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
+    await tester.pumpAndSettle();
+    if (position.pixels == before) break;
+  }
+  position.jumpTo(position.minScrollExtent);
+  await tester.pumpAndSettle();
+}
+
+/// The group headings ([SpeciesGroupHeading], S07-30) built, top to
+/// bottom: each group's key, name, count and whether it is open.
+List<(String, String, int, bool)> groupHeadings(WidgetTester tester) {
+  final elements = find.byType(SpeciesGroupHeading).evaluate().toList()
+    ..sort(
+      (a, b) => tester
+          .getTopLeft(find.byWidget(a.widget))
+          .dy
+          .compareTo(tester.getTopLeft(find.byWidget(b.widget)).dy),
+    );
+  return [
+    for (final e in elements)
+      if (e.widget case final SpeciesGroupHeading h)
+        (
+          h.section.group.key,
+          h.section.group.name,
+          h.section.species.length,
+          h.open,
+        ),
+  ];
 }

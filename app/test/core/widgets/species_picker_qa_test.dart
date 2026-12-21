@@ -99,6 +99,8 @@ void main() {
     expect(pick('feral_hog'), findsNothing);
     await tester.tap(more);
     await tester.pumpAndSettle();
+    // S07-30 AC2: the groups start closed.
+    await openSpeciesGroups(tester, find.byType(SpeciesPicker));
     await tester.scrollUntilVisible(
       morePick('feral_hog'),
       200,
@@ -144,6 +146,8 @@ void main() {
     );
     await tester.tap(more);
     await tester.pumpAndSettle();
+    // S07-30 AC2: the groups start closed.
+    await openSpeciesGroups(tester, find.byType(SpeciesPicker));
     final order = await allRows(tester);
     expect(order.where((k) => k.contains(ringtail)), [
       'species-more-$ringtail',
@@ -199,6 +203,8 @@ void main() {
     final hold = h.repository.hold = Completer<void>();
     await tester.tap(more);
     await tester.pumpAndSettle();
+    // S07-30 AC2: the groups start closed.
+    await openSpeciesGroups(tester, find.byType(SpeciesPicker));
     await tester.tap(morePick('mule_deer'));
     await tester.pump();
     await tester.tap(morePick('axis_deer'), warnIfMissed: false);
@@ -251,6 +257,8 @@ void main() {
     expect(pick(stag.speciesKey), findsNothing);
     await tester.tap(more);
     await tester.pumpAndSettle();
+    // S07-30 AC2: the groups start closed.
+    await openSpeciesGroups(tester, find.byType(SpeciesPicker));
     await tester.scrollUntilVisible(
       morePick(stag.speciesKey),
       200,

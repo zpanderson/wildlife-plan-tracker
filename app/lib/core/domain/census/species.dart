@@ -166,6 +166,8 @@ final class CatalogSpecies {
     required this.plural,
     required this.group,
     this.listed = false,
+    this.nestBox = false,
+    this.unprotectedBird = false,
   });
 
   /// A permanent key: `white_tailed_deer`.
@@ -185,6 +187,14 @@ final class CatalogSpecies {
 
   /// Whether a new property's pickers show it (O81).
   final bool listed;
+
+  /// Whether TPWD's supplemental shelter tables name it for a box or a
+  /// house (S07-30; nest-boxes.md section 4).
+  final bool nestBox;
+
+  /// Whether it is on TPWD's list of unprotected birds (S07-30;
+  /// nest-boxes.md section 4): house sparrow and European starling.
+  final bool unprotectedBird;
 
   @override
   String toString() => 'CatalogSpecies($key)';

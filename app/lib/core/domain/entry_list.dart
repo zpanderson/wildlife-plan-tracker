@@ -2,6 +2,8 @@
 library;
 
 import 'activity.dart';
+import 'census/census_amount.dart';
+import 'census/census_kinds.dart';
 import 'dashboard.dart';
 import 'entry_rules.dart';
 import 'formatting.dart';
@@ -71,7 +73,9 @@ final class EntryRow {
 /// in local time, falls after its year. [localTime] turns a stored UTC
 /// instant into local time (`(t) => t.toLocal()` in the app), so the domain
 /// never reads the time zone (D2, S03-24 AC3). [censusLines] are the census
-/// entries' lines by entry id (S07-7 AC10), read for the whole list at once.
+/// entries' lines by entry id (S07-7 AC10), read for the whole list at once;
+/// [censusKinds] their kinds, so an amount in `each` reads "1 count", "2
+/// observations" (S07-31 AC2).
 List<EntryRow> entryRows({
   required int year,
   required YearPlan? plan,
@@ -80,6 +84,7 @@ List<EntryRow> entryRows({
   required DateTime Function(DateTime utc) localTime,
   Iterable<RetiredPractice> retired = const [],
   Map<String, String> censusLines = const {},
+  Map<String, CensusKind> censusKinds = const {},
 }) {
   final retiredByKey = {
     for (final practice in retired) practice.practiceKey: practice.practice,
@@ -94,6 +99,7 @@ List<EntryRow> entryRows({
           retired: retiredByKey,
           localTime: localTime,
           censusLine: censusLines[entry.id],
+          censusKind: censusKinds[entry.id],
         ),
   ];
 }
@@ -105,6 +111,7 @@ EntryRow _row(
   required Map<String, PlannedPracticeInfo> retired,
   required DateTime Function(DateTime utc) localTime,
   String? censusLine,
+  CensusKind? censusKind,
 }) {
   final key = entry.practiceKey;
   final planned = key == null ? null : plan?.practice(key);
@@ -117,7 +124,13 @@ EntryRow _row(
     entry: entry,
     dateLabel: formatDateRange(entry.startDate, entry.endDate),
     title: named?.description ?? entry.description ?? entry.activity.label,
-    amountLabel: amount == null ? null : formatAmount(amount, entry.unit),
+    amountLabel: amount == null
+        ? null
+        : formatAmount(
+            amount,
+            entry.unit,
+            unitWord: censusUnitWord(entry.unit, censusKind, amount),
+          ),
     isUnplanned: planned == null && dropped == null && saved == null,
     isOutsidePlanYears: planned == null && dropped == null && saved != null,
     isRetired: dropped != null,

@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "version": 1,
-  "updated": "2026-12-12",
+  "version": 2,
+  "updated": "2026-12-21",
   "source": {
     "name": "The app's own list of common names, checked against Texas Parks and Wildlife Department species pages and hunting regulations (docs/catalog/species-review.md)",
     "url": "https://tpwd.texas.gov/huntwild/wild/species/",
-    "retrievedOn": "2026-12-12"
+    "retrievedOn": "2026-12-20"
   },
   "classLabels": [
     { "key": "deer", "classes": [{ "class": "adultMale", "label": "Buck", "singular": "buck", "plural": "bucks" }, { "class": "adultFemale", "label": "Doe", "singular": "doe", "plural": "does" }, { "class": "young", "label": "Fawn", "singular": "fawn", "plural": "fawns" }, { "class": "unidentified", "label": "Unidentified", "singular": "unidentified", "plural": "unidentified" }] },
@@ -48,17 +48,34 @@
     { "key": "sandhill_crane", "name": "Sandhill crane", "singular": "sandhill crane", "plural": "sandhill cranes", "group": "gameBird", "listed": false },
     { "key": "ducks", "name": "Ducks", "singular": "duck", "plural": "ducks", "group": "waterfowl", "listed": false },
     { "key": "geese", "name": "Geese", "singular": "goose", "plural": "geese", "group": "waterfowl", "listed": false },
+    { "key": "wood_duck", "name": "Wood duck", "singular": "wood duck", "plural": "wood ducks", "group": "waterfowl", "listed": false, "nestBox": true },
+    { "key": "black_bellied_whistling_duck", "name": "Black-bellied whistling duck", "singular": "black-bellied whistling duck", "plural": "black-bellied whistling ducks", "group": "waterfowl", "listed": false, "nestBox": true },
     { "key": "coyote", "name": "Coyote", "singular": "coyote", "plural": "coyotes", "group": "predator", "listed": true },
     { "key": "bobcat", "name": "Bobcat", "singular": "bobcat", "plural": "bobcats", "group": "predator", "listed": false },
     { "key": "gray_fox", "name": "Gray fox", "singular": "gray fox", "plural": "gray foxes", "group": "predator", "listed": false },
     { "key": "raccoon", "name": "Raccoon", "singular": "raccoon", "plural": "raccoons", "group": "predator", "listed": false },
     { "key": "striped_skunk", "name": "Striped skunk", "singular": "striped skunk", "plural": "striped skunks", "group": "predator", "listed": false },
     { "key": "mountain_lion", "name": "Mountain lion", "singular": "mountain lion", "plural": "mountain lions", "group": "predator", "listed": false },
+    { "key": "house_sparrow", "name": "House sparrow", "singular": "house sparrow", "plural": "house sparrows", "group": "predator", "listed": false, "unprotectedBird": true },
+    { "key": "european_starling", "name": "European starling", "singular": "European starling", "plural": "European starlings", "group": "predator", "listed": false, "unprotectedBird": true },
     { "key": "cottontail_rabbit", "name": "Cottontail rabbit", "singular": "cottontail rabbit", "plural": "cottontail rabbits", "group": "smallGame", "listed": false },
     { "key": "black_tailed_jackrabbit", "name": "Black-tailed jackrabbit", "singular": "black-tailed jackrabbit", "plural": "black-tailed jackrabbits", "group": "smallGame", "listed": false },
-    { "key": "fox_squirrel", "name": "Fox squirrel", "singular": "fox squirrel", "plural": "fox squirrels", "group": "smallGame", "listed": false },
+    { "key": "fox_squirrel", "name": "Fox squirrel", "singular": "fox squirrel", "plural": "fox squirrels", "group": "smallGame", "listed": false, "nestBox": true },
     { "key": "nine_banded_armadillo", "name": "Nine-banded armadillo", "singular": "nine-banded armadillo", "plural": "nine-banded armadillos", "group": "nongame", "listed": false },
     { "key": "virginia_opossum", "name": "Virginia opossum", "singular": "Virginia opossum", "plural": "Virginia opossums", "group": "nongame", "listed": false },
-    { "key": "songbirds", "name": "Songbirds", "singular": "songbird", "plural": "songbirds", "group": "nongame", "listed": false }
+    { "key": "songbirds", "name": "Songbirds", "singular": "songbird", "plural": "songbirds", "group": "nongame", "listed": false },
+    { "key": "eastern_bluebird", "name": "Eastern bluebird", "singular": "eastern bluebird", "plural": "eastern bluebirds", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "carolina_chickadee", "name": "Carolina chickadee", "singular": "Carolina chickadee", "plural": "Carolina chickadees", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "tufted_titmouse", "name": "Tufted titmouse", "singular": "tufted titmouse", "plural": "tufted titmice", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "black_crested_titmouse", "name": "Black-crested titmouse", "singular": "black-crested titmouse", "plural": "black-crested titmice", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "carolina_wren", "name": "Carolina wren", "singular": "Carolina wren", "plural": "Carolina wrens", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "bewicks_wren", "name": "Bewick's wren", "singular": "Bewick's wren", "plural": "Bewick's wrens", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "great_crested_flycatcher", "name": "Great crested flycatcher", "singular": "great crested flycatcher", "plural": "great crested flycatchers", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "ash_throated_flycatcher", "name": "Ash-throated flycatcher", "singular": "ash-throated flycatcher", "plural": "ash-throated flycatchers", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "purple_martin", "name": "Purple martin", "singular": "purple martin", "plural": "purple martins", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "eastern_screech_owl", "name": "Eastern screech-owl", "singular": "eastern screech-owl", "plural": "eastern screech-owls", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "barn_owl", "name": "Barn owl", "singular": "barn owl", "plural": "barn owls", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "american_kestrel", "name": "American kestrel", "singular": "American kestrel", "plural": "American kestrels", "group": "nongame", "listed": false, "nestBox": true },
+    { "key": "bats", "name": "Bats", "singular": "bat", "plural": "bats", "group": "nongame", "listed": false, "nestBox": true }
   ]
 }

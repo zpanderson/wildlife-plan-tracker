@@ -5476,7 +5476,7 @@ picked there proposes "Feeder", which is saved.
 
 ### S07-30 Shelter and nest-box species, grouped under headings that expand
 
-Status: Todo
+Status: Ready for QA
 Traces: CEN-7, D59, O81, O85, Q274; `docs/design/nest-boxes.md` (sprint-08) sections 1.2 and 4
 Added by the main session on 2026-12-21 from the owner's answer (O85). For v0.7.1.
 
@@ -5525,6 +5525,37 @@ so that "1 each" doesn't read as nonsense.
    and nothing stored changes. [widget]
 2. Given the Entry screen and the entry tile, then they use the same words.
    [widget]
+
+**Handoff (developer, 2026-12-21).** `species.json` version 2 (updated 2026-12-21, retrievedOn 2026-12-20): the 17 species and `fox_squirrel`'s `nestBox`, as nest-boxes.md section 4; `CatalogSpecies.nestBox`/`unprotectedBird`, parsed `== true`, written to the file only when true. `species-review.md` gains the version 2 rows.
+Grouping: `PropertySpeciesList.notShownByGroup` (domain) and the new `core/widgets/species_group_heading.dart` (56 dp, count, expanded state), used by `species_picker.dart` and `species_screen.dart`. On the screen a species turned off opens its group so it stays in sight.
+AC2's search clause: neither surface has a search or filter, so nothing to open.
+On touch (S07-5 round 3, observation 15): `isListed` removed (its 5 test uses now read `shown`), `sameNamed` made private.
+Tests: AC1 `species_test.dart` (S07-30 group; S07-2's pins grown to 49, version 2, dated); AC2 and AC3 `species_list_test.dart`, `species_picker_test.dart`, `species_screen_test.dart` (S07-30 groups). Existing picker, screen and harvest tests open groups first (`openSpeciesGroups` in `test/support/species_helpers.dart`).
+Not done: the three regional shelter tables (section 9), a nest box screen's box-species-first order.
+
+### S07-31 "Counts as" says what a census entry counts
+
+Status: Ready for QA
+Traces: LOG-1, CEN-1, Q280 (owner, 2026-12-21: "Both"); `docs/design/nest-boxes.md` (sprint-08) section 8, N6
+Added by the main session on 2026-12-21. For v0.7.1.
+
+As a landowner logging a count, I want "Counts as" to name what it counts,
+so that "1 each" doesn't read as nonsense.
+
+**Acceptance criteria**
+
+1. Given a census form whose practice's unit is `each`, then "Counts as"
+   reads "1 count" for a spotlight count, "1 observation", "1 survey" and
+   "1 harvest record" (plural for more than one); other units are unchanged,
+   and nothing stored changes. [widget]
+2. Given the Entry screen and the entry tile, then they use the same words.
+   [widget]
+
+**Handoff (developer, 2026-12-21).** `censusEachWord`/`censusUnitWord` (`core/domain/census/census_amount.dart`) give the word; `formatAmount` takes an optional `unitWord`.
+Form: the census "Counts as" suffix (`entry_form_screen.dart`) follows the typed amount ("count" when empty or 1).
+Tile: `entryRows(censusKinds:)`, filled by `watchCensusKinds` (`core/app/census_providers.dart`, same summaries query as the lines) in `year_providers.dart` and `features/map/feature_sheet.dart`. Entry screen: `entryDetail(censusKind:)` from `entryCensusProvider` (`features/log/entry_providers.dart`); the unit's word shows until the record reads.
+Tests: `census_amount_test.dart` (S07-31 group, unit), `census_form_test.dart` (S07-31 AC1, 5 widget), `census_entry_view_test.dart` (S07-31 AC2). S07-7 AC6's suffix pin now reads "survey" (dated comment).
+Assumed: singular only for exactly 1 (0.5 reads "counts"). Reports and the CSV are untouched (`core/report` not changed), so the PDF still says "each".
 
 ## Out of scope for v0.7.0
 
