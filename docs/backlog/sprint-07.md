@@ -5567,6 +5567,24 @@ nothing is built differently while it is open. Q264 is the next number.)
 | Q262 | The architect (added 2026-12-14; QA round 2's observation 11) | A blob passes v7's TEXT CHECKs (`length(trim(x, …)) > 0` on the keys, the date GLOB on `effective_from`), as it would every TEXT column in the schema, and drift reads a TEXT column as a `String`. Only a hand-edited backup or a later merge can store one. Should v7's new tables gain `typeof(x) = 'text'` in their TEXT CHECKs before v0.7.0 ships (once it ships, a CHECK can't change without rebuilding the table), or is it the sync design pass's, with v0.6.0 observation 3? And does a typed read of such a row throw, as `documents.size_bytes` did before S07-17? | Leave v7's CHECKs as they are (S07-1 is Done, and its CHECKs are D63's for numbers): a TEXT type CHECK on the five new tables alone would leave every older table's TEXT columns open and give two rules. The sync design pass decides one rule for every table, with observation 3: refuse such values where rows enter (a restore and a merge), or add the CHECKs in the sync sprint's schema step. Before v1.0, a hand-edited backup is outside O15's promise | No change: S07-1 stays Done and no story changes a CHECK. If the architect answers "add the CHECKs now", that is a change to `_from6To7` before v0.7.0 ships, as a new story |
 | Q263 | The owner (added 2026-12-16; QA's observation 20; **answered 2026-12-18, O84: yes, move "Location on map" up under "Observed from"; the analyst writes the story**) | On the observation form ("Log work", "Incidental observations"), "Observed from" and the counts come first, then the date, "Observers", notes, "Location on map" and photos. The app suggests "Observed from" from the place chosen in "Location on map" (a feeder suggests "Feeder"), but the two are far apart on the screen. Should "Location on map" move up, right under "Observed from"? | Yes: put "Location on map" directly under "Observed from", as a spotlight count puts its "Route" near the top. The two say where you were, and picking the place fills in "Observed from". It changes the order on the screen only, nothing saved, and is about an hour's work as a new story | As built (S07-10 AC2): the order above. If the owner says yes, the change is a small story in the next batch; if no, observation 20 closes with no change |
 
+### S07-31 "Counts as" says what a census entry counts
+
+Status: Todo
+Traces: LOG-1, CEN-1, Q280 (owner, 2026-12-21: "Both"); `docs/design/nest-boxes.md` (sprint-08) section 8, N6
+Added by the main session on 2026-12-21. For v0.7.1.
+
+As a landowner logging a count, I want "Counts as" to name what it counts,
+so that "1 each" doesn't read as nonsense.
+
+**Acceptance criteria**
+
+1. Given a census form whose practice's unit is `each`, then "Counts as"
+   reads "1 count" for a spotlight count, "1 observation", "1 survey" and
+   "1 harvest record" (plural for more than one); other units are unchanged,
+   and nothing stored changes. [widget]
+2. Given the Entry screen and the entry tile, then they use the same words.
+   [widget]
+
 ### The architect's answers in full
 
 Added by the architect on 2026-12-12. Q249 to Q255 and Q257 to Q260 are
