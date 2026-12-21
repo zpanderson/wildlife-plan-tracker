@@ -132,7 +132,9 @@ void main() {
           window: TimingWindow.yearRound,
           frequency: Frequency.once,
         ),
-        '3 done a year',
+        // 2026-12-21 (QA observation 1): the target drops the "done"
+        // fallback; progress lines keep it.
+        '3 a year',
       );
       expect(targetLabel(12, PracticeUnit.each, countWord: _boxes), '12 boxes');
       expect(
@@ -152,5 +154,18 @@ void main() {
         'boxes · Year-round · Once',
       );
     });
+  });
+
+  test('D08-1 (S08-9, L3): the Log work amount\'s label is the unit\'s '
+      'word, capitalized, the count word for each, else "How many times"', () {
+    expect(amountFieldLabel(PracticeUnit.acres), 'Acres');
+    expect(amountFieldLabel(PracticeUnit.miles), 'Miles');
+    expect(amountFieldLabel(PracticeUnit.gallons), 'Gallons');
+    expect(amountFieldLabel(PracticeUnit.hours), 'Hours');
+    expect(amountFieldLabel(PracticeUnit.head), 'Head');
+    expect(amountFieldLabel(PracticeUnit.each, word: _boxes), 'Boxes');
+    expect(amountFieldLabel(PracticeUnit.each), 'How many times');
+    // A word wins only for each.
+    expect(amountFieldLabel(PracticeUnit.acres, word: _boxes), 'Acres');
   });
 }

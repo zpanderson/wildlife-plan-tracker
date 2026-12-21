@@ -41,6 +41,9 @@
 // 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
 // more than one day?", then "Just one day"), not a switch; it is on while
 // the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -451,7 +454,7 @@ void main() {
         find.byKey(const ValueKey('log-header')),
         find.byKey(const ValueKey('date-Date')),
         find.byKey(const ValueKey('date-range-toggle')),
-        find.widgetWithText(TextFormField, 'Amount'),
+        find.widgetWithText(TextFormField, 'Acres'),
         // 2026-12-21 (S08-4, L2): notes and photos before "More details",
         // which holds hours, cost, who did it, the location and receipts.
         find.widgetWithText(TextFormField, 'Notes'),
@@ -475,7 +478,7 @@ void main() {
       expect(find.byKey(const ValueKey('date-End date')), findsOneWidget);
       await tapShown(tester, find.byKey(const ValueKey('date-range-toggle')));
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Amount'), '5');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Acres'), '5');
       await tester.pumpAndSettle();
       await tapSave(tester);
       expect(find.byType(EntryFormScreen), findsNothing);

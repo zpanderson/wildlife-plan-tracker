@@ -4,6 +4,9 @@
 // Local wall-clock times are turned into instants with `localAt`, so these
 // tests read the same in UTC and with TZ=America/Chicago. The tests in the
 // "Central time" group use fixed UTC instants and run only in Central time.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -143,7 +146,7 @@ void main() {
       await pushTo(tester, AppRoutes.logPractice(key, dateToday: dateToday));
       expect(appBarText('Log work'), findsOneWidget);
       expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-      await tester.enterText(field('Amount'), '12');
+      await tester.enterText(field('Acres'), '12');
       await tester.enterText(field('Notes'), 'East pasture');
       return (app, key);
     }

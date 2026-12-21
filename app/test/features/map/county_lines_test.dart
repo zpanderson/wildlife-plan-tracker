@@ -19,6 +19,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/reference_data.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/reference_lines_provider.dart';
+import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart'
+    show MapFilterTexts;
 import 'package:wildlife_plan_tracker/features/map/map_layers_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
@@ -169,10 +171,15 @@ void main() {
       await openMapTab(tester);
       expect(overview, findsNothing);
       expect(find.byTooltip('Go to my location'), findsOneWidget);
-      // S08-12 (2026-12-21): a property's map has "Map layers" in its app
-      // bar for the zoom buttons' switch (Q285), but no county lines
-      // switch in it (O44), and no overview map button.
+      // S08-12 (2026-12-21): a property's map has "Map layers" for the
+      // zoom buttons' switch (Q285), but no county lines switch in it
+      // (O44), and no overview map button. 2026-12-21 (QA Sprint 8
+      // observation 3): it is in the filter sheet's title row, not the app
+      // bar.
       expect(find.byKey(const ValueKey('overview-map-layers')), findsNothing);
+      expect(layersButton, findsNothing);
+      await tester.tap(find.byTooltip(MapFilterTexts.action));
+      await tester.pumpAndSettle();
       expect(layersButton, findsOneWidget);
       await openLayers(tester);
       expect(countySwitch, findsNothing);

@@ -18,6 +18,9 @@
 // 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
 // more than one day?", then "Just one day"), not a switch; it is on while
 // the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -549,10 +552,10 @@ void main() {
         await expectRows(
           tester,
           [
-            ('Amount', 'abc', mAmount),
-            ('Amount', '0', mAmount),
-            ('Amount', '1.005', mDecimals),
-            ('Amount', '10,000,000.01', mMax),
+            ('Acres', 'abc', mAmount),
+            ('Acres', '0', mAmount),
+            ('Acres', '1.005', mDecimals),
+            ('Acres', '10,000,000.01', mMax),
             ('Hours worked', 'abc', mHours),
             ('Hours worked', '0', mHours),
             ('Hours worked', '-1', mHours),
@@ -567,7 +570,7 @@ void main() {
             ('Notes', 'n' * 2001, m2000),
           ],
           valid: {
-            'Amount': '10,000,000',
+            'Acres': '10,000,000',
             'Hours worked': '10,000',
             'Cost': '0',
             'Who did it': 'p' * 100,

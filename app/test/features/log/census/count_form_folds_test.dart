@@ -258,4 +258,23 @@ void main() {
     expect(appBarText('Visible acres'), findsOneWidget);
     expect(find.text('Creek Road'), findsWidgets);
   });
+
+  testWidgets('QA Sprint 8 observation 4 (L4): "Start time" and "End time" '
+      'have their labels floating above the box, like the other fields', (
+    tester,
+  ) async {
+    useTallScreen(tester);
+    final ranch = await _ranch();
+    await ranch.pump(tester);
+    await _openSpotlight(tester, ranch);
+    for (final time in [startTimeField, endTimeField]) {
+      final decorator = tester.widget<InputDecorator>(
+        find.descendant(of: time, matching: find.byType(InputDecorator)),
+      );
+      expect(
+        decorator.decoration.floatingLabelBehavior,
+        FloatingLabelBehavior.always,
+      );
+    }
+  });
 }

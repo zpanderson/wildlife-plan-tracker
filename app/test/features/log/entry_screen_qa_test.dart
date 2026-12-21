@@ -5,6 +5,9 @@
 // validations the developer's AC6 tests leave out, planned against
 // unplanned work, an entry deleted while its screen is open, and large
 // text in both themes.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -522,7 +525,7 @@ void main() {
         );
         expect(field('What was done'), findsNothing);
 
-        await tester.enterText(field('Amount'), '5');
+        await tester.enterText(field('Acres'), '5');
         await saveForm(tester);
 
         final row = await stored(app, entry.id);
@@ -583,7 +586,7 @@ void main() {
         await pumpApp(tester, app);
         await openFromEntries(tester, entry);
         await tapEdit(tester);
-        await tester.enterText(field('Amount'), '20');
+        await tester.enterText(field('Acres'), '20');
 
         await app.entries.softDelete(entry.id);
         await tester.pumpAndSettle();

@@ -9,6 +9,9 @@
 // 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
 // more than one day?", then "Just one day"), not a switch; it is on while
 // the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -176,7 +179,7 @@ void main() {
         await openLogForm(tester);
         await typeInto(tester, 'Hours worked', 'abc');
         expect(errorOf(tester, 'Hours worked'), 'Enter hours greater than 0');
-        expect(errorOf(tester, 'Amount'), isNull);
+        expect(errorOf(tester, 'Acres'), isNull);
         await typeInto(tester, 'Hours worked', '3.5');
         expect(errorOf(tester, 'Hours worked'), isNull);
       });
@@ -407,13 +410,13 @@ void main() {
           useScreen(tester, width: 400, height: 700);
           final app = await openLogForm(tester);
           await typeInto(tester, 'Notes', 'n' * 2001);
-          await typeInto(tester, 'Amount', '0');
+          await typeInto(tester, 'Acres', '0');
           await tester.tap(find.widgetWithText(FilledButton, 'Save'));
           await tester.pumpAndSettle();
-          expect(errorOf(tester, 'Amount'), 'Enter an amount greater than 0');
+          expect(errorOf(tester, 'Acres'), 'Enter an amount greater than 0');
           expect(errorOf(tester, 'Notes'), 'Use 2,000 characters or fewer');
           expect(
-            tester.getTopLeft(field('Amount')).dy,
+            tester.getTopLeft(field('Acres')).dy,
             inInclusiveRange(0, 700),
           );
           expect(await app.db.select(app.db.logEntries).get(), isEmpty);
@@ -537,9 +540,9 @@ void main() {
     testWidgets('S02-7 AC9: an entry amount of 2,000 acres', (tester) async {
       useScreen(tester);
       final app = await openLogForm(tester);
-      await typeInto(tester, 'Amount', '2,000');
+      await typeInto(tester, 'Acres', '2,000');
       expect(find.text(overTotal), findsOneWidget);
-      expect(errorOf(tester, 'Amount'), isNull);
+      expect(errorOf(tester, 'Acres'), isNull);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(
@@ -592,7 +595,7 @@ void main() {
         await tester.pumpWidget(const SizedBox());
 
         await openLogForm(tester);
-        await typeInto(tester, 'Amount', '2,000');
+        await typeInto(tester, 'Acres', '2,000');
         await typeInto(tester, 'Hours worked', '0');
         expect(find.text(overTotal), findsOneWidget);
         await check('Entry form');

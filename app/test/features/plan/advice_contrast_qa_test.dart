@@ -77,7 +77,7 @@ void main() {
   // from the widget tree (not the screenshot).
   for (final brightness in Brightness.values) {
     testWidgets(
-      'QA S02-23 AC6: on the Plan screen, the "Based on" link\'s Text is painted in onTertiaryContainer inside a tertiaryContainer box, at least 4.5:1 (${brightness.name})',
+      'QA S02-23 AC6: on the Plan screen, the "Based on" link\'s Text is painted in the link color (primary since QA Sprint 8 observation 2) inside a tertiaryContainer box, at least 4.5:1 (${brightness.name})',
       (tester) async {
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -105,7 +105,9 @@ void main() {
             .whereType<BoxDecoration>()
             .firstWhere((d) => d.color != null);
         final background = box.color!;
-        expect(foreground, scheme.onTertiaryContainer);
+        // 2026-12-21 (QA Sprint 8 observation 2): a link is green
+        // everywhere, banners included.
+        expect(foreground, scheme.primary);
         expect(background, scheme.tertiaryContainer);
         // No translucent overlay sits between: the TextButton's own
         // background is transparent while it isn't pressed or focused.

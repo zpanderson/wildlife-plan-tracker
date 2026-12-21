@@ -8,6 +8,9 @@
 // full citation; the finders use support/source_links.dart.
 // 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
 // shows a filled "i" (Icons.info), not the warning triangle.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -801,8 +804,8 @@ void main() {
         await tester.tap(find.widgetWithText(FloatingActionButton, 'Log work'));
         await tester.pumpAndSettle();
         await tapVisible(tester, find.text('Brush management'));
-        await tester.ensureVisible(field('Amount'));
-        await tester.enterText(field('Amount'), '2,000');
+        await tester.ensureVisible(field('Acres'));
+        await tester.enterText(field('Acres'), '2,000');
         await tester.pumpAndSettle();
         expect(_in(find.byType(FieldWarning), find.text(over)), findsOneWidget);
         expect(find.text(recommendationLabel), findsNothing);

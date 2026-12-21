@@ -438,4 +438,27 @@ void main() {
       },
     );
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('QA Sprint 8 observation 2: "Source" is the link color '
+        '(primary) on a plain line, under a field and in an amber banner, '
+        'at least 48 dp tall (${brightness.name})', (tester) async {
+      await pumpAdvice(tester, [
+        const AdviceView(_sourced),
+        const AdviceView(_recommendation),
+        const AdviceView(_recommendation, placement: AdvicePlacement.banner),
+      ], brightness: brightness);
+      final links = find.byType(SourceLink);
+      expect(links, findsNWidgets(3));
+      final primary = Theme.of(tester.element(links.first)).colorScheme.primary;
+      for (final element in links.evaluate()) {
+        final link = find.byWidget(element.widget);
+        final text = tester.widget<Text>(
+          find.descendant(of: link, matching: find.text(sourceLinkLabel)),
+        );
+        expect(text.style!.color, primary);
+        expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
+      }
+    });
+  }
 }

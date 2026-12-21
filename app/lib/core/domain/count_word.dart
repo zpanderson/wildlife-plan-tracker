@@ -48,3 +48,17 @@ String amountWord(
   if (census != null) return censusEachWord(census, amount);
   return word?.forAmount(amount) ?? doneWord;
 }
+
+/// The label of the Log work form's amount for a planned practice measured
+/// in [unit] (D08-1; ux-review.md L3): what is counted, in one rule. The
+/// unit's word ("Acres", "Miles", "Head"), the practice's count word for
+/// `each` ("Boxes"), else [howManyTimesLabel]. The label says the unit, so
+/// the field has no unit at its end.
+String amountFieldLabel(PracticeUnit unit, {CountWord? word}) {
+  final noun = unit == PracticeUnit.each ? word?.other : unit.label;
+  if (noun == null || noun.isEmpty) return howManyTimesLabel;
+  return '${noun[0].toUpperCase()}${noun.substring(1)}';
+}
+
+/// The amount's label for an `each` practice with no count word (D08-1).
+const howManyTimesLabel = 'How many times';

@@ -2090,6 +2090,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       // unsaved work; the chips that keep it ask nothing (S05-20 AC9,
       // AC10).
       askBefore: (filter) => _askBeforeView(_shownWith(filter)),
+      // "Map layers" (S08-12) is in the sheet's title row: as a third app
+      // bar button it cut the property's name (QA Sprint 8 observation 3).
+      onMapLayers: () => showMapLayersSheet(context, overview: false),
     );
   }
 
@@ -2288,13 +2291,6 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
                       ? null
                       : () => setState(() => _legendOpen = !_legendOpen),
                   icon: const Icon(Icons.legend_toggle),
-                ),
-                // The zoom buttons' switch (S08-12, Q285).
-                IconButton(
-                  key: const ValueKey('map-layers'),
-                  tooltip: MapLayersTexts.title,
-                  onPressed: () => showMapLayersSheet(context, overview: false),
-                  icon: const Icon(Icons.layers),
                 ),
               ],
             ],

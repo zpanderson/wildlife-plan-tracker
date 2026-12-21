@@ -7,6 +7,9 @@
 // 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
 // more than one day?", then "Just one day"), not a switch; it is on while
 // the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -307,7 +310,7 @@ void main() {
       expect(otherSurveyPart, findsNothing);
       expect(censusRow, findsOneWidget);
       expect(field('Who did it'), findsOneWidget);
-      expect(field('Amount'), findsOneWidget);
+      expect(field('Counts'), findsOneWidget);
       expect(dateRange, findsOneWidget);
 
       await tester.enterText(field('Who did it'), 'Ana and Luis');

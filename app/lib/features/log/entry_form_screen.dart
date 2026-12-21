@@ -1746,28 +1746,31 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _amount,
             decoration:
-                _decoration(part == null ? 'Amount' : CensusTexts.countsAs)
-                    .copyWith(
-                      // S07-31 AC1: "1 count", "2 observations"; S08-9
-                      // (L3): what the practice counts, "boxes" or "done",
-                      // never "each".
-                      suffixText: part == null
-                          ? switch (practice.unit) {
-                              final unit? => amountWord(
-                                unit,
-                                readPositiveNumber(_amount.text).value ?? 2,
-                                word: practice.countWord,
-                              ),
-                              null => null,
-                            }
-                          : censusUnitWord(
-                              practice.unit,
-                              part.kind,
-                              readPositiveNumber(_amount.text).value ?? 1,
-                            ),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      helper: warning,
-                    ),
+                _decoration(
+                  part != null
+                      ? CensusTexts.countsAs
+                      // D08-1 (L3): the label says what is counted,
+                      // "Acres", "Boxes", "How many times".
+                      : switch (practice.unit) {
+                          final unit? => amountFieldLabel(
+                            unit,
+                            word: practice.countWord,
+                          ),
+                          null => 'Amount',
+                        },
+                ).copyWith(
+                  // S07-31 AC1: "1 count", "2 observations". The plain
+                  // form's label already names the unit (D08-1).
+                  suffixText: part == null
+                      ? null
+                      : censusUnitWord(
+                          practice.unit,
+                          part.kind,
+                          readPositiveNumber(_amount.text).value ?? 1,
+                        ),
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  helper: warning,
+                ),
             onChanged: _amountChanged,
             validator: (_) => _error(EntryField.amount),
             keyboardType: number,
