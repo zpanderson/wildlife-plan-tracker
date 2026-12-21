@@ -6,6 +6,9 @@
 // plan" was "Unplanned work".
 // 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
 // shows a filled "i" (Icons.info), not the warning triangle.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -286,10 +289,7 @@ void main() {
       useScreen(tester);
       final app = await openLogForm(tester);
       expect(app.now, DateTime.utc(2026, 11, 28, 15));
-      await tapVisible(
-        tester,
-        find.widgetWithText(SwitchListTile, 'Date range'),
-      );
+      await tapVisible(tester, find.byKey(const ValueKey('date-range-toggle')));
       // Start Nov 28 – End Nov 28. Move the start to Nov 27 and the end to
       // Nov 27, then the start to Nov 28: the end is now before it.
       await _pick(tester, 'Start date', 27);

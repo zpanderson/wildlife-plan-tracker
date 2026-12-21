@@ -28,6 +28,11 @@ abstract final class CountTexts {
   /// The button beside "Acres per deer needs the route's visible acres."
   static const addVisibleAcres = 'Add visible acres';
 
+  /// The count form's one line under a route with no visible acres, its
+  /// link opening the route's "Visible acres" (S08-5, C7).
+  static const noVisibleAcresYet = 'No visible acres yet.';
+  static const addThem = 'Add them';
+
   /// A count's times, and the line under an end earlier than the start
   /// (O78).
   static const startTime = 'Start time';
@@ -40,6 +45,9 @@ abstract final class CountTexts {
 
   /// A count's weather (the CSV's headers, design 6.8).
   static const weather = 'Weather';
+
+  /// The count form's fold of TPWD's counting rules (S08-5, C2).
+  static const countingRules = 'Counting rules';
   static const temperature = 'Temperature (°F)';
   static const wind = 'Wind (mph)';
   static const windDirection = 'Wind direction';

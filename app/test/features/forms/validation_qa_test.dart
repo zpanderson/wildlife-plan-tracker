@@ -15,6 +15,9 @@
 // "Performed by"; "Work that isn't in the plan" was "Unplanned work".
 // 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
 // shows a filled "i" (Icons.info), not the warning triangle.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -637,7 +640,7 @@ void main() {
           // A range: an end before the start, then a valid range in January.
           await tapVisible(
             tester,
-            find.widgetWithText(SwitchListTile, 'Date range'),
+            find.byKey(const ValueKey('date-range-toggle')),
           );
           await pickDay(tester, 'End date', 27);
           expect(dateError(tester, 'End date'), mEndDateBefore);
@@ -662,7 +665,7 @@ void main() {
           await openLogForm(tester, startYear: 2025);
           await tapVisible(
             tester,
-            find.widgetWithText(SwitchListTile, 'Date range'),
+            find.byKey(const ValueKey('date-range-toggle')),
           );
           expect(dateError(tester, 'End date'), isNull);
           await pickDay(tester, 'Start date', 30, months: -11);

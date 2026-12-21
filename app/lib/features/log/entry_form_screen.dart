@@ -220,6 +220,10 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
 /// The "Log work" form's title.
 const _logWorkTitle = 'Log work';
 
+/// The plain Log work form's "More details" on this phone
+/// (`moreDetails.logWork`, S08-4, Q289).
+const logWorkMoreDetailsForm = 'logWork';
+
 /// A "Log work" (or [title]) screen with [text], or a loading indicator
 /// when it is null. [child], when given, is shown instead of [text].
 class _Message extends StatelessWidget {
@@ -1955,34 +1959,68 @@ class _EntryFormState extends ConsumerState<_EntryForm>
                 unawaited(_addPhotos(only: AddPhotosChoice.camera)),
           ),
         ),
+      // S08-4 (L2, L7): the date, a link for a range, the amount, notes
+      // and photos first; the rest under "More details".
       if (part == null && !_range)
         _dateField('Date', _startText, EntryField.startDate, end: false),
-      if (part == null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: SwitchListTile(
-            title: const Text('Date range'),
-            value: _range,
-            onChanged: _setRange,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-          ),
-        ),
       if (_range) ...[
         _dateField('Start date', _startText, EntryField.startDate, end: false),
         _dateField('End date', _endText, EntryField.endDate, end: true),
       ],
       if (part == null) ...[
+        _rangeLink(),
         _gap(amount),
-        _gap(hours),
-        _gap(cost),
-        _gap(performedBy),
         _gap(notes),
-        _gap(_locationOnMap()),
         _gap(photos),
-        _gap(receipts),
+        RememberedMoreDetails(
+          form: logWorkMoreDetailsForm,
+          openAtStart: _plainMoreHasValue,
+          forceOpen: _plainMoreHasError,
+          children: [
+            _gap(hours),
+            _gap(cost),
+            _gap(performedBy),
+            _gap(_locationOnMap()),
+            _gap(receipts),
+          ],
+        ),
       ],
     ];
   }
+
+  /// "Took more than one day?" under the date, and "Just one day" under
+  /// a range's dates (S08-4, L7): a link, not a switch.
+  Widget _rangeLink() => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton(
+        key: const ValueKey('date-range-toggle'),
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: () => _setRange(!_range),
+        child: Text(
+          _range ? EntryTexts.oneDayOnly : EntryTexts.tookMoreThanOneDay,
+        ),
+      ),
+    ),
+  );
+
+  /// Whether a field under the plain form's "More details" holds a value,
+  /// which opens it (S08-4, L2).
+  bool get _plainMoreHasValue =>
+      _hours.text.trim().isNotEmpty ||
+      _cost.text.trim().isNotEmpty ||
+      _performedBy.text.trim().isNotEmpty ||
+      _featureIds.isNotEmpty ||
+      _documents.items.isNotEmpty;
+
+  /// Whether a field under the plain form's "More details" has an error,
+  /// which keeps it open (S08-4).
+  bool get _plainMoreHasError => [
+    EntryField.hours,
+    EntryField.cost,
+    EntryField.performedBy,
+  ].any((field) => _error(field) != null);
 
   /// "Location on map": "None", or the chosen features in section 1's
   /// "Linked features" format. Tapping it opens the picker (S03-10 AC8).
@@ -2057,10 +2095,13 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     ),
   );
 
+  /// Every field's label floats above it, so the form reads as one
+  /// column of labels (S08-4, L4).
   static InputDecoration _decoration(String label) => InputDecoration(
     labelText: label,
     border: const OutlineInputBorder(),
     errorMaxLines: 3,
+    floatingLabelBehavior: FloatingLabelBehavior.always,
   );
 
   static Widget _gap(Widget child) =>

@@ -93,8 +93,14 @@ void main() {
         routeText(tester),
         allOf(startsWith('Creek Road · 4.1'), endsWith(' · No visible acres')),
       );
+      // 2026-12-21 (S08-5, C7): a live route without acres says so in one
+      // line, "No visible acres yet." with "Add them", in the advice's
+      // place.
       expect(
-        find.descendant(of: routeAdvice, matching: find.text(_needs)),
+        find.descendant(
+          of: routeAdvice,
+          matching: find.text('No visible acres yet.'),
+        ),
         findsOneWidget,
       );
       expect(addVisibleAcres, findsOneWidget);

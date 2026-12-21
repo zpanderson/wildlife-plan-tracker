@@ -7,6 +7,9 @@
 // what was shown at the tap (AC5); and an unchanged form is registered
 // with the guards while Save waits, so a reminder never loses its save
 // (AC6, v0.4.0 observation 58).
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -182,9 +185,9 @@ void main() {
       await _frames(tester, 3);
       expect(_text(tester, 'Hours worked'), isEmpty);
 
-      await _tryTap(tester, find.text('Date range'));
+      await _tryTap(tester, find.byKey(const ValueKey('date-range-toggle')));
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isFalse,
       );
       await _tryTap(tester, field('Date'));
@@ -247,11 +250,13 @@ void main() {
       await tester.enterText(field('Notes'), 'Changed while waiting');
       await _frames(tester, 3);
       expect(notesText(tester), 'Burned the east unit');
-      await tester.ensureVisible(find.text('Date range'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('date-range-toggle')),
+      );
       await _frames(tester, 3);
-      await _tryTap(tester, find.text('Date range'));
+      await _tryTap(tester, find.byKey(const ValueKey('date-range-toggle')));
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isFalse,
       );
 
@@ -377,12 +382,14 @@ void main() {
 
       await typeNotes(tester, 'Burned the east unit, then mopped up');
       expect(notesText(tester), 'Burned the east unit, then mopped up');
-      await tester.ensureVisible(find.text('Date range'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('date-range-toggle')),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Date range'));
+      await tester.tap(find.byKey(const ValueKey('date-range-toggle')));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isTrue,
       );
 

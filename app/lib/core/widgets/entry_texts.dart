@@ -19,6 +19,11 @@ abstract final class EntryTexts {
   static const notes = 'Notes';
   static const planVersion = 'Plan version';
 
+  /// The link under the date that turns a date range on, and off again
+  /// (S08-4, L7).
+  static const tookMoreThanOneDay = 'Took more than one day?';
+  static const oneDayOnly = 'Just one day';
+
   /// The chips (AC1, S02-19 AC18, LOG-8).
   static const unplannedChip = 'Unplanned';
   static const outsidePlanYearsChip = 'Outside plan years';

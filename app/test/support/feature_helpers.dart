@@ -51,8 +51,15 @@ const collectionGeoJson = '{"type":"GeometryCollection","geometries":[]}';
 /// and "−" unless [zoomButtons] is false (S08-12, 2026-12-21: see
 /// `TestApp.mapZoomButtons`).
 class FeatureTestApp {
-  FeatureTestApp({DateTime? now, bool zoomButtons = true})
-    : app = TestApp(now: now, mapZoomButtons: zoomButtons);
+  FeatureTestApp({
+    DateTime? now,
+    bool zoomButtons = true,
+    bool moreDetailsOpen = true,
+  }) : app = TestApp(
+         now: now,
+         mapZoomButtons: zoomButtons,
+         moreDetailsOpen: moreDetailsOpen,
+       );
 
   final TestApp app;
   final tiles = FakeTileSource();

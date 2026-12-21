@@ -4,6 +4,9 @@
 // (other_survey_part.dart) and its counts table (counts_table.dart).
 // S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
 // "Performed by".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -45,7 +48,7 @@ Finder get header => find.byKey(const ValueKey('log-header'));
 Finder get activityField => find.byType(DropdownButtonFormField<Activity>);
 
 /// "Date range".
-Finder get dateRange => find.widgetWithText(SwitchListTile, 'Date range');
+Finder get dateRange => find.byKey(const ValueKey('date-range-toggle'));
 
 /// The date field labeled [label].
 Finder dateField(String label) => find.byKey(ValueKey('date-$label'));
@@ -1301,7 +1304,7 @@ void main() {
           ))!;
           await pumpCensusApp(tester, app);
           await pushTo(tester, AppRoutes.editEntry(id!));
-          expect(find.text('Date range'), findsNothing);
+          expect(find.byKey(const ValueKey('date-range-toggle')), findsNothing);
           await tester.ensureVisible(notesField());
           await tester.enterText(notesField(), 'Checked again');
           await tester.pumpAndSettle();
