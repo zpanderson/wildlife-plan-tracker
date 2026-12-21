@@ -99,17 +99,20 @@ void main() {
   });
 
   testWidgets('S07-7 AC2: Home\'s "Scheduled in December" and "Overdue '
-      'practices" rows open the form the map names', (tester) async {
+      'practices" rows (S08-10: one list) open the form the map names', (
+    tester,
+  ) async {
     useTallScreen(tester);
     final (app, _, scheduled, overdue) = await spotlightPlan();
     await pumpCensusApp(tester, app, parts: spotlightOpensOtherSurvey);
 
-    await tapShown(tester, find.byKey(ValueKey('scheduled-$scheduled')));
+    // S08-10 (2026-12-21): Home's one list; its row opens the form.
+    await tapShown(tester, find.byKey(ValueKey('practice-$scheduled')));
     expectOtherSurveyFor('Spotlight counts', path: 'Scheduled in');
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tapShown(tester, find.byKey(ValueKey('overdue-$overdue')));
+    await tapShown(tester, find.byKey(ValueKey('practice-$overdue')));
     expectOtherSurveyFor('Fall spotlight counts', path: 'Overdue practices');
   });
 
@@ -217,11 +220,12 @@ void main() {
       useTallScreen(tester);
       final (app, _, scheduled, overdue) = await spotlightPlan();
       await pumpCensusApp(tester, app);
-      await tapShown(tester, find.byKey(ValueKey('scheduled-$scheduled')));
+      // S08-10 (2026-12-21): Home's one list; its row opens the form.
+      await tapShown(tester, find.byKey(ValueKey('practice-$scheduled')));
       expectCountFor('Spotlight counts', path: 'Scheduled in');
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tapShown(tester, find.byKey(ValueKey('overdue-$overdue')));
+      await tapShown(tester, find.byKey(ValueKey('practice-$overdue')));
       expectCountFor('Fall spotlight counts', path: 'Overdue practices');
     });
 

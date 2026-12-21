@@ -290,9 +290,9 @@ void main() {
       await app.pump(tester);
       final water = (await app.plans.getSavedPractices(home.id))
           .firstWhere((p) => p.description == 'Water source checks');
-      await tester.ensureVisible(overdueRow(water));
+      await tester.ensureVisible(_homeRow(water));
       await tester.pumpAndSettle();
-      await tester.tap(overdueRow(water));
+      await tester.tap(_homeRow(water));
       await tester.pumpAndSettle();
       expect(_logForm, findsOneWidget);
       expect(guardsOf(tester).count, 0, reason: 'unchanged');
@@ -580,3 +580,8 @@ void main() {
     });
   });
 }
+
+/// S08-10 (2026-12-21): [practice]'s row on Home's one list, flagged
+/// "Overdue" (it was a row of "Overdue practices").
+Finder _homeRow(PlannedPractice practice) =>
+    find.byKey(ValueKey('practice-${practice.practiceKey}'));

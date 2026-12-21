@@ -54,20 +54,23 @@ void main() {
       final (app, _, oldPlots, added) = await _midYearAddition();
       await app.pump(tester);
 
-      final section = find.byKey(const ValueKey('overdue-practices'));
-      expect(section, findsOneWidget);
-      expect(textsIn(tester, overdueRow(added)), [
-        'Warm-season food plots',
-        _addedLabel,
-        'Overdue',
-      ]);
-      expect(textsIn(tester, overdueRow(oldPlots)), [
-        'Old food plots',
-        'Window ended May 31',
-        'Overdue',
-      ]);
+      // S08-10 (2026-12-21): Home's one list flags the rows; "Overdue
+      // practices" is gone.
+      expect(homeFlag(tester, added), 'Overdue');
+      expect(
+        find.descendant(of: homeRow(added), matching: find.text(_addedLabel)),
+        findsOneWidget,
+      );
+      expect(homeFlag(tester, oldPlots), 'Overdue');
+      expect(
+        find.descendant(
+          of: homeRow(oldPlots),
+          matching: find.text('Window ended May 31'),
+        ),
+        findsOneWidget,
+      );
 
-      await tapVisible(tester, overdueRow(added));
+      await tapVisible(tester, homeRow(added));
       expect(appBarText('Log work'), findsOneWidget);
       expect(find.text('Warm-season food plots'), findsOneWidget);
       expect(dateText(tester, 'Date'), 'Jul 2, 2026');

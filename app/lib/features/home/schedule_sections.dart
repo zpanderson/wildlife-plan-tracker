@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/domain/agenda.dart';
-import '../../core/domain/schedule.dart';
 import '../../core/widgets/entry_tile.dart';
 import '../../core/widgets/schedule_widgets.dart';
 
@@ -14,81 +13,6 @@ const recentEntriesTitle = 'Recent entries';
 
 /// Home's button under "Recent entries" (S02-18 AC11).
 const seeAllEntriesLabel = 'See all entries';
-
-/// "Scheduled in December" (S02-18 AC8): up to [maxScheduledOnHome] of
-/// [items] (`scheduledThisMonth`) as agenda rows that open the log form,
-/// or "Nothing left to do this month.", then "See all in agenda".
-class ScheduledSection extends StatelessWidget {
-  const ScheduledSection({super.key, required this.month, required this.items});
-
-  /// This month, 1–12.
-  final int month;
-  final List<AgendaItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ScheduleSectionTitle(scheduledInTitle(month)),
-        if (items.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: Text(nothingLeftThisMonthMessage),
-          )
-        else
-          ScheduleCard(
-            children: [
-              for (final item in items.take(maxScheduledOnHome))
-                AgendaRow(
-                  key: ValueKey('scheduled-${item.practice.practiceKey}'),
-                  item: item,
-                  onTap: () =>
-                      logPracticeToday(context, item.practice.practiceKey),
-                ),
-            ],
-          ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            onPressed: () => context.push(AppRoutes.schedule),
-            child: const Text(seeAllInAgendaLabel),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// "Overdue practices" (S02-18 AC9): every one of [items], each opening the
-/// log form. Home leaves the section out when there are none.
-class OverdueSection extends StatelessWidget {
-  const OverdueSection({super.key, required this.items});
-
-  final List<OverduePractice> items;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 8),
-        const ScheduleSectionTitle(overduePracticesTitle),
-        ScheduleCard(
-          children: [
-            for (final item in items)
-              OverdueRow(
-                key: ValueKey('overdue-${item.practice.practiceKey}'),
-                overdue: item,
-                onTap: () =>
-                    logPracticeToday(context, item.practice.practiceKey),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
 
 /// "Recent entries" (S02-18 AC11): the first [maxRecentEntries] of the
 /// year's Entries rows, from the stream Home already watches (NFR-3), and

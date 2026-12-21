@@ -120,11 +120,12 @@ void main() {
 
         expect(find.text('No plan in effect for 2026.'), findsOneWidget);
         expect(threeOfSevenCard(), findsNothing);
-        await tester.tap(yearButton());
-        await tester.pumpAndSettle();
-        expect(menuYears(tester), [2026]);
-        await tester.tap(find.widgetWithText(PopupMenuItem<int>, '2026'));
-        await tester.pumpAndSettle();
+        // S08-10 H8 (2026-12-21): one year to offer is plain text, no menu.
+        expect(
+          find.descendant(of: yearButton(), matching: find.text('2026')),
+          findsOneWidget,
+        );
+        expect(find.byType(PopupMenuButton<int>), findsNothing);
 
         await tester.tap(logWorkFab());
         await tester.pumpAndSettle();
@@ -180,13 +181,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(appBarText('B Ranch'), findsOneWidget);
         expect(find.text('Activities met in 2026'), findsOneWidget);
-        await tester.tap(yearButton());
-        await tester.pumpAndSettle();
-        expect(menuYears(tester), [2026]);
-        await tester.tap(find.widgetWithText(PopupMenuItem<int>, '2026'));
-        await tester.pumpAndSettle();
+        // S08-10 H8 (2026-12-21): B offers one year, so it is plain text
+        // with nothing to choose; A's choice is kept for switching back.
+        expect(
+          find.descendant(of: yearButton(), matching: find.text('2026')),
+          findsOneWidget,
+        );
+        expect(find.byType(PopupMenuButton<int>), findsNothing);
 
-        // B chose 2026 on purpose; back on A it is 2026 too.
+        // Back on A it is still the year chosen there.
         await tester.tap(appBarText('B Ranch'));
         await tester.pumpAndSettle();
         await tester.tap(
@@ -196,7 +199,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Activities met in 2026'), findsOneWidget);
+        expect(find.text('Activities met in 2024'), findsOneWidget);
       },
     );
 
@@ -530,28 +533,34 @@ void main() {
   );
 
   group('320 dp and the accessibility guidelines (AC6, AC12)', () {
-    Future<(TestApp, List<PlannedPractice>)> longData() async {
-      final (app, property, practices) = await appWithPlan([
-        PracticeFields(
-          activity: Activity.habitatControl,
-          description: 'Brush management ${'and mesquite control ' * 9}'
-              .substring(0, 200),
-          unit: PracticeUnit.acres,
-          targetAmount: 9999999.99,
-          location: 'North pasture ${'by the old windmill ' * 6}'.trim(),
-          window: TimingWindow(8, 2),
-        ),
-        practiceFields(
-          'W' * 120,
-          Activity.supplementalWater,
-          unit: PracticeUnit.gallons,
-        ),
-        practiceFields(
-          'Spotlight counts',
-          Activity.census,
-          unit: PracticeUnit.each,
-        ),
-      ], now: DateTime.utc(2026, 10, 2, 12));
+    Future<(TestApp, List<PlannedPractice>)> longData({
+      int startYear = 2026,
+    }) async {
+      final (app, property, practices) = await appWithPlan(
+        [
+          PracticeFields(
+            activity: Activity.habitatControl,
+            description: 'Brush management ${'and mesquite control ' * 9}'
+                .substring(0, 200),
+            unit: PracticeUnit.acres,
+            targetAmount: 9999999.99,
+            location: 'North pasture ${'by the old windmill ' * 6}'.trim(),
+            window: TimingWindow(8, 2),
+          ),
+          practiceFields(
+            'W' * 120,
+            Activity.supplementalWater,
+            unit: PracticeUnit.gallons,
+          ),
+          practiceFields(
+            'Spotlight counts',
+            Activity.census,
+            unit: PracticeUnit.each,
+          ),
+        ],
+        startYear: startYear,
+        now: DateTime.utc(2026, 10, 2, 12),
+      );
       await app.properties.update(property.id, PropertyFields(name: 'R' * 100));
       await app.logWork(
         propertyId: property.id,
@@ -641,7 +650,9 @@ void main() {
           );
           final handle = tester.ensureSemantics();
           useNarrowScreen(tester);
-          final (app, _) = await longData();
+          // S08-10 H8 (2026-12-21): the year menu shows only with a second
+          // year, so the plan starts in 2025.
+          final (app, _) = await longData(startYear: 2025);
           await app.pump(tester);
           expect(
             Theme.of(tester.element(threeOfSevenCard())).brightness,
@@ -656,7 +667,7 @@ void main() {
 
           await tester.tap(yearButton());
           await tester.pumpAndSettle();
-          expect(find.byType(PopupMenuItem<int>), findsOneWidget);
+          expect(find.byType(PopupMenuItem<int>), findsNWidgets(2));
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));
           handle.dispose();

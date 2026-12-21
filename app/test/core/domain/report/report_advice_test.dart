@@ -162,9 +162,11 @@ void main() {
     expect(
       advice,
       contains(
+        // S08-11 A2 (2026-12-21): the tick, not the user: "ticked on the
+        // form but not finished yet".
         const Advice.recommendation(
-          'Erosion control is checked in Part II, but the app reads it as In '
-          'progress.',
+          'Erosion control is ticked on the form but not finished yet. The '
+          "form will show it as done. Untick it if you won't finish it.",
           referenceId: ReferenceIds.threeOfSevenRule,
         ),
       ),
@@ -1013,5 +1015,41 @@ void main() {
         lessThan(advice.indexOf(differs.single)),
       );
     });
+  });
+
+  test('S08-11 A2: several ticks not finished yet are one Recommendation '
+      'naming them all, with one source', () {
+    final report = reportOf(
+      practices: [brush, gully, hogs, fence],
+      entries: [
+        workEntry('g1', _d(4, 1), practice: gully),
+        workEntry('h1', _d(4, 2), practice: hogs),
+      ],
+      completions: const [
+        CompletionInfo(practiceKey: 'fence', year: 2026),
+        CompletionInfo(practiceKey: 'brush', year: 2026),
+      ],
+    );
+    final ticks = [
+      for (final advice in reportAdvice(report, today: reportToday))
+        if (advice.text.contains('ticked on the form')) advice,
+    ];
+    expect(ticks, hasLength(1));
+    expect(ticks.single.kind, AdviceKind.recommendation);
+    expect(ticks.single.referenceId, ReferenceIds.threeOfSevenRule);
+    expect(
+      ticks.single.text,
+      startsWith(
+        'Two activities are ticked on the form but not finished '
+        'yet: ',
+      ),
+    );
+    expect(
+      ticks.single.text,
+      endsWith(
+        "The form will show them as done. Untick any you won't "
+        'finish.',
+      ),
+    );
   });
 }

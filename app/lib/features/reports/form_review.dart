@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/domain/report/form_definition.dart';
 import '../../core/domain/report/form_values.dart';
 import '../../core/domain/report/report_review.dart';
+import '../../core/widgets/status_pill.dart';
 
 /// The key of Part I's part in the form's file (design 7; permanent, D6):
 /// its lines link to Property details, but the year's.
@@ -37,14 +38,17 @@ final class FormReviewActions {
 }
 
 /// "The form" (S06-8 AC2 to AC5, AC8; S06-9 AC4, AC7, AC9; design 6.1, 7):
-/// the year's form by part, as the PDF will print it. Part I's lines, each
-/// but the year's with "Edit in Property details"; Part II's seven boxes with the app's
-/// reading beside each; Part III; Part IV by activity, the items with work
-/// or an answer first and open, then the practices on a line of their own,
-/// then the rest under "Not done this year (n)", closed; and Part V, whose
-/// certification is not offered: in its place the note that the signature
-/// and date are left for ink, and the page to sign once the pages are laid
-/// out. Every value shows its source. Tapping an item opens its editor.
+/// the year's form by part, as the PDF will print it. Each part is a
+/// closed row with its status ("4 of 9 filled", "5 activities"), opened on
+/// tap (S08-11 A4). Part I's lines, an empty one marked "Missing", and one
+/// "Edit in Property details" for the part (S08-11 A3); Part II's seven
+/// boxes with the app's reading beside each; Part III; Part IV by activity,
+/// the items with work or an answer first and open, then the practices on
+/// a line of their own, then the rest under "Not done this year (n)",
+/// closed; and Part V, whose certification is not offered: in its place
+/// the note that the signature and date are left for ink, and the page to
+/// sign once the pages are laid out. Every value shows its source. Tapping
+/// an item opens its editor.
 class FormReview extends StatelessWidget {
   const FormReview({
     super.key,
@@ -54,7 +58,17 @@ class FormReview extends StatelessWidget {
     required this.signPage,
     required this.offerFromYear,
     required this.actions,
+    this.openParts = const {},
+    this.onPartChanged,
   });
+
+  /// The keys of the parts open (S08-11 A4); the others are closed rows.
+  /// The screen keeps them, so a part stays open when it scrolls out of
+  /// view and back.
+  final Set<String> openParts;
+
+  /// Called when a part is opened or closed.
+  final void Function(String partKey, bool open)? onPartChanged;
 
   final FilledForm filled;
   final int year;
@@ -92,24 +106,36 @@ class FormReview extends StatelessWidget {
         if (isReviewed(item.item)) item,
     ];
     final hasCertification = part.items.any((item) => !isReviewed(item.item));
-    // A part whose one item repeats its title (Parts I, II, III and V) is
-    // headed by that item, which opens its editor.
-    final headedByItem =
-        items.isNotEmpty && items.first.item.title == part.part.title;
-    final children = <Widget>[
-      if (!headedByItem)
-        Padding(
-          padding: const EdgeInsets.only(top: 16, bottom: 4),
-          child: Text(
-            part.part.title,
-            key: ValueKey('report-part-${part.part.key}'),
-            style: theme.textTheme.titleMedium,
-          ),
+    final status = partStatusText(part, filled);
+    // A part with nothing to review (Part IV's own heading) is a heading.
+    if (status == null && !hasCertification) {
+      return Padding(
+        key: ValueKey('report-part-view-${part.part.key}'),
+        padding: const EdgeInsets.only(top: 16, bottom: 4),
+        child: Text(
+          part.part.title,
+          key: ValueKey('report-part-${part.part.key}'),
+          style: theme.textTheme.titleMedium,
         ),
-    ];
+      );
+    }
+    final children = <Widget>[];
     if (part.part.activity == null) {
       for (final item in items) {
         children.add(_item(context, item, all: true, partKey: part.part.key));
+      }
+      // One "Edit in Property details" for Part I (S08-11 A3).
+      if (part.part.key == partOneKey) {
+        children.add(
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+              key: const ValueKey('report-edit-details'),
+              onPressed: actions.editPropertyDetails,
+              child: const Text(editInPropertyDetailsLabel),
+            ),
+          ),
+        );
       }
       if (part.part.key == partOneKey && pastYear) {
         children.add(
@@ -173,10 +199,29 @@ class FormReview extends StatelessWidget {
         );
       }
     }
-    return Column(
-      key: ValueKey('report-part-view-${part.part.key}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
+    // Closed, with its status, until tapped (S08-11 A4).
+    return ExpansionTile(
+      key: ValueKey('report-part-tile-${part.part.key}'),
+      initiallyExpanded: openParts.contains(part.part.key),
+      onExpansionChanged: (open) => onPartChanged?.call(part.part.key, open),
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      title: Text(
+        part.part.title,
+        key: ValueKey('report-part-${part.part.key}'),
+        style: theme.textTheme.titleMedium,
+      ),
+      subtitle: status == null
+          ? null
+          : Text(status, key: ValueKey('report-part-status-${part.part.key}')),
+      children: [
+        Column(
+          key: ValueKey('report-part-view-${part.part.key}'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ],
     );
   }
 
@@ -203,10 +248,8 @@ class FormReview extends StatelessWidget {
               onKeep: field.copiedFromYear == null
                   ? null
                   : () => actions.keep(field),
-              onEditPropertyDetails:
-                  partKey == partOneKey && def.fill?.known != FillRuleName.year
-                  ? actions.editPropertyDetails
-                  : null,
+              // An empty line of Part I says "Missing" (S08-11 A3).
+              missing: partKey == partOneKey && !isFilledIn(field),
             ),
           );
         }
@@ -292,9 +335,8 @@ class _ItemTile extends StatelessWidget {
 /// One field's value as the PDF will print it, with its source (S06-8
 /// AC3): a box checked or not, a choice's option, a blank's text. Part
 /// II's boxes carry the app's reading and the unplanned work hint (S06-6
-/// AC4); a copied answer "Keep" (S06-9 AC4); Part I's lines "Edit in
-/// Property details" (S06-8 AC2), but the year's: the year is the report's
-/// own value, which Property details doesn't hold.
+/// AC4); a copied answer "Keep" (S06-9 AC4); an empty line of Part I
+/// "Missing" (S08-11 A3).
 class _FieldRow extends StatelessWidget {
   const _FieldRow({
     required this.field,
@@ -302,7 +344,7 @@ class _FieldRow extends StatelessWidget {
     required this.depth,
     this.box,
     this.onKeep,
-    this.onEditPropertyDetails,
+    this.missing = false,
   });
 
   final FilledField field;
@@ -310,7 +352,9 @@ class _FieldRow extends StatelessWidget {
   final int depth;
   final PartTwoBox? box;
   final VoidCallback? onKeep;
-  final VoidCallback? onEditPropertyDetails;
+
+  /// Whether the line is empty and should be filled (S08-11 A3).
+  final bool missing;
 
   @override
   Widget build(BuildContext context) {
@@ -353,6 +397,12 @@ class _FieldRow extends StatelessWidget {
                   ),
                 ),
               Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+              if (missing)
+                StatusPill(
+                  key: ValueKey('report-missing-${field.key}'),
+                  label: missingLabel,
+                  tone: PillTone.caution,
+                ),
             ],
           ),
           if (reading != null)
@@ -382,12 +432,6 @@ class _FieldRow extends StatelessWidget {
               key: ValueKey('report-keep-${field.key}'),
               onPressed: keep,
               child: const Text(keepLabel),
-            ),
-          if (onEditPropertyDetails case final edit?)
-            TextButton(
-              key: ValueKey('report-edit-details-${field.key}'),
-              onPressed: edit,
-              child: const Text(editInPropertyDetailsLabel),
             ),
         ],
       ),

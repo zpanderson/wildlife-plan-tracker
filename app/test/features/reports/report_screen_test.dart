@@ -132,6 +132,9 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    // Wholly in view (S08-10 H5's row ends the 3-of-7 card).
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
@@ -180,7 +183,8 @@ void main() {
         "with the property's name under it", (tester) async {
       await seed();
       await pumpApp(tester);
-      await tapShown(tester, find.text('Annual report'));
+      // S08-10 H5 (2026-12-21): the 3-of-7 card's report row.
+      await tapShown(tester, find.byKey(const ValueKey('open-annual-report')));
       expect(find.byType(ReportScreen), findsOneWidget);
       expect(title('2026 annual report'), findsOneWidget);
       expect(
@@ -201,7 +205,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('2025').last);
       await tester.pumpAndSettle();
-      await tapShown(tester, find.text('Annual report'));
+      // S08-10 H5 (2026-12-21): the 3-of-7 card's report row.
+      await tapShown(tester, find.byKey(const ValueKey('open-annual-report')));
       expect(title('2025 annual report'), findsOneWidget);
     });
 
@@ -659,6 +664,49 @@ void main() {
     expect(find.text(exportCsvLabel), findsOneWidget);
   }
 
+  group('S08-11: the report screen', () {
+    testWidgets('S08-11 A1: "Build PDF" and "Export CSV" are pinned in the '
+        'bottom bar and stay put while the screen scrolls; "Built reports" '
+        'comes before "Before you build"', (tester) async {
+      await review(tester);
+      final bar = find.byKey(const ValueKey('report-action-bar'));
+      for (final key in ['build-pdf', 'export-csv']) {
+        expect(
+          find.descendant(of: bar, matching: find.byKey(ValueKey(key))),
+          findsOneWidget,
+          reason: key,
+        );
+      }
+      final build = find.byKey(const ValueKey('build-pdf'));
+      expect(tester.getSize(build).height, greaterThanOrEqualTo(48));
+      final at = tester.getTopLeft(build);
+      expect(
+        tester.getTopLeft(find.text('Built reports')).dy,
+        lessThan(tester.getTopLeft(find.text('Before you build')).dy),
+      );
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(build), at);
+    });
+
+    testWidgets('S08-11 A2: the ticks not finished yet are one card with one '
+        'source, not one per activity', (tester) async {
+      await review(tester);
+      final cards = find.descendant(
+        of: advice(),
+        matching: find.textContaining('ticked on the form but not finished'),
+      );
+      expect(cards, findsOneWidget);
+      expect(find.textContaining('is checked in Part II'), findsNothing);
+      final text = tester.widget<Text>(cards).data!;
+      expect(text, contains('Habitat control'));
+      expect(text, contains('The form will show it as done. Untick it'));
+    });
+  });
+
   group('S06-8 AC1: "Before you build"', () {
     testWidgets('S08-6 change 3: the report screen prints no citation; each '
         'source is a short "Source" link', (tester) async {
@@ -696,9 +744,9 @@ void main() {
       );
       // A Recommendation: its label, the text, the "Source" link whose
       // citation is "Based on: <title>".
-      final reading = texts.indexOf(
-        'Habitat control is checked in Part II, but the app reads it as In '
-        'progress.',
+      // S08-11 A2 (2026-12-21): one card for every tick not finished yet.
+      final reading = texts.indexWhere(
+        (t) => t.contains('ticked on the form but not finished yet'),
       );
       expect(reading, isNonNegative);
       expect(texts[reading - 1], 'Recommendation');
@@ -1022,8 +1070,10 @@ void main() {
           await tester.pumpAndSettle();
         }
         expect(find.text(exportCsvLabel), findsOneWidget);
-        // Each of Part IV's seven activities had a closed group, opened.
-        expect(opened, hasLength(7));
+        // Each of Part IV's seven activities had a closed group, opened;
+        // and (S08-11 A4, 2026-12-21) each of the form's 11 parts is a
+        // closed row, opened.
+        expect(opened, hasLength(18));
         expect(steps, greaterThan(20));
       });
     }

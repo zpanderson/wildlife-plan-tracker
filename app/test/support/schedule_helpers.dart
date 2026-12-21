@@ -11,6 +11,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dar
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
+import 'package:wildlife_plan_tracker/core/widgets/status_pill.dart';
 
 import 'test_app.dart';
 
@@ -107,6 +108,18 @@ Finder scheduledRow(PlannedPractice practice) =>
 /// The overdue row of [practice], on the Agenda or Home.
 Finder overdueRow(PlannedPractice practice) =>
     find.byKey(ValueKey('overdue-${practice.practiceKey}'));
+
+/// S08-10 (2026-12-21): [practice]'s row on Home's one practice list,
+/// which replaced "Scheduled in …" and "Overdue practices".
+Finder homeRow(PlannedPractice practice) =>
+    find.byKey(ValueKey('practice-${practice.practiceKey}'));
+
+/// The flag on [practice]'s Home row, "Overdue" or "Due now", or null.
+String? homeFlag(WidgetTester tester, PlannedPractice practice) {
+  final flag = find.byKey(ValueKey('practice-flag-${practice.practiceKey}'));
+  if (flag.evaluate().isEmpty) return null;
+  return tester.widget<StatusPill>(flag).label;
+}
 
 /// The router of the app on screen.
 GoRouter routerOf(WidgetTester tester) =>

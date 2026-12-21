@@ -81,18 +81,27 @@ void main() {
 
   group('S06-13 AC4: the list of built reports', () {
     testWidgets('S06-13 AC4: with none, "No PDF built for 2026 yet." under '
-        '"Built reports", the screen\'s last part', (tester) async {
+        '"Built reports", now the screen\'s first part (S08-11 A1)', (
+      tester,
+    ) async {
       await w.seedRanch();
       await openReport(tester);
       await showInReview(tester, find.text('No PDF built for 2026 yet.'));
+      // At the top (S08-11 A1): back to it, so its heading shows too.
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
       final heading = tester.getTopLeft(find.text('Built reports'));
       expect(
         tester.getTopLeft(find.text('No PDF built for 2026 yet.')).dy,
         greaterThan(heading.dy),
       );
+      // S08-11 A1 (2026-12-21): at the top, before the review.
       expect(
-        tester.getTopLeft(find.text('The package')).dy,
-        lessThan(heading.dy),
+        tester.getTopLeft(find.text('Before you build')).dy,
+        greaterThan(heading.dy),
       );
     });
 
@@ -250,6 +259,7 @@ void main() {
       final stored = (await rows()).single;
       expect(stored.deletedAt, w.app.now);
       expect(row(built), findsNothing);
+      await showInReview(tester, find.text('No PDF built for 2026 yet.'));
       expect(find.text('No PDF built for 2026 yet.'), findsOneWidget);
       // The file stays for the sweep (30 days, deletedFileRetention).
       expect(
@@ -541,9 +551,9 @@ void main() {
     final exportButton = find.byKey(const ValueKey('export-csv'));
 
     testWidgets('S06-22 AC2: when "Built reports" scrolls out of view and '
-        'back, its rows are drawn in the first frame and "Build PDF" and '
-        '"Export CSV" are where they are once the list has arrived, at 320 '
-        'dp and 200% text', (tester) async {
+        'back, its rows are drawn in the first frame and the pinned "Build '
+        'PDF" and "Export CSV" stay where they are, at 320 dp and 200% text '
+        '(S08-11 A1)', (tester) async {
       tester.view.physicalSize = const Size(640, 1600);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
@@ -554,30 +564,20 @@ void main() {
       w.app.now = w.app.now.add(const Duration(minutes: 1));
       final newer = await recordTestBuild(w.app, w.ranch.id);
       await openReport(tester);
-      // At 320 dp and 200% text the review is long: "Export CSV" is its
-      // last line. Scroll until it is there once everything has settled.
-      for (var i = 0; i < 10 && exportButton.evaluate().isEmpty; i++) {
-        await tester.scrollUntilVisible(
-          exportButton,
-          1000,
-          scrollable: find.byType(Scrollable).first,
-          maxScrolls: 1000,
-        );
-        await tester.pumpAndSettle();
-      }
-      await tester.ensureVisible(exportButton);
-      await tester.pumpAndSettle();
+      // S08-11 A1 (2026-12-21): "Built reports" is at the top and "Build
+      // PDF" and "Export CSV" are pinned under the list, so they no longer
+      // move with it; scroll far enough down that the list leaves the
+      // tree, then back.
       expect(row(newer), findsOneWidget);
       expect(row(older), findsOneWidget);
       final position = tester
           .state<ScrollableState>(find.byType(Scrollable).first)
           .position;
-      final end = position.pixels;
       final buildAt = tester.getTopLeft(buildButton);
       final exportAt = tester.getTopLeft(exportButton);
 
       for (var round = 1; round <= 2; round++) {
-        position.jumpTo(0);
+        position.jumpTo(position.maxScrollExtent);
         await tester.pumpAndSettle();
         // Out of view, and out of the tree.
         expect(
@@ -585,8 +585,9 @@ void main() {
           findsNothing,
           reason: 'round $round',
         );
+        expect(tester.getTopLeft(buildButton), buildAt, reason: '$round');
 
-        position.jumpTo(end);
+        position.jumpTo(0);
         await tester.pump();
         // The first frame it is drawn again.
         expect(row(newer), findsOneWidget, reason: 'round $round');
@@ -638,6 +639,11 @@ void main() {
       reads.addError(StateError('The database failed'));
       await tester.pumpAndSettle();
       await showInReview(tester, find.text(failed));
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
       expect(
         tester.getTopLeft(find.text(failed)).dy,
         greaterThan(tester.getTopLeft(find.text('Built reports')).dy),
@@ -704,14 +710,17 @@ void main() {
       final reads = StreamController<List<ListedReport>>.broadcast();
       addTearDown(reads.close);
       await openWithReads(tester, reads);
-      await showInReview(tester, exportButton);
+      await showInReview(tester, find.text('Built reports'));
       final heading = tester.getBottomLeft(find.text('Built reports')).dy;
-      final buildTop = tester.getTopLeft(buildButton).dy;
+      // S08-11 A1 (2026-12-21): the section is at the top, so "Before you
+      // build" follows it at once.
+      final next = tester.getTopLeft(find.text('Before you build')).dy;
       expect(find.text('No PDF built for 2026 yet.'), findsNothing);
       expect(find.text("The built reports couldn't be loaded."), findsNothing);
       expect(find.byKey(const ValueKey('built-reports')), findsNothing);
-      // The heading's padding and the gap above "Build PDF" only.
-      expect(buildTop - heading, lessThanOrEqualTo(8 + 8));
+      // The heading's padding and the next heading's only.
+      expect(next - heading, lessThanOrEqualTo(8 + 24));
+      expect(buildButton, findsOneWidget);
 
       reads.add(const []);
       await tester.pumpAndSettle();

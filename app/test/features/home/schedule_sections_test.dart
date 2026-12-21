@@ -12,13 +12,9 @@ import 'package:wildlife_plan_tracker/core/widgets/coverage_banner.dart';
 import '../../support/home_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 import '../accessibility_qa_test.dart' show expectGuidelines;
 import '../log/log_work_test.dart' show dateText, entryRow;
-
-Finder _scheduledSection() =>
-    find.byKey(const ValueKey('scheduled-this-month'));
-
-Finder _overdueSection() => find.byKey(const ValueKey('overdue-practices'));
 
 Finder _recentSection() => find.byKey(const ValueKey('recent-entries'));
 
@@ -76,14 +72,21 @@ Future<(TestApp, Property, List<PlannedPractice>)> _everySection({
 }
 
 void main() {
-  group('S02-18 Home: Scheduled in <Month>', () {
+  // S08-10 (2026-12-21; ux-review.md H1, H2, Q284): Home's "Scheduled in
+  // December" and "Overdue practices" sections became flags on the one
+  // practice list: what S02-18 AC8 to AC10 pinned of them (the rows that
+  // are left to do this month and overdue, "Window ended …", opening the
+  // form, today's year only) is pinned here on the list's rows.
+  group('S08-10 Home: one practice list', () {
     testWidgets(
-      'S02-18 AC8: "Scheduled in December" lists scheduledThisMonth as '
-      'agenda rows, then "See all in agenda"',
+      'S08-10 H1 (S02-18 AC8, AC9): each practice shows once; overdue and '
+      'due-this-month rows are flagged and first in their group, and the '
+      'groups with any come first; Done and year-round rows aren\'t flagged',
       (tester) async {
         useTallScreen(tester);
         final (app, property, practices) = await scheduleApp();
-        final [burning, brush, _, _, feeders, harvest, _] = practices;
+        final [burning, brush, water, plots, feeders, harvest, nestBox] =
+            practices;
         // Brush is Done, so it isn't left to do.
         await app.logWork(
           propertyId: property.id,
@@ -93,178 +96,153 @@ void main() {
         );
         await app.pump(tester);
 
+        expect(find.text('Scheduled in December'), findsNothing);
+        expect(find.text('Overdue practices'), findsNothing);
+        Finder flag(PlannedPractice p) =>
+            find.byKey(ValueKey('practice-flag-${p.practiceKey}'));
+        for (final p in practices) {
+          expect(practiceRow(p), findsOneWidget, reason: p.description);
+        }
+        for (final p in [burning, harvest]) {
+          expect(textsIn(tester, flag(p)), ['Due now'], reason: p.description);
+        }
+        for (final p in [water, plots, nestBox]) {
+          expect(textsIn(tester, flag(p)), ['Overdue'], reason: p.description);
+        }
+        expect(flag(brush), findsNothing);
+        expect(flag(feeders), findsNothing);
+        expect(textsIn(tester, practiceRow(nestBox)), [
+          'Nest box setup',
+          'Jan–Feb',
+          'Window ended Feb 28',
+          'Overdue',
+          'Not started',
+          'No entries',
+          'Mark done',
+        ]);
+        expect(inRow(water, find.text('Window ended Sep 30')), findsOneWidget);
+        expect(inRow(plots, find.text('Window ended Oct 31')), findsOneWidget);
+        // Within Habitat control, burning (due) before brush (done).
         expect(
-          textsIn(tester, _scheduledSection()).first,
-          'Scheduled in December',
+          topOf(tester, practiceRow(burning)),
+          lessThan(topOf(tester, practiceRow(brush))),
         );
-        expect(scheduledRow(brush), findsNothing);
-        expect(textsIn(tester, scheduledRow(burning)), [
-          'Prescribed burning',
-          'Habitat control · Dec–Mar · Opens this month',
-          'Not started',
-          '0 of 200 acres',
-        ]);
-        expect(textsIn(tester, scheduledRow(feeders)), [
-          'Feeders and mineral supplements',
-          // S08-8 H7 (2026-12-21): no "Year-round"; the window only when there is one.
-          'Supplemental food',
-          'Not started',
-        ]);
-        final rows = [burning, feeders, harvest];
-        for (var i = 1; i < rows.length; i++) {
+        // Within Supplemental food, plots (overdue) before feeders.
+        expect(
+          topOf(tester, practiceRow(plots)),
+          lessThan(topOf(tester, practiceRow(feeders))),
+        );
+        // Every group has a flag here, so they keep the activities' order.
+        final groupOrder = [
+          Activity.habitatControl,
+          Activity.supplementalWater,
+          Activity.supplementalFood,
+          Activity.supplementalShelter,
+          Activity.census,
+        ];
+        for (var i = 1; i < groupOrder.length; i++) {
           expect(
-            topOf(tester, scheduledRow(rows[i - 1])),
-            lessThan(topOf(tester, scheduledRow(rows[i]))),
+            topOf(
+              tester,
+              find.byKey(ValueKey('practices-${groupOrder[i - 1].name}')),
+            ),
+            lessThan(
+              topOf(
+                tester,
+                find.byKey(ValueKey('practices-${groupOrder[i].name}')),
+              ),
+            ),
           );
         }
-        final button = _inside(
-          _scheduledSection(),
-          find.widgetWithText(TextButton, 'See all in agenda'),
-        );
-        expect(button, findsOneWidget);
-        expect(
-          topOf(tester, button),
-          greaterThan(topOf(tester, scheduledRow(harvest))),
-        );
-
-        await tapVisible(tester, button);
-        expect(appBarText('Agenda'), findsOneWidget);
-        expect(find.text('December 2026'), findsOneWidget);
-      },
-    );
-
-    testWidgets('S02-18 AC8: at most 5 items are listed', (tester) async {
-      useTallScreen(tester);
-      final (app, _, practices) = await scheduleApp(
-        practices: [
-          for (var i = 1; i <= 7; i++)
-            windowed('Practice $i', Activity.habitatControl, 1, 12),
-        ],
-      );
-      await app.pump(tester);
-
-      for (final (index, practice) in practices.indexed) {
-        expect(
-          scheduledRow(practice),
-          index < 5 ? findsOneWidget : findsNothing,
-          reason: practice.description,
-        );
-      }
-      expect(find.text('See all in agenda'), findsOneWidget);
-    });
-
-    testWidgets(
-      'S02-18 AC8: tapping a row opens the log form with today\'s date',
-      (tester) async {
-        useTallScreen(tester);
-        final (app, _, practices) = await scheduleApp();
-        await app.pump(tester);
-
-        await tapVisible(tester, scheduledRow(practices[5]));
-        expect(appBarText('Log work'), findsOneWidget);
-        expect(find.text('Harvest records'), findsOneWidget);
-        expect(dateText(tester, 'Date'), 'Dec 10, 2026');
       },
     );
 
     testWidgets(
-      'S02-18 AC8: with nothing left this month it says "Nothing left to do '
-      'this month."',
+      'S08-10 Q284: a group with something due comes before one without, '
+      'whatever the activities\' order',
       (tester) async {
         useTallScreen(tester);
-        final (app, property, practices) = await scheduleApp(
+        final (app, _, practices) = await scheduleApp(
           practices: [
-            windowed('Water source checks', Activity.supplementalWater, 5, 9),
+            windowed('Brush management', Activity.habitatControl, 1, 12),
             windowed('Harvest records', Activity.census, 11, 1),
           ],
         );
-        await app.completions.markDone(
-          property.id,
-          practices[1].practiceKey,
-          2026,
-        );
         await app.pump(tester);
-
-        expect(textsIn(tester, _scheduledSection()), [
-          'Scheduled in December',
-          'Nothing left to do this month.',
-          'See all in agenda',
-        ]);
+        final [brush, harvest] = practices;
+        expect(
+          topOf(tester, practiceRow(harvest)),
+          lessThan(topOf(tester, practiceRow(brush))),
+        );
       },
     );
-  });
 
-  group('S02-18 Home: Overdue practices', () {
     testWidgets(
-      'S02-18 AC9: "Overdue practices" lists each with "Window ended …" and '
-      '"Overdue"; tapping one opens the log form',
+      'S08-10 H2 (S02-18 AC8, AC9): tapping a row, flagged or not, opens Log '
+      'work for the practice with today\'s date; each row shows its chevron',
       (tester) async {
         useTallScreen(tester);
         final (app, _, practices) = await scheduleApp();
-        final [_, _, water, plots, _, _, nestBox] = practices;
         await app.pump(tester);
+        for (final p in practices) {
+          expect(
+            find.descendant(
+              of: practiceRow(p),
+              matching: find.byKey(const ValueKey('practice-row-chevron')),
+            ),
+            findsOneWidget,
+          );
+        }
 
-        expect(textsIn(tester, _overdueSection()).first, 'Overdue practices');
-        expect(textsIn(tester, overdueRow(nestBox)), [
-          'Nest box setup',
-          'Window ended Feb 28',
-          'Overdue',
-        ]);
-        expect(textsIn(tester, overdueRow(water)), [
-          'Water source checks',
-          'Window ended Sep 30',
-          'Overdue',
-        ]);
-        expect(textsIn(tester, overdueRow(plots)), [
-          'Cool-season food plots',
-          'Window ended Oct 31',
-          'Overdue',
-        ]);
-
-        await tapVisible(tester, overdueRow(water));
-        expect(appBarText('Log work'), findsOneWidget);
-        expect(find.text('Water source checks'), findsOneWidget);
-        expect(dateText(tester, 'Date'), 'Dec 10, 2026');
+        for (final p in [practices[5], practices[2], practices[4]]) {
+          await tapVisible(tester, practiceRow(p));
+          expect(appBarText('Log work'), findsOneWidget);
+          expect(find.text(p.description), findsOneWidget);
+          // Today in the zone the test runs in (D2).
+          expect(dateText(tester, 'Date'), localDateText(dec10));
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
       },
     );
 
-    testWidgets('S02-18 AC9: with none overdue, the section is absent', (
-      tester,
-    ) async {
-      useTallScreen(tester);
-      final (app, _, _) = await scheduleApp(
-        practices: [
-          windowed('Prescribed burning', Activity.habitatControl, 12, 3),
-          windowed('Brush management', Activity.habitatControl, 8, 2),
-        ],
-      );
-      await app.pump(tester);
+    testWidgets(
+      'S08-10 (S02-18 AC10): with a past year selected, no row is flagged, '
+      'and a row opens Log work in that year',
+      (tester) async {
+        useTallScreen(tester);
+        final (app, _, practices) = await scheduleApp(startYear: 2025);
+        await app.pump(tester);
+        expect(find.text('Overdue'), findsWidgets);
 
-      expect(_scheduledSection(), findsOneWidget);
-      expect(_overdueSection(), findsNothing);
-      expect(find.text('Overdue practices'), findsNothing);
+        await chooseYear(tester, 2025);
+        expect(find.text('Activities met in 2025'), findsOneWidget);
+        expect(find.text('Overdue'), findsNothing);
+        expect(find.text('Due now'), findsNothing);
+        expect(find.textContaining('Window ended'), findsNothing);
+
+        await tapVisible(tester, practiceRow(practices[1]));
+        expect(appBarText('Log work'), findsOneWidget);
+        expect(dateText(tester, 'Date'), contains('2025'));
+      },
+    );
+
+    testWidgets('S08-10 H1: "See all in agenda" heads the list and opens the '
+        'agenda', (tester) async {
+      useTallScreen(tester);
+      final (app, _, _) = await scheduleApp();
+      await app.pump(tester);
+      final button = find.byKey(const ValueKey('see-all-in-agenda'));
+      expect(
+        (topOf(tester, button) - topOf(tester, find.text('Planned practices')))
+            .abs(),
+        lessThan(24),
+      );
+      await tapVisible(tester, button);
+      expect(appBarText('Agenda'), findsOneWidget);
+      expect(find.text('December 2026'), findsOneWidget);
     });
   });
-
-  testWidgets(
-    'S02-18 AC10: with a past year selected, neither "Scheduled in …" nor '
-    '"Overdue practices" shows',
-    (tester) async {
-      useTallScreen(tester);
-      final (app, _, _) = await scheduleApp(startYear: 2025);
-      await app.pump(tester);
-      expect(_scheduledSection(), findsOneWidget);
-      expect(_overdueSection(), findsOneWidget);
-
-      await chooseYear(tester, 2025);
-      expect(find.text('Activities met in 2025'), findsOneWidget);
-      expect(_scheduledSection(), findsNothing);
-      expect(find.textContaining('Scheduled in'), findsNothing);
-      expect(find.text('See all in agenda'), findsNothing);
-      expect(_overdueSection(), findsNothing);
-      expect(find.text('Overdue practices'), findsNothing);
-    },
-  );
 
   group('S02-18 Home: Recent entries', () {
     testWidgets(
@@ -364,9 +342,9 @@ void main() {
   });
 
   testWidgets(
-    'S02-18 AC12: Home shows the sections in order: coverage, 3-of-7 and '
-    'on-track, Scheduled, Overdue, Planned, Unplanned, Outside the plan\'s '
-    'years, Recent entries',
+    'S02-18 AC12 (S08-10): Home shows the sections in order: coverage, '
+    '3-of-7 and on-track, Planned, Unplanned, Outside the plan\'s years, '
+    'Recent entries',
     (tester) async {
       _useVeryTallScreen(tester);
       final (app, _, _) = await _everySection();
@@ -376,8 +354,8 @@ void main() {
         find.byType(CoverageBanner),
         threeOfSevenCard(),
         find.byKey(const ValueKey('on-track-warning')),
-        find.text('Scheduled in December'),
-        find.text('Overdue practices'),
+        // S08-10 (2026-12-21): the one list replaces "Scheduled in
+        // December" and "Overdue practices".
         find.text('Planned practices'),
         // "Retired practices" (S02-16) goes here: see the next test.
         find.text("Work that isn't in the plan"),
@@ -437,8 +415,8 @@ void main() {
         find.byType(CoverageBanner),
         threeOfSevenCard(),
         find.byKey(const ValueKey('on-track-warning')),
-        find.text('Scheduled in December'),
-        find.text('Overdue practices'),
+        // S08-10 (2026-12-21): the one list replaces "Scheduled in
+        // December" and "Overdue practices".
         find.text('Planned practices'),
         find.text('Retired practices'),
         find.text("Work that isn't in the plan"),
@@ -472,8 +450,9 @@ void main() {
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
         final (app, _, _) = await _everySection();
         await app.pump(tester);
-        expect(_scheduledSection(), findsOneWidget);
-        expect(_overdueSection(), findsOneWidget);
+        // S08-10 (2026-12-21): the flags on the one list.
+        expect(find.text('Due now'), findsWidgets);
+        expect(find.text('Overdue'), findsWidgets);
         expect(_recentSection(), findsOneWidget);
         await expectGuidelines(tester, 'Home');
       },

@@ -75,7 +75,11 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
+/// Home's menu item for the shown year's annual report (S08-10 H5).
+const reportMenuLabel = 'Report';
+
 enum _HomeMenu {
+  report,
   viewPlan,
   propertyDetails,
   editProperty,
@@ -132,6 +136,13 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
             if (hasPlan) const YearButton(),
             PopupMenuButton<_HomeMenu>(
               onSelected: (item) => switch (item) {
+                // The year Home shows (S08-10 H5).
+                _HomeMenu.report => context.push(
+                  AppRoutes.annualReport(
+                    property.id,
+                    ref.read(shownYearProvider),
+                  ),
+                ),
                 _HomeMenu.viewPlan => context.push(AppRoutes.plan(property.id)),
                 _HomeMenu.propertyDetails => context.push(
                   AppRoutes.propertyDetails(property.id),
@@ -144,6 +155,12 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
                 _HomeMenu.about => context.push(AppRoutes.about),
               },
               itemBuilder: (_) => [
+                // The year's annual report (S08-10 H5).
+                if (hasPlan)
+                  const PopupMenuItem(
+                    value: _HomeMenu.report,
+                    child: Text(reportMenuLabel),
+                  ),
                 // The saved plan as the app holds it (S02-13 AC1).
                 if (hasPlan)
                   const PopupMenuItem(

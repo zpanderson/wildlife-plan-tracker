@@ -326,7 +326,11 @@ void main() {
       await app.pump(tester);
       final water = (await app.plans.getSavedPractices(home.id))
           .firstWhere((p) => p.description == 'Water source checks');
-      expect(overdueRow(water), findsOneWidget);
+      expect(_homeRow(water), findsOneWidget);
+      expect(
+        find.descendant(of: _homeRow(water), matching: find.text('Overdue')),
+        findsOneWidget,
+      );
       await openLogForm(tester, app, home);
       await typeNotes(tester, 'Burned the east unit');
       await tester.tap(_save);
@@ -347,7 +351,7 @@ void main() {
       expect(_logForm, findsNothing);
       expect(appBarText('Home Ranch'), findsOneWidget);
       expect(await app.settings.getValue(SettingKeys.lastPropertyId), home.id);
-      expect(overdueRow(water), findsOneWidget, reason: 'the chore shows');
+      expect(_homeRow(water), findsOneWidget, reason: 'the chore shows');
       expect((await storedEntries(app)).single.notes, 'Burned the east unit');
 
       app.notifications.tap(payloadFor(homeOf(creek)));
@@ -521,3 +525,8 @@ void main() {
     });
   });
 }
+
+/// S08-10 (2026-12-21): [practice]'s row on Home's one list, flagged
+/// "Overdue" (it was a row of "Overdue practices").
+Finder _homeRow(PlannedPractice practice) =>
+    find.byKey(ValueKey('practice-${practice.practiceKey}'));
