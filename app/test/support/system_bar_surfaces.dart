@@ -583,6 +583,17 @@ final barSurfaces = <BarSurface>[
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('species-more')));
       await tester.pumpAndSettle();
+      // S07-30 (2026-12-21): the groups start closed; open the deer's,
+      // scrolled into view first on the smallest screens.
+      final deer = find.byKey(const ValueKey('species-more-group-deer'));
+      await tester.ensureVisible(deer);
+      await tester.pumpAndSettle();
+      await tester.tap(deer);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('species-more-mule_deer')),
+      );
+      await tester.pumpAndSettle();
     },
   ),
   BarSurface(
