@@ -1240,6 +1240,8 @@ final barSurfaces = <BarSurface>[
     'dialog features/reports/build_progress.dart askStopBuilding',
     // S06-13 AC6 (2026-12-10): "Delete this PDF?" on a built report.
     'dialog features/reports/built_reports.dart askDeletePdf',
+    // D07-7 (2026-12-21): a failed build's "Details" and "Copy details".
+    'dialog features/reports/build_failure_dialog.dart showBuildFailureDetails',
   ])
     BarSurface(key, key, clearBy: showDialogSafeArea),
   // S05-10 AC9: a past year's and a date's boxes. They are shown by the
