@@ -116,3 +116,94 @@ There are seven, all from Sprint 7. Sprint 8 added none and removed none:
 (observation 24), `census_section_qa_test` (26), `herd_texts_qa_test` (27)
 and `tally_screen_qa_test` (28, and two for 29). Each waits on the decision
 or story that Sprint 7's report names for it.
+
+## Round 2: S08-10 and S08-11 (2026-12-21, commit cffbd48)
+
+This round checks each finding against its tests and a fresh screenshot
+set (96 shots; checked 01 to 05 and 60 to 63, light and dark).
+
+| Story | Findings | Evidence | Result |
+| --- | --- | --- | --- |
+| S08-10 Home | H1, H2, H4, H5, H6, H8, Q284 | `home_practices_test`; `schedule_sections_test` S08-10 ("Due now" and "Overdue" flags first in their group, groups with flags first, a chevron on every row, every row opens Log work, no flags in a past year); `dashboard_test` S08-10 (H4 met first and bold, the H5 report row, H6 the last row clears Log work by 16 dp, H8 plain year); shots 01 to 04: one list, met first, "Started", "2026 annual report ›", plain "2026" | PASS, Done |
+| S08-11 Report | A1 to A4 | `report_screen_test` S08-11 (A1 bar, A2 one card), `form_review_test` S08-11 (A3 one "Edit in Property details", "Missing" in the advice color; A4 closed rows with status), `report_review_test`; shots 60 to 63 | PASS, Done |
+
+The demo's practices are all year-round, so no shot shows a "Due now"
+chip. The tests pin it.
+
+**Check 1: the rewritten tests keep their meaning.** In
+`schedule_sections_test`, `agenda_qa_test`, `added_after_window_test` and
+`added_after_window_qa_test`, every row S02-18 and S02-23 listed is found
+on the list by key with the same flag and text ("Window ended …", "…
+before it was added to your plan"). Tapping a row still opens Log work
+with today's date, and a past year still shows no flags. The census and
+log path tests tap the same practice on the new row. The assertions that
+were dropped belong to the removed sections and nothing else: the cap of 5
+rows, "Nothing left to do this month.", "Opens this month" and "Closes
+this month" (the Agenda keeps these), and the oldest-first order across
+activities (decision 4). In `dashboard_qa_test` the year-switch test now
+returns to A's 2024, because B, with one year, chooses nothing (H8). That
+matches what the app does.
+
+**Check 2: the Sydney failures were test clocks.** In Sydney, five tests
+failed, and the same tests fail at 4692a30, before S08-10. They were
+`added_after_window_test` (2), `end_to_end_qa_test` (1) and
+`agenda_screen_test` (2). Each expected the clock's UTC date in the Log
+work form ("Jul 2", "Nov 28", "Dec 10"), but at 3 PM UTC it is already
+the next day in Sydney. `home_practices.dart` is pure and gets today from
+`todayProvider`, the local calendar date, so it has no local-date bug.
+Fixed in the tests, each with a dated comment:
+- `localMoment` clocks in `added_after_window_test` and
+  `end_to_end_qa_test`;
+- `localDateText(dec10)` in `agenda_screen_test`, as
+  `schedule_sections_test` already does.
+
+**Check 3: the developer's four decisions.**
+1. *Year-round practices are never "Due now"*: agree, keep. Every month
+   is their month, so the chip would sit on every row all year, which is
+   the noise H7 removed. A year-round practice that is behind late in
+   the year gets no nudge. If that is wanted, a later "Behind" flag would
+   be the place for it, not "Due now".
+2. *"Built reports" always comes first*: change it. A1 says it moves to
+   the top "once one exists". Today a first-time user sees "No PDF built
+   for 2026 yet." above the advice (60). Recommendation: show the section
+   only once a PDF exists. The one jump happens after the first build,
+   which is when the user wants to see it.
+3. *Export CSV is a text button beside Build PDF*: agree, keep. Review
+   3.4's action bar allows "an optional text button to its left". It is
+   one tap instead of two, and Build PDF stays the filled main action.
+4. *Overdue is not ordered oldest-first across activities*: agree, keep.
+   Q284's grouping by activity rules out an order across groups. Groups
+   with flags come first, and within each group overdue rows come first,
+   oldest window first. The Agenda keeps the order across activities.
+
+**Observations (round 2).**
+5. Two words for one state. The 3-of-7 card says "Started", but the
+   practice chips under it still say "In progress" (01, 02).
+   Recommendation: use "Started" on the chips as well, or say why they
+   differ.
+6. Part IV has no row of its own. Its seven activities are seven closed
+   rows (61, 62), so the review is eleven rows long, not five.
+   Recommendation: one "Part IV · N activities with work" row that opens
+   to the seven.
+
+**QA's test changes (round 2).** The three test clock fixes above. No new
+tests (0 of 3 probes).
+
+**Runs (round 2).**
+- `flutter analyze`: no issues.
+- Home, schedule and the rewritten path tests: 262 passed in each of UTC,
+  America/Chicago and Australia/Sydney. The files run were
+  `test/features/home`, `test/features/schedule`, `home_practices`,
+  `end_to_end_qa`, `census_paths`, `harvest_part`, `observation_part`,
+  `entry_form_busy_reminder`, `entry_form_save_waits` and its round 22
+  QA test.
+- Report, dashboard and system bar tests, UTC: 498 passed. The files run
+  were `report_screen`, `form_review`, `report_review`, `report_advice`,
+  `built_reports`, `dashboard`, `system_bar_guard`,
+  `core/system_bar_scan` and `layers`.
+- The report screen tests in America/Chicago and Australia/Sydney: 79
+  passed each.
+- Screenshots: 3 passed.
+
+**T3 (round 2).** No "(as built)" test was added or removed. The seven
+from Sprint 7 remain.

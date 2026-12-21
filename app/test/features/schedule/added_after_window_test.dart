@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import '../../support/home_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 import '../log/log_work_test.dart' show dateText;
 
 const _addedLabel = 'Window ended May 31, before it was added to your plan';
@@ -20,7 +21,9 @@ const _addedLabel = 'Window ended May 31, before it was added to your plan';
 Future<(TestApp, Property, PlannedPractice, PlannedPractice)>
 _midYearAddition() async {
   final (app, property, [oldPlots, brush]) = await scheduleApp(
-    now: DateTime.utc(2026, 7, 2, 15),
+    // QA S08 round 2 (2026-12-21): a local clock, so Jul 2 is today in
+    // every zone (test_dates.dart); in UTC it is the same moment.
+    now: localMoment(2026, 7, 2),
     practices: [
       windowed('Old food plots', Activity.supplementalFood, 4, 5),
       windowed('Brush management', Activity.habitatControl, 1, 12),
