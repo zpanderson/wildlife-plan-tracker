@@ -583,6 +583,17 @@ final barSurfaces = <BarSurface>[
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('species-more')));
       await tester.pumpAndSettle();
+      // S07-30 (2026-12-21): the groups start closed; open the deer's,
+      // scrolled into view first on the smallest screens.
+      final deer = find.byKey(const ValueKey('species-more-group-deer'));
+      await tester.ensureVisible(deer);
+      await tester.pumpAndSettle();
+      await tester.tap(deer);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('species-more-mule_deer')),
+      );
+      await tester.pumpAndSettle();
     },
   ),
   BarSurface(
@@ -1240,6 +1251,8 @@ final barSurfaces = <BarSurface>[
     'dialog features/reports/build_progress.dart askStopBuilding',
     // S06-13 AC6 (2026-12-10): "Delete this PDF?" on a built report.
     'dialog features/reports/built_reports.dart askDeletePdf',
+    // D07-7 (2026-12-21): a failed build's "Details" and "Copy details".
+    'dialog features/reports/build_failure_dialog.dart showBuildFailureDetails',
   ])
     BarSurface(key, key, clearBy: showDialogSafeArea),
   // S05-10 AC9: a past year's and a date's boxes. They are shown by the

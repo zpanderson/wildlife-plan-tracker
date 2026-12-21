@@ -930,6 +930,11 @@ void main() {
       expect(find.text('More species'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('species-more')));
       await tester.pumpAndSettle();
+      // S07-30 AC2: under its group's heading, closed at first.
+      await tapShown(
+        tester,
+        find.byKey(const ValueKey('species-more-group-deer')),
+      );
       await tapShown(
         tester,
         find.byKey(const ValueKey('species-more-mule_deer')),

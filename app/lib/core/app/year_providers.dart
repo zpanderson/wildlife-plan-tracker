@@ -181,6 +181,7 @@ final entryRowsProvider = Provider.autoDispose
       // S07-7 AC10: the census entries' lines, in one query for the list.
       final lines = watchCensusLines(ref, key.propertyId, infos);
       if (!lines.hasValue) return const AsyncLoading();
+      final kinds = watchCensusKinds(ref, key.propertyId, infos);
       return AsyncData(
         entryRows(
           year: key.year,
@@ -190,6 +191,7 @@ final entryRowsProvider = Provider.autoDispose
           localTime: (utc) => utc.toLocal(),
           retired: plans.retiredIn(key.year, today),
           censusLines: lines.requireValue,
+          censusKinds: kinds,
         ),
       );
     });

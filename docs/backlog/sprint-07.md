@@ -5474,6 +5474,89 @@ and the counts table; the rest keep S07-7's order. Test in
 observation and on "Edit entry" (it failed before the change); AC2, a feeder
 picked there proposes "Feeder", which is saved.
 
+### S07-30 Shelter and nest-box species, grouped under headings that expand
+
+Status: Ready for QA
+Traces: CEN-7, D59, O81, O85, Q274; `docs/design/nest-boxes.md` (sprint-08) sections 1.2 and 4
+Added by the main session on 2026-12-21 from the owner's answer (O85). For v0.7.1.
+
+As a landowner with nest boxes, I want the birds I put boxes up for in the
+species list, and the list in groups I can open, so that I find a species
+without scrolling.
+
+**Acceptance criteria**
+
+1. Given `species.json` version 2, then it holds the 17 species of
+   nest-boxes.md section 4 (eastern bluebird to European starling), with
+   its two new fields read by the parser and absent as false; no stored key
+   changes (D6); O81's first six are unchanged. [unit]
+2. Given the picker's "More species" and the Species screen (Property
+   details), then each group shows as a heading with its count that opens
+   and closes; all start closed, and a search or filter, if there is one,
+   opens the groups that match. [widget]
+3. Given a species shown first (O81) or turned on, then it stays where it
+   is today, above the groups. [widget]
+### D07-7 The PDF can't be built on a phone
+
+Status: In progress (cause not found on the host; the "Details" and the emulator check below find it)
+Found by the owner on v0.7.0 (Pixel 10, Android 17): "Build PDF" says only "The PDF couldn't be built."
+
+**Handoff** (developer, 2026-12-21). No host-side cause: the app's own wiring (rootBundle, path_provider, the spawned render isolate, PDFium) builds a plan, entries, a spotlight count, a photo and an attached PDF on a fresh and a v1-migrated database; the render also passes AOT-compiled with unmodifiable asset bytes; 72 census, species and custom-species combinations render.
+- Details: a failure now names its step, error and stack trace (`ReportBuildStep`; the render isolate also reports errors it left uncaught, which ended "with no result" before). The message has "Details" (read, "Copy details"), paths cut to `<app>/…` or `<path>` (`core/domain/report/build_failure_details.dart`, `features/reports/build_failure_dialog.dart`).
+- Emulator: `integration_test/report_build_test.dart` (seeded by `test/support/report_build_seed.dart`) and CI job `android-report` (API 35 x86_64, `reactivecircus/android-emulator-runner` v2.38.0 pinned by commit; branch pushes and PRs; no release job waits for it). `integration_test` (Flutter SDK) is a new dev dependency: add it to CLAUDE.md's table.
+- Tests: `build_failure_details_test` (6), `render_isolate_test` "D07-7" (2), `report_build_service_test` "D07-7" (2), `build_progress_test` "D07-7" (1), `report_providers_test` "D07-7" (1), `ci_workflow_test` (1 new, 3 updated). Run: the four report folders, `test/core/data`, those files and the scans: 2,399 passed, 1 skipped; analyze and format clean.
+- Next: the owner builds once on v0.7.1 and sends "Details"; the emulator job's first run says whether Android itself fails.
+
+
+### S07-31 "Counts as" says what a census entry counts
+
+Status: Todo
+Traces: LOG-1, CEN-1, Q280 (owner, 2026-12-21: "Both"); `docs/design/nest-boxes.md` (sprint-08) section 8, N6
+Added by the main session on 2026-12-21. For v0.7.1.
+
+As a landowner logging a count, I want "Counts as" to name what it counts,
+so that "1 each" doesn't read as nonsense.
+
+**Acceptance criteria**
+
+1. Given a census form whose practice's unit is `each`, then "Counts as"
+   reads "1 count" for a spotlight count, "1 observation", "1 survey" and
+   "1 harvest record" (plural for more than one); other units are unchanged,
+   and nothing stored changes. [widget]
+2. Given the Entry screen and the entry tile, then they use the same words.
+   [widget]
+
+**Handoff (developer, 2026-12-21).** `species.json` version 2 (updated 2026-12-21, retrievedOn 2026-12-20): the 17 species and `fox_squirrel`'s `nestBox`, as nest-boxes.md section 4; `CatalogSpecies.nestBox`/`unprotectedBird`, parsed `== true`, written to the file only when true. `species-review.md` gains the version 2 rows.
+Grouping: `PropertySpeciesList.notShownByGroup` (domain) and the new `core/widgets/species_group_heading.dart` (56 dp, count, expanded state), used by `species_picker.dart` and `species_screen.dart`. On the screen a species turned off opens its group so it stays in sight.
+AC2's search clause: neither surface has a search or filter, so nothing to open.
+On touch (S07-5 round 3, observation 15): `isListed` removed (its 5 test uses now read `shown`), `sameNamed` made private.
+Tests: AC1 `species_test.dart` (S07-30 group; S07-2's pins grown to 49, version 2, dated); AC2 and AC3 `species_list_test.dart`, `species_picker_test.dart`, `species_screen_test.dart` (S07-30 groups). Existing picker, screen and harvest tests open groups first (`openSpeciesGroups` in `test/support/species_helpers.dart`).
+Not done: the three regional shelter tables (section 9), a nest box screen's box-species-first order.
+
+### S07-31 "Counts as" says what a census entry counts
+
+Status: Ready for QA
+Traces: LOG-1, CEN-1, Q280 (owner, 2026-12-21: "Both"); `docs/design/nest-boxes.md` (sprint-08) section 8, N6
+Added by the main session on 2026-12-21. For v0.7.1.
+
+As a landowner logging a count, I want "Counts as" to name what it counts,
+so that "1 each" doesn't read as nonsense.
+
+**Acceptance criteria**
+
+1. Given a census form whose practice's unit is `each`, then "Counts as"
+   reads "1 count" for a spotlight count, "1 observation", "1 survey" and
+   "1 harvest record" (plural for more than one); other units are unchanged,
+   and nothing stored changes. [widget]
+2. Given the Entry screen and the entry tile, then they use the same words.
+   [widget]
+
+**Handoff (developer, 2026-12-21).** `censusEachWord`/`censusUnitWord` (`core/domain/census/census_amount.dart`) give the word; `formatAmount` takes an optional `unitWord`.
+Form: the census "Counts as" suffix (`entry_form_screen.dart`) follows the typed amount ("count" when empty or 1).
+Tile: `entryRows(censusKinds:)`, filled by `watchCensusKinds` (`core/app/census_providers.dart`, same summaries query as the lines) in `year_providers.dart` and `features/map/feature_sheet.dart`. Entry screen: `entryDetail(censusKind:)` from `entryCensusProvider` (`features/log/entry_providers.dart`); the unit's word shows until the record reads.
+Tests: `census_amount_test.dart` (S07-31 group, unit), `census_form_test.dart` (S07-31 AC1, 5 widget), `census_entry_view_test.dart` (S07-31 AC2). S07-7 AC6's suffix pin now reads "survey" (dated comment).
+Assumed: singular only for exactly 1 (0.5 reads "counts"). Reports and the CSV are untouched (`core/report` not changed), so the PDF still says "each".
+
 ## Out of scope for v0.7.0
 
 What a reader might expect here, and where it goes instead.
