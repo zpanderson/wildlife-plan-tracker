@@ -2,6 +2,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_amount.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_kinds.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/entry_list.dart';
+import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 void main() {
@@ -87,5 +91,64 @@ void main() {
         reason: '$kind $unit',
       );
     }
+  });
+
+  group('S07-31 AC1, AC2: the word after a census amount', () {
+    test('S07-31 AC1: under each, "count", "observation", "survey" and '
+        '"harvest record", plural for more than one', () {
+      final words = {
+        for (final kind in CensusKind.values)
+          kind: (censusEachWord(kind, 1), censusEachWord(kind, 2)),
+      };
+      expect(words, {
+        CensusKind.count: ('count', 'counts'),
+        CensusKind.observation: ('observation', 'observations'),
+        CensusKind.otherSurvey: ('survey', 'surveys'),
+        CensusKind.harvest: ('harvest record', 'harvest records'),
+      });
+      expect(censusEachWord(CensusKind.count, 1.5), 'counts');
+    });
+
+    test('S07-31 AC1: other units keep their word, and a plain entry or no '
+        'unit is as before', () {
+      for (final unit in PracticeUnit.values) {
+        if (unit == PracticeUnit.each) continue;
+        expect(censusUnitWord(unit, CensusKind.count, 1), unit.label);
+      }
+      expect(censusUnitWord(PracticeUnit.each, null, 1), 'each');
+      expect(censusUnitWord(null, CensusKind.count, 1), isNull);
+    });
+
+    test('S07-31 AC2: formatAmount takes the word: "1 count", "2.5 miles"; '
+        'without one it is as before', () {
+      expect(formatAmount(1, PracticeUnit.each, unitWord: 'count'), '1 count');
+      expect(formatAmount(1, PracticeUnit.each), '1 each');
+      expect(formatAmount(2.5, PracticeUnit.miles), '2.5 miles');
+      expect(formatAmount(3, null), '3');
+    });
+
+    test('S07-31 AC2: entryRows names a census entry\'s amount by its kind; '
+        'an entry without a kind is as before', () {
+      EntryInfo entry(String id) => EntryInfo(
+        id: id,
+        activity: Activity.census,
+        startDate: DateTime.utc(2026, 8, 3),
+        endDate: DateTime.utc(2026, 8, 3),
+        amount: 2,
+        unit: PracticeUnit.each,
+      );
+      final rows = entryRows(
+        year: 2026,
+        plan: null,
+        plans: null,
+        entries: [entry('a'), entry('b'), entry('c')],
+        localTime: (t) => t,
+        censusKinds: {'a': CensusKind.harvest, 'b': CensusKind.observation},
+      );
+      expect(
+        [for (final r in rows) r.amountLabel],
+        ['2 harvest records', '2 observations', '2 each'],
+      );
+    });
   });
 }

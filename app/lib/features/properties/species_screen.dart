@@ -11,6 +11,7 @@ import '../../core/domain/census/species_list.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/species_box.dart';
+import '../../core/widgets/species_group_heading.dart';
 import '../../core/widgets/system_bar.dart';
 import 'property_texts.dart';
 
@@ -20,7 +21,8 @@ import 'property_texts.dart';
 /// "Shown in pickers" lists the species the forms' picker shows (the
 /// file's order, then the property's own by name), then "Add a species";
 /// "Not shown" lists the rest of the bundled list and the property's own
-/// species that aren't listed. Each has a switch, and the property's own
+/// species that aren't listed, each group under a heading with its count
+/// that opens and closes, all closed at first (S07-30). Each has a switch, and the property's own
 /// show their kind. Turning a switch writes the property's row (S07-4
 /// AC10) and the species moves to the other part; nothing is ever
 /// deleted. Tapping one of the property's own species opens "Edit
@@ -36,6 +38,10 @@ class SpeciesScreen extends ConsumerStatefulWidget {
 
 class _SpeciesScreenState extends ConsumerState<SpeciesScreen>
     with SheetAsking<SpeciesScreen> {
+  /// The keys of the groups open in "Not shown" (S07-30). A species
+  /// turned off opens its group, so it stays in sight.
+  final _openGroups = <String>{};
+
   /// Shows species [key] in pickers or not; a refused or failed write
   /// says "The species list couldn't be saved." (D45).
   Future<void> _setListed(String key, bool listed) async {
@@ -106,7 +112,21 @@ class _SpeciesScreenState extends ConsumerState<SpeciesScreen>
           SpeciesTexts.notShown,
           key: ValueKey('species-not-shown'),
         ),
-        for (final species in list.notShown) _row(list, species, listed: false),
+        for (final section in list.notShownByGroup) ...[
+          SpeciesGroupHeading(
+            key: ValueKey('species-group-${section.group.key}'),
+            section: section,
+            open: _openGroups.contains(section.group.key),
+            onTap: () => setState(() {
+              if (!_openGroups.remove(section.group.key)) {
+                _openGroups.add(section.group.key);
+              }
+            }),
+          ),
+          if (_openGroups.contains(section.group.key))
+            for (final species in section.species)
+              _row(list, species, listed: false),
+        ],
       ],
     );
   }
@@ -117,7 +137,17 @@ class _SpeciesScreenState extends ConsumerState<SpeciesScreen>
     required bool listed,
   }) {
     final key = ValueKey('species-${species.key}');
-    void toggle(bool value) => unawaited(_setListed(species.key, value));
+    void toggle(bool value) {
+      if (!value) {
+        setState(
+          () => _openGroups.add(
+            list.catalog.groupOrOther(species.group?.key).key,
+          ),
+        );
+      }
+      unawaited(_setListed(species.key, value));
+    }
+
     final row = list.rows[species.key];
     if (!list.isOwn(species) || row == null) {
       return SwitchListTile(

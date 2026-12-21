@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app/census_providers.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
@@ -7,6 +8,7 @@ import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/domain/activity.dart';
 import '../../core/domain/entry_detail.dart';
 import '../../core/domain/map/feature_details.dart';
 
@@ -58,6 +60,11 @@ final entryViewProvider = Provider.autoDispose
         }
       }
       if (!plans.hasValue || !user.hasValue) return const AsyncLoading();
+      // S07-31 AC2: a census entry's kind names its amount ("1 count");
+      // until its record reads, the unit's own word shows.
+      final censusKind = row.activity == Activity.census
+          ? ref.watch(entryCensusProvider(id)).value?.kind
+          : null;
       return AsyncData((
         entry: row,
         detail: entryDetail(
@@ -66,6 +73,7 @@ final entryViewProvider = Provider.autoDispose
           today: ref.watch(todayProvider),
           currentUserId: user.requireValue,
           localTime: (time) => time.toLocal(),
+          censusKind: censusKind,
         ),
       ));
     });

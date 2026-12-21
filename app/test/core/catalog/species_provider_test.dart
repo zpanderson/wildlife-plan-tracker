@@ -19,7 +19,7 @@ void main() {
       final catalog = await tester.runAsync(
         () => container.read(speciesCatalogProvider.future),
       );
-      expect(catalog!.species, hasLength(32));
+      expect(catalog!.species, hasLength(49));
       expect(catalog.speciesByKey('white_tailed_deer')!.group, 'deer');
       final bundled = await tester.runAsync(
         () => rootBundle.loadString(speciesAssetPath),

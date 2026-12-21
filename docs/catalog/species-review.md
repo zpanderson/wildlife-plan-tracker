@@ -134,3 +134,50 @@ how the law classes it.
 
 No species was added, removed or renamed, and every key is the design's.
 One species changed group (the sandhill crane, note 3).
+
+## Version 2: shelter and nest-box species (S07-30)
+
+Added by the developer on 2026-12-21 for S07-30, from the architect's
+`docs/design/nest-boxes.md` (sprint-08) section 4, which read TPWD's pages
+on 2026-12-20 (its section 9 lists each address). The developer copied the
+architect's table and did not read the pages again. Version 2 adds 17
+species and two species-level fields, each absent meaning false:
+`nestBox` (TPWD's supplemental shelter tables name the species for a box or
+a house) and `unprotectedBird` (on TPWD's list of unprotected birds). Every
+new species counts with `count` and none is listed (O81's six are
+unchanged). No key, group or label set is renamed or removed (D6, D59).
+
+"AA" is Appendix AA, Minimum Requirements for Supplemental Shelter (Edwards
+Plateau and Cross Timbers; Post Oak Savannah and Blackland Prairie);
+"Gulf and South Texas" are Appendix Y and Appendix X.
+
+| Key | File's name (singular, plural) | Group, field | TPWD source (architect, 2026-12-20) |
+| --- | --- | --- | --- |
+| `wood_duck` | Wood duck (wood duck, wood ducks) | `waterfowl`, `nestBox` | AA, all four tables read |
+| `black_bellied_whistling_duck` | Black-bellied whistling duck (black-bellied whistling duck, black-bellied whistling ducks) | `waterfowl`, `nestBox` | AA; Gulf and South Texas |
+| `house_sparrow` | House sparrow (house sparrow, house sparrows) | `predator`, `unprotectedBird` | Outdoor Annual, "Unprotected Birds"; the guidelines, predator control |
+| `european_starling` | European starling (European starling, European starlings) | `predator`, `unprotectedBird` | The same |
+| `eastern_bluebird` | Eastern bluebird (eastern bluebird, eastern bluebirds) | `nongame`, `nestBox` | AA, all four; fact sheet `easternbluebird/` |
+| `carolina_chickadee` | Carolina chickadee (Carolina chickadee, Carolina chickadees) | `nongame`, `nestBox` | AA, all four |
+| `tufted_titmouse` | Tufted titmouse (tufted titmouse, tufted titmice) | `nongame`, `nestBox` | AA; Post Oak table |
+| `black_crested_titmouse` | Black-crested titmouse (black-crested titmouse, black-crested titmice) | `nongame`, `nestBox` | Gulf and South Texas |
+| `carolina_wren` | Carolina wren (Carolina wren, Carolina wrens) | `nongame`, `nestBox` | AA; Gulf and South Texas |
+| `bewicks_wren` | Bewick's wren (Bewick's wren, Bewick's wrens) | `nongame`, `nestBox` | AA, all four |
+| `great_crested_flycatcher` | Great crested flycatcher (great crested flycatcher, great crested flycatchers) | `nongame`, `nestBox` | AA; Gulf and South Texas |
+| `ash_throated_flycatcher` | Ash-throated flycatcher (ash-throated flycatcher, ash-throated flycatchers) | `nongame`, `nestBox` | Gulf and South Texas |
+| `purple_martin` | Purple martin (purple martin, purple martins) | `nongame`, `nestBox` | AA; TPWD's martin booklet |
+| `eastern_screech_owl` | Eastern screech-owl (eastern screech-owl, eastern screech-owls) | `nongame`, `nestBox` | AA, all four; fact sheet `screech/` |
+| `barn_owl` | Barn owl (barn owl, barn owls) | `nongame`, `nestBox` | AA; Gulf and South Texas |
+| `american_kestrel` | American kestrel (American kestrel, American kestrels) | `nongame`, `nestBox` | AA; fact sheet `kestrel/` |
+| `bats` | Bats (bat, bats) | `nongame`, `nestBox` | AA, all four ("Bats", "Bat spp."); a collective entry, as `ducks` and `songbirds` are |
+
+**One changed entry:** `fox_squirrel` gains `nestBox` (AA: "Squirrel …
+Nest Box … 1 per 5 acres"). Its key, name and group stay.
+
+**Why these groups.** House sparrow and starling are in `predator` because
+TPWD files their control under predator control; the group says how the
+app counts a species, not how the law classes it.
+
+**Not yet checked:** the shelter tables of the Pineywoods, the High Plains
+and Rolling Plains, and the Trans-Pecos (nest-boxes.md section 9). A
+species they add is a data change with no migration.

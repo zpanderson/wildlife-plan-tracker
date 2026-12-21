@@ -2,6 +2,7 @@
 library;
 
 import 'activity.dart';
+import 'census/census_kinds.dart';
 import 'dashboard.dart';
 import 'entry_list.dart';
 import 'entry_rules.dart';
@@ -105,13 +106,15 @@ final class EntryDetail {
 /// (`(t) => t.toLocal()` in the app), so the domain never reads the time
 /// zone (D2). The "Last changed" line shows only when `updatedAt` differs
 /// from `createdAt`: a plan version moved by a new plan version isn't
-/// stamped (S02-12 AC8, O7), so it never shows one.
+/// stamped (S02-12 AC8, O7), so it never shows one. [censusKind] is the
+/// entry's census record's kind, for its amount's word (S07-31 AC2).
 EntryDetail entryDetail(
   EntryRecord record, {
   required PropertyPlans plans,
   required DateTime today,
   required String currentUserId,
   required DateTime Function(DateTime utc) localTime,
+  CensusKind? censusKind,
 }) {
   final entry = record.entry;
   final row = entryRows(
@@ -122,6 +125,7 @@ EntryDetail entryDetail(
     localTime: localTime,
     // A practice dropped during the year shows "Retired" (S02-16 AC8).
     retired: plans.retiredIn(entry.year, today),
+    censusKinds: {entry.id: ?censusKind},
   ).single;
   final versionId = record.planVersionId;
   PlanVersionInfo? version;

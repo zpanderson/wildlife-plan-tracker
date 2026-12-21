@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../../support/census_form_helpers.dart';
 import '../../../support/home_helpers.dart' show navTab, useTallScreen;
@@ -648,6 +649,78 @@ void main() {
         await pushTo(tester, AppRoutes.entry(id));
         expect(censusView, findsOneWidget);
         expect(adviceIn(censusView), findsNothing, reason: id);
+      }
+    });
+  });
+
+  group('S07-31 AC2: the tile and the Entry screen say what it counts', () {
+    testWidgets('S07-31 AC2: an amount in each reads "1 count", "3 '
+        'observations", "2 surveys" on the tile and the Entry screen; other '
+        'units are unchanged', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await censusApp();
+      Future<LogEntry> entry(double amount, PracticeUnit unit) {
+        app.now = app.now.add(const Duration(seconds: 1));
+        return app.entries.add(
+          EntryFields(
+            propertyId: property.id,
+            activity: Activity.census,
+            startDate: DateTime.utc(2026, 8, 3),
+            description: 'Counted',
+            amount: amount,
+            unit: unit,
+          ),
+        );
+      }
+
+      final spotlight = await entry(1, PracticeUnit.each);
+      await seedSurvey(app, spotlight.id, method: CensusMethods.spotlight);
+      final observation = await entry(3, PracticeUnit.each);
+      await seedSurvey(app, observation.id, method: CensusMethods.incidental);
+      final survey = await logOtherSurvey(
+        app,
+        property.id,
+        practice: practices[1],
+        date: DateTime.utc(2026, 8, 4),
+        amount: 2,
+      );
+      final miles = await entry(4.5, PracticeUnit.miles);
+      await seedSurvey(app, miles.id, method: CensusMethods.spotlight);
+      final expected = {
+        spotlight.id: '1 count',
+        observation.id: '3 observations',
+        survey.entry.id: '2 surveys',
+        miles.id: '4.5 miles',
+      };
+      await pumpCensusApp(tester, app);
+      await tester.tap(navTab('Entries'));
+      await tester.pumpAndSettle();
+      for (final MapEntry(key: id, value: words) in expected.entries) {
+        final tile = find.byKey(ValueKey('entry-$id'));
+        await tester.ensureVisible(tile);
+        expect(
+          find.descendant(of: tile, matching: find.text(words)),
+          findsOneWidget,
+          reason: words,
+        );
+        expect(
+          find.descendant(of: tile, matching: find.textContaining(' each')),
+          findsNothing,
+          reason: words,
+        );
+      }
+      for (final MapEntry(key: id, value: words) in expected.entries) {
+        await pushTo(tester, AppRoutes.entry(id));
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('entry-field-amount')),
+            matching: find.text(words),
+          ),
+          findsOneWidget,
+          reason: words,
+        );
+        await tester.pageBack();
+        await tester.pumpAndSettle();
       }
     });
   });

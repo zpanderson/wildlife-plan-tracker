@@ -8,13 +8,16 @@ import '../domain/census/species_list.dart';
 import '../domain/write_refusal.dart';
 import 'asked.dart';
 import 'species_box.dart';
+import 'species_group_heading.dart';
 import 'system_bar.dart';
 
 /// The forms' species picker, "Species" (S07-5 AC6, AC7; CEN-7; design
 /// 6.1): the property's listed species, then "More species" (the
 /// "Species" screen's "Not shown": the rest of the bundled list, then the
 /// property's own unlisted species by name, S07-21; folded so the list
-/// stays short in the field), then "Add a species".
+/// stays short in the field, and inside it each group under a heading
+/// with its count that opens and closes, all closed at first, S07-30),
+/// then "Add a species".
 ///
 /// - A listed species returns as it is.
 /// - A species from "More species" is listed for the property first, then
@@ -47,6 +50,9 @@ class _SpeciesPickerState extends ConsumerState<SpeciesPicker>
     with SheetAsking<SpeciesPicker> {
   /// Whether "More species" is open.
   var _more = false;
+
+  /// The keys of the groups open in "More species" (S07-30).
+  final _openGroups = <String>{};
 
   /// Whether a species from "More species" is being listed.
   var _listing = false;
@@ -107,6 +113,7 @@ class _SpeciesPickerState extends ConsumerState<SpeciesPicker>
 
   Widget _list(PropertySpeciesList list) {
     final more = list.moreSpecies;
+    final sections = list.notShownByGroup;
     return ListView(
       padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
       children: [
@@ -134,18 +141,32 @@ class _SpeciesPickerState extends ConsumerState<SpeciesPicker>
             ),
           ),
         if (_more)
-          for (final species in more)
-            ListTile(
-              key: ValueKey('species-more-${species.key}'),
-              minTileHeight: 56,
-              contentPadding: const EdgeInsetsDirectional.only(
-                start: 32,
-                end: 24,
-              ),
-              title: Text(species.name),
-              enabled: !_listing,
-              onTap: () => _pickMore(species),
+          for (final section in sections) ...[
+            SpeciesGroupHeading(
+              key: ValueKey('species-more-group-${section.group.key}'),
+              section: section,
+              open: _openGroups.contains(section.group.key),
+              indent: 32,
+              onTap: () => setState(() {
+                if (!_openGroups.remove(section.group.key)) {
+                  _openGroups.add(section.group.key);
+                }
+              }),
             ),
+            if (_openGroups.contains(section.group.key))
+              for (final species in section.species)
+                ListTile(
+                  key: ValueKey('species-more-${species.key}'),
+                  minTileHeight: 56,
+                  contentPadding: const EdgeInsetsDirectional.only(
+                    start: 48,
+                    end: 24,
+                  ),
+                  title: Text(species.name),
+                  enabled: !_listing,
+                  onTap: () => _pickMore(species),
+                ),
+          ],
         ListTile(
           key: const ValueKey('species-add'),
           minTileHeight: 56,
