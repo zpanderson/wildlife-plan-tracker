@@ -4,19 +4,7 @@ import '../../core/app/app_theme.dart';
 import '../../core/domain/agenda.dart' show windowEndedLabel;
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/home_practices.dart';
-import '../../core/domain/practice_progress.dart';
-import '../../core/domain/three_of_seven.dart';
 import '../../core/widgets/status_pill.dart';
-import 'three_of_seven_card.dart' show activityStateWord;
-
-/// Home's word for a practice's status (S08-10, QA round 2): "Started"
-/// for in progress, the word the 3-of-7 card uses for an activity with
-/// work, so Home says one thing for one state; "Not started" and "Done"
-/// as stored. The agenda and the entries keep the status's own word.
-String homeStatusWord(PracticeStatus status) => switch (status) {
-  PracticeStatus.inProgress => activityStateWord(ActivityState.inProgress),
-  _ => status.label,
-};
 
 /// One planned practice on Home's one list (S01-10 AC6–AC8; S08-10, H1,
 /// H2): description, location, the window when there is one (H7), "Window
@@ -110,10 +98,7 @@ class PracticeRow extends StatelessWidget {
                                     ? PillTone.caution
                                     : PillTone.neutral,
                               ),
-                            StatusPill(
-                              label: homeStatusWord(progress.status),
-                              tone: StatusPill.status(progress.status).tone,
-                            ),
+                            StatusPill.status(progress.status),
                           ],
                         ),
                       ),

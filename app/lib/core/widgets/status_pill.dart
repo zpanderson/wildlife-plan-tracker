@@ -18,16 +18,22 @@ enum PillTone {
   caution,
 }
 
-/// A small rounded label such as a practice status ("Not started", "In
-/// progress", "Done") or the "Unplanned" and "Late" chips. It is not
+/// A small rounded label such as a practice status ("Not started",
+/// "Started", "Done") or the "Unplanned" and "Late" chips. It is not
 /// tappable.
 class StatusPill extends StatelessWidget {
   const StatusPill({super.key, required this.label, required this.tone});
 
-  /// The pill for a practice status (LOG-5).
+  /// The pill for a practice status (LOG-5). In progress reads "Started",
+  /// the 3-of-7 card's word, so Home and the agenda say one thing for one
+  /// state (S08-10, QA round 3); the report and reminders keep the
+  /// status's own word.
   factory StatusPill.status(PracticeStatus status, {Key? key}) => StatusPill(
     key: key,
-    label: status.label,
+    label: switch (status) {
+      PracticeStatus.inProgress => 'Started',
+      _ => status.label,
+    },
     tone: switch (status) {
       PracticeStatus.notStarted => PillTone.neutral,
       PracticeStatus.inProgress => PillTone.progress,

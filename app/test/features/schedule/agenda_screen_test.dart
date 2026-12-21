@@ -135,7 +135,8 @@ void main() {
         expect(textsIn(tester, agendaRow(brush, 2026, 12)), [
           'Brush management',
           'Habitat control · Aug–Feb',
-          'In progress',
+          // 2026-12-21 (S08-10, QA round 3): "Started", Home's word.
+          'Started',
           '20 of 60 acres',
         ]);
         // No target: no progress text.
@@ -479,7 +480,8 @@ void main() {
 
         expect(appBarText('Agenda'), findsOneWidget);
         expect(find.text('Entry saved'), findsOneWidget);
-        expect(_inside(row, find.text('In progress')), findsOneWidget);
+        // 2026-12-21 (S08-10, QA round 3): "Started", Home's word.
+        expect(_inside(row, find.text('Started')), findsOneWidget);
         expect(_inside(row, find.text('50 of 200 acres')), findsOneWidget);
         // January is 2027: nothing logged there.
         expect(
