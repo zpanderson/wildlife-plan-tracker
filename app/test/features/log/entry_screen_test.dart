@@ -1059,7 +1059,7 @@ void main() {
 
     testWidgets(
       'S02-14 AC11: deleting the 12-acre entry of a Done 60-acre practice '
-      'leaves "48 of 60 acres", "In progress", and one fewer activity met',
+      'leaves "48 of 60 acres", "Started", and one fewer activity met',
       (tester) async {
         useTallScreen(tester);
         final (app, property, [brush, _]) = await ranch();
@@ -1097,7 +1097,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(inRow(brush, find.text('48 of 60 acres')), findsOneWidget);
-        expect(inRow(brush, find.text('In progress')), findsOneWidget);
+        // 2026-12-21 (S08-10, QA round 2): Home's chip says "Started",
+        // matching the 3-of-7 card; it said "In progress".
+        expect(inRow(brush, find.text('Started')), findsOneWidget);
         expect(
           find.descendant(
             of: threeOfSevenCard(),
