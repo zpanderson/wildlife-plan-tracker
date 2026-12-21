@@ -5496,6 +5496,17 @@ without scrolling.
    opens the groups that match. [widget]
 3. Given a species shown first (O81) or turned on, then it stays where it
    is today, above the groups. [widget]
+### D07-7 The PDF can't be built on a phone
+
+Status: In progress (cause not found on the host; the "Details" and the emulator check below find it)
+Found by the owner on v0.7.0 (Pixel 10, Android 17): "Build PDF" says only "The PDF couldn't be built."
+
+**Handoff** (developer, 2026-12-21). No host-side cause: the app's own wiring (rootBundle, path_provider, the spawned render isolate, PDFium) builds a plan, entries, a spotlight count, a photo and an attached PDF on a fresh and a v1-migrated database; the render also passes AOT-compiled with unmodifiable asset bytes; 72 census, species and custom-species combinations render.
+- Details: a failure now names its step, error and stack trace (`ReportBuildStep`; the render isolate also reports errors it left uncaught, which ended "with no result" before). The message has "Details" (read, "Copy details"), paths cut to `<app>/…` or `<path>` (`core/domain/report/build_failure_details.dart`, `features/reports/build_failure_dialog.dart`).
+- Emulator: `integration_test/report_build_test.dart` (seeded by `test/support/report_build_seed.dart`) and CI job `android-report` (API 35 x86_64, `reactivecircus/android-emulator-runner` v2.38.0 pinned by commit; branch pushes and PRs; no release job waits for it). `integration_test` (Flutter SDK) is a new dev dependency: add it to CLAUDE.md's table.
+- Tests: `build_failure_details_test` (6), `render_isolate_test` "D07-7" (2), `report_build_service_test` "D07-7" (2), `build_progress_test` "D07-7" (1), `report_providers_test` "D07-7" (1), `ci_workflow_test` (1 new, 3 updated). Run: the four report folders, `test/core/data`, those files and the scans: 2,399 passed, 1 skipped; analyze and format clean.
+- Next: the owner builds once on v0.7.1 and sends "Details"; the emulator job's first run says whether Android itself fails.
+
 
 ## Out of scope for v0.7.0
 

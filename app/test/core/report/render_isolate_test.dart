@@ -3,6 +3,7 @@
 // (core/report/render_isolate.dart; design 6.8, step 3; D53). The renderers
 // here are fakes that write part of a file and then finish, wait, spin or
 // throw; the `pdf` renderer's own run is in pdf/pdf_report_renderer_test.
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -62,6 +63,20 @@ final class _Throws implements ReportRenderer {
   Future<RenderedReport> render(RenderJob job, String path) async {
     File(path).writeAsStringSync('%PDF-1.7 half');
     throw StateError('The fake renderer failed');
+  }
+}
+
+/// Writes part of a file, then fails outside its own future: an error the
+/// render leaves uncaught, which ends the isolate.
+final class _ThrowsUncaught implements ReportRenderer {
+  const _ThrowsUncaught();
+
+  @override
+  Future<RenderedReport> render(RenderJob job, String path) async {
+    File(path).writeAsStringSync('%PDF-1.7 half');
+    Timer.run(() => throw StateError('Uncaught in the render'));
+    await Future<void>.delayed(const Duration(hours: 1));
+    return const RenderedReport(pageCount: 1, bytes: 1);
   }
 }
 
@@ -160,6 +175,29 @@ void main() {
       expect(outcome, isA<RenderFailed>());
       expect((outcome as RenderFailed).timedOut, isFalse);
       expect(outcome.error, contains('The fake renderer failed'));
+      expect(File(path).existsSync(), isFalse);
+    });
+
+    test("D07-7: a renderer that throws gives its stack trace's text too, "
+        'naming where it threw, for the screen\'s "Details"', () async {
+      final run = await RenderRun.start(const _Throws(), job, path);
+      final outcome = await run.outcome as RenderFailed;
+      expect(outcome.error, contains('The fake renderer failed'));
+      expect(outcome.stackTrace, contains('render_isolate_test.dart'));
+    });
+
+    test('D07-7: an error the renderer leaves uncaught ends the render at '
+        'once as failed, not timed out, with its text and stack trace, and '
+        'leaves no file', () async {
+      final clock = Stopwatch()..start();
+      final run = await RenderRun.start(const _ThrowsUncaught(), job, path);
+      final outcome = await run.outcome;
+      expect(outcome, isA<RenderFailed>());
+      outcome as RenderFailed;
+      expect(outcome.timedOut, isFalse);
+      expect(outcome.error, contains('Uncaught in the render'));
+      expect(outcome.stackTrace, contains('render_isolate_test.dart'));
+      expect(clock.elapsed, lessThan(const Duration(seconds: 30)));
       expect(File(path).existsSync(), isFalse);
     });
 

@@ -38,6 +38,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_advice.dart'
     show mailSizeLimitBytes;
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/platform/display_copy_maker.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
@@ -509,6 +510,31 @@ void main() {
       final outcome = await build(renderer: const ThrowingRenderer());
       expect(outcome, isA<ReportBuildFailed>());
       expect((outcome as ReportBuildFailed).timedOut, isFalse);
+      await expectNothingKept();
+    });
+
+    test('D07-7: a renderer that fails: the failure names the render step, '
+        "the renderer's error and its stack trace", () async {
+      final outcome =
+          await build(renderer: const ThrowingRenderer()) as ReportBuildFailed;
+      expect(outcome.step, ReportBuildStep.render);
+      expect('${outcome.error}', contains('The fake renderer failed'));
+      expect(outcome.stackTrace, contains('report_build_fakes.dart'));
+    });
+
+    test('D07-7: a step before the render that throws (the copies): the '
+        'failure names that step, the error and its stack trace; no row, '
+        'no file', () async {
+      Future<ReportCopies> failing(
+        YearReport report, {
+        required String propertyId,
+        bool Function()? stopped,
+      }) async => throw const FileSystemException('No cache folder');
+      final outcome = await build(copies: failing) as ReportBuildFailed;
+      expect(outcome.timedOut, isFalse);
+      expect(outcome.step, ReportBuildStep.copies);
+      expect(outcome.error, isA<FileSystemException>());
+      expect(outcome.stackTrace, isNotEmpty);
       await expectNothingKept();
     });
 

@@ -1,4 +1,5 @@
 // S05-22 (unit): the CI workflow, read as text, since a run needs GitHub.
+// D07-7: the Android emulator's report check.
 // AC2: both zones in full, each as three shards from tool/test_shards.dart,
 // as parallel jobs beside the build job, and release-build waiting for all
 // of them. AC3: which runs a newer push cancels. AC4: the planning
@@ -127,11 +128,12 @@ void main() {
 
   group('S05-22 AC2: the test jobs', () {
     test('S05-22 AC2: the jobs are build, the test shards, the slowest '
-        'files, release-build and release', () {
+        "files, D07-7's Android emulator check, release-build and release", () {
       expect(_jobIds(workflow), [
         'build',
         'test',
         'test-timings',
+        'android-report',
         'release-build',
         'release',
       ]);
@@ -180,11 +182,16 @@ void main() {
           '--run -- --file-reporter "json:\$REPORT"',
         ),
       );
-      // Nothing else in the workflow runs the tests.
+      // Nothing else in the workflow runs the tests. D07-7's emulator job
+      // runs integration_test/ alone, which the shards never hold.
       expect(
-        RegExp(r'flutter test\b').allMatches(workflow),
+        RegExp(r'flutter test\b(?! integration_test/)').allMatches(workflow),
         isEmpty,
         reason: 'flutter test runs only through tool/test_shards.dart',
+      );
+      expect(
+        RegExp(r'flutter test integration_test/').allMatches(workflow),
+        hasLength(1),
       );
       expect(
         'tool/test_shards.dart --shard'.allMatches(workflow),
@@ -304,6 +311,8 @@ void main() {
             'actions/download-artifact',
             'subosito/flutter-action',
             'softprops/action-gh-release',
+            // D07-7's emulator, pinned to its v2.38.0 commit.
+            'reactivecircus/android-emulator-runner',
           ],
           contains(name),
           reason: use,
@@ -315,7 +324,7 @@ void main() {
         );
       }
       // The shards set up the same Flutter as the build job.
-      for (final job in ['build', 'test', 'test-timings']) {
+      for (final job in ['build', 'test', 'test-timings', 'android-report']) {
         expect(
           _job(workflow, job),
           contains(
@@ -325,6 +334,59 @@ void main() {
             '          flutter-version: 3.50.1\n',
           ),
           reason: job,
+        );
+      }
+    });
+  });
+
+  group("D07-7: the Android emulator's report check", () {
+    test('D07-7: android-report runs the report build test on an x86_64 '
+        'emulator, on branch pushes and pull requests only, within 30 '
+        'minutes; it reads no secret, may only read, pastes no input into a '
+        'script, waits for nothing, and no release job waits for it', () {
+      final job = _job(workflow, 'android-report');
+      expect(
+        job,
+        contains(
+          "    if: github.event_name == 'pull_request' || "
+          "(github.event_name == 'push' && "
+          "startsWith(github.ref, 'refs/heads/'))\n",
+        ),
+      );
+      expect(job, contains('    timeout-minutes: 30\n'));
+      expect(job, contains('permissions:\n      contents: read'));
+      expect(job, isNot(contains('secrets.')));
+      expect(job, isNot(contains('needs:')));
+      for (final step in _steps(job)) {
+        final run = step.indexOf('run: ');
+        if (run < 0) continue;
+        expect(step.substring(run), isNot(contains(r'${{')));
+      }
+      expect(
+        job,
+        contains(
+          'uses: reactivecircus/android-emulator-runner@'
+          'a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0\n',
+        ),
+      );
+      expect(job, contains('          arch: x86_64\n'));
+      expect(job, contains('          working-directory: app\n'));
+      expect(
+        job,
+        contains(
+          '          script: flutter test '
+          'integration_test/report_build_test.dart -d emulator-5554',
+        ),
+      );
+      expect(
+        File('integration_test/report_build_test.dart').existsSync(),
+        isTrue,
+      );
+      for (final release in ['release-build', 'release']) {
+        expect(
+          _job(workflow, release),
+          isNot(contains('android-report')),
+          reason: release,
         );
       }
     });
