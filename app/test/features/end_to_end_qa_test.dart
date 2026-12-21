@@ -18,6 +18,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../support/home_helpers.dart';
 import '../support/location_helpers.dart';
+import '../support/test_dates.dart';
 import '../support/test_app.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
@@ -118,7 +119,11 @@ void main() {
     'QA S01-11 AC15 (simulated): the owner\'s device script, steps 1 to 15, works in a widget test and its state survives a restart',
     (tester) async {
       useTallScreen(tester);
-      final app = TestApp(now: DateTime.utc(2026, 11, 28, 15));
+      final app = TestApp(
+        // QA S08 round 2 (2026-12-21): a local clock, so Nov 28 is today in
+        // every zone (test_dates.dart); in UTC it is the same moment.
+        now: localMoment(2026, 11, 28),
+      );
       app.picker.next = pickedFile('Wildlife plan.pdf');
       await app.pump(tester);
 

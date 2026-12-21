@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import '../../support/home_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 import '../accessibility_qa_test.dart' show expectGuidelines;
 import '../log/log_work_test.dart' show dateText, saveForm;
 
@@ -192,7 +193,9 @@ void main() {
         await tapVisible(tester, december);
         expect(appBarText('Log work'), findsOneWidget);
         expect(find.text('Prescribed burning'), findsOneWidget);
-        expect(dateText(tester, 'Date'), 'Dec 10, 2026');
+        // QA S08 round 2 (2026-12-21): today as the clock reads in this zone
+        // (test_dates.dart): `dec10` is Dec 11 in Sydney.
+        expect(dateText(tester, 'Date'), localDateText(dec10));
       },
     );
 
@@ -241,7 +244,9 @@ void main() {
         await tapVisible(tester, overdueRow(water));
         expect(appBarText('Log work'), findsOneWidget);
         expect(find.text('Water source checks'), findsOneWidget);
-        expect(dateText(tester, 'Date'), 'Dec 10, 2026');
+        // QA S08 round 2 (2026-12-21): today as the clock reads in this zone
+        // (test_dates.dart): `dec10` is Dec 11 in Sydney.
+        expect(dateText(tester, 'Date'), localDateText(dec10));
       },
     );
 

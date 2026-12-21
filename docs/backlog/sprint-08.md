@@ -31,8 +31,8 @@ foundation is merged.
 | S08-7 Destructive buttons look destructive | S | E3, I3 | Dev 2 | Done |
 | S08-8 Plain words (labels and messages only) | S | L6, R4, A5, I1, P1, H7 | Dev 2 | Done |
 | S08-9 Units say what is counted ("12 of 12 boxes", else "done"), including the report PDF's "1 each" | S to M | U1, L3, Q280, Q283 | Dev 2 | Failed QA (D08-1) |
-| S08-10 Home: each practice once, grouped by activity, due this month first, every row logs work; the list clears Log work; the year control hides with one year | M | H1, H2, H4, H5, H6, H8, Q284 | Dev 2, after S08-1 and S08-2 | Ready for QA |
-| S08-11 Report screen: Build PDF pinned, parts collapsed, one mismatch card | L | A1 to A4 | Dev 2, after S08-2 | Ready for QA |
+| S08-10 Home: each practice once, grouped by activity, due this month first, every row logs work; the list clears Log work; the year control hides with one year | M | H1, H2, H4, H5, H6, H8, Q284 | Dev 2, after S08-1 and S08-2 | Done |
+| S08-11 Report screen: Build PDF pinned, parts collapsed, one mismatch card | L | A1 to A4 | Dev 2, after S08-2 | Done |
 | S08-12 Map: + and − off by default, a switch in the layers sheet | S | Q285 | Dev 2 | Done |
 
 
