@@ -484,8 +484,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       pdfsGoIn: pdfsGoIn,
     );
     final router = GoRouter.of(context);
-    // "Built reports" is at the top (S08-11 A1): the built PDFs first, and
-    // the section stays put while its list loads, fails or empties.
+    // "Built reports" is at the top once a PDF exists for the year (S08-11
+    // A1, QA round 2): not while its list loads (so nothing jumps), nor
+    // with none; a failed read still says so there.
+    final listed = ref.watch(
+      builtReportsProvider((propertyId: widget.propertyId, year: report.year)),
+    );
+    final showBuilt = listed.hasError || (listed.value?.isNotEmpty ?? false);
     final built = [
       _heading(context, builtReportsTitle),
       BuiltReportsList(
@@ -499,7 +504,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       ),
     ];
     return [
-      ...built,
+      if (showBuilt) ...built,
       _heading(context, beforeYouBuildTitle),
       ReportAdviceList(advice: advice),
       _heading(context, theFormTitle),

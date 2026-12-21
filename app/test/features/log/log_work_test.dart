@@ -374,7 +374,8 @@ void main() {
         expect(appBarText('Home Ranch'), findsOneWidget);
         expect(find.text('Entry saved'), findsOneWidget);
         expect(inRow(brush, find.text('12.5 of 60 acres')), findsOneWidget);
-        expect(inRow(brush, find.text('In progress')), findsOneWidget);
+        // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+        expect(inRow(brush, find.text('Started')), findsOneWidget);
       },
     );
 
@@ -406,7 +407,8 @@ void main() {
         expect(entry.unit, PracticeUnit.each);
         expect(entry.startDate, DateTime.utc(2026, 11, 28));
         expect(inRow(spotlight, find.text('1 entry')), findsOneWidget);
-        expect(inRow(spotlight, find.text('In progress')), findsOneWidget);
+        // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+        expect(inRow(spotlight, find.text('Started')), findsOneWidget);
         expect(find.text('Entry saved'), findsOneWidget);
       },
     );

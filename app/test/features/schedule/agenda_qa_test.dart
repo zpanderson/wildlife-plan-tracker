@@ -506,7 +506,8 @@ void main() {
           expect(homeFlag(tester, practices[0]), 'Due now');
           expect(
             textsIn(tester, homeRow(practices[2])),
-            contains('In progress'),
+            // S08-10 QA round 2 (2026-12-21): Home's word, as the card's.
+            contains('Started'),
           );
           await expectGuidelines(tester, 'Home, 2x text, 320 dp');
           // 2026-12-21 (S08-1): with the 14 sp floor the scheduled rows are

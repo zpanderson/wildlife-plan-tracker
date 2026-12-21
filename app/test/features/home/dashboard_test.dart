@@ -407,7 +407,8 @@ void main() {
       expect(inRow(brush, find.text('Brush management')), findsOneWidget);
       // S08-8 H7 (2026-12-21): the window only when there is one.
       expect(inRow(brush, find.text('Year-round')), findsNothing);
-      expect(inRow(brush, find.text('In progress')), findsOneWidget);
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRow(brush, find.text('Started')), findsOneWidget);
       expect(inRow(burning, find.text('Dec–Mar')), findsOneWidget);
       expect(inRow(burning, find.text('Not started')), findsOneWidget);
       expect(inRow(hogs, find.text('Done')), findsOneWidget);
@@ -482,7 +483,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(inRow(spotlight, find.text('2 entries')), findsOneWidget);
-      expect(inRow(spotlight, find.text('In progress')), findsOneWidget);
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRow(spotlight, find.text('Started')), findsOneWidget);
       // S08-10 H4 (2026-12-21): the card's word is "Started".
       expect(textsIn(tester, activityRow(Activity.census)).last, 'Started');
 
@@ -502,7 +504,8 @@ void main() {
 
       await chooseYear(tester, 2026);
       await tapVisible(tester, inRow(spotlight, find.text('Undo')));
-      expect(inRow(spotlight, find.text('In progress')), findsOneWidget);
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRow(spotlight, find.text('Started')), findsOneWidget);
       expect(inRow(spotlight, find.text('Mark done')), findsOneWidget);
       // S08-10 H4 (2026-12-21): the card's word is "Started".
       expect(textsIn(tester, activityRow(Activity.census)).last, 'Started');
@@ -630,7 +633,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(inRow(brush, find.text('40 of 60 acres')), findsOneWidget);
-      expect(inRow(brush, find.text('In progress')), findsOneWidget);
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRow(brush, find.text('Started')), findsOneWidget);
     },
   );
 

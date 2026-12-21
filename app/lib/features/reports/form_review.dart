@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_theme.dart';
 import '../../core/domain/report/form_definition.dart';
 import '../../core/domain/report/form_values.dart';
 import '../../core/domain/report/report_review.dart';
@@ -94,17 +95,111 @@ class FormReview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (from != null) _StartOffer(year: from, onStart: actions.startFrom),
-        for (final part in filled.parts) _part(context, part),
+        for (final (part, activities) in _grouped())
+          activities == null
+              ? _part(context, part)
+              : _partFour(context, part, activities),
       ],
     );
   }
 
+  /// The parts top to bottom, each activity's part under the heading part
+  /// before it (Part IV, S08-11 round 2): (part, its activities), with
+  /// null activities for a part of its own.
+  List<(FilledPart, List<FilledPart>?)> _grouped() {
+    final grouped = <(FilledPart, List<FilledPart>?)>[];
+    for (final part in filled.parts) {
+      final headed =
+          part.part.activity == null &&
+          part.items.isEmpty &&
+          part.ownLines.isEmpty;
+      if (headed) {
+        grouped.add((part, <FilledPart>[]));
+      } else if (part.part.activity != null &&
+          grouped.isNotEmpty &&
+          grouped.last.$2 != null) {
+        grouped.last.$2!.add(part);
+      } else {
+        grouped.add((part, null));
+      }
+    }
+    return grouped;
+  }
+
+  /// Part IV (S08-11 round 2, QA observation 6): one closed row, "3
+  /// activities with work", that opens to its seven activities, each
+  /// headed by its title and status.
+  Widget _partFour(
+    BuildContext context,
+    FilledPart part,
+    List<FilledPart> activities,
+  ) {
+    final theme = Theme.of(context);
+    final status = partFourStatusText(activities);
+    return _tile(
+      context,
+      part,
+      status: status,
+      children: [
+        for (final activity in activities)
+          Column(
+            key: ValueKey('report-part-view-${activity.part.key}'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(
+                  activity.part.title,
+                  key: ValueKey('report-part-${activity.part.key}'),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              if (partStatusText(activity, filled) case final line?)
+                Text(
+                  line,
+                  key: ValueKey('report-part-status-${activity.part.key}'),
+                  style: theme.secondaryText,
+                ),
+              ..._partChildren(context, activity),
+            ],
+          ),
+      ],
+    );
+  }
+
+  /// [part] as a closed row with [status] under its title, opening to
+  /// [children] (S08-11 A4).
+  Widget _tile(
+    BuildContext context,
+    FilledPart part, {
+    required String? status,
+    required List<Widget> children,
+  }) => ExpansionTile(
+    key: ValueKey('report-part-tile-${part.part.key}'),
+    initiallyExpanded: openParts.contains(part.part.key),
+    onExpansionChanged: (open) => onPartChanged?.call(part.part.key, open),
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 8),
+    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    title: Text(
+      part.part.title,
+      key: ValueKey('report-part-${part.part.key}'),
+      style: Theme.of(context).textTheme.titleMedium,
+    ),
+    subtitle: status == null
+        ? null
+        : Text(status, key: ValueKey('report-part-status-${part.part.key}')),
+    children: [
+      Column(
+        key: ValueKey('report-part-view-${part.part.key}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ],
+  );
+
   Widget _part(BuildContext context, FilledPart part) {
     final theme = Theme.of(context);
-    final items = [
-      for (final item in part.items)
-        if (isReviewed(item.item)) item,
-    ];
     final hasCertification = part.items.any((item) => !isReviewed(item.item));
     final status = partStatusText(part, filled);
     // A part with nothing to review (Part IV's own heading) is a heading.
@@ -119,6 +214,22 @@ class FormReview extends StatelessWidget {
         ),
       );
     }
+    return _tile(
+      context,
+      part,
+      status: status,
+      children: _partChildren(context, part),
+    );
+  }
+
+  /// What [part] shows when open.
+  List<Widget> _partChildren(BuildContext context, FilledPart part) {
+    final theme = Theme.of(context);
+    final items = [
+      for (final item in part.items)
+        if (isReviewed(item.item)) item,
+    ];
+    final hasCertification = part.items.any((item) => !isReviewed(item.item));
     final children = <Widget>[];
     if (part.part.activity == null) {
       for (final item in items) {
@@ -199,30 +310,7 @@ class FormReview extends StatelessWidget {
         );
       }
     }
-    // Closed, with its status, until tapped (S08-11 A4).
-    return ExpansionTile(
-      key: ValueKey('report-part-tile-${part.part.key}'),
-      initiallyExpanded: openParts.contains(part.part.key),
-      onExpansionChanged: (open) => onPartChanged?.call(part.part.key, open),
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 8),
-      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      title: Text(
-        part.part.title,
-        key: ValueKey('report-part-${part.part.key}'),
-        style: theme.textTheme.titleMedium,
-      ),
-      subtitle: status == null
-          ? null
-          : Text(status, key: ValueKey('report-part-status-${part.part.key}')),
-      children: [
-        Column(
-          key: ValueKey('report-part-view-${part.part.key}'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ],
-    );
+    return children;
   }
 
   /// [item]'s tile and its fields: every field when [all] (Parts I to III
