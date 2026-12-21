@@ -178,7 +178,8 @@ void main() {
       agendaSubtitle(
         agendaMonthOf(_dashboard(2026, plans: plans), 12).items.single,
       ),
-      'Supplemental food · Year-round',
+      // S08-8 H7 (2026-12-21): no "Year-round"; the window only when there is one.
+      'Supplemental food',
     );
   });
 

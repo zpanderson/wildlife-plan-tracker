@@ -24,6 +24,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/attachments.dart';
 import '../../core/domain/census/census_amount.dart';
+import '../../core/domain/count_word.dart';
 import '../../core/domain/census/census_kinds.dart';
 import '../../core/domain/census/census_texts.dart';
 import '../../core/domain/document_kind.dart';
@@ -42,6 +43,7 @@ import '../../core/domain/photos/prepared_photo.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/asked.dart';
@@ -50,6 +52,7 @@ import '../../core/widgets/document_list.dart';
 import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/entry_texts.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/more_details.dart';
 import '../../core/widgets/photo_list.dart';
 import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/system_bar.dart';
@@ -60,6 +63,7 @@ import 'census/tally_screen.dart' show replaceWithTally;
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The "Log work" form (S01-11 AC3–AC11): for the planned practice
 /// [practiceKey] of the shown year's plan, or for unplanned work under
@@ -216,6 +220,10 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
 /// The "Log work" form's title.
 const _logWorkTitle = 'Log work';
 
+/// The plain Log work form's "More details" on this phone
+/// (`moreDetails.logWork`, S08-4, Q289).
+const logWorkMoreDetailsForm = 'logWork';
+
 /// A "Log work" (or [title]) screen with [text], or a loading indicator
 /// when it is null. [child], when given, is shown instead of [text].
 class _Message extends StatelessWidget {
@@ -310,6 +318,7 @@ class EditEntryScreen extends ConsumerWidget {
               activity: saved.activity,
               unit: saved.unit ?? latest?.unit,
               catalogKey: latest?.catalogKey,
+              countWord: latest?.countWord,
             ),
       activity: saved.activity,
       saved: saved,
@@ -328,6 +337,7 @@ typedef _Planned = ({
   Activity activity,
   PracticeUnit? unit,
   String? catalogKey,
+  CountWord? countWord,
 });
 
 _Planned _plannedOf(PlannedPracticeInfo practice) => (
@@ -336,6 +346,7 @@ _Planned _plannedOf(PlannedPracticeInfo practice) => (
   activity: practice.activity,
   unit: practice.unit,
   catalogKey: practice.catalogKey,
+  countWord: practice.countWord,
 );
 
 class _EntryForm extends ConsumerStatefulWidget {
@@ -1509,6 +1520,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             child: const Text(keepEditingLabel),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(discardLabel),
           ),
@@ -1684,18 +1696,15 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         title: Text(
           widget.saved == null ? _logWorkTitle : EntryTexts.editTitle,
         ),
-        actions: [
-          TextButton(
-            onPressed: _session.canSave ? _save : null,
-            child: _SaveLabel(
-              _waitingForPhotos
-                  ? savingPhotosLabel
-                  : _findingPosition
-                  ? findingPositionLabel
-                  : 'Save',
-            ),
-          ),
-        ],
+      ),
+      // Save is in the bottom bar, full width, under the thumb (S08-2, L1).
+      bottomNavigationBar: BottomActionBar(
+        onPressed: _session.canSave ? _save : null,
+        label: _waitingForPhotos
+            ? savingPhotosLabel
+            : _findingPosition
+            ? findingPositionLabel
+            : 'Save',
       ),
       // Each field checks itself as the user types (S02-7 AC5); a
       // form-level mode would check every field once any one changed.
@@ -1737,19 +1746,31 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _amount,
             decoration:
-                _decoration(part == null ? 'Amount' : CensusTexts.countsAs)
-                    .copyWith(
-                      // S07-31 AC1: "1 count", "2 observations".
-                      suffixText: part == null
-                          ? practice.unit?.label
-                          : censusUnitWord(
-                              practice.unit,
-                              part.kind,
-                              readPositiveNumber(_amount.text).value ?? 1,
-                            ),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      helper: warning,
-                    ),
+                _decoration(
+                  part != null
+                      ? CensusTexts.countsAs
+                      // D08-1 (L3): the label says what is counted,
+                      // "Acres", "Boxes", "How many times".
+                      : switch (practice.unit) {
+                          final unit? => amountFieldLabel(
+                            unit,
+                            word: practice.countWord,
+                          ),
+                          null => 'Amount',
+                        },
+                ).copyWith(
+                  // S07-31 AC1: "1 count", "2 observations". The plain
+                  // form's label already names the unit (D08-1).
+                  suffixText: part == null
+                      ? null
+                      : censusUnitWord(
+                          practice.unit,
+                          part.kind,
+                          readPositiveNumber(_amount.text).value ?? 1,
+                        ),
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  helper: warning,
+                ),
             onChanged: _amountChanged,
             validator: (_) => _error(EntryField.amount),
             keyboardType: number,
@@ -1810,7 +1831,9 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       autovalidateMode: AutovalidateMode.onUserInteraction,
       controller: _performedBy,
       decoration: _decoration(
-        part == null ? 'Performed by' : censusPerformedByLabel(part.kind),
+        part == null
+            ? EntryTexts.performedBy
+            : censusPerformedByLabel(part.kind),
       ),
       validator: (_) => _error(EntryField.performedBy),
       textCapitalization: TextCapitalization.words,
@@ -1855,7 +1878,10 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     );
     // "More details" (S07-7 AC6), with a part's own fields first (S07-11
     // AC3).
-    Widget moreDetailsWith(List<Widget> leading) => _MoreDetails(
+    Widget moreDetailsWith(List<Widget> leading) => MoreDetails(
+      toggleKey: const ValueKey('census-more-details'),
+      fieldsKey: const ValueKey('census-more-details-fields'),
+      label: CensusTexts.moreDetails,
       open: _moreOpen,
       onToggle: () => setState(() => _moreOpen = !_moreOpen),
       children: [
@@ -1936,34 +1962,68 @@ class _EntryFormState extends ConsumerState<_EntryForm>
                 unawaited(_addPhotos(only: AddPhotosChoice.camera)),
           ),
         ),
+      // S08-4 (L2, L7): the date, a link for a range, the amount, notes
+      // and photos first; the rest under "More details".
       if (part == null && !_range)
         _dateField('Date', _startText, EntryField.startDate, end: false),
-      if (part == null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: SwitchListTile(
-            title: const Text('Date range'),
-            value: _range,
-            onChanged: _setRange,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-          ),
-        ),
       if (_range) ...[
         _dateField('Start date', _startText, EntryField.startDate, end: false),
         _dateField('End date', _endText, EntryField.endDate, end: true),
       ],
       if (part == null) ...[
+        _rangeLink(),
         _gap(amount),
-        _gap(hours),
-        _gap(cost),
-        _gap(performedBy),
         _gap(notes),
-        _gap(_locationOnMap()),
         _gap(photos),
-        _gap(receipts),
+        RememberedMoreDetails(
+          form: logWorkMoreDetailsForm,
+          openAtStart: _plainMoreHasValue,
+          forceOpen: _plainMoreHasError,
+          children: [
+            _gap(hours),
+            _gap(cost),
+            _gap(performedBy),
+            _gap(_locationOnMap()),
+            _gap(receipts),
+          ],
+        ),
       ],
     ];
   }
+
+  /// "Took more than one day?" under the date, and "Just one day" under
+  /// a range's dates (S08-4, L7): a link, not a switch.
+  Widget _rangeLink() => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton(
+        key: const ValueKey('date-range-toggle'),
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: () => _setRange(!_range),
+        child: Text(
+          _range ? EntryTexts.oneDayOnly : EntryTexts.tookMoreThanOneDay,
+        ),
+      ),
+    ),
+  );
+
+  /// Whether a field under the plain form's "More details" holds a value,
+  /// which opens it (S08-4, L2).
+  bool get _plainMoreHasValue =>
+      _hours.text.trim().isNotEmpty ||
+      _cost.text.trim().isNotEmpty ||
+      _performedBy.text.trim().isNotEmpty ||
+      _featureIds.isNotEmpty ||
+      _documents.items.isNotEmpty;
+
+  /// Whether a field under the plain form's "More details" has an error,
+  /// which keeps it open (S08-4).
+  bool get _plainMoreHasError => [
+    EntryField.hours,
+    EntryField.cost,
+    EntryField.performedBy,
+  ].any((field) => _error(field) != null);
 
   /// "Location on map": "None", or the chosen features in section 1's
   /// "Linked features" format. Tapping it opens the picker (S03-10 AC8).
@@ -2038,10 +2098,13 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     ),
   );
 
+  /// Every field's label floats above it, so the form reads as one
+  /// column of labels (S08-4, L4).
   static InputDecoration _decoration(String label) => InputDecoration(
     labelText: label,
     border: const OutlineInputBorder(),
     errorMaxLines: 3,
+    floatingLabelBehavior: FloatingLabelBehavior.always,
   );
 
   static Widget _gap(Widget child) =>
@@ -2065,78 +2128,6 @@ class _CensusRow extends StatelessWidget {
       title: const Text(CensusTexts.addRow),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
-    ),
-  );
-}
-
-/// "More details" (S07-7 AC6): a census form's fold for the entry's
-/// amount, hours, cost and receipts. Closed, its fields stay built, so
-/// Save checks them; an error in one opens it first.
-class _MoreDetails extends StatelessWidget {
-  const _MoreDetails({
-    required this.open,
-    required this.onToggle,
-    required this.children,
-  });
-
-  final bool open;
-  final VoidCallback onToggle;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Semantics(
-        expanded: open,
-        child: ListTile(
-          key: const ValueKey('census-more-details'),
-          minTileHeight: 56,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-          title: Text(
-            CensusTexts.moreDetails,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          trailing: Icon(open ? Icons.expand_less : Icons.expand_more),
-          onTap: onToggle,
-        ),
-      ),
-      const SizedBox(height: 8),
-      Visibility(
-        visible: open,
-        maintainState: true,
-        child: Column(
-          key: const ValueKey('census-more-details-fields'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
-    ],
-  );
-}
-
-/// The app bar's Save label (D03-193): "Save", or while Save waits
-/// "Saving photos…" (S03-16 AC2) or "Finding your position…" (S03-19
-/// AC2). It takes at most [maxWidthFactor] of the screen's width, leaving
-/// room for Back and the title, and a label wider than that shrinks to fit
-/// on one line rather than overflow. The text itself stays, so screen
-/// readers read it in full.
-class _SaveLabel extends StatelessWidget {
-  const _SaveLabel(this.label);
-
-  final String label;
-
-  /// The share of the screen's width the label may take.
-  static const maxWidthFactor = 0.4;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(
-      maxWidth: MediaQuery.sizeOf(context).width * maxWidthFactor,
-    ),
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(label, maxLines: 1, softWrap: false),
     ),
   );
 }

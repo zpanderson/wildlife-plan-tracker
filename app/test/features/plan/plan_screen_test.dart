@@ -53,14 +53,15 @@ void main() {
         );
         expect(find.text('Recommendation'), findsOneWidget);
 
+        // S08-8 P1 (2026-12-21): plain words: "200 acres a year", the
+        // window when there is one, the frequency only when it isn't once
+        // (was "200 acres · Dec–Mar · Once").
         expect(textsIn(tester, planActivity(Activity.habitatControl)), [
           'Habitat control',
           'Prescribed burning',
-          '200 acres',
+          '200 acres a year',
           ' · ',
           'Dec–Mar',
-          ' · ',
-          'Once',
           'North pasture',
         ]);
         expect(textsIn(tester, planActivity(Activity.census)), [

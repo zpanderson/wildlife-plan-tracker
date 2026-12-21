@@ -87,6 +87,73 @@ String? valueSourceText(FilledField field) => switch (field.source) {
 /// whose signature and date are left for ink (S06-8 AC2, S06-9 AC9).
 bool isReviewed(FormItem item) => item.key != certificationItemKey;
 
+/// The line under a closed part of the form review (S08-11 A4): "4 of 9
+/// filled" for a part of fields (a box counts when checked, a blank or a
+/// choice when it has a value); for the part of the seven activities'
+/// boxes (Part II), "5 activities" checked; for an activity of Part IV,
+/// "2 of 10 filled", its items that show open ([showsOpen]). Null for a
+/// part with nothing to review (Part IV's own heading).
+String? partStatusText(FilledPart part, FilledForm filled) {
+  final items = [
+    for (final item in part.items)
+      if (isReviewed(item.item)) item,
+  ];
+  if (items.isEmpty) return null;
+  if (part.part.activity != null) {
+    final open = items.where(showsOpen).length;
+    return '$open of ${items.length} filled';
+  }
+  final fields = <FilledField>[];
+  void walk(List<FormFieldDef> defs) {
+    for (final def in defs) {
+      if (filled[def.fullKey] case final field?
+          when def.kind != FormFieldKind.unknown) {
+        fields.add(field);
+      }
+      walk(def.fields);
+    }
+  }
+
+  for (final item in items) {
+    walk(item.item.fields);
+  }
+  if (fields.isEmpty) return null;
+  final boxes = {for (final box in filled.partTwo) box.field.key};
+  if (fields.every((field) => boxes.contains(field.key))) {
+    final checked = fields.where((field) => field.isChecked).length;
+    return '$checked ${checked == 1 ? 'activity' : 'activities'}';
+  }
+  final done = fields.where(isFilledIn).length;
+  return '$done of ${fields.length} filled';
+}
+
+/// The line under Part IV's closed row (S08-11 round 2): how many of its
+/// [activities] have work or answers, "3 activities with work", "1
+/// activity with work", "No activity with work yet".
+String partFourStatusText(List<FilledPart> activities) {
+  final withWork = activities
+      .where(
+        (part) =>
+            part.ownLines.isNotEmpty ||
+            part.items.any((item) => isReviewed(item.item) && showsOpen(item)),
+      )
+      .length;
+  return switch (withWork) {
+    0 => 'No activity with work yet',
+    1 => '1 activity with work',
+    _ => '$withWork activities with work',
+  };
+}
+
+/// Whether [field] prints something (S08-11): a box checked, a blank or a
+/// choice with a value.
+bool isFilledIn(FilledField field) => field.field.kind == FormFieldKind.check
+    ? field.isChecked
+    : field.value.trim().isNotEmpty;
+
+/// The mark of an empty line of Part I (S08-11 A3).
+const missingLabel = 'Missing';
+
 /// Whether [item] shows open in its activity (S06-8 AC2): it has work this
 /// year (a practice filled into it, or a value worked out from the log or
 /// the map), an answer, or a practice that may belong in it. The rest are

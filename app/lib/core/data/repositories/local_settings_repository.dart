@@ -33,6 +33,18 @@ abstract final class SettingKeys {
   /// backup keeps it. See `MapLayersStore`.
   static const mapCountyLines = 'map.countyLines';
 
+  /// Whether the maps show their "+" and "−" buttons, "true" or "false",
+  /// off when there is no row (S08-12, Q285, O87): pinching zooms, and the
+  /// buttons are for gloves. About the phone, like [mapCountyLines], so a
+  /// restored backup keeps it. See `MapLayersStore`.
+  static const mapZoomButtons = 'map.zoomButtons';
+
+  /// The prefix of each form's "More details" fold, "true" when it was
+  /// left open (`moreDetails.<form>`, S08-2, Q289). A preference kept on
+  /// this phone, never synced; like [mapCountyLines] it isn't a fact about
+  /// the phone, so a restored backup keeps it. See `MoreDetailsStore`.
+  static const moreDetailsPrefix = 'moreDetails.';
+
   /// Whether this phone has asked for the notification permission, "true"
   /// once it has (S03-5 AC9). It describes the phone, so a restore clears
   /// it.

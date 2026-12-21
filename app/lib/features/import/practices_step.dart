@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/app/import_steps.dart';
+import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/count_word.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_rules.dart';
@@ -64,6 +66,7 @@ class _PracticesStepState extends ConsumerState<PracticesStep> {
   Widget build(BuildContext context) {
     final loaded = ref.watch(practicesProvider(widget.draft.id));
     final practices = loaded.value;
+    final catalog = ref.watch(catalogProvider).value;
     final missing = practices == null
         ? null
         : missingPracticesAdvice(
@@ -96,6 +99,7 @@ class _PracticesStepState extends ConsumerState<PracticesStep> {
                 for (final practice in practices ?? const <PlannedPractice>[])
                   if (practice.activity == activity) practice,
               ],
+              countWordOf: (key) => catalog?.countWordOf(key),
             ),
       ],
       actions: stepActions(
@@ -114,12 +118,16 @@ class _ActivitySection extends StatelessWidget {
     required this.mode,
     required this.activity,
     required this.practices,
+    required this.countWordOf,
   });
 
   final String propertyId;
   final WizardMode mode;
   final Activity activity;
   final List<PlannedPractice> practices;
+
+  /// What the catalog practice with this key counts (S08-9).
+  final CountWord? Function(String? catalogKey) countWordOf;
 
   @override
   Widget build(BuildContext context) {
@@ -147,6 +155,7 @@ class _ActivitySection extends StatelessWidget {
                     unit: practice.unit,
                     window: practice.window,
                     frequency: practice.frequency,
+                    countWord: countWordOf(practice.catalogKey),
                   ),
                   ?practice.location,
                   // "Only in 2025 and 2027" (S02-15 AC4).

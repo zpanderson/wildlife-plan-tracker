@@ -162,9 +162,11 @@ void main() {
     expect(
       advice,
       contains(
+        // S08-11 A2 (2026-12-21): the tick, not the user: "ticked on the
+        // form but not finished yet".
         const Advice.recommendation(
-          'Erosion control is checked in Part II, but the app reads it as In '
-          'progress.',
+          'Erosion control is ticked on the form but not finished yet. The '
+          "form will show it as done. Untick it if you won't finish it.",
           referenceId: ReferenceIds.threeOfSevenRule,
         ),
       ),
@@ -587,8 +589,10 @@ void main() {
         longAnswers: 3,
       ).first,
       const Advice.note(
-        'Three answers are longer than their blanks. The form will have 10 '
-        'pages, not 9.',
+        // S08-8 A5 (2026-12-21): plain words; was "… are longer than their
+        // blanks.".
+        "Three answers don't fit their boxes, so they continue on an extra "
+        'page. The form will have 10 pages, not 9.',
       ),
     );
     expect(
@@ -598,8 +602,9 @@ void main() {
         formPages: 10,
         longAnswers: 1,
       ).first.text,
-      'One answer is longer than its blank. The form will have 10 pages, not '
-      '9.',
+      // S08-8 A5 (2026-12-21): was "One answer is longer than its blank.".
+      "One answer doesn't fit its box, so it continues on an extra page. The "
+      'form will have 10 pages, not 9.',
     );
     expect(
       reportAdvice(
@@ -608,7 +613,9 @@ void main() {
         formPages: 11,
         longAnswers: 12,
       ).first.text,
-      startsWith('12 answers are longer'),
+      // S08-8 A5 (2026-12-21): two pages over TPWD's nine.
+      "12 answers don't fit their boxes, so they continue on two extra "
+      'pages. The form will have 11 pages, not 9.',
     );
     // Long answers that don't change the length say nothing.
     expect(
@@ -672,7 +679,7 @@ void main() {
       '1 answer copied',
       'Some characters',
       'The PDF will be',
-      'Two answers are longer',
+      "Two answers don't fit their boxes", // S08-8 A5 (2026-12-21)
       "These pages are the app's",
     ];
     final texts = _texts(advice);
@@ -1008,5 +1015,41 @@ void main() {
         lessThan(advice.indexOf(differs.single)),
       );
     });
+  });
+
+  test('S08-11 A2: several ticks not finished yet are one Recommendation '
+      'naming them all, with one source', () {
+    final report = reportOf(
+      practices: [brush, gully, hogs, fence],
+      entries: [
+        workEntry('g1', _d(4, 1), practice: gully),
+        workEntry('h1', _d(4, 2), practice: hogs),
+      ],
+      completions: const [
+        CompletionInfo(practiceKey: 'fence', year: 2026),
+        CompletionInfo(practiceKey: 'brush', year: 2026),
+      ],
+    );
+    final ticks = [
+      for (final advice in reportAdvice(report, today: reportToday))
+        if (advice.text.contains('ticked on the form')) advice,
+    ];
+    expect(ticks, hasLength(1));
+    expect(ticks.single.kind, AdviceKind.recommendation);
+    expect(ticks.single.referenceId, ReferenceIds.threeOfSevenRule);
+    expect(
+      ticks.single.text,
+      startsWith(
+        'Two activities are ticked on the form but not finished '
+        'yet: ',
+      ),
+    );
+    expect(
+      ticks.single.text,
+      endsWith(
+        "The form will show them as done. Untick any you won't "
+        'finish.',
+      ),
+    );
   });
 }

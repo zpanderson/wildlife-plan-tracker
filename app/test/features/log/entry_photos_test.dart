@@ -47,7 +47,7 @@ Future<void> openLogForm(WidgetTester tester, String practiceKey) =>
     pushTo(tester, AppRoutes.logPractice(practiceKey));
 
 Future<void> tapSave(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -86,16 +86,22 @@ Finder get viewerTitleFinder => find.descendant(
 void main() {
   group('S03-16 AC1: the form\'s "Photos" section', () {
     testWidgets(
-      'S03-16 AC1: below "Location on map", "Photos" has "Add photos"; with photos, "2 photos" and a thumbnail of each, at least 96 dp, with its origin badge',
+      'S03-16 AC1: below "Notes" (S08-4), "Photos" has "Add photos"; with photos, "2 photos" and a thumbnail of each, at least 96 dp, with its origin badge',
       (tester) async {
         final (photos, _, key) = await ranch();
         await photos.pump(tester);
         await openLogForm(tester, key);
+        // 2026-12-21 (S08-4, L2): "Photos" moved up, under "Notes" and
+        // above "More details", which holds "Location on map".
         final location = find.byKey(const ValueKey('location-on-map'));
         await tester.ensureVisible(photoSection);
         expect(
           tester.getTopLeft(photoSection).dy,
-          greaterThan(tester.getTopLeft(location).dy),
+          greaterThan(tester.getTopLeft(field('Notes')).dy),
+        );
+        expect(
+          tester.getTopLeft(photoSection).dy,
+          lessThan(tester.getTopLeft(location).dy),
         );
         expect(find.text('Photos'), findsOneWidget);
         expect(
@@ -183,12 +189,12 @@ void main() {
           ),
           findsNWidgets(2),
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(
-          find.widgetWithText(TextButton, 'Saving photos…'),
+          find.widgetWithText(FilledButton, 'Saving photos…'),
           findsOneWidget,
         );
         photos.intake.hold!.complete();

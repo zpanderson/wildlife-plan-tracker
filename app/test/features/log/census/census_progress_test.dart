@@ -49,14 +49,15 @@ void main() {
       );
     }
     await pumpCensusApp(tester, app, parts: spotlightOpensOtherSurvey);
-    expect(inRow(spotlight, find.text('2 of 3 each')), findsOneWidget);
+    // S08-9 (2026-12-21): what is counted, from the catalog; was "each".
+    expect(inRow(spotlight, find.text('2 of 3 counts')), findsOneWidget);
 
     await pushTo(tester, AppRoutes.logPractice(spotlight.practiceKey));
     await tapSave(tester);
     final third = (await liveEntries(app)).last;
     expect(third.amount, 1);
     expect(await surveysOf(app, third.id), hasLength(1));
-    expect(inRow(spotlight, find.text('3 of 3 each')), findsOneWidget);
+    expect(inRow(spotlight, find.text('3 of 3 counts')), findsOneWidget);
     expect(inRow(spotlight, find.text('Done')), findsOneWidget);
   });
 
@@ -145,7 +146,8 @@ void main() {
       counts: {deerDoes: 2},
     );
     await pumpCensusApp(tester, app);
-    expect(inRow(practices[0], find.text('0 of 3 each')), findsOneWidget);
+    // S08-9 (2026-12-21): what is counted, from the catalog; was "each".
+    expect(inRow(practices[0], find.text('0 of 3 counts')), findsOneWidget);
     expect(
       find.descendant(
         of: activityState(Activity.census),

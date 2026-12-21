@@ -30,8 +30,11 @@ abstract final class TallyTexts {
   /// The banner's button (AC11).
   static const bannerContinue = 'Continue';
 
-  /// The last chip's tooltip (AC6).
+  /// The tooltip of "+ Species" (AC6).
   static const countAnotherSpecies = 'Count another species';
+
+  /// The bottom row's button that adds a species (S08-3, C3).
+  static const species = 'Species';
 
   /// "Set the count" (AC5, AC6).
   static const setTitle = 'Set the count';

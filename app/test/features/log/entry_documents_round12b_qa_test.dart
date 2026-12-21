@@ -141,7 +141,7 @@ void main() {
       photos.app.picker.nextFiles = [pickedFile('Contract.pdf')];
       await tapButton(tester, 'Attach files');
       expect(find.text('Contract.pdf'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       final onFull = (await photos.db.select(photos.db.documents).get()).where(
         (d) => d.logEntryId == full.id,
@@ -153,7 +153,7 @@ void main() {
       photos.galleryGives(['a.jpg']);
       await addPhotosVia(tester, 'Choose from gallery');
       expect(photos.source.galleryLimits.last, 20);
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(await photos.rowsOfEntry(receipts.id), hasLength(1));
     },
@@ -189,7 +189,7 @@ void main() {
       await tapButton(tester, 'Attach files');
       expect(find.text('Eleventh.pdf'), findsOneWidget);
       expect(find.byType(DocumentRow), findsNWidgets(10));
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       final live = (await photos.db.select(photos.db.documents).get()).where(
         (d) => d.deletedAt == null,
@@ -218,7 +218,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose from gallery'));
       await frames(tester);
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await frames(tester);
       await tester.pageBack();
       await frames(tester);

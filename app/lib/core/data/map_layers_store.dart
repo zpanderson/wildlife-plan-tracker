@@ -28,4 +28,19 @@ class MapLayersStore {
   /// Turns the county lines and names on or off on this phone.
   Future<void> setCountyLines(bool on) =>
       _settings.setValue(SettingKeys.mapCountyLines, on ? 'true' : 'false');
+
+  /// Whether both maps show their "+" and "−" buttons on this phone
+  /// (S08-12, Q285): off with no row, as for [countyLinesFrom].
+  Future<bool> zoomButtons() async =>
+      countyLinesFrom(await _settings.getValue(SettingKeys.mapZoomButtons));
+
+  /// [zoomButtons], emitted again whenever it changes.
+  Stream<bool> watchZoomButtons() => _settings
+      .watchValue(SettingKeys.mapZoomButtons)
+      .map(countyLinesFrom)
+      .distinct();
+
+  /// Shows or hides the maps' "+" and "−" buttons on this phone.
+  Future<void> setZoomButtons(bool on) =>
+      _settings.setValue(SettingKeys.mapZoomButtons, on ? 'true' : 'false');
 }

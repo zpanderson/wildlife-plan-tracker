@@ -1,5 +1,7 @@
 // QA round 5, S02-19 AC3 and AC4: AdviceView's order of label, text and link
 // in both placements, and Home's three source links on a 320 dp screen.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 final _references = diskReferences();
 final _rule = _references.byId(ReferenceIds.threeOfSevenRule)!;
@@ -82,7 +85,7 @@ void main() {
       for (final advice in [fieldRecommendation, bannerRecommendation]) {
         final label = _in(advice, find.text(recommendationLabel));
         final text = _in(advice, find.text(advice.text));
-        final link = _in(advice, find.text('Based on: ${_rule.title}'));
+        final link = _in(advice, sourceLink('Based on: ${_rule.title}'));
         expect(label, findsOneWidget);
         expect(link, findsOneWidget);
         expect(
@@ -115,7 +118,7 @@ void main() {
       final sourcedText = _in(fieldSourced, find.text(fieldSourced.text));
       final sourcedLink = _in(
         fieldSourced,
-        find.text('Source: ${_guidelines.title}'),
+        sourceLink('Source: ${_guidelines.title}'),
       );
       expect(_in(fieldSourced, find.text(recommendationLabel)), findsNothing);
       expect(
@@ -150,33 +153,53 @@ void main() {
       expect(tester.takeException(), isNull);
 
       final links = [
-        find.text('Source: ${_rule.title}'),
-        find.text('Based on: ${_rule.title}'),
+        sourceLink('Source: ${_rule.title}'),
+        sourceLink('Based on: ${_rule.title}'),
       ];
       expect(links[0], findsOneWidget);
       expect(links[1], findsNWidgets(2));
+      // S08-6 (2026-12-21): each link is the short "Source" inside the
+      // screen; the full citation wraps in full in the sheet it opens.
       for (final finder in links) {
-        for (final element in finder.evaluate()) {
-          final text = find.byWidget(element.widget);
-          final paragraph = tester.renderObject<RenderParagraph>(text);
-          expect(paragraph.didExceedMaxLines, isFalse);
+        for (var i = 0; i < finder.evaluate().length; i++) {
+          final text = finder.at(i);
           final rect = tester.getRect(text);
           expect(rect.left, greaterThanOrEqualTo(0));
           expect(rect.right, lessThanOrEqualTo(320));
-          // The 117-character title takes more than one line at 320 dp.
-          final label = (element.widget as Text).data!;
-          final lineTops = {
-            for (final box in paragraph.getBoxesForSelection(
-              TextSelection(baseOffset: 0, extentOffset: label.length),
-            ))
-              box.top.round(),
-          };
-          expect(lineTops.length, greaterThan(1));
           final button = find.ancestor(
             of: text,
             matching: find.byType(TextButton),
           );
           expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+
+          await tester.ensureVisible(text);
+          await tester.pumpAndSettle();
+          await tester.tap(text);
+          await tester.pumpAndSettle();
+          final citation = (tester.widget(
+            find.ancestor(of: text, matching: find.byType(Tooltip)).first,
+          ) as Tooltip).message!;
+          final full = find.descendant(
+            of: find.byKey(const ValueKey('source-sheet')),
+            matching: find.text(citation),
+          );
+          expect(full, findsOneWidget);
+          final paragraph = tester.renderObject<RenderParagraph>(full);
+          expect(paragraph.didExceedMaxLines, isFalse);
+          final fullRect = tester.getRect(full);
+          expect(fullRect.left, greaterThanOrEqualTo(0));
+          expect(fullRect.right, lessThanOrEqualTo(320));
+          // The 117-character title takes more than one line at 320 dp.
+          final lineTops = {
+            for (final box in paragraph.getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: citation.length),
+            ))
+              box.top.round(),
+          };
+          expect(lineTops.length, greaterThan(1));
+          await tester.tapAt(const Offset(160, 20));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('source-sheet')), findsNothing);
         }
       }
     },

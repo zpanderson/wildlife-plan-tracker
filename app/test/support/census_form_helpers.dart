@@ -230,7 +230,7 @@ Finder textIn(Finder cell) =>
 Finder get moreDetails => find.byKey(const ValueKey('census-more-details'));
 
 /// The app bar's Save.
-Finder get saveButton => find.widgetWithText(TextButton, 'Save');
+Finder get saveButton => find.widgetWithText(FilledButton, 'Save');
 
 /// Taps [finder], scrolled into view first, and settles.
 Future<void> tapShown(WidgetTester tester, Finder finder) async {

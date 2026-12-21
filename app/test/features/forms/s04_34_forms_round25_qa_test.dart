@@ -78,7 +78,7 @@ class _CountingPropertyService extends PropertyService {
   }
 }
 
-Finder get _save => find.widgetWithText(TextButton, 'Save');
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
 
 Finder get _saving => find.text(DiscardTexts.saving);
 

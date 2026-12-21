@@ -303,7 +303,7 @@ void main() {
       await typeName(tester, 'Fill troughs');
       final errors = await tapCatchingErrors(
         tester,
-        find.widgetWithText(TextButton, 'Save'),
+        find.widgetWithText(FilledButton, 'Save'),
       );
       expect(errors, isEmpty, reason: 'no error goes unhandled');
       expect(find.text(choreSaveFailedMessage), findsOneWidget);
@@ -319,7 +319,7 @@ void main() {
       expect(
         await tapCatchingErrors(
           tester,
-          find.widgetWithText(TextButton, 'Save'),
+          find.widgetWithText(FilledButton, 'Save'),
         ),
         isEmpty,
       );
@@ -338,7 +338,7 @@ void main() {
       final (plan, custom, _) = await plannedChores();
       await openEditor(tester, plan.app, title: 'Fill feeders');
       await typeName(tester, 'Fill troughs');
-      await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
       expect(find.byType(AlertDialog), findsNothing);
       expect(editor, findsNothing);
       expect(hasChanges(tester), isFalse);

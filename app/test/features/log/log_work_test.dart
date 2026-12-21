@@ -1,3 +1,13 @@
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by"; "Work that isn't in the plan" was "Unplanned work".
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -9,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
+import '../../support/source_links.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
 
@@ -30,7 +41,7 @@ TextField textFieldOf(WidgetTester tester, String label) => tester.widget(
 );
 
 Future<void> saveForm(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -203,13 +214,18 @@ void main() {
 
         final unplanned = pickSection('unplanned');
         expect(
-          find.descendant(of: unplanned, matching: find.text('Unplanned work')),
+          find.descendant(
+            of: unplanned,
+            matching: find.text("Work that isn't in the plan"),
+          ),
           findsOneWidget,
         );
         expect(
           find.descendant(
             of: unplanned,
-            matching: find.text("Work that isn't in your plan"),
+            // S08-8 L6 (2026-12-21): the title took these words; the
+            // subtitle says what the row asks next.
+            matching: find.text('Pick the activity it was for'),
           ),
           findsOneWidget,
         );
@@ -230,7 +246,7 @@ void main() {
       expect(tileTitles(tester, pickSection(Activity.habitatControl.name)), [
         'Brush management',
       ]);
-      expect(find.text('Unplanned work'), findsOneWidget);
+      expect(find.text("Work that isn't in the plan"), findsOneWidget);
     });
 
     testWidgets(
@@ -255,29 +271,22 @@ void main() {
           findsOneWidget,
         );
         expect(dateField('Date'), findsOneWidget);
-        expect(
-          find.widgetWithText(SwitchListTile, 'Date range'),
-          findsOneWidget,
-        );
-        for (final label in [
-          'Amount',
-          'Hours worked',
-          'Cost',
-          'Performed by',
-        ]) {
+        expect(find.byKey(const ValueKey('date-range-toggle')), findsOneWidget);
+        for (final label in ['Acres', 'Hours worked', 'Cost', 'Who did it']) {
           await tester.ensureVisible(field(label));
           expect(field(label), findsOneWidget, reason: label);
         }
         await tester.ensureVisible(field('Notes'));
         expect(field('Notes'), findsOneWidget);
-        expect(textFieldOf(tester, 'Amount').decoration!.suffixText, 'acres');
+        // D08-1: the label names the unit, so no suffix repeats it.
+        expect(textFieldOf(tester, 'Acres').decoration!.suffixText, isNull);
         expect(textFieldOf(tester, 'Cost').decoration!.prefixText, r'$');
         expect(
           find.byType(DropdownButtonFormField<PracticeUnit>),
           findsNothing,
         );
         expect(find.text('Unit'), findsNothing);
-        expect(find.widgetWithText(TextButton, 'Save'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
       },
     );
 
@@ -351,8 +360,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
-        await tester.enterText(field('Amount'), '12.5');
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.enterText(field('Acres'), '12.5');
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         final entry = (await storedEntries(app)).single;
@@ -369,7 +378,8 @@ void main() {
         expect(appBarText('Home Ranch'), findsOneWidget);
         expect(find.text('Entry saved'), findsOneWidget);
         expect(inRow(brush, find.text('12.5 of 60 acres')), findsOneWidget);
-        expect(inRow(brush, find.text('In progress')), findsOneWidget);
+        // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+        expect(inRow(brush, find.text('Started')), findsOneWidget);
       },
     );
 
@@ -392,7 +402,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Spotlight counts'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         final entry = (await storedEntries(app)).single;
@@ -401,7 +411,8 @@ void main() {
         expect(entry.unit, PracticeUnit.each);
         expect(entry.startDate, DateTime.utc(2026, 11, 28));
         expect(inRow(spotlight, find.text('1 entry')), findsOneWidget);
-        expect(inRow(spotlight, find.text('In progress')), findsOneWidget);
+        // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+        expect(inRow(spotlight, find.text('Started')), findsOneWidget);
         expect(find.text('Entry saved'), findsOneWidget);
       },
     );
@@ -435,7 +446,7 @@ void main() {
 
         await tapVisible(
           tester,
-          find.widgetWithText(SwitchListTile, 'Date range'),
+          find.byKey(const ValueKey('date-range-toggle')),
         );
         expect(dateField('Date'), findsNothing);
         expect(dateField('Start date'), findsOneWidget);
@@ -507,23 +518,23 @@ void main() {
         }
 
         for (final amount in ['0', '-1', 'abc']) {
-          await expectError('Amount', amount, 'Enter an amount greater than 0');
+          await expectError('Acres', amount, 'Enter an amount greater than 0');
         }
-        await expectError('Amount', '1.234', 'Use at most 2 decimal places');
+        await expectError('Acres', '1.234', 'Use at most 2 decimal places');
         await expectError('Hours worked', '0', 'Enter hours greater than 0');
         for (final cost in ['-5', 'abc']) {
           await expectError('Cost', cost, 'Enter a cost of 0 or more');
         }
         await expectError(
-          'Performed by',
+          'Who did it',
           'a' * 101,
           'Use 100 characters or fewer',
         );
 
-        await tester.enterText(field('Amount'), '1,250');
+        await tester.enterText(field('Acres'), '1,250');
         await tester.enterText(field('Hours worked'), '3.5');
         await tester.enterText(field('Cost'), '1,250.5');
-        await tester.enterText(field('Performed by'), ' Pat Smith ');
+        await tester.enterText(field('Who did it'), ' Pat Smith ');
         await tester.enterText(field('Notes'), ' East pasture ');
         await saveForm(tester);
 
@@ -577,7 +588,7 @@ void main() {
         expect(
           find.descendant(
             of: advice,
-            matching: find.textContaining('Based on: Guidelines for '),
+            matching: sourceLinkContaining('Based on: Guidelines for '),
           ),
           findsOneWidget,
         );
@@ -604,9 +615,9 @@ void main() {
         await app.pump(tester);
         await tester.tap(logWorkFab());
         await tester.pumpAndSettle();
-        await tapVisible(tester, find.text('Unplanned work'));
+        await tapVisible(tester, find.text("Work that isn't in the plan"));
 
-        expect(appBarText('Unplanned work'), findsOneWidget);
+        expect(appBarText("Work that isn't in the plan"), findsOneWidget);
         expect(
           tester
               .widgetList<ListTile>(find.byType(ListTile))
@@ -628,7 +639,7 @@ void main() {
           find.byType(DropdownButtonFormField<PracticeUnit>),
           findsOneWidget,
         );
-        for (final label in ['Hours worked', 'Cost', 'Performed by', 'Notes']) {
+        for (final label in ['Hours worked', 'Cost', 'Who did it', 'Notes']) {
           expect(field(label), findsOneWidget, reason: label);
         }
         expect(dateField('Date'), findsOneWidget);
@@ -810,7 +821,7 @@ void main() {
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
         expect(dateText(tester, 'Date'), 'Dec 31, 2025');
-        await tester.enterText(field('Amount'), '10');
+        await tester.enterText(field('Acres'), '10');
         await saveForm(tester);
 
         expect(appBarText('Entries'), findsOneWidget);

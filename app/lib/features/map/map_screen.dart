@@ -17,6 +17,7 @@ import '../../core/data/database.dart';
 import '../../core/data/location_service_provider.dart';
 import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
+import '../../core/data/watch_providers.dart' show zoomButtonsProvider;
 import '../../core/domain/form_changes.dart' show DiscardTexts;
 import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/boundary_changes.dart';
@@ -59,6 +60,7 @@ import 'filters_sheet.dart';
 import 'legend_card.dart';
 import 'map_data.dart';
 import 'map_buttons.dart';
+import 'map_layers_sheet.dart';
 import 'map_overlays.dart';
 import 'move_point.dart';
 import 'place_change_box.dart';
@@ -67,6 +69,7 @@ import 'network_watch.dart';
 import 'offline_banner.dart';
 import 'overview_map.dart';
 import 'property_marker_sheet.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The banner shown offline, or when tiles fail to load (S03-8 AC8, as
 /// S03-28 AC4 words it now that imagery can be saved).
@@ -543,6 +546,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
               child: const Text(DiscardTexts.keepEditing),
             ),
             TextButton(
+              style: destructiveTextStyle(context),
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text(DiscardTexts.discard),
             ),
@@ -945,6 +949,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
               child: const Text(DrawingTexts.keepDrawing),
             ),
             TextButton(
+              style: destructiveTextStyle(context),
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text(DrawingTexts.discard),
             ),
@@ -2085,6 +2090,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       // unsaved work; the chips that keep it ask nothing (S05-20 AC9,
       // AC10).
       askBefore: (filter) => _askBeforeView(_shownWith(filter)),
+      // "Map layers" (S08-12) is in the sheet's title row: as a third app
+      // bar button it cut the property's name (QA Sprint 8 observation 3).
+      onMapLayers: () => showMapLayersSheet(context, overview: false),
     );
   }
 
@@ -2156,6 +2164,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       scene = _sceneWithTool(scene);
       final idle = !_toolRunning && moving == null && !_placingAtCenter;
       body = _MapBody(
+        zoomButtons: ref.watch(zoomButtonsProvider).value ?? false,
         layer: layers.requireValue.defaultLayer,
         view: identical(scene, mapView.scene)
             ? mapView
@@ -2313,6 +2322,7 @@ final class _FromPlaces {
 
 class _MapBody extends StatelessWidget {
   const _MapBody({
+    required this.zoomButtons,
     required this.layer,
     required this.view,
     required this.controller,
@@ -2354,6 +2364,9 @@ class _MapBody extends StatelessWidget {
     this.toolBar,
     this.liftToolBar = false,
   });
+
+  /// Whether "+" and "−" show (S08-12, Q285).
+  final bool zoomButtons;
 
   final BaseLayer layer;
   final MapView view;
@@ -2588,6 +2601,7 @@ class _MapBody extends StatelessWidget {
                         : null,
                     buttons: MapButtons(
                       controller: controller,
+                      zoomButtons: zoomButtons,
                       last: IconButton.filled(
                         style: mapButtonStyle(),
                         tooltip: 'Go to my location',

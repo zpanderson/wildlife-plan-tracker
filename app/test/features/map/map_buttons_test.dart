@@ -119,6 +119,7 @@ void main() {
                 child: Align(
                   alignment: Alignment.bottomRight,
                   child: MapButtons(
+                    zoomButtons: true, // S08-12 (2026-12-21): the full stack.
                     controller: controller,
                     last: button(tips[2]),
                     more: [button(tips[3]), button(tips[4])],
@@ -230,6 +231,8 @@ void main() {
                     child: Align(
                       alignment: Alignment.bottomRight,
                       child: MapButtons(
+                        zoomButtons:
+                            true, // S08-12 (2026-12-21): the full stack.
                         controller: controller,
                         last: button(tips[2]),
                         more: [button(tips[3]), button(tips[4])],

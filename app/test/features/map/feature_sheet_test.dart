@@ -1,6 +1,8 @@
 // S03-10: a feature's sheet on the map (AC1 to AC7), opening it from an
 // entry (AC9), and the sheet's accessibility (AC10). With the fake surface
 // and a fake location service.
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -443,7 +445,9 @@ void main() {
         find.widgetWithText(TextFormField, 'Feeder 4'),
         'Trough 1',
       );
-      await tester.tap(find.widgetWithText(TextButton, FeatureFormTexts.save));
+      await tester.tap(
+        find.widgetWithText(FilledButton, FeatureFormTexts.save),
+      );
       await tester.pumpAndSettle();
 
       // Back on the sheet, which follows the saved feature.
@@ -495,7 +499,9 @@ void main() {
         find.widgetWithText(TextFormField, 'East burn unit'),
         'East unit',
       );
-      await tester.tap(find.widgetWithText(TextButton, FeatureFormTexts.save));
+      await tester.tap(
+        find.widgetWithText(FilledButton, FeatureFormTexts.save),
+      );
       await tester.pumpAndSettle();
       final row = await map.row(burnUnit.id);
       expect(row.name, 'East unit');
@@ -531,7 +537,9 @@ void main() {
         find.byKey(const ValueKey('feature-practice-advice')),
         findsNothing,
       );
-      await tester.tap(find.widgetWithText(TextButton, FeatureFormTexts.save));
+      await tester.tap(
+        find.widgetWithText(FilledButton, FeatureFormTexts.save),
+      );
       await tester.pumpAndSettle();
       expect((await map.row(burnUnit.id)).practiceKey, isNull);
     });
@@ -565,7 +573,9 @@ void main() {
         find.widgetWithText(TextFormField, 'Odd plot'),
         'Odd plot 2',
       );
-      await tester.tap(find.widgetWithText(TextButton, FeatureFormTexts.save));
+      await tester.tap(
+        find.widgetWithText(FilledButton, FeatureFormTexts.save),
+      );
       await tester.pumpAndSettle();
       var row = await map.row('f-odd');
       expect(row.name, 'Odd plot 2');
@@ -588,7 +598,9 @@ void main() {
         find.widgetWithText(TextFormField, 'Windmill'),
         'Old windmill',
       );
-      await tester.tap(find.widgetWithText(TextButton, FeatureFormTexts.save));
+      await tester.tap(
+        find.widgetWithText(FilledButton, FeatureFormTexts.save),
+      );
       await tester.pumpAndSettle();
       row = await map.row('f-new');
       expect(row.name, 'Old windmill');
@@ -841,7 +853,7 @@ void main() {
         find.descendant(of: field, matching: find.text('Feeder 4')),
         findsOneWidget,
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
 
       final entry = (await map.db.select(map.db.logEntries).get()).single;
@@ -894,7 +906,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       final entry = (await map.db.select(map.db.logEntries).get()).single;
       expect(entry.practiceKey, practices.first.practiceKey);
@@ -917,8 +929,11 @@ void main() {
 
       await openFeature(tester, map, gate.id);
       await tapSheetButton(tester, 'Log work here');
-      await tester.scrollUntilVisible(find.text('Unplanned work'), 100);
-      await tester.tap(find.text('Unplanned work'));
+      await tester.scrollUntilVisible(
+        find.text("Work that isn't in the plan"),
+        100,
+      );
+      await tester.tap(find.text("Work that isn't in the plan"));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Erosion control'));
       await tester.pumpAndSettle();
@@ -933,7 +948,7 @@ void main() {
         find.descendant(of: field, matching: find.text('North gate')),
         findsOneWidget,
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       final entry = (await map.db.select(map.db.logEntries).get()).single;
       expect(entry.practiceKey, isNull);

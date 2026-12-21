@@ -250,6 +250,16 @@ class _RouteFieldState extends ConsumerState<RouteField>
           routeDeleted: features?[one.id]?.deletedAt != null,
           acres: acres,
         );
+    // S08-5 (C7): a route with no visible acres says so in one line right
+    // under the field, its link opening "Visible acres", in the place of
+    // the acres advice and a button lines lower.
+    final shown = needsAcres
+        ? [
+            for (final a in advice)
+              if (a.text != countAcresAdvice(route, visibleAcres: null)?.text)
+                a,
+          ]
+        : advice;
     return Column(
       key: const ValueKey('count-route'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,18 +278,52 @@ class _RouteFieldState extends ConsumerState<RouteField>
             child: Text(text, key: const ValueKey('count-route-text')),
           ),
         ),
-        if (advice.isNotEmpty || needsAcres)
+        if (shown.isNotEmpty || needsAcres)
           Padding(
             key: const ValueKey('count-route-advice'),
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final a in advice) AdviceView(a),
-                if (needsAcres) AddVisibleAcresButton(featureId: one.id),
+                if (needsAcres) _NoAcresLine(featureId: one.id),
+                for (final a in shown) AdviceView(a),
               ],
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// "No visible acres yet. Add them" (S08-5, C7): one line, "Add them"
+/// opening route [featureId]'s "Visible acres" (S07-6) over the form.
+class _NoAcresLine extends StatelessWidget {
+  const _NoAcresLine({required this.featureId});
+
+  final String featureId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Row(
+      key: const ValueKey('count-no-acres'),
+      children: [
+        Icon(Icons.info_outline, size: 18, color: color),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            CountTexts.noVisibleAcresYet,
+            style: theme.textTheme.bodyMedium?.copyWith(color: color),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('count-add-visible-acres'),
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () =>
+              context.push<Object?>(AppRoutes.routeVisibility(featureId)),
+          child: const Text(CountTexts.addThem),
+        ),
       ],
     );
   }

@@ -5,6 +5,9 @@
 //
 // Local wall-clock times are turned into instants with `localAt`, so these
 // tests read the same in UTC and with TZ=America/Chicago.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,7 +62,7 @@ void main() {
       await app.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
       expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-      await tester.enterText(field('Amount'), '7');
+      await tester.enterText(field('Acres'), '7');
       await tester.enterText(field('Notes'), 'North pasture');
 
       _pause(tester);
@@ -109,7 +112,7 @@ void main() {
       );
       expect(appBarText('Log work'), findsOneWidget);
       expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-      await tester.enterText(field('Amount'), '3');
+      await tester.enterText(field('Acres'), '3');
 
       app.now = localAt(2027, 1, 1, 0, 0, 5);
       await tester.pump(const Duration(seconds: 35));
@@ -137,7 +140,7 @@ void main() {
       final (app, _, added) = await scheduleApp();
       await app.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(added.first.practiceKey));
-      final save = find.widgetWithText(TextButton, 'Save');
+      final save = find.widgetWithText(FilledButton, 'Save');
       await tester.tap(save);
       await tester.tap(save, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -161,7 +164,7 @@ void main() {
           dateToday: true,
         ),
       );
-      final save = find.widgetWithText(TextButton, 'Save');
+      final save = find.widgetWithText(FilledButton, 'Save');
       await tester.tap(save);
       await tester.pumpAndSettle();
       // Before the fix, the first save threw "There is nothing to pop" here
@@ -200,7 +203,7 @@ void main() {
       expect(appBarText('Home Ranch'), findsOneWidget);
       await goTo(tester, AppRoutes.editEntry(logged.id));
       expect(appBarText('Edit entry'), findsOneWidget);
-      await tester.enterText(field('Amount'), '4');
+      await tester.enterText(field('Acres'), '4');
       await saveForm(tester);
 
       expect(tester.takeException(), isNull);

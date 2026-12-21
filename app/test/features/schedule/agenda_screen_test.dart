@@ -1,3 +1,6 @@
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import '../../support/home_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 import '../accessibility_qa_test.dart' show expectGuidelines;
 import '../log/log_work_test.dart' show dateText, saveForm;
 
@@ -131,13 +135,15 @@ void main() {
         expect(textsIn(tester, agendaRow(brush, 2026, 12)), [
           'Brush management',
           'Habitat control · Aug–Feb',
-          'In progress',
+          // 2026-12-21 (S08-10, QA round 3): "Started", Home's word.
+          'Started',
           '20 of 60 acres',
         ]);
         // No target: no progress text.
         expect(textsIn(tester, agendaRow(feeders, 2026, 12)), [
           'Feeders and mineral supplements',
-          'Supplemental food · Year-round',
+          // S08-8 H7 (2026-12-21): no "Year-round"; the window only when there is one.
+          'Supplemental food',
           'Not started',
         ]);
         expect(textsIn(tester, agendaRow(harvest, 2027, 1)), [
@@ -191,7 +197,9 @@ void main() {
         await tapVisible(tester, december);
         expect(appBarText('Log work'), findsOneWidget);
         expect(find.text('Prescribed burning'), findsOneWidget);
-        expect(dateText(tester, 'Date'), 'Dec 10, 2026');
+        // QA S08 round 2 (2026-12-21): today as the clock reads in this zone
+        // (test_dates.dart): `dec10` is Dec 11 in Sydney.
+        expect(dateText(tester, 'Date'), localDateText(dec10));
       },
     );
 
@@ -240,7 +248,9 @@ void main() {
         await tapVisible(tester, overdueRow(water));
         expect(appBarText('Log work'), findsOneWidget);
         expect(find.text('Water source checks'), findsOneWidget);
-        expect(dateText(tester, 'Date'), 'Dec 10, 2026');
+        // QA S08 round 2 (2026-12-21): today as the clock reads in this zone
+        // (test_dates.dart): `dec10` is Dec 11 in Sydney.
+        expect(dateText(tester, 'Date'), localDateText(dec10));
       },
     );
 
@@ -465,12 +475,13 @@ void main() {
         expect(_inside(row, find.text('Not started')), findsOneWidget);
 
         await tapVisible(tester, row);
-        await tester.enterText(field('Amount'), '50');
+        await tester.enterText(field('Acres'), '50');
         await saveForm(tester);
 
         expect(appBarText('Agenda'), findsOneWidget);
         expect(find.text('Entry saved'), findsOneWidget);
-        expect(_inside(row, find.text('In progress')), findsOneWidget);
+        // 2026-12-21 (S08-10, QA round 3): "Started", Home's word.
+        expect(_inside(row, find.text('Started')), findsOneWidget);
         expect(_inside(row, find.text('50 of 200 acres')), findsOneWidget);
         // January is 2027: nothing logged there.
         expect(

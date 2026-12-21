@@ -167,7 +167,10 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
       }
-      expect(find.text('No PDF built for 2026 yet.'), findsOneWidget);
+      // S08-11 A1, QA round 2 (2026-12-21): no PDF was saved, so no
+      // "Built reports" (it said "No PDF built for 2026 yet.").
+      expect(find.text('Built reports'), findsNothing);
+      expect(find.text('No PDF built for 2026 yet.'), findsNothing);
     });
 
     testWidgets('D07-7: a failed build\'s message has "Details": the app\'s '

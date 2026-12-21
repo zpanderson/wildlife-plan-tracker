@@ -29,11 +29,6 @@ Finder _inside(Finder parent, Finder finder) =>
 
 Finder _recentSection() => find.byKey(const ValueKey('recent-entries'));
 
-Finder _scheduledSection() =>
-    find.byKey(const ValueKey('scheduled-this-month'));
-
-Finder _homeOverdue() => find.byKey(const ValueKey('overdue-practices'));
-
 Finder _agendaOverdue() => find.byKey(const ValueKey('agenda-overdue'));
 
 bool _tappable(WidgetTester tester, Finder row) =>
@@ -331,35 +326,32 @@ void main() {
         );
         await app.pump(tester);
 
-        expect(
-          textsIn(tester, _scheduledSection()).first,
-          'Scheduled in January',
-        );
-        expect(textsIn(tester, scheduledRow(burning)), [
+        // S08-10 (2026-12-21): Home's one list flags what is due in
+        // January (was "Scheduled in January"); a year-round practice is
+        // never flagged.
+        expect(textsIn(tester, homeRow(burning)), [
           'Winter burning',
-          'Habitat control · Dec–Feb',
+          'Dec–Feb',
+          'Due now',
           'Not started',
           '0 of 100 acres',
         ]);
-        expect(
-          textsIn(tester, scheduledRow(harvest))[1],
-          'Census counts · Nov–Jan · Closes this month',
-        );
-        expect(scheduledRow(brush), findsOneWidget);
-        expect(scheduledRow(feeders), findsOneWidget);
+        expect(homeFlag(tester, harvest), 'Due now');
+        expect(homeFlag(tester, brush), 'Due now');
+        expect(homeFlag(tester, feeders), isNull);
         // Wrapping and year-round windows are never overdue.
-        expect(_homeOverdue(), findsNothing);
+        expect(find.text('Overdue'), findsNothing);
         // No 2027 entries yet.
         expect(_recentSection(), findsNothing);
 
         await chooseYear(tester, 2026);
-        expect(_scheduledSection(), findsNothing);
-        expect(_homeOverdue(), findsNothing);
+        expect(find.text('Due now'), findsNothing);
+        expect(find.text('Overdue'), findsNothing);
         expect(_inside(_recentSection(), entryRow(december)), findsOneWidget);
         expect(inRow(burning, find.text('Done')), findsOneWidget);
 
         await chooseYear(tester, 2027);
-        expect(_scheduledSection(), findsOneWidget);
+        expect(homeFlag(tester, burning), 'Due now');
         expect(_recentSection(), findsNothing);
 
         // The Agenda: January has no tag for Dec–Feb; February closes it.
@@ -391,11 +383,13 @@ void main() {
         final feeders = practices[4];
         await app.pump(tester);
 
+        // S08-10 (2026-12-21): the local month's flags on Home's one list:
+        // Nest box setup (Jan–Feb) is due in January, overdue in December.
         expect(
-          textsIn(tester, _scheduledSection()).first,
-          'Scheduled in ${formatMonthName(local.month)}',
+          homeFlag(tester, practices[6]),
+          local.month == 1 ? 'Due now' : 'Overdue',
         );
-        await tapVisible(tester, scheduledRow(feeders));
+        await tapVisible(tester, homeRow(feeders));
         expect(appBarText('Log work'), findsOneWidget);
         expect(
           dateText(tester, 'Date'),
@@ -441,17 +435,15 @@ void main() {
         await app.pump(tester);
 
         final isOctober = local.month == 10;
-        expect(_homeOverdue(), isOctober ? findsOneWidget : findsNothing);
-        expect(overdueRow(water), isOctober ? findsOneWidget : findsNothing);
-        expect(scheduledRow(water), isOctober ? findsNothing : findsOneWidget);
-        if (!isOctober) {
-          expect(
-            textsIn(tester, scheduledRow(water))[1],
-            'Supplemental water · May–Sep · Closes this month',
-          );
-        } else {
-          expect(textsIn(tester, overdueRow(water))[1], 'Window ended Sep 30');
-        }
+        // S08-10 (2026-12-21): the flag on Home's one list.
+        expect(homeFlag(tester, water), isOctober ? 'Overdue' : 'Due now');
+        expect(
+          find.descendant(
+            of: homeRow(water),
+            matching: find.text('Window ended Sep 30'),
+          ),
+          isOctober ? findsOneWidget : findsNothing,
+        );
       },
     );
   });
@@ -510,13 +502,22 @@ void main() {
           );
           await app.pump(tester);
           expect(tester.takeException(), isNull);
-          expect(_scheduledSection(), findsOneWidget);
-          expect(_homeOverdue(), findsOneWidget);
+          // S08-10 (2026-12-21): the rows of Home's one list.
+          expect(homeFlag(tester, practices[0]), 'Due now');
           expect(
-            textsIn(tester, scheduledRow(practices[2])),
-            contains('In progress'),
+            textsIn(tester, homeRow(practices[2])),
+            // S08-10 QA round 2 (2026-12-21): Home's word, as the card's.
+            contains('Started'),
           );
           await expectGuidelines(tester, 'Home, 2x text, 320 dp');
+          // 2026-12-21 (S08-1): with the 14 sp floor the scheduled rows are
+          // taller, and the overdue section is now built only once
+          // scrolled to.
+          final overdue = find.byKey(
+            ValueKey('practice-flag-${practices[1].practiceKey}'),
+          );
+          await tester.scrollUntilVisible(overdue, 300);
+          expect(textsIn(tester, overdue), ['Overdue']);
           await tester.scrollUntilVisible(_recentSection(), 300);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
@@ -564,11 +565,17 @@ void main() {
 
         // S02-23 AC9 words this case: the label says the practice was
         // added after its window ("Window ended May 31" before S02-23).
-        expect(textsIn(tester, overdueRow(plots)), [
-          'Spring food plots',
-          'Window ended May 31, before it was added to your plan',
-          'Overdue',
-        ]);
+        // S08-10 (2026-12-21): the flagged row on Home's one list.
+        expect(homeFlag(tester, plots), 'Overdue');
+        expect(
+          find.descendant(
+            of: homeRow(plots),
+            matching: find.text(
+              'Window ended May 31, before it was added to your plan',
+            ),
+          ),
+          findsOneWidget,
+        );
         await pushTo(tester, AppRoutes.schedule);
         expect(_inside(_agendaOverdue(), overdueRow(plots)), findsOneWidget);
       },

@@ -14,9 +14,15 @@ abstract final class EntryTexts {
   static const amount = 'Amount';
   static const hours = 'Hours worked';
   static const cost = 'Cost';
-  static const performedBy = 'Performed by';
+  // S08-8 L6 (2026-12-21): plain words; was "Performed by".
+  static const performedBy = 'Who did it';
   static const notes = 'Notes';
   static const planVersion = 'Plan version';
+
+  /// The link under the date that turns a date range on, and off again
+  /// (S08-4, L7).
+  static const tookMoreThanOneDay = 'Took more than one day?';
+  static const oneDayOnly = 'Just one day';
 
   /// The chips (AC1, S02-19 AC18, LOG-8).
   static const unplannedChip = 'Unplanned';

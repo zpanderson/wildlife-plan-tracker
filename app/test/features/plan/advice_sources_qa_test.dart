@@ -4,6 +4,13 @@
 // Recommendation, with links opened through the real BrowserLinkOpener on
 // TestApp's fake network check and launcher, and the guidelines in both
 // themes. Reads use plain queries.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -35,6 +42,7 @@ import '../../support/fixture_ecoregions.dart';
 import '../../support/home_helpers.dart';
 import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 final _references = diskReferences();
 final _rule = _references.byId('three_of_seven_rule')!;
@@ -165,18 +173,17 @@ void _expectCoverage(WidgetTester tester, int n) {
   final scheme = Theme.of(tester.element(banner)).colorScheme;
   expect(_in(banner, find.text(_covers(n))), findsOneWidget, reason: '$n');
   expect(_in(banner, find.text(recommendationLabel)), findsOneWidget);
-  expect(_in(banner, find.text(_ruleLink)), findsOneWidget);
+  expect(_in(banner, sourceLink(_ruleLink)), findsOneWidget);
   expect(
-    _in(
-      banner,
-      find.byIcon(n == 3 ? Icons.warning_amber : Icons.error_outline),
-    ),
+    _in(banner, find.byIcon(n == 3 ? Icons.info : Icons.error_outline)),
     findsOneWidget,
     reason: '$n',
   );
   expect(
     _boxColor(tester, banner),
-    n == 3 ? scheme.tertiaryContainer : scheme.errorContainer,
+    // 2026-12-21 (S08-1, Q288): every level of advice is the amber box;
+    // red is kept for what blocks a save. The icon still tells them apart.
+    scheme.tertiaryContainer,
     reason: '$n',
   );
   expect(_in(banner, find.byType(IconButton)), findsNothing);
@@ -195,17 +202,17 @@ void main() {
         // Four activities and three on track: no other advice on Home.
         expect(find.byType(AdviceView), findsNothing);
         expect(find.text(recommendationLabel), findsNothing);
-        final link = _in(threeOfSevenCard(), find.text(_cardLink));
+        final link = _in(threeOfSevenCard(), sourceLink(_cardLink));
         expect(link, findsOneWidget);
 
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(app.launcher.calls, [
           (url: Uri.parse(_rule.url), mode: LaunchMode.externalApplication),
         ]);
         expect(find.text(LinkMessages.offline), findsNothing);
 
         app.network.online = false;
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(app.launcher.calls, hasLength(1));
         expect(find.text(LinkMessages.offline), findsOneWidget);
         await tester.tap(
@@ -241,15 +248,15 @@ void main() {
         await app.pump(tester);
         expect(find.text('3 of 7'), findsOneWidget);
         expect(find.text('Minimum met'), findsOneWidget);
-        expect(_in(threeOfSevenCard(), find.text(_cardLink)), findsOneWidget);
+        expect(_in(threeOfSevenCard(), sourceLink(_cardLink)), findsOneWidget);
         expect(
-          tester.getTopLeft(find.text(_cardLink)).dy,
+          tester.getTopLeft(sourceLink(_cardLink)).dy,
           greaterThan(tester.getBottomLeft(find.text('Minimum met')).dy),
         );
 
         await chooseYear(tester, 2025);
         expect(find.text('Minimum not met'), findsOneWidget);
-        expect(_in(threeOfSevenCard(), find.text(_cardLink)), findsOneWidget);
+        expect(_in(threeOfSevenCard(), sourceLink(_cardLink)), findsOneWidget);
       },
     );
 
@@ -321,7 +328,7 @@ void main() {
           } else {
             expect(find.textContaining('This plan covers'), findsNothing);
             expect(find.text(recommendationLabel), findsNothing);
-            expect(find.text(_ruleLink), findsNothing);
+            expect(sourceLink(_ruleLink), findsNothing);
             expect(find.byType(AdviceView), findsNothing);
           }
           final next = tester.widget<FilledButton>(
@@ -353,9 +360,9 @@ void main() {
         ]);
         await app.pump(tester);
         _expectCoverage(tester, 2);
-        await tapVisible(
+        await openSource(
           tester,
-          _in(find.byType(CoverageBanner), find.text(_ruleLink)),
+          _in(find.byType(CoverageBanner), sourceLink(_ruleLink)),
         );
         expect(app.launcher.calls, [
           (url: Uri.parse(_rule.url), mode: LaunchMode.externalApplication),
@@ -422,11 +429,8 @@ void main() {
             _in(_onTrack(), find.text(recommendationLabel)),
             findsOneWidget,
           );
-          expect(_in(_onTrack(), find.text(_ruleLink)), findsOneWidget);
-          expect(
-            _in(_onTrack(), find.byIcon(Icons.warning_amber)),
-            findsOneWidget,
-          );
+          expect(_in(_onTrack(), sourceLink(_ruleLink)), findsOneWidget);
+          expect(_in(_onTrack(), find.byIcon(Icons.info)), findsOneWidget);
           for (final icon in [Icons.schedule, Icons.error_outline]) {
             expect(_in(_onTrack(), find.byIcon(icon)), findsNothing);
           }
@@ -475,8 +479,8 @@ void main() {
             brightness,
           );
           _expectCoverage(tester, 3);
-          expect(_in(_onTrack(), find.text(_ruleLink)), findsOneWidget);
-          expect(find.text(_cardLink), findsOneWidget);
+          expect(_in(_onTrack(), sourceLink(_ruleLink)), findsOneWidget);
+          expect(sourceLink(_cardLink), findsOneWidget);
           for (final link in find.byType(TextButton).evaluate()) {
             expect(
               tester.getSize(find.byWidget(link.widget)).height,
@@ -554,7 +558,7 @@ void main() {
             await tester.enterText(field('Wildlife acres'), '10');
             await tester.pumpAndSettle();
 
-            final link = _in(field('Wildlife acres'), find.text(_noteLink));
+            final link = _in(field('Wildlife acres'), sourceLink(_noteLink));
             expect(link, findsOneWidget);
             await tester.ensureVisible(link);
             await tester.pumpAndSettle();
@@ -569,8 +573,8 @@ void main() {
             );
             expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
             expect(tester.takeException(), isNull);
-            final save = tester.widget<TextButton>(
-              find.widgetWithText(TextButton, 'Save'),
+            final save = tester.widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save'),
             );
             expect(save.onPressed, isNotNull);
             await _guidelinesPass(tester, 'Property form at $width dp');
@@ -602,11 +606,11 @@ void main() {
               sourced ? findsNothing : findsOneWidget,
             );
             expect(
-              _in(advice, find.textContaining('Source: ')),
+              _in(advice, sourceLinkContaining('Source: ')),
               sourced ? findsOneWidget : findsNothing,
             );
-            final save = tester.widget<TextButton>(
-              find.widgetWithText(TextButton, 'Save'),
+            final save = tester.widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save'),
             );
             expect(save.onPressed, isNotNull);
             await _guidelinesPass(tester, 'Practice editor');
@@ -645,7 +649,7 @@ void main() {
         await tapVisible(tester, find.text('Continue'));
         final wildlife = field('Wildlife acres');
         final notice = find.byKey(const ValueKey('acreage-notice'));
-        final link = _in(wildlife, find.text(_noteLink));
+        final link = _in(wildlife, sourceLink(_noteLink));
 
         Future<void> type(String text) async {
           await tester.ensureVisible(wildlife);
@@ -691,7 +695,7 @@ void main() {
         expect(_in(wildlife, find.byType(TextButton)), findsNothing);
 
         await type('99.99');
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(app.launcher.calls, [
           (
             url: Uri.parse(
@@ -741,7 +745,7 @@ void main() {
           '$minimumAcreageExplanation $checkDistrictEnding',
         );
         expect(
-          _in(field('Wildlife acres'), find.text(_noteLink)),
+          _in(field('Wildlife acres'), sourceLink(_noteLink)),
           findsOneWidget,
         );
       },
@@ -770,14 +774,14 @@ void main() {
         const over = "More than this property's 1,250 total acres";
         final warning = find.byType(FieldWarning);
         expect(_in(warning, find.text(over)), findsOneWidget);
-        expect(_in(warning, find.byIcon(Icons.warning_amber)), findsOneWidget);
+        expect(_in(warning, find.byIcon(Icons.info)), findsOneWidget);
         expect(find.text(recommendationLabel), findsNothing);
         expect(_in(warning, find.byType(TextButton)), findsNothing);
         expect(
           find.ancestor(of: find.text(over), matching: find.byType(AdviceView)),
           findsNothing,
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         final property = (await app.properties.getAll()).single;
         final draft = (await app.plans.getDraft(property.id))!;
@@ -800,13 +804,13 @@ void main() {
         await tester.tap(find.widgetWithText(FloatingActionButton, 'Log work'));
         await tester.pumpAndSettle();
         await tapVisible(tester, find.text('Brush management'));
-        await tester.ensureVisible(field('Amount'));
-        await tester.enterText(field('Amount'), '2,000');
+        await tester.ensureVisible(field('Acres'));
+        await tester.enterText(field('Acres'), '2,000');
         await tester.pumpAndSettle();
         expect(_in(find.byType(FieldWarning), find.text(over)), findsOneWidget);
         expect(find.text(recommendationLabel), findsNothing);
         expect(find.byType(AdviceView), findsNothing);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(
           (await logApp.db.select(logApp.db.logEntries).get()).single.amount,
@@ -912,7 +916,7 @@ void main() {
           expect(
             _in(
               advice,
-              find.text('Source: ${practice.references.first.title}'),
+              sourceLink('Source: ${practice.references.first.title}'),
             ),
             findsOneWidget,
             reason: name,
@@ -977,7 +981,7 @@ void main() {
             reason: failed ? 'catalog failed' : 'unknown key',
           );
           expect(find.text(catalogWindowAdviceText), findsNothing);
-          await tester.tap(find.widgetWithText(TextButton, 'Save'));
+          await tester.tap(find.widgetWithText(FilledButton, 'Save'));
           await tester.pumpAndSettle();
           final saved = (await app.plans.getPractices(draft.id)).single;
           expect((saved.windowStartMonth, saved.windowEndMonth), (12, 3));

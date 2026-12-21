@@ -79,7 +79,8 @@ void main() {
         progress(target(1, unit: PracticeUnit.each), [
           logged(1, unit: PracticeUnit.each),
         ]).progressLabel,
-        '1 of 1 each',
+        // S08-9 (2026-12-21, Q283): `each` with no word reads "done".
+        '1 of 1 done',
       );
       expect(
         progress(target(10, unit: PracticeUnit.hours), [

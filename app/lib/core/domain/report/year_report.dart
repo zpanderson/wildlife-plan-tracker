@@ -12,6 +12,7 @@
 library;
 
 import '../activity.dart';
+import '../census/census_kinds.dart' show CensusKind, surveyKindOf;
 import '../dashboard.dart';
 import '../entry_rules.dart';
 import '../map/boundary.dart';
@@ -121,6 +122,7 @@ final class ReportWorkEntry {
     Iterable<ReportPhoto> photos = const [],
     required this.exported,
     this.seeCensus = false,
+    this.censusKind,
   }) : featureNames = List.unmodifiable(featureNames),
        photos = List.unmodifiable(photos);
 
@@ -155,6 +157,10 @@ final class ReportWorkEntry {
   /// Whether its census record is in the Census section, so its line ends
   /// "See Census." (S07-13 AC7; design 6.7).
   final bool seeCensus;
+
+  /// The kind of its live census record (`censusKindOf`), or null for a
+  /// plain entry: its amount reads "1 count", not "1 each" (S08-9).
+  final CensusKind? censusKind;
 }
 
 /// One heading of "Work by activity": the entries of one practice (counted,
@@ -401,6 +407,15 @@ YearReport buildYearReport(
   final byId = {for (final entry in entries) entry.id: entry};
   final census = buildCensusSection(inputs, year: year, entries: byId);
   final inCensus = census?.entryIds ?? const <String>{};
+  // Each entry's census kind (S08-9), as `censusKindOf` reads its rows: a
+  // live survey's kind, else a live harvest.
+  final censusKinds = <String, CensusKind>{
+    for (final harvest in inputs.harvests)
+      if (!harvest.harvest.isDeleted) harvest.entryId: CensusKind.harvest,
+    for (final survey in inputs.surveys)
+      if (!survey.survey.isDeleted)
+        survey.entryId: surveyKindOf(survey.survey.method),
+  };
   final featureNames = {
     for (final feature in inputs.features) feature.info.id: feature.info.name,
   };
@@ -421,6 +436,7 @@ YearReport buildYearReport(
           photos: photosOfEntry[info.id] ?? const [],
           documentCount: documentsOfEntry[info.id] ?? 0,
           seeCensus: inCensus.contains(info.id),
+          censusKind: censusKinds[info.id],
         ),
     ]..sort((a, b) => _byExport(a.exported, b.exported));
     return ReportWorkGroup(
@@ -524,6 +540,7 @@ ReportWorkEntry _workEntry(
   required List<ReportPhoto> photos,
   required int documentCount,
   bool seeCensus = false,
+  CensusKind? censusKind,
 }) {
   final info = entry.info;
   final names = [for (final id in entry.featureIds) ?featureNames[id]];
@@ -590,6 +607,7 @@ ReportWorkEntry _workEntry(
       updatedAt: entry.updatedAt,
     ),
     seeCensus: seeCensus,
+    censusKind: censusKind,
   );
 }
 

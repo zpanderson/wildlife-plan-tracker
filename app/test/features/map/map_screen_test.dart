@@ -31,7 +31,8 @@ class MapTestApp {
   MapTestApp({this.realSurface = false});
 
   final bool realSurface;
-  final app = TestApp();
+  // S08-12 (2026-12-21): with "+" and "−", as these layouts were measured.
+  final app = TestApp(mapZoomButtons: true);
   final tiles = FakeTileSource();
   final surface = FakeMapSurface();
   final location = FakeLocationService();

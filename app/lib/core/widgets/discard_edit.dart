@@ -6,6 +6,7 @@ import '../app/app_routes.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
 import '../domain/plan_labels.dart';
+import 'destructive.dart';
 
 /// Leaves the "Edit plan" wizard for the Plan screen under it, or opens the
 /// Plan screen when the wizard was opened on its own (S02-13).
@@ -47,6 +48,7 @@ Future<bool> confirmAndDiscardEdit(
           child: const Text(cancelLabel),
         ),
         TextButton(
+          style: destructiveTextStyle(context),
           onPressed: () => Navigator.of(context).pop(true),
           child: const Text(discardLabel),
         ),
@@ -88,6 +90,7 @@ Future<UnchangedEditChoice> askDiscardUnchangedEdit(
           child: const Text(keepDraftLabel),
         ),
         TextButton(
+          style: destructiveTextStyle(context),
           onPressed: () =>
               Navigator.of(context).pop(UnchangedEditChoice.discard),
           child: const Text(discardLabel),

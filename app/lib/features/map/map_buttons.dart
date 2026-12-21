@@ -35,7 +35,9 @@ int mapButtonsThatFit(
   return fit < count ? fit : count;
 }
 
-/// A map's own buttons, 48 dp each: "+" and "−" (S03-8 AC9, AC14), then
+/// A map's own buttons, 48 dp each: "+" and "−" (S03-8 AC9, AC14) when
+/// [zoomButtons] is on (off by default, S08-12, Q285: pinching zooms; the
+/// switch is in "Map layers"), then
 /// [last]: "Go to my location" on a property's map, "Show all properties"
 /// on the overview (S04-15 AC9), and then [more]: "Show property" on a
 /// property's map with something to show (S05-26), "Map layers" on the
@@ -53,9 +55,13 @@ class MapButtons extends StatelessWidget {
     required this.controller,
     required this.last,
     this.more = const [],
+    this.zoomButtons = false,
   });
 
   final MapSurfaceController controller;
+
+  /// Whether "+" and "−" show (S08-12): the phone's `map.zoomButtons`.
+  final bool zoomButtons;
 
   /// The map's third button, styled with [mapButtonStyle].
   final Widget last;
@@ -75,18 +81,20 @@ class MapButtons extends StatelessWidget {
       builder: (context, _) => LayoutBuilder(
         builder: (context, constraints) {
           final all = [
-            IconButton.filledTonal(
-              style: style,
-              tooltip: 'Zoom in',
-              onPressed: controller.canZoomIn ? controller.zoomIn : null,
-              icon: const Icon(Icons.add),
-            ),
-            IconButton.filledTonal(
-              style: style,
-              tooltip: 'Zoom out',
-              onPressed: controller.canZoomOut ? controller.zoomOut : null,
-              icon: const Icon(Icons.remove),
-            ),
+            if (zoomButtons) ...[
+              IconButton.filledTonal(
+                style: style,
+                tooltip: 'Zoom in',
+                onPressed: controller.canZoomIn ? controller.zoomIn : null,
+                icon: const Icon(Icons.add),
+              ),
+              IconButton.filledTonal(
+                style: style,
+                tooltip: 'Zoom out',
+                onPressed: controller.canZoomOut ? controller.zoomOut : null,
+                icon: const Icon(Icons.remove),
+              ),
+            ],
             last,
             ...more,
           ];

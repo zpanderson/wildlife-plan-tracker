@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/current_property.dart';
 import '../../core/app/map_overview.dart';
-import '../../core/data/watch_providers.dart' show countyLinesProvider;
+import '../../core/data/watch_providers.dart'
+    show countyLinesProvider, zoomButtonsProvider;
 import '../../core/domain/map/county_names.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/overview.dart';
@@ -564,6 +565,7 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
                 bottomCard: null,
                 buttons: MapButtons(
                   controller: _controller,
+                  zoomButtons: ref.watch(zoomButtonsProvider).value ?? false,
                   last: IconButton.filled(
                     style: mapButtonStyle(),
                     tooltip: OverviewTexts.showAll,

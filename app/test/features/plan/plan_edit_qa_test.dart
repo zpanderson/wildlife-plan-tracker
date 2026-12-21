@@ -32,7 +32,16 @@ Finder messageUnder(String label, String text) =>
 
 /// Opens the "Takes effect" picker, types [date] (MM/DD/YYYY) and taps OK.
 Future<void> pickEffectiveDate(WidgetTester tester, String date) async {
-  await tapVisible(tester, field('Takes effect'));
+  // 2026-12-21 (S08-1): the box itself is tapped, not the field's center:
+  // with the 14 sp error line (nothing below 14 sp) that center falls on
+  // the box's lower edge, under the caret's handle.
+  await tapVisible(
+    tester,
+    find.descendant(
+      of: field('Takes effect'),
+      matching: find.byType(EditableText),
+    ),
+  );
   await tester.tap(find.byTooltip('Switch to input'));
   await tester.pumpAndSettle();
   await tester.enterText(
@@ -265,7 +274,15 @@ void main() {
       'QA S02-13 AC8: the picker opens on the default date and offers Jan 1, 2026 (v1\'s first day) to Dec 31, 2028; Dec 31, 2025 is out of its range',
       (tester) async {
         await openDialog(tester);
-        await tapVisible(tester, field('Takes effect'));
+        // 2026-12-21 (S08-1): the box itself is tapped, not the field's
+        // center, which the 14 sp error line moves onto the caret's handle.
+        await tapVisible(
+          tester,
+          find.descendant(
+            of: field('Takes effect'),
+            matching: find.byType(EditableText),
+          ),
+        );
         final picker = tester.widget<DatePickerDialog>(
           find.byType(DatePickerDialog),
         );

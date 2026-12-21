@@ -12,11 +12,13 @@ import '../../core/data/repositories/reminder_repository.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/reminder_rule.dart';
 import '../../core/domain/reminders/chore_form.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
 import '../../core/widgets/time_of_day_tile.dart';
+import '../../core/widgets/destructive.dart';
 
 const newChoreTitle = 'Add chore';
 const editChoreTitle = 'Edit chore';
@@ -280,6 +282,7 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
             child: const Text(cancelLabel),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(deleteLabel),
           ),
@@ -307,9 +310,11 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.initial == null ? newChoreTitle : editChoreTitle),
-          actions: [
-            TextButton(onPressed: _save, child: const Text(saveChoreLabel)),
-          ],
+        ),
+        // Save is in the bottom bar (S08-2, L1).
+        bottomNavigationBar: BottomActionBar(
+          label: saveChoreLabel,
+          onPressed: _save,
         ),
         body: Form(
           key: _formKey,

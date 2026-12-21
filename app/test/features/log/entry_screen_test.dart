@@ -1,3 +1,11 @@
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 // S02-14: the Entry screen, editing an entry and deleting it, showing who
@@ -156,7 +164,7 @@ Future<void> tapDelete(WidgetTester tester) async {
 }
 
 Future<void> saveForm(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -239,10 +247,7 @@ void main() {
         expect(fieldTexts(tester, 'amount'), ['Amount', '12.5 acres']);
         expect(fieldTexts(tester, 'hours'), ['Hours worked', '3.5 hours']);
         expect(fieldTexts(tester, 'cost'), ['Cost', r'$1,250.00']);
-        expect(fieldTexts(tester, 'performed-by'), [
-          'Performed by',
-          'Jane Doe',
-        ]);
+        expect(fieldTexts(tester, 'performed-by'), ['Who did it', 'Jane Doe']);
         expect(fieldTexts(tester, 'notes'), [
           'Notes',
           'North pasture, second pass',
@@ -446,13 +451,13 @@ void main() {
       expect(location<EditEntryScreen>(tester), '/log/${entry.id}/edit');
       expect(dateText(tester, 'Date'), 'Mar 14, 2026');
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isFalse,
       );
-      expect(textFieldOf(tester, 'Amount').controller!.text, '12.5');
+      expect(textFieldOf(tester, 'Acres').controller!.text, '12.5');
       expect(textFieldOf(tester, 'Hours worked').controller!.text, '3.5');
       expect(textFieldOf(tester, 'Cost').controller!.text, '1,250.50');
-      expect(textFieldOf(tester, 'Performed by').controller!.text, 'Jane Doe');
+      expect(textFieldOf(tester, 'Who did it').controller!.text, 'Jane Doe');
       expect(textFieldOf(tester, 'Notes').controller!.text, 'North pasture');
       // The practice and activity are shown as text, not fields.
       final header = find.byKey(const ValueKey('log-header'));
@@ -483,7 +488,7 @@ void main() {
         await tapEdit(tester);
 
         expect(
-          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+          find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
           isTrue,
         );
         expect(dateText(tester, 'Start date'), 'Mar 2, 2026');
@@ -548,7 +553,7 @@ void main() {
         app.now = localAt(2026, 11, 28, 16, 20);
         await tapEdit(tester);
 
-        await tester.enterText(field('Amount'), '15');
+        await tester.enterText(field('Acres'), '15');
         await saveForm(tester);
 
         expect(appBarText('Entry'), findsOneWidget);
@@ -629,15 +634,15 @@ void main() {
 
         // The "Blocks" rows of the entry form (S02-7's table).
         final blocks = <(String, String, String)>[
-          ('Amount', 'abc', 'Enter an amount greater than 0'),
-          ('Amount', '0', 'Enter an amount greater than 0'),
-          ('Amount', '1.234', 'Use at most 2 decimal places'),
-          ('Amount', '10,000,000.01', 'Use 10,000,000 or less'),
+          ('Acres', 'abc', 'Enter an amount greater than 0'),
+          ('Acres', '0', 'Enter an amount greater than 0'),
+          ('Acres', '1.234', 'Use at most 2 decimal places'),
+          ('Acres', '10,000,000.01', 'Use 10,000,000 or less'),
           ('Hours worked', '0', 'Enter hours greater than 0'),
           ('Hours worked', '10,000.01', 'Use 10,000 or less'),
           ('Cost', '-0.01', 'Enter a cost of 0 or more'),
           ('Cost', '1.005', 'Use at most 2 decimal places'),
-          ('Performed by', 'x' * 101, 'Use 100 characters or fewer'),
+          ('Who did it', 'x' * 101, 'Use 100 characters or fewer'),
           ('Notes', 'x' * 2001, 'Use 2,000 characters or fewer'),
         ];
         for (final (label, text, message) in blocks) {
@@ -655,7 +660,7 @@ void main() {
         }
 
         // "Advises": an amount over the property's 1,250 total acres.
-        await tester.enterText(field('Amount'), '2,000');
+        await tester.enterText(field('Acres'), '2,000');
         await tester.pump();
         expect(
           find.text("More than this property's 1,250 total acres"),
@@ -697,7 +702,10 @@ void main() {
         await tester.enterText(field('Amount'), '');
         await tester.pump();
 
-        await tapVisible(tester, find.text('Date range'));
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey('date-range-toggle')),
+        );
         await pickDay(tester, 'End date', 5);
         expect(
           find.text("End date can't be before the start date"),
@@ -1051,7 +1059,7 @@ void main() {
 
     testWidgets(
       'S02-14 AC11: deleting the 12-acre entry of a Done 60-acre practice '
-      'leaves "48 of 60 acres", "In progress", and one fewer activity met',
+      'leaves "48 of 60 acres", "Started", and one fewer activity met',
       (tester) async {
         useTallScreen(tester);
         final (app, property, [brush, _]) = await ranch();
@@ -1089,7 +1097,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(inRow(brush, find.text('48 of 60 acres')), findsOneWidget);
-        expect(inRow(brush, find.text('In progress')), findsOneWidget);
+        // 2026-12-21 (S08-10, QA round 2): Home's chip says "Started",
+        // matching the 3-of-7 card; it said "In progress".
+        expect(inRow(brush, find.text('Started')), findsOneWidget);
         expect(
           find.descendant(
             of: threeOfSevenCard(),
@@ -1138,7 +1148,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(appBarText('Edit entry'), findsOneWidget);
       expect(find.text('This entry was deleted.'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
     });
   });
 
@@ -1211,7 +1221,10 @@ void main() {
           expect(appBarText('Edit entry'), findsOneWidget);
           // With an error, and the acreage warning for the planned entry.
           await tester.enterText(field('Hours worked'), 'abc');
-          await tester.enterText(field('Amount'), '2,000');
+          await tester.enterText(
+            field(entry == planned ? 'Acres' : 'Amount'),
+            '2,000',
+          );
           await tester.pump();
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));

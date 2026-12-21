@@ -2,6 +2,7 @@
 library;
 
 import 'advice.dart';
+import 'count_word.dart';
 import 'formatting.dart';
 import 'frequency.dart';
 import 'number_input.dart';
@@ -53,29 +54,68 @@ String? timesAYearError(String text) {
 String windowPreview(TimingWindow window) =>
     window.wraps ? '${window.label} (crosses the year end)' : window.label;
 
-/// A practice's target: "200 acres", or "No target amount" when it has none
-/// (null or 0).
-String targetLabel(double? targetAmount, PracticeUnit unit) =>
-    targetAmount == null || targetAmount == 0
+/// A practice's target: "200 acres", "12 boxes" or "12 done" for `each`
+/// (S08-9, [amountWord] with [countWord]), or "No target amount" when it
+/// has none (null or 0).
+String targetLabel(
+  double? targetAmount,
+  PracticeUnit unit, {
+  CountWord? countWord,
+}) => targetAmount == null || targetAmount == 0
     ? 'No target amount'
-    : '${formatNumber(targetAmount)} ${unit.label}';
+    : '${formatNumber(targetAmount)} '
+          '${amountWord(unit, targetAmount, word: countWord)}';
 
-/// A planned practice's subtitle: "200 acres · Dec–Mar · Once".
+/// A planned practice's details in plain words (S08-8 P1, H7; 2026-12-21):
+/// the target a year ("40 acres a year"), then the window only when it
+/// isn't year-round ("Dec–Mar"), then the frequency only when it isn't
+/// once ("Monthly"). Was "40 acres · Year-round · Once".
+List<String> practiceDetails({
+  required double? targetAmount,
+  required PracticeUnit unit,
+  required TimingWindow window,
+  required Frequency frequency,
+  CountWord? countWord,
+}) => [
+  if (targetAmount == null || targetAmount == 0)
+    targetLabel(targetAmount, unit)
+  // QA observation 1 (Sprint 8): with nothing to say what is counted, the
+  // target reads "12 a year", not "12 done a year"; progress keeps "done".
+  else if (unit == PracticeUnit.each && countWord == null)
+    '${formatNumber(targetAmount)} a year'
+  else
+    '${targetLabel(targetAmount, unit, countWord: countWord)} a year',
+  if (!window.coversWholeYear) window.label,
+  if (frequency.kind != FrequencyKind.once) frequency.label,
+];
+
+/// A planned practice's subtitle: [practiceDetails] joined with " · ",
+/// "200 acres a year · Dec–Mar".
 String practiceSummary({
   required double? targetAmount,
   required PracticeUnit unit,
   required TimingWindow window,
   required Frequency frequency,
-}) =>
-    '${targetLabel(targetAmount, unit)} · ${window.label} · '
-    '${frequency.label}';
+  CountWord? countWord,
+}) => practiceDetails(
+  targetAmount: targetAmount,
+  unit: unit,
+  window: window,
+  frequency: frequency,
+  countWord: countWord,
+).join(' · ');
 
-/// A catalog practice's subtitle: "acres · Dec–Mar · Once".
+/// A catalog practice's subtitle: "acres · Dec–Mar · Once"; for `each`,
+/// what it counts when the catalog says ("boxes · Year-round · Once",
+/// S08-9).
 String catalogPracticeSummary({
   required PracticeUnit unit,
   required TimingWindow window,
   required Frequency frequency,
-}) => '${unit.label} · ${window.label} · ${frequency.label}';
+  CountWord? countWord,
+}) =>
+    '${unit == PracticeUnit.each ? countWord?.other ?? unit.label : unit.label}'
+    ' · ${window.label} · ${frequency.label}';
 
 /// Shown under the window preview while a catalog practice keeps the
 /// catalog's default window (S02-19 AC9).

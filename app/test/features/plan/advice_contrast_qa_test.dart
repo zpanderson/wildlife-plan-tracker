@@ -3,6 +3,8 @@
 // out from the app's theme in light and dark, and their contrast ratio by
 // the WCAG 2.x formula. `textContrastGuideline` reads pixels from a
 // screenshot; this reads the colors the widgets are given.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
 
 import '../../support/plan_edit_helpers.dart';
+import '../../support/source_links.dart';
 
 /// WCAG 2.x relative luminance of an opaque sRGB [color].
 double relativeLuminance(Color color) {
@@ -74,7 +77,7 @@ void main() {
   // from the widget tree (not the screenshot).
   for (final brightness in Brightness.values) {
     testWidgets(
-      'QA S02-23 AC6: on the Plan screen, the "Based on" link\'s Text is painted in onTertiaryContainer inside a tertiaryContainer box, at least 4.5:1 (${brightness.name})',
+      'QA S02-23 AC6: on the Plan screen, the "Based on" link\'s Text is painted in the link color (primary since QA Sprint 8 observation 2) inside a tertiaryContainer box, at least 4.5:1 (${brightness.name})',
       (tester) async {
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -88,7 +91,7 @@ void main() {
         final advice = find.byKey(const ValueKey('missing-practices'));
         final link = find.descendant(
           of: advice,
-          matching: find.textContaining('Based on: '),
+          matching: sourceLinkContaining('Based on: '),
         );
         expect(link, findsOneWidget);
         final scheme = Theme.of(tester.element(link)).colorScheme;
@@ -102,7 +105,9 @@ void main() {
             .whereType<BoxDecoration>()
             .firstWhere((d) => d.color != null);
         final background = box.color!;
-        expect(foreground, scheme.onTertiaryContainer);
+        // 2026-12-21 (QA Sprint 8 observation 2): a link is green
+        // everywhere, banners included.
+        expect(foreground, scheme.primary);
         expect(background, scheme.tertiaryContainer);
         // No translucent overlay sits between: the TextButton's own
         // background is transparent while it isn't pressed or focused.

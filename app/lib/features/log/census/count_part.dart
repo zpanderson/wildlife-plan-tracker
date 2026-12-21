@@ -9,6 +9,7 @@ import '../../../core/domain/census/census_kinds.dart';
 import '../../../core/domain/census/census_records.dart';
 import '../../../core/domain/census/census_validation.dart';
 import '../../../core/domain/census/count_runs.dart';
+import '../../../core/domain/census/count_texts.dart';
 import '../../../core/domain/census/route_rules.dart';
 import '../../../core/domain/census/tally.dart' show TallyTexts;
 import '../../../core/domain/map/geometry.dart' show GeometryKind;
@@ -17,6 +18,7 @@ import '../../../core/domain/map/map_views.dart' show featureHistory;
 import '../../../core/widgets/advice_view.dart';
 import '../../../core/widgets/count_banner.dart';
 import '../../../core/widgets/form_session.dart' show FormInput;
+import '../../../core/widgets/more_details.dart';
 import '../entry_providers.dart';
 import 'census_part.dart';
 import 'count_times.dart';
@@ -103,13 +105,14 @@ final countProposalsProvider = Provider.autoDispose
     });
 
 /// A spotlight count's part of the Log work form (S07-8; CEN-3; design
-/// 6.1, "The count's form"): the date, "Route" and "Observers" first, then
-/// TPWD's two counting rules, the counts table, the start and end times,
-/// the weather, the entry's notes and photos, and "More details". Saved
+/// 6.1, "The count's form"): the date, "Route", "Start counting" and
+/// "Observers" first, then the counts table, the start and end times, the
+/// weather and TPWD's two counting rules (both folded, S08-5), the entry's
+/// notes and photos, and "More details". Saved
 /// as a `census_surveys` row of method `spotlight`; the route is the
 /// entry's one linked line (D61), saved as a link added and one removed.
 ///
-/// Under TPWD's counting rules, "Start counting" (S07-9 AC1) saves the
+/// Under the route, "Start counting" (S07-9 AC1; S08-5, C2) saves the
 /// count with its start time and puts the tally in the form's place; it
 /// shows while the form's date is today and its end time is empty, and
 /// reads "Continue counting" on a saved count that has a start time. A
@@ -277,6 +280,17 @@ class CountPart extends CensusPart {
           onDateMoved: _dateMoved,
         ),
       ),
+    // S08-5 (C2): "Start counting" right under the route, before anything
+    // to read.
+    if (_host case final host?)
+      ValueListenableBuilder<int?>(
+        valueListenable: _end,
+        builder: (context, end, _) => _StartCounting(
+          host: host,
+          shows: end == null && _sameDay(host.date, host.today),
+          continues: _saved?.startMinute != null,
+        ),
+      ),
     slots.performedBy,
     Padding(padding: const EdgeInsets.only(bottom: 16), child: build(context)),
     slots.notes,
@@ -284,40 +298,17 @@ class CountPart extends CensusPart {
     slots.moreDetails,
   ];
 
-  /// The count's own fields: TPWD's counting rules, the counts table, the
-  /// times and the weather.
+  /// The count's own fields: the counts table, the times, the weather
+  /// and TPWD's counting rules, the last two folded (S08-5, C2, C5).
   @override
   Widget build(BuildContext context) => Column(
     key: const ValueKey('census-part-count'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Padding(
-        key: const ValueKey('count-rules'),
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final advice in countingRulesAdvice)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: AdviceView(advice),
-              ),
-          ],
-        ),
-      ),
-      if (_host case final host?)
-        ValueListenableBuilder<int?>(
-          valueListenable: _end,
-          builder: (context, end, _) => _StartCounting(
-            host: host,
-            shows: end == null && _sameDay(host.date, host.today),
-            continues: _saved?.startMinute != null,
-          ),
-        ),
       CountsTable(propertyId: propertyId, controller: _table),
       const SizedBox(height: 16),
       CountTimes(start: _start, end: _end),
-      const SizedBox(height: 16),
+      const SizedBox(height: 8),
       WeatherFields(
         temperature: _temperature,
         wind: _wind,
@@ -325,8 +316,26 @@ class CountPart extends CensusPart {
         cloudCover: _cloud,
         weatherNotes: _weatherNotes,
       ),
+      // TPWD's two rules in one closed row (S08-5, C2), remembered on the
+      // phone like the other folds.
+      RememberedMoreDetails(
+        form: countingRulesForm,
+        label: CountTexts.countingRules,
+        toggleKey: const ValueKey('count-rules-toggle'),
+        fieldsKey: const ValueKey('count-rules'),
+        children: [
+          for (final advice in countingRulesAdvice)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: AdviceView(advice),
+            ),
+        ],
+      ),
     ],
   );
+
+  /// The counting rules' fold on the phone (`moreDetails.countRules`).
+  static const countingRulesForm = 'countRules';
 
   static bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -279,5 +280,37 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Backup and restore'), findsOneWidget);
       expect(_enabled(tester, 'Restore from a backup'), isTrue);
     });
+  });
+
+  testWidgets('S08-7 I3: "Restore from a backup" is in the error color, since '
+      'it replaces everything; the explanations are body size, not larger', (
+    tester,
+  ) async {
+    final h = _Harness();
+    await h.pump(tester);
+    await h.open(tester);
+    final restore = _button(restoreButtonLabel);
+    final theme = Theme.of(tester.element(restore));
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.text(restoreButtonLabel),
+    );
+    expect(paragraph.text.style?.color, theme.colorScheme.error);
+    final export = _button(exportButtonLabel);
+    expect(
+      tester
+          .renderObject<RenderParagraph>(
+            find.descendant(of: export, matching: find.text(exportButtonLabel)),
+          )
+          .text
+          .style
+          ?.color,
+      isNot(theme.colorScheme.error),
+    );
+    for (final text in [exportDescription, restoreDescription]) {
+      expect(
+        tester.widget<Text>(find.text(text)).style?.fontSize,
+        theme.textTheme.bodyMedium?.fontSize,
+      );
+    }
   });
 }

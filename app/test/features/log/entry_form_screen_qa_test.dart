@@ -36,6 +36,14 @@
 // 2026-12-17 (developer, S07-25): the "(as built, observation 17)" test of a
 // census entry stored with a date range is deleted (T3); S07-25's tests in
 // `census/census_form_test.dart` take its place (the end date is kept).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,7 +133,7 @@ Future<FormGuards> _savedNotYetPopped(
     AppRoutes.logPractice(practices.first.practiceKey, propertyId: home.id),
   );
   expect(_logForm, findsOneWidget);
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -445,14 +453,17 @@ void main() {
       final order = [
         find.byKey(const ValueKey('log-header')),
         find.byKey(const ValueKey('date-Date')),
-        find.widgetWithText(SwitchListTile, 'Date range'),
-        find.widgetWithText(TextFormField, 'Amount'),
+        find.byKey(const ValueKey('date-range-toggle')),
+        find.widgetWithText(TextFormField, 'Acres'),
+        // 2026-12-21 (S08-4, L2): notes and photos before "More details",
+        // which holds hours, cost, who did it, the location and receipts.
+        find.widgetWithText(TextFormField, 'Notes'),
+        find.text(photosSectionTitle),
+        find.byKey(const ValueKey('more-details')),
         find.widgetWithText(TextFormField, 'Hours worked'),
         find.widgetWithText(TextFormField, 'Cost'),
-        find.widgetWithText(TextFormField, 'Performed by'),
-        find.widgetWithText(TextFormField, 'Notes'),
+        find.widgetWithText(TextFormField, 'Who did it'),
         find.byKey(const ValueKey('location-on-map')),
-        find.text(photosSectionTitle),
         find.text(receiptsSectionTitle),
       ];
       final tops = [
@@ -462,12 +473,12 @@ void main() {
         expect(tops[i], greaterThan(tops[i - 1]), reason: '${order[i]}');
       }
       // "Date range" still offers a start and an end.
-      await tapShown(tester, find.widgetWithText(SwitchListTile, 'Date range'));
+      await tapShown(tester, find.byKey(const ValueKey('date-range-toggle')));
       expect(find.byKey(const ValueKey('date-Start date')), findsOneWidget);
       expect(find.byKey(const ValueKey('date-End date')), findsOneWidget);
-      await tapShown(tester, find.widgetWithText(SwitchListTile, 'Date range'));
+      await tapShown(tester, find.byKey(const ValueKey('date-range-toggle')));
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Amount'), '5');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Acres'), '5');
       await tester.pumpAndSettle();
       await tapSave(tester);
       expect(find.byType(EntryFormScreen), findsNothing);

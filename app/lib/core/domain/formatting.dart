@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import 'count_word.dart';
 import 'practice_unit.dart';
 
 final _numberFormat = NumberFormat('#,##0.##', 'en_US');
@@ -9,10 +10,19 @@ final _dateFormat = DateFormat.yMMMd('en_US');
 String formatNumber(num value) => _numberFormat.format(value);
 
 /// An amount with its unit, e.g. "12.5 acres"; just the number when there
-/// is no unit. [unitWord] replaces the unit's word ("1 count", S07-31).
-String formatAmount(double amount, PracticeUnit? unit, {String? unitWord}) {
+/// is no unit. [unitWord] replaces the unit's word ("1 count", S07-31);
+/// otherwise `each` reads what is counted, [countWord]'s form ("2 boxes"),
+/// or "done" ("2 done"), never "each" (S08-9, [amountWord]).
+String formatAmount(
+  double amount,
+  PracticeUnit? unit, {
+  String? unitWord,
+  CountWord? countWord,
+}) {
   final number = formatNumber(amount);
-  final word = unitWord ?? unit?.label;
+  final word =
+      unitWord ??
+      (unit == null ? null : amountWord(unit, amount, word: countWord));
   return word == null ? number : '$number $word';
 }
 

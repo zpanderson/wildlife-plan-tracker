@@ -569,7 +569,15 @@ void main() {
       expect(_tile(tester, 0).value, isTrue);
       expect(_tile(tester, 1).value, isFalse);
       final last = await expectClearOfBar(tester, view, surface: surface.name);
-      expect('$last', contains('Add owner'));
+      // 2026-12-21 (S08-2, L1): Save, in the bar at the form's foot, is now
+      // the last control; "Add owner", the form's last, shows above it.
+      expect('$last', contains('Save'));
+      expect(
+        tester.getRect(find.text('Add owner')).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.widgetWithText(FilledButton, 'Save')).top,
+        ),
+      );
     });
 
     testWidgets('QA S04-43, S04-44 AC1: Add property with a new owner card '
@@ -589,7 +597,15 @@ void main() {
         findsOneWidget,
       );
       final last = await expectClearOfBar(tester, view, surface: 'Add');
-      expect('$last', contains('Add owner'));
+      // 2026-12-21 (S08-2, L1): Save, in the bar at the form's foot, is now
+      // the last control; "Add owner", the form's last, shows above it.
+      expect('$last', contains('Save'));
+      expect(
+        tester.getRect(find.text('Add owner')).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.widgetWithText(FilledButton, 'Save')).top,
+        ),
+      );
     });
   });
 }

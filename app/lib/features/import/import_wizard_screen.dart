@@ -18,6 +18,7 @@ import 'practices_step.dart';
 import 'property_step.dart';
 import 'review_step.dart';
 import 'wizard_draft.dart';
+import '../../core/widgets/destructive.dart';
 
 enum _WizardMenu { discard }
 
@@ -169,6 +170,7 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Discard'),
           ),

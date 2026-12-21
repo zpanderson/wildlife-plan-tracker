@@ -34,11 +34,11 @@ import 'package:wildlife_plan_tracker/core/catalog/species.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
+import 'package:wildlife_plan_tracker/core/data/more_details_store.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/property_service.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/completion_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
@@ -46,7 +46,10 @@ import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repo
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/watch_providers.dart'
+    show zoomButtonsProvider;
 import 'package:wildlife_plan_tracker/core/data/write/row_writer.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -300,8 +303,24 @@ class TestApp {
     this.ecoregionData,
     this.references,
     this.speciesCatalog,
+    this.mapZoomButtons = false,
+    this.moreDetailsOpen = true,
   }) : now = now ?? DateTime.utc(2026, 11, 28, 15),
        db = newTestDatabase();
+
+  /// S08-12 (2026-12-21): the maps' "+" and "−" show unless "false" is
+  /// stored, for the map tests whose layouts were measured with the full
+  /// button stack (the gloves case). Off, the app's own default: shown only
+  /// for a stored "true" (zoom_buttons_test.dart pins it).
+  final bool mapZoomButtons;
+
+  /// S08-4, S08-5 (2026-12-21): the folds that remember on the phone
+  /// whether they were left open (Log work's "More details", the count's
+  /// "Weather" and "Counting rules") open unless "false" is stored, as if
+  /// left open, for the tests of the fields under them written before the
+  /// folds. False is the app's own default, closed until opened
+  /// (log_work_folds_test.dart and count_form_folds_test.dart pin it).
+  final bool moreDetailsOpen;
 
   final FutureOr<Catalog> Function()? catalog;
   final FutureOr<CountyDirectory> Function()? countyDirectory;
@@ -411,6 +430,14 @@ class TestApp {
   );
 
   List<Override> get overrides => [
+    if (moreDetailsOpen)
+      moreDetailsStoreProvider.overrideWithValue(LeftOpenMoreDetails(settings)),
+    if (mapZoomButtons)
+      zoomButtonsProvider.overrideWith(
+        (ref) => settings
+            .watchValue(SettingKeys.mapZoomButtons)
+            .map((stored) => stored != 'false'),
+      ),
     databaseProvider.overrideWithValue(db),
     clockProvider.overrideWithValue(clock),
     planFilePickerProvider.overrideWithValue(picker),
@@ -749,4 +776,16 @@ Future<void> fileOption(
 extension AttachDocument on PlanImportService {
   Future<Document> attachDocument(String draftId, PickedFile file) async =>
       (await attachFiles(draftId, [file])).single;
+}
+
+/// A [MoreDetailsStore] whose folds open unless "false" is stored (see
+/// [TestApp.moreDetailsOpen]).
+class LeftOpenMoreDetails extends MoreDetailsStore {
+  LeftOpenMoreDetails(this._settings) : super(_settings);
+
+  final LocalSettingsRepository _settings;
+
+  @override
+  Future<bool> isOpen(String form) async =>
+      await _settings.getValue(MoreDetailsStore.keyOf(form)) != 'false';
 }

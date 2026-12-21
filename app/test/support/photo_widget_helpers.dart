@@ -120,7 +120,15 @@ PickedPhoto picked(String name) =>
 /// The app with the map's fakes, a fake camera and gallery ([source]) and
 /// a scripted intake ([intake]).
 class PhotoTestApp {
-  PhotoTestApp({DateTime? now}) : map = FeatureTestApp(now: now);
+  PhotoTestApp({
+    DateTime? now,
+    bool zoomButtons = true,
+    bool moreDetailsOpen = true,
+  }) : map = FeatureTestApp(
+         now: now,
+         zoomButtons: zoomButtons,
+         moreDetailsOpen: moreDetailsOpen,
+       );
 
   final FeatureTestApp map;
   final source = FakePhotoSource();

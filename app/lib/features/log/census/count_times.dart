@@ -109,6 +109,9 @@ class _TimeFieldState extends State<_TimeField> with SheetAsking<_TimeField> {
         decoration: InputDecoration(
           labelText: widget.label,
           border: const OutlineInputBorder(),
+          // Above the box, as on the rest of the form (QA Sprint 8
+          // observation 4; L4).
+          floatingLabelBehavior: FloatingLabelBehavior.always,
           helperText: widget.helper,
           helperMaxLines: 3,
           suffixIcon: minutes == null

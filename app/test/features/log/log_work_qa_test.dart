@@ -5,6 +5,14 @@
 //
 // Reads go through plain queries (`select(...).get()`), never `.first` of a
 // stream the app watches (see test/support/test_app.dart).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +45,7 @@ Future<List<LogEntry>> storedEntries(TestApp app) =>
     app.db.select(app.db.logEntries).get();
 
 Future<void> saveForm(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -117,7 +125,7 @@ void main() {
         await app.pump(tester);
         await openForm(tester, 'Brush management', Activity.habitatControl);
 
-        await tester.enterText(field('Amount'), '10,000,000.01');
+        await tester.enterText(field('Acres'), '10,000,000.01');
         await tester.enterText(field('Hours worked'), '10,000.5');
         await tester.enterText(field('Cost'), '10,000,000.01');
         await saveForm(tester);
@@ -130,7 +138,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Use at most 2 decimal places'), findsOneWidget);
 
-        await tester.enterText(field('Amount'), '10,000,000');
+        await tester.enterText(field('Acres'), '10,000,000');
         await tester.enterText(field('Hours worked'), '10,000');
         await tester.enterText(field('Cost'), '0.07');
         await tester.pumpAndSettle();
@@ -186,13 +194,13 @@ void main() {
 
         await tapVisible(
           tester,
-          find.widgetWithText(SwitchListTile, 'Date range'),
+          find.byKey(const ValueKey('date-range-toggle')),
         );
         await pickDay(tester, 'Start date', 30);
         await pickDay(tester, 'End date', 2, months: 1);
         expect(dateText(tester, 'Start date'), 'Dec 30, 2025');
         expect(dateText(tester, 'End date'), 'Jan 2, 2026');
-        await tester.enterText(field('Amount'), '15');
+        await tester.enterText(field('Acres'), '15');
         await saveForm(tester);
         expect(
           find.text(
@@ -239,7 +247,7 @@ void main() {
         expect(find.text('Activities met in 2025'), findsOneWidget);
         await openForm(tester, 'Brush management', Activity.habitatControl);
         expect(dateText(tester, 'Date'), 'Dec 31, 2025');
-        await tester.enterText(field('Amount'), '10');
+        await tester.enterText(field('Acres'), '10');
         await saveForm(tester);
         final onTime = (await storedEntries(app)).single;
 
@@ -265,7 +273,7 @@ void main() {
 
         await openForm(tester, 'Brush management', Activity.habitatControl);
         expect(dateText(tester, 'Date'), 'Dec 31, 2025');
-        await tester.enterText(field('Amount'), '5');
+        await tester.enterText(field('Acres'), '5');
         await saveForm(tester);
         final late = (await storedEntries(app))
             .singleWhere((e) => e.id != onTime.id);
@@ -524,7 +532,7 @@ void main() {
             matching: find.text(longDescription),
           ),
         );
-        await tester.enterText(field('Amount'), '9,999,999.99');
+        await tester.enterText(field('Gallons'), '9,999,999.99');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         // S04-19: the typed amount is a change, so Back asks.
@@ -561,8 +569,8 @@ void main() {
       final (app, _, _) = await appWithPlan(brushAndSpotlight());
       await app.pump(tester);
       await openForm(tester, 'Brush management', Activity.habitatControl);
-      await tester.enterText(field('Amount'), '12.5');
-      final save = find.widgetWithText(TextButton, 'Save');
+      await tester.enterText(field('Acres'), '12.5');
+      final save = find.widgetWithText(FilledButton, 'Save');
       await tester.tap(save);
       await tester.tap(save, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -580,7 +588,7 @@ void main() {
         final (app, _, _) = await appWithPlan(brushAndSpotlight());
         await app.pump(tester);
         await openForm(tester, 'Brush management', Activity.habitatControl);
-        await tester.enterText(field('Amount'), '12.5');
+        await tester.enterText(field('Acres'), '12.5');
         await tester.pageBack();
         await tester.pumpAndSettle();
         expect(appBarText('Pick a practice'), findsOneWidget);
@@ -590,7 +598,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(appBarText('Unplanned work'), findsOneWidget);
+        expect(appBarText("Work that isn't in the plan"), findsOneWidget);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(appBarText('Pick a practice'), findsOneWidget);
@@ -622,7 +630,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(appBarText('Log work'), findsOneWidget, reason: location);
           expect(find.text(message), findsOneWidget, reason: location);
-          expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+          expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
           await tester.pageBack();
           await tester.pumpAndSettle();
         }
@@ -792,14 +800,14 @@ void main() {
         );
         await tapVisible(
           tester,
-          find.widgetWithText(SwitchListTile, 'Date range'),
+          find.byKey(const ValueKey('date-range-toggle')),
         );
         await checkGuidelines('Log work (planned)');
         // S04-19: "Date range" turned on is a change, so Back asks.
         await pageBackDiscarding(tester);
 
         await tapVisible(tester, pickSection('unplanned'));
-        await checkGuidelines('Unplanned work');
+        await checkGuidelines("Work that isn't in the plan");
         await tester.tap(find.text('Census counts'));
         await tester.pumpAndSettle();
         await saveForm(tester);

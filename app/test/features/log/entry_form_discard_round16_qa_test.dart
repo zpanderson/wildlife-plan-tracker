@@ -6,6 +6,9 @@
 // asked by one reminder; Back and a reminder sharing one dialog (D04-12);
 // the cold start's Back; and what is pinned as built for QA round 16's
 // observations 58 to 61.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -292,7 +295,7 @@ void main() {
         final (photos, _, key) = await ranch();
         await photos.pump(tester);
         await pushTo(tester, AppRoutes.logPractice(key));
-        final range = find.widgetWithText(SwitchListTile, 'Date range');
+        final range = find.byKey(const ValueKey('date-range-toggle'));
         await tapVisible(tester, range);
         await pickDay(tester, 'End date', 27);
         expect(_guards(tester).hasChanges, isTrue);
@@ -321,9 +324,12 @@ void main() {
       await pushTo(tester, AppRoutes.logPractice(key));
       await _type(tester, 'Notes', 'Filled both feeders');
       await _addHeldPhoto(tester, photos);
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await _frames(tester, 3);
-      expect(find.widgetWithText(TextButton, savingPhotosLabel), findsWidgets);
+      expect(
+        find.widgetWithText(FilledButton, savingPhotosLabel),
+        findsWidgets,
+      );
 
       photos.app.notifications.tap(_payload(_homeOf(creek)));
       await _frames(tester);
@@ -371,10 +377,10 @@ void main() {
         await photos.pump(tester);
         await pushTo(tester, AppRoutes.logPractice(key));
         expect(_guards(tester).hasChanges, isFalse);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await _frames(tester, 3);
         expect(
-          find.widgetWithText(TextButton, findingPositionLabel),
+          find.widgetWithText(FilledButton, findingPositionLabel),
           findsOneWidget,
         );
         expect(_guards(tester).count, 1);
@@ -627,12 +633,12 @@ void main() {
 
       photos.app.notifications.tap(chore);
       await tester.pumpAndSettle();
-      await _type(tester, 'Amount', '3');
+      await _type(tester, 'Acres', '3');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(dialogButton('Keep editing'));
       await tester.pumpAndSettle();
-      expect(_text(tester, 'Amount'), '3');
+      expect(_text(tester, 'Acres'), '3');
       await tester.pageBack();
       await tester.pumpAndSettle();
       await discardChanges(tester);

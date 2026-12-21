@@ -1,5 +1,10 @@
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/app/app_theme.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -75,7 +80,7 @@ void main() {
 
   testWidgets(
     'S01-10 AC2: the 3-of-7 card counts activities and shows each state in '
-    'enum order',
+    'enum order, met first (S08-10 H4)',
     (tester) async {
       useTallScreen(tester);
       final (app, property, practices) = await appWithPlan(fourPractices());
@@ -101,14 +106,16 @@ void main() {
         ),
         findsOneWidget,
       );
+      // S08-10 H4 (2026-12-21): met rows first, then the rest in enum
+      // order; "Started" for has work but not met.
       const expected = {
         Activity.habitatControl: 'Met',
+        Activity.supplementalWater: 'Met',
         Activity.erosionControl: 'Not in plan',
         Activity.predatorControl: 'Not started',
-        Activity.supplementalWater: 'Met',
         Activity.supplementalFood: 'Not in plan',
         Activity.supplementalShelter: 'Not in plan',
-        Activity.census: 'In progress',
+        Activity.census: 'Started',
       };
       var lastTop = double.negativeInfinity;
       for (final MapEntry(key: activity, value: state) in expected.entries) {
@@ -154,7 +161,7 @@ void main() {
 
   group('S01-10 AC4: the coverage banner above the 3-of-7 card', () {
     final cases = {
-      3: (Icons.warning_amber, 'If any one of them is missed in a year'),
+      3: (Icons.info, 'If any one of them is missed in a year'),
       2: (Icons.error_outline, "It doesn't meet the minimum of 3."),
     };
     for (final MapEntry(key: count, value: (icon, text)) in cases.entries) {
@@ -199,7 +206,7 @@ void main() {
       expect(find.textContaining('This plan covers'), findsNothing);
       // The on-track warning (a caution since S02-19 AC7) may show in
       // November; the coverage banner doesn't.
-      for (final icon in [Icons.warning_amber, Icons.error_outline]) {
+      for (final icon in [Icons.info, Icons.error_outline]) {
         expect(
           find.descendant(
             of: find.byType(CoverageBanner),
@@ -398,8 +405,10 @@ void main() {
       );
 
       expect(inRow(brush, find.text('Brush management')), findsOneWidget);
-      expect(inRow(brush, find.text('Year-round')), findsOneWidget);
-      expect(inRow(brush, find.text('In progress')), findsOneWidget);
+      // S08-8 H7 (2026-12-21): the window only when there is one.
+      expect(inRow(brush, find.text('Year-round')), findsNothing);
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRow(brush, find.text('Started')), findsOneWidget);
       expect(inRow(burning, find.text('Dec–Mar')), findsOneWidget);
       expect(inRow(burning, find.text('Not started')), findsOneWidget);
       expect(inRow(hogs, find.text('Done')), findsOneWidget);
@@ -474,8 +483,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(inRow(spotlight, find.text('2 entries')), findsOneWidget);
-      expect(inRow(spotlight, find.text('In progress')), findsOneWidget);
-      expect(textsIn(tester, activityRow(Activity.census)).last, 'In progress');
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRow(spotlight, find.text('Started')), findsOneWidget);
+      // S08-10 H4 (2026-12-21): the card's word is "Started".
+      expect(textsIn(tester, activityRow(Activity.census)).last, 'Started');
 
       await tapVisible(tester, inRow(spotlight, find.text('Mark done')));
       expect(inRow(spotlight, find.text('Done')), findsOneWidget);
@@ -493,9 +504,11 @@ void main() {
 
       await chooseYear(tester, 2026);
       await tapVisible(tester, inRow(spotlight, find.text('Undo')));
-      expect(inRow(spotlight, find.text('In progress')), findsOneWidget);
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRow(spotlight, find.text('Started')), findsOneWidget);
       expect(inRow(spotlight, find.text('Mark done')), findsOneWidget);
-      expect(textsIn(tester, activityRow(Activity.census)).last, 'In progress');
+      // S08-10 H4 (2026-12-21): the card's word is "Started".
+      expect(textsIn(tester, activityRow(Activity.census)).last, 'Started');
     },
   );
 
@@ -508,7 +521,7 @@ void main() {
         fourPractices().sublist(0, 1),
       );
       await app.pump(tester);
-      expect(find.text('Unplanned work'), findsNothing);
+      expect(find.text("Work that isn't in the plan"), findsNothing);
       expect(find.byKey(const ValueKey('unplanned-work')), findsNothing);
 
       for (final day in [1, 2]) {
@@ -532,11 +545,17 @@ void main() {
       final section = find.byKey(const ValueKey('unplanned-work'));
       expect(section, findsOneWidget);
       expect(
-        find.descendant(of: section, matching: find.text('Unplanned work')),
+        find.descendant(
+          of: section,
+          matching: find.text("Work that isn't in the plan"),
+        ),
         findsOneWidget,
       );
       expect(
-        find.text('Unplanned work may not count until your plan is amended.'),
+        find.text(
+          "Work that isn't in the plan may not count until your plan is "
+          'amended.',
+        ),
         findsOneWidget,
       );
       final water = find.byKey(const ValueKey('unplanned-supplementalWater'));
@@ -614,7 +633,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(inRow(brush, find.text('40 of 60 acres')), findsOneWidget);
-      expect(inRow(brush, find.text('In progress')), findsOneWidget);
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRow(brush, find.text('Started')), findsOneWidget);
     },
   );
 
@@ -660,7 +680,7 @@ void main() {
         );
         expect(find.textContaining('This plan covers 3'), findsOneWidget);
         expect(find.textContaining('On track:'), findsOneWidget);
-        expect(find.text('Unplanned work'), findsOneWidget);
+        expect(find.text("Work that isn't in the plan"), findsOneWidget);
         expect(find.text('Undo'), findsOneWidget);
         expect(find.text('Mark done'), findsOneWidget);
         expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
@@ -671,4 +691,127 @@ void main() {
       },
     );
   }
+
+  group('S08-10: Home', () {
+    testWidgets('S08-10 H4: met activities come first, bold with a filled '
+        'check in the done color; the others are gray', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(fourPractices());
+      await logAc2Data(app, property, practices, 2026);
+      await app.pump(tester);
+      final status = AppStatusColors.read(tester.element(threeOfSevenCard()));
+      final gray = Theme.of(tester.element(threeOfSevenCard()))
+          .colorScheme
+          .onSurfaceVariant;
+      for (final activity in [
+        Activity.habitatControl,
+        Activity.supplementalWater,
+      ]) {
+        final row = activityRow(activity);
+        final icon = tester.widget<Icon>(
+          find.descendant(of: row, matching: find.byType(Icon)),
+        );
+        expect(icon.icon, Icons.check_circle);
+        expect(icon.color, status.done);
+        final label = tester.widget<Text>(
+          find.descendant(of: row, matching: find.text(activity.label)),
+        );
+        expect(label.style?.fontWeight, FontWeight.bold);
+        expect(
+          tester.getTopLeft(row).dy,
+          lessThan(tester.getTopLeft(activityRow(Activity.erosionControl)).dy),
+        );
+      }
+      final started = tester.widget<Text>(
+        find.descendant(
+          of: activityRow(Activity.census),
+          matching: find.text('Started'),
+        ),
+      );
+      expect(started.style?.color, gray);
+    });
+
+    testWidgets('S08-10 H5: "2026 annual report" is the card\'s last row and '
+        'opens the report; the lone "Annual report" button is gone; the '
+        'menu\'s "Report" opens it too', (tester) async {
+      useTallScreen(tester);
+      final (app, _, _) = await appWithPlan(fourPractices());
+      await app.pump(tester);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Annual report'),
+        findsNothing,
+      );
+      final row = find.descendant(
+        of: threeOfSevenCard(),
+        matching: find.byKey(const ValueKey('open-annual-report')),
+      );
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('2026 annual report')),
+        findsOneWidget,
+      );
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getTopLeft(row).dy,
+        greaterThan(tester.getTopLeft(activityRow(Activity.census)).dy),
+      );
+      await tapVisible(tester, row);
+      expect(appBarText('2026 annual report'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Show menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Report'));
+      await tester.pumpAndSettle();
+      expect(appBarText('2026 annual report'), findsOneWidget);
+    });
+
+    testWidgets('S08-10 H6: at the end of the list, its last row clears the '
+        '"Log work" button by 16 dp', (tester) async {
+      final (app, _, _) = await appWithPlan(fourPractices());
+      await app.pump(tester);
+      final list = find.byType(Scrollable).first;
+      final position = tester.state<ScrollableState>(list).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final last = practiceRow(
+        (await app.plans.getSavedPractices(
+          (await app.properties.getAll()).single.id,
+        )).last,
+      );
+      final fab = find.byType(FloatingActionButton);
+      expect(
+        tester.getBottomLeft(last).dy,
+        lessThanOrEqualTo(tester.getTopLeft(fab).dy - 16),
+      );
+    });
+
+    testWidgets('S08-10 H8: with one year the year is plain text with no '
+        'menu; with two it is the menu', (tester) async {
+      useTallScreen(tester);
+      final (app, _, _) = await appWithPlan(fourPractices());
+      await app.pump(tester);
+      expect(find.byType(PopupMenuButton<int>), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('year-text')),
+          matching: find.text('2026'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('S08-10 H8: a plan from 2025 offers both years in the menu', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, _, _) = await appWithPlan(fourPractices(), startYear: 2025);
+      await app.pump(tester);
+      expect(find.byKey(const ValueKey('year-text')), findsNothing);
+      await tester.tap(yearButton());
+      await tester.pumpAndSettle();
+      expect(find.byType(PopupMenuItem<int>), findsNWidgets(2));
+    });
+  });
 }

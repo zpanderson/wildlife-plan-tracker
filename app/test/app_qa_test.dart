@@ -231,10 +231,9 @@ void main() {
       );
       expect(
         Theme.of(tester.element(find.byType(HomeScreen))).colorScheme,
-        ColorScheme.fromSeed(
-          seedColor: appSeedColor,
-          brightness: Brightness.dark,
-        ),
+        // 2026-12-21 (S08-1, Q288): the seed's scheme with the advice amber
+        // as its tertiary roles.
+        appColorScheme(Brightness.dark),
       );
     },
   );

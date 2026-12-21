@@ -178,7 +178,7 @@ void main() {
       await pickDay(tester, 'Date', 10, months: 1);
       final advice = find.byKey(const ValueKey('plan-year-advice'));
       expect(advice, findsNothing);
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(appBarText('Entry'), findsOneWidget);
       expect(find.text('Apr 10, 2026'), findsOneWidget);
@@ -212,7 +212,7 @@ void main() {
         ),
         findsNothing,
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(appBarText('Entry'), findsOneWidget);
       expect(find.text('Aug 10, 2026'), findsOneWidget);

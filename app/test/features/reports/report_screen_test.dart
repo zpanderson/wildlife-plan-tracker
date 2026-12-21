@@ -6,6 +6,8 @@
 // print, as the rows change. S06-25 AC5: "The package" and the advice
 // give the same size before a build. S07-15 AC6: "Export CSV" with the
 // census counts and the harvest records, in one share sheet.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'dart:async';
 import 'dart:io';
 
@@ -39,6 +41,8 @@ import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
     show CensusMethods, HarvestSexes;
 import 'package:wildlife_plan_tracker/core/domain/report/census_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/harvest_columns.dart';
+import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart'
+    show sourceLinkLabel;
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
 import '../../support/census_form_helpers.dart'
@@ -47,6 +51,7 @@ import '../../support/csv_export_fakes.dart';
 import '../../support/late_answer_scan.dart';
 import '../../support/photo_widget_helpers.dart' show preparedPhoto;
 import '../../support/report_review_helpers.dart';
+import '../../support/source_links.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
 
@@ -127,6 +132,9 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    // Wholly in view (S08-10 H5's row ends the 3-of-7 card).
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
@@ -175,7 +183,8 @@ void main() {
         "with the property's name under it", (tester) async {
       await seed();
       await pumpApp(tester);
-      await tapShown(tester, find.text('Annual report'));
+      // S08-10 H5 (2026-12-21): the 3-of-7 card's report row.
+      await tapShown(tester, find.byKey(const ValueKey('open-annual-report')));
       expect(find.byType(ReportScreen), findsOneWidget);
       expect(title('2026 annual report'), findsOneWidget);
       expect(
@@ -196,7 +205,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('2025').last);
       await tester.pumpAndSettle();
-      await tapShown(tester, find.text('Annual report'));
+      // S08-10 H5 (2026-12-21): the 3-of-7 card's report row.
+      await tapShown(tester, find.byKey(const ValueKey('open-annual-report')));
       expect(title('2025 annual report'), findsOneWidget);
     });
 
@@ -654,27 +664,98 @@ void main() {
     expect(find.text(exportCsvLabel), findsOneWidget);
   }
 
+  group('S08-11: the report screen', () {
+    testWidgets('S08-11 A1: "Build PDF" and "Export CSV" are pinned in the '
+        'bottom bar and stay put while the screen scrolls; no "Built '
+        'reports" before the first PDF', (tester) async {
+      await review(tester);
+      final bar = find.byKey(const ValueKey('report-action-bar'));
+      for (final key in ['build-pdf', 'export-csv']) {
+        expect(
+          find.descendant(of: bar, matching: find.byKey(ValueKey(key))),
+          findsOneWidget,
+          reason: key,
+        );
+      }
+      final build = find.byKey(const ValueKey('build-pdf'));
+      expect(tester.getSize(build).height, greaterThanOrEqualTo(48));
+      final at = tester.getTopLeft(build);
+      // QA round 2 (2026-12-21): no PDF yet, so no "Built reports".
+      expect(find.text('Built reports'), findsNothing);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(build), at);
+    });
+
+    testWidgets('S08-11 A2: the ticks not finished yet are one card with one '
+        'source, not one per activity', (tester) async {
+      await review(tester);
+      final cards = find.descendant(
+        of: advice(),
+        matching: find.textContaining('ticked on the form but not finished'),
+      );
+      expect(cards, findsOneWidget);
+      expect(find.textContaining('is checked in Part II'), findsNothing);
+      final text = tester.widget<Text>(cards).data!;
+      expect(text, contains('Habitat control'));
+      expect(text, contains('The form will show it as done. Untick it'));
+    });
+  });
+
   group('S06-8 AC1: "Before you build"', () {
+    testWidgets('S08-6 change 3: the report screen prints no citation; each '
+        'source is a short "Source" link', (tester) async {
+      await review(tester);
+      final texts = textsIn(tester, find.byType(ReportScreen));
+      expect(
+        texts.where(
+          (t) => t.startsWith('Source: ') || t.contains('Based on: '),
+        ),
+        isEmpty,
+      );
+      expect(texts.where((t) => t.contains('Tax Code')), isEmpty);
+      expect(texts, contains(sourceLinkLabel));
+    });
+
     testWidgets('S06-8 AC1: the year\'s advice is listed under "Before you '
         'build", each item with its source or "Recommendation", the form\'s '
         'revision last', (tester) async {
       await review(tester);
       expect(find.text('Before you build'), findsOneWidget);
       final texts = textsIn(tester, advice());
-      // Sourced: the text, then "Source: <title>".
+      // Sourced: the text, then the short "Source" link (S08-6, 2026-12-21:
+      // its citation "Source: <title>" is the link's tooltip).
       final met = texts.indexOf(
         '1 of 7 activities is met for 2026. At least 3 are needed.',
       );
       expect(met, isNonNegative);
-      expect(texts[met + 1], startsWith('Source: '));
-      // A Recommendation: its label, the text, "Based on: <title>".
-      final reading = texts.indexOf(
-        'Habitat control is checked in Part II, but the app reads it as In '
-        'progress.',
+      expect(texts[met + 1], sourceLinkLabel);
+      expect(
+        find.descendant(
+          of: advice(),
+          matching: sourceLinkContaining('Source: '),
+        ),
+        findsWidgets,
+      );
+      // A Recommendation: its label, the text, the "Source" link whose
+      // citation is "Based on: <title>".
+      // S08-11 A2 (2026-12-21): one card for every tick not finished yet.
+      final reading = texts.indexWhere(
+        (t) => t.contains('ticked on the form but not finished yet'),
       );
       expect(reading, isNonNegative);
       expect(texts[reading - 1], 'Recommendation');
-      expect(texts[reading + 1], startsWith('Based on: '));
+      expect(texts[reading + 1], sourceLinkLabel);
+      expect(
+        find.descendant(
+          of: advice(),
+          matching: sourceLinkContaining('Based on: '),
+        ),
+        findsWidgets,
+      );
       // A note: the text alone.
       expect(
         texts,
@@ -987,8 +1068,10 @@ void main() {
           await tester.pumpAndSettle();
         }
         expect(find.text(exportCsvLabel), findsOneWidget);
-        // Each of Part IV's seven activities had a closed group, opened.
-        expect(opened, hasLength(7));
+        // Each of Part IV's seven activities had a closed group, opened;
+        // and (S08-11 A4, 2026-12-21; QA round 2) each of the form's five
+        // parts is a closed row, opened.
+        expect(opened, hasLength(12));
         expect(steps, greaterThan(20));
       });
     }

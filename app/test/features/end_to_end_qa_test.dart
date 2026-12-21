@@ -6,6 +6,11 @@
 //
 // Reads go through plain queries, never `.first` of a stream the app
 // watches (see test/support/test_app.dart).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +21,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../support/home_helpers.dart';
 import '../support/location_helpers.dart';
+import '../support/test_dates.dart';
 import '../support/test_app.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
@@ -24,7 +30,7 @@ Future<void> next(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
 
 Future<void> save(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 Finder inSection(Activity activity, Finder finder) => find.descendant(
   of: find.byKey(ValueKey('practices-${activity.name}')),
@@ -57,14 +63,13 @@ Future<void> expectStep15(WidgetTester tester) async {
     inRowOf('Brush management', find.text('40 of 60 acres')),
     findsOneWidget,
   );
-  expect(inRowOf('Brush management', find.text('In progress')), findsOneWidget);
+  // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+  expect(inRowOf('Brush management', find.text('Started')), findsOneWidget);
   expect(inRowOf('Water source checks', find.text('Done')), findsOneWidget);
   expect(inRowOf('Water source checks', find.text('Undo')), findsOneWidget);
   expect(textsIn(tester, activityRow(Activity.supplementalWater)).last, 'Met');
-  expect(
-    textsIn(tester, activityRow(Activity.habitatControl)).last,
-    'In progress',
-  );
+  // S08-10 H4 (2026-12-21): the card's word is "Started".
+  expect(textsIn(tester, activityRow(Activity.habitatControl)).last, 'Started');
   expect(
     textsIn(tester, activityRow(Activity.supplementalFood)).last,
     'Not in plan',
@@ -118,7 +123,11 @@ void main() {
     'QA S01-11 AC15 (simulated): the owner\'s device script, steps 1 to 15, works in a widget test and its state survives a restart',
     (tester) async {
       useTallScreen(tester);
-      final app = TestApp(now: DateTime.utc(2026, 11, 28, 15));
+      final app = TestApp(
+        // QA S08 round 2 (2026-12-21): a local clock, so Nov 28 is today in
+        // every zone (test_dates.dart); in UTC it is the same moment.
+        now: localMoment(2026, 11, 28),
+      );
       app.picker.next = pickedFile('Wildlife plan.pdf');
       await app.pump(tester);
 
@@ -223,27 +232,26 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Brush management'));
       await tester.pumpAndSettle();
-      await tester.enterText(field('Amount'), '40');
+      await tester.enterText(field('Acres'), '40');
       await save(tester);
       expect(find.text('Entry saved'), findsOneWidget);
       expect(
         inRowOf('Brush management', find.text('40 of 60 acres')),
         findsOneWidget,
       );
-      expect(
-        inRowOf('Brush management', find.text('In progress')),
-        findsOneWidget,
-      );
+      // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+      expect(inRowOf('Brush management', find.text('Started')), findsOneWidget);
+      // S08-10 H4 (2026-12-21): the card's word is "Started".
       expect(
         textsIn(tester, activityRow(Activity.habitatControl)).last,
-        'In progress',
+        'Started',
       );
 
       // 10
       app.now = app.now.add(const Duration(minutes: 1));
       await tester.tap(logWorkFab());
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Unplanned work'));
+      await tapVisible(tester, find.text("Work that isn't in the plan"));
       await tester.tap(find.text('Supplemental food'));
       await tester.pumpAndSettle();
       await tester.enterText(field('What was done'), 'Filled the deer feeder');

@@ -20,9 +20,10 @@ abstract final class SpeciesTexts {
   /// The row's summary: "6 listed", "1 listed".
   static String listed(int count) => '$count listed';
 
-  /// The screen's two parts.
-  static const shownInPickers = 'Shown in pickers';
-  static const notShown = 'Not shown';
+  /// The screen's two parts. Plain words (S08-8 R4, 2026-12-21); were
+  /// "Shown in pickers" and "Not shown".
+  static const shownInPickers = 'Species you count';
+  static const notShown = 'Other species';
 
   /// The screen's button, the picker's last row and the box's title.
   static const addSpecies = 'Add a species';

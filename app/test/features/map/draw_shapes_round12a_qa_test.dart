@@ -94,7 +94,7 @@ void main() {
     await tapBar(tester, 'Finish');
     expect(find.byType(FeatureFormScreen), findsOneWidget);
     await choose(tester, typeField, 'Pasture');
-    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     final stored = await drawnFeature(map);
     final expected = toGeoJson(AreaGeometry.ring(points.take(2000).toList()));
@@ -388,7 +388,7 @@ void main() {
     await tapMap(tester, map, [gp(30.00, -98.00), gp(30.01, -97.99)]);
     await tapBar(tester, 'Finish');
     await choose(tester, typeField, 'Food plot');
-    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     final stored = await drawnFeature(map);
     // "Food plot 1 added" lies over the bar's buttons for its 4 seconds

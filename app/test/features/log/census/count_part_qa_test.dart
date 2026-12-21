@@ -16,6 +16,8 @@
 //
 // Round 9 (2026-12-18), S07-23: a "Counts as" the user emptied isn't
 // followed when the date moves, and a route chosen then proposes again.
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -80,9 +82,11 @@ void main() {
       expect(await _leaveAsks(tester), isTrue, reason: 'end time');
 
       await open();
-      await tapShown(tester, windDirectionField);
-      await tester.tap(find.text('Calm').last);
-      await tester.pumpAndSettle();
+      // 2026-12-21 (S08-5, C5): a chip, not a menu.
+      await tapShown(
+        tester,
+        find.descendant(of: windDirectionField, matching: find.text('Calm')),
+      );
       expect(await _leaveAsks(tester), isTrue, reason: 'wind direction');
 
       await open();
@@ -211,7 +215,7 @@ void main() {
       await unplannedWithLastCount(tester);
       await tester.enterText(
         find.descendant(
-          of: field('Performed by'),
+          of: field('Who did it'),
           matching: find.byType(EditableText),
         ),
         'Zed',

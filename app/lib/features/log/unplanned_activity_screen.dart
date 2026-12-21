@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/plan_labels.dart' show unplannedWorkLabel;
 import 'pick_practice_screen.dart';
 
 /// The 7 activities to log unplanned work under (S01-11 AC11, PLN-11).
@@ -15,7 +16,7 @@ class UnplannedActivityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Unplanned work')),
+      appBar: AppBar(title: const Text(unplannedWorkLabel)),
       body: ListView(
         children: [
           const Padding(

@@ -2,6 +2,11 @@
 // AC19) and S02-17 AC1 on Home in the device's time zone.
 //
 // Reads use plain queries (see the note in test/support/test_app.dart).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -158,7 +163,7 @@ void main() {
 
         await _pick(tester, 'Date', 15, months: -3);
         expect(_planYearAdvice(), findsOneWidget);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         final entry = (await app.db.select(app.db.logEntries).get()).single;
@@ -180,13 +185,13 @@ void main() {
         final (app, _) = await _brushForm(tester);
         await tapVisible(
           tester,
-          find.widgetWithText(SwitchListTile, 'Date range'),
+          find.byKey(const ValueKey('date-range-toggle')),
         );
         await _pick(tester, 'Start date', 15, months: -3);
         expect(_planYearAdvice(), findsOneWidget);
         await _pick(tester, 'End date', 2, months: -2);
 
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(find.text(rangeAcrossYearsMessage), findsOneWidget);
         expect(await app.db.select(app.db.logEntries).get(), isEmpty);
@@ -217,7 +222,7 @@ void main() {
         await app.pump(tester);
         await tester.tap(_logWork());
         await tester.pumpAndSettle();
-        await tapVisible(tester, find.text('Unplanned work'));
+        await tapVisible(tester, find.text("Work that isn't in the plan"));
         await tester.tap(find.text('Erosion control'));
         await tester.pumpAndSettle();
         // Mar 14, 2027 (no plan in effect), then Dec 15, 2026 (a plan year).

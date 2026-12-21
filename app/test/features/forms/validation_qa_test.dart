@@ -11,6 +11,16 @@
 // property step (S02-13), "Edit entry" (S02-14) and "Plan years" (S02-15).
 // The rows that S02-8 owns (total acres required with wildlife acres, and
 // the minimum acreage note) are left out: S02-8 is not built.
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by"; "Work that isn't in the plan" was "Unplanned work".
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -123,7 +133,7 @@ String? dropdownError<T>(WidgetTester tester, String label) => tester
     )
     .errorText;
 
-Finder saveButton() => find.widgetWithText(TextButton, 'Save');
+Finder saveButton() => find.widgetWithText(FilledButton, 'Save');
 Finder nextButton() => find.widgetWithText(FilledButton, 'Next');
 
 bool hasFocus(WidgetTester tester, String label, {int index = 0}) => tester
@@ -255,7 +265,7 @@ Future<TestApp> openLogForm(
   await tester.tap(find.widgetWithText(FloatingActionButton, 'Log work'));
   await tester.pumpAndSettle();
   if (unplanned) {
-    await tapVisible(tester, find.text('Unplanned work'));
+    await tapVisible(tester, find.text("Work that isn't in the plan"));
     await tapVisible(tester, find.text(Activity.habitatControl.label).last);
   } else {
     await tapVisible(tester, find.text('Brush management'));
@@ -542,10 +552,10 @@ void main() {
         await expectRows(
           tester,
           [
-            ('Amount', 'abc', mAmount),
-            ('Amount', '0', mAmount),
-            ('Amount', '1.005', mDecimals),
-            ('Amount', '10,000,000.01', mMax),
+            ('Acres', 'abc', mAmount),
+            ('Acres', '0', mAmount),
+            ('Acres', '1.005', mDecimals),
+            ('Acres', '10,000,000.01', mMax),
             ('Hours worked', 'abc', mHours),
             ('Hours worked', '0', mHours),
             ('Hours worked', '-1', mHours),
@@ -556,14 +566,14 @@ void main() {
             ('Cost', '-0', mCost),
             ('Cost', '1.005', mDecimals),
             ('Cost', '10,000,000.01', mMax),
-            ('Performed by', 'p' * 101, m100),
+            ('Who did it', 'p' * 101, m100),
             ('Notes', 'n' * 2001, m2000),
           ],
           valid: {
-            'Amount': '10,000,000',
+            'Acres': '10,000,000',
             'Hours worked': '10,000',
             'Cost': '0',
-            'Performed by': 'p' * 100,
+            'Who did it': 'p' * 100,
             'Notes': 'n' * 2000,
           },
         );
@@ -633,7 +643,7 @@ void main() {
           // A range: an end before the start, then a valid range in January.
           await tapVisible(
             tester,
-            find.widgetWithText(SwitchListTile, 'Date range'),
+            find.byKey(const ValueKey('date-range-toggle')),
           );
           await pickDay(tester, 'End date', 27);
           expect(dateError(tester, 'End date'), mEndDateBefore);
@@ -658,7 +668,7 @@ void main() {
           await openLogForm(tester, startYear: 2025);
           await tapVisible(
             tester,
-            find.widgetWithText(SwitchListTile, 'Date range'),
+            find.byKey(const ValueKey('date-range-toggle')),
           );
           expect(dateError(tester, 'End date'), isNull);
           await pickDay(tester, 'Start date', 30, months: -11);
@@ -701,7 +711,7 @@ void main() {
         expect(errorOf(tester, 'Name', index: 2), mOwnerRepeat);
         expectOnScreen(tester, field('Name').first, 700);
         expect(hasFocus(tester, 'Name'), isTrue);
-        expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
         final stored = (await app.properties.getById(property.id))!;
         expect(stored.name, 'N' * 101);
         expect(stored.owners, ['Jane Doe', 'jane doe']);
@@ -832,7 +842,7 @@ void main() {
           find.widgetWithText(DropdownButtonFormField<PracticeUnit>, 'Unit'),
           700,
         );
-        expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
         expect(await app.plans.getPractices(draft.id), isEmpty);
       },
     );
@@ -854,7 +864,7 @@ void main() {
         expectOnScreen(tester, field('What was done'), 700);
         expect(hasFocus(tester, 'What was done'), isTrue);
         expect(hasFocus(tester, 'Notes'), isFalse);
-        expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
         expect(await app.db.select(app.db.logEntries).get(), isEmpty);
       },
     );
@@ -940,9 +950,9 @@ void main() {
         expect(errorOf(tester, 'Notes'), m2000);
         await typeInto(tester, 'Notes', thumb * 2000);
         expect(errorOf(tester, 'Notes'), isNull);
-        await typeInto(tester, 'Performed by', '\u{1F98C}' * 101);
-        expect(errorOf(tester, 'Performed by'), m100);
-        await typeInto(tester, 'Performed by', '\u{1F98C}' * 100);
+        await typeInto(tester, 'Who did it', '\u{1F98C}' * 101);
+        expect(errorOf(tester, 'Who did it'), m100);
+        await typeInto(tester, 'Who did it', '\u{1F98C}' * 100);
         await tapVisible(tester, saveButton());
         final saved = (await app.db.select(app.db.logEntries).get()).single;
         expect(saved.notes, thumb * 2000);
@@ -989,7 +999,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(FieldWarning),
-          matching: find.byIcon(Icons.warning_amber),
+          matching: find.byIcon(Icons.info),
         ),
         findsOneWidget,
       );

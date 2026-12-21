@@ -128,6 +128,14 @@ final countyLinesProvider = StreamProvider<bool>(
   retry: noRetry,
 );
 
+/// Whether the maps show their "+" and "−" buttons on this phone (S08-12,
+/// Q285): off while it is read, when no row is stored, and when it can't
+/// be read (the maps read `.value ?? false`).
+final zoomButtonsProvider = StreamProvider<bool>(
+  (ref) => ref.watch(mapLayersStoreProvider).watchZoomButtons(),
+  retry: noRetry,
+);
+
 /// The files linked to the plan version with this id, by position
 /// (S02-5).
 final planDocumentsProvider = StreamProvider.autoDispose

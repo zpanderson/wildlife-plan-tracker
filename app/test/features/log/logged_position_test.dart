@@ -2,6 +2,9 @@
 // form's one request (AC1 to AC4), and the Entry screen's chip and line
 // (AC6, AC7, AC9), with the photos' fallback (AC8). S05-8 AC3: each reads
 // the boundary on the entry's start date.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Variable;
@@ -89,8 +92,8 @@ Future<void> _quickAdd(WidgetTester tester) async {
   // Once there are entries, "Recent" lists it too.
   await tester.tap(find.text('Brush management').first);
   await tester.pumpAndSettle();
-  await tester.enterText(field('Amount'), '12.5');
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.enterText(field('Acres'), '12.5');
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -233,16 +236,16 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pump();
         await tester.pump(const Duration(seconds: 3));
 
         final finding = find.widgetWithText(
-          TextButton,
+          FilledButton,
           'Finding your position…',
         );
         expect(finding, findsOneWidget);
-        expect(tester.widget<TextButton>(finding).onPressed, isNull);
+        expect(tester.widget<FilledButton>(finding).onPressed, isNull);
         expect(await _entries(app), isEmpty);
 
         location.hold!.complete();
@@ -265,7 +268,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 4900));
         expect(await _entries(app), isEmpty);

@@ -47,9 +47,19 @@ const bowTieGeoJson =
 /// A shape this version can't read (D16).
 const collectionGeoJson = '{"type":"GeometryCollection","geometries":[]}';
 
-/// The app with the map's fakes, for S03-10's screens.
+/// The app with the map's fakes, for S03-10's screens. Its maps show "+"
+/// and "−" unless [zoomButtons] is false (S08-12, 2026-12-21: see
+/// `TestApp.mapZoomButtons`).
 class FeatureTestApp {
-  FeatureTestApp({DateTime? now}) : app = TestApp(now: now);
+  FeatureTestApp({
+    DateTime? now,
+    bool zoomButtons = true,
+    bool moreDetailsOpen = true,
+  }) : app = TestApp(
+         now: now,
+         mapZoomButtons: zoomButtons,
+         moreDetailsOpen: moreDetailsOpen,
+       );
 
   final TestApp app;
   final tiles = FakeTileSource();

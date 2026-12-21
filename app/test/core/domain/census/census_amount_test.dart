@@ -122,7 +122,8 @@ void main() {
     test('S07-31 AC2: formatAmount takes the word: "1 count", "2.5 miles"; '
         'without one it is as before', () {
       expect(formatAmount(1, PracticeUnit.each, unitWord: 'count'), '1 count');
-      expect(formatAmount(1, PracticeUnit.each), '1 each');
+      // S08-9 (2026-12-21, Q283): `each` with no word reads "done".
+      expect(formatAmount(1, PracticeUnit.each), '1 done');
       expect(formatAmount(2.5, PracticeUnit.miles), '2.5 miles');
       expect(formatAmount(3, null), '3');
     });
@@ -147,7 +148,8 @@ void main() {
       );
       expect(
         [for (final r in rows) r.amountLabel],
-        ['2 harvest records', '2 observations', '2 each'],
+        // S08-9 (2026-12-21, Q283): `each` with no word reads "done".
+        ['2 harvest records', '2 observations', '2 done'],
       );
     });
   });

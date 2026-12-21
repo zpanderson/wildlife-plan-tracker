@@ -249,7 +249,7 @@ void main() {
       expect(find.text("The measurement couldn't be deleted."), findsOneWidget);
       expect(measurementEditor, findsOneWidget);
       expect(tester.widget<OutlinedButton>(deleteButton).onPressed, isNotNull);
-      expect(tester.widget<TextButton>(saveButton).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
     });
   });

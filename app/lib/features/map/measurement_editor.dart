@@ -15,10 +15,12 @@ import '../../core/domain/entry_validation.dart' show notesError;
 import '../../core/domain/formatting.dart' show formatDate;
 import '../../core/domain/number_input.dart';
 import '../../core/domain/write_refusal.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The first day "In effect from" offers: Jan 1, 1900.
 final _earliestDate = DateTime(1900);
@@ -345,6 +347,7 @@ class _MeasurementFormState extends ConsumerState<_MeasurementForm>
             child: const Text(VisibleAcresTexts.cancel),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             key: const ValueKey('measurement-delete-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(VisibleAcresTexts.deleteButton),
@@ -391,18 +394,15 @@ class _MeasurementFormState extends ConsumerState<_MeasurementForm>
     return DiscardGuard(
       session: _session,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.title),
-          actions: [
-            ListenableBuilder(
-              listenable: _session,
-              builder: (context, _) => TextButton(
-                key: const ValueKey('measurement-save'),
-                onPressed: _session.canSave && !_deleting ? _save : null,
-                child: const Text(VisibleAcresTexts.save),
-              ),
-            ),
-          ],
+        appBar: AppBar(title: Text(widget.title)),
+        // Save is in the bottom bar (S08-2, L1).
+        bottomNavigationBar: ListenableBuilder(
+          listenable: _session,
+          builder: (context, _) => BottomActionBar(
+            buttonKey: const ValueKey('measurement-save'),
+            label: VisibleAcresTexts.save,
+            onPressed: _session.canSave && !_deleting ? _save : null,
+          ),
         ),
         body: Form(
           key: _formKey,
@@ -500,8 +500,10 @@ class _MeasurementFormState extends ConsumerState<_MeasurementForm>
                     children: [
                       OutlinedButton.icon(
                         key: const ValueKey('measurement-delete'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 48),
+                        style: destructiveOutlinedStyle(context).merge(
+                          OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
                         ),
                         onPressed: _deleting ? null : _delete,
                         icon: const Icon(Icons.delete_outline),

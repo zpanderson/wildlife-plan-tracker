@@ -1,3 +1,7 @@
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 /// A 540 x 1200 screen, so dropdown menus and the catalog list are built
 /// in full.
@@ -98,7 +103,7 @@ String fieldText(WidgetTester tester, String label) =>
     tester.widget<TextFormField>(field(label)).controller!.text;
 
 Future<void> saveEditor(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 Future<void> next(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
@@ -399,7 +404,8 @@ void main() {
         expect(
           find.descendant(
             of: row,
-            matching: find.text('200 acres · Dec–Mar · Once\nNorth pasture'),
+            // S08-8 P1 (2026-12-21): "a year", no "Once".
+            matching: find.text('200 acres a year · Dec–Mar\nNorth pasture'),
           ),
           findsOneWidget,
         );
@@ -414,7 +420,7 @@ void main() {
         expect(
           inSection(
             Activity.habitatControl,
-            find.text('No target amount · Dec–Mar · Once'),
+            find.text('No target amount · Dec–Mar'),
           ),
           findsOneWidget,
         );
@@ -533,16 +539,13 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(
-            of: advice,
-            matching: find.byIcon(Icons.warning_amber),
-          ),
+          find.descendant(of: advice, matching: find.byIcon(Icons.info)),
           findsOneWidget,
         );
         expect(
           find.descendant(
             of: advice,
-            matching: find.textContaining('Based on: Tax Code §23.51(7)'),
+            matching: sourceLinkContaining('Based on: Tax Code §23.51(7)'),
           ),
           findsOneWidget,
         );
@@ -739,12 +742,16 @@ void main() {
           findsOneWidget,
         );
         final practices = review('practices');
+        // S08-8 P1 (2026-12-21): "200 acres a year", and no "Once".
+        expect(
+          find.descendant(of: practices, matching: find.text('Once')),
+          findsNothing,
+        );
         for (final text in [
           'Habitat control',
           'Prescribed burning',
-          '200 acres',
+          '200 acres a year',
           'Dec–Mar',
-          'Once',
           'North pasture',
           'Census counts',
           'Spotlight counts',

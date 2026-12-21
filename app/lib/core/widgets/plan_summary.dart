@@ -1,4 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../catalog/catalog_provider.dart';
 
 import '../data/database.dart';
 import '../data/mappers.dart';
@@ -35,21 +38,26 @@ class SummaryRow extends StatelessWidget {
   }
 }
 
-/// A practice in a plan summary: its description, then target, window
-/// label and frequency label, then its location when set (S01-9 AC13,
-/// S02-13 AC1).
-class PracticeSummary extends StatelessWidget {
+/// A practice in a plan summary: its description, then its details in
+/// plain words ([practiceDetails]: "40 acres a year", the window when there
+/// is one, the frequency when it isn't once; S08-8 P1), then its location
+/// when set (S01-9 AC13, S02-13 AC1). An `each` target says what it counts,
+/// from the catalog (S08-9).
+class PracticeSummary extends ConsumerWidget {
   const PracticeSummary({super.key, required this.practice});
 
   final PlannedPractice practice;
 
   @override
-  Widget build(BuildContext context) {
-    final details = [
-      targetLabel(practice.targetAmount, practice.unit),
-      practice.window.label,
-      practice.frequency.label,
-    ];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalog = ref.watch(catalogProvider).value;
+    final details = practiceDetails(
+      targetAmount: practice.targetAmount,
+      unit: practice.unit,
+      window: practice.window,
+      frequency: practice.frequency,
+      countWord: catalog?.countWordOf(practice.catalogKey),
+    );
     final location = practice.location;
     final years = formatPracticeYears(practice.years);
     return Padding(

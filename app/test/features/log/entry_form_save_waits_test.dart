@@ -7,6 +7,9 @@
 // what was shown at the tap (AC5); and an unchanged form is registered
 // with the guards while Save waits, so a reminder never loses its save
 // (AC6, v0.4.0 observation 58).
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,9 +40,10 @@ const _savingMessage = 'Saving… The form closes when the entry is saved.';
 
 Finder get _message => find.text(_savingMessage);
 Finder get _logForm => find.byType(EntryFormScreen);
-Finder get _save => find.widgetWithText(TextButton, 'Save');
-Finder get _savingPhotos => find.widgetWithText(TextButton, savingPhotosLabel);
-Finder get _finding => find.widgetWithText(TextButton, findingPositionLabel);
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
+Finder get _savingPhotos =>
+    find.widgetWithText(FilledButton, savingPhotosLabel);
+Finder get _finding => find.widgetWithText(FilledButton, findingPositionLabel);
 const _notSaved = "The entry couldn't be saved.";
 
 final _fix = LoggedFix.tryCreate(30.0051234, -97.9951234, 8)!;
@@ -167,7 +171,7 @@ void main() {
       await _frames(tester, 3);
       // Save shows that it works, and can't be tapped again.
       expect(_savingPhotos, findsOneWidget);
-      expect(tester.widget<TextButton>(_savingPhotos).onPressed, isNull);
+      expect(tester.widget<FilledButton>(_savingPhotos).onPressed, isNull);
       // The keyboard's field has lost its focus, so typing reaches nothing.
       expect(_focused(tester, 'Notes'), isFalse);
       expect(tester.testTextInput.hasAnyClients, isFalse);
@@ -181,9 +185,9 @@ void main() {
       await _frames(tester, 3);
       expect(_text(tester, 'Hours worked'), isEmpty);
 
-      await _tryTap(tester, find.text('Date range'));
+      await _tryTap(tester, find.byKey(const ValueKey('date-range-toggle')));
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isFalse,
       );
       await _tryTap(tester, field('Date'));
@@ -232,7 +236,7 @@ void main() {
       await tester.tap(_save);
       await _frames(tester, 3);
       expect(_finding, findsOneWidget);
-      expect(tester.widget<TextButton>(_finding).onPressed, isNull);
+      expect(tester.widget<FilledButton>(_finding).onPressed, isNull);
 
       final scrollable = find
           .descendant(of: _logForm, matching: find.byType(Scrollable))
@@ -246,11 +250,13 @@ void main() {
       await tester.enterText(field('Notes'), 'Changed while waiting');
       await _frames(tester, 3);
       expect(notesText(tester), 'Burned the east unit');
-      await tester.ensureVisible(find.text('Date range'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('date-range-toggle')),
+      );
       await _frames(tester, 3);
-      await _tryTap(tester, find.text('Date range'));
+      await _tryTap(tester, find.byKey(const ValueKey('date-range-toggle')));
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isFalse,
       );
 
@@ -320,7 +326,11 @@ void main() {
       await app.pump(tester);
       final water = (await app.plans.getSavedPractices(home.id))
           .firstWhere((p) => p.description == 'Water source checks');
-      expect(overdueRow(water), findsOneWidget);
+      expect(_homeRow(water), findsOneWidget);
+      expect(
+        find.descendant(of: _homeRow(water), matching: find.text('Overdue')),
+        findsOneWidget,
+      );
       await openLogForm(tester, app, home);
       await typeNotes(tester, 'Burned the east unit');
       await tester.tap(_save);
@@ -341,7 +351,7 @@ void main() {
       expect(_logForm, findsNothing);
       expect(appBarText('Home Ranch'), findsOneWidget);
       expect(await app.settings.getValue(SettingKeys.lastPropertyId), home.id);
-      expect(overdueRow(water), findsOneWidget, reason: 'the chore shows');
+      expect(_homeRow(water), findsOneWidget, reason: 'the chore shows');
       expect((await storedEntries(app)).single.notes, 'Burned the east unit');
 
       app.notifications.tap(payloadFor(homeOf(creek)));
@@ -370,18 +380,20 @@ void main() {
       await _frames(tester, 10);
       expect(find.text(_notSaved), findsOneWidget);
       expect(_message, findsNothing);
-      expect(tester.widget<TextButton>(_save).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(_save).onPressed, isNotNull);
       expect(notesText(tester), 'Burned the east unit');
       expect(guardsOf(tester).count, 1, reason: 'it has a change');
 
       await typeNotes(tester, 'Burned the east unit, then mopped up');
       expect(notesText(tester), 'Burned the east unit, then mopped up');
-      await tester.ensureVisible(find.text('Date range'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('date-range-toggle')),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Date range'));
+      await tester.tap(find.byKey(const ValueKey('date-range-toggle')));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isTrue,
       );
 
@@ -513,3 +525,8 @@ void main() {
     });
   });
 }
+
+/// S08-10 (2026-12-21): [practice]'s row on Home's one list, flagged
+/// "Overdue" (it was a row of "Overdue practices").
+Finder _homeRow(PlannedPractice practice) =>
+    find.byKey(ValueKey('practice-${practice.practiceKey}'));

@@ -224,7 +224,7 @@ void main() {
       await tapVisible(tester, find.text('Fill feeders'));
       expect(find.byType(ChoreEditorScreen), findsOneWidget);
       await typeName(tester, 'Fill troughs');
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(gated.updates, 1, reason: 'Save waits on the write');
       return (gated, custom, app);
@@ -306,8 +306,9 @@ void main() {
       await feature.typeIn(tester, nameField, 'Feeder 5');
       final errors = <Object>[];
       await runZonedGuarded(
-        () =>
-            tester.tap(find.widgetWithText(TextButton, FeatureFormTexts.save)),
+        () => tester.tap(
+          find.widgetWithText(FilledButton, FeatureFormTexts.save),
+        ),
         (error, _) => errors.add(error),
       );
       await tester.pumpAndSettle();

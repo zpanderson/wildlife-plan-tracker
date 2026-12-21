@@ -27,6 +27,7 @@ import '../../core/domain/map/placements.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/change_date.dart';
@@ -810,15 +811,14 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
                 ? FeatureFormTexts.newTitle(_kind)
                 : FeatureFormTexts.editTitle,
           ),
-          actions: [
-            ListenableBuilder(
-              listenable: _session,
-              builder: (context, _) => TextButton(
-                onPressed: _session.canSave ? _save : null,
-                child: const Text(FeatureFormTexts.save),
-              ),
-            ),
-          ],
+        ),
+        // Save is in the bottom bar (S08-2, L1).
+        bottomNavigationBar: ListenableBuilder(
+          listenable: _session,
+          builder: (context, _) => BottomActionBar(
+            label: FeatureFormTexts.save,
+            onPressed: _session.canSave ? _save : null,
+          ),
         ),
         body: Form(
           key: _formKey,

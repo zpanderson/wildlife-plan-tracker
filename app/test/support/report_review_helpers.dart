@@ -285,12 +285,55 @@ final reviewPractices = [
   ),
 ];
 
-/// Scrolls the report screen until [finder] is built and in view.
+/// Opens every closed part of "The form" (S08-11 A4, 2026-12-21: the parts
+/// are closed rows until tapped).
+Future<void> openFormParts(WidgetTester tester) async {
+  final review = find.byKey(const ValueKey('form-review'));
+  final scrollable = find.byType(Scrollable).first;
+  if (review.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(review, 300, scrollable: scrollable);
+    await tester.pumpAndSettle();
+  }
+  final tiles = find.descendant(
+    of: review,
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is ExpansionTile &&
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('report-part-tile-'),
+    ),
+  );
+  for (final tile in tester.widgetList<ExpansionTile>(tiles).toList()) {
+    final key = (tile.key! as ValueKey<String>).value.substring(
+      'report-part-tile-'.length,
+    );
+    if (find.byKey(ValueKey('report-part-view-$key')).evaluate().isNotEmpty) {
+      continue;
+    }
+    final title = find.byKey(ValueKey('report-part-$key'));
+    await tester.ensureVisible(title);
+    await tester.pumpAndSettle();
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+  }
+}
+
+/// Scrolls the report screen until [finder] is built and in view, opening
+/// the form's parts first when it isn't built (S08-11 A4).
 Future<void> showInReview(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isEmpty) {
+    await openFormParts(tester);
+    // Then from the top, as before the parts were closed rows.
+    final scrollable = find.byType(Scrollable).first;
+    tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+    await tester.pumpAndSettle();
+  }
   await tester.scrollUntilVisible(
     finder,
     300,
     scrollable: find.byType(Scrollable).first,
+    // The open parts make the screen long.
+    maxScrolls: 200,
   );
   await tester.pumpAndSettle();
 }

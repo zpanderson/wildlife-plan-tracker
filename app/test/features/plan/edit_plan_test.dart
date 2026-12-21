@@ -1,3 +1,7 @@
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -8,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import '../../support/location_helpers.dart';
 import '../../support/plan_edit_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 String fieldText(WidgetTester tester, String label) =>
     tester.widget<TextFormField>(field(label)).controller!.text;
@@ -29,7 +34,7 @@ Future<void> choose<T>(WidgetTester tester, String label, String item) async {
 }
 
 Future<void> saveEditor(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 /// Goes from step 1 to [step].
 Future<void> toStep(WidgetTester tester, int step) async {
@@ -68,7 +73,15 @@ Future<void> logWorkUnderV1(SavedPlan plan) => plan.app
 
 /// Enters [date] (MM/DD/YYYY) in the "Takes effect" picker.
 Future<void> pickEffectiveDate(WidgetTester tester, String date) async {
-  await tapVisible(tester, field('Takes effect'));
+  // 2026-12-21 (S08-1): the box itself is tapped, not the field's
+  // center, which the 14 sp error line moves onto the caret's handle.
+  await tapVisible(
+    tester,
+    find.descendant(
+      of: field('Takes effect'),
+      matching: find.byType(EditableText),
+    ),
+  );
   await tester.tap(find.byTooltip('Switch to input'));
   await tester.pumpAndSettle();
   final input = find.descendant(
@@ -529,7 +542,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('40 acres'), findsOneWidget);
+      // S08-8 P1 (2026-12-21): "40 acres a year", no "Year-round · Once".
+      expect(find.text('40 acres a year'), findsOneWidget);
+      expect(find.text('Year-round'), findsNothing);
+      expect(find.text('Once'), findsNothing);
     });
 
     testWidgets(
@@ -551,7 +567,8 @@ void main() {
         await reviewAndSave(tester);
 
         final card = planActivity(Activity.habitatControl);
-        for (final text in ['250 acres', 'Jan–Feb', 'Weekly']) {
+        // S08-8 P1 (2026-12-21): the target reads "a year".
+        for (final text in ['250 acres a year', 'Jan–Feb', 'Weekly']) {
           expect(
             find.descendant(of: card, matching: find.text(text)),
             findsOneWidget,
@@ -658,8 +675,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(cautionThree), findsOneWidget);
         expect(find.text('Recommendation'), findsOneWidget);
-        expect(find.textContaining('Based on: '), findsOneWidget);
-        expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+        expect(sourceLinkContaining('Based on: '), findsOneWidget);
+        expect(find.byIcon(Icons.info), findsOneWidget);
 
         for (final activity in [
           Activity.habitatControl,
@@ -678,7 +695,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.byIcon(Icons.error_outline), findsOneWidget);
-        expect(find.textContaining('Based on: '), findsOneWidget);
+        expect(sourceLinkContaining('Based on: '), findsOneWidget);
 
         await nextStep(tester);
         expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
@@ -713,7 +730,7 @@ void main() {
 
         expect(appBarText('Plan'), findsOneWidget);
         expect(find.text(cautionThree), findsOneWidget);
-        expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+        expect(find.byIcon(Icons.info), findsOneWidget);
 
         await tester.pageBack();
         await tester.pumpAndSettle();

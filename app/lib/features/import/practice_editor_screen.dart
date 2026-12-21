@@ -23,12 +23,14 @@ import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/learn_more.dart';
 import '../../core/widgets/system_bar.dart';
 import 'wizard_draft.dart';
+import '../../core/widgets/destructive.dart';
 
 /// A failed Save (S04-34 AC9).
 const practiceSaveFailedMessage = "The practice couldn't be saved.";
@@ -335,6 +337,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Delete'),
           ),
@@ -373,18 +376,17 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(existing == null ? 'Add practice' : 'Edit practice'),
-          actions: [
-            ListenableBuilder(
-              listenable: _session,
-              builder: (context, _) => TextButton(
-                onPressed: _session.canSave ? _save : null,
-                child: const Text('Save'),
-              ),
-            ),
-          ],
         ),
         // Each field checks itself as the user types (S02-7 AC5); a
         // form-level mode would check every field once any one changed.
+        // Save is in the bottom bar (S08-2, L1).
+        bottomNavigationBar: ListenableBuilder(
+          listenable: _session,
+          builder: (context, _) => BottomActionBar(
+            label: 'Save',
+            onPressed: _session.canSave ? _save : null,
+          ),
+        ),
         body: Form(
           key: _formKey,
           child: SingleChildScrollView(
@@ -557,9 +559,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       onPressed: () => _delete(existing),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                      ),
+                      style: destructiveTextStyle(context),
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Delete practice'),
                     ),

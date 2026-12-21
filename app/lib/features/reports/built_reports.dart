@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/report_providers.dart';
 import '../../core/data/repositories/report_repository.dart';
 import '../../core/domain/report/built_report_texts.dart';
+import '../../core/widgets/destructive.dart';
 
 /// "Built reports" (S06-13 AC4 to AC6; RPT-5; design 6.1, 6.8): each PDF
 /// built for the year, the latest first, with its date, plan version, app
@@ -148,6 +149,7 @@ class _BuiltReportRow extends StatelessWidget {
                 label: const Text(shareLabel),
               ),
               TextButton.icon(
+                style: destructiveTextStyle(context),
                 onPressed: onDelete,
                 icon: const Icon(Icons.delete_outline),
                 label: const Text(deleteLabel),
@@ -188,6 +190,7 @@ Future<bool> askDeletePdf(BuildContext context, DateTime builtOn) async {
           child: const Text(DeletePdfTexts.cancel),
         ),
         TextButton(
+          style: destructiveTextStyle(context),
           onPressed: () => Navigator.of(context).pop(true),
           child: const Text(DeletePdfTexts.delete),
         ),

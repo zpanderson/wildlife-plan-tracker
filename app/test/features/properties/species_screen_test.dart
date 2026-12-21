@@ -222,7 +222,8 @@ void main() {
           await r.setListed(h.propertyId, 'axis_deer', listed: true);
         },
       );
-      expect(find.text('Shown in pickers'), findsOneWidget);
+      // S08-8 R4 (2026-12-21): was "Shown in pickers".
+      expect(find.text('Species you count'), findsOneWidget);
       final (shown, notShown) = await parts(tester);
       expect(shown, [
         'white_tailed_deer',
@@ -241,8 +242,9 @@ void main() {
         emu,
       ]);
       expect(notShown, contains('feral_hog'));
-      await reveal(tester, find.text('Not shown'));
-      expect(find.text('Not shown'), findsOneWidget);
+      // S08-8 R4 (2026-12-21): was "Not shown".
+      await reveal(tester, find.text('Other species'));
+      expect(find.text('Other species'), findsOneWidget);
       // Every row has a switch; the custom ones show their kind.
       for (final key in [...shown, ...notShown]) {
         await reveal(tester, speciesRow(key));

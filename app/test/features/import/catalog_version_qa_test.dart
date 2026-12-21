@@ -86,9 +86,10 @@ void main() {
       'QA S02-3 AC7: ${c.key} saved with version 1\'s defaults keeps them in the editor and after Save under the bundled version 2; added again, it gets version 2\'s',
       (tester) async {
         final v2 = diskCatalog();
-        // S02-22 made the bundled catalog version 3, S03-32 version 4 and
-        // S06-16 version 5; it keeps these four version 2 values.
-        expect(v2.version, 5);
+        // S02-22 made the bundled catalog version 3, S03-32 version 4,
+        // S06-16 version 5 and S08-9 version 6 (2026-12-21); it keeps these
+        // four version 2 values.
+        expect(v2.version, 6);
         expect(v2.byKey(c.key)!.defaultWindow, c.v2Window);
         expect(v2.byKey(c.key)!.defaultFrequency, c.v2Frequency);
 
@@ -130,7 +131,7 @@ void main() {
         );
         expect(dropdownValue<int>(tester, 'Window ends'), c.v1Window.endMonth);
         expectFrequency(tester, c.v1Frequency, 'saved ${c.key}');
-        await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+        await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
         final stored = (await app.plans.getPractices(draft.id)).single;
         expect(stored.id, saved.id);

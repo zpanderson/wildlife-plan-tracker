@@ -17,7 +17,10 @@ import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
 import '../../support/report_fixtures.dart';
 
-final v5Text = File('assets/catalog/practices.json').readAsStringSync();
+// S08-9 (2026-12-21): the bundled file is version 6 (catalog_test's S08-9
+// group); version 5 is kept as a fixture, byte for byte the file it was.
+final v5Text = File('test/core/catalog/fixtures/practices_v5.json')
+    .readAsStringSync();
 final v5 = jsonDecode(v5Text) as Map<String, Object?>;
 final v4 = jsonDecode(
   File('test/core/catalog/fixtures/practices_v4.json').readAsStringSync(),

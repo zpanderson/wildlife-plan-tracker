@@ -6,6 +6,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
@@ -635,5 +636,93 @@ void main() {
       expect(bytes, base + 30 * attachedPdfSizeLimit);
       expect(aboutSizeText(bytes), 'About 1,501 MB');
     });
+  });
+
+  group('S08-11 A4: a closed part\'s status', () {
+    FilledPart part(FilledForm filled, String key) =>
+        filled.parts.singleWhere((p) => p.part.key == key);
+
+    test('S08-11 A4: Part I counts its filled lines, the year included; '
+        'one more owner detail fills one more', () {
+      final filled = reportOf().filledForm;
+      final status = partStatusText(part(filled, 'part1'), filled)!;
+      final count = int.parse(status.split(' ').first);
+      expect(status, '$count of 9 filled');
+      final fuller = reportOf(additionalCounties: const ['Burnet County'])
+          .filledForm;
+      expect(
+        partStatusText(part(fuller, 'part1'), fuller),
+        '${count + 1} of 9 filled',
+      );
+    });
+
+    test('S08-11 A4: Part II counts its checked activities; Part IV\'s '
+        'heading has none; an activity counts its items with work', () {
+      final filled = reportOf(
+        practices: [
+          planPractice('gully', Activity.erosionControl),
+          planPractice('hogs', Activity.predatorControl),
+        ],
+        completions: const [CompletionInfo(practiceKey: 'gully', year: 2026)],
+      ).filledForm;
+      final checked = filled.partTwo.where((b) => b.isChecked).length;
+      expect(
+        partStatusText(part(filled, 'part2'), filled),
+        checked == 1 ? '1 activity' : '$checked activities',
+      );
+      expect(partStatusText(part(filled, 'part4'), filled), isNull);
+      expect(
+        partStatusText(part(filled, 'part4.habitat'), filled),
+        '0 of 10 filled',
+      );
+    });
+
+    test('S08-11 A3: isFilledIn: a box when checked, a line when it has '
+        'text', () {
+      final filled = reportOf().filledForm;
+      final owner = filled['${filled.form.form}.part1.owner_name']!;
+      final phone = filled['${filled.form.form}.part1.phone']!;
+      expect(isFilledIn(owner), isTrue);
+      expect(isFilledIn(phone), isFalse);
+      expect(missingLabel, 'Missing');
+    });
+  });
+
+  test('S08-11 QA round 2: Part IV\'s status counts its activities with '
+      'work or answers', () {
+    final filled = reportOf(
+      practices: [
+        planPractice(
+          'brush',
+          Activity.habitatControl,
+          catalogKey: 'brush_management',
+        ),
+      ],
+      entries: [
+        workEntry(
+          'b1',
+          DateTime.utc(2026, 4, 1),
+          practice: planPractice(
+            'brush',
+            Activity.habitatControl,
+            catalogKey: 'brush_management',
+          ),
+        ),
+      ],
+    ).filledForm;
+    final activities = [
+      for (final part in filled.parts)
+        if (part.part.activity != null) part,
+    ];
+    expect(activities, hasLength(7));
+    expect(partFourStatusText(activities), '1 activity with work');
+    final none = reportOf().filledForm;
+    expect(
+      partFourStatusText([
+        for (final part in none.parts)
+          if (part.part.activity != null) part,
+      ]),
+      'No activity with work yet',
+    );
   });
 }

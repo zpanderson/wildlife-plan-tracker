@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
+import 'package:wildlife_plan_tracker/core/widgets/status_pill.dart';
 import 'package:wildlife_plan_tracker/features/reports/item_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
@@ -39,9 +40,10 @@ void main() {
       tester.widget<Text>(finder).data!;
 
   group('S06-8 AC2: the form by part', () {
-    testWidgets("S06-8 AC2: Part I's lines each with \"Edit in Property "
-        'details", which opens Property details, but the year\'s, which has '
-        'none (eight links)', (tester) async {
+    testWidgets("S06-8 AC2 (S08-11 A3): Part I's lines, with one \"Edit in "
+        'Property details" for the part, which opens Property details', (
+      tester,
+    ) async {
       await w.seedRanch();
       await open(tester);
       await showInReview(tester, partView('part1'));
@@ -50,10 +52,8 @@ void main() {
         findsOneWidget,
       );
       expect(textOf(tester, value('pwd888.part1.year')), '2026');
-      expect(
-        find.byKey(const ValueKey('report-edit-details-pwd888.part1.year')),
-        findsNothing,
-      );
+      // S08-11 A3 (2026-12-21): one "Edit in Property details" for the
+      // part, not one under each of its eight lines.
       expect(
         find.byWidgetPredicate(
           (widget) =>
@@ -62,30 +62,16 @@ void main() {
                 'report-edit-details-',
               ),
         ),
-        findsNWidgets(8),
+        findsNothing,
       );
-      for (final key in [
-        'account_number',
-        'owner_name',
-        'mailing_address',
-        'city_state_zip',
-        'phone',
-        'tract_name',
-        'majority_county',
-        'additional_counties',
-      ]) {
-        expect(
-          find.byKey(ValueKey('report-edit-details-pwd888.part1.$key')),
-          findsOneWidget,
-          reason: key,
-        );
-      }
+      final link = find.byKey(const ValueKey('report-edit-details'));
+      expect(
+        find.descendant(of: partView('part1'), matching: link),
+        findsOneWidget,
+      );
       expect(textOf(tester, value('pwd888.part1.owner_name')), 'Pat Smith');
       expect(textOf(tester, value('pwd888.part1.tract_name')), 'Home Ranch');
       expect(textOf(tester, value('pwd888.part1.account_number')), 'R-0001');
-      final link = find.byKey(
-        const ValueKey('report-edit-details-pwd888.part1.owner_name'),
-      );
       await tapInReview(tester, link);
       expect(find.byType(ReportScreen), findsNothing);
       expect(find.byType(PropertyDetailsScreen), findsOneWidget);
@@ -409,8 +395,9 @@ void main() {
       );
       expect(
         find.text(
-          'One answer is longer than its blank. The form will have 10 '
-          'pages, not 9.',
+          // S08-8 A5 (2026-12-21): was "One answer is longer than its blank.".
+          "One answer doesn't fit its box, so it continues on an extra page. "
+          'The form will have 10 pages, not 9.',
         ),
         findsOneWidget,
       );
@@ -437,7 +424,8 @@ void main() {
       );
       expect(
         find.textContaining(
-          'Three answers are longer than their blanks. The form will have',
+          // S08-8 A5 (2026-12-21): was "… are longer than their blanks.".
+          "Three answers don't fit their boxes, so they continue on",
         ),
         findsOneWidget,
       );
@@ -666,6 +654,109 @@ void main() {
       );
       expect(find.byType(NotFoundScreen), findsOneWidget);
       expect(find.byType(TextFormField), findsNothing);
+    });
+  });
+
+  group('S08-11: the form review', () {
+    Finder status(String key) =>
+        find.byKey(ValueKey('report-part-status-$key'));
+    Finder tile(String key) => find.byKey(ValueKey('report-part-$key'));
+
+    testWidgets('S08-11 A4: each part is a closed row with its status, '
+        'opened on tap; an open part stays open when it scrolls away and '
+        'back', (tester) async {
+      await w.seedRanch();
+      await open(tester);
+      await tester.scrollUntilVisible(
+        tile('part1'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      for (final key in ['part1', 'part2', 'part3', 'part4', 'part5']) {
+        expect(partView(key), findsNothing, reason: key);
+      }
+      expect(
+        textOf(tester, status('part1')),
+        matches(RegExp(r'^\d of 9 filled$')),
+      );
+      expect(textOf(tester, status('part2')), matches(RegExp(r'^\d activit')));
+      // QA round 2 (2026-12-21): Part IV is one row (five rows in all),
+      // opening to its seven activities, each with its own status.
+      expect(
+        textOf(tester, status('part4')),
+        matches(RegExp(r'activit(y|ies) with work( yet)?$')),
+      );
+      expect(status('part4.habitat'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is ExpansionTile &&
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith(
+                'report-part-tile-',
+              ),
+        ),
+        findsNWidgets(5),
+      );
+      await tester.ensureVisible(tile('part4'));
+      await tester.pumpAndSettle();
+      await tester.tap(tile('part4'));
+      await tester.pumpAndSettle();
+      expect(
+        textOf(tester, status('part4.habitat')),
+        matches(RegExp(r'^\d+ of 10 filled$')),
+      );
+      expect(partView('part4.census'), findsOneWidget);
+
+      await tester.ensureVisible(tile('part2'));
+      await tester.pumpAndSettle();
+      await tester.tap(tile('part2'));
+      await tester.pumpAndSettle();
+      expect(partView('part2'), findsOneWidget);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        tile('part2'),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(partView('part2'), findsOneWidget);
+      expect(partView('part1'), findsNothing);
+    });
+
+    testWidgets('S08-11 A3: Part I\'s empty lines say "Missing" in the '
+        'advice color; filled ones don\'t', (tester) async {
+      await w.seedRanch();
+      await open(tester);
+      await showInReview(tester, partView('part1'));
+      Finder missing(String key) =>
+          find.byKey(ValueKey('report-missing-pwd888.part1.$key'));
+      expect(missing('phone'), findsOneWidget);
+      expect(missing('owner_name'), findsNothing);
+      expect(missing('year'), findsNothing);
+      final pill = tester.widget<StatusPill>(missing('phone'));
+      expect(pill.label, missingLabel);
+      expect(pill.tone, PillTone.caution);
+      final filled = int.parse(
+        RegExp(r'^(\d)').firstMatch(textOf(tester, status('part1')))!.group(1)!,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith(
+                'report-missing-pwd888.part1.',
+              ),
+        ),
+        findsNWidgets(9 - filled),
+      );
     });
   });
 }

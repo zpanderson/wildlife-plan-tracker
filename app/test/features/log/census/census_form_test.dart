@@ -2,6 +2,14 @@
 // part (entry_form_screen.dart), the row "Add counts or a harvest record"
 // and its choice (kind_choice_sheet.dart), the Other survey part
 // (other_survey_part.dart) and its counts table (counts_table.dart).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -43,7 +51,7 @@ Finder get header => find.byKey(const ValueKey('log-header'));
 Finder get activityField => find.byType(DropdownButtonFormField<Activity>);
 
 /// "Date range".
-Finder get dateRange => find.widgetWithText(SwitchListTile, 'Date range');
+Finder get dateRange => find.byKey(const ValueKey('date-range-toggle'));
 
 /// The date field labeled [label].
 Finder dateField(String label) => find.byKey(ValueKey('date-$label'));
@@ -259,7 +267,7 @@ void main() {
       expect(appBarText('Edit entry'), findsOneWidget);
       expect(otherSurveyPart, findsNothing);
       expect(censusRow, findsNothing);
-      expect(field('Performed by'), findsOneWidget);
+      expect(field('Who did it'), findsOneWidget);
     });
   });
 
@@ -301,11 +309,11 @@ void main() {
 
       expect(otherSurveyPart, findsNothing);
       expect(censusRow, findsOneWidget);
-      expect(field('Performed by'), findsOneWidget);
-      expect(field('Amount'), findsOneWidget);
+      expect(field('Who did it'), findsOneWidget);
+      expect(field('Counts'), findsOneWidget);
       expect(dateRange, findsOneWidget);
 
-      await tester.enterText(field('Performed by'), 'Ana and Luis');
+      await tester.enterText(field('Who did it'), 'Ana and Luis');
       await tapSave(tester);
 
       final saved = (await liveEntries(app)).single;
@@ -726,7 +734,7 @@ void main() {
       expect(dateField('Start date'), findsNothing);
       expect(dateRange, findsNothing);
       expect(field('Observers'), findsOneWidget);
-      expect(field('Performed by'), findsNothing);
+      expect(field('Who did it'), findsNothing);
       expect(partTop, lessThan(tester.getTopLeft(field('Observers')).dy));
       expect(moreDetails, findsOneWidget);
       for (final label in ['Counts as', 'Hours worked', 'Cost']) {
@@ -1299,7 +1307,7 @@ void main() {
           ))!;
           await pumpCensusApp(tester, app);
           await pushTo(tester, AppRoutes.editEntry(id!));
-          expect(find.text('Date range'), findsNothing);
+          expect(find.byKey(const ValueKey('date-range-toggle')), findsNothing);
           await tester.ensureVisible(notesField());
           await tester.enterText(notesField(), 'Checked again');
           await tester.pumpAndSettle();

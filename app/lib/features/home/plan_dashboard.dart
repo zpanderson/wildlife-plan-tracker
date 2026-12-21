@@ -3,18 +3,21 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/app_theme.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/providers.dart';
-import '../../core/domain/agenda.dart';
 import '../../core/domain/coverage.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';
 import '../../core/domain/formatting.dart';
-import '../../core/domain/report/report_labels.dart';
+import '../../core/domain/home_practices.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/coverage_banner.dart';
+import '../../core/widgets/schedule_widgets.dart'
+    show entrySavedMessage, seeAllInAgendaLabel;
 import '../../core/widgets/status_pill.dart';
+import '../../core/domain/plan_labels.dart' show unplannedWorkLabel;
 import 'practice_row.dart';
 import 'retired_section.dart';
 import 'schedule_sections.dart';
@@ -24,6 +27,25 @@ import 'three_of_seven_card.dart';
 /// (S01-10): the coverage warning, the 3-of-7 card, the on-track warning,
 /// the planned practices and unplanned work. It follows the database, so
 /// new entries and done marks show at once (AC11).
+/// Home's practices heading (S01-10 AC6; S08-10's one list).
+const plannedPracticesTitle = 'Planned practices';
+
+/// The room under Home's list (S08-10 H6): the "Log work" button's height
+/// (56), its margin (16) and a gap (16), so the last row clears it.
+const homeListBottomPadding = 56.0 + AppSpace.l + AppSpace.l;
+
+/// Opens "Log work" for [practiceKey] in the year Home shows (S08-10 H2),
+/// and says "Entry saved" when an entry was saved.
+Future<void> logShownYearPractice(
+  BuildContext context,
+  String practiceKey,
+) async {
+  final saved = await context.push<bool>(AppRoutes.logPractice(practiceKey));
+  if (saved != true || !context.mounted) return;
+  ScaffoldMessenger.of(context)
+      .showSnackBar(const SnackBar(content: Text(entrySavedMessage)));
+}
+
 class PlanDashboard extends ConsumerWidget {
   const PlanDashboard({super.key, required this.propertyId});
 
@@ -56,75 +78,80 @@ class PlanDashboard extends ConsumerWidget {
         .undoDone(propertyId, practiceKey, year);
 
     final onTrack = threeOfSeven.onTrackAdvice;
-    // This month's work and what is overdue, for the current year only
+    // One list of the year's practices (S08-10; H1, Q284): what is overdue
+    // or due this month is flagged and first, in today's year only
     // (S02-18 AC8–AC10).
     final today = ref.watch(todayProvider);
     final isCurrentYear = year == today.year;
+    final groups = homePracticeGroups(
+      data,
+      today: isCurrentYear ? today : null,
+      plans: plans.requireValue,
+    );
     return ListView(
-      // Room below the last row for the "Log work" button.
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      // Room below the last row for the "Log work" button (H6).
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.screenEdge,
+        AppSpace.screenEdge,
+        AppSpace.screenEdge,
+        homeListBottomPadding,
+      ),
       children: [
         if (coverageWarning(data.coveredActivities) != null) ...[
           CoverageBanner(activities: data.coveredActivities),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.l),
         ],
-        ThreeOfSevenCard(result: threeOfSeven),
-        // The year's annual report, for the year shown (S06-7 AC1).
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            key: const ValueKey('open-annual-report'),
-            onPressed: () =>
-                context.push(AppRoutes.annualReport(propertyId, year)),
-            icon: const Icon(Icons.description_outlined),
-            label: const Text(annualReportLabel),
-          ),
+        // The year's annual report is a row of the card (S08-10 H5;
+        // S06-7 AC1).
+        ThreeOfSevenCard(
+          result: threeOfSeven,
+          onOpenReport: () =>
+              context.push(AppRoutes.annualReport(propertyId, year)),
         ),
         // A caution-level Recommendation based on the 3-of-7 rule, no
         // longer in the error color (S02-19 AC7).
         if (onTrack != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.l),
           AdviceView(
             onTrack,
             key: const ValueKey('on-track-warning'),
             placement: AdvicePlacement.banner,
           ),
         ],
-        if (isCurrentYear) ...[
-          const SizedBox(height: 24),
-          ScheduledSection(
-            key: const ValueKey('scheduled-this-month'),
-            month: today.month,
-            items: scheduledThisMonthOf(data, today),
-          ),
-          if (overduePracticesOf(data, today, plans: plans.requireValue)
-              case final overdue when overdue.isNotEmpty)
-            OverdueSection(
-              key: const ValueKey('overdue-practices'),
-              items: overdue,
+        const SizedBox(height: AppSpace.xl),
+        Row(
+          children: [
+            Expanded(child: _SectionTitle(plannedPracticesTitle)),
+            // The months are the agenda's (H1).
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.s),
+              child: TextButton(
+                key: const ValueKey('see-all-in-agenda'),
+                onPressed: () => context.push(AppRoutes.schedule),
+                child: const Text(seeAllInAgendaLabel),
+              ),
             ),
-        ],
-        const SizedBox(height: 24),
-        _SectionTitle('Planned practices'),
+          ],
+        ),
         // A plan can be saved with no practices (S02-19 AC12).
-        if (data.practiceGroups.isEmpty)
+        if (groups.isEmpty)
           Padding(
             key: const ValueKey('no-practices'),
             padding: const EdgeInsets.only(bottom: 16),
             child: Text(noPracticesMessage(year)),
           ),
-        for (final group in data.practiceGroups)
+        for (final group in groups)
           _GroupCard(
             key: ValueKey('practices-${group.activity.name}'),
             title: group.activity.label,
             children: [
-              for (final progress in group.items)
+              for (final row in group.rows)
                 PracticeRow(
-                  key: ValueKey('practice-${progress.practice.practiceKey}'),
-                  progress: progress,
-                  onMarkDone: () => markDone(progress.practice.practiceKey),
-                  onUndo: () => undo(progress.practice.practiceKey),
+                  key: ValueKey('practice-${row.practiceKey}'),
+                  row: row,
+                  onTap: () => logShownYearPractice(context, row.practiceKey),
+                  onMarkDone: () => markDone(row.practiceKey),
+                  onUndo: () => undo(row.practiceKey),
                 ),
             ],
           ),
@@ -234,11 +261,12 @@ class _UnplannedSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 8),
-        _SectionTitle('Unplanned work'),
+        _SectionTitle(unplannedWorkLabel),
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
           child: Text(
-            'Unplanned work may not count until your plan is amended.',
+            "Work that isn't in the plan may not count until your plan is "
+            'amended.',
           ),
         ),
         _GroupCard(

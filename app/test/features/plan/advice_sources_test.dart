@@ -3,6 +3,10 @@
 // acreage note's source, and the catalog default window's Recommendation.
 //
 // Reads use plain queries (see the note in test/support/test_app.dart).
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,6 +29,7 @@ import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 final _references = diskReferences();
 final _ruleTitle = _references.byId(ReferenceIds.threeOfSevenRule)!.title;
@@ -164,6 +169,31 @@ Future<void> chooseMonth(
 void main() {
   group('S02-19 AC5: the 3-of-7 card cites its source', () {
     testWidgets(
+      'S08-6 H3: under the answer the card shows the short "Source" link, '
+      'not the Tax Code citation',
+      (tester) async {
+        useTallScreen(tester);
+        final app = TestApp();
+        final property = await app.addProperty('Home Ranch');
+        await app.setLastProperty(property.id);
+        final (_, practices) = await app.addPlan(
+          property.id,
+          practices: fourPractices(),
+        );
+        await logAc2Data(app, property, practices, 2026);
+        await app.pump(tester);
+        expect(
+          inFinder(threeOfSevenCard(), sourceLink('Source: $_ruleTitle')),
+          findsOneWidget,
+        );
+        expect(
+          inFinder(threeOfSevenCard(), find.textContaining('Tax Code')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
       'S02-19 AC5 (S01-10 AC2): "Source: <title>" shows under the status line, the counts are unchanged, and it opens 96-354',
       (tester) async {
         useTallScreen(tester);
@@ -178,7 +208,7 @@ void main() {
         await logAc2Data(app, property, practices, 2026);
         await app.pump(tester);
 
-        final link = find.text('Source: $_ruleTitle');
+        final link = sourceLink('Source: $_ruleTitle');
         expect(inFinder(threeOfSevenCard(), link), findsOneWidget);
         expect(find.text('2 of 7'), findsOneWidget);
         final status = find.text('Not met yet, 1 more needed');
@@ -196,7 +226,7 @@ void main() {
           'Met',
         );
 
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(opener.opened, [_ruleUrl]);
       },
     );
@@ -230,12 +260,9 @@ void main() {
           ),
           findsOneWidget,
         );
+        expect(inFinder(banner, find.byIcon(Icons.info)), findsOneWidget);
         expect(
-          inFinder(banner, find.byIcon(Icons.warning_amber)),
-          findsOneWidget,
-        );
-        expect(
-          inFinder(banner, find.text('Based on: $_ruleTitle')),
+          inFinder(banner, sourceLink('Based on: $_ruleTitle')),
           findsOneWidget,
         );
         final scheme = Theme.of(tester.element(banner)).colorScheme;
@@ -276,10 +303,13 @@ void main() {
           findsOneWidget,
         );
         expect(
-          inFinder(banner, find.text('Based on: $_ruleTitle')),
+          inFinder(banner, sourceLink('Based on: $_ruleTitle')),
           findsOneWidget,
         );
-        expect(boxColor(tester, banner), scheme.errorContainer);
+        // 2026-12-21 (S08-1, Q288): error-level advice is the amber box
+        // too; red is kept for what blocks a save.
+        expect(boxColor(tester, banner), scheme.tertiaryContainer);
+        expect(boxColor(tester, banner), isNot(scheme.errorContainer));
       },
     );
 
@@ -308,9 +338,9 @@ void main() {
         );
         expect(save.onPressed, isNotNull);
 
-        await tapVisible(
+        await openSource(
           tester,
-          inFinder(banner, find.text('Based on: $_ruleTitle')),
+          inFinder(banner, sourceLink('Based on: $_ruleTitle')),
         );
         expect(opener.opened, [_ruleUrl]);
       },
@@ -330,13 +360,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          inFinder(banner, find.text('Based on: $_ruleTitle')),
+          inFinder(banner, sourceLink('Based on: $_ruleTitle')),
           findsOneWidget,
         );
-        expect(
-          inFinder(banner, find.byIcon(Icons.warning_amber)),
-          findsOneWidget,
-        );
+        expect(inFinder(banner, find.byIcon(Icons.info)), findsOneWidget);
 
         expect(
           inFinder(
@@ -353,13 +380,10 @@ void main() {
           inFinder(onTrack(), find.text(recommendationLabel)),
           findsOneWidget,
         );
-        expect(
-          inFinder(onTrack(), find.byIcon(Icons.warning_amber)),
-          findsOneWidget,
-        );
+        expect(inFinder(onTrack(), find.byIcon(Icons.info)), findsOneWidget);
         expect(inFinder(onTrack(), find.byIcon(Icons.schedule)), findsNothing);
         expect(
-          inFinder(onTrack(), find.text('Based on: $_ruleTitle')),
+          inFinder(onTrack(), sourceLink('Based on: $_ruleTitle')),
           findsOneWidget,
         );
         final scheme = Theme.of(tester.element(onTrack())).colorScheme;
@@ -439,21 +463,21 @@ void main() {
           );
           final link = inFinder(
             wildlife,
-            find.text('Source: $_guidelinesTitle'),
+            sourceLink('Source: $_guidelinesTitle'),
           );
           expect(link, findsOneWidget);
-          await tapVisible(tester, link);
+          await openSource(tester, link);
           expect(opener.opened, [_guidelinesUrl]);
 
           // The helper (at or above the range) isn't the note: no link.
           await tester.enterText(field('Wildlife acres'), '20');
           await tester.pumpAndSettle();
-          expect(find.text('Source: $_guidelinesTitle'), findsNothing);
+          expect(sourceLink('Source: $_guidelinesTitle'), findsNothing);
 
           await tester.enterText(field('Wildlife acres'), '10');
           await tester.pumpAndSettle();
           if (screen == 'form') {
-            await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+            await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
           } else {
             await tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
             expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
@@ -500,7 +524,7 @@ void main() {
         await chooseMonth(tester, 'Window ends', 'Mar');
         expect(catalogAdvice(), findsOneWidget, reason: 'the default again');
 
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         final saved = (await app.plans.getPractices(draft.id)).single;
         expect(saved.catalogKey, 'prescribed_burning');
@@ -567,10 +591,10 @@ void main() {
         expect(inFinder(advice, find.text(recommendationLabel)), findsNothing);
         final link = inFinder(
           advice,
-          find.text('Source: Prescribed burning in the Edwards Plateau'),
+          sourceLink('Source: Prescribed burning in the Edwards Plateau'),
         );
         expect(link, findsOneWidget);
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(opener.opened, [
           Uri.parse('https://tpwd.texas.gov/burning.pdf#page=14'),
         ]);
@@ -591,9 +615,9 @@ void main() {
         );
         expect(catalogWindowSourcedText, contains("app's starter catalog"));
         expect(catalogWindowSourcedText, contains("See TPWD's guidance"));
-        final link = inFinder(advice, find.text('Source: ${first.title}'));
+        final link = inFinder(advice, sourceLink('Source: ${first.title}'));
         expect(link, findsOneWidget);
-        await tapVisible(tester, link);
+        await openSource(tester, link);
         expect(opener.opened, [first.uri]);
       },
     );

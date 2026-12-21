@@ -138,6 +138,11 @@ const cancelLabel = 'Cancel';
 /// The button that discards an edit (S02-13 AC12).
 const discardLabel = 'Discard';
 
+/// Work logged for no practice of the plan (PLN-11): the heading on Home,
+/// the row of "Pick a practice" and its screen's title. Plain words (S08-8
+/// L6, 2026-12-21); was "Unplanned work".
+const unplannedWorkLabel = "Work that isn't in the plan";
+
 /// The title of the dialog that offers to discard an unchanged edit
 /// (S03-30 AC2).
 const discardUnchangedEditTitle = 'Discard this edit?';

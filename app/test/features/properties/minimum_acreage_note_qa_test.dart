@@ -2,6 +2,8 @@
 // with the real ecoregions.json from S02-2, read from disk and parsed as a
 // fixture. AC1–AC4 (the total-acres rules) are being reworked under NFR-15
 // and are not checked here. Reads use plain queries.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'dart:convert';
 import 'dart:io';
 
@@ -167,10 +169,7 @@ void main() {
         expect(_noticeText(tester), expected, reason: '"$text"');
         expect(_hasInfoIcon(), icon, reason: '"$text"');
         expect(
-          find.descendant(
-            of: _wildlife(),
-            matching: find.byIcon(Icons.warning_amber),
-          ),
+          find.descendant(of: _wildlife(), matching: find.byIcon(Icons.info)),
           findsNothing,
         );
         final focused = tester.widget<EditableText>(

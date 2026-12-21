@@ -7,6 +7,7 @@ import '../../core/app/backup.dart';
 import '../../core/app/today.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/widgets/system_bar.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The screen's title and the menu item that opens it, on Home and the
 /// Properties tab.
@@ -172,6 +173,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Replace'),
           ),
@@ -208,7 +210,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             : ListView(
                 padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
                 children: [
-                  Text(exportDescription, style: theme.textTheme.bodyLarge),
+                  Text(exportDescription, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: busy ? null : _export,
@@ -220,9 +222,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  Text(restoreDescription, style: theme.textTheme.bodyLarge),
+                  Text(restoreDescription, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
+                    style: destructiveOutlinedStyle(context),
                     onPressed: busy ? null : _restore,
                     icon: const Icon(Icons.settings_backup_restore),
                     label: Text(switch (_busy) {

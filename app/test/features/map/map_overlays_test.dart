@@ -723,6 +723,8 @@ void main() {
                 statusCards: [card(0, 300, [])],
                 bottomCard: null,
                 buttons: MapButtons(
+                  // S08-12 (2026-12-21): "+" and "−" on, the full stack.
+                  zoomButtons: true,
                   controller: controller,
                   last: button(tips[2]),
                   more: [for (final tip in tips.skip(3)) button(tip)],
