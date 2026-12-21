@@ -1,6 +1,8 @@
 // S02-8 AC2–AC4 and AC6–AC8: wildlife acres limited to total acres, and the
 // ecoregion's minimum acreage note, on the property form and the wizard's
 // property step, with fixture ecoregion data (not the real values).
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -147,7 +149,7 @@ void main() {
       );
       expect(errorOf(tester, 'Total acres'), isNull);
       expect(errorOf(tester, 'Wildlife acres'), isNull);
-      await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
       expect(errorOf(tester, 'Total acres'), 'Enter the total acres');
       expect(appBarText('Edit property'), findsOneWidget);
       final stored = (await app.properties.getById(property.id))!;
@@ -193,7 +195,7 @@ void main() {
           find.descendant(of: field, matching: find.byIcon(Icons.info_outline)),
           findsOneWidget,
         );
-        expect(find.byIcon(Icons.warning_amber), findsNothing);
+        expect(find.byIcon(Icons.info), findsNothing);
         final style = tester.widget<Text>(notice()).style!;
         final scheme = Theme.of(tester.element(notice())).colorScheme;
         expect(style.color, scheme.onSurfaceVariant);
@@ -232,7 +234,7 @@ void main() {
 
         await typeInto(tester, 'Wildlife acres', '10');
         if (screen == 'form') {
-          await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+          await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
         } else {
           await tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
           expect(find.text('Step 3 of 5: Activities'), findsOneWidget);

@@ -126,7 +126,7 @@ void main() {
         await pushTo(tester, AppRoutes.logPractice(key));
         photos.app.picker.nextFiles = [pickedFile('Invoice.pdf')];
         await tapButton(tester, 'Attach files');
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         final entry =
             (await photos.db.select(photos.db.logEntries).get()).single;

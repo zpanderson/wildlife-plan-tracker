@@ -1,3 +1,5 @@
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
@@ -154,7 +156,7 @@ void main() {
 
   group('S01-10 AC4: the coverage banner above the 3-of-7 card', () {
     final cases = {
-      3: (Icons.warning_amber, 'If any one of them is missed in a year'),
+      3: (Icons.info, 'If any one of them is missed in a year'),
       2: (Icons.error_outline, "It doesn't meet the minimum of 3."),
     };
     for (final MapEntry(key: count, value: (icon, text)) in cases.entries) {
@@ -199,7 +201,7 @@ void main() {
       expect(find.textContaining('This plan covers'), findsNothing);
       // The on-track warning (a caution since S02-19 AC7) may show in
       // November; the coverage banner doesn't.
-      for (final icon in [Icons.warning_amber, Icons.error_outline]) {
+      for (final icon in [Icons.info, Icons.error_outline]) {
         expect(
           find.descendant(
             of: find.byType(CoverageBanner),

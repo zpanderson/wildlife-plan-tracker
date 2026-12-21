@@ -4,9 +4,11 @@
 // "Finish" (AC9), nothing lost (AC10), and D48's check (AC16). A count
 // that crosses midnight is tested in both zones (the sprint's dates rule).
 // S07-26: the undo bar after a chip's tap (AC1, AC2) and after "Set the
-// count" (AC3 to AC5).
+// count" (AC3 to AC5). S08-3: the tally's own theme in a light phone (C1),
+// the bottom row (C3) and the larger labels (C4).
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -412,10 +414,9 @@ void main() {
       expect(counts[boars], 3);
     });
 
-    testWidgets('S07-9 AC6: the last chip "+" ("Count another species") '
-        'opens the species picker, and the species picked is counted', (
-      tester,
-    ) async {
+    testWidgets('S07-9 AC6: "+ Species" ("Count another species", the '
+        'last chip until S08-3) opens the species picker, and the species '
+        'picked is counted', (tester) async {
       useTallScreen(tester);
       final (ranch, entryId) = await openTally(tester);
       final survey = await liveSurveyOf(ranch.app, entryId);
@@ -433,10 +434,16 @@ void main() {
       );
       expect(tally, findsOneWidget);
       expect(chipText(tester, 'coyote'), 'Coyote 1');
-      // "+" stays last.
+      // 2026-12-21 (S08-3, C3): "+" moved from the end of the chips to the
+      // bottom row, as "+ Species"; it stays after the chips, below them
+      // and below the buttons.
       expect(
-        tester.getTopLeft(addSpeciesChip).dx,
-        greaterThan(tester.getTopLeft(tallyChip('coyote')).dx),
+        tester.getTopLeft(addSpeciesChip).dy,
+        greaterThan(tester.getRect(tallyChip('coyote')).bottom),
+      );
+      expect(
+        tester.getTopLeft(addSpeciesChip).dy,
+        greaterThanOrEqualTo(tester.getRect(tallyButton(fawnClass)).bottom),
       );
       expect(await liveCounts(ranch, survey.id), {
         (speciesKey: 'coyote', classKey: 'unidentified'): 1,
@@ -1043,6 +1050,113 @@ void main() {
           '_TallyScreenState._setCount',
         ),
       );
+    });
+  });
+
+  group('S08-3: the tally reads its own theme; the bottom row; labels', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('S08-3 C1: with a ${brightness.name} phone, the top line '
+          "and the undo bar are painted in the tally's own colors, at least "
+          '4.5 to 1 on black, and its dialogs are dark (Q287)', (tester) async {
+        useTallScreen(tester);
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        await openTally(tester, counts: {deerDoes: 3});
+        final scheme = tallyTheme.colorScheme;
+        final topColor = tester.widget<Text>(tallyTopLine).style!.color!;
+        expect(topColor, scheme.onSurfaceVariant);
+        expect(contrast(topColor, Colors.black), greaterThan(4.5));
+
+        await tapAndSettle(tester, tallyButton(doeClass));
+        final bar = tester.widget<Material>(undoBar);
+        expect(bar.color, scheme.surfaceContainerHigh);
+        final undoColor = tester
+            .widget<Text>(find.byKey(const ValueKey('tally-undo-text')))
+            .style!
+            .color!;
+        expect(undoColor, scheme.onSurface);
+        expect(contrast(undoColor, bar.color!), greaterThan(4.5));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        await longPressAndSettle(tester, tallyButton(doeClass));
+        expect(
+          Theme.of(tester.element(find.byType(AlertDialog))).brightness,
+          Brightness.dark,
+        );
+        await tapAndSettle(tester, setCountCancel);
+        await tapAndSettle(tester, finishButton);
+        expect(
+          Theme.of(tester.element(find.byType(AlertDialog))).brightness,
+          Brightness.dark,
+        );
+        await tapAndSettle(tester, finishKeep);
+      });
+    }
+
+    testWidgets('S08-3 C3: "Finish" is no longer in the app bar; "+ Species" '
+        '(with the word) and a wider "Finish" share the bottom row under the '
+        'buttons, both outlined and 56 dp tall', (tester) async {
+      useTallScreen(tester);
+      await openTally(tester, counts: {hogsUnknown: 2});
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: finishButton),
+        findsNothing,
+      );
+      expect(tester.widget(finishButton), isA<OutlinedButton>());
+      expect(
+        find.descendant(
+          of: addSpeciesChip,
+          matching: find.byType(OutlinedButton),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: addSpeciesChip, matching: find.text('Species')),
+        findsOneWidget,
+      );
+      final finish = tester.getRect(finishButton);
+      final species = tester.getRect(addSpeciesChip);
+      final buttons = tester.getRect(tallyButton(unidentifiedClass));
+      expect(finish.top, species.top);
+      expect(finish.height, greaterThanOrEqualTo(56));
+      expect(species.height, greaterThanOrEqualTo(56));
+      expect(finish.width, greaterThan(species.width));
+      expect(species.right, lessThan(finish.left));
+      expect(finish.top, greaterThan(buttons.bottom));
+      // The other species' chips moved above the buttons.
+      expect(
+        tester.getRect(tallyChip('feral_hog')).bottom,
+        lessThanOrEqualTo(tester.getRect(tallyButton(buckClass)).top),
+      );
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    });
+
+    testWidgets("S08-3 C4: a button's label is 22 sp and its number 48 sp, "
+        'both full white', (tester) async {
+      useTallScreen(tester);
+      await openTally(tester);
+      final label = tester.widget<Text>(
+        find.descendant(
+          of: tallyButton(buckClass),
+          matching: find.text('Buck'),
+        ),
+      );
+      final number = tester.widget<Text>(
+        find.descendant(
+          of: tallyButton(buckClass),
+          matching: find.byKey(const ValueKey('tally-button-count')),
+        ),
+      );
+      expect(label.style!.fontSize, 22);
+      expect(label.style!.color, Colors.white);
+      expect(number.style!.fontSize, 48);
+      expect(number.style!.color, Colors.white);
     });
   });
 

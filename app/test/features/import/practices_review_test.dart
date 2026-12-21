@@ -1,3 +1,5 @@
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,7 +100,7 @@ String fieldText(WidgetTester tester, String label) =>
     tester.widget<TextFormField>(field(label)).controller!.text;
 
 Future<void> saveEditor(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 Future<void> next(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
@@ -533,10 +535,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(
-            of: advice,
-            matching: find.byIcon(Icons.warning_amber),
-          ),
+          find.descendant(of: advice, matching: find.byIcon(Icons.info)),
           findsOneWidget,
         );
         expect(

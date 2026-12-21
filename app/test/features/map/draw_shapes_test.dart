@@ -483,7 +483,7 @@ void main() {
       );
 
       await choose(tester, typeField, 'Food plot');
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(find.byType(FeatureFormScreen), findsNothing);
       expect(find.text('Food plot 1 added'), findsOneWidget);
@@ -638,7 +638,7 @@ void main() {
       expect(barText(tester, 'drawing-measure'), '264.3 acres');
       await tapBar(tester, 'Finish');
       await choose(tester, typeField, 'Pasture');
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       final stored = await drawnFeature(map);
       expect(stored.type, 'pasture');
@@ -677,7 +677,7 @@ void main() {
       expect(barText(tester, 'drawing-measure'), '7.7 acres');
       await tapBar(tester, 'Finish');
       await choose(tester, typeField, 'Food plot');
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       final stored = await drawnFeature(map);
       final shape = readGeometry(stored.geometry).geometry! as AreaGeometry;

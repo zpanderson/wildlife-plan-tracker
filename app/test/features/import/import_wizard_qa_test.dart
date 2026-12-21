@@ -4,6 +4,8 @@
 // very long text.
 //
 // Reads use plain queries (see the note in test/support/test_app.dart).
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -597,7 +599,7 @@ void main() {
         ]) {
           await tapVisible(tester, checkbox(activity));
         }
-        expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+        expect(find.byIcon(Icons.info), findsOneWidget);
         expect(find.textContaining('covers 3 of the 7'), findsOneWidget);
 
         await next(tester);
@@ -628,7 +630,7 @@ void main() {
         }
         expect(find.textContaining('This plan covers'), findsNothing);
         await tapVisible(tester, checkbox(Activity.values.first));
-        expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+        expect(find.byIcon(Icons.info), findsOneWidget);
         for (final activity in Activity.values.skip(1).take(3)) {
           await tapVisible(tester, checkbox(activity));
         }

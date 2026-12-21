@@ -103,10 +103,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Choose from gallery'));
         await frames(tester);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await frames(tester);
         expect(
-          find.widgetWithText(TextButton, 'Saving photos…'),
+          find.widgetWithText(FilledButton, 'Saving photos…'),
           findsOneWidget,
         );
 
@@ -165,10 +165,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Choose from gallery'));
         await frames(tester);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await frames(tester);
-        final saving = find.widgetWithText(TextButton, 'Saving photos…');
-        expect(tester.widget<TextButton>(saving).onPressed, isNull);
+        final saving = find.widgetWithText(FilledButton, 'Saving photos…');
+        expect(tester.widget<FilledButton>(saving).onPressed, isNull);
         await tester.tap(saving, warnIfMissed: false);
         await frames(tester);
         photos.intake.hold!.complete();
@@ -245,7 +245,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.pageBack();
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         final after = (await photos.rowsOfEntry(entry.id)).single;
         expect(after.updatedAt, rows[0].updatedAt, reason: 'nothing written');
@@ -273,7 +273,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.pageBack();
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(find.text('Entry updated'), findsNothing);
       },
@@ -313,7 +313,7 @@ void main() {
         await photos.onEntry(property.id, entry.id, [
           preparedPhoto(property.id),
         ]);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(find.text("The entry couldn't be saved."), findsOneWidget);
         final stored = (await photos.app.entries.getEntry(entry.id))!;
@@ -372,7 +372,7 @@ void main() {
         photos.galleryGives(['b.jpg']);
         await addPhotosVia(tester, 'Choose from gallery');
         expect(photos.source.galleryLimits.last, 1);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(find.text('Entry updated'), findsOneWidget);
         expect(

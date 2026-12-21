@@ -207,7 +207,7 @@ String? selectedText(WidgetTester tester, Finder field) {
 }
 
 Future<void> save(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, FeatureFormTexts.save));
+  await tester.tap(find.widgetWithText(FilledButton, FeatureFormTexts.save));
   await tester.pumpAndSettle();
 }
 
@@ -920,14 +920,17 @@ void main() {
       map.surface.longPress(p(30.76, -98.69));
       await tester.pumpAndSettle();
       await choose(tester, typeField, 'Feeder');
-      final saveButton = find.widgetWithText(TextButton, FeatureFormTexts.save);
+      final saveButton = find.widgetWithText(
+        FilledButton,
+        FeatureFormTexts.save,
+      );
       await tester.tap(saveButton);
       await tester.tap(saveButton, warnIfMissed: false);
       // The save is done and the form is closing: Save stays disabled.
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 20));
         if (saveButton.evaluate().isNotEmpty) {
-          expect(tester.widget<TextButton>(saveButton).onPressed, isNull);
+          expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
           await tester.tap(saveButton, warnIfMissed: false);
         }
       }

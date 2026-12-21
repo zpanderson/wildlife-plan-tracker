@@ -8,13 +8,33 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/address_lookup.dart';
+import 'package:wildlife_plan_tracker/core/widgets/action_bar.dart';
 
 import '../../support/property_helpers.dart';
 import '../../support/test_app.dart';
 import '../map/map_overlays_layout_test.dart' show useLargeText;
 
 const _keyboard = 280.0;
-const _keyboardTop = 640 - _keyboard;
+
+/// See [_phone].
+const _barRoom = 640.0 + 73;
+
+/// The bottom of the room: the top of the form's Save bar, which rides on
+/// the keyboard (2026-12-21, S08-2, L1: Save moved from the app bar to a
+/// bar above the keyboard; until then the room ended at the keyboard's
+/// top).
+double _roomBottom(WidgetTester tester) {
+  final bar = tester.getRect(
+    find.descendant(
+      of: find.byType(BottomActionBar),
+      matching: find.byKey(const ValueKey('bottom-action-bar')),
+    ),
+  );
+  final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  expect(bar.bottom, moreOrLessEquals(screen - _keyboard));
+  return bar.top;
+}
+
 const _heading = 'Suggested addresses, from Google';
 const _hide = 'Hide suggestions';
 
@@ -73,15 +93,24 @@ double _roomTop(WidgetTester tester) =>
     tester.getRect(find.byType(AppBar)).bottom;
 
 bool _inRoom(WidgetTester tester, Rect rect) =>
-    rect.top >= _roomTop(tester) - 0.01 && rect.bottom <= _keyboardTop + 0.01;
+    rect.top >= _roomTop(tester) - 0.01 &&
+    rect.bottom <= _roomBottom(tester) + 0.01;
 
 EditableText _editable(WidgetTester tester, Finder field) =>
     tester.widget<EditableText>(
       find.descendant(of: field, matching: find.byType(EditableText)),
     );
 
-Future<TestApp> _phone(WidgetTester tester, {double scale = 1}) async {
-  await useLargeText(tester, phone: const Size(360, 640), scale: scale);
+/// The phone, [height] dp tall. [_barRoom] is 640 plus the Save bar's
+/// 73 dp (2026-12-21, S08-2, L1): the room above the bar is then as it was
+/// above the keyboard, for the cases that need the list partly under the
+/// app bar.
+Future<TestApp> _phone(
+  WidgetTester tester, {
+  double scale = 1,
+  double height = 640,
+}) async {
+  await useLargeText(tester, phone: Size(360, height), scale: scale);
   tester.view.viewInsets = FakeViewPadding(
     bottom: _keyboard * tester.view.devicePixelRatio,
   );
@@ -297,7 +326,7 @@ void main() {
       // ends: the reveal must scroll.
       final position = _form(tester);
       position.jumpTo(
-        position.pixels + tester.getRect(street).bottom - _keyboardTop,
+        position.pixels + tester.getRect(street).bottom - _roomBottom(tester),
       );
       await tester.pump();
       final before = position.pixels;
@@ -329,7 +358,7 @@ void main() {
       'above the list slide down into view and "Add owner" stays put', (
     tester,
   ) async {
-    final app = await _phone(tester);
+    final app = await _phone(tester, height: _barRoom);
     app.addressLookup.answer('1234 County Road 102, TX 78643', _three);
     await openAdd(tester, app);
     await tapVisible(tester, find.text('Add owner'));
@@ -458,7 +487,7 @@ void main() {
       testWidgets('QA D04-7 D04-8: a $action in the list under Street address '
           'while City is being typed in, at ${scale}x text, leaves City in '
           'view', (tester) async {
-        final app = await _phone(tester, scale: scale);
+        final app = await _phone(tester, scale: scale, height: _barRoom);
         app.addressLookup.answer('1234 County Road 102, TX', _three);
         await openAdd(tester, app);
         await _streetList(tester, app);
@@ -504,7 +533,7 @@ void main() {
             'street while $where is being typed in leaves $where exactly '
             'where it was on every frame, with its focus, its text and its '
             'caret, and the street back in view above it', (tester) async {
-          final app = await _phone(tester, scale: scale);
+          final app = await _phone(tester, scale: scale, height: _barRoom);
           app.addressLookup.answer('1234 County Road 102, TX', _three);
           await openAdd(tester, app);
           final Finder street;

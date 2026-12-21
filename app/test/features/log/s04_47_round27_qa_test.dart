@@ -50,7 +50,7 @@ import 'log_work_test.dart' show storedEntries;
 
 Finder get _message => find.text(EntryTexts.savingWait);
 Finder get _logForm => find.byType(EntryFormScreen, skipOffstage: false);
-Finder get _save => find.widgetWithText(TextButton, 'Save');
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
 
 final _fix = LoggedFix.tryCreate(30.0051234, -97.9951234, 8)!;
 

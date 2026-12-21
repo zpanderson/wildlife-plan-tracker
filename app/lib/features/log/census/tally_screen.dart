@@ -57,12 +57,30 @@ void replaceWithTally(GoRouter router, String entryId) {
 }
 
 /// The theme the tally is built with (S07-9 AC2; D62): the app's dark
-/// theme, on a black ground, whatever the phone's theme.
+/// theme, on a black ground, whatever the phone's theme, with its text in
+/// full white (S08-3, C4). Everything the tally draws reads this theme,
+/// its top line and undo bar included, and so do its own dialogs (S08-3,
+/// C1; Q287: it stays dark at midday).
 final ThemeData tallyTheme = darkTheme.copyWith(
   scaffoldBackgroundColor: Colors.black,
-  colorScheme: darkTheme.colorScheme.copyWith(surface: Colors.black),
+  colorScheme: darkTheme.colorScheme.copyWith(
+    surface: Colors.black,
+    onSurface: Colors.white,
+  ),
   appBarTheme: const AppBarTheme(backgroundColor: Colors.black),
 );
+
+/// The tally's type (S08-3, C4): a tile's label at 22 sp, its number at
+/// 48 sp, both full white; they shrink only to fit (D47).
+abstract final class TallyType {
+  static const label = 22.0;
+  static const number = 48.0;
+}
+
+/// [child], a dialog over the tally, in the tally's theme (S08-3, C1): a
+/// dialog takes the theme of the context it was opened from, which is
+/// the phone's.
+Widget _inTallyTheme(Widget child) => Theme(data: tallyTheme, child: child);
 
 /// A token that is still current while its screen is mounted: after a
 /// tap's write, what changes only the tally's own numbers needs no more
@@ -92,9 +110,10 @@ final class _Tapped {
 /// and the four buttons' total; the undo bar names the last tap; the four
 /// buttons (the main species' buck, doe, fawn and unidentified, Q255) fill
 /// the lower two thirds, each adding one at a tap, with a short vibration;
-/// under them, a chip for each other species counted, and "+". A long
-/// press sets a count. "Finish" stores the end time and opens the count's
-/// Entry screen with its form on top.
+/// above them, a chip for each other species counted; under them, "+
+/// Species" and "Finish" (S08-3). A long press sets a count. "Finish"
+/// stores the end time and opens the count's Entry screen with its form on
+/// top.
 ///
 /// Every tap is a row once its write commits (D58): the number changes
 /// first, and a write that fails steps it back. Leaving the tally any
@@ -284,8 +303,9 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
     try {
       value = await showDialog<int>(
         context: context,
-        builder: (_) =>
-            _SetCountDialog(label: label, current: current, min: others),
+        builder: (_) => _inTallyTheme(
+          _SetCountDialog(label: label, current: current, min: others),
+        ),
       );
     } finally {
       _cover(false);
@@ -369,21 +389,23 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
     try {
       finish = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text(TallyTexts.finishTitle),
-          content: Text(TallyTexts.finishMessage(end)),
-          actions: [
-            TextButton(
-              key: const ValueKey('tally-finish-keep'),
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text(TallyTexts.keepCounting),
-            ),
-            TextButton(
-              key: const ValueKey('tally-finish-confirm'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text(TallyTexts.finish),
-            ),
-          ],
+        builder: (context) => _inTallyTheme(
+          AlertDialog(
+            title: const Text(TallyTexts.finishTitle),
+            content: Text(TallyTexts.finishMessage(end)),
+            actions: [
+              TextButton(
+                key: const ValueKey('tally-finish-keep'),
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text(TallyTexts.keepCounting),
+              ),
+              TextButton(
+                key: const ValueKey('tally-finish-confirm'),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text(TallyTexts.finish),
+              ),
+            ],
+          ),
         ),
       );
     } finally {
@@ -450,26 +472,19 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
 
   @override
   Widget build(BuildContext context) {
-    final survey = ref.watch(entryCensusProvider(widget.entryId));
-    final surveyId = survey.value?.survey?.id;
     return Theme(
       data: tallyTheme,
       child: ScaffoldMessenger(
         key: _messengerKey,
         child: Scaffold(
+          // "Finish" is in the bottom row, under the thumb (S08-3, C3).
           appBar: AppBar(
             leading: _leading(context),
             title: Text(censusKindLabel(CensusKind.count)),
-            actions: [
-              if (surveyId != null)
-                TextButton(
-                  key: const ValueKey('tally-finish'),
-                  onPressed: _finishing ? null : () => _finish(surveyId),
-                  child: const Text(TallyTexts.finish),
-                ),
-            ],
           ),
-          body: SafeArea(top: false, child: _body(context)),
+          // A Builder, so the body reads the tally's theme, not the
+          // phone's (S08-3, C1).
+          body: SafeArea(top: false, child: Builder(builder: _body)),
         ),
       ),
     );
@@ -535,8 +550,10 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
     final last = _taps.lastOrNull;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The buttons and the chips fill the lower two thirds and keep
-        // their size at any text size; the top line scrolls (D47).
+        // The buttons and the bottom row ("+ Species", "Finish") fill the
+        // lower two thirds and keep their size at any text size; the top
+        // line scrolls (D47). The chips of other species sit above the
+        // buttons, in the top third (S08-3, C3).
         final lower = constraints.maxHeight * 2 / 3;
         return Column(
           children: [
@@ -557,6 +574,21 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
               _UndoBar(
                 text: undoBarText(last.label, last.after),
                 onUndo: _finishing ? null : _undoLast,
+              ),
+            if (chips.isNotEmpty)
+              SizedBox(
+                height: _chipsHeight,
+                child: ListView(
+                  key: const ValueKey('tally-chips'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  children: [
+                    for (final key in chips) _chip(survey.id, list, key, shown),
+                  ],
+                ),
               ),
             SizedBox(
               height: lower,
@@ -588,30 +620,13 @@ class _TallyScreenState extends ConsumerState<TallyScreen>
                       ),
                     ),
                   ),
-                  SizedBox(
-                    height: _chipsHeight,
-                    child: ListView(
-                      key: const ValueKey('tally-chips'),
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      children: [
-                        for (final key in chips)
-                          _chip(survey.id, list, key, shown),
-                        _TallyChip(
-                          key: const ValueKey('tally-chip-add'),
-                          tooltip: TallyTexts.countAnotherSpecies,
-                          onTap: () => _addSpecies(
-                            propertyId: row.propertyId,
-                            surveyId: survey.id,
-                            mainKey: mainKey,
-                          ),
-                          child: const Icon(Icons.add),
-                        ),
-                      ],
+                  _BottomRow(
+                    onSpecies: () => _addSpecies(
+                      propertyId: row.propertyId,
+                      surveyId: survey.id,
+                      mainKey: mainKey,
                     ),
+                    onFinish: _finishing ? null : () => _finish(survey.id),
                   ),
                 ],
               ),
@@ -789,16 +804,20 @@ class _CountButton extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // S08-3 (C4): the label is what the eye aims by.
                     Text(
                       label,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontSize: TallyType.label,
+                        fontWeight: FontWeight.w500,
+                        color: scheme.onSurface,
                       ),
                     ),
                     Text(
                       '$count',
                       key: const ValueKey('tally-button-count'),
-                      style: theme.textTheme.displaySmall?.copyWith(
+                      style: theme.textTheme.displayMedium?.copyWith(
+                        fontSize: TallyType.number,
                         color: scheme.onSurface,
                       ),
                     ),
@@ -813,7 +832,73 @@ class _CountButton extends StatelessWidget {
   }
 }
 
-/// A chip of the row under the buttons (AC6): another species' name and
+/// The bottom row (S08-3, C3): "+ Species" and a wide "Finish", both
+/// outlined and [AppSpace.primaryAction] tall, under the thumb. Their
+/// words shrink to fit rather than the buttons (D47).
+class _BottomRow extends StatelessWidget {
+  const _BottomRow({required this.onSpecies, required this.onFinish});
+
+  final VoidCallback onSpecies;
+  final VoidCallback? onFinish;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = OutlinedButton.styleFrom(
+      minimumSize: const Size(AppSpace.minTarget, AppSpace.primaryAction),
+      foregroundColor: scheme.onSurface,
+      side: BorderSide(color: scheme.outline),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+    );
+    Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, child: child);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: SizedBox(
+        height: AppSpace.primaryAction,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 2,
+              child: KeyedSubtree(
+                key: const ValueKey('tally-chip-add'),
+                child: Tooltip(
+                  message: TallyTexts.countAnotherSpecies,
+                  child: OutlinedButton(
+                    style: style,
+                    onPressed: onSpecies,
+                    child: fit(
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.add),
+                          SizedBox(width: AppSpace.s),
+                          Text(TallyTexts.species),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.s),
+            Expanded(
+              flex: 3,
+              child: OutlinedButton(
+                key: const ValueKey('tally-finish'),
+                style: style,
+                onPressed: onFinish,
+                child: fit(const Text(TallyTexts.finish)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A chip of the row above the buttons (AC6): another species' name and
 /// total, or "+". At least 48 dp high; its label shrinks to fit.
 class _TallyChip extends StatelessWidget {
   const _TallyChip({
@@ -821,18 +906,16 @@ class _TallyChip extends StatelessWidget {
     required this.child,
     required this.onTap,
     this.onLongPress,
-    this.tooltip,
   });
 
   final Widget child;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
-  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Widget chip = Material(
+    final chip = Material(
       color: scheme.surfaceContainerHigh,
       shape: StadiumBorder(side: BorderSide(color: scheme.outline)),
       clipBehavior: Clip.antiAlias,
@@ -859,9 +942,6 @@ class _TallyChip extends StatelessWidget {
         ),
       ),
     );
-    if (tooltip case final message?) {
-      chip = Tooltip(message: message, child: chip);
-    }
     return Padding(padding: const EdgeInsets.only(right: 8), child: chip);
   }
 }

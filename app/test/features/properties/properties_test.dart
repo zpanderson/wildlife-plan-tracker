@@ -17,7 +17,7 @@ Future<void> tapTab(WidgetTester tester, String label) async {
 }
 
 Future<void> save(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -64,7 +64,7 @@ void main() {
     expect(find.text('Add account number'), findsOneWidget);
     expect(find.text('Owners'), findsOneWidget);
     expect(find.text('Add owner'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Save'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
 
     await tapVisible(tester, find.text('Add account number'));
     expect(field('Account number'), findsOneWidget);
@@ -136,6 +136,9 @@ void main() {
       }
       await tapVisible(tester, find.text('Add owner'));
       await tester.enterText(field('Name').last, '');
+      // 2026-12-21 (S08-2, L1): as above; the Save bar now covers the
+      // form's foot, where that scroll would leave "Add owner".
+      await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Add owner'));
       await tester.enterText(field('Name').last, ' Pat Smith ');
       await save(tester);

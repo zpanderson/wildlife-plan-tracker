@@ -13,6 +13,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/reminders/chore_form.dart';
 import '../../core/domain/reminders/chore_reminders.dart';
+import '../../core/widgets/notice_banner.dart' show adviceCautionIcon;
 import '../../core/widgets/system_bar.dart';
 
 /// The screen's title (S03-4 AC6).
@@ -151,7 +152,7 @@ class _ChoreRow extends ConsumerWidget {
               child: Row(
                 children: [
                   Icon(
-                    Icons.warning_amber,
+                    adviceCautionIcon,
                     size: 18,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

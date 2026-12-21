@@ -1,11 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+/// The icon of advice that asks for attention: a filled "i", not a warning
+/// triangle (S08-1, ux-review.md 3.3).
+const adviceCautionIcon = Icons.info;
+
 /// How serious a [NoticeBanner] is.
 enum NoticeTone {
-  /// Something is wrong or not met (error colors).
+  /// Something blocks a save (error colors). Advice never uses it: red is
+  /// kept for what blocks (S08-1, Q288).
   error,
 
-  /// Worth attention (tertiary colors).
+  /// Advice worth attention: the advice amber (the scheme's tertiary
+  /// roles since S08-1).
   caution,
 
   /// For information (secondary colors).

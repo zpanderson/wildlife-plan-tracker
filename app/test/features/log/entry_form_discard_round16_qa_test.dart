@@ -321,9 +321,12 @@ void main() {
       await pushTo(tester, AppRoutes.logPractice(key));
       await _type(tester, 'Notes', 'Filled both feeders');
       await _addHeldPhoto(tester, photos);
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await _frames(tester, 3);
-      expect(find.widgetWithText(TextButton, savingPhotosLabel), findsWidgets);
+      expect(
+        find.widgetWithText(FilledButton, savingPhotosLabel),
+        findsWidgets,
+      );
 
       photos.app.notifications.tap(_payload(_homeOf(creek)));
       await _frames(tester);
@@ -371,10 +374,10 @@ void main() {
         await photos.pump(tester);
         await pushTo(tester, AppRoutes.logPractice(key));
         expect(_guards(tester).hasChanges, isFalse);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await _frames(tester, 3);
         expect(
-          find.widgetWithText(TextButton, findingPositionLabel),
+          find.widgetWithText(FilledButton, findingPositionLabel),
           findsOneWidget,
         );
         expect(_guards(tester).count, 1);

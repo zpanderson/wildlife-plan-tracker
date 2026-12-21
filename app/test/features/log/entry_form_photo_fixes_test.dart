@@ -90,10 +90,10 @@ void main() {
         photos.intake.hold = Completer<void>();
         photos.galleryGives(['a.jpg', 'b.jpg']);
         await _pickWhileSpinning(tester, 'Choose from gallery');
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await _frames(tester);
         expect(
-          find.widgetWithText(TextButton, 'Saving photos…'),
+          find.widgetWithText(FilledButton, 'Saving photos…'),
           findsOneWidget,
         );
 
@@ -101,7 +101,7 @@ void main() {
         await _frames(tester);
         expect(find.byType(AlertDialog), findsNothing);
         expect(
-          find.widgetWithText(TextButton, 'Saving photos…'),
+          find.widgetWithText(FilledButton, 'Saving photos…'),
           findsOneWidget,
           reason: 'still open',
         );
@@ -143,7 +143,7 @@ void main() {
         // waited for the photo with Save disabled; it now closes at once,
         // before the photo is ready, so there is no Save left to tap.
         expect(find.byType(PhotoSection), findsNothing, reason: 'closed');
-        expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+        expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
         expect(photos.intake.discarded, isEmpty, reason: 'not ready yet');
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();
@@ -188,7 +188,7 @@ void main() {
         }
         await tester.pageBack();
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         final after = (await photos.rowsOfEntry(entry.id)).single;
@@ -225,7 +225,7 @@ void main() {
         await tester.tap(find.text(kind).last);
         await tester.pumpAndSettle();
       }
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
 
       final after = await (photos.db.select(

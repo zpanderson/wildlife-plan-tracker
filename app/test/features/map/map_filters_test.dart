@@ -175,6 +175,29 @@ hilltop({bool plan = true}) async {
   return (map, property, features, practices);
 }
 
+/// Scrolls the filter sheet, at its end, back just far enough that no chip
+/// is cut by the sheet's top edge (2026-12-21, S08-1: with the 14 sp
+/// floor the year note is a line taller, and the end now cuts a chip row
+/// by a few dp; a cut row isn't a tap target the guideline can judge).
+Future<void> uncutChips(WidgetTester tester) async {
+  final sheet = find.byKey(const ValueKey('map-filters-sheet'));
+  final top = tester.getRect(sheet).top;
+  for (final chip in find.byType(RawChip).evaluate().toList()) {
+    final rect = tester.getRect(find.byWidget(chip.widget));
+    if (rect.top < top && rect.bottom > top) {
+      // A jump: a drag this short is under the touch slop.
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(of: sheet, matching: find.byType(Scrollable)),
+          )
+          .position;
+      position.jumpTo(position.pixels - (top - rect.top));
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
+}
+
 void main() {
   group('S03-13 AC1: the "Filters" sheet', () {
     testWidgets('S03-13 AC1: activities with their colors then "No '
@@ -451,7 +474,7 @@ void main() {
       expect(find.byType(FeatureSheet), findsOneWidget);
       expect(drawn(map), isEmpty);
       await tapSheetButton(tester, 'Log work here');
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(find.byType(FeatureSheet), findsOneWidget);
       expect(drawn(map), {feeder.info.id});
@@ -916,6 +939,7 @@ void main() {
           const Offset(0, -2000),
         );
         await tester.pumpAndSettle();
+        await uncutChips(tester);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
         handle.dispose();
@@ -1054,6 +1078,7 @@ void main() {
       // The sheet's end, where the switch is, as S03-13 AC8 checks it.
       await tester.drag(filtersSheet, const Offset(0, -2000));
       await tester.pumpAndSettle();
+      await uncutChips(tester);
       expect(
         tester.getSize(onlyWithWorkSwitch).height,
         greaterThanOrEqualTo(48),

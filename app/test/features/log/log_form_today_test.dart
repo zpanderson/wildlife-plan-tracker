@@ -137,7 +137,7 @@ void main() {
       final (app, _, added) = await scheduleApp();
       await app.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(added.first.practiceKey));
-      final save = find.widgetWithText(TextButton, 'Save');
+      final save = find.widgetWithText(FilledButton, 'Save');
       await tester.tap(save);
       await tester.tap(save, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -161,7 +161,7 @@ void main() {
           dateToday: true,
         ),
       );
-      final save = find.widgetWithText(TextButton, 'Save');
+      final save = find.widgetWithText(FilledButton, 'Save');
       await tester.tap(save);
       await tester.pumpAndSettle();
       // Before the fix, the first save threw "There is nothing to pop" here

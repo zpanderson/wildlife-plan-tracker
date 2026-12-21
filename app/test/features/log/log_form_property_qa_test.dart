@@ -167,7 +167,7 @@ void main() {
         );
         await _frames(tester);
         expect(find.text('Nest box setup'), findsWidgets);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await _frames(tester);
         expect(
           await app.settings.getValue(SettingKeys.lastPropertyId),

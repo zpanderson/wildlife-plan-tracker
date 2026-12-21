@@ -5,6 +5,8 @@
 // re-check with a broken bundled catalog.
 //
 // Reads use plain queries (see the note in test/support/test_app.dart).
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -121,7 +123,7 @@ Future<void> choose<T>(WidgetTester tester, String label, String item) async {
 }
 
 Future<void> saveEditor(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 Future<void> next(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
@@ -616,7 +618,7 @@ void main() {
         );
         await openWizard(app, tester);
 
-        expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+        expect(find.byIcon(Icons.info), findsOneWidget);
         expect(
           find.text(
             'This plan covers 3 of the 7 activities. If any one of them is '

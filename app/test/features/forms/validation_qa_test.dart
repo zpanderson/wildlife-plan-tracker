@@ -11,6 +11,8 @@
 // property step (S02-13), "Edit entry" (S02-14) and "Plan years" (S02-15).
 // The rows that S02-8 owns (total acres required with wildlife acres, and
 // the minimum acreage note) are left out: S02-8 is not built.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -123,7 +125,7 @@ String? dropdownError<T>(WidgetTester tester, String label) => tester
     )
     .errorText;
 
-Finder saveButton() => find.widgetWithText(TextButton, 'Save');
+Finder saveButton() => find.widgetWithText(FilledButton, 'Save');
 Finder nextButton() => find.widgetWithText(FilledButton, 'Next');
 
 bool hasFocus(WidgetTester tester, String label, {int index = 0}) => tester
@@ -701,7 +703,7 @@ void main() {
         expect(errorOf(tester, 'Name', index: 2), mOwnerRepeat);
         expectOnScreen(tester, field('Name').first, 700);
         expect(hasFocus(tester, 'Name'), isTrue);
-        expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
         final stored = (await app.properties.getById(property.id))!;
         expect(stored.name, 'N' * 101);
         expect(stored.owners, ['Jane Doe', 'jane doe']);
@@ -832,7 +834,7 @@ void main() {
           find.widgetWithText(DropdownButtonFormField<PracticeUnit>, 'Unit'),
           700,
         );
-        expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
         expect(await app.plans.getPractices(draft.id), isEmpty);
       },
     );
@@ -854,7 +856,7 @@ void main() {
         expectOnScreen(tester, field('What was done'), 700);
         expect(hasFocus(tester, 'What was done'), isTrue);
         expect(hasFocus(tester, 'Notes'), isFalse);
-        expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
         expect(await app.db.select(app.db.logEntries).get(), isEmpty);
       },
     );
@@ -989,7 +991,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(FieldWarning),
-          matching: find.byIcon(Icons.warning_amber),
+          matching: find.byIcon(Icons.info),
         ),
         findsOneWidget,
       );

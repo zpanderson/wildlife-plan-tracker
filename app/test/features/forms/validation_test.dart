@@ -2,6 +2,8 @@
 // are checked again, Save and Next reveal the first error, owners can't
 // repeat, and acreage over the property's total gets a warning. Also the
 // practice editor's dropdowns on a 320 dp screen with large text.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -334,7 +336,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.getTopLeft(field('Name').first).dy, lessThan(0));
 
-          await tester.tap(find.widgetWithText(TextButton, 'Save'));
+          await tester.tap(find.widgetWithText(FilledButton, 'Save'));
           await tester.pumpAndSettle();
 
           expect(errorOf(tester, 'Name'), 'Enter a name');
@@ -350,8 +352,8 @@ void main() {
           );
           expect(editable.focusNode.hasFocus, isTrue);
           expect(await app.properties.getAll(), isEmpty);
-          final save = tester.widget<TextButton>(
-            find.widgetWithText(TextButton, 'Save'),
+          final save = tester.widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Save'),
           );
           expect(save.onPressed, isNotNull);
         },
@@ -389,7 +391,7 @@ void main() {
         (tester) async {
           useScreen(tester);
           final (app, draft) = await openPracticeEditor(tester);
-          await tester.tap(find.widgetWithText(TextButton, 'Save'));
+          await tester.tap(find.widgetWithText(FilledButton, 'Save'));
           await tester.pumpAndSettle();
           expect(errorOf(tester, 'Description'), 'Enter a description');
           expect(find.text('Choose a unit'), findsOneWidget);
@@ -404,7 +406,7 @@ void main() {
           final app = await openLogForm(tester);
           await typeInto(tester, 'Notes', 'n' * 2001);
           await typeInto(tester, 'Amount', '0');
-          await tester.tap(find.widgetWithText(TextButton, 'Save'));
+          await tester.tap(find.widgetWithText(FilledButton, 'Save'));
           await tester.pumpAndSettle();
           expect(errorOf(tester, 'Amount'), 'Enter an amount greater than 0');
           expect(errorOf(tester, 'Notes'), 'Use 2,000 characters or fewer');
@@ -468,7 +470,7 @@ void main() {
       );
       await tester.enterText(field('Account number').last, '12.345/A');
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
       expect((await app.properties.getAll()).single.accountNumbers, [
         'R 12345',
         '12.345/A',
@@ -489,7 +491,7 @@ void main() {
       await tester.pumpAndSettle();
       await typeInto(tester, 'Target amount', '2,000');
       expect(find.text(overTotal), findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+      expect(find.byIcon(Icons.info), findsOneWidget);
       expect(errorOf(tester, 'Target amount'), isNull);
 
       // Another unit: no warning.
@@ -507,7 +509,7 @@ void main() {
       await tester.tap(find.text('acres').last);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(
         (await app.plans.getPractices(draft.id)).single.targetAmount,
@@ -536,7 +538,7 @@ void main() {
       await typeInto(tester, 'Amount', '2,000');
       expect(find.text(overTotal), findsOneWidget);
       expect(errorOf(tester, 'Amount'), isNull);
-      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(
         (await app.db.select(app.db.logEntries).get()).single.amount,

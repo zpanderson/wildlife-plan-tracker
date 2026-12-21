@@ -99,7 +99,7 @@ void main() {
       expect(dropdownValue<int>(tester, 'Window starts'), 12);
       expect(dropdownValue<int>(tester, 'Window ends'), 3);
       expect(find.text('Once'), findsOneWidget);
-      await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
       final stored = (await app.plans.getPractices(draft.id)).single;
       expect(stored.id, saved.id);

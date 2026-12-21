@@ -1,5 +1,7 @@
 // S02-19 AC2 to AC4: AdviceView's three kinds, its levels, links and
 // placements, in a small harness with the app's themes.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'dart:async';
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -114,7 +116,7 @@ void main() {
           lessThan(tester.getTopLeft(text).dy),
         );
         expect(
-          inAdvice(_recommendation, find.byIcon(Icons.warning_amber)),
+          inAdvice(_recommendation, find.byIcon(Icons.info)),
           findsOneWidget,
         );
         expect(find.text('Based on: ${_rule.title}'), findsOneWidget);
@@ -151,7 +153,9 @@ void main() {
           findsOneWidget,
         );
         final banner = tester.widget<NoticeBanner>(find.byType(NoticeBanner));
-        expect(banner.tone, NoticeTone.error);
+        // 2026-12-21 (S08-1, Q288): error-level advice takes the advice
+        // tone; red (NoticeTone.error) is kept for what blocks a save.
+        expect(banner.tone, NoticeTone.caution);
         expect(banner.label, recommendationLabel);
       },
     );

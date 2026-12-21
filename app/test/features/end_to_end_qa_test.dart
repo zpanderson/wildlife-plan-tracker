@@ -24,7 +24,7 @@ Future<void> next(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
 
 Future<void> save(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 Finder inSection(Activity activity, Finder finder) => find.descendant(
   of: find.byKey(ValueKey('practices-${activity.name}')),

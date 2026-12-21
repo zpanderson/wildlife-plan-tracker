@@ -13,6 +13,7 @@ import '../../core/domain/report/form_definition.dart';
 import '../../core/domain/report/form_values.dart';
 import '../../core/domain/report/report_review.dart';
 import '../../core/domain/text_input.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
@@ -261,15 +262,12 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     return DiscardGuard(
       session: _session,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(item.title),
-          actions: [
-            TextButton(
-              key: const ValueKey('item-editor-save'),
-              onPressed: _save,
-              child: const Text(saveAnswersLabel),
-            ),
-          ],
+        appBar: AppBar(title: Text(item.title)),
+        // Save is in the bottom bar (S08-2, L1).
+        bottomNavigationBar: BottomActionBar(
+          buttonKey: const ValueKey('item-editor-save'),
+          label: saveAnswersLabel,
+          onPressed: _save,
         ),
         body: Form(
           key: _formKey,

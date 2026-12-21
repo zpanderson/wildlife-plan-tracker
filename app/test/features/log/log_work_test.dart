@@ -30,7 +30,7 @@ TextField textFieldOf(WidgetTester tester, String label) => tester.widget(
 );
 
 Future<void> saveForm(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -277,7 +277,7 @@ void main() {
           findsNothing,
         );
         expect(find.text('Unit'), findsNothing);
-        expect(find.widgetWithText(TextButton, 'Save'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
       },
     );
 
@@ -352,7 +352,7 @@ void main() {
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
         await tester.enterText(field('Amount'), '12.5');
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         final entry = (await storedEntries(app)).single;
@@ -392,7 +392,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Spotlight counts'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         final entry = (await storedEntries(app)).single;

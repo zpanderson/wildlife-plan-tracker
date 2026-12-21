@@ -204,7 +204,7 @@ void main() {
         await openMapTab(tester);
         await openFeature(tester, map, feeder.id);
         await tapSheetButton(tester, 'Log work here');
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         // The sheet stays open; its message is the Map tab's, and the
@@ -408,7 +408,7 @@ void main() {
         await tapBar(tester, DrawingTexts.finish);
         await choose(tester, typeField, 'Food plot');
         await tester.tap(
-          find.widgetWithText(TextButton, FeatureFormTexts.save),
+          find.widgetWithText(FilledButton, FeatureFormTexts.save),
         );
         await tester.pumpAndSettle();
         expect(mapTabSnack('Food plot 1 added'), findsOneWidget);
@@ -443,7 +443,7 @@ void main() {
         await tapBar(tester, DrawingTexts.finish);
         await choose(tester, typeField, 'Food plot');
         await tester.tap(
-          find.widgetWithText(TextButton, FeatureFormTexts.save),
+          find.widgetWithText(FilledButton, FeatureFormTexts.save),
         );
         await tester.pumpAndSettle();
         expect(mapTabSnack('Food plot 1 added'), findsOneWidget);

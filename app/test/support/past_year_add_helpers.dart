@@ -24,7 +24,7 @@ Finder get yearAddBoxLine =>
     find.byKey(const ValueKey('feature-year-add-line'));
 Finder get sameEveryYear =>
     find.byKey(const ValueKey('feature-same-every-year'));
-Finder get formSaveButton => find.widgetWithText(TextButton, 'Save');
+Finder get formSaveButton => find.widgetWithText(FilledButton, 'Save');
 
 /// The form's field labeled [label]: its text.
 String formFieldText(WidgetTester tester, String label) => tester

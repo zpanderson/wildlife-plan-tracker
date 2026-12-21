@@ -1,5 +1,7 @@
 // S02-23 AC7 (observations 6a-6, 90 and 100): "Edit entry"'s advice for a
 // retired practice's entry moved within its year names "Retired".
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -78,7 +80,7 @@ void main() {
       expect(_advice, findsOneWidget);
       expect(_inAdvice(find.text(_retiredAdvice)), findsOneWidget);
       expect(_inAdvice(find.text('Recommendation')), findsOneWidget);
-      expect(_inAdvice(find.byIcon(Icons.warning_amber)), findsOneWidget);
+      expect(_inAdvice(find.byIcon(Icons.info)), findsOneWidget);
       expect(
         _inAdvice(find.textContaining('Based on: $_guidelinesTitle')),
         findsOneWidget,

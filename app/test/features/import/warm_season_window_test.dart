@@ -69,7 +69,7 @@ void main() {
       expect(monthValue(tester, 'Window ends'), 5);
       expect(catalogAdvice(), findsNothing);
 
-      await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
       final stored = (await app.plans.getPractices(draft.id)).single;
       expect(stored.id, saved.id);
       expect(stored.windowStartMonth, 3);

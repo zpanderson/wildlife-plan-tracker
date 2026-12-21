@@ -27,7 +27,7 @@ Future<void> openAddForm(WidgetTester tester) async {
 }
 
 Future<void> save(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -163,7 +163,7 @@ void main() {
       await openAddForm(tester);
 
       await tester.enterText(field('Name'), 'Home Ranch');
-      final saveButton = find.widgetWithText(TextButton, 'Save');
+      final saveButton = find.widgetWithText(FilledButton, 'Save');
       await tester.tap(saveButton);
       await tester.tap(saveButton, warnIfMissed: false);
       await tester.pumpAndSettle();

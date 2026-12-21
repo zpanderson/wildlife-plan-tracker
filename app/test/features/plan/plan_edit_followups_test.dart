@@ -1,5 +1,7 @@
 // S03-30: leaving an unchanged "Edit plan" (Q106) and the advice on a new
 // version's date (Q107).
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -41,7 +43,15 @@ Future<void> closeWizard(WidgetTester tester) =>
 
 /// Enters [date] (MM/DD/YYYY) in the "Takes effect" picker.
 Future<void> pickEffectiveDate(WidgetTester tester, String date) async {
-  await tapVisible(tester, field('Takes effect'));
+  // 2026-12-21 (S08-1): the box itself is tapped, not the field's
+  // center, which the 14 sp error line moves onto the caret's handle.
+  await tapVisible(
+    tester,
+    find.descendant(
+      of: field('Takes effect'),
+      matching: find.byType(EditableText),
+    ),
+  );
   await tester.tap(find.byTooltip('Switch to input'));
   await tester.pumpAndSettle();
   final input = find.descendant(
@@ -340,10 +350,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(
-            of: adviceBox,
-            matching: find.byIcon(Icons.warning_amber),
-          ),
+          find.descendant(of: adviceBox, matching: find.byIcon(Icons.info)),
           findsOneWidget,
         );
         expect(dialogButton('Use Jan 1, 2027'), findsOneWidget);

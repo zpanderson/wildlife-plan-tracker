@@ -180,7 +180,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         final entry = (await app.db.select(app.db.logEntries).get()).single;

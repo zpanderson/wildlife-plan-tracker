@@ -125,7 +125,7 @@ Future<FormGuards> _savedNotYetPopped(
     AppRoutes.logPractice(practices.first.practiceKey, propertyId: home.id),
   );
   expect(_logForm, findsOneWidget);
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }

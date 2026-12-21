@@ -559,40 +559,56 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final covering = ModalRoute.of(context)?.secondaryAnimation;
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) => navigationShell.goBranch(
-          index,
-          // Tapping the tab that is already open goes back to its first screen.
-          initialLocation: index == navigationShell.currentIndex,
-        ),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_note_outlined),
-            selectedIcon: Icon(Icons.event_note),
-            label: 'Entries',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            selectedIcon: Icon(Icons.map),
-            label: 'Map',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.landscape_outlined),
-            selectedIcon: Icon(Icons.landscape),
-            label: 'Properties',
-          ),
-        ],
-      ),
+      // The tabs take no tap while a screen above is opening or closing
+      // (S08-2): Save is now at the foot of the forms, over the tabs, and
+      // a closing screen lets taps through, so a second tap on Save would
+      // switch the tab.
+      bottomNavigationBar: covering == null
+          ? _tabs()
+          : ListenableBuilder(
+              listenable: covering,
+              builder: (context, tabs) => IgnorePointer(
+                ignoring: covering.status != AnimationStatus.dismissed,
+                child: tabs,
+              ),
+              child: _tabs(),
+            ),
     );
   }
+
+  Widget _tabs() => NavigationBar(
+    selectedIndex: navigationShell.currentIndex,
+    onDestinationSelected: (index) => navigationShell.goBranch(
+      index,
+      // Tapping the tab that is already open goes back to its first screen.
+      initialLocation: index == navigationShell.currentIndex,
+    ),
+    destinations: const [
+      NavigationDestination(
+        icon: Icon(Icons.home_outlined),
+        selectedIcon: Icon(Icons.home),
+        label: 'Home',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.event_note_outlined),
+        selectedIcon: Icon(Icons.event_note),
+        label: 'Entries',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.map_outlined),
+        selectedIcon: Icon(Icons.map),
+        label: 'Map',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.landscape_outlined),
+        selectedIcon: Icon(Icons.landscape),
+        label: 'Properties',
+      ),
+    ],
+  );
 }
 
 /// Shown for any location the router does not know.

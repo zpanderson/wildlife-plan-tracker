@@ -455,7 +455,7 @@ void main() {
         await tester.enterText(notesField, 'By the windmill ' * 8);
         await tester.pumpAndSettle();
 
-        final save = find.widgetWithText(TextButton, FeatureFormTexts.save);
+        final save = find.widgetWithText(FilledButton, FeatureFormTexts.save);
         expect(tester.getSize(save).height, greaterThanOrEqualTo(48));
         expect(tester.getSize(save).width, greaterThanOrEqualTo(48));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

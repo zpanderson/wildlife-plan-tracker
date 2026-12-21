@@ -156,7 +156,7 @@ Future<void> tapDelete(WidgetTester tester) async {
 }
 
 Future<void> saveForm(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -1138,7 +1138,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(appBarText('Edit entry'), findsOneWidget);
       expect(find.text('This entry was deleted.'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
     });
   });
 

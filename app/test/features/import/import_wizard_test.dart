@@ -1,3 +1,5 @@
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -609,12 +611,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+      expect(find.byIcon(Icons.info), findsOneWidget);
       expect(find.byIcon(Icons.error_outline), findsNothing);
 
       await tapVisible(tester, checkbox(Activity.census));
       expect(find.textContaining('This plan covers'), findsNothing);
-      expect(find.byIcon(Icons.warning_amber), findsNothing);
+      expect(find.byIcon(Icons.info), findsNothing);
       expect(find.byIcon(Icons.error_outline), findsNothing);
     });
 

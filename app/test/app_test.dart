@@ -131,17 +131,24 @@ void main() {
       expect(app.themeMode, ThemeMode.system);
       expect(app.theme!.useMaterial3, isTrue);
       expect(app.darkTheme!.useMaterial3, isTrue);
-      expect(
-        app.theme!.colorScheme,
-        ColorScheme.fromSeed(seedColor: appSeedColor),
-      );
-      expect(
-        app.darkTheme!.colorScheme,
-        ColorScheme.fromSeed(
+      // 2026-12-21 (S08-1, Q288): the schemes are the seed's, with the
+      // tertiary roles replaced by the advice amber; every other role is
+      // still the seed's (test/core/app/app_theme_test.dart pins that).
+      for (final (scheme, brightness) in [
+        (app.theme!.colorScheme, Brightness.light),
+        (app.darkTheme!.colorScheme, Brightness.dark),
+      ]) {
+        final seed = ColorScheme.fromSeed(
           seedColor: appSeedColor,
-          brightness: Brightness.dark,
-        ),
-      );
+          brightness: brightness,
+        );
+        expect(scheme, appColorScheme(brightness));
+        expect(scheme.brightness, brightness);
+        expect(scheme.primary, seed.primary);
+        expect(scheme.secondary, seed.secondary);
+        expect(scheme.surface, seed.surface);
+        expect(scheme.error, seed.error);
+      }
       expect(app.theme!.materialTapTargetSize, MaterialTapTargetSize.padded);
     },
   );

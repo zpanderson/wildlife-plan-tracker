@@ -18,6 +18,7 @@ import 'feature_service.dart';
 import 'file_sweep.dart';
 import 'map_filter_store.dart';
 import 'map_layers_store.dart';
+import 'more_details_store.dart';
 import 'plan_import_service.dart';
 import 'property_service.dart';
 import 'report_service.dart';
@@ -322,6 +323,11 @@ final mapFilterStoreProvider = Provider<MapFilterStore>(
 /// The overview's map layers on this phone (S04-45 AC2).
 final mapLayersStoreProvider = Provider<MapLayersStore>(
   (ref) => MapLayersStore(ref.watch(localSettingsRepositoryProvider)),
+);
+
+/// Each form's "More details" fold, open or closed, on this phone (S08-2).
+final moreDetailsStoreProvider = Provider<MoreDetailsStore>(
+  (ref) => MoreDetailsStore(ref.watch(localSettingsRepositoryProvider)),
 );
 
 /// The system picker for plan documents. Widget tests override it.

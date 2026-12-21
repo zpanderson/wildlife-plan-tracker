@@ -2,6 +2,8 @@
 // case: the move onto the drop date itself, into the year before the plan,
 // and back again, with Save never blocked, and the screen with the advice
 // against the tap-target and contrast guidelines in both themes.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -116,7 +118,7 @@ void main() {
         findsOneWidget,
       );
       expect(_inAdvice(find.text('Recommendation')), findsOneWidget);
-      expect(_inAdvice(find.byIcon(Icons.warning_amber)), findsOneWidget);
+      expect(_inAdvice(find.byIcon(Icons.info)), findsOneWidget);
       expect(
         _inAdvice(find.textContaining('Based on: $_guidelinesTitle')),
         findsOneWidget,

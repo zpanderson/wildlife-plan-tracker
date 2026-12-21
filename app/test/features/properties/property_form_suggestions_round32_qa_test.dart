@@ -41,7 +41,7 @@ void main() {
     await refuseWrites(app.db, 'properties');
     final errors = await tapCatchingErrors(
       tester,
-      find.widgetWithText(TextButton, 'Save'),
+      find.widgetWithText(FilledButton, 'Save'),
     );
     expect(errors, isEmpty);
     expect(find.text(propertySaveFailedMessage), findsOneWidget);

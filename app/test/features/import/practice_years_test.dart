@@ -1,6 +1,8 @@
 // S02-15: limiting a practice to certain plan years (PLN-6), in the
 // practice editor of the import and edit wizards, the practice lists,
 // Review, the Plan screen, Home, the 3-of-7 card and the log picker.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,7 +85,7 @@ List<int> chipSelectedYears(WidgetTester tester) => [
 ];
 
 Future<void> saveEditor(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 Future<void> next(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
@@ -466,7 +468,7 @@ void main() {
           const Advice.recommendation(outsideAdvice),
         );
         for (final finder in [
-          find.byIcon(Icons.warning_amber),
+          find.byIcon(Icons.info),
           find.text('Recommendation'),
         ]) {
           expect(find.descendant(of: advice, matching: finder), findsOneWidget);

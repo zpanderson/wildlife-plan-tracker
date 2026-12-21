@@ -7,6 +7,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/address_lookup.dart';
+import 'package:wildlife_plan_tracker/core/widgets/action_bar.dart';
 
 import '../../support/property_helpers.dart';
 import '../../support/test_app.dart';
@@ -17,9 +18,24 @@ const _notice =
 const _heading = 'Suggested addresses, from Google';
 const _hide = 'Hide suggestions';
 
-/// The keyboard's height and the top of the keyboard on a 640 dp screen.
+/// The keyboard's height.
 const _keyboard = 280.0;
-const _keyboardTop = 640 - _keyboard;
+
+/// The bottom of the room: the top of the form's Save bar, which rides on
+/// the keyboard (2026-12-21, S08-2, L1: Save moved from the app bar to a
+/// bar above the keyboard; until then the room ended at the keyboard's
+/// top).
+double _roomBottom(WidgetTester tester) {
+  final bar = tester.getRect(
+    find.descendant(
+      of: find.byType(BottomActionBar),
+      matching: find.byKey(const ValueKey('bottom-action-bar')),
+    ),
+  );
+  final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  expect(bar.bottom, moreOrLessEquals(screen - _keyboard));
+  return bar.top;
+}
 
 const _llano = LookupPlace(
   streetNumber: '1234',
@@ -84,9 +100,11 @@ ScrollPosition _form(WidgetTester tester) => tester
 double _roomTop(WidgetTester tester) =>
     tester.getRect(find.byType(AppBar)).bottom;
 
-/// Whether [rect] lies wholly between the app bar and the keyboard.
+/// Whether [rect] lies wholly between the app bar and the Save bar on the
+/// keyboard.
 bool _inRoom(WidgetTester tester, Rect rect) =>
-    rect.top >= _roomTop(tester) - 0.01 && rect.bottom <= _keyboardTop + 0.01;
+    rect.top >= _roomTop(tester) - 0.01 &&
+    rect.bottom <= _roomBottom(tester) + 0.01;
 
 /// Where the field typed in starts.
 enum _Start {
@@ -103,13 +121,14 @@ enum _Start {
 /// queries.
 Future<TestApp> _phone(
   WidgetTester tester, {
+  double height = 640,
   double scale = 1,
   Brightness brightness = Brightness.light,
   Map<String, List<LookupPlace>> answers = const {},
 }) async {
   await useLargeText(
     tester,
-    phone: const Size(360, 640),
+    phone: Size(360, height),
     scale: scale,
     brightness: brightness,
   );
@@ -130,7 +149,7 @@ Future<void> _place(WidgetTester tester, Finder field, _Start start) async {
   final rect = tester.getRect(field);
   final delta = switch (start) {
     _Start.top => rect.top - _roomTop(tester),
-    _Start.low => rect.bottom - _keyboardTop,
+    _Start.low => rect.bottom - _roomBottom(tester),
   };
   position.jumpTo(position.pixels + delta);
   await tester.pump();
@@ -139,7 +158,7 @@ Future<void> _place(WidgetTester tester, Finder field, _Start start) async {
     case _Start.top:
       expect(placed.top, moreOrLessEquals(_roomTop(tester)));
     case _Start.low:
-      expect(placed.bottom, moreOrLessEquals(_keyboardTop));
+      expect(placed.bottom, moreOrLessEquals(_roomBottom(tester)));
   }
 }
 
@@ -373,7 +392,7 @@ void main() {
       expect(_form(tester).pixels, greaterThan(offset));
       expect(
         tester.getRect(_row(_llanoLine)).bottom,
-        moreOrLessEquals(_keyboardTop, epsilon: 0.5),
+        moreOrLessEquals(_roomBottom(tester), epsilon: 0.5),
       );
       _expectInRoom(tester, street, 'low');
     });
@@ -458,7 +477,7 @@ void main() {
       _expectInRoom(tester, zip, 'ZIP, replacing');
       expect(
         tester.getRect(_row(_llanoLine)).bottom,
-        moreOrLessEquals(_keyboardTop, epsilon: 0.5),
+        moreOrLessEquals(_roomBottom(tester), epsilon: 0.5),
       );
     });
   });
@@ -512,6 +531,10 @@ void main() {
           'view above it', (tester) async {
         final app = await _phone(
           tester,
+          // 2026-12-21 (S08-2, L1): 73 dp taller, the height of the Save
+          // bar now on the keyboard, so the room is as it was and the list
+          // is still partly under the app bar.
+          height: 640 + 73,
           answers: {'1234 County Road 102, TX': _three},
         );
         await openAdd(tester, app);
@@ -570,7 +593,10 @@ void main() {
         final field = tester.getRect(street);
         expect(_inRoom(tester, field), isTrue);
         expect(field.top, moreOrLessEquals(_roomTop(tester), epsilon: 0.5));
-        expect(tester.getRect(find.text(_heading)).top, lessThan(_keyboardTop));
+        expect(
+          tester.getRect(find.text(_heading)).top,
+          lessThan(_roomBottom(tester)),
+        );
         expect(_hasFocus(tester, street), isTrue);
         for (final line in [_llanoLine, _buchananLine, _kingslandLine]) {
           await tester.ensureVisible(_row(line));

@@ -122,7 +122,7 @@ Future<void> chooseScrolled(
 }
 
 Future<void> tapSave(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, FeatureFormTexts.save));
+  await tester.tap(find.widgetWithText(FilledButton, FeatureFormTexts.save));
   await tester.pumpAndSettle();
 }
 

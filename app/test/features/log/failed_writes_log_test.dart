@@ -157,7 +157,7 @@ void main() {
         final notes = find.widgetWithText(TextFormField, 'Notes');
         await tester.ensureVisible(notes);
         await tester.enterText(notes, 'Filled both feeders');
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         expect(links.calls, 1);

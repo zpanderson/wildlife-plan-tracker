@@ -591,7 +591,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(appBarText('Edit entry'), findsOneWidget);
         expect(find.text('This entry was deleted.'), findsOneWidget);
-        expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+        expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
         expect((await stored(app, entry.id)).amount, 12);
       },
     );

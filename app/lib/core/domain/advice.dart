@@ -9,10 +9,11 @@ enum AdviceLevel {
   /// `Icons.info_outline`.
   info,
 
-  /// `Icons.warning_amber`.
+  /// `Icons.info` (a filled "i", S08-1), in the advice amber.
   caution,
 
-  /// `Icons.error_outline`; only the coverage banner for 0 to 2 activities.
+  /// `Icons.error_outline`, in the advice amber (S08-1, Q288); only the
+  /// coverage banner for 0 to 2 activities.
   error,
 }
 

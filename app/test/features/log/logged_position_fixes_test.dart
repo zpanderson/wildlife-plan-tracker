@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/widgets/action_bar.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
@@ -64,7 +65,8 @@ Future<void> _addHeldPhoto(WidgetTester tester, PhotoTestApp photos) async {
   await _frames(tester);
 }
 
-Finder _button(String label) => find.widgetWithText(TextButton, label);
+// 2026-12-21 (S08-2, L1): Save is the bottom bar's filled button.
+Finder _button(String label) => find.widgetWithText(FilledButton, label);
 
 Future<List<LogEntry>> _entries(PhotoTestApp photos) =>
     photos.db.select(photos.db.logEntries).get();
@@ -127,7 +129,7 @@ void main() {
     );
   });
 
-  group('S03-16 AC2, S03-19 AC2 (D03-193): Save\'s labels in the app bar', () {
+  group('S03-16 AC2, S03-19 AC2 (D03-193): Save\'s labels in its own bar', () {
     /// Shows the label at each width and text size in turn, checking it
     /// fits beside Back and the title, and that screen readers read it.
     Future<void> checkSizes(WidgetTester tester, String label) async {
@@ -142,9 +144,24 @@ void main() {
           final button = _button(label);
           expect(button, findsOneWidget, reason: where);
           final rect = tester.getRect(button);
-          expect(rect.right, lessThanOrEqualTo(width), reason: where);
-          // Back (56 dp) and some of the title stay beside it.
-          expect(rect.left, greaterThan(56 + 16), reason: where);
+          // 2026-12-21 (S08-2, L1): Save moved to the bottom bar, full
+          // width inside the screen's 16 dp edges; Back and the title keep
+          // the app bar above it.
+          expect(rect.right, lessThanOrEqualTo(width - 16), reason: where);
+          expect(rect.left, greaterThanOrEqualTo(16), reason: where);
+          expect(
+            find.descendant(of: find.byType(BottomActionBar), matching: button),
+            findsOneWidget,
+            reason: where,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byType(BackButton),
+            ),
+            findsOneWidget,
+            reason: where,
+          );
           final title = find.descendant(
             of: find.byType(AppBar),
             matching: find.text('Log work'),

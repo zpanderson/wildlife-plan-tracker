@@ -4,6 +4,8 @@
 // Recommendation, with links opened through the real BrowserLinkOpener on
 // TestApp's fake network check and launcher, and the guidelines in both
 // themes. Reads use plain queries.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -167,16 +169,15 @@ void _expectCoverage(WidgetTester tester, int n) {
   expect(_in(banner, find.text(recommendationLabel)), findsOneWidget);
   expect(_in(banner, find.text(_ruleLink)), findsOneWidget);
   expect(
-    _in(
-      banner,
-      find.byIcon(n == 3 ? Icons.warning_amber : Icons.error_outline),
-    ),
+    _in(banner, find.byIcon(n == 3 ? Icons.info : Icons.error_outline)),
     findsOneWidget,
     reason: '$n',
   );
   expect(
     _boxColor(tester, banner),
-    n == 3 ? scheme.tertiaryContainer : scheme.errorContainer,
+    // 2026-12-21 (S08-1, Q288): every level of advice is the amber box;
+    // red is kept for what blocks a save. The icon still tells them apart.
+    scheme.tertiaryContainer,
     reason: '$n',
   );
   expect(_in(banner, find.byType(IconButton)), findsNothing);
@@ -423,10 +424,7 @@ void main() {
             findsOneWidget,
           );
           expect(_in(_onTrack(), find.text(_ruleLink)), findsOneWidget);
-          expect(
-            _in(_onTrack(), find.byIcon(Icons.warning_amber)),
-            findsOneWidget,
-          );
+          expect(_in(_onTrack(), find.byIcon(Icons.info)), findsOneWidget);
           for (final icon in [Icons.schedule, Icons.error_outline]) {
             expect(_in(_onTrack(), find.byIcon(icon)), findsNothing);
           }
@@ -569,8 +567,8 @@ void main() {
             );
             expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
             expect(tester.takeException(), isNull);
-            final save = tester.widget<TextButton>(
-              find.widgetWithText(TextButton, 'Save'),
+            final save = tester.widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save'),
             );
             expect(save.onPressed, isNotNull);
             await _guidelinesPass(tester, 'Property form at $width dp');
@@ -605,8 +603,8 @@ void main() {
               _in(advice, find.textContaining('Source: ')),
               sourced ? findsOneWidget : findsNothing,
             );
-            final save = tester.widget<TextButton>(
-              find.widgetWithText(TextButton, 'Save'),
+            final save = tester.widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save'),
             );
             expect(save.onPressed, isNotNull);
             await _guidelinesPass(tester, 'Practice editor');
@@ -770,14 +768,14 @@ void main() {
         const over = "More than this property's 1,250 total acres";
         final warning = find.byType(FieldWarning);
         expect(_in(warning, find.text(over)), findsOneWidget);
-        expect(_in(warning, find.byIcon(Icons.warning_amber)), findsOneWidget);
+        expect(_in(warning, find.byIcon(Icons.info)), findsOneWidget);
         expect(find.text(recommendationLabel), findsNothing);
         expect(_in(warning, find.byType(TextButton)), findsNothing);
         expect(
           find.ancestor(of: find.text(over), matching: find.byType(AdviceView)),
           findsNothing,
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         final property = (await app.properties.getAll()).single;
         final draft = (await app.plans.getDraft(property.id))!;
@@ -806,7 +804,7 @@ void main() {
         expect(_in(find.byType(FieldWarning), find.text(over)), findsOneWidget);
         expect(find.text(recommendationLabel), findsNothing);
         expect(find.byType(AdviceView), findsNothing);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(
           (await logApp.db.select(logApp.db.logEntries).get()).single.amount,
@@ -977,7 +975,7 @@ void main() {
             reason: failed ? 'catalog failed' : 'unknown key',
           );
           expect(find.text(catalogWindowAdviceText), findsNothing);
-          await tester.tap(find.widgetWithText(TextButton, 'Save'));
+          await tester.tap(find.widgetWithText(FilledButton, 'Save'));
           await tester.pumpAndSettle();
           final saved = (await app.plans.getPractices(draft.id)).single;
           expect((saved.windowStartMonth, saved.windowEndMonth), (12, 3));

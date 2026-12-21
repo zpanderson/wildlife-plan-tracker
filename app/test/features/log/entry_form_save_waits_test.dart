@@ -37,9 +37,10 @@ const _savingMessage = 'Saving… The form closes when the entry is saved.';
 
 Finder get _message => find.text(_savingMessage);
 Finder get _logForm => find.byType(EntryFormScreen);
-Finder get _save => find.widgetWithText(TextButton, 'Save');
-Finder get _savingPhotos => find.widgetWithText(TextButton, savingPhotosLabel);
-Finder get _finding => find.widgetWithText(TextButton, findingPositionLabel);
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
+Finder get _savingPhotos =>
+    find.widgetWithText(FilledButton, savingPhotosLabel);
+Finder get _finding => find.widgetWithText(FilledButton, findingPositionLabel);
 const _notSaved = "The entry couldn't be saved.";
 
 final _fix = LoggedFix.tryCreate(30.0051234, -97.9951234, 8)!;
@@ -167,7 +168,7 @@ void main() {
       await _frames(tester, 3);
       // Save shows that it works, and can't be tapped again.
       expect(_savingPhotos, findsOneWidget);
-      expect(tester.widget<TextButton>(_savingPhotos).onPressed, isNull);
+      expect(tester.widget<FilledButton>(_savingPhotos).onPressed, isNull);
       // The keyboard's field has lost its focus, so typing reaches nothing.
       expect(_focused(tester, 'Notes'), isFalse);
       expect(tester.testTextInput.hasAnyClients, isFalse);
@@ -232,7 +233,7 @@ void main() {
       await tester.tap(_save);
       await _frames(tester, 3);
       expect(_finding, findsOneWidget);
-      expect(tester.widget<TextButton>(_finding).onPressed, isNull);
+      expect(tester.widget<FilledButton>(_finding).onPressed, isNull);
 
       final scrollable = find
           .descendant(of: _logForm, matching: find.byType(Scrollable))
@@ -370,7 +371,7 @@ void main() {
       await _frames(tester, 10);
       expect(find.text(_notSaved), findsOneWidget);
       expect(_message, findsNothing);
-      expect(tester.widget<TextButton>(_save).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(_save).onPressed, isNotNull);
       expect(notesText(tester), 'Burned the east unit');
       expect(guardsOf(tester).count, 1, reason: 'it has a change');
 

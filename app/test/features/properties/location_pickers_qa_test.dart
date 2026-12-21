@@ -47,7 +47,7 @@ Finder _inDistrict(String text) =>
 Finder _chip(String label) => find.widgetWithText(ActionChip, label);
 
 Future<void> _save(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 Future<void> _next(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));

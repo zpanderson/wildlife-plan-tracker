@@ -33,6 +33,12 @@ abstract final class SettingKeys {
   /// backup keeps it. See `MapLayersStore`.
   static const mapCountyLines = 'map.countyLines';
 
+  /// The prefix of each form's "More details" fold, "true" when it was
+  /// left open (`moreDetails.<form>`, S08-2, Q289). A preference kept on
+  /// this phone, never synced; like [mapCountyLines] it isn't a fact about
+  /// the phone, so a restored backup keeps it. See `MoreDetailsStore`.
+  static const moreDetailsPrefix = 'moreDetails.';
+
   /// Whether this phone has asked for the notification permission, "true"
   /// once it has (S03-5 AC9). It describes the phone, so a restore clears
   /// it.

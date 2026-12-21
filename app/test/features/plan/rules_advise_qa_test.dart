@@ -158,7 +158,7 @@ void main() {
 
         await _pick(tester, 'Date', 15, months: -3);
         expect(_planYearAdvice(), findsOneWidget);
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
         final entry = (await app.db.select(app.db.logEntries).get()).single;
@@ -186,7 +186,7 @@ void main() {
         expect(_planYearAdvice(), findsOneWidget);
         await _pick(tester, 'End date', 2, months: -2);
 
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(find.text(rangeAcrossYearsMessage), findsOneWidget);
         expect(await app.db.select(app.db.logEntries).get(), isEmpty);
