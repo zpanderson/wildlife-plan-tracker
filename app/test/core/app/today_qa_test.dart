@@ -23,6 +23,7 @@ import '../../features/log/log_work_test.dart'
 import '../../support/home_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
+import '../../support/test_dates.dart';
 
 /// The UTC instant of a local wall-clock time.
 DateTime localAt(int y, int m, int d, [int h = 0, int min = 0, int s = 0]) =>
@@ -301,7 +302,9 @@ void main() {
         ),
       );
       expect(appBarText('Log work'), findsOneWidget);
-      expect(dateText(tester, 'Date'), 'Dec 10, 2026');
+      // QA Sprint 8 round 3 (2026-12-21): today as the clock reads in this
+      // zone (test_dates.dart): `dec10` is Dec 11 in Sydney.
+      expect(dateText(tester, 'Date'), localDateText(dec10));
     });
 
     testWidgets('QA S03-24 AC4 D03-41: B\'s form opened with go (as a '
