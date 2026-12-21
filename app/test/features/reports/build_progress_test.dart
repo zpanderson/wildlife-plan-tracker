@@ -4,15 +4,17 @@
 // "Stop building the PDF?" before the screen is left or replaced while a
 // build runs, and nothing shown when a build ends after the screen was
 // left. The builder is a fake the test ends; the build itself is
-// report_build_service_test.dart's.
+// report_build_service_test.dart's. D07-7: a failure's "Details".
 //
 // While a build runs its progress bar moves, so the tests pump frames
 // rather than settle.
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
+import 'package:wildlife_plan_tracker/core/app_version.dart' show appVersion;
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
@@ -166,6 +168,71 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(find.text('No PDF built for 2026 yet.'), findsOneWidget);
+    });
+
+    testWidgets('D07-7: a failed build\'s message has "Details": the app\'s '
+        'version, the step, the error and its stack trace, paths cut to the '
+        'app\'s folder; "Copy details" copies them and says so', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await openReport(tester);
+      await tapBuild(tester);
+      await end(
+        tester,
+        const ReportBuildFailed(
+          timedOut: false,
+          step: ReportBuildStep.render,
+          error:
+              "FileSystemException: Cannot open file, path = '/data/user/0/"
+              "com.wildlifeplantracker.app/cache/report-builds/r.pdf'",
+          stackTrace:
+              '#0      PdfReportRenderer.render (package:wildlife_plan_'
+              'tracker/core/report/pdf/pdf_report_renderer.dart:29:5)',
+        ),
+      );
+      expect(find.text("The PDF couldn't be built."), findsOneWidget);
+      await tester.tap(find.widgetWithText(SnackBarAction, 'Details'));
+      await tester.pumpAndSettle();
+      final dialog = find.widgetWithText(AlertDialog, 'What went wrong');
+      expect(dialog, findsOneWidget);
+      final details = tester
+          .widget<SelectableText>(
+            find.byKey(const ValueKey('build-failure-details')),
+          )
+          .data!;
+      expect(details.split('\n'), [
+        'Wildlife Plan Tracker $appVersion',
+        'Step: render',
+        "Error: FileSystemException: Cannot open file, path = '<app>/cache/"
+            "report-builds/r.pdf'",
+        'Stack:',
+        '#0      PdfReportRenderer.render (package:wildlife_plan_tracker/'
+            'core/report/pdf/pdf_report_renderer.dart:29:5)',
+      ]);
+      await tester.tap(find.widgetWithText(TextButton, 'Copy details'));
+      await tester.pumpAndSettle();
+      expect(copied, details);
+      expect(find.text('Details copied.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Close'));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(buildButton, findsOneWidget);
     });
 
     testWidgets('S06-13 AC10: success shows "PDF built: 38 pages, 4.2 MB." '

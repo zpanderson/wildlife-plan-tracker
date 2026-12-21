@@ -10,6 +10,7 @@ import '../../core/app/backup.dart' show shareSheetProvider;
 import '../../core/app/report_providers.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/app_version.dart' show appVersion;
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/catalog/county_directory_provider.dart';
 import '../../core/catalog/form_file_provider.dart';
@@ -22,6 +23,7 @@ import '../../core/data/repositories/report_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/about_texts.dart' show annualReportFormFailedMessage;
 import '../../core/domain/report/answer_rules.dart';
+import '../../core/domain/report/build_failure_details.dart';
 import '../../core/domain/report/built_report_texts.dart';
 import '../../core/domain/report/census_columns.dart';
 import '../../core/domain/report/csv_text.dart';
@@ -39,6 +41,7 @@ import '../../core/widgets/asked.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/system_bar.dart';
 import 'advice_list.dart';
+import 'build_failure_dialog.dart';
 import 'build_progress.dart';
 import 'built_reports.dart';
 import 'csv_export.dart';
@@ -134,6 +137,33 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// A failed build's message, with "Details" (D07-7): what went wrong, to
+  /// read or copy and send, paths cut to the app's own folder. It stays
+  /// until it is closed, so there is time to tap "Details".
+  void _showFailure(ReportBuildFailed failure) {
+    final details = buildFailureDetails(
+      appVersion: appVersion,
+      step: failure.step?.name,
+      timedOut: failure.timedOut,
+      error: failure.error?.toString(),
+      stackTrace: failure.stackTrace,
+    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            failure.timedOut ? buildTimedOutMessage : buildFailedMessage,
+          ),
+          showCloseIcon: true,
+          action: SnackBarAction(
+            label: buildFailureDetailsAction,
+            onPressed: () => showBuildFailureDetails(context, details),
+          ),
+        ),
+      );
   }
 
   /// Writes [report]'s entries as CSV, and its census counts and harvest
@@ -240,13 +270,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     // "Stop and leave" stopped it: the screen is going, and says nothing
     // (D48), though its route is current until the pop.
     if (!asked.still || _session.discardStarted) return;
+    if (outcome case ReportBuildFailed()) {
+      _showFailure(outcome);
+      return;
+    }
     _show(switch (outcome) {
       ReportBuilt(:final pageCount, :final sizeBytes) => pdfBuiltMessage(
         pages: pageCount,
         bytes: sizeBytes,
       ),
       ReportBuildStopped() => buildStoppedMessage,
-      ReportBuildFailed(timedOut: true) => buildTimedOutMessage,
+      // Shown by [_showFailure].
       ReportBuildFailed() => buildFailedMessage,
     });
   }

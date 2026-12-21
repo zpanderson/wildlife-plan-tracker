@@ -37,13 +37,17 @@ final class RenderStopped extends RenderOutcome {
 
 /// It failed, or the time limit ended it ([timedOut]); no file is left.
 final class RenderFailed extends RenderOutcome {
-  const RenderFailed({required this.timedOut, this.error});
+  const RenderFailed({required this.timedOut, this.error, this.stackTrace});
 
   /// Whether the time limit ended it.
   final bool timedOut;
 
-  /// What went wrong, when the renderer said (not shown to the user).
+  /// What went wrong, when the renderer said: the error's text (D07-7: the
+  /// screen's "Details" show it, made safe to share).
   final String? error;
+
+  /// Where it went wrong: the stack trace's text, when there is one.
+  final String? stackTrace;
 }
 
 /// One render, running in its own isolate.
@@ -58,7 +62,8 @@ final class RenderRun {
   Timer? _timer;
   final _outcome = Completer<RenderOutcome>();
 
-  /// What the isolate sent: a [RenderedReport] or an error's text.
+  /// What the isolate sent: a [RenderedReport], or an error's text and its
+  /// stack trace's.
   Object? _result;
 
   /// Why it is being ended, once it is: stopped, or the time limit.
@@ -78,10 +83,15 @@ final class RenderRun {
     final port = ReceivePort();
     final run = RenderRun._(path, port);
     port.listen((message) {
-      if (message == null) {
-        run._exited();
-      } else {
-        run._result ??= message;
+      switch (message) {
+        case null:
+          run._exited();
+        // An error the renderer left uncaught (`onError`): its text and its
+        // stack trace's, as the isolate dies of it.
+        case [final String? error, final String? stack]:
+          run._result ??= (error ?? 'Unknown error', stack ?? '');
+        default:
+          run._result ??= message;
       }
     });
     try {
@@ -89,12 +99,15 @@ final class RenderRun {
         _renderEntry,
         (port.sendPort, renderer, job, path),
         onExit: port.sendPort,
+        onError: port.sendPort,
         errorsAreFatal: true,
         debugName: 'report render',
       );
-    } on Object catch (e) {
+    } on Object catch (e, stack) {
       port.close();
-      await run._finish(RenderFailed(timedOut: false, error: '$e'));
+      await run._finish(
+        RenderFailed(timedOut: false, error: '$e', stackTrace: '$stack'),
+      );
       return run;
     }
     if (!run._gone) {
@@ -132,9 +145,14 @@ final class RenderRun {
       _finish(switch (_ending) {
         final RenderOutcome ending => ending,
         null when result is RenderedReport => RenderDone(result),
-        null => RenderFailed(
+        null when result is (String, String) => RenderFailed(
           timedOut: false,
-          error: result is String ? result : 'The render ended with no result',
+          error: result.$1,
+          stackTrace: result.$2,
+        ),
+        null => const RenderFailed(
+          timedOut: false,
+          error: 'The render ended with no result',
         ),
       }),
     );
@@ -154,8 +172,8 @@ final class RenderRun {
 }
 
 /// The spawned isolate's entry: renders, then sends the [RenderedReport]
-/// or the error's text and exits at once, so nothing the renderer left
-/// running keeps the isolate alive.
+/// or the error's and its stack trace's text and exits at once, so nothing
+/// the renderer left running keeps the isolate alive.
 Future<void> _renderEntry(
   (SendPort, ReportRenderer, RenderJob, String) message,
 ) async {
@@ -163,8 +181,8 @@ Future<void> _renderEntry(
   Object result;
   try {
     result = await renderer.render(job, path);
-  } on Object catch (e) {
-    result = '$e';
+  } on Object catch (e, stack) {
+    result = ('$e', '$stack');
   }
   Isolate.exit(reply, result);
 }
