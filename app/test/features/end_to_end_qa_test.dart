@@ -8,6 +8,9 @@
 // watches (see test/support/test_app.dart).
 // S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
 // plan" was "Unplanned work".
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -225,7 +228,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Brush management'));
       await tester.pumpAndSettle();
-      await tester.enterText(field('Amount'), '40');
+      await tester.enterText(field('Acres'), '40');
       await save(tester);
       expect(find.text('Entry saved'), findsOneWidget);
       expect(

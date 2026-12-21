@@ -20,6 +20,7 @@ import '../../core/widgets/asked.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'legend_card.dart';
 import 'map_data.dart' show saveMapFilter;
+import 'map_layers_sheet.dart' show MapLayersTexts;
 
 /// The map filters' texts (S03-13 AC1, AC2, AC5; S04-31 AC3).
 abstract final class MapFilterTexts {
@@ -91,6 +92,7 @@ Future<void> showMapFiltersSheet(
   required SymbolChoices choices,
   ValueChanged<String>? onMessage,
   Future<bool>? Function(MapFilter filter)? askBefore,
+  VoidCallback? onMapLayers,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -102,6 +104,7 @@ Future<void> showMapFiltersSheet(
     choices: choices,
     onMessage: onMessage,
     askBefore: askBefore,
+    onMapLayers: onMapLayers,
   ),
 );
 
@@ -115,6 +118,7 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
     required this.choices,
     this.onMessage,
     this.askBefore,
+    this.onMapLayers,
   });
 
   final String propertyId;
@@ -133,6 +137,10 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
   /// true for "Discard" and false for "Keep editing", which leaves the
   /// chips and the saved filter as they were.
   final Future<bool>? Function(MapFilter filter)? askBefore;
+
+  /// "Map layers" in the title row (S08-12; QA Sprint 8 observation 3):
+  /// the sheet closes and this opens the layers sheet. None: no button.
+  final VoidCallback? onMapLayers;
 
   @override
   ConsumerState<MapFiltersSheet> createState() => _MapFiltersSheetState();
@@ -321,12 +329,30 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
-            child: Text(
-              MapFilterTexts.title,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: colors.onSurface,
-              ),
+            padding: const EdgeInsets.fromLTRB(24, 0, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    MapFilterTexts.title,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                if (widget.onMapLayers case final onMapLayers?)
+                  // An icon with its name as the tooltip: it fits beside
+                  // the title at any text size.
+                  IconButton(
+                    key: const ValueKey('map-layers'),
+                    tooltip: MapLayersTexts.title,
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      onMapLayers();
+                    },
+                    icon: const Icon(Icons.layers),
+                  ),
+              ],
             ),
           ),
           heading(MapFilterTexts.activities),

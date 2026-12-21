@@ -7,6 +7,9 @@
 // tests read the same in UTC and with TZ=America/Chicago. The test in the
 // "Central time" group uses fixed UTC instants and runs only in Central
 // time.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 import 'dart:io';
 
@@ -166,7 +169,7 @@ void main() {
         await app.pump(tester);
         await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
         expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-        await tester.enterText(field('Amount'), '7');
+        await tester.enterText(field('Acres'), '7');
         await tester.enterText(field('Notes'), 'North pasture');
 
         await cross(tester, app);
@@ -210,7 +213,7 @@ void main() {
         await app.pump(tester);
         await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
         expect(appBarText('Log work'), findsOneWidget);
-        await tester.enterText(field('Amount'), '9');
+        await tester.enterText(field('Acres'), '9');
 
         await cross(tester, app);
         expect(
@@ -245,7 +248,7 @@ void main() {
           AppRoutes.logPractice(brush.practiceKey, dateToday: true),
         );
         expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-        await tester.enterText(field('Amount'), '4');
+        await tester.enterText(field('Acres'), '4');
 
         await cross(tester, app);
         expect(appBarText('Log work'), findsOneWidget);
@@ -303,7 +306,7 @@ void main() {
         await pushTo(tester, AppRoutes.entry(logged.id));
         await pushTo(tester, AppRoutes.editEntry(logged.id));
         expect(appBarText('Edit entry'), findsOneWidget);
-        await tester.enterText(field('Amount'), '6');
+        await tester.enterText(field('Acres'), '6');
 
         await cross(tester, app);
         expect(appBarText('Edit entry'), findsOneWidget);
@@ -365,7 +368,7 @@ void main() {
       await app.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
       expect(dateText(tester, 'Date'), 'Jan 1, 2027');
-      await tester.enterText(field('Amount'), '3');
+      await tester.enterText(field('Acres'), '3');
 
       app.now = localAt(2026, 12, 31, 23, 58);
       await saveForm(tester);
@@ -415,7 +418,7 @@ void main() {
       expect(appBarText('2026'), findsOneWidget);
       await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
       expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-      await tester.enterText(field('Amount'), '5');
+      await tester.enterText(field('Acres'), '5');
 
       app.now = DateTime.utc(2027, 1, 1, 6, 0, 5);
       await tester.pump(const Duration(seconds: 35));
@@ -639,7 +642,7 @@ void main() {
           routerOf(tester).go(route);
         }
         await tester.pumpAndSettle();
-        await tester.enterText(field('Amount'), '2');
+        await tester.enterText(field('How many times'), '2');
         await tester.tap(_save);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -706,7 +709,7 @@ void main() {
       entries.failures = 1;
       routerOf(tester).go(AppRoutes.editEntry(logged.id));
       await tester.pumpAndSettle();
-      await tester.enterText(field('Amount'), '5');
+      await tester.enterText(field('How many times'), '5');
       await tester.tap(_save);
       await tester.pumpAndSettle();
       expect(find.text("The entry couldn't be saved."), findsOneWidget);
@@ -727,12 +730,12 @@ void main() {
       final (app, _, added) = await scheduleApp();
       await app.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(added.first.practiceKey));
-      await tester.enterText(field('Amount'), '-1');
+      await tester.enterText(field('Acres'), '-1');
       await saveForm(tester);
       expect(appBarText('Log work'), findsOneWidget);
       expect(_saveEnabled(tester), isTrue);
       expect(await storedEntries(app), isEmpty);
-      await tester.enterText(field('Amount'), '1');
+      await tester.enterText(field('Acres'), '1');
       await saveForm(tester);
       expect((await storedEntries(app)).single.amount, 1);
       expect(appBarText('Log work'), findsNothing);

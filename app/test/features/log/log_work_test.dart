@@ -5,6 +5,9 @@
 // 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
 // more than one day?", then "Just one day"), not a switch; it is on while
 // the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -269,13 +272,14 @@ void main() {
         );
         expect(dateField('Date'), findsOneWidget);
         expect(find.byKey(const ValueKey('date-range-toggle')), findsOneWidget);
-        for (final label in ['Amount', 'Hours worked', 'Cost', 'Who did it']) {
+        for (final label in ['Acres', 'Hours worked', 'Cost', 'Who did it']) {
           await tester.ensureVisible(field(label));
           expect(field(label), findsOneWidget, reason: label);
         }
         await tester.ensureVisible(field('Notes'));
         expect(field('Notes'), findsOneWidget);
-        expect(textFieldOf(tester, 'Amount').decoration!.suffixText, 'acres');
+        // D08-1: the label names the unit, so no suffix repeats it.
+        expect(textFieldOf(tester, 'Acres').decoration!.suffixText, isNull);
         expect(textFieldOf(tester, 'Cost').decoration!.prefixText, r'$');
         expect(
           find.byType(DropdownButtonFormField<PracticeUnit>),
@@ -356,7 +360,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
-        await tester.enterText(field('Amount'), '12.5');
+        await tester.enterText(field('Acres'), '12.5');
         await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
 
@@ -512,9 +516,9 @@ void main() {
         }
 
         for (final amount in ['0', '-1', 'abc']) {
-          await expectError('Amount', amount, 'Enter an amount greater than 0');
+          await expectError('Acres', amount, 'Enter an amount greater than 0');
         }
-        await expectError('Amount', '1.234', 'Use at most 2 decimal places');
+        await expectError('Acres', '1.234', 'Use at most 2 decimal places');
         await expectError('Hours worked', '0', 'Enter hours greater than 0');
         for (final cost in ['-5', 'abc']) {
           await expectError('Cost', cost, 'Enter a cost of 0 or more');
@@ -525,7 +529,7 @@ void main() {
           'Use 100 characters or fewer',
         );
 
-        await tester.enterText(field('Amount'), '1,250');
+        await tester.enterText(field('Acres'), '1,250');
         await tester.enterText(field('Hours worked'), '3.5');
         await tester.enterText(field('Cost'), '1,250.5');
         await tester.enterText(field('Who did it'), ' Pat Smith ');
@@ -815,7 +819,7 @@ void main() {
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
         expect(dateText(tester, 'Date'), 'Dec 31, 2025');
-        await tester.enterText(field('Amount'), '10');
+        await tester.enterText(field('Acres'), '10');
         await saveForm(tester);
 
         expect(appBarText('Entries'), findsOneWidget);

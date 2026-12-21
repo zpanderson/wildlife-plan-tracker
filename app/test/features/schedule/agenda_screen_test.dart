@@ -1,3 +1,6 @@
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -466,7 +469,7 @@ void main() {
         expect(_inside(row, find.text('Not started')), findsOneWidget);
 
         await tapVisible(tester, row);
-        await tester.enterText(field('Amount'), '50');
+        await tester.enterText(field('Acres'), '50');
         await saveForm(tester);
 
         expect(appBarText('Agenda'), findsOneWidget);

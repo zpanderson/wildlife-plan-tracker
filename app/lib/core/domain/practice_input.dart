@@ -79,6 +79,10 @@ List<String> practiceDetails({
 }) => [
   if (targetAmount == null || targetAmount == 0)
     targetLabel(targetAmount, unit)
+  // QA observation 1 (Sprint 8): with nothing to say what is counted, the
+  // target reads "12 a year", not "12 done a year"; progress keeps "done".
+  else if (unit == PracticeUnit.each && countWord == null)
+    '${formatNumber(targetAmount)} a year'
   else
     '${targetLabel(targetAmount, unit, countWord: countWord)} a year',
   if (!window.coversWholeYear) window.label,

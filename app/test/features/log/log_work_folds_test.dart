@@ -4,13 +4,16 @@
 // and receipts are under "More details", closed by default, open when one
 // of them holds a value, and remembered per phone (moreDetails.logWork).
 // Every field's label floats. Run with the app's own default: the fold
-// closed until opened (TestApp(moreDetailsOpen: false)).
+// closed until opened (TestApp(moreDetailsOpen: false)). D08-1 (S08-9,
+// L3): the amount's label says what is counted.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
 import '../../support/schedule_helpers.dart' show pushTo;
@@ -69,7 +72,7 @@ void main() {
     final order = [
       find.byKey(const ValueKey('date-Date')),
       _rangeLink,
-      _shown('Amount'),
+      _shown('Acres'),
       _shown('Notes'),
       find.text('Photos'),
       _fold,
@@ -95,7 +98,7 @@ void main() {
     expect(find.text('Receipts and documents'), findsNothing);
     // The essentials are on the first screen of a phone, above Save.
     final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
-    expect(tester.getRect(_shown('Amount')).bottom, lessThan(save.top));
+    expect(tester.getRect(_shown('Acres')).bottom, lessThan(save.top));
   });
 
   testWidgets('S08-4 Q289: "More details" opened stays open on this phone: '
@@ -170,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, _fold);
     expect(_open(tester), isTrue, reason: 'an error keeps it open');
-    await tester.enterText(_shown('Amount'), '5');
+    await tester.enterText(_shown('Acres'), '5');
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(find.byType(EntryFormScreen), findsOneWidget);
     expect(await app.db.select(app.db.logEntries).get(), isEmpty);
@@ -200,7 +203,7 @@ void main() {
     expect(find.byKey(const ValueKey('date-Date')), findsOneWidget);
 
     await _tap(tester, _rangeLink);
-    await tester.enterText(_shown('Amount'), '5');
+    await tester.enterText(_shown('Acres'), '5');
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     final saved = (await app.db.select(app.db.logEntries).get()).single;
     // Both dates today on the phone (Nov 28, 2026 at 3 PM UTC: Nov 29 in
@@ -231,6 +234,80 @@ void main() {
         FloatingLabelBehavior.always,
         reason: decorator.decoration.labelText,
       );
+    }
+  });
+
+  group('D08-1 (S08-9, L3): the amount says what is counted', () {
+    Future<void> openWith(WidgetTester tester, PracticeFields fields) async {
+      final app = TestApp(moreDetailsOpen: false);
+      final property = await app.addProperty('Home Ranch');
+      await app.setLastProperty(property.id);
+      final (_, added) = await app.addPlan(property.id, practices: [fields]);
+      await app.pump(tester);
+      await pushTo(tester, AppRoutes.logPractice(added.single.practiceKey));
+    }
+
+    InputDecoration amountDecoration(WidgetTester tester) => tester
+        .widget<TextField>(
+          find.descendant(
+            of: find.byType(TextFormField).at(1),
+            matching: find.byType(TextField),
+          ),
+        )
+        .decoration!;
+
+    for (final (name, fields, label) in <(String, PracticeFields, String)>[
+      (
+        'acres',
+        practiceFields('Brush management', Activity.habitatControl, target: 40),
+        'Acres',
+      ),
+      (
+        'head',
+        practiceFields(
+          'Feral hog control',
+          Activity.predatorControl,
+          unit: PracticeUnit.head,
+        ),
+        'Head',
+      ),
+      (
+        'each, with the catalog word "boxes"',
+        PracticeFields(
+          activity: Activity.supplementalShelter,
+          description: 'Nest box setup and cleaning',
+          unit: PracticeUnit.each,
+          catalogKey: 'nest_boxes',
+        ),
+        'Boxes',
+      ),
+      (
+        'each, typed by hand with no word',
+        practiceFields(
+          'Bluebird nest boxes',
+          Activity.supplementalShelter,
+          unit: PracticeUnit.each,
+          target: 12,
+        ),
+        'How many times',
+      ),
+    ]) {
+      testWidgets('D08-1: a practice in $name: the amount is labeled '
+          '"$label", with no unit at its end, never "Amount", "each" or '
+          '"done"', (tester) async {
+        await openWith(tester, fields);
+        expect(find.widgetWithText(TextFormField, label), findsOneWidget);
+        expect(find.text('Amount'), findsNothing);
+        final decoration = amountDecoration(tester);
+        expect(decoration.labelText, label);
+        expect(decoration.suffixText, isNull);
+        expect(find.text('done'), findsNothing);
+        expect(find.text('each'), findsNothing);
+        // It still saves the amount as before.
+        await tester.enterText(find.widgetWithText(TextFormField, label), '3');
+        await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+        expect(find.byType(EntryFormScreen), findsNothing);
+      });
     }
   });
 }

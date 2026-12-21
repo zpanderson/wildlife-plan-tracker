@@ -122,6 +122,16 @@ void main() {
             reason: tone.name,
           );
         }
+        // QA Sprint 8 observation 2: links are primary on every advice
+        // background too.
+        for (final tone in [NoticeTone.caution, NoticeTone.info]) {
+          final (background, _) = noticeColors(scheme, tone);
+          expect(
+            contrast(scheme.primary, background),
+            greaterThan(aa),
+            reason: 'link on ${tone.name}',
+          );
+        }
         final (background, _) = noticeColors(scheme, NoticeTone.caution);
         expect(background, status.advice);
         expect(background.b, lessThan(background.r));

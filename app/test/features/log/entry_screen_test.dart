@@ -3,6 +3,9 @@
 // 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
 // more than one day?", then "Just one day"), not a switch; it is on while
 // the end date shows.
+// 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
+// counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
+// work, with its own unit, keeps "Amount".
 import 'dart:async';
 
 // S02-14: the Entry screen, editing an entry and deleting it, showing who
@@ -451,7 +454,7 @@ void main() {
         find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isFalse,
       );
-      expect(textFieldOf(tester, 'Amount').controller!.text, '12.5');
+      expect(textFieldOf(tester, 'Acres').controller!.text, '12.5');
       expect(textFieldOf(tester, 'Hours worked').controller!.text, '3.5');
       expect(textFieldOf(tester, 'Cost').controller!.text, '1,250.50');
       expect(textFieldOf(tester, 'Who did it').controller!.text, 'Jane Doe');
@@ -550,7 +553,7 @@ void main() {
         app.now = localAt(2026, 11, 28, 16, 20);
         await tapEdit(tester);
 
-        await tester.enterText(field('Amount'), '15');
+        await tester.enterText(field('Acres'), '15');
         await saveForm(tester);
 
         expect(appBarText('Entry'), findsOneWidget);
@@ -631,10 +634,10 @@ void main() {
 
         // The "Blocks" rows of the entry form (S02-7's table).
         final blocks = <(String, String, String)>[
-          ('Amount', 'abc', 'Enter an amount greater than 0'),
-          ('Amount', '0', 'Enter an amount greater than 0'),
-          ('Amount', '1.234', 'Use at most 2 decimal places'),
-          ('Amount', '10,000,000.01', 'Use 10,000,000 or less'),
+          ('Acres', 'abc', 'Enter an amount greater than 0'),
+          ('Acres', '0', 'Enter an amount greater than 0'),
+          ('Acres', '1.234', 'Use at most 2 decimal places'),
+          ('Acres', '10,000,000.01', 'Use 10,000,000 or less'),
           ('Hours worked', '0', 'Enter hours greater than 0'),
           ('Hours worked', '10,000.01', 'Use 10,000 or less'),
           ('Cost', '-0.01', 'Enter a cost of 0 or more'),
@@ -657,7 +660,7 @@ void main() {
         }
 
         // "Advises": an amount over the property's 1,250 total acres.
-        await tester.enterText(field('Amount'), '2,000');
+        await tester.enterText(field('Acres'), '2,000');
         await tester.pump();
         expect(
           find.text("More than this property's 1,250 total acres"),
@@ -1216,7 +1219,10 @@ void main() {
           expect(appBarText('Edit entry'), findsOneWidget);
           // With an error, and the acreage warning for the planned entry.
           await tester.enterText(field('Hours worked'), 'abc');
-          await tester.enterText(field('Amount'), '2,000');
+          await tester.enterText(
+            field(entry == planned ? 'Acres' : 'Amount'),
+            '2,000',
+          );
           await tester.pump();
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));

@@ -633,12 +633,12 @@ void main() {
 
       photos.app.notifications.tap(chore);
       await tester.pumpAndSettle();
-      await _type(tester, 'Amount', '3');
+      await _type(tester, 'Acres', '3');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(dialogButton('Keep editing'));
       await tester.pumpAndSettle();
-      expect(_text(tester, 'Amount'), '3');
+      expect(_text(tester, 'Acres'), '3');
       await tester.pageBack();
       await tester.pumpAndSettle();
       await discardChanges(tester);
