@@ -216,17 +216,20 @@ void main() {
     });
 
     testWidgets('S07-10 AC1: Home\'s "Scheduled in December" and "Overdue '
-        'practices" rows open the observation\'s form', (tester) async {
+        'practices" rows (S08-10: one list) open the observation\'s form', (
+      tester,
+    ) async {
       useTallScreen(tester);
       final (app, _, scheduled, overdue) = await observationSchedule();
       await pumpCensusApp(tester, app);
 
-      await tapShown(tester, find.byKey(ValueKey('scheduled-$scheduled')));
+      // S08-10 (2026-12-21): Home's one list; its row opens the form.
+      await tapShown(tester, find.byKey(ValueKey('practice-$scheduled')));
       expectObservationFor('Incidental observations', path: 'Scheduled in');
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await tapShown(tester, find.byKey(ValueKey('overdue-$overdue')));
+      await tapShown(tester, find.byKey(ValueKey('practice-$overdue')));
       expectObservationFor('Fall observations', path: 'Overdue practices');
     });
 

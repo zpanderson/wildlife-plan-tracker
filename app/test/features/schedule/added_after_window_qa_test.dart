@@ -57,21 +57,19 @@ void main() {
       ], now: DateTime.utc(2026, 9, 2, 15));
       await app.pump(tester);
 
-      expect(textsIn(tester, overdueRow(junAug)), [
-        'Summer water checks',
-        'Window ended Aug 31',
-        'Overdue',
-      ]);
-      expect(textsIn(tester, overdueRow(aprJun)), [
-        'Spring nest boxes',
-        'Window ended Jun 30$_added',
-        'Overdue',
-      ]);
-      // S02-17 AC8's order: oldest window end first.
-      expect(
-        tester.getTopLeft(overdueRow(aprJun)).dy,
-        lessThan(tester.getTopLeft(overdueRow(junAug)).dy),
-      );
+      // S08-10 (2026-12-21): Home's one list flags the rows. Its groups
+      // keep the activities' order, so S02-17 AC8's oldest-first order
+      // across activities is the Agenda's alone.
+      for (final (practice, ended) in [
+        (junAug, 'Window ended Aug 31'),
+        (aprJun, 'Window ended Jun 30$_added'),
+      ]) {
+        expect(homeFlag(tester, practice), 'Overdue');
+        expect(
+          find.descendant(of: homeRow(practice), matching: find.text(ended)),
+          findsOneWidget,
+        );
+      }
 
       await goTo(tester, AppRoutes.agenda(property.id, (year: 2026, month: 9)));
       final section = find.byKey(const ValueKey('agenda-overdue'));
@@ -107,13 +105,17 @@ void main() {
         ], now: now);
         await app.pump(tester);
 
-        expect(overdueRow(burning), findsNothing);
-        expect(overdueRow(harvest), findsNothing);
-        expect(textsIn(tester, overdueRow(plots)), [
-          'Warm-season food plots',
-          'Window ended May 31$_added',
-          'Overdue',
-        ]);
+        // S08-10 (2026-12-21): the flags on Home's one list.
+        expect(homeFlag(tester, burning), isNot('Overdue'));
+        expect(homeFlag(tester, harvest), isNot('Overdue'));
+        expect(homeFlag(tester, plots), 'Overdue');
+        expect(
+          find.descendant(
+            of: homeRow(plots),
+            matching: find.text('Window ended May 31$_added'),
+          ),
+          findsOneWidget,
+        );
 
         await goTo(
           tester,
@@ -151,12 +153,12 @@ void main() {
         ], now: DateTime.utc(2026, 7, 2, 15));
         await app.pump(tester);
 
+        // S08-10 (2026-12-21): the row on Home's one list.
         final label = find.descendant(
-          of: overdueRow(plots),
+          of: homeRow(plots),
           matching: find.text('Window ended May 31$_added'),
         );
-        // At 2x, Home's list builds the overdue section only once it
-        // scrolls near it.
+        // At 2x, Home's list builds the row only once it scrolls near it.
         await tester.scrollUntilVisible(
           label,
           300,
@@ -169,7 +171,7 @@ void main() {
         expect(text.didExceedMaxLines, isFalse);
         expect(tester.getTopRight(label).dx, lessThanOrEqualTo(320));
         // Tapping the row still opens "Log work".
-        await tapVisible(tester, overdueRow(plots));
+        await tapVisible(tester, homeRow(plots));
         expect(appBarText('Log work'), findsOneWidget);
       },
     );

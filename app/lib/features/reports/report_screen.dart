@@ -37,6 +37,7 @@ import '../../core/domain/report/report_labels.dart';
 import '../../core/domain/report/report_review.dart';
 import '../../core/domain/report/year_report.dart';
 import '../../core/platform/document_opener.dart' show DocumentOpenResult;
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/system_bar.dart';
@@ -104,6 +105,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     with SheetAsking<ReportScreen> {
   /// The year chosen on this screen; null until the user chooses one.
   int? _chosen;
+
+  /// The form's parts the user opened (S08-11 A4).
+  final _openParts = <String>{};
   var _exporting = false;
 
   /// The build running, if any (S06-13).
@@ -480,7 +484,22 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       pdfsGoIn: pdfsGoIn,
     );
     final router = GoRouter.of(context);
+    // "Built reports" is at the top (S08-11 A1): the built PDFs first, and
+    // the section stays put while its list loads, fails or empties.
+    final built = [
+      _heading(context, builtReportsTitle),
+      BuiltReportsList(
+        propertyId: widget.propertyId,
+        year: report.year,
+        onOpen: _open,
+        onShare: (built) => _share(built, report.cover.propertyName),
+        onDelete: _delete,
+        onMarkFiled: _markFiled,
+        onNotFiled: (built) => _writeFiledOn(built, null),
+      ),
+    ];
     return [
+      ...built,
       _heading(context, beforeYouBuildTitle),
       ReportAdviceList(advice: advice),
       _heading(context, theFormTitle),
@@ -492,6 +511,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
         offerFromYear: earlier != null && !yearHasAnswers(report)
             ? earlier
             : null,
+        openParts: _openParts,
+        onPartChanged: (key, open) =>
+            open ? _openParts.add(key) : _openParts.remove(key),
         actions: FormReviewActions(
           openItem: (item) => router.push(
             AppRoutes.reportItem(widget.propertyId, report.year, item.key),
@@ -506,28 +528,54 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       ),
       _heading(context, thePackageTitle),
       PackageSection(report: report),
-      _heading(context, builtReportsTitle),
-      BuiltReportsList(
-        propertyId: widget.propertyId,
-        year: report.year,
-        onOpen: _open,
-        onShare: (built) => _share(built, report.cover.propertyName),
-        onDelete: _delete,
-        onMarkFiled: _markFiled,
-        onNotFiled: (built) => _writeFiledOn(built, null),
-      ),
-      const SizedBox(height: 8),
-      if (_build != null)
-        BuildProgress(onStop: _stopping ? null : _stopBuild)
-      else
-        FilledButton.icon(
-          key: const ValueKey('build-pdf'),
-          onPressed: pages == null ? null : () => _buildPdf(report),
-          icon: const Icon(Icons.picture_as_pdf_outlined),
-          label: const Text(buildPdfLabel),
-        ),
       const SizedBox(height: 8),
     ];
+  }
+
+  /// The screen's bottom bar (S08-11 A1): "Build PDF", filled, with
+  /// "Export CSV" beside it; while a build runs, "Building the PDF…" with
+  /// "Stop" in its place.
+  Widget _actionBar(YearReport report) {
+    final pages = ref.watch(
+      yearFormPagesProvider((propertyId: widget.propertyId, year: report.year)),
+    );
+    if (_build != null) {
+      final theme = Theme.of(context);
+      return Material(
+        key: const ValueKey('report-action-bar'),
+        color: theme.colorScheme.surface,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Divider(height: 1),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: BuildProgress(onStop: _stopping ? null : _stopBuild),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return BottomActionBar(
+      key: const ValueKey('report-action-bar'),
+      label: buildPdfLabel,
+      buttonKey: const ValueKey('build-pdf'),
+      onPressed: pages == null ? null : () => _buildPdf(report),
+      // At most 128 dp, so "Build PDF" keeps the room at large text; the
+      // label wraps instead.
+      secondary: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 128),
+        child: TextButton(
+          key: const ValueKey('export-csv'),
+          onPressed: _exporting ? null : () => _exportCsv(report),
+          child: const Text(exportCsvLabel, textAlign: TextAlign.center),
+        ),
+      ),
+    );
   }
 
   @override
@@ -572,12 +620,6 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
               style: theme.textTheme.titleMedium,
             ),
           ..._review(context, loaded),
-          OutlinedButton.icon(
-            key: const ValueKey('export-csv'),
-            onPressed: _exporting ? null : () => _exportCsv(loaded),
-            icon: const Icon(Icons.table_view_outlined),
-            label: const Text(exportCsvLabel),
-          ),
         ],
       );
     } else {
@@ -616,6 +658,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
             ),
       ],
       body: body,
+      bottomBar: switch (report) {
+        AsyncValue(hasError: false, value: final loaded?) => _actionBar(loaded),
+        _ => null,
+      },
     );
   }
 
@@ -623,6 +669,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     required String? title,
     List<Widget> actions = const [],
     required Widget body,
+    Widget? bottomBar,
   }) => DiscardGuard(
     session: _session,
     child: Scaffold(
@@ -631,6 +678,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
         actions: actions,
       ),
       body: body,
+      // Pinned (S08-11 A1).
+      bottomNavigationBar: bottomBar,
     ),
   );
 }

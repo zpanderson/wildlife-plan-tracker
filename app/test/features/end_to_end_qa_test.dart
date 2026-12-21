@@ -63,10 +63,8 @@ Future<void> expectStep15(WidgetTester tester) async {
   expect(inRowOf('Water source checks', find.text('Done')), findsOneWidget);
   expect(inRowOf('Water source checks', find.text('Undo')), findsOneWidget);
   expect(textsIn(tester, activityRow(Activity.supplementalWater)).last, 'Met');
-  expect(
-    textsIn(tester, activityRow(Activity.habitatControl)).last,
-    'In progress',
-  );
+  // S08-10 H4 (2026-12-21): the card's word is "Started".
+  expect(textsIn(tester, activityRow(Activity.habitatControl)).last, 'Started');
   expect(
     textsIn(tester, activityRow(Activity.supplementalFood)).last,
     'Not in plan',
@@ -236,9 +234,10 @@ void main() {
         inRowOf('Brush management', find.text('In progress')),
         findsOneWidget,
       );
+      // S08-10 H4 (2026-12-21): the card's word is "Started".
       expect(
         textsIn(tester, activityRow(Activity.habitatControl)).last,
-        'In progress',
+        'Started',
       );
 
       // 10

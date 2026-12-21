@@ -157,17 +157,20 @@ void main() {
     });
 
     testWidgets('S07-11 AC1: Home\'s "Scheduled in December" and "Overdue '
-        'practices" rows open the harvest\'s form', (tester) async {
+        'practices" rows (S08-10: one list) open the harvest\'s form', (
+      tester,
+    ) async {
       useTallScreen(tester);
       final (app, _, scheduled, overdue) = await harvestSchedule();
       await pumpCensusApp(tester, app);
 
-      await tapShown(tester, find.byKey(ValueKey('scheduled-$scheduled')));
+      // S08-10 (2026-12-21): Home's one list; its row opens the form.
+      await tapShown(tester, find.byKey(ValueKey('practice-$scheduled')));
       expectHarvestFor('Harvest records', path: 'Scheduled in');
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await tapShown(tester, find.byKey(ValueKey('overdue-$overdue')));
+      await tapShown(tester, find.byKey(ValueKey('practice-$overdue')));
       expectHarvestFor('Early season harvest', path: 'Overdue practices');
     });
 

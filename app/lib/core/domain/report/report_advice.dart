@@ -128,14 +128,7 @@ List<Advice> reportAdvice(
         referenceId: ReferenceIds.threeOfSevenRule,
       ),
     ?_partTwoCount(filled),
-    if (threeOfSeven != null)
-      for (final box in filled.partTwo)
-        if (box.isChecked && box.state != ActivityState.met)
-          Advice.recommendation(
-            '${box.activity.label} is checked in Part II, but the app reads '
-            'it as ${box.state.label}.',
-            referenceId: ReferenceIds.threeOfSevenRule,
-          ),
+    if (threeOfSeven != null) ?_unfinishedTicks(filled),
     if (report.plan == null)
       Advice.recommendation(
         "No plan was in effect in $year, so the form can't be checked "
@@ -170,6 +163,29 @@ List<Advice> reportAdvice(
       'appraisal district that it accepts them.',
     ),
   ];
+}
+
+/// The Part II boxes ticked for activities not met yet, in one
+/// Recommendation (S08-11 A2): "4 activities are ticked on the form but
+/// not finished yet: Habitat control, …. The form will show them as done.
+/// Untick any you won't finish." It names the tick, not the user, since
+/// the app may have made it. Null with none.
+Advice? _unfinishedTicks(FilledForm filled) {
+  final names = [
+    for (final box in filled.partTwo)
+      if (box.isChecked && box.state != ActivityState.met) box.activity.label,
+  ];
+  if (names.isEmpty) return null;
+  final text = names.length == 1
+      ? '${names.single} is ticked on the form but not finished yet. The '
+            "form will show it as done. Untick it if you won't finish it."
+      : '${_capitalized(countWord(names.length))} activities are ticked on '
+            'the form but not finished yet: ${names.join(', ')}. The form '
+            "will show them as done. Untick any you won't finish.";
+  return Advice.recommendation(
+    text,
+    referenceId: ReferenceIds.threeOfSevenRule,
+  );
 }
 
 Advice? _partTwoCount(FilledForm filled) {
