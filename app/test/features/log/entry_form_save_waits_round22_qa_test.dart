@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
+import 'package:wildlife_plan_tracker/core/widgets/action_bar.dart';
 import 'package:wildlife_plan_tracker/core/widgets/entry_texts.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
@@ -36,9 +37,10 @@ import 'log_work_test.dart' show storedEntries;
 
 Finder get _message => find.text(EntryTexts.savingWait);
 Finder get _logForm => find.byType(EntryFormScreen);
-Finder get _save => find.widgetWithText(TextButton, 'Save');
-Finder get _savingPhotos => find.widgetWithText(TextButton, savingPhotosLabel);
-Finder get _finding => find.widgetWithText(TextButton, findingPositionLabel);
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
+Finder get _savingPhotos =>
+    find.widgetWithText(FilledButton, savingPhotosLabel);
+Finder get _finding => find.widgetWithText(FilledButton, findingPositionLabel);
 const _notSaved = "The entry couldn't be saved.";
 
 final _fix = LoggedFix.tryCreate(30.0051234, -97.9951234, 8)!;
@@ -126,7 +128,7 @@ void main() {
       photos.intake.hold!.complete();
       await _frames(tester, 5);
       expect(_finding, findsOneWidget, reason: 'now waits for the position');
-      expect(tester.widget<TextButton>(_finding).onPressed, isNull);
+      expect(tester.widget<FilledButton>(_finding).onPressed, isNull);
 
       // Still locked: the prepared photo doesn't open, typing changes
       // nothing, "Add receipt photo" opens no sheet.
@@ -338,10 +340,12 @@ void main() {
       location.answers.single.complete(null);
       var frames = 0;
       while (tester
-              .widget<TextButton>(
+              // 2026-12-21 (S08-2, L1): Save moved from the app bar to the
+              // bottom action bar.
+              .widget<FilledButton>(
                 find.descendant(
-                  of: find.byType(AppBar),
-                  matching: find.byType(TextButton),
+                  of: find.byType(BottomActionBar),
+                  matching: find.byType(FilledButton),
                 ),
               )
               .onPressed ==
@@ -383,7 +387,7 @@ void main() {
       await tester.tap(_save);
       await _frames(tester, 3);
       expect(_savingPhotos, findsOneWidget);
-      expect(tester.widget<TextButton>(_savingPhotos).onPressed, isNull);
+      expect(tester.widget<FilledButton>(_savingPhotos).onPressed, isNull);
       await tester.enterText(field('Notes'), 'Changed');
       await _frames(tester, 3);
       expect(notesText(tester), 'Filled both feeders');

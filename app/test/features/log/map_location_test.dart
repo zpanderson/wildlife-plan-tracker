@@ -49,7 +49,7 @@ Future<void> tapDone(WidgetTester tester) async {
 }
 
 Future<void> save(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 

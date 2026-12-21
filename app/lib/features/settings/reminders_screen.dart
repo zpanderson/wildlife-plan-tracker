@@ -6,6 +6,7 @@ import '../../core/app/app_routes.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/notifications.dart';
 import '../../core/app/reminder_settings.dart';
+import '../../core/widgets/advice_banner.dart';
 import '../../core/widgets/notice_banner.dart';
 import '../../core/widgets/system_bar.dart';
 import '../../core/widgets/time_of_day_tile.dart';
@@ -246,17 +247,14 @@ class _NotificationsOffState extends ConsumerState<_NotificationsOff> {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: NoticeBanner(
+      // The advice card (S08-2): amber, with its own icon and action.
+      child: AdviceBanner.card(
         icon: Icons.notifications_off_outlined,
-        message: notificationsOffText,
-        tone: NoticeTone.caution,
-        footer: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            style: TextButton.styleFrom(foregroundColor: foreground),
-            onPressed: _tryAgain,
-            child: const Text(notificationsTryAgainLabel),
-          ),
+        text: notificationsOffText,
+        action: TextButton(
+          style: TextButton.styleFrom(foregroundColor: foreground),
+          onPressed: _tryAgain,
+          child: const Text(notificationsTryAgainLabel),
         ),
       ),
     );

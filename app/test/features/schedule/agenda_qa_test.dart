@@ -511,12 +511,16 @@ void main() {
           await app.pump(tester);
           expect(tester.takeException(), isNull);
           expect(_scheduledSection(), findsOneWidget);
-          expect(_homeOverdue(), findsOneWidget);
           expect(
             textsIn(tester, scheduledRow(practices[2])),
             contains('In progress'),
           );
           await expectGuidelines(tester, 'Home, 2x text, 320 dp');
+          // 2026-12-21 (S08-1): with the 14 sp floor the scheduled rows are
+          // taller, and the overdue section is now built only once
+          // scrolled to.
+          await tester.scrollUntilVisible(_homeOverdue(), 300);
+          expect(_homeOverdue(), findsOneWidget);
           await tester.scrollUntilVisible(_recentSection(), 300);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);

@@ -137,10 +137,10 @@ Future<_GatedEntries> _pumpGated(WidgetTester tester, TestApp app) async {
   return entries;
 }
 
-Finder get _save => find.widgetWithText(TextButton, 'Save');
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
 
 bool _saveEnabled(WidgetTester tester) =>
-    tester.widget<TextButton>(_save).onPressed != null;
+    tester.widget<FilledButton>(_save).onPressed != null;
 
 /// "Creek Place" (B) with a plan of "Nest box setup" (Jan–Feb window).
 Future<(Property, PlannedPractice)> _creek(TestApp app, {int? endYear}) async {

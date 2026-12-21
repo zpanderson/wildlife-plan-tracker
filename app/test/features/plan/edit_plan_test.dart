@@ -1,5 +1,7 @@
 // S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
 // full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -32,7 +34,7 @@ Future<void> choose<T>(WidgetTester tester, String label, String item) async {
 }
 
 Future<void> saveEditor(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 /// Goes from step 1 to [step].
 Future<void> toStep(WidgetTester tester, int step) async {
@@ -71,7 +73,15 @@ Future<void> logWorkUnderV1(SavedPlan plan) => plan.app
 
 /// Enters [date] (MM/DD/YYYY) in the "Takes effect" picker.
 Future<void> pickEffectiveDate(WidgetTester tester, String date) async {
-  await tapVisible(tester, field('Takes effect'));
+  // 2026-12-21 (S08-1): the box itself is tapped, not the field's
+  // center, which the 14 sp error line moves onto the caret's handle.
+  await tapVisible(
+    tester,
+    find.descendant(
+      of: field('Takes effect'),
+      matching: find.byType(EditableText),
+    ),
+  );
   await tester.tap(find.byTooltip('Switch to input'));
   await tester.pumpAndSettle();
   final input = find.descendant(
@@ -666,7 +676,7 @@ void main() {
         expect(find.text(cautionThree), findsOneWidget);
         expect(find.text('Recommendation'), findsOneWidget);
         expect(sourceLinkContaining('Based on: '), findsOneWidget);
-        expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+        expect(find.byIcon(Icons.info), findsOneWidget);
 
         for (final activity in [
           Activity.habitatControl,
@@ -720,7 +730,7 @@ void main() {
 
         expect(appBarText('Plan'), findsOneWidget);
         expect(find.text(cautionThree), findsOneWidget);
-        expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+        expect(find.byIcon(Icons.info), findsOneWidget);
 
         await tester.pageBack();
         await tester.pumpAndSettle();

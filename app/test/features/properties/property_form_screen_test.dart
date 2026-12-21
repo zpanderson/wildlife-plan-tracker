@@ -116,11 +116,11 @@ Future<void> _refusedSave(WidgetTester tester, TestApp app) async {
   await refuseWrites(app.db, 'properties');
   final errors = await tapCatchingErrors(
     tester,
-    find.widgetWithText(TextButton, 'Save'),
+    find.widgetWithText(FilledButton, 'Save'),
   );
   expect(errors, isEmpty);
   expect(find.text(propertySaveFailedMessage), findsOneWidget);
-  expect(find.widgetWithText(TextButton, 'Save'), findsOneWidget);
+  expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
 }
 
 void main() {

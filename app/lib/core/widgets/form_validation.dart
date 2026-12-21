@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'notice_banner.dart' show adviceCautionIcon;
+
 /// Checks every field of [form] (S02-7 AC7). When any is invalid, every
 /// error shows, the top-most invalid field is scrolled into view and, if it
 /// is a text field, focused. Returns whether the form is valid.
@@ -60,7 +62,8 @@ void _focusTextIn(BuildContext context) {
 }
 
 /// A warning under a field (S02-7 AC9; the shared labels): the caution style
-/// of S01-10's `NoticeBanner`, never the error color. A warning never blocks
+/// of S01-10's `NoticeBanner` (the advice amber and its "i" since S08-1),
+/// never the error color. A warning never blocks
 /// saving.
 class FieldWarning extends StatelessWidget {
   const FieldWarning(this.message, {super.key});
@@ -83,7 +86,7 @@ class FieldWarning extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              Icons.warning_amber,
+              adviceCautionIcon,
               size: 18,
               color: scheme.onTertiaryContainer,
             ),

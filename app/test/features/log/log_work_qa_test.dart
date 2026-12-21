@@ -39,7 +39,7 @@ Future<List<LogEntry>> storedEntries(TestApp app) =>
     app.db.select(app.db.logEntries).get();
 
 Future<void> saveForm(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -564,7 +564,7 @@ void main() {
       await app.pump(tester);
       await openForm(tester, 'Brush management', Activity.habitatControl);
       await tester.enterText(field('Amount'), '12.5');
-      final save = find.widgetWithText(TextButton, 'Save');
+      final save = find.widgetWithText(FilledButton, 'Save');
       await tester.tap(save);
       await tester.tap(save, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -624,7 +624,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(appBarText('Log work'), findsOneWidget, reason: location);
           expect(find.text(message), findsOneWidget, reason: location);
-          expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+          expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
           await tester.pageBack();
           await tester.pumpAndSettle();
         }

@@ -115,15 +115,21 @@ void main() {
               .byWidgetPredicate((w) => w is DropdownButton)
               .last;
           final form = Scrollable.of(tester.element(dropdown)).position;
+          // 2026-12-21 (S08-2, L1): a form's Save bar sits on the system
+          // bar, so the lowest the user can tap is the Save bar's top.
+          final saveBar = find.byKey(const ValueKey('bottom-action-bar'));
+          final limit = saveBar.evaluate().isEmpty
+              ? view.limit
+              : tester.getRect(saveBar).top;
           form.jumpTo(
-            (form.pixels + tester.getRect(dropdown).bottom - view.limit).clamp(
+            (form.pixels + tester.getRect(dropdown).bottom - limit).clamp(
               form.minScrollExtent,
               form.maxScrollExtent,
             ),
           );
           await tester.pumpAndSettle();
           final button = tester.getRect(dropdown);
-          expect(button.bottom, lessThanOrEqualTo(view.limit + 0.01));
+          expect(button.bottom, lessThanOrEqualTo(limit + 0.01));
           await tester.tapAt(button.center);
           await tester.pumpAndSettle();
           final menuItems = find.byWidgetPredicate(

@@ -1,4 +1,6 @@
 // S03-4 AC6 to AC11: "Repeating chores" and the chore editor.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -117,7 +119,7 @@ String choreTimeText(WidgetTester tester) =>
         .data!;
 
 Future<void> tapSave(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -570,7 +572,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(ChoreEditorScreen),
-            matching: find.byIcon(Icons.warning_amber),
+            matching: find.byIcon(Icons.info),
           ),
           findsOneWidget,
         );

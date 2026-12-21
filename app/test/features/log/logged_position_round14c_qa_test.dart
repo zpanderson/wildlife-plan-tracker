@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/widgets/action_bar.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
@@ -72,7 +73,8 @@ Future<void> _addHeldPhoto(WidgetTester tester, PhotoTestApp photos) async {
   await _frames(tester);
 }
 
-Finder _button(String label) => find.widgetWithText(TextButton, label);
+// 2026-12-21 (S08-2, L1): Save is the bottom bar's filled button.
+Finder _button(String label) => find.widgetWithText(FilledButton, label);
 
 Finder _inDialog(String text) =>
     find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
@@ -183,7 +185,10 @@ void main() {
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();
         expect(find.text("The entry couldn't be saved."), findsOneWidget);
-        expect(tester.widget<TextButton>(_button('Save')).onPressed, isNotNull);
+        expect(
+          tester.widget<FilledButton>(_button('Save')).onPressed,
+          isNotNull,
+        );
 
         await _advance(tester, 2000);
         location.answers.single.complete(_fix);
@@ -271,7 +276,7 @@ void main() {
   });
 
   group(
-    'QA S03-16 AC2, S03-19 AC2 (D03-193): Save\'s label in the app bar',
+    'QA S03-16 AC2, S03-19 AC2 (D03-193): Save\'s label in its own bar',
     () {
       /// At each width and text size: nothing overflows; the button is on
       /// screen, at least 48 dp each way, with Back (48 dp) to its left and
@@ -299,7 +304,7 @@ void main() {
             expect(rect.width, greaterThanOrEqualTo(48), reason: where);
             expect(rect.height, greaterThanOrEqualTo(48), reason: where);
             expect(
-              tester.widget<TextButton>(button).onPressed != null,
+              tester.widget<FilledButton>(button).onPressed != null,
               enabled,
               reason: where,
             );
@@ -324,11 +329,18 @@ void main() {
               greaterThanOrEqualTo(backRect.right),
               reason: where,
             );
+            // 2026-12-21 (S08-2, L1): Save left the app bar for the
+            // bottom bar, so the title has the app bar to itself: Save is
+            // below it, in the bar, not to its right.
             expect(
-              titleRect.right,
-              lessThanOrEqualTo(rect.left),
+              find.descendant(
+                of: find.byType(BottomActionBar),
+                matching: button,
+              ),
+              findsOneWidget,
               reason: where,
             );
+            expect(rect.top, greaterThan(titleRect.bottom), reason: where);
             // At least two of the test font's 1 em glyphs of the title show.
             expect(
               titleRect.width,

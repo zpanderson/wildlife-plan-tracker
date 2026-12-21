@@ -18,17 +18,20 @@ enum AdvicePlacement {
 /// The label of a Recommendation (the shared labels' "Advice").
 const recommendationLabel = 'Recommendation';
 
-/// The icon of advice at [level].
+/// The icon of advice at [level]: an "i", not a warning triangle, for
+/// caution (S08-1, ux-review.md 3.3).
 IconData adviceIcon(AdviceLevel level) => switch (level) {
   AdviceLevel.info => Icons.info_outline,
-  AdviceLevel.caution => Icons.warning_amber,
+  AdviceLevel.caution => adviceCautionIcon,
   AdviceLevel.error => Icons.error_outline,
 };
 
-NoticeTone _tone(AdviceLevel level) => switch (level) {
+/// The tone of advice at [level]. Caution and error advice are both the
+/// advice amber: advice never blocks, and red is kept for what does (S08-1,
+/// Q288). Their icons still tell them apart.
+NoticeTone adviceTone(AdviceLevel level) => switch (level) {
   AdviceLevel.info => NoticeTone.info,
-  AdviceLevel.caution => NoticeTone.caution,
-  AdviceLevel.error => NoticeTone.error,
+  AdviceLevel.caution || AdviceLevel.error => NoticeTone.caution,
 };
 
 /// One piece of advice (S02-19 AC3, AC4; NFR-15): its level's icon, the
@@ -86,12 +89,12 @@ class AdviceView extends ConsumerWidget {
     if (placement == AdvicePlacement.banner) {
       final (_, foreground) = noticeColors(
         Theme.of(context).colorScheme,
-        _tone(advice.level),
+        adviceTone(advice.level),
       );
       return NoticeBanner(
         icon: icon,
         message: advice.text,
-        tone: _tone(advice.level),
+        tone: adviceTone(advice.level),
         label: label,
         messageKey: textKey,
         footer: link == null
@@ -107,7 +110,7 @@ class AdviceView extends ConsumerWidget {
     final theme = Theme.of(context);
     final boxed = advice.level != AdviceLevel.info;
     final (background, foreground) = boxed
-        ? noticeColors(theme.colorScheme, _tone(advice.level))
+        ? noticeColors(theme.colorScheme, adviceTone(advice.level))
         : (null, theme.colorScheme.onSurfaceVariant);
     final textStyle = theme.textTheme.bodySmall?.copyWith(color: foreground);
     final content = Row(

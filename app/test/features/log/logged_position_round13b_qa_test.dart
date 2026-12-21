@@ -103,9 +103,9 @@ Future<void> _attach(
   await _frames(tester);
 }
 
-Finder get _save => find.widgetWithText(TextButton, 'Save');
-Finder get _finding => find.widgetWithText(TextButton, findingPositionLabel);
-Finder get _savingPhotos => find.widgetWithText(TextButton, 'Saving photos…');
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
+Finder get _finding => find.widgetWithText(FilledButton, findingPositionLabel);
+Finder get _savingPhotos => find.widgetWithText(FilledButton, 'Saving photos…');
 Finder get _siteLine => find.byKey(const ValueKey('entry-logged-site'));
 Finder get _onSiteChip => find.byKey(const ValueKey('logged-on-site'));
 
@@ -222,7 +222,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         expect(_finding, findsOneWidget);
-        expect(tester.widget<TextButton>(_finding).onPressed, isNull);
+        expect(tester.widget<FilledButton>(_finding).onPressed, isNull);
 
         await tester.pageBack();
         await _frames(tester);
@@ -268,7 +268,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text("The entry couldn't be saved."), findsOneWidget);
         expect(_save, findsOneWidget);
-        expect(tester.widget<TextButton>(_save).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(_save).onPressed, isNotNull);
 
         await photos.db.customStatement('DROP TRIGGER qa_refuse');
         location.answers.single.complete(_fix);

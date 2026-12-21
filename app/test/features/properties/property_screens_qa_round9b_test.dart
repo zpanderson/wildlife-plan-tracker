@@ -59,7 +59,9 @@ Future<void> _unclipTop(WidgetTester tester, Finder scrollable) async {
     if (box is! RenderBox || !box.hasSize || !box.attached) continue;
     final rect = box.localToGlobal(Offset.zero) & box.size;
     // A button, not a large tappable card; and less than a drag back.
-    if (rect.height <= 120 && rect.top < top && rect.bottom > top) {
+    // 2026-12-21 (S08-1): 160, not 120: at 2x text a two-line row with a
+    // 14 sp second line ("Map icons", "App defaults") is about 130 tall.
+    if (rect.height <= 160 && rect.top < top && rect.bottom > top) {
       await tester.drag(scrollable, Offset(0, top - rect.top));
       await tester.pumpAndSettle();
       return;
@@ -390,7 +392,7 @@ void main() {
     expect(find.text('County 12345'), findsOneWidget);
     await addAdditionalCounty(tester, 'Burnet', 'Burnet County');
     final errors = <Object>[];
-    final save = find.widgetWithText(TextButton, 'Save');
+    final save = find.widgetWithText(FilledButton, 'Save');
     await tester.ensureVisible(save);
     await runZonedGuarded(
       () => tester.tap(save),

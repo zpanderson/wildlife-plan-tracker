@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/app_theme.dart';
 import '../domain/practice_progress.dart';
 
 /// The colors of a [StatusPill].
@@ -39,32 +40,49 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (background, foreground) = switch (tone) {
-      PillTone.neutral => (scheme.surfaceContainerHighest, scheme.onSurface),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final status = AppStatusColors.read(context);
+    // S08-1 (ux-review.md 3.3, H6): done is a dark green fill with white
+    // text and a check; progress an outline with neutral text; caution the
+    // advice amber. The cyan is retired.
+    final (background, foreground, outline) = switch (tone) {
+      PillTone.neutral => (
+        scheme.surfaceContainerHighest,
+        scheme.onSurface,
+        null,
+      ),
       PillTone.progress => (
-        scheme.secondaryContainer,
-        scheme.onSecondaryContainer,
+        Colors.transparent,
+        status.onProgress,
+        status.progressOutline,
       ),
-      PillTone.done => (scheme.primaryContainer, scheme.onPrimaryContainer),
-      PillTone.caution => (
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-      ),
+      PillTone.done => (status.done, status.onDone, null),
+      PillTone.caution => (status.advice, status.onAdvice, null),
     };
-    return DecoratedBox(
+    final style = theme.textTheme.labelMedium?.copyWith(color: foreground);
+    return Container(
+      constraints: const BoxConstraints(minHeight: pillHeight),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(8),
+        border: outline == null ? null : Border.all(color: outline),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: foreground),
-        ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (tone == PillTone.done) ...[
+            Icon(Icons.check, size: 16, color: foreground),
+            const SizedBox(width: AppSpace.xs),
+          ],
+          Flexible(child: Text(label, style: style)),
+        ],
       ),
     );
   }
+
+  /// The pill's height (ux-review.md 3.4): 28 dp, taller only for large
+  /// text.
+  static const pillHeight = 28.0;
 }

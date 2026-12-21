@@ -47,7 +47,7 @@ Future<void> openLogForm(WidgetTester tester, String practiceKey) =>
     pushTo(tester, AppRoutes.logPractice(practiceKey));
 
 Future<void> tapSave(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -183,12 +183,12 @@ void main() {
           ),
           findsNWidgets(2),
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(
-          find.widgetWithText(TextButton, 'Saving photos…'),
+          find.widgetWithText(FilledButton, 'Saving photos…'),
           findsOneWidget,
         );
         photos.intake.hold!.complete();

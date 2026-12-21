@@ -110,7 +110,7 @@ Future<void> openAdd(WidgetTester tester, TestApp app) async {
 
 /// Taps the form's "Save".
 Future<void> saveForm(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 /// The text field labeled [label], the [index]th of them.
 Finder textField(String label, {int index = 0}) =>

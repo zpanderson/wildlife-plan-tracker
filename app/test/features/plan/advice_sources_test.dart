@@ -5,6 +5,8 @@
 // Reads use plain queries (see the note in test/support/test_app.dart).
 // S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
 // full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'dart:convert';
 import 'dart:io';
 
@@ -258,10 +260,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(
-          inFinder(banner, find.byIcon(Icons.warning_amber)),
-          findsOneWidget,
-        );
+        expect(inFinder(banner, find.byIcon(Icons.info)), findsOneWidget);
         expect(
           inFinder(banner, sourceLink('Based on: $_ruleTitle')),
           findsOneWidget,
@@ -307,7 +306,10 @@ void main() {
           inFinder(banner, sourceLink('Based on: $_ruleTitle')),
           findsOneWidget,
         );
-        expect(boxColor(tester, banner), scheme.errorContainer);
+        // 2026-12-21 (S08-1, Q288): error-level advice is the amber box
+        // too; red is kept for what blocks a save.
+        expect(boxColor(tester, banner), scheme.tertiaryContainer);
+        expect(boxColor(tester, banner), isNot(scheme.errorContainer));
       },
     );
 
@@ -361,10 +363,7 @@ void main() {
           inFinder(banner, sourceLink('Based on: $_ruleTitle')),
           findsOneWidget,
         );
-        expect(
-          inFinder(banner, find.byIcon(Icons.warning_amber)),
-          findsOneWidget,
-        );
+        expect(inFinder(banner, find.byIcon(Icons.info)), findsOneWidget);
 
         expect(
           inFinder(
@@ -381,10 +380,7 @@ void main() {
           inFinder(onTrack(), find.text(recommendationLabel)),
           findsOneWidget,
         );
-        expect(
-          inFinder(onTrack(), find.byIcon(Icons.warning_amber)),
-          findsOneWidget,
-        );
+        expect(inFinder(onTrack(), find.byIcon(Icons.info)), findsOneWidget);
         expect(inFinder(onTrack(), find.byIcon(Icons.schedule)), findsNothing);
         expect(
           inFinder(onTrack(), sourceLink('Based on: $_ruleTitle')),
@@ -481,7 +477,7 @@ void main() {
           await tester.enterText(field('Wildlife acres'), '10');
           await tester.pumpAndSettle();
           if (screen == 'form') {
-            await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+            await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
           } else {
             await tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
             expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
@@ -528,7 +524,7 @@ void main() {
         await chooseMonth(tester, 'Window ends', 'Mar');
         expect(catalogAdvice(), findsOneWidget, reason: 'the default again');
 
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         final saved = (await app.plans.getPractices(draft.id)).single;
         expect(saved.catalogKey, 'prescribed_burning');

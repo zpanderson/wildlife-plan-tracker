@@ -330,7 +330,7 @@ void main() {
       await typeIn(tester, 'Description', 'Trough checks');
       final errors = await tapCatchingErrors(
         tester,
-        find.widgetWithText(TextButton, 'Save'),
+        find.widgetWithText(FilledButton, 'Save'),
       );
       expect(errors, isEmpty, reason: 'no error goes unhandled');
       expect(find.text(practiceSaveFailedMessage), findsOneWidget);
@@ -346,7 +346,7 @@ void main() {
       expect(
         await tapCatchingErrors(
           tester,
-          find.widgetWithText(TextButton, 'Save'),
+          find.widgetWithText(FilledButton, 'Save'),
         ),
         isEmpty,
       );

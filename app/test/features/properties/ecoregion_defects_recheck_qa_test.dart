@@ -202,7 +202,7 @@ void main() {
         await chooseEcoregion(tester, 'Blackland Prairies');
         expect(ecoregionValue(tester), 'blackland_prairies');
         expect(find.text(_savedAs('Llano Uplift')), findsNothing);
-        await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+        await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
         var saved = (await app.properties.getById(property.id))!;
         expect(saved.ecoregion, 'Blackland Prairies');
         expect(saved.ecoregionKey, 'blackland_prairies');
@@ -221,7 +221,7 @@ void main() {
         expect(find.text(_savedAs('Llano Uplift')), findsOneWidget);
         await chooseEcoregion(tester, 'Not set');
         expect(find.text(_savedAs('Llano Uplift')), findsNothing);
-        await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+        await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
         saved = (await app.properties.getById(property.id))!;
         expect(saved.ecoregion, isNull);
         expect(saved.ecoregionKey, isNull);
@@ -257,7 +257,7 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(ecoregionValue(tester), '');
-        await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+        await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
         final saved = (await app.properties.getById(property.id))!;
         expect(saved.ecoregion, isNull);
         expect(saved.ecoregionKey, 'gone_key');

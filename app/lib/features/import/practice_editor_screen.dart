@@ -23,6 +23,7 @@ import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
@@ -375,18 +376,17 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(existing == null ? 'Add practice' : 'Edit practice'),
-          actions: [
-            ListenableBuilder(
-              listenable: _session,
-              builder: (context, _) => TextButton(
-                onPressed: _session.canSave ? _save : null,
-                child: const Text('Save'),
-              ),
-            ),
-          ],
         ),
         // Each field checks itself as the user types (S02-7 AC5); a
         // form-level mode would check every field once any one changed.
+        // Save is in the bottom bar (S08-2, L1).
+        bottomNavigationBar: ListenableBuilder(
+          listenable: _session,
+          builder: (context, _) => BottomActionBar(
+            label: 'Save',
+            onPressed: _session.canSave ? _save : null,
+          ),
+        ),
         body: Form(
           key: _formKey,
           child: SingleChildScrollView(

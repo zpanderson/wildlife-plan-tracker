@@ -153,7 +153,7 @@ void main() {
     await openMapTab(tester);
     await openFeature(tester, map, feeder.id);
     await tapSheetButton(tester, 'Log work here');
-    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Entry saved'), findsWidgets);

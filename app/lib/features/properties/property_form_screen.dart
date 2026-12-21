@@ -23,6 +23,7 @@ import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/report_requirement.dart';
 import '../../core/platform/address_lookup.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/acreage_notice.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/county_field.dart';
@@ -566,12 +567,14 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     return DiscardGuard(
       session: _session,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(title),
-          actions: [TextButton(onPressed: _save, child: const Text(saveLabel))],
-        ),
+        appBar: AppBar(title: Text(title)),
         // Each field checks itself as the user types (S02-7 AC5); a
         // form-level mode would check every field once any one changed.
+        // Save is in the bottom bar (S08-2, L1).
+        bottomNavigationBar: BottomActionBar(
+          label: saveLabel,
+          onPressed: _save,
+        ),
         body: Form(
           key: _formKey,
           child: SingleChildScrollView(

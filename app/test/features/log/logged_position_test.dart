@@ -90,7 +90,7 @@ Future<void> _quickAdd(WidgetTester tester) async {
   await tester.tap(find.text('Brush management').first);
   await tester.pumpAndSettle();
   await tester.enterText(field('Amount'), '12.5');
-  await tester.tap(find.widgetWithText(TextButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();
 }
 
@@ -233,16 +233,16 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pump();
         await tester.pump(const Duration(seconds: 3));
 
         final finding = find.widgetWithText(
-          TextButton,
+          FilledButton,
           'Finding your position…',
         );
         expect(finding, findsOneWidget);
-        expect(tester.widget<TextButton>(finding).onPressed, isNull);
+        expect(tester.widget<FilledButton>(finding).onPressed, isNull);
         expect(await _entries(app), isEmpty);
 
         location.hold!.complete();
@@ -265,7 +265,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 4900));
         expect(await _entries(app), isEmpty);

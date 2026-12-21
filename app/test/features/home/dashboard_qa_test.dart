@@ -5,6 +5,8 @@
 //
 // Reads go through plain queries (`select(...).get()`), never `.first` of a
 // stream the app watches (see test/support/test_app.dart).
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -515,7 +517,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(CoverageBanner),
-          matching: find.byIcon(Icons.warning_amber),
+          matching: find.byIcon(Icons.info),
         ),
         findsOneWidget,
       );

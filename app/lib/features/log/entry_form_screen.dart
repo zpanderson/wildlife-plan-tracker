@@ -43,6 +43,7 @@ import '../../core/domain/photos/prepared_photo.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/asked.dart';
@@ -51,6 +52,7 @@ import '../../core/widgets/document_list.dart';
 import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/entry_texts.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/more_details.dart';
 import '../../core/widgets/photo_list.dart';
 import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/system_bar.dart';
@@ -1690,18 +1692,15 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         title: Text(
           widget.saved == null ? _logWorkTitle : EntryTexts.editTitle,
         ),
-        actions: [
-          TextButton(
-            onPressed: _session.canSave ? _save : null,
-            child: _SaveLabel(
-              _waitingForPhotos
-                  ? savingPhotosLabel
-                  : _findingPosition
-                  ? findingPositionLabel
-                  : 'Save',
-            ),
-          ),
-        ],
+      ),
+      // Save is in the bottom bar, full width, under the thumb (S08-2, L1).
+      bottomNavigationBar: BottomActionBar(
+        onPressed: _session.canSave ? _save : null,
+        label: _waitingForPhotos
+            ? savingPhotosLabel
+            : _findingPosition
+            ? findingPositionLabel
+            : 'Save',
       ),
       // Each field checks itself as the user types (S02-7 AC5); a
       // form-level mode would check every field once any one changed.
@@ -1872,7 +1871,10 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     );
     // "More details" (S07-7 AC6), with a part's own fields first (S07-11
     // AC3).
-    Widget moreDetailsWith(List<Widget> leading) => _MoreDetails(
+    Widget moreDetailsWith(List<Widget> leading) => MoreDetails(
+      toggleKey: const ValueKey('census-more-details'),
+      fieldsKey: const ValueKey('census-more-details-fields'),
+      label: CensusTexts.moreDetails,
       open: _moreOpen,
       onToggle: () => setState(() => _moreOpen = !_moreOpen),
       children: [
@@ -2082,78 +2084,6 @@ class _CensusRow extends StatelessWidget {
       title: const Text(CensusTexts.addRow),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
-    ),
-  );
-}
-
-/// "More details" (S07-7 AC6): a census form's fold for the entry's
-/// amount, hours, cost and receipts. Closed, its fields stay built, so
-/// Save checks them; an error in one opens it first.
-class _MoreDetails extends StatelessWidget {
-  const _MoreDetails({
-    required this.open,
-    required this.onToggle,
-    required this.children,
-  });
-
-  final bool open;
-  final VoidCallback onToggle;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Semantics(
-        expanded: open,
-        child: ListTile(
-          key: const ValueKey('census-more-details'),
-          minTileHeight: 56,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-          title: Text(
-            CensusTexts.moreDetails,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          trailing: Icon(open ? Icons.expand_less : Icons.expand_more),
-          onTap: onToggle,
-        ),
-      ),
-      const SizedBox(height: 8),
-      Visibility(
-        visible: open,
-        maintainState: true,
-        child: Column(
-          key: const ValueKey('census-more-details-fields'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
-    ],
-  );
-}
-
-/// The app bar's Save label (D03-193): "Save", or while Save waits
-/// "Saving photos…" (S03-16 AC2) or "Finding your position…" (S03-19
-/// AC2). It takes at most [maxWidthFactor] of the screen's width, leaving
-/// room for Back and the title, and a label wider than that shrinks to fit
-/// on one line rather than overflow. The text itself stays, so screen
-/// readers read it in full.
-class _SaveLabel extends StatelessWidget {
-  const _SaveLabel(this.label);
-
-  final String label;
-
-  /// The share of the screen's width the label may take.
-  static const maxWidthFactor = 0.4;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(
-      maxWidth: MediaQuery.sizeOf(context).width * maxWidthFactor,
-    ),
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(label, maxLines: 1, softWrap: false),
     ),
   );
 }

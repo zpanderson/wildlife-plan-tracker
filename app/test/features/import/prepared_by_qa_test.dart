@@ -336,7 +336,7 @@ void main() {
         find.widgetWithText(TextFormField, 'Name').last,
         'Sam Poe',
       );
-      await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
       await tapVisible(tester, find.text('Continue'));
       expect(find.text('Step 5 of 5: Review'), findsOneWidget);
       expect(

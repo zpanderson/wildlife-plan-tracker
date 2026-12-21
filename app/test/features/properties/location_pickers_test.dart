@@ -56,7 +56,7 @@ Future<(TestApp, Property)> openEditForm(
 }
 
 Future<void> save(WidgetTester tester) =>
-    tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
+    tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
 
 Finder districtSection() => find.byKey(const ValueKey('district-section'));
 

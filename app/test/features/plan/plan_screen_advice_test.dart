@@ -5,6 +5,8 @@
 // other files' 320 dp tests, blends its thin strokes into the background).
 // S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
 // full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-1, ux-review.md 3.3): advice that asks for attention
+// shows a filled "i" (Icons.info), not the warning triangle.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -44,7 +46,7 @@ void main() {
         expect(find.textContaining('This plan covers'), findsNothing);
         expect(inAdvice(find.text(one)), findsOneWidget);
         expect(inAdvice(find.text('Recommendation')), findsOneWidget);
-        expect(inAdvice(find.byIcon(Icons.warning_amber)), findsOneWidget);
+        expect(inAdvice(find.byIcon(Icons.info)), findsOneWidget);
         expect(
           inAdvice(sourceLinkContaining('Based on: $_ruleTitle')),
           findsOneWidget,

@@ -456,7 +456,7 @@ void main() {
           find.widgetWithText(TextFormField, 'Name'),
           'River Bend',
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(toolDiscardTitled(titleFor(Tool.drawing)), findsOneWidget);
         await answerToolQuestion(tester, discard: false);
@@ -485,7 +485,7 @@ void main() {
           find.widgetWithText(TextFormField, 'Name'),
           'River Bend',
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         await answerToolQuestion(tester, discard: true);
         final river = (await r.map.app.properties.getAll()).singleWhere(

@@ -91,7 +91,7 @@ List<String?> _dialogTexts() => [
     (element.widget as Text).data,
 ];
 
-Finder get _save => find.widgetWithText(TextButton, 'Save');
+Finder get _save => find.widgetWithText(FilledButton, 'Save');
 
 Future<void> _editEntry(WidgetTester tester, String entryId) async {
   await pushTo(tester, AppRoutes.entry(entryId));
@@ -180,7 +180,7 @@ void main() {
         await _frames(tester);
         await tester.tap(_inDialog('Keep editing'));
         await _frames(tester);
-        expect(tester.widget<TextButton>(_save).onPressed, isNotNull);
+        expect(tester.widget<FilledButton>(_save).onPressed, isNotNull);
         await tester.tap(_save);
         await _frames(tester);
         photos.intake.hold!.complete();

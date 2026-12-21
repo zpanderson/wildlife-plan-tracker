@@ -469,13 +469,13 @@ void main() {
       final guards = formGuardsOf(tester);
       expect(guards.isSaving, isFalse);
       expect(guards.mayPush, isTrue);
-      expect(tester.widget<TextButton>(formSaveButton).onPressed, isNull);
+      expect(tester.widget<FilledButton>(formSaveButton).onPressed, isNull);
 
       await systemBackSettled(tester);
       expect(yearAddBox, findsNothing);
       expect(find.text(DiscardTexts.saving), findsNothing);
       expect(featureForm, findsOneWidget);
-      expect(tester.widget<TextButton>(formSaveButton).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(formSaveButton).onPressed, isNotNull);
       expect(await addedTo(r), isNull);
     });
 
