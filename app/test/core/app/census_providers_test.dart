@@ -68,13 +68,13 @@ void main() {
     await repository.setListed(ranch, 'coyote', listed: false);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     final list = await listOf(container, ranch);
-    expect(list.isListed('mule_deer'), isTrue);
-    expect(list.isListed('coyote'), isFalse);
+    expect(list.shown.any((s) => s.key == 'mule_deer'), isTrue);
+    expect(list.shown.any((s) => s.key == 'coyote'), isFalse);
     expect(list.listedCount, 6);
     // Another property's list is its own.
     final otherList = await listOf(container, other);
-    expect(otherList.isListed('coyote'), isTrue);
-    expect(otherList.isListed('mule_deer'), isFalse);
+    expect(otherList.shown.any((s) => s.key == 'coyote'), isTrue);
+    expect(otherList.shown.any((s) => s.key == 'mule_deer'), isFalse);
   });
 
   test("S07-5 AC9: the species file that can't be read makes the list an "

@@ -1,26 +1,43 @@
 // S06-5: core/app/report_providers.dart, the year's report for a property
 // and a year, worked out again when its rows change (S06-8 AC7 relies on
-// it). S06-21: the characters its evidence sections can't print.
+// it). S06-21: the characters its evidence sections can't print. D07-7:
+// the year's PDF built through the app's own wiring (reportBuilderProvider).
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:pdfrx_engine/pdfrx_engine.dart' as engine;
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
+import 'package:wildlife_plan_tracker/core/app_version.dart' show appVersion;
+import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_fonts_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/species_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/build_failure_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/printable_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
+import 'package:wildlife_plan_tracker/core/platform/display_copy_maker.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 
+import '../../support/census_helpers.dart' show CensusData;
 import '../../support/forms/form_fonts.dart';
+import '../../support/report_build_seed.dart';
+import '../../support/report_copy_fakes.dart' show HeaderJpegCopyMaker;
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
 
@@ -278,6 +295,121 @@ void main() {
       expect(seen.last.value, isEmpty);
       expect(repository.reads, 1);
     });
+  });
+
+  group('D07-7: the build as the app wires it (reportBuilderProvider)', () {
+    const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    late Directory tmp;
+    late Directory docs;
+    late Directory cache;
+
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      // The file's own setUp opened TestApp's database too.
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      tmp = Directory.systemTemp.createTempSync('d07_7_');
+      docs = Directory(p.join(tmp.path, 'app_flutter'))..createSync();
+      cache = Directory(p.join(tmp.path, 'cache'))..createSync();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            pathProvider,
+            (call) async => switch (call.method) {
+              'getApplicationDocumentsDirectory' => docs.path,
+              'getTemporaryDirectory' => cache.path,
+              _ => null,
+            },
+          );
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProvider, null);
+      tmp.deleteSync(recursive: true);
+    });
+
+    test("D07-7: the app's own build (the bundled form, fonts, logo, "
+        'catalog, species and references read through rootBundle; '
+        'path_provider\'s folders; the pdf renderer in its spawned isolate; '
+        'PDFium counting and putting in the attached PDF) builds an owner\'s '
+        'year with a plan, entries, a spotlight count, a photo and an '
+        'attached 2-page PDF; the kept file opens with its pages', () async {
+      final census = CensusData();
+      addTearDown(census.db.close);
+      final year = await seedOwnerYear(
+        census,
+        LocalFileStore(() async => docs),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(census.db),
+          // Android's codec isn't on the host: a copy maker that writes
+          // JPEG headers stands in, so the render embeds a real copy.
+          displayCopyMakerProvider.overrideWithValue(HeaderJpegCopyMaker()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final request = ReportBuildRequest(
+        propertyId: year.propertyId,
+        year: 2026,
+        form: await container.read(formDefinitionProvider.future),
+        fonts: await container.read(formFontsProvider.future),
+        today: DateTime.utc(2026, 9, 15),
+        catalog: await container.read(catalogProvider.future),
+        counties: await container.read(countyDirectoryProvider.future),
+        species: await container.read(speciesCatalogProvider.future),
+        references: await container.read(referencesProvider.future),
+      );
+      final outcome = await container
+          .read(reportBuilderProvider)
+          .start(request)
+          .outcome;
+      expect(
+        outcome,
+        isA<ReportBuilt>(),
+        reason: switch (outcome) {
+          ReportBuildFailed() => buildFailureDetails(
+            appVersion: appVersion,
+            step: outcome.step?.name,
+            timedOut: outcome.timedOut,
+            error: '${outcome.error}',
+            stackTrace: outcome.stackTrace,
+          ),
+          _ => '$outcome',
+        },
+      );
+      final built = (outcome as ReportBuilt).report.row;
+      expect(built.sections, contains('census'));
+      expect(built.sections, contains('photos'));
+      expect(built.sections, contains('documents'));
+
+      final path = p.join(
+        docs.path,
+        'reports',
+        year.propertyId,
+        '${built.id}.pdf',
+      );
+      final bytes = File(path).readAsBytesSync();
+      expect(built.sizeBytes, bytes.length);
+      // The photo's report copy went in as a JPEG.
+      expect(String.fromCharCodes(bytes), contains('/DCTDecode'));
+      final pdf = await engine.PdfDocument.openFile(path);
+      addTearDown(pdf.dispose);
+      expect(pdf.pages, hasLength(built.pageCount));
+      // The attached PDF's own two pages are in, so PDFium put them in.
+      final texts = [
+        for (final page in pdf.pages)
+          (await page.loadSearchText(ensureLoaded: true)) ?? '',
+      ];
+      expect(texts.where((t) => t.contains('Receipt page 1')), hasLength(1));
+      expect(texts.where((t) => t.contains('Receipt page 2')), hasLength(1));
+      // Nothing left in the cache: no temporary file, no copies.
+      final left = [
+        for (final e in cache.listSync(recursive: true))
+          if (e is File && !p.split(e.path).contains('pdfrx')) e.path,
+      ];
+      expect(left, isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 }
 

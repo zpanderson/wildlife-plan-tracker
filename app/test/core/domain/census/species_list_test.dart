@@ -71,8 +71,8 @@ void main() {
         'custom.b',
       ]);
       expect(list.listedCount, 7);
-      expect(list.isListed('coyote'), isTrue);
-      expect(list.isListed('custom.c'), isFalse);
+      expect(list.shown.any((s) => s.key == 'coyote'), isTrue);
+      expect(list.shown.any((s) => s.key == 'custom.c'), isFalse);
     });
 
     test('S07-5 AC2: "Shown in pickers" is the file\'s order then custom by '
@@ -101,7 +101,7 @@ void main() {
       ]);
       final bundledRest = [
         for (final s in catalog.species)
-          if (!list.isListed(s.key)) s.key,
+          if (!list.shown.any((l) => l.key == s.key)) s.key,
       ];
       expect(bundledRest, contains('feral_hog'));
       expect(keys(list.notShown), [...bundledRest, 'custom.d', 'custom.c']);
@@ -295,6 +295,108 @@ void main() {
             ),
         ];
         expectSame(PropertySpeciesList.of(cut, rows), 'round $round');
+      }
+    });
+  });
+
+  group('S07-30 AC2, AC3: "Not shown" under its groups', () {
+    test('S07-30 AC2: notShownByGroup is notShown under the file\'s groups, '
+        'in file order, each with its species in notShown\'s order; a group '
+        'with none is left out', () {
+      final list = PropertySpeciesList.of(catalog, const [
+        PropertySpeciesChoice(key: 'feral_hog', listed: false),
+        PropertySpeciesChoice(key: 'eastern_bluebird', listed: true),
+        stag,
+        PropertySpeciesChoice(
+          key: 'custom.d',
+          name: 'Aaa deer',
+          group: 'hoofed',
+          listed: false,
+        ),
+        emu,
+      ]);
+      final sections = list.notShownByGroup;
+      // Every species not shown is under exactly one heading: the file's
+      // in file order, "Aaa deer" after the file's hoofed animals, "Emu"
+      // under "Other".
+      final bundled = [
+        for (final s in catalog.species)
+          if (!keys(list.shown).contains(s.key)) s.key,
+      ];
+      final afterHoofed = bundled.indexOf('nilgai') + 1;
+      expect(keys(list.notShown), [...bundled, 'custom.d', 'custom.c']);
+      expect(
+        [for (final s in sections) ...keys(s.species)],
+        [
+          ...bundled.take(afterHoofed),
+          'custom.d',
+          ...bundled.skip(afterHoofed),
+          'custom.c',
+        ],
+      );
+      expect(
+        [for (final s in sections) s.group.key],
+        [
+          'deer',
+          'hoofed',
+          'hog',
+          'turkey',
+          'gameBird',
+          'waterfowl',
+          'predator',
+          'smallGame',
+          'nongame',
+          'other',
+        ],
+      );
+      final byKey = {for (final s in sections) s.group.key: s};
+      expect(keys(byKey['hog']!.species), ['feral_hog']);
+      // A property's own species is under its kind, after the file's.
+      expect(keys(byKey['hoofed']!.species).last, 'custom.d');
+      expect(keys(byKey['other']!.species), ['custom.c']);
+      expect(byKey['nongame']!.species.map((s) => s.key), [
+        'nine_banded_armadillo',
+        'virginia_opossum',
+        'songbirds',
+        'carolina_chickadee',
+        'tufted_titmouse',
+        'black_crested_titmouse',
+        'carolina_wren',
+        'bewicks_wren',
+        'great_crested_flycatcher',
+        'ash_throated_flycatcher',
+        'purple_martin',
+        'eastern_screech_owl',
+        'barn_owl',
+        'american_kestrel',
+        'bats',
+      ]);
+      expect(byKey['nongame']!.group.name, 'Nongame');
+      expect(SpeciesTexts.speciesCount(15), '15 species');
+    });
+
+    test('S07-30 AC2: with every species of a group listed, that group has '
+        'no heading', () {
+      final list = PropertySpeciesList.of(catalog, const []);
+      expect([
+        for (final s in list.notShownByGroup) s.group.key,
+      ], isNot(contains('hog')));
+      expect([
+        for (final s in list.notShownByGroup) s.group.key,
+      ], isNot(contains('other')));
+    });
+
+    test('S07-30 AC3: a species shown first (O81) or turned on is in shown, '
+        'under no heading', () {
+      final list = PropertySpeciesList.of(catalog, const [
+        PropertySpeciesChoice(key: 'eastern_bluebird', listed: true),
+      ]);
+      expect(keys(list.shown), [...defaults, 'eastern_bluebird']);
+      final grouped = {
+        for (final s in list.notShownByGroup) ...keys(s.species),
+      };
+      for (final key in keys(list.shown)) {
+        expect(grouped, isNot(contains(key)), reason: key);
       }
     });
   });

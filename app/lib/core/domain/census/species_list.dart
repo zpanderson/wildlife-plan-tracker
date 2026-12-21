@@ -40,6 +40,9 @@ abstract final class SpeciesTexts {
   /// The picker's fold for the species not shown in pickers (S07-21).
   static const moreSpecies = 'More species';
 
+  /// A group heading's count for a screen reader (S07-30): "16 species".
+  static String speciesCount(int count) => '$count species';
+
   /// A refused or failed write.
   static const saveFailed = "The species list couldn't be saved.";
 
@@ -122,11 +125,26 @@ final class PropertySpeciesList {
   /// bundled list", widened by the sprint's gap 23).
   List<SpeciesInfo> get moreSpecies => notShown;
 
+  /// [notShown] (so the picker's "More species") under its groups'
+  /// headings (S07-30 AC2): the file's groups in file order, each with its
+  /// species in [notShown]'s order; a group with none is left out. A
+  /// property's own species is under its kind, read as
+  /// [SpeciesCatalog.groupOrOther] reads it.
+  List<SpeciesSection> get notShownByGroup {
+    final byGroup = <String, List<SpeciesInfo>>{};
+    for (final species in notShown) {
+      final key = catalog.groupOrOther(species.group?.key).key;
+      (byGroup[key] ??= []).add(species);
+    }
+    return [
+      for (final group in catalog.groups)
+        if (byGroup[group.key] case final species?)
+          SpeciesSection(group, List.unmodifiable(species)),
+    ];
+  }
+
   /// How many species pickers show: the row's "6 listed".
   int get listedCount => shown.length;
-
-  /// Whether pickers show species [key].
-  bool isListed(String key) => shown.any((s) => s.key == key);
 
   /// The property's rows, by species key.
   Map<String, PropertySpeciesChoice> get rows => _rows;
@@ -156,14 +174,14 @@ final class PropertySpeciesList {
   Advice? sameNameAdvice(String name, {String? except}) {
     final wanted = name.trim().toLowerCase();
     if (wanted.isEmpty) return null;
-    final other = sameNamed(wanted, except: except);
+    final other = _sameNamed(wanted, except: except);
     if (other == null) return null;
     return Advice.recommendation(SpeciesTexts.sameName(other));
   }
 
   /// The name of another species called [wanted] (trimmed and lower
   /// case), as it is shown, or null.
-  String? sameNamed(String wanted, {String? except}) {
+  String? _sameNamed(String wanted, {String? except}) {
     for (final species in catalog.species) {
       if (species.key == except) continue;
       if (species.name.trim().toLowerCase() == wanted) return species.name;
@@ -176,4 +194,16 @@ final class PropertySpeciesList {
     }
     return null;
   }
+}
+
+/// One group's heading and its species (S07-30): "Nongame" and the
+/// nongame species not shown in pickers.
+final class SpeciesSection {
+  const SpeciesSection(this.group, this.species);
+
+  /// The group, whose name is the heading.
+  final SpeciesGroup group;
+
+  /// Its species, never empty.
+  final List<SpeciesInfo> species;
 }

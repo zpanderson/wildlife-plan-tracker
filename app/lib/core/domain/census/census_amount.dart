@@ -28,3 +28,24 @@ double? proposedCensusAmount({
         : hundredthsHalfUp(miles) / 100,
   _ => null,
 };
+
+/// What one census entry of [kind] counts as under a practice whose unit
+/// is `each` (S07-31 AC1; N6, Q280): "count" for a spotlight count,
+/// "observation", "survey" and "harvest record", plural unless [amount]
+/// is exactly 1. The stored unit stays `each`.
+String censusEachWord(CensusKind kind, num amount) {
+  final one = amount == 1;
+  return switch (kind) {
+    CensusKind.count => one ? 'count' : 'counts',
+    CensusKind.observation => one ? 'observation' : 'observations',
+    CensusKind.otherSurvey => one ? 'survey' : 'surveys',
+    CensusKind.harvest => one ? 'harvest record' : 'harvest records',
+  };
+}
+
+/// The word after a census entry's amount (S07-31): [censusEachWord] for
+/// the unit `each`, otherwise the unit's own word; null with no unit.
+String? censusUnitWord(PracticeUnit? unit, CensusKind? kind, num amount) =>
+    unit == PracticeUnit.each && kind != null
+    ? censusEachWord(kind, amount)
+    : unit?.label;

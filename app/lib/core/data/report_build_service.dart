@@ -116,12 +116,48 @@ final class ReportBuildStopped extends ReportBuildOutcome {
 
 /// It failed, or the time limit ended it ([timedOut]): no row and no file.
 final class ReportBuildFailed extends ReportBuildOutcome {
-  const ReportBuildFailed({required this.timedOut, this.error});
+  const ReportBuildFailed({
+    required this.timedOut,
+    this.error,
+    this.stackTrace,
+    this.step,
+  });
 
   final bool timedOut;
 
-  /// What went wrong, for the log (never shown to the user).
+  /// What went wrong. The screen shows it only in "Details", made safe to
+  /// share (D07-7, `buildFailureDetails`).
   final Object? error;
+
+  /// Where it went wrong, when known: the stack trace's text.
+  final String? stackTrace;
+
+  /// The step the build was at, when known.
+  final ReportBuildStep? step;
+}
+
+/// A build's steps (design 6.8), named in a failure's details (D07-7).
+enum ReportBuildStep {
+  /// Step 1: reading the inputs and laying out the pages.
+  layout,
+
+  /// Reading the bundled fonts and logo.
+  assets,
+
+  /// Step 2: the photos' and picture documents' report copies.
+  copies,
+
+  /// Step 2: counting the attached PDFs' pages.
+  attachedPdfs,
+
+  /// Step 3: the render, in its own isolate.
+  render,
+
+  /// Putting the attached PDFs' pages in.
+  insertPages,
+
+  /// Step 4: hashing, moving into the store and recording.
+  keep,
 }
 
 /// One build, running.
@@ -212,8 +248,14 @@ class ReportBuildService implements ReportBuilder {
     unawaited(
       _run(request, build).then(
         build._end,
-        onError: (Object error) =>
-            build._end(ReportBuildFailed(timedOut: false, error: error)),
+        onError: (Object error, StackTrace stack) => build._end(
+          ReportBuildFailed(
+            timedOut: false,
+            error: error,
+            stackTrace: '$stack',
+            step: build._step,
+          ),
+        ),
       ),
     );
     return build;
@@ -224,6 +266,7 @@ class ReportBuildService implements ReportBuilder {
     _Build build,
   ) async {
     // Step 1: the inputs in one transaction, then the pure steps.
+    build._step = ReportBuildStep.layout;
     final read = await inputs.readInputs(
       request.propertyId,
       request.year,
@@ -237,6 +280,7 @@ class ReportBuildService implements ReportBuilder {
       return ReportBuildFailed(
         timedOut: false,
         error: StateError('No property ${request.propertyId}'),
+        step: ReportBuildStep.layout,
       );
     }
     final report = buildYearReport(
@@ -260,6 +304,7 @@ class ReportBuildService implements ReportBuilder {
           },
         );
     final sections = sectionsWith(const {});
+    build._step = ReportBuildStep.assets;
     final fonts = {
       for (final file in FormFontFile.values) file: await readAsset(file.asset),
     };
@@ -272,6 +317,7 @@ class ReportBuildService implements ReportBuilder {
     // Step 2: the report copies, on this isolate; gone when the build ends.
     // "Stop" is read before each picture (S06-23). Then the attached PDFs'
     // pages, counted (never throws).
+    build._step = ReportBuildStep.copies;
     final made = await copies?.call(
       report,
       propertyId: request.propertyId,
@@ -279,10 +325,12 @@ class ReportBuildService implements ReportBuilder {
     );
     try {
       if (build._stopped) return const ReportBuildStopped();
+      build._step = ReportBuildStep.attachedPdfs;
       final attached =
           await attachedPdfs?.read(report, propertyId: request.propertyId) ??
           const <String, AttachedPdfFile>{};
       if (build._stopped) return const ReportBuildStopped();
+      build._step = ReportBuildStep.layout;
       RenderJob jobWith(Map<String, AttachedPdfFile> attached) => RenderJob(
         form: pages,
         fonts: fonts,
@@ -343,6 +391,7 @@ class ReportBuildService implements ReportBuilder {
     final withPages = File(p.join(folder.path, '$id.pages.pdf'));
     try {
       if (build._stopped) return const ReportBuildStopped();
+      build._step = ReportBuildStep.render;
       final run = await RenderRun.start(
         renderer,
         job,
@@ -355,8 +404,13 @@ class ReportBuildService implements ReportBuilder {
       switch (rendered) {
         case RenderStopped():
           return const ReportBuildStopped();
-        case RenderFailed(:final timedOut, :final error):
-          return ReportBuildFailed(timedOut: timedOut, error: error);
+        case RenderFailed(:final timedOut, :final error, :final stackTrace):
+          return ReportBuildFailed(
+            timedOut: timedOut,
+            error: error,
+            stackTrace: stackTrace,
+            step: ReportBuildStep.render,
+          );
         case RenderDone(:final report):
           done = report;
       }
@@ -364,6 +418,7 @@ class ReportBuildService implements ReportBuilder {
 
       // The attached PDFs' pages, in the places the render left for them.
       if (done.attached.isNotEmpty) {
+        build._step = ReportBuildStep.insertPages;
         final put =
             await attachedPdfs?.insert(
               source: temp.path,
@@ -385,12 +440,14 @@ class ReportBuildService implements ReportBuilder {
           return ReportBuildFailed(
             timedOut: false,
             error: StateError("The attached PDFs' pages weren't put in"),
+            step: ReportBuildStep.insertPages,
           );
         }
       }
 
       // Step 4: hash, move into the store, and record, the rows in one
       // transaction.
+      build._step = ReportBuildStep.keep;
       final hash = await _sha256Of(temp.path);
       if (build._stopped) return const ReportBuildStopped();
       Future<ReportBuildOutcome> keep() => _keep(
@@ -465,6 +522,9 @@ final class _Build implements ReportBuild {
 
   /// The rows are being written: "Stop" comes too late.
   var _recording = false;
+
+  /// The step the build is at, for a failure's details.
+  ReportBuildStep? _step;
 
   @override
   Future<ReportBuildOutcome> get outcome => _outcome.future;

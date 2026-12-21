@@ -159,15 +159,41 @@ AsyncValue<Map<String, String>> watchCensusLines(
   String propertyId,
   Iterable<EntryInfo> entries,
 ) {
-  final ids = [
-    for (final entry in entries)
-      if (entry.activity == Activity.census && !entry.isDeleted) entry.id,
-  ];
+  final ids = _censusIds(entries);
   if (ids.isEmpty) return const AsyncData({});
   final lines = ref.watch(censusLinesProvider(CensusLinesKey(propertyId, ids)));
   if (lines.hasError) return const AsyncData({});
   return lines;
 }
+
+/// The census kinds of [entries] by entry id, for their amounts' words
+/// ("1 count", S07-31 AC2), from the same query as [watchCensusLines]'s.
+/// Empty while they load or when they can't be read: the amount then
+/// reads with its unit's own word.
+Map<String, CensusKind> watchCensusKinds(
+  Ref ref,
+  String propertyId,
+  Iterable<EntryInfo> entries,
+) {
+  final ids = _censusIds(entries);
+  if (ids.isEmpty) return const {};
+  final summaries = ref
+      .watch(censusSummariesProvider(CensusLinesKey(propertyId, ids)))
+      .value;
+  if (summaries == null) return const {};
+  return {
+    for (final summary in summaries.values)
+      summary.entryId: switch (summary) {
+        SurveySummary(:final method) => surveyKindOf(method),
+        HarvestSummary() => CensusKind.harvest,
+      },
+  };
+}
+
+List<String> _censusIds(Iterable<EntryInfo> entries) => [
+  for (final entry in entries)
+    if (entry.activity == Activity.census && !entry.isDeleted) entry.id,
+];
 
 // ---------------------------------------------------------------------------
 // One entry's census record (S07-7 AC1, AC3, AC8, AC9)

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/widgets/species_picker.dart';
 
+import '../../support/home_helpers.dart' show useTallScreen;
 import '../../support/species_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -90,6 +91,8 @@ void main() {
       await tester.ensureVisible(more);
       await tester.tap(more);
       await tester.pumpAndSettle();
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(tester, find.byType(SpeciesPicker));
       final order = await rowsInOrder(tester);
       final catalog = diskSpeciesCatalog();
       expect(order, [
@@ -129,6 +132,8 @@ void main() {
       );
       await tester.tap(more);
       await tester.pumpAndSettle();
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(tester, find.byType(SpeciesPicker));
       final order = await rowsInOrder(tester);
       expect(order.take(6), [
         for (final key in listed.where((k) => k != 'coyote'))
@@ -170,6 +175,8 @@ void main() {
       final h = await openPicker(tester);
       await tester.tap(more);
       await tester.pumpAndSettle();
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(tester, find.byType(SpeciesPicker));
       await tester.tap(morePick('mule_deer'));
       await tester.pumpAndSettle();
       expect(find.byType(SpeciesPicker), findsNothing);
@@ -194,6 +201,8 @@ void main() {
         h.repository.failWith = error;
         await tester.tap(more);
         await tester.pumpAndSettle();
+        // S07-30 AC2: the groups start closed.
+        await openSpeciesGroups(tester, find.byType(SpeciesPicker));
         await tester.tap(morePick('mule_deer'));
         await tester.pumpAndSettle();
         expect(
@@ -253,6 +262,11 @@ void main() {
     ) async {
       await pumpSpeciesApp(tester, h);
       await pushLocation(tester, AppRoutes.species(h.propertyId));
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(
+        tester,
+        find.byKey(const ValueKey('species-list')),
+      );
       final scrollable = find.descendant(
         of: find.byKey(const ValueKey('species-list')),
         matching: find.byType(Scrollable),
@@ -268,6 +282,7 @@ void main() {
                     return key is ValueKey<String> &&
                         key.value.startsWith('species-') &&
                         !key.value.startsWith('species-switch-') &&
+                        !key.value.startsWith('species-group-') &&
                         key.value != 'species-list';
                   }),
                 )
@@ -303,17 +318,31 @@ void main() {
       final own = await seedOwn(h);
       final notShown = await screenNotShown(tester, h);
       final catalog = diskSpeciesCatalog();
-      final bundledRest = [
-        for (final s in catalog.species)
-          if (s.key == 'coyote' || !listed.contains(s.key)) s.key,
+      // S07-30 AC2: under the file's groups, each group's bundled species
+      // in file order, then its custom species by name: "Red stag" under
+      // "Other hoofed animals", "Emu" under "Other".
+      final ownByGroup = {
+        'hoofed': [own['Red stag']!],
+        'other': [own['Emu']!],
+      };
+      final grouped = [
+        for (final g in catalog.groups) ...[
+          for (final s in catalog.species)
+            if (s.group == g.key &&
+                (s.key == 'coyote' || !listed.contains(s.key)))
+              s.key,
+          ...?ownByGroup[g.key],
+        ],
       ];
-      expect(notShown, [...bundledRest, own['Emu']!, own['Red stag']!]);
+      expect(notShown, grouped);
 
       await h.pump(tester);
       await h.openPicker(tester);
       await tester.ensureVisible(more);
       await tester.tap(more);
       await tester.pumpAndSettle();
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(tester, find.byType(SpeciesPicker));
       final order = await rowsInOrder(tester);
       final fold = order.sublist(
         order.indexOf('species-more') + 1,
@@ -361,6 +390,8 @@ void main() {
       await tester.ensureVisible(more);
       await tester.tap(more);
       await tester.pumpAndSettle();
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(tester, find.byType(SpeciesPicker));
       await tester.scrollUntilVisible(
         morePick(stag),
         200,
@@ -387,6 +418,8 @@ void main() {
       await tester.ensureVisible(more);
       await tester.tap(more);
       await tester.pumpAndSettle();
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(tester, find.byType(SpeciesPicker));
       expect(await rowsInOrder(tester), isNot(contains('species-more-$stag')));
     });
 
@@ -406,6 +439,8 @@ void main() {
         await tester.ensureVisible(more);
         await tester.tap(more);
         await tester.pumpAndSettle();
+        // S07-30 AC2: the groups start closed.
+        await openSpeciesGroups(tester, find.byType(SpeciesPicker));
         await tester.scrollUntilVisible(
           morePick(stag),
           200,
@@ -455,6 +490,8 @@ void main() {
         );
         await tester.tap(more);
         await tester.pumpAndSettle();
+        // S07-30 AC2: the groups start closed.
+        await openSpeciesGroups(tester, find.byType(SpeciesPicker));
         await expectGuidelines(tester);
         final rows = await rowsInOrder(tester);
         expect(rows, contains('species-more-$own'));
@@ -530,6 +567,8 @@ void main() {
         );
         await tester.tap(more);
         await tester.pumpAndSettle();
+        // S07-30 AC2: the groups start closed.
+        await openSpeciesGroups(tester, find.byType(SpeciesPicker));
         await expectGuidelines(tester);
         final rows = await rowsInOrder(tester);
         expect(rows.last, 'species-add');
@@ -568,6 +607,8 @@ void main() {
       final hold = h.repository.hold = Completer<void>();
       await tester.tap(more);
       await tester.pumpAndSettle();
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(tester, find.byType(SpeciesPicker));
       await tester.tap(morePick('mule_deer'));
       await tester.pump();
       unawaited(
@@ -598,6 +639,8 @@ void main() {
       h.repository.failWith = refusedWrite;
       await tester.tap(more);
       await tester.pumpAndSettle();
+      // S07-30 AC2: the groups start closed.
+      await openSpeciesGroups(tester, find.byType(SpeciesPicker));
       await tester.tap(morePick('mule_deer'));
       await tester.pump();
       unawaited(
@@ -611,6 +654,136 @@ void main() {
       hold.complete();
       await tester.pumpAndSettle();
       expect(find.text("The species list couldn't be saved."), findsNothing);
+    });
+  });
+
+  group('S07-30 AC2, AC3: "More species" under its groups', () {
+    // The file's groups with species not shown by default, and how many.
+    const closedHeadings = [
+      ('deer', 'Deer', 4, false),
+      ('hoofed', 'Other hoofed animals', 5, false),
+      ('turkey', 'Turkeys', 1, false),
+      ('gameBird', 'Game birds', 3, false),
+      ('waterfowl', 'Waterfowl', 4, false),
+      ('predator', 'Predators', 7, false),
+      ('smallGame', 'Small game', 3, false),
+      ('nongame', 'Nongame', 16, false),
+    ];
+    Finder heading(String group) =>
+        find.byKey(ValueKey('species-more-group-$group'));
+
+    testWidgets('S07-30 AC2: opened, "More species" shows each group as a '
+        'heading with its count, all closed; a heading opens and closes its '
+        'species, with a 56 dp row and its state for a screen reader', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final semantics = tester.ensureSemantics();
+      await openPicker(tester);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(groupHeadings(tester), closedHeadings);
+      expect(
+        find.byKey(const ValueKey('species-more-mule_deer')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('species-more-eastern_bluebird')),
+        findsNothing,
+      );
+      expect(
+        tester.getSemantics(heading('nongame')),
+        isSemantics(
+          label: 'Nongame\n16 species',
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: false,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSize(heading('nongame')).height,
+        greaterThanOrEqualTo(48),
+      );
+
+      await tester.tap(heading('nongame'));
+      await tester.pumpAndSettle();
+      final catalog = diskSpeciesCatalog();
+      final nongame = [
+        for (final s in catalog.species)
+          if (s.group == 'nongame') 'species-more-${s.key}',
+      ];
+      expect(nongame, hasLength(16));
+      final order = await rowsInOrder(tester);
+      expect(
+        order.where((k) => k.startsWith('species-more-')).toList(),
+        nongame,
+      );
+      expect(
+        tester.getSemantics(heading('nongame')),
+        isSemantics(isExpanded: true),
+      );
+      expect(
+        [
+          for (final h in groupHeadings(tester))
+            if (h.$4) h.$1,
+        ],
+        ['nongame'],
+      );
+
+      await tester.tap(heading('nongame'));
+      await tester.pumpAndSettle();
+      expect(groupHeadings(tester), closedHeadings);
+      expect(
+        find.byKey(const ValueKey('species-more-eastern_bluebird')),
+        findsNothing,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('S07-30 AC3: the species shown first (O81) stay above "More '
+        'species" and its groups; one picked from a group is shown with them '
+        'next time, under no heading', (tester) async {
+      useTallScreen(tester);
+      final h = await openPicker(tester);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      final order = await rowsInOrder(tester);
+      expect(order, [
+        for (final key in listed) 'species-pick-$key',
+        'species-more',
+        'species-add',
+      ]);
+      final moreTop = tester.getTopLeft(more).dy;
+      for (final key in listed) {
+        expect(tester.getTopLeft(pick(key)).dy, lessThan(moreTop), reason: key);
+      }
+      for (final group in closedHeadings) {
+        expect(
+          tester.getTopLeft(heading(group.$1)).dy,
+          greaterThan(moreTop),
+          reason: group.$1,
+        );
+      }
+      await tester.tap(heading('nongame'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(morePick('eastern_bluebird'));
+      await tester.tap(morePick('eastern_bluebird'));
+      await tester.pumpAndSettle();
+      expect(h.picked.single!.key, 'eastern_bluebird');
+
+      await h.openPicker(tester);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect((await rowsInOrder(tester)).take(7), [
+        for (final key in listed) 'species-pick-$key',
+        'species-pick-eastern_bluebird',
+      ]);
+      expect(
+        tester.getTopLeft(pick('eastern_bluebird')).dy,
+        lessThan(tester.getTopLeft(more).dy),
+      );
+      expect(groupHeadings(tester).last, ('nongame', 'Nongame', 15, false));
     });
   });
 }

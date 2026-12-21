@@ -739,8 +739,9 @@ void main() {
         expect(field(label), findsOneWidget, reason: label);
       }
       expect(find.text('Receipts and documents'), findsOneWidget);
-      // "Counts as" is the amount, with the practice's unit after it, and
-      // proposed: 1 for a survey under a practice counted "each".
+      // "Counts as" is the amount, proposed: 1 for a survey under a
+      // practice counted "each". S07-31 AC1 (2026-12-21): the word after
+      // it says what is counted, "1 survey", not the unit's "each".
       expect(textOf(tester, 'Counts as'), '1');
       expect(
         tester
@@ -752,7 +753,7 @@ void main() {
             )
             .decoration
             .suffixText,
-        PracticeUnit.each.label,
+        'survey',
       );
     });
 
@@ -1396,4 +1397,92 @@ void main() {
       });
     },
   );
+
+  group('S07-31 AC1: "Counts as" says what it counts', () {
+    String suffix(WidgetTester tester) => tester
+        .widget<InputDecorator>(
+          find.descendant(
+            of: field('Counts as'),
+            matching: find.byType(InputDecorator),
+          ),
+        )
+        .decoration
+        .suffixText!;
+
+    Future<void> typeAmount(WidgetTester tester, String text) async {
+      await tester.ensureVisible(field('Counts as'));
+      await tester.enterText(field('Counts as'), text);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('S07-31 AC1: under a practice counted each, a spotlight count '
+        'reads "1 count", then "counts" for more than one', (tester) async {
+      useTallScreen(tester);
+      final (app, _, practices) = await censusApp();
+      await pumpCensusApp(tester, app);
+      await openPractice(tester, practices[0]);
+      await tapShown(tester, moreDetails);
+      expect(textOf(tester, 'Counts as'), '1');
+      expect(suffix(tester), 'count');
+      await typeAmount(tester, '3');
+      expect(suffix(tester), 'counts');
+    });
+
+    for (final (kind, one, more) in [
+      (CensusKind.observation, 'observation', 'observations'),
+      (CensusKind.otherSurvey, 'survey', 'surveys'),
+      (CensusKind.harvest, 'harvest record', 'harvest records'),
+    ]) {
+      testWidgets('S07-31 AC1: under a practice counted each, ${kind.name} '
+          'reads "1 $one", then "2 $more"', (tester) async {
+        useTallScreen(tester);
+        final (app, _, practices) = await censusApp();
+        await pumpCensusApp(tester, app);
+        await openPractice(tester, practices[1]);
+        await tapShown(tester, censusRow);
+        await tester.tap(kindOption(kind));
+        await tester.pumpAndSettle();
+        await tapShown(tester, moreDetails);
+        await typeAmount(tester, '1');
+        expect(suffix(tester), one);
+        await typeAmount(tester, '2');
+        expect(suffix(tester), more);
+        await typeAmount(tester, '');
+        expect(suffix(tester), one);
+      });
+    }
+
+    testWidgets('S07-31 AC1: other units keep their word: a count under a '
+        'practice in miles reads "miles"; nothing stored changes', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, _, practices) = await censusApp(
+        practices: [
+          censusPractice(
+            'Spotlight counts',
+            catalogKey: 'spotlight_counts',
+            unit: PracticeUnit.miles,
+          ),
+          censusPractice('Camera survey'),
+        ],
+      );
+      await pumpCensusApp(tester, app);
+      await openPractice(tester, practices[0]);
+      await tapShown(tester, moreDetails);
+      expect(suffix(tester), 'miles');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await openPractice(tester, practices[1]);
+      await addOtherSurvey(tester);
+      await tapShown(tester, moreDetails);
+      await typeAmount(tester, '2');
+      expect(suffix(tester), 'surveys');
+      await tester.enterText(surveyNameField, 'Trail cam');
+      await tapSave(tester);
+      final saved = (await liveEntries(app)).single;
+      expect((saved.amount, saved.unit), (2.0, PracticeUnit.each));
+    });
+  });
 }

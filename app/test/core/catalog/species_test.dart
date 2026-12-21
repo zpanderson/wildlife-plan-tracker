@@ -43,18 +43,37 @@ const _speciesKeys = [
   'sandhill_crane',
   'ducks',
   'geese',
+  // S07-30 AC1: the 17 shelter and nest-box species, where section 4 of
+  // nest-boxes.md puts them.
+  'wood_duck',
+  'black_bellied_whistling_duck',
   'coyote',
   'bobcat',
   'gray_fox',
   'raccoon',
   'striped_skunk',
   'mountain_lion',
+  'house_sparrow',
+  'european_starling',
   'cottontail_rabbit',
   'black_tailed_jackrabbit',
   'fox_squirrel',
   'nine_banded_armadillo',
   'virginia_opossum',
   'songbirds',
+  'eastern_bluebird',
+  'carolina_chickadee',
+  'tufted_titmouse',
+  'black_crested_titmouse',
+  'carolina_wren',
+  'bewicks_wren',
+  'great_crested_flycatcher',
+  'ash_throated_flycatcher',
+  'purple_martin',
+  'eastern_screech_owl',
+  'barn_owl',
+  'american_kestrel',
+  'bats',
 ];
 
 const _groupKeys = [
@@ -79,8 +98,8 @@ const _camelCaseGroupKeys = {'gameBird', 'smallGame'};
 void main() {
   final catalog = parseSpeciesCatalog(_bundledText());
 
-  test('S07-2 AC1: species.json has format 1, version 1, its source and the '
-      'date it was checked, and the three lists', () {
+  test('S07-2 AC1, S07-30 AC1: species.json has format 1, version 2, its '
+      'source and the date it was checked, and the three lists', () {
     final json = _bundledJson();
     // The header follows counties.json's (the architect's answer to Q251).
     expect(json.keys.toList(), [
@@ -93,17 +112,18 @@ void main() {
       'species',
     ]);
     expect(json['format'], 1);
-    expect(json['version'], 1);
-    expect(json['updated'], '2026-12-12');
+    // S07-30 AC1 (2026-12-21): version 2, read again on 2026-12-20.
+    expect(json['version'], 2);
+    expect(json['updated'], '2026-12-21');
     expect(
       (json['source']! as Map<String, Object?>)['retrievedOn'],
-      '2026-12-12',
+      '2026-12-20',
     );
     expect(_bundledText(), startsWith('{\n  "format": 1,\n'));
     expect(catalog.format, 1);
-    expect(catalog.version, 1);
-    expect(catalog.updated, DateTime.utc(2026, 12, 12));
-    expect(catalog.retrievedOn, DateTime.utc(2026, 12, 12));
+    expect(catalog.version, 2);
+    expect(catalog.updated, DateTime.utc(2026, 12, 21));
+    expect(catalog.retrievedOn, DateTime.utc(2026, 12, 20));
     expect(catalog.sourceUrl, 'https://tpwd.texas.gov/huntwild/wild/species/');
     expect(catalog.sourceName, contains('docs/catalog/species-review.md'));
   });
@@ -206,8 +226,8 @@ void main() {
     }
   });
 
-  test('S07-2 AC4: the 32 species with their names, singulars, plurals, '
-      'groups and the six listed by default (O81)', () {
+  test('S07-2 AC4, S07-30 AC1: the 49 species with their names, singulars, '
+      'plurals, groups and the six listed by default (O81)', () {
     expect(
       [
         for (final s in catalog.species)
@@ -297,6 +317,22 @@ void main() {
         ),
         ('ducks', 'Ducks', 'duck', 'ducks', 'waterfowl', false),
         ('geese', 'Geese', 'goose', 'geese', 'waterfowl', false),
+        (
+          'wood_duck',
+          'Wood duck',
+          'wood duck',
+          'wood ducks',
+          'waterfowl',
+          false,
+        ),
+        (
+          'black_bellied_whistling_duck',
+          'Black-bellied whistling duck',
+          'black-bellied whistling duck',
+          'black-bellied whistling ducks',
+          'waterfowl',
+          false,
+        ),
         ('coyote', 'Coyote', 'coyote', 'coyotes', 'predator', true),
         ('bobcat', 'Bobcat', 'bobcat', 'bobcats', 'predator', false),
         ('gray_fox', 'Gray fox', 'gray fox', 'gray foxes', 'predator', false),
@@ -314,6 +350,22 @@ void main() {
           'Mountain lion',
           'mountain lion',
           'mountain lions',
+          'predator',
+          false,
+        ),
+        (
+          'house_sparrow',
+          'House sparrow',
+          'house sparrow',
+          'house sparrows',
+          'predator',
+          false,
+        ),
+        (
+          'european_starling',
+          'European starling',
+          'European starling',
+          'European starlings',
           'predator',
           false,
         ),
@@ -358,6 +410,96 @@ void main() {
           false,
         ),
         ('songbirds', 'Songbirds', 'songbird', 'songbirds', 'nongame', false),
+        (
+          'eastern_bluebird',
+          'Eastern bluebird',
+          'eastern bluebird',
+          'eastern bluebirds',
+          'nongame',
+          false,
+        ),
+        (
+          'carolina_chickadee',
+          'Carolina chickadee',
+          'Carolina chickadee',
+          'Carolina chickadees',
+          'nongame',
+          false,
+        ),
+        (
+          'tufted_titmouse',
+          'Tufted titmouse',
+          'tufted titmouse',
+          'tufted titmice',
+          'nongame',
+          false,
+        ),
+        (
+          'black_crested_titmouse',
+          'Black-crested titmouse',
+          'black-crested titmouse',
+          'black-crested titmice',
+          'nongame',
+          false,
+        ),
+        (
+          'carolina_wren',
+          'Carolina wren',
+          'Carolina wren',
+          'Carolina wrens',
+          'nongame',
+          false,
+        ),
+        (
+          'bewicks_wren',
+          "Bewick's wren",
+          "Bewick's wren",
+          "Bewick's wrens",
+          'nongame',
+          false,
+        ),
+        (
+          'great_crested_flycatcher',
+          'Great crested flycatcher',
+          'great crested flycatcher',
+          'great crested flycatchers',
+          'nongame',
+          false,
+        ),
+        (
+          'ash_throated_flycatcher',
+          'Ash-throated flycatcher',
+          'ash-throated flycatcher',
+          'ash-throated flycatchers',
+          'nongame',
+          false,
+        ),
+        (
+          'purple_martin',
+          'Purple martin',
+          'purple martin',
+          'purple martins',
+          'nongame',
+          false,
+        ),
+        (
+          'eastern_screech_owl',
+          'Eastern screech-owl',
+          'eastern screech-owl',
+          'eastern screech-owls',
+          'nongame',
+          false,
+        ),
+        ('barn_owl', 'Barn owl', 'barn owl', 'barn owls', 'nongame', false),
+        (
+          'american_kestrel',
+          'American kestrel',
+          'American kestrel',
+          'American kestrels',
+          'nongame',
+          false,
+        ),
+        ('bats', 'Bats', 'bat', 'bats', 'nongame', false),
       ],
     );
     expect(
@@ -371,7 +513,8 @@ void main() {
         'coyote',
       ],
     );
-    // The file holds every word written out.
+    // The file holds every word written out; S07-30's two facts only
+    // where they are true, as a group's formBox.
     for (final species in _list(_bundledJson(), 'species')) {
       expect(species.keys.toList(), [
         'key',
@@ -380,6 +523,8 @@ void main() {
         'plural',
         'group',
         'listed',
+        if (species['nestBox'] == true) 'nestBox',
+        if (species['unprotectedBird'] == true) 'unprotectedBird',
       ], reason: '${species['key']}');
     }
   });
@@ -480,10 +625,10 @@ void main() {
       expect(catalog.classLabels, hasLength(labelSets.length));
     });
 
-    test('S07-2 AC5: the 32 species keys, the 10 group keys and the 6 label '
-        'set keys are pinned whole', () {
+    test('S07-2 AC5, S07-30 AC1: the 49 species keys, the 10 group keys and '
+        'the 6 label set keys are pinned whole', () {
       expect([for (final s in species) s['key']], _speciesKeys);
-      expect(_speciesKeys, hasLength(32));
+      expect(_speciesKeys, hasLength(49));
       expect([for (final g in groups) g['key']], _groupKeys);
       expect([for (final l in labelSets) l['key']], _labelSetKeys);
     });
@@ -528,7 +673,7 @@ void main() {
           _list(json, 'classLabels').first['icon'] = 'deer.svg';
         }),
       );
-      expect(read.species, hasLength(32));
+      expect(read.species, hasLength(49));
       expect(read.speciesByKey('white_tailed_deer')!.name, 'White-tailed deer');
       expect(read.groupByKey('deer')!.herdFigures, isTrue);
       expect(read.labelsByKey('deer')!.classes, hasLength(4));
@@ -557,7 +702,7 @@ void main() {
           });
         }),
       );
-      expect(read.species, hasLength(32));
+      expect(read.species, hasLength(49));
       expect(read.speciesByKey('coyote')!.name, 'Coyote');
       expect(read.speciesByKey('coyote')!.listed, isTrue);
       expect(read.groupByKey('deer')!.name, 'Deer');
@@ -630,7 +775,8 @@ void main() {
         ('name', ''),
         ('url', 'http://tpwd.texas.gov/'),
         ('url', null),
-        ('retrievedOn', '2026-12-13'),
+        // S07-30: a day after version 2's updated.
+        ('retrievedOn', '2026-12-22'),
         ('retrievedOn', '2026-13-01'),
       ]) {
         expect(
@@ -681,6 +827,114 @@ void main() {
         speciesListLoadFailedMessage,
         "The species list couldn't be loaded.",
       );
+    });
+  });
+
+  group('S07-30 AC1: the shelter and nest-box species', () {
+    const nestBox = [
+      'wood_duck',
+      'black_bellied_whistling_duck',
+      'fox_squirrel',
+      'eastern_bluebird',
+      'carolina_chickadee',
+      'tufted_titmouse',
+      'black_crested_titmouse',
+      'carolina_wren',
+      'bewicks_wren',
+      'great_crested_flycatcher',
+      'ash_throated_flycatcher',
+      'purple_martin',
+      'eastern_screech_owl',
+      'barn_owl',
+      'american_kestrel',
+      'bats',
+    ];
+
+    test('S07-30 AC1: nestBox is true for the 15 box species and fox '
+        'squirrel, in file order; unprotectedBird for house sparrow and '
+        'European starling only; every other species reads both as false', () {
+      expect([
+        for (final s in catalog.species)
+          if (s.nestBox) s.key,
+      ], nestBox);
+      expect(
+        [
+          for (final s in catalog.species)
+            if (s.unprotectedBird) s.key,
+        ],
+        ['house_sparrow', 'european_starling'],
+      );
+      expect(catalog.speciesByKey('white_tailed_deer')!.nestBox, isFalse);
+      expect(
+        catalog.speciesByKey('white_tailed_deer')!.unprotectedBird,
+        isFalse,
+      );
+    });
+
+    test('S07-30 AC1: the 17 species are new, count with count, and none is '
+        "listed; the 32 keys before them and O81's six are unchanged (D6)", () {
+      final added = [
+        for (final key in nestBox)
+          if (key != 'fox_squirrel') key,
+        'house_sparrow',
+        'european_starling',
+      ];
+      expect(added, hasLength(17));
+      // Version 1's 32 keys stay, in their order (D6).
+      expect([
+        for (final k in _speciesKeys)
+          if (!added.contains(k)) k,
+      ], hasLength(32));
+      expect(_speciesKeys, containsAllInOrder(['ducks', 'geese', 'coyote']));
+      for (final key in added) {
+        final species = catalog.speciesByKey(key)!;
+        expect(species.listed, isFalse, reason: key);
+        expect(
+          catalog.groupOrOther(species.group).labels,
+          'count',
+          reason: key,
+        );
+      }
+      expect(
+        {for (final k in added) catalog.speciesByKey(k)!.group},
+        {'waterfowl', 'predator', 'nongame'},
+      );
+      expect(
+        [for (final s in catalog.listedByDefault) s.key],
+        [
+          'white_tailed_deer',
+          'feral_hog',
+          'rio_grande_turkey',
+          'bobwhite_quail',
+          'mourning_dove',
+          'coyote',
+        ],
+      );
+    });
+
+    test('S07-30 AC1: the parser reads nestBox and unprotectedBird, and reads '
+        'each as false when absent or not true', () {
+      final read = parseSpeciesCatalog(
+        _edited((json) {
+          final species = _list(json, 'species');
+          species.firstWhere((s) => s['key'] == 'coyote')
+            ..['nestBox'] = true
+            ..['unprotectedBird'] = true;
+          species
+              .firstWhere((s) => s['key'] == 'eastern_bluebird')
+              .remove('nestBox');
+          species.firstWhere(
+            (s) => s['key'] == 'house_sparrow',
+          )['unprotectedBird'] = 'yes';
+          species.firstWhere((s) => s['key'] == 'barn_owl')['nestBox'] = 1;
+        }),
+      );
+      final coyote = read.speciesByKey('coyote')!;
+      expect((coyote.nestBox, coyote.unprotectedBird), (true, true));
+      expect(read.speciesByKey('eastern_bluebird')!.nestBox, isFalse);
+      expect(read.speciesByKey('house_sparrow')!.unprotectedBird, isFalse);
+      expect(read.speciesByKey('barn_owl')!.nestBox, isFalse);
+      expect(read.speciesByKey('purple_martin')!.nestBox, isTrue);
     });
   });
 }

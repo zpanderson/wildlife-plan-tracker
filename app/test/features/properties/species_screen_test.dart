@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/features/properties/species_screen.dart';
 
+import '../../support/home_helpers.dart' show useTallScreen;
 import '../../support/late_answer_scan.dart';
 import '../../support/species_helpers.dart';
 import '../../support/system_bar_surfaces.dart' show barSurfaces;
@@ -72,6 +73,8 @@ void main() {
       matching: find.byType(Scrollable),
     );
     final seen = <String>{};
+    // S07-30 AC2: "Not shown"'s groups start closed.
+    await openSpeciesGroups(tester, list);
     await toTop(tester);
     for (var i = 0; i < 60; i++) {
       final items =
@@ -86,6 +89,9 @@ void main() {
                           ) &&
                           !(w.key! as ValueKey<String>).value.startsWith(
                             'species-switch-',
+                          ) &&
+                          !(w.key! as ValueKey<String>).value.startsWith(
+                            'species-group-',
                           ) &&
                           (w.key! as ValueKey<String>).value != 'species-list'),
                 ),
@@ -275,7 +281,10 @@ void main() {
       // A catalog species, off.
       await tester.tap(speciesRow('coyote'));
       await tester.pumpAndSettle();
-      // A catalog species, on.
+      // A catalog species, on, from its group (S07-30 AC2).
+      await reveal(tester, find.byKey(const ValueKey('species-group-deer')));
+      await tester.tap(find.byKey(const ValueKey('species-group-deer')));
+      await tester.pumpAndSettle();
       await reveal(tester, speciesRow('mule_deer'));
       await tester.tap(speciesRow('mule_deer'));
       await tester.pumpAndSettle();
@@ -380,6 +389,11 @@ void main() {
           await h.repository.setListed(h.propertyId, stag, listed: false);
         },
       );
+      // S07-30 AC2: under its kind's heading, closed at first.
+      final hoofed = find.byKey(const ValueKey('species-group-hoofed'));
+      await reveal(tester, hoofed);
+      await tester.tap(hoofed);
+      await tester.pumpAndSettle();
       await reveal(tester, speciesRow(stag));
       await tester.tap(
         find.descendant(of: speciesRow(stag), matching: find.text('Red stag')),
@@ -406,7 +420,8 @@ void main() {
         (stag, 'Red deer', false),
       );
       final (_, notShown) = await parts(tester);
-      expect(notShown.last, stag);
+      // S07-30 AC2: under its kind, after the file's other hoofed animals.
+      expect(notShown.indexOf(stag), notShown.indexOf('nilgai') + 1);
       await reveal(tester, speciesRow(stag));
       expect(
         find.descendant(of: speciesRow(stag), matching: find.text('Red deer')),
@@ -555,6 +570,124 @@ void main() {
       h.repository.hold!.complete();
       await tester.pumpAndSettle();
       expect(find.text("The species list couldn't be saved."), findsNothing);
+    });
+  });
+
+  group('S07-30 AC2, AC3: "Not shown" under its groups', () {
+    Finder heading(String group) =>
+        find.byKey(ValueKey('species-group-$group'));
+
+    testWidgets('S07-30 AC2: "Not shown" shows each group as a heading with '
+        'its count, all closed, under the heading "Not shown"; a heading '
+        'opens and closes its species', (tester) async {
+      useTallScreen(tester);
+      await openScreen(tester);
+      expect(groupHeadings(tester), [
+        ('deer', 'Deer', 4, false),
+        ('hoofed', 'Other hoofed animals', 5, false),
+        ('turkey', 'Turkeys', 1, false),
+        ('gameBird', 'Game birds', 3, false),
+        ('waterfowl', 'Waterfowl', 4, false),
+        ('predator', 'Predators', 7, false),
+        ('smallGame', 'Small game', 3, false),
+        ('nongame', 'Nongame', 16, false),
+      ]);
+      final notShownTop = tester
+          .getTopLeft(find.byKey(const ValueKey('species-not-shown')))
+          .dy;
+      expect(tester.getTopLeft(heading('deer')).dy, greaterThan(notShownTop));
+      expect(speciesRow('eastern_bluebird'), findsNothing);
+      expect(speciesRow('mule_deer'), findsNothing);
+      expect(
+        tester.getSize(heading('waterfowl')).height,
+        greaterThanOrEqualTo(48),
+      );
+
+      await tester.tap(heading('waterfowl'));
+      await tester.pumpAndSettle();
+      for (final key in [
+        'ducks',
+        'geese',
+        'wood_duck',
+        'black_bellied_whistling_duck',
+      ]) {
+        expect(speciesRow(key), findsOneWidget, reason: key);
+        expect(switchValue(tester, key), isFalse, reason: key);
+      }
+      expect(speciesRow('mule_deer'), findsNothing);
+      expect(
+        [
+          for (final h in groupHeadings(tester))
+            if (h.$4) h.$1,
+        ],
+        ['waterfowl'],
+      );
+
+      await tester.tap(heading('waterfowl'));
+      await tester.pumpAndSettle();
+      expect(speciesRow('wood_duck'), findsNothing);
+      expect([
+        for (final h in groupHeadings(tester))
+          if (h.$4) h.$1,
+      ], isEmpty);
+    });
+
+    testWidgets('S07-30 AC3: the six shown first (O81) stay under "Shown in '
+        'pickers", above the groups; a species turned on moves there, and one '
+        'turned off goes under its group, which opens to show it', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final h = await openScreen(tester);
+      const shown = [
+        'white_tailed_deer',
+        'feral_hog',
+        'rio_grande_turkey',
+        'bobwhite_quail',
+        'mourning_dove',
+        'coyote',
+      ];
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('species-shown'))).dy,
+        lessThan(tester.getTopLeft(speciesRow(shown.first)).dy),
+      );
+      final firstGroup = tester.getTopLeft(heading('deer')).dy;
+      for (final key in shown) {
+        expect(
+          tester.getTopLeft(speciesRow(key)).dy,
+          lessThan(firstGroup),
+          reason: key,
+        );
+      }
+
+      await tester.tap(heading('nongame'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(speciesRow('eastern_bluebird'));
+      await tester.tap(speciesRow('eastern_bluebird'));
+      await tester.pumpAndSettle();
+      final row = (await h.repository.speciesFor(h.propertyId)).single;
+      expect((row.speciesKey, row.listed), ('eastern_bluebird', true));
+      await toTop(tester);
+      expect(
+        tester.getTopLeft(speciesRow('eastern_bluebird')).dy,
+        lessThan(tester.getTopLeft(heading('deer')).dy),
+      );
+      expect(groupHeadings(tester).last, ('nongame', 'Nongame', 15, true));
+
+      // Turned off, feral hog goes under "Feral hogs", opened.
+      await tester.tap(speciesRow('feral_hog'));
+      await tester.pumpAndSettle();
+      expect(groupHeadings(tester).firstWhere((g) => g.$1 == 'hog'), (
+        'hog',
+        'Feral hogs',
+        1,
+        true,
+      ));
+      expect(
+        tester.getTopLeft(speciesRow('feral_hog')).dy,
+        greaterThan(tester.getTopLeft(heading('hog')).dy),
+      );
+      expect(switchValue(tester, 'feral_hog'), isFalse);
     });
   });
 }

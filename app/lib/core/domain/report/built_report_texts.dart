@@ -46,6 +46,20 @@ const buildFailedMessage = "The PDF couldn't be built.";
 /// A build ended by the time limit (AC10).
 const buildTimedOutMessage = 'The PDF took too long to build and was stopped.';
 
+/// A failed build's action, and the dialog it opens (D07-7): what went
+/// wrong, to read or copy and send.
+const buildFailureDetailsAction = 'Details';
+
+abstract final class BuildFailureDetailsTexts {
+  static const title = 'What went wrong';
+  static const text =
+      'You can copy these details and send them to us. Paths to files '
+      'outside the app are left out.';
+  static const copy = 'Copy details';
+  static const close = 'Close';
+  static const copied = 'Details copied.';
+}
+
 /// A finished build (AC10): "PDF built: 38 pages, 4.2 MB."
 String pdfBuiltMessage({required int pages, required int bytes}) =>
     'PDF built: ${_pages(pages)}, ${formatFileSize(bytes)}.';

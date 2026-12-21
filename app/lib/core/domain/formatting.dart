@@ -9,10 +9,11 @@ final _dateFormat = DateFormat.yMMMd('en_US');
 String formatNumber(num value) => _numberFormat.format(value);
 
 /// An amount with its unit, e.g. "12.5 acres"; just the number when there
-/// is no unit.
-String formatAmount(double amount, PracticeUnit? unit) {
+/// is no unit. [unitWord] replaces the unit's word ("1 count", S07-31).
+String formatAmount(double amount, PracticeUnit? unit, {String? unitWord}) {
   final number = formatNumber(amount);
-  return unit == null ? number : '$number ${unit.label}';
+  final word = unitWord ?? unit?.label;
+  return word == null ? number : '$number $word';
 }
 
 /// A calendar date as shown to the user: "Mar 14, 2026". Reads the date's

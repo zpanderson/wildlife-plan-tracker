@@ -318,6 +318,71 @@ jobs:
             } | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
+  # D07-7: one annual report PDF built on an Android emulator through the
+  # app's own wiring (app/integration_test/report_build_test.dart): the
+  # Android engine, plugins and PDFium, which the host tests can't run.
+  # Branch pushes and pull requests only; nothing waits for it, so a
+  # release doesn't either. The action is pinned to its v2.38.0 commit.
+  android-report:
+    name: Build a report PDF on an Android emulator
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # As in the build job.
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      # The test's APK, built before the emulator boots, with the build
+      # job's one retry for sqlite3's download; the run below reuses it.
+      - name: Build the test APK
+        run: |
+          flutter build apk --debug --target=integration_test/report_build_test.dart || {
+            echo "::warning::The test APK's build failed; retrying once in 30 seconds."
+            sleep 30
+            flutter build apk --debug --target=integration_test/report_build_test.dart
+          }
+
+      # The emulator needs hardware acceleration, which the runner has but
+      # doesn't open to its user by default.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Boots the emulator, installs the test's APK and runs the test.
+      - name: Build a report on the emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: app
+          script: flutter test integration_test/report_build_test.dart -d emulator-5554 --reporter expanded
+
   # Release tags only, after the build job's analyze and every test shard
   # pass. The only job that can read the signing secrets; it has read-only
   # permissions, and each secret is passed only to the step that needs it,
