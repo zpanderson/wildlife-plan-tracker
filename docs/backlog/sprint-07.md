@@ -5498,7 +5498,7 @@ without scrolling.
    is today, above the groups. [widget]
 ### D07-7 The PDF can't be built on a phone
 
-Status: In progress (cause not found on the host; the "Details" and the emulator check below find it)
+Status: Done (owner, 2026-12-21: the PDF builds on v0.7.1 on his phone; the cause in v0.7.0 was never seen. CI's emulator check now builds a report on every push)
 Found by the owner on v0.7.0 (Pixel 10, Android 17): "Build PDF" says only "The PDF couldn't be built."
 
 **Handoff** (developer, 2026-12-21). No host-side cause: the app's own wiring (rootBundle, path_provider, the spawned render isolate, PDFium) builds a plan, entries, a spotlight count, a photo and an attached PDF on a fresh and a v1-migrated database; the render also passes AOT-compiled with unmodifiable asset bytes; 72 census, species and custom-species combinations render.
