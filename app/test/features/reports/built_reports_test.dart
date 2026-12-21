@@ -80,25 +80,30 @@ void main() {
       '/app-docs/reports/${w.ranch.id}/${report.id}.pdf';
 
   group('S06-13 AC4: the list of built reports', () {
-    testWidgets('S06-13 AC4: with none, "No PDF built for 2026 yet." under '
-        '"Built reports", now the screen\'s first part (S08-11 A1)', (
-      tester,
-    ) async {
+    // S08-11 A1, QA round 2 (2026-12-21): with no PDF built for the year,
+    // the section isn't shown at all (it was "No PDF built for 2026 yet."
+    // under the heading); the first build brings it, at the top.
+    testWidgets('S08-11 A1 (S06-13 AC4): with none, no "Built reports"; '
+        'once one is built, the section is first, before "Before you '
+        'build"', (tester) async {
       await w.seedRanch();
       await openReport(tester);
-      await showInReview(tester, find.text('No PDF built for 2026 yet.'));
-      // At the top (S08-11 A1): back to it, so its heading shows too.
-      tester
+      final position = tester
           .state<ScrollableState>(find.byType(Scrollable).first)
-          .position
-          .jumpTo(0);
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.text('Built reports'), findsNothing);
+      expect(find.text('No PDF built for 2026 yet.'), findsNothing);
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.text('Built reports'), findsNothing);
+      expect(find.text('Before you build'), findsOneWidget);
+
+      final built = await recordTestBuild(w.app, w.ranch.id);
       await tester.pumpAndSettle();
       final heading = tester.getTopLeft(find.text('Built reports'));
-      expect(
-        tester.getTopLeft(find.text('No PDF built for 2026 yet.')).dy,
-        greaterThan(heading.dy),
-      );
-      // S08-11 A1 (2026-12-21): at the top, before the review.
+      expect(row(built), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Before you build')).dy,
         greaterThan(heading.dy),
@@ -259,8 +264,10 @@ void main() {
       final stored = (await rows()).single;
       expect(stored.deletedAt, w.app.now);
       expect(row(built), findsNothing);
-      await showInReview(tester, find.text('No PDF built for 2026 yet.'));
-      expect(find.text('No PDF built for 2026 yet.'), findsOneWidget);
+      // S08-11 A1, QA round 2 (2026-12-21): with none left, the section
+      // goes (it said "No PDF built for 2026 yet.").
+      expect(find.text('Built reports'), findsNothing);
+      expect(find.text('No PDF built for 2026 yet.'), findsNothing);
       // The file stays for the sweep (30 days, deletedFileRetention).
       expect(
         w.app.store.files,
@@ -704,27 +711,33 @@ void main() {
       expect(find.text(failed), findsNothing);
     });
 
-    testWidgets('S06-22 AC4: on the first read when the screen opens, '
-        'nothing shows under "Built reports" until it arrives', (tester) async {
+    testWidgets('S06-22 AC4 (S08-11 A1): on the first read when the screen '
+        'opens, "Built reports" shows nothing until the list arrives, and '
+        'shows only with a PDF', (tester) async {
       await w.seedRanch();
       final reads = StreamController<List<ListedReport>>.broadcast();
       addTearDown(reads.close);
       await openWithReads(tester, reads);
-      await showInReview(tester, find.text('Built reports'));
-      final heading = tester.getBottomLeft(find.text('Built reports')).dy;
-      // S08-11 A1 (2026-12-21): the section is at the top, so "Before you
-      // build" follows it at once.
-      final next = tester.getTopLeft(find.text('Before you build')).dy;
+      // S08-11 A1, QA round 2 (2026-12-21): until the list has arrived the
+      // section isn't shown at all, so it doesn't jump; with none it stays
+      // away, and the first PDF brings it.
+      expect(find.text('Before you build'), findsOneWidget);
+      expect(find.text('Built reports'), findsNothing);
       expect(find.text('No PDF built for 2026 yet.'), findsNothing);
       expect(find.text("The built reports couldn't be loaded."), findsNothing);
       expect(find.byKey(const ValueKey('built-reports')), findsNothing);
-      // The heading's padding and the next heading's only.
-      expect(next - heading, lessThanOrEqualTo(8 + 24));
       expect(buildButton, findsOneWidget);
 
       reads.add(const []);
       await tester.pumpAndSettle();
-      await showInReview(tester, find.text('No PDF built for 2026 yet.'));
+      expect(find.text('Built reports'), findsNothing);
+      expect(find.text('No PDF built for 2026 yet.'), findsNothing);
+
+      final built = await recordTestBuild(w.app, w.ranch.id);
+      reads.add([(report: built, planVersionNumber: null)]);
+      await tester.pumpAndSettle();
+      expect(find.text('Built reports'), findsOneWidget);
+      expect(row(built), findsOneWidget);
     });
   });
 

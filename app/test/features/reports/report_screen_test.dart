@@ -666,8 +666,8 @@ void main() {
 
   group('S08-11: the report screen', () {
     testWidgets('S08-11 A1: "Build PDF" and "Export CSV" are pinned in the '
-        'bottom bar and stay put while the screen scrolls; "Built reports" '
-        'comes before "Before you build"', (tester) async {
+        'bottom bar and stay put while the screen scrolls; no "Built '
+        'reports" before the first PDF', (tester) async {
       await review(tester);
       final bar = find.byKey(const ValueKey('report-action-bar'));
       for (final key in ['build-pdf', 'export-csv']) {
@@ -680,10 +680,8 @@ void main() {
       final build = find.byKey(const ValueKey('build-pdf'));
       expect(tester.getSize(build).height, greaterThanOrEqualTo(48));
       final at = tester.getTopLeft(build);
-      expect(
-        tester.getTopLeft(find.text('Built reports')).dy,
-        lessThan(tester.getTopLeft(find.text('Before you build')).dy),
-      );
+      // QA round 2 (2026-12-21): no PDF yet, so no "Built reports".
+      expect(find.text('Built reports'), findsNothing);
       final position = tester
           .state<ScrollableState>(find.byType(Scrollable).first)
           .position;
@@ -1071,9 +1069,9 @@ void main() {
         }
         expect(find.text(exportCsvLabel), findsOneWidget);
         // Each of Part IV's seven activities had a closed group, opened;
-        // and (S08-11 A4, 2026-12-21) each of the form's 11 parts is a
-        // closed row, opened.
-        expect(opened, hasLength(18));
+        // and (S08-11 A4, 2026-12-21; QA round 2) each of the form's five
+        // parts is a closed row, opened.
+        expect(opened, hasLength(12));
         expect(steps, greaterThan(20));
       });
     }

@@ -483,7 +483,8 @@ void main() {
 
         expect(barOf(tester, fence).value, 0.5);
         expect(inRow(fence, find.text('0.25 of 0.5 miles')), findsOneWidget);
-        expect(inRow(fence, find.text('In progress')), findsOneWidget);
+        // S08-10 QA round 2 (2026-12-21): Home's chip says "Started".
+        expect(inRow(fence, find.text('Started')), findsOneWidget);
 
         expect(barOf(tester, food).value, 1.0);
         expect(inRow(food, find.text('12.75 of 12.75 acres')), findsOneWidget);
@@ -599,7 +600,8 @@ void main() {
           inRow(brush, find.textContaining('North pasture')),
           inRow(brush, find.text('1,234,567.89 of 9,999,999.99 acres')),
           inRow(brush, find.text('Aug–Feb')),
-          inRow(brush, find.text('In progress')),
+          // S08-10 QA round 2 (2026-12-21): Home's word, as the card's.
+          inRow(brush, find.text('Started')),
           inRow(practices[1], find.text('W' * 120)),
           inRow(practices[1], find.text('Mark done')),
           inRow(practices[2], find.text('Undo')),

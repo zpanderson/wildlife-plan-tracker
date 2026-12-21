@@ -687,4 +687,42 @@ void main() {
       expect(missingLabel, 'Missing');
     });
   });
+
+  test('S08-11 QA round 2: Part IV\'s status counts its activities with '
+      'work or answers', () {
+    final filled = reportOf(
+      practices: [
+        planPractice(
+          'brush',
+          Activity.habitatControl,
+          catalogKey: 'brush_management',
+        ),
+      ],
+      entries: [
+        workEntry(
+          'b1',
+          DateTime.utc(2026, 4, 1),
+          practice: planPractice(
+            'brush',
+            Activity.habitatControl,
+            catalogKey: 'brush_management',
+          ),
+        ),
+      ],
+    ).filledForm;
+    final activities = [
+      for (final part in filled.parts)
+        if (part.part.activity != null) part,
+    ];
+    expect(activities, hasLength(7));
+    expect(partFourStatusText(activities), '1 activity with work');
+    final none = reportOf().filledForm;
+    expect(
+      partFourStatusText([
+        for (final part in none.parts)
+          if (part.part.activity != null) part,
+      ]),
+      'No activity with work yet',
+    );
+  });
 }

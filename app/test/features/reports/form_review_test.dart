@@ -673,7 +673,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      for (final key in ['part1', 'part2', 'part3', 'part5']) {
+      for (final key in ['part1', 'part2', 'part3', 'part4', 'part5']) {
         expect(partView(key), findsNothing, reason: key);
       }
       expect(
@@ -681,13 +681,33 @@ void main() {
         matches(RegExp(r'^\d of 9 filled$')),
       );
       expect(textOf(tester, status('part2')), matches(RegExp(r'^\d activit')));
+      // QA round 2 (2026-12-21): Part IV is one row (five rows in all),
+      // opening to its seven activities, each with its own status.
+      expect(
+        textOf(tester, status('part4')),
+        matches(RegExp(r'activit(y|ies) with work( yet)?$')),
+      );
+      expect(status('part4.habitat'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is ExpansionTile &&
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith(
+                'report-part-tile-',
+              ),
+        ),
+        findsNWidgets(5),
+      );
+      await tester.ensureVisible(tile('part4'));
+      await tester.pumpAndSettle();
+      await tester.tap(tile('part4'));
+      await tester.pumpAndSettle();
       expect(
         textOf(tester, status('part4.habitat')),
         matches(RegExp(r'^\d+ of 10 filled$')),
       );
-      // Part IV's own heading is a heading, not a row.
-      expect(status('part4'), findsNothing);
-      expect(tile('part4'), findsOneWidget);
+      expect(partView('part4.census'), findsOneWidget);
 
       await tester.ensureVisible(tile('part2'));
       await tester.pumpAndSettle();

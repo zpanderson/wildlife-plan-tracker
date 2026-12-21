@@ -127,6 +127,24 @@ String? partStatusText(FilledPart part, FilledForm filled) {
   return '$done of ${fields.length} filled';
 }
 
+/// The line under Part IV's closed row (S08-11 round 2): how many of its
+/// [activities] have work or answers, "3 activities with work", "1
+/// activity with work", "No activity with work yet".
+String partFourStatusText(List<FilledPart> activities) {
+  final withWork = activities
+      .where(
+        (part) =>
+            part.ownLines.isNotEmpty ||
+            part.items.any((item) => isReviewed(item.item) && showsOpen(item)),
+      )
+      .length;
+  return switch (withWork) {
+    0 => 'No activity with work yet',
+    1 => '1 activity with work',
+    _ => '$withWork activities with work',
+  };
+}
+
 /// Whether [field] prints something (S08-11): a box checked, a blank or a
 /// choice with a value.
 bool isFilledIn(FilledField field) => field.field.kind == FormFieldKind.check
