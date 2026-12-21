@@ -9,6 +9,9 @@
 // the first frame after the tap.
 // Changed on 2026-12-05 for S04-47: the observation 84 and 86 tests now
 // expect the reminder dropped and the form closed at once after "Discard".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
@@ -217,7 +220,7 @@ void main() {
         of: field('Notes'),
         matching: find.byType(EditableText),
       );
-      final dateRange = find.byType(SwitchListTile);
+      final dateRange = find.byKey(const ValueKey('date-range-toggle'));
       expect(
         _semanticsOf(tester, dateRange).hasAction(SemanticsAction.tap),
         isTrue,
@@ -232,7 +235,11 @@ void main() {
       expect(_finding, findsOneWidget);
       final range = _semanticsOf(tester, dateRange);
       expect(range.hasAction(SemanticsAction.tap), isFalse);
-      expect(range.label, contains('Date range'), reason: 'still read');
+      expect(
+        range.label,
+        contains('Took more than one day?'),
+        reason: 'still read',
+      );
       final notesNode = _semanticsOf(tester, notes);
       expect(notesNode.hasAction(SemanticsAction.tap), isFalse);
       expect(notesNode.hasAction(SemanticsAction.setText), isFalse);
@@ -391,12 +398,17 @@ void main() {
       await tester.enterText(field('Notes'), 'Changed');
       await _frames(tester, 3);
       expect(notesText(tester), 'Filled both feeders');
-      await tester.ensureVisible(find.text('Date range'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('date-range-toggle')),
+      );
       await _frames(tester, 3);
-      await tester.tap(find.text('Date range'), warnIfMissed: false);
+      await tester.tap(
+        find.byKey(const ValueKey('date-range-toggle')),
+        warnIfMissed: false,
+      );
       await _frames(tester, 3);
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isFalse,
       );
       await tester.pageBack();

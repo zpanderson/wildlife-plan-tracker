@@ -7,6 +7,9 @@
 // stream the app watches (see test/support/test_app.dart).
 // S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
 // plan" was "Unplanned work".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -188,7 +191,7 @@ void main() {
 
         await tapVisible(
           tester,
-          find.widgetWithText(SwitchListTile, 'Date range'),
+          find.byKey(const ValueKey('date-range-toggle')),
         );
         await pickDay(tester, 'Start date', 30);
         await pickDay(tester, 'End date', 2, months: 1);
@@ -794,7 +797,7 @@ void main() {
         );
         await tapVisible(
           tester,
-          find.widgetWithText(SwitchListTile, 'Date range'),
+          find.byKey(const ValueKey('date-range-toggle')),
         );
         await checkGuidelines('Log work (planned)');
         // S04-19: "Date range" turned on is a change, so Back asks.

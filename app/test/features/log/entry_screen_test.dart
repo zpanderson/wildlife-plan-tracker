@@ -1,5 +1,8 @@
 // S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
 // "Performed by".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 
 // S02-14: the Entry screen, editing an entry and deleting it, showing who
@@ -445,7 +448,7 @@ void main() {
       expect(location<EditEntryScreen>(tester), '/log/${entry.id}/edit');
       expect(dateText(tester, 'Date'), 'Mar 14, 2026');
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isFalse,
       );
       expect(textFieldOf(tester, 'Amount').controller!.text, '12.5');
@@ -482,7 +485,7 @@ void main() {
         await tapEdit(tester);
 
         expect(
-          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+          find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
           isTrue,
         );
         expect(dateText(tester, 'Start date'), 'Mar 2, 2026');
@@ -696,7 +699,10 @@ void main() {
         await tester.enterText(field('Amount'), '');
         await tester.pump();
 
-        await tapVisible(tester, find.text('Date range'));
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey('date-range-toggle')),
+        );
         await pickDay(tester, 'End date', 5);
         expect(
           find.text("End date can't be before the start date"),

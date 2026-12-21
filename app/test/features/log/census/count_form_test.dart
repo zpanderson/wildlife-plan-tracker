@@ -138,15 +138,18 @@ void main() {
         ),
         findsOneWidget,
       );
+      // 2026-12-21 (S08-5, C2): "Start counting" right under the route;
+      // the weather, then TPWD's rules, folded after the times.
       final order = [
         find.byKey(const ValueKey('date-Date')),
         routeField,
+        startCountingButton,
         field('Observers'),
-        find.byKey(const ValueKey('count-rules')),
         find.byKey(const ValueKey('counts-table')),
         startTimeField,
         endTimeField,
         find.byKey(const ValueKey('count-weather')),
+        find.byKey(const ValueKey('count-rules')),
         moreDetails,
       ];
       for (var i = 1; i < order.length; i++) {
@@ -583,34 +586,33 @@ void main() {
       final ranch = await CountRanch.make();
       await ranch.pump(tester);
       await openPractice(tester, ranch.spotlight);
-      final menu = [
-        for (final item
-            in tester
-                .widget<DropdownButton<String?>>(
-                  find.descendant(
-                    of: windDirectionField,
-                    matching: find.byType(DropdownButton<String?>),
-                  ),
-                )
-                .items!)
-          ((item.child as Text).data, item.value),
+      // 2026-12-21 (S08-5, C5): the direction is a row of chips, "None"
+      // being no chip chosen.
+      final chips = [
+        for (final chip in tester.widgetList<ChoiceChip>(
+          find.descendant(
+            of: windDirectionField,
+            matching: find.byType(ChoiceChip),
+          ),
+        ))
+          ((chip.label as Text).data, chip.selected),
       ];
-      expect(menu, [
-        ('None', null),
-        ('N', 'N'),
-        ('NE', 'NE'),
-        ('E', 'E'),
-        ('SE', 'SE'),
-        ('S', 'S'),
-        ('SW', 'SW'),
-        ('W', 'W'),
-        ('NW', 'NW'),
-        ('Calm', 'calm'),
-        ('Variable', 'variable'),
+      expect(chips, [
+        ('N', false),
+        ('NE', false),
+        ('E', false),
+        ('SE', false),
+        ('S', false),
+        ('SW', false),
+        ('W', false),
+        ('NW', false),
+        ('Calm', false),
+        ('Variable', false),
       ]);
-      await tapShown(tester, windDirectionField);
-      await tester.tap(find.text('S').last);
-      await tester.pumpAndSettle();
+      await tapShown(
+        tester,
+        find.descendant(of: windDirectionField, matching: find.text('S')),
+      );
       await typeInto(tester, temperatureField, '-5');
       await typeInto(tester, windField, '8');
       await typeInto(tester, cloudField, '20');
@@ -672,7 +674,9 @@ void main() {
       await ranch.pump(tester);
       await openPractice(tester, ranch.spotlight);
       await chooseRoute(tester, routeChoice(ranch.creekRoad.id));
-      const needs = "Acres per deer needs the route's visible acres.";
+      // 2026-12-21 (S08-5, C7): "No visible acres yet." with "Add them", in
+      // one line, in the place of the advice and a button lines lower.
+      const needs = 'No visible acres yet.';
       expect(
         find.descendant(of: routeAdvice, matching: find.text(needs)),
         findsOneWidget,
@@ -1293,11 +1297,20 @@ void main() {
       await tester.pumpAndSettle();
       await tapShown(tester, find.text('Spotlight counts').first);
       expect(countPart, findsOneWidget);
-      // Under the date, the route, the observers and TPWD's rules.
+      // 2026-12-21 (S08-5, C2): right under the date and the route, before
+      // the observers and TPWD's rules (now folded at the foot).
       expect(find.text('Start counting'), findsOneWidget);
       expect(
         topOf(tester, startCountingButton),
-        greaterThan(topOf(tester, find.byKey(const ValueKey('count-rules')))),
+        greaterThan(topOf(tester, routeField)),
+      );
+      expect(
+        topOf(tester, startCountingButton),
+        lessThan(topOf(tester, field('Observers'))),
+      );
+      expect(
+        topOf(tester, startCountingButton),
+        lessThan(topOf(tester, find.byKey(const ValueKey('count-rules')))),
       );
       expect(
         topOf(tester, startCountingButton),

@@ -38,6 +38,9 @@
 // `census/census_form_test.dart` take its place (the end date is kept).
 // S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
 // "Performed by".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -447,14 +450,17 @@ void main() {
       final order = [
         find.byKey(const ValueKey('log-header')),
         find.byKey(const ValueKey('date-Date')),
-        find.widgetWithText(SwitchListTile, 'Date range'),
+        find.byKey(const ValueKey('date-range-toggle')),
         find.widgetWithText(TextFormField, 'Amount'),
+        // 2026-12-21 (S08-4, L2): notes and photos before "More details",
+        // which holds hours, cost, who did it, the location and receipts.
+        find.widgetWithText(TextFormField, 'Notes'),
+        find.text(photosSectionTitle),
+        find.byKey(const ValueKey('more-details')),
         find.widgetWithText(TextFormField, 'Hours worked'),
         find.widgetWithText(TextFormField, 'Cost'),
         find.widgetWithText(TextFormField, 'Who did it'),
-        find.widgetWithText(TextFormField, 'Notes'),
         find.byKey(const ValueKey('location-on-map')),
-        find.text(photosSectionTitle),
         find.text(receiptsSectionTitle),
       ];
       final tops = [
@@ -464,10 +470,10 @@ void main() {
         expect(tops[i], greaterThan(tops[i - 1]), reason: '${order[i]}');
       }
       // "Date range" still offers a start and an end.
-      await tapShown(tester, find.widgetWithText(SwitchListTile, 'Date range'));
+      await tapShown(tester, find.byKey(const ValueKey('date-range-toggle')));
       expect(find.byKey(const ValueKey('date-Start date')), findsOneWidget);
       expect(find.byKey(const ValueKey('date-End date')), findsOneWidget);
-      await tapShown(tester, find.widgetWithText(SwitchListTile, 'Date range'));
+      await tapShown(tester, find.byKey(const ValueKey('date-range-toggle')));
 
       await tester.enterText(find.widgetWithText(TextFormField, 'Amount'), '5');
       await tester.pumpAndSettle();

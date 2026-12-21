@@ -4,6 +4,9 @@
 // Reads use plain queries (see the note in test/support/test_app.dart).
 // S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
 // plan" was "Unplanned work".
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -182,7 +185,7 @@ void main() {
         final (app, _) = await _brushForm(tester);
         await tapVisible(
           tester,
-          find.widgetWithText(SwitchListTile, 'Date range'),
+          find.byKey(const ValueKey('date-range-toggle')),
         );
         await _pick(tester, 'Start date', 15, months: -3);
         expect(_planYearAdvice(), findsOneWidget);

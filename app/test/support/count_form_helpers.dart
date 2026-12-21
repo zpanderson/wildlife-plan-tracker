@@ -66,9 +66,16 @@ class CountRanch {
   PlannedPractice get camera => practices[2];
 
   /// The plan starts in [startYear].
-  static Future<CountRanch> make({DateTime? now, int startYear = 2026}) async {
+  static Future<CountRanch> make({
+    DateTime? now,
+    int startYear = 2026,
+    bool moreDetailsOpen = true,
+  }) async {
     final ranch = CountRanch._(
-      FeatureTestApp(now: now ?? localMoment(2026, 11, 28)),
+      FeatureTestApp(
+        now: now ?? localMoment(2026, 11, 28),
+        moreDetailsOpen: moreDetailsOpen,
+      ),
     );
     ranch.property = await ranch.map.property('Home Ranch');
     final (_, practices) = await ranch.app.addPlan(

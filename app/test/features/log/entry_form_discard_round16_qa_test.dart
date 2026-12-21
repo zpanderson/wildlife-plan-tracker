@@ -6,6 +6,9 @@
 // asked by one reminder; Back and a reminder sharing one dialog (D04-12);
 // the cold start's Back; and what is pinned as built for QA round 16's
 // observations 58 to 61.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -292,7 +295,7 @@ void main() {
         final (photos, _, key) = await ranch();
         await photos.pump(tester);
         await pushTo(tester, AppRoutes.logPractice(key));
-        final range = find.widgetWithText(SwitchListTile, 'Date range');
+        final range = find.byKey(const ValueKey('date-range-toggle'));
         await tapVisible(tester, range);
         await pickDay(tester, 'End date', 27);
         expect(_guards(tester).hasChanges, isTrue);

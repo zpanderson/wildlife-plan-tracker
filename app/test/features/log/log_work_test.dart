@@ -2,6 +2,9 @@
 // "Performed by"; "Work that isn't in the plan" was "Unplanned work".
 // S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
 // full citation; the finders use support/source_links.dart.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -265,10 +268,7 @@ void main() {
           findsOneWidget,
         );
         expect(dateField('Date'), findsOneWidget);
-        expect(
-          find.widgetWithText(SwitchListTile, 'Date range'),
-          findsOneWidget,
-        );
+        expect(find.byKey(const ValueKey('date-range-toggle')), findsOneWidget);
         for (final label in ['Amount', 'Hours worked', 'Cost', 'Who did it']) {
           await tester.ensureVisible(field(label));
           expect(field(label), findsOneWidget, reason: label);
@@ -440,7 +440,7 @@ void main() {
 
         await tapVisible(
           tester,
-          find.widgetWithText(SwitchListTile, 'Date range'),
+          find.byKey(const ValueKey('date-range-toggle')),
         );
         expect(dateField('Date'), findsNothing);
         expect(dateField('Start date'), findsOneWidget);

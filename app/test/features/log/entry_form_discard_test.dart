@@ -2,6 +2,9 @@
 // guard (D31): "Discard changes?" when its inputs differ from when it
 // opened, S03-16 AC5's and S03-18 AC8's prompt instead when new photos or
 // files were added, and no dialog with nothing changed.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,7 +125,7 @@ void main() {
       await type(tester, 'Notes', 'H');
       expect(guardsOf(tester).hasChanges, isTrue);
       await type(tester, 'Notes', '');
-      final range = find.widgetWithText(SwitchListTile, 'Date range');
+      final range = find.byKey(const ValueKey('date-range-toggle'));
       await tapVisible(tester, range);
       await tapVisible(tester, range);
       expect(guardsOf(tester).hasChanges, isFalse);
@@ -171,21 +174,14 @@ void main() {
       await photos.pump(tester);
       await pushTo(tester, AppRoutes.editEntry(entry.id));
       await type(tester, 'Hours worked', '3');
-      await tapVisible(
-        tester,
-        find.widgetWithText(SwitchListTile, 'Date range'),
-      );
+      await tapVisible(tester, find.byKey(const ValueKey('date-range-toggle')));
       await systemBack(tester);
       expect(discardChangesDialog, findsOneWidget);
       await tester.tap(dialogButton('Keep editing'));
       await tester.pumpAndSettle();
       expect(fieldText(tester, 'Hours worked'), '3');
       expect(
-        tester
-            .widget<SwitchListTile>(
-              find.widgetWithText(SwitchListTile, 'Date range'),
-            )
-            .value,
+        find.byKey(const ValueKey('date-End date')).evaluate().isNotEmpty,
         isTrue,
       );
 
@@ -292,7 +288,7 @@ void main() {
   group(
     'Observation 59: the end date counts only while "Date range" is on',
     () {
-      Finder range() => find.widgetWithText(SwitchListTile, 'Date range');
+      Finder range() => find.byKey(const ValueKey('date-range-toggle'));
 
       testWidgets('Observation 59: a new entry with another end date, range '
           'off and then on again (the end date starts over at the start '

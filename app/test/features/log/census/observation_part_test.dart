@@ -3,6 +3,9 @@
 // "Observed from" and its proposal from the entry's features
 // (entry_form_screen.dart's features for the part), a stored word this
 // build doesn't know, and the proposals of unplanned work.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -367,7 +370,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.widgetWithText(SwitchListTile, 'Date range'), findsNothing);
+      expect(find.byKey(const ValueKey('date-range-toggle')), findsNothing);
       expect(
         find.descendant(
           of: observationPart,

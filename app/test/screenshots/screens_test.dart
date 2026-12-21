@@ -132,10 +132,12 @@ void main() {
       addTearDown(tester.platformDispatcher.clearAllTestValues);
 
       // --- Demo data: one ranch's 2026, seen on Nov 28.
-      // The app's own default: no "+" or "−" on the map (S08-12).
+      // The app's own defaults: no "+" or "−" on the map (S08-12), and
+      // the folds closed until opened (S08-4, S08-5).
       final photos = PhotoTestApp(
         now: localMoment(2026, 11, 28),
         zoomButtons: false,
+        moreDetailsOpen: false,
       );
       final map = photos.map;
       final app = photos.app;

@@ -66,15 +66,18 @@ const moreDetailsLabel = 'More details';
 
 /// [MoreDetails] that remembers on this phone whether it was left open
 /// (S08-2, Q289): [form] names the fold's setting (`moreDetails.<form>`,
-/// `MoreDetailsStore`). It opens as it was left, and always while
-/// [forceOpen] (a field under it is filled or has an error); a tap while
-/// forced open closes it only once nothing forces it. A setting that can't
-/// be read or written leaves it closed and the tap still works.
+/// `MoreDetailsStore`). It opens as it was left. [openAtStart] opens it
+/// when it turns true (a field under it holds a value when the form
+/// opens, S08-4 L2); the user can still close it. While [forceOpen] (a
+/// field under it has an error) it stays open and a tap doesn't close it.
+/// A setting that can't be read or written leaves it closed and the tap
+/// still works.
 class RememberedMoreDetails extends ConsumerStatefulWidget {
   const RememberedMoreDetails({
     super.key,
     required this.form,
     required this.children,
+    this.openAtStart = false,
     this.forceOpen = false,
     this.label = moreDetailsLabel,
     this.toggleKey = const ValueKey('more-details'),
@@ -83,6 +86,7 @@ class RememberedMoreDetails extends ConsumerStatefulWidget {
 
   final String form;
   final List<Widget> children;
+  final bool openAtStart;
   final bool forceOpen;
   final String label;
   final Key toggleKey;
@@ -94,7 +98,8 @@ class RememberedMoreDetails extends ConsumerStatefulWidget {
 }
 
 class _RememberedMoreDetailsState extends ConsumerState<RememberedMoreDetails> {
-  /// The user's choice: as read from the phone, then as tapped.
+  /// Whether it is open: as read from the phone, opened by [openAtStart],
+  /// then as tapped.
   bool _open = false;
 
   /// Whether a tap came before the read answered; the tap wins.
@@ -103,7 +108,14 @@ class _RememberedMoreDetailsState extends ConsumerState<RememberedMoreDetails> {
   @override
   void initState() {
     super.initState();
+    _open = widget.openAtStart;
     unawaited(_read());
+  }
+
+  @override
+  void didUpdateWidget(RememberedMoreDetails old) {
+    super.didUpdateWidget(old);
+    if (widget.openAtStart && !old.openAtStart) _open = true;
   }
 
   Future<void> _read() async {
@@ -113,12 +125,13 @@ class _RememberedMoreDetailsState extends ConsumerState<RememberedMoreDetails> {
     } on Exception {
       return;
     }
-    if (!mounted || _tapped) return;
-    if (open != _open) setState(() => _open = open);
+    if (!mounted || _tapped || !open || _open) return;
+    setState(() => _open = true);
   }
 
   void _toggle() {
-    final open = !(_open || widget.forceOpen);
+    if (widget.forceOpen) return;
+    final open = !_open;
     setState(() {
       _tapped = true;
       _open = open;

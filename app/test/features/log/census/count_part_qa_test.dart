@@ -82,9 +82,11 @@ void main() {
       expect(await _leaveAsks(tester), isTrue, reason: 'end time');
 
       await open();
-      await tapShown(tester, windDirectionField);
-      await tester.tap(find.text('Calm').last);
-      await tester.pumpAndSettle();
+      // 2026-12-21 (S08-5, C5): a chip, not a menu.
+      await tapShown(
+        tester,
+        find.descendant(of: windDirectionField, matching: find.text('Calm')),
+      );
       expect(await _leaveAsks(tester), isTrue, reason: 'wind direction');
 
       await open();

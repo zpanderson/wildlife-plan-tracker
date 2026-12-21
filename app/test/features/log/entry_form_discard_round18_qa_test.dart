@@ -4,6 +4,9 @@
 // property that no longer exists, and on a form under it keeping its
 // changes; Back and a later reminder then work as on a fresh form. And an
 // edit saved as a range whose end date is picked again is no change.
+// 2026-12-21 (S08-4, L7): "Date range" is a link under the date ("Took
+// more than one day?", then "Just one day"), not a switch; it is on while
+// the end date shows.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -226,7 +229,7 @@ void main() {
   });
 
   group('QA S04-19 AC1 observation 59 (retest)', () {
-    Finder range() => find.widgetWithText(SwitchListTile, 'Date range');
+    Finder range() => find.byKey(const ValueKey('date-range-toggle'));
 
     testWidgets('QA S04-19 AC1 observation 59: an edit saved as a range: off '
         'and on again is a change (the end date starts over), and picking '
