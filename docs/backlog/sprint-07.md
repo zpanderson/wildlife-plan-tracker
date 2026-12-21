@@ -5474,6 +5474,29 @@ and the counts table; the rest keep S07-7's order. Test in
 observation and on "Edit entry" (it failed before the change); AC2, a feeder
 picked there proposes "Feeder", which is saved.
 
+### S07-30 Shelter and nest-box species, grouped under headings that expand
+
+Status: Todo
+Traces: CEN-7, D59, O81, O85, Q274; `docs/design/nest-boxes.md` (sprint-08) sections 1.2 and 4
+Added by the main session on 2026-12-21 from the owner's answer (O85). For v0.7.1.
+
+As a landowner with nest boxes, I want the birds I put boxes up for in the
+species list, and the list in groups I can open, so that I find a species
+without scrolling.
+
+**Acceptance criteria**
+
+1. Given `species.json` version 2, then it holds the 17 species of
+   nest-boxes.md section 4 (eastern bluebird to European starling), with
+   its two new fields read by the parser and absent as false; no stored key
+   changes (D6); O81's first six are unchanged. [unit]
+2. Given the picker's "More species" and the Species screen (Property
+   details), then each group shows as a heading with its count that opens
+   and closes; all start closed, and a search or filter, if there is one,
+   opens the groups that match. [widget]
+3. Given a species shown first (O81) or turned on, then it stays where it
+   is today, above the groups. [widget]
+
 ## Out of scope for v0.7.0
 
 What a reader might expect here, and where it goes instead.
