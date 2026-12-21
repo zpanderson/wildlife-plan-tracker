@@ -9,6 +9,7 @@ import '../domain/map/saved_imagery.dart';
 import 'imagery_downloader.dart';
 import 'imagery_saver.dart';
 import 'map_providers.dart';
+import '../widgets/destructive.dart';
 
 /// Property details' "Saved imagery" section (S03-8 AC13): the size of the
 /// tile store, which every property shares, and "Clear saved imagery".
@@ -79,6 +80,7 @@ class _SavedImagerySectionState extends ConsumerState<SavedImagerySection> {
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Clear'),
           ),

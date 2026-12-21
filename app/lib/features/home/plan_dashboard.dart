@@ -15,6 +15,7 @@ import '../../core/domain/report/report_labels.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/coverage_banner.dart';
 import '../../core/widgets/status_pill.dart';
+import '../../core/domain/plan_labels.dart' show unplannedWorkLabel;
 import 'practice_row.dart';
 import 'retired_section.dart';
 import 'schedule_sections.dart';
@@ -234,11 +235,12 @@ class _UnplannedSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 8),
-        _SectionTitle('Unplanned work'),
+        _SectionTitle(unplannedWorkLabel),
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
           child: Text(
-            'Unplanned work may not count until your plan is amended.',
+            "Work that isn't in the plan may not count until your plan is "
+            'amended.',
           ),
         ),
         _GroupCard(

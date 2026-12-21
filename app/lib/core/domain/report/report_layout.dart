@@ -25,6 +25,7 @@ import '../activity.dart';
 import '../attachments.dart';
 import '../census/census_line.dart' show nothingCountedText, surveyCountLines;
 import '../census/census_advice.dart' show smallAcreagesNote;
+import '../census/census_amount.dart' show censusUnitWord;
 import '../census/census_kinds.dart' show CensusKind;
 import '../census/census_texts.dart' show censusKindLabel;
 import '../census/count_texts.dart' show countWeatherLine, routeChoiceText;
@@ -1512,7 +1513,17 @@ String entryLineText(ReportWorkEntry entry) {
     formatDateRange(exported.startDate, exported.endDate),
     if (exported.practice case final practice? when practice.trim().isNotEmpty)
       practice.trim(),
-    if (exported.amount case final amount?) formatAmount(amount, exported.unit),
+    // What is counted, never "1 each" (S08-9): the census record's word
+    // ("1 count"), else the practice's ("12 boxes"), else "done".
+    if (exported.amount case final amount?)
+      formatAmount(
+        amount,
+        exported.unit,
+        unitWord: entry.censusKind == null
+            ? null
+            : censusUnitWord(exported.unit, entry.censusKind, amount),
+        countWord: entry.practice?.countWord,
+      ),
     if (entry.featureNames.isNotEmpty) entry.featureNames.join(', '),
     if (entry.isLoggedOnSite) loggedOnSiteText,
     if (entry.isLate) enteredLateText,

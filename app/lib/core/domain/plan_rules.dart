@@ -1,4 +1,5 @@
 import 'activity.dart';
+import 'count_word.dart';
 import 'formatting.dart';
 import 'frequency.dart';
 import 'practice_unit.dart';
@@ -114,6 +115,7 @@ final class PlannedPracticeInfo {
     this.location,
     this.catalogKey,
     this.sortOrder = 0,
+    this.countWord,
   }) : years = List.unmodifiable(years),
        window = window ?? TimingWindow.yearRound;
 
@@ -139,6 +141,11 @@ final class PlannedPracticeInfo {
   /// The catalog entry it was picked from, or null for a custom practice.
   final String? catalogKey;
   final int sortOrder;
+
+  /// What it counts when its [unit] is `each` (S08-9, Q283): its catalog
+  /// entry's word, filled in by whoever has the catalog; never stored. Null
+  /// reads "done".
+  final CountWord? countWord;
 
   /// Whether the practice applies in [year] under [plan]: the plan must
   /// apply in that year and, when [years] is set, the year must be listed.

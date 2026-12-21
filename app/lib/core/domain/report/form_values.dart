@@ -464,7 +464,10 @@ final class _Filler {
               practice: practice,
               reason: reason,
               checked: _hasWork(practice),
-              amount: amountsText(_totals([practice])),
+              amount: amountsText(
+                _totals([practice]),
+                countWord: practice.countWord,
+              ),
               dates: workDatesText(_spans([practice])),
               candidates: candidates,
             ),

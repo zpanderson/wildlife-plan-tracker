@@ -36,6 +36,8 @@
 // 2026-12-17 (developer, S07-25): the "(as built, observation 17)" test of a
 // census entry stored with a date range is deleted (T3); S07-25's tests in
 // `census/census_form_test.dart` take its place (the end date is kept).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Who did it" was
+// "Performed by".
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -449,7 +451,7 @@ void main() {
         find.widgetWithText(TextFormField, 'Amount'),
         find.widgetWithText(TextFormField, 'Hours worked'),
         find.widgetWithText(TextFormField, 'Cost'),
-        find.widgetWithText(TextFormField, 'Performed by'),
+        find.widgetWithText(TextFormField, 'Who did it'),
         find.widgetWithText(TextFormField, 'Notes'),
         find.byKey(const ValueKey('location-on-map')),
         find.text(photosSectionTitle),

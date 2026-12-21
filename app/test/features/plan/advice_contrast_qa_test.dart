@@ -3,6 +3,8 @@
 // out from the app's theme in light and dark, and their contrast ratio by
 // the WCAG 2.x formula. `textContrastGuideline` reads pixels from a
 // screenshot; this reads the colors the widgets are given.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
 
 import '../../support/plan_edit_helpers.dart';
+import '../../support/source_links.dart';
 
 /// WCAG 2.x relative luminance of an opaque sRGB [color].
 double relativeLuminance(Color color) {
@@ -88,7 +91,7 @@ void main() {
         final advice = find.byKey(const ValueKey('missing-practices'));
         final link = find.descendant(
           of: advice,
-          matching: find.textContaining('Based on: '),
+          matching: sourceLinkContaining('Based on: '),
         );
         expect(link, findsOneWidget);
         final scheme = Theme.of(tester.element(link)).colorScheme;

@@ -126,10 +126,15 @@ EntryRow _row(
     title: named?.description ?? entry.description ?? entry.activity.label,
     amountLabel: amount == null
         ? null
+        // S07-31's census word ("1 count"), else what the practice counts
+        // ("2 boxes") or "2 done" (S08-9).
         : formatAmount(
             amount,
             entry.unit,
-            unitWord: censusUnitWord(entry.unit, censusKind, amount),
+            unitWord: censusKind == null
+                ? null
+                : censusUnitWord(entry.unit, censusKind, amount),
+            countWord: named?.countWord,
           ),
     isUnplanned: planned == null && dropped == null && saved == null,
     isOutsidePlanYears: planned == null && dropped == null && saved != null,

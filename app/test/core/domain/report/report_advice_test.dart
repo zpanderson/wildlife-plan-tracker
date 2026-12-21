@@ -587,8 +587,10 @@ void main() {
         longAnswers: 3,
       ).first,
       const Advice.note(
-        'Three answers are longer than their blanks. The form will have 10 '
-        'pages, not 9.',
+        // S08-8 A5 (2026-12-21): plain words; was "… are longer than their
+        // blanks.".
+        "Three answers don't fit their boxes, so they continue on an extra "
+        'page. The form will have 10 pages, not 9.',
       ),
     );
     expect(
@@ -598,8 +600,9 @@ void main() {
         formPages: 10,
         longAnswers: 1,
       ).first.text,
-      'One answer is longer than its blank. The form will have 10 pages, not '
-      '9.',
+      // S08-8 A5 (2026-12-21): was "One answer is longer than its blank.".
+      "One answer doesn't fit its box, so it continues on an extra page. The "
+      'form will have 10 pages, not 9.',
     );
     expect(
       reportAdvice(
@@ -608,7 +611,9 @@ void main() {
         formPages: 11,
         longAnswers: 12,
       ).first.text,
-      startsWith('12 answers are longer'),
+      // S08-8 A5 (2026-12-21): two pages over TPWD's nine.
+      "12 answers don't fit their boxes, so they continue on two extra "
+      'pages. The form will have 11 pages, not 9.',
     );
     // Long answers that don't change the length say nothing.
     expect(
@@ -672,7 +677,7 @@ void main() {
       '1 answer copied',
       'Some characters',
       'The PDF will be',
-      'Two answers are longer',
+      "Two answers don't fit their boxes", // S08-8 A5 (2026-12-21)
       "These pages are the app's",
     ];
     final texts = _texts(advice);

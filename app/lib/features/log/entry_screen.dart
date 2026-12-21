@@ -34,6 +34,7 @@ import 'census/census_entry_view.dart';
 import 'entry_providers.dart';
 import 'logged_site_line.dart';
 import 'map_location_picker.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The Entry screen at `/log/<id>` (S02-14 AC1, AC2, AC10, AC12): the
 /// entry's date, practice, activity, chips and fields, who logged and last
@@ -152,6 +153,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen>
             child: const Text(EntryTexts.cancel),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(EntryTexts.delete),
           ),

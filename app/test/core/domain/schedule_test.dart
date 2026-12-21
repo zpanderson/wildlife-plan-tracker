@@ -269,7 +269,8 @@ void main() {
         '0 of 200 acres',
         '0 of 60 acres',
         null,
-        '4 of 10 each',
+        // S08-9 (2026-12-21, Q283): `each` with no word reads "done".
+        '4 of 10 done',
         null,
       ]);
       expect(AgendaTag.closesThisMonth.label, 'Closes this month');

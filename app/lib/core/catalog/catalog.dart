@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../domain/activity.dart';
+import '../domain/count_word.dart';
 import '../domain/frequency.dart';
 import '../domain/practice_unit.dart';
 import '../domain/timing_window.dart';
@@ -52,6 +53,7 @@ final class CatalogPractice {
     this.guidance,
     this.tpwdRef,
     this.references = const [],
+    this.countWord,
   });
 
   final String key;
@@ -71,6 +73,11 @@ final class CatalogPractice {
   /// TPWD links about this practice, in file order; empty when the file
   /// gives none.
   final List<CatalogReference> references;
+
+  /// What the practice counts when its unit is `each`, "box" and "boxes"
+  /// (S08-9, Q283): the file's optional `countWord`. Absent, or not two
+  /// non-empty words, it is null and amounts read "done".
+  final CountWord? countWord;
 
   @override
   String toString() => 'CatalogPractice($key)';
@@ -113,6 +120,11 @@ final class Catalog {
 
   /// The practice with catalog [key], or null.
   CatalogPractice? byKey(String key) => _byKey[key];
+
+  /// What the practice with catalog [key] counts (S08-9), or null: no key
+  /// (a custom practice), a key the catalog doesn't have, or no word.
+  CountWord? countWordOf(String? key) =>
+      key == null ? null : _byKey[key]?.countWord;
 }
 
 final _keyPattern = RegExp(r'^[a-z][a-z0-9_]*$');
@@ -230,7 +242,21 @@ CatalogPractice _parsePractice(Object? raw, int index, Set<String> seenKeys) {
     references: raw.containsKey('references')
         ? field('references', _parseReferences)
         : const [],
+    countWord: _readCountWord(raw['countWord']),
   );
+}
+
+/// The optional `countWord` (S08-9): `{"one": "box", "other": "boxes"}`.
+/// Anything else, missing or malformed, reads as absent, so a file with
+/// a bad word still loads and its amounts read "done".
+CountWord? _readCountWord(Object? value) {
+  if (value is! Map<String, Object?>) return null;
+  String? word(Object? w) =>
+      w is String && w.trim().isNotEmpty && w.trim() == w ? w : null;
+  final one = word(value['one']);
+  final other = word(value['other']);
+  if (one == null || other == null) return null;
+  return CountWord(one: one, other: other);
 }
 
 String _requireTrimmedString(Object? value) {

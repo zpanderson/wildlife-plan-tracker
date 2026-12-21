@@ -6,6 +6,8 @@
 // print, as the rows change. S06-25 AC5: "The package" and the advice
 // give the same size before a build. S07-15 AC6: "Export CSV" with the
 // census counts and the harvest records, in one share sheet.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'dart:async';
 import 'dart:io';
 
@@ -39,6 +41,8 @@ import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
     show CensusMethods, HarvestSexes;
 import 'package:wildlife_plan_tracker/core/domain/report/census_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/harvest_columns.dart';
+import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart'
+    show sourceLinkLabel;
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
 import '../../support/census_form_helpers.dart'
@@ -47,6 +51,7 @@ import '../../support/csv_export_fakes.dart';
 import '../../support/late_answer_scan.dart';
 import '../../support/photo_widget_helpers.dart' show preparedPhoto;
 import '../../support/report_review_helpers.dart';
+import '../../support/source_links.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
 
@@ -655,26 +660,56 @@ void main() {
   }
 
   group('S06-8 AC1: "Before you build"', () {
+    testWidgets('S08-6 change 3: the report screen prints no citation; each '
+        'source is a short "Source" link', (tester) async {
+      await review(tester);
+      final texts = textsIn(tester, find.byType(ReportScreen));
+      expect(
+        texts.where(
+          (t) => t.startsWith('Source: ') || t.contains('Based on: '),
+        ),
+        isEmpty,
+      );
+      expect(texts.where((t) => t.contains('Tax Code')), isEmpty);
+      expect(texts, contains(sourceLinkLabel));
+    });
+
     testWidgets('S06-8 AC1: the year\'s advice is listed under "Before you '
         'build", each item with its source or "Recommendation", the form\'s '
         'revision last', (tester) async {
       await review(tester);
       expect(find.text('Before you build'), findsOneWidget);
       final texts = textsIn(tester, advice());
-      // Sourced: the text, then "Source: <title>".
+      // Sourced: the text, then the short "Source" link (S08-6, 2026-12-21:
+      // its citation "Source: <title>" is the link's tooltip).
       final met = texts.indexOf(
         '1 of 7 activities is met for 2026. At least 3 are needed.',
       );
       expect(met, isNonNegative);
-      expect(texts[met + 1], startsWith('Source: '));
-      // A Recommendation: its label, the text, "Based on: <title>".
+      expect(texts[met + 1], sourceLinkLabel);
+      expect(
+        find.descendant(
+          of: advice(),
+          matching: sourceLinkContaining('Source: '),
+        ),
+        findsWidgets,
+      );
+      // A Recommendation: its label, the text, the "Source" link whose
+      // citation is "Based on: <title>".
       final reading = texts.indexOf(
         'Habitat control is checked in Part II, but the app reads it as In '
         'progress.',
       );
       expect(reading, isNonNegative);
       expect(texts[reading - 1], 'Recommendation');
-      expect(texts[reading + 1], startsWith('Based on: '));
+      expect(texts[reading + 1], sourceLinkLabel);
+      expect(
+        find.descendant(
+          of: advice(),
+          matching: sourceLinkContaining('Based on: '),
+        ),
+        findsWidgets,
+      );
       // A note: the text alone.
       expect(
         texts,

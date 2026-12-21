@@ -17,6 +17,7 @@ import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
 import '../../core/widgets/time_of_day_tile.dart';
+import '../../core/widgets/destructive.dart';
 
 const newChoreTitle = 'Add chore';
 const editChoreTitle = 'Edit chore';
@@ -280,6 +281,7 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
             child: const Text(cancelLabel),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(deleteLabel),
           ),

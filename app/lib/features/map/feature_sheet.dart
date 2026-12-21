@@ -53,6 +53,7 @@ import 'filters_sheet.dart' show MapFilterTexts;
 import 'map_data.dart';
 import 'places_sheet.dart';
 import 'remove_box.dart';
+import '../../core/widgets/destructive.dart';
 
 /// The feature sheet's texts (S03-10 AC1, AC2, AC6, AC7).
 abstract final class FeatureSheetTexts {
@@ -644,6 +645,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
               child: const Text(FeatureSheetTexts.cancel),
             ),
             TextButton(
+              style: destructiveTextStyle(context),
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text(FeatureSheetTexts.delete),
             ),
@@ -1221,7 +1223,7 @@ class _Buttons extends StatelessWidget {
               label: const Text(FeatureSheetTexts.editShape),
             ),
           OutlinedButton.icon(
-            style: outlined,
+            style: destructiveOutlinedStyle(context).merge(outlined),
             onPressed: onRemove,
             icon: const Icon(Icons.delete_outline),
             label: const Text(FeatureSheetTexts.remove),

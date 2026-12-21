@@ -1,5 +1,7 @@
 // S02-19 AC2 to AC4: AdviceView's three kinds, its levels, links and
 // placements, in a small harness with the app's themes.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'dart:async';
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -17,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
 import 'package:wildlife_plan_tracker/core/widgets/open_link.dart';
 
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 final _references = diskReferences();
 final _guidelines = _references.byId(ReferenceIds.comptroller96354)!;
@@ -94,7 +97,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text(_sourced.text), findsOneWidget);
-        expect(find.text('Source: ${_guidelines.title}'), findsOneWidget);
+        expect(sourceLink('Source: ${_guidelines.title}'), findsOneWidget);
         expect(find.text(recommendationLabel), findsNothing);
       },
     );
@@ -117,7 +120,7 @@ void main() {
           inAdvice(_recommendation, find.byIcon(Icons.warning_amber)),
           findsOneWidget,
         );
-        expect(find.text('Based on: ${_rule.title}'), findsOneWidget);
+        expect(sourceLink('Based on: ${_rule.title}'), findsOneWidget);
 
         expect(
           inAdvice(_plainRecommendation, find.text(recommendationLabel)),
@@ -163,13 +166,11 @@ void main() {
           const AdviceView(_sourced),
           const AdviceView(_recommendation, placement: AdvicePlacement.banner),
         ]);
-        await tester.tap(find.text('Source: ${_guidelines.title}'));
-        await tester.pumpAndSettle();
+        await openSource(tester, sourceLink('Source: ${_guidelines.title}'));
         expect(opener.opened, [Uri.parse(_guidelines.url)]);
 
         opener.result = LinkOpenResult.offline;
-        await tester.tap(find.text('Based on: ${_rule.title}'));
-        await tester.pumpAndSettle();
+        await openSource(tester, sourceLink('Based on: ${_rule.title}'));
         expect(opener.opened.last, Uri.parse(_rule.url));
         expect(find.text(LinkMessages.offline), findsOneWidget);
         expect(find.text(LinkMessages.copyLink), findsOneWidget);
@@ -187,10 +188,10 @@ void main() {
           ),
         );
         final opener = await pumpAdvice(tester, [const AdviceView(advice)]);
-        await tester.tap(
-          find.text('Source: Brush management in the Edwards Plateau'),
+        await openSource(
+          tester,
+          sourceLink('Source: Brush management in the Edwards Plateau'),
         );
-        await tester.pumpAndSettle();
         expect(opener.opened, [
           Uri.parse('https://tpwd.texas.gov/a.pdf#page=3'),
         ]);
@@ -320,7 +321,7 @@ void main() {
         expect(paragraph.didExceedMaxLines, isFalse);
         expect(paragraph.size.height, greaterThan(100));
         final title = tester.renderObject<RenderParagraph>(
-          find.text('Source: ${_guidelines.title}'),
+          sourceLink('Source: ${_guidelines.title}'),
         );
         expect(title.didExceedMaxLines, isFalse);
         expect(tester.takeException(), isNull);
@@ -363,5 +364,74 @@ void main() {
         },
       );
     }
+  });
+
+  group('S08-6: sources are a short link (H3, E2, A2, change 3)', () {
+    testWidgets(
+      'S08-6: the link reads "Source", medium weight and not underlined, '
+      'with the full citation as its tooltip; no long citation is shown',
+      (tester) async {
+        await pumpAdvice(tester, [
+          const AdviceView(_sourced),
+          const AdviceView(_recommendation, placement: AdvicePlacement.banner),
+        ]);
+        expect(find.text(sourceLinkLabel), findsNWidgets(2));
+        expect(find.textContaining('Source: '), findsNothing);
+        expect(find.textContaining('Based on: '), findsNothing);
+        for (final citation in [
+          'Source: ${_guidelines.title}',
+          'Based on: ${_rule.title}',
+        ]) {
+          final text = tester.widget<Text>(sourceLink(citation));
+          expect(text.style?.decoration, isNot(TextDecoration.underline));
+          expect(text.style?.fontWeight, FontWeight.w600);
+        }
+      },
+    );
+
+    testWidgets(
+      'S08-6: tapping "Source" opens a sheet with the full citation and the '
+      'address\'s host, and opens nothing until "Open source"',
+      (tester) async {
+        final opener = await pumpAdvice(tester, [const AdviceView(_sourced)]);
+        await tester.tap(sourceLink('Source: ${_guidelines.title}'));
+        await tester.pumpAndSettle();
+        final sheet = find.byKey(const ValueKey('source-sheet'));
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text('Source: ${_guidelines.title}'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text(Uri.parse(_guidelines.url).host),
+          ),
+          findsOneWidget,
+        );
+        expect(opener.opened, isEmpty);
+        final open = find.widgetWithText(FilledButton, openSourceLabel);
+        expect(tester.getSize(open).height, greaterThanOrEqualTo(48));
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+        expect(opener.opened, [Uri.parse(_guidelines.url)]);
+      },
+    );
+
+    testWidgets(
+      'S08-6: closing the sheet without "Open source" opens nothing',
+      (tester) async {
+        final opener = await pumpAdvice(tester, [const AdviceView(_sourced)]);
+        await tester.tap(sourceLink('Source: ${_guidelines.title}'));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('source-sheet')), findsNothing);
+        expect(opener.opened, isEmpty);
+      },
+    );
   });
 }

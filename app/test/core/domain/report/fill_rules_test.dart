@@ -76,7 +76,8 @@ void main() {
           PracticeUnit.each: 3,
           PracticeUnit.acres: 12,
         }, PracticeUnit.acres),
-        '12 acres; 3 each',
+        // S08-9 (2026-12-21, Q283): `each` with no word reads "done".
+        '12 acres; 3 done',
       );
       expect(
         loggedAmountText({PracticeUnit.miles: 2}, PracticeUnit.acres),
@@ -123,7 +124,8 @@ void main() {
           totals: {PracticeUnit.acres: 4, PracticeUnit.each: 2},
           spans: [_on(6, 1)],
         ),
-        '2 entries, 4 acres, 2 each, Jun 1, 2026. See Work by activity.',
+        // S08-9 (2026-12-21, Q283): `each` with no word reads "done".
+        '2 entries, 4 acres, 2 done, Jun 1, 2026. See Work by activity.',
       );
     });
   });

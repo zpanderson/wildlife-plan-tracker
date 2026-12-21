@@ -17,10 +17,11 @@ import '../../support/test_app.dart';
 const _documentExtensions = ['pdf', 'doc', 'docx', 'odt', 'rtf', 'txt'];
 const _imageExtensions = ['jpg', 'jpeg', 'png', 'heic', 'heif', 'tif', 'tiff'];
 
+// S08-8 I1 (2026-12-21): plain words; the file types moved to the picker's
+// error, pinned below with unsupportedFileMessage.
 const _emptyText =
-    'Attach your plan so you can open it while you enter it: documents (PDF, '
-    'Word, OpenDocument, RTF or text), photos or scans of its pages (JPG, '
-    'PNG, HEIC or TIFF), or both. You can also enter your plan without it.';
+    'Attach your plan so you can read it while you type it in. You can skip '
+    'this.';
 
 const _stays =
     'Property details, such as county and acres, stay on the property.';

@@ -90,8 +90,9 @@ void main() {
       'its name, "Retrieved Nov 30, 2026" and its 3 links, which open '
       'through openLink', (tester) async {
     useTallScreen(tester);
-    // S06-16: version 5 keeps version 4's source.
-    expect(bundled.version, 5);
+    // S06-16: version 5 keeps version 4's source; so does S08-9's version
+    // 6 (2026-12-21).
+    expect(bundled.version, 6);
     expect(bundled.source, v4Source);
     final opener = FakeLinkOpener();
     await pumpAbout(tester, catalog: bundled, opener: opener);

@@ -1,11 +1,14 @@
 // S02-23 AC7 (observations 6a-6, 90 and 100): "Edit entry"'s advice for a
 // retired practice's entry moved within its year names "Retired".
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 
 import '../../support/home_helpers.dart';
+import '../../support/source_links.dart';
 import '../../support/test_app.dart';
 import 'entry_screen_test.dart'
     show
@@ -80,7 +83,7 @@ void main() {
       expect(_inAdvice(find.text('Recommendation')), findsOneWidget);
       expect(_inAdvice(find.byIcon(Icons.warning_amber)), findsOneWidget);
       expect(
-        _inAdvice(find.textContaining('Based on: $_guidelinesTitle')),
+        _inAdvice(sourceLinkContaining('Based on: $_guidelinesTitle')),
         findsOneWidget,
       );
       expect(find.textContaining('Outside plan years'), findsNothing);

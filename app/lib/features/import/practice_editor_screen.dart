@@ -29,6 +29,7 @@ import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/learn_more.dart';
 import '../../core/widgets/system_bar.dart';
 import 'wizard_draft.dart';
+import '../../core/widgets/destructive.dart';
 
 /// A failed Save (S04-34 AC9).
 const practiceSaveFailedMessage = "The practice couldn't be saved.";
@@ -335,6 +336,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Delete'),
           ),
@@ -557,9 +559,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       onPressed: () => _delete(existing),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                      ),
+                      style: destructiveTextStyle(context),
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Delete practice'),
                     ),

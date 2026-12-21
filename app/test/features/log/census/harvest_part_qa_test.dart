@@ -6,6 +6,8 @@
 // Entry screen.
 //
 // Imports only `lib/`, packages and `test/support/` (T2).
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -19,6 +21,7 @@ import '../../../support/harvest_helpers.dart';
 import '../../../support/home_helpers.dart' show inRow, useTallScreen;
 import '../../../support/schedule_helpers.dart' show pushTo;
 import '../../../support/test_dates.dart';
+import '../../../support/source_links.dart';
 
 /// A ranch whose plan has version 1 from 2026 (with a harvest of Nov 14,
 /// 2026 under it) and version 2 from Jan 1, 2027, on a clock at [now]
@@ -185,7 +188,7 @@ void main() {
       const text =
           'TPWD asks for the age, weight and antler data of every deer '
           'harvested.';
-      final source = find.textContaining('Source: Appendix A: Census');
+      final source = sourceLinkContaining('Source: Appendix A: Census');
 
       await pushTo(tester, AppRoutes.entry(bare.entry.id));
       expect(find.text(text), findsOneWidget);

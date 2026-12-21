@@ -48,6 +48,8 @@ import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repos
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/row_writer.dart';
+import 'package:wildlife_plan_tracker/core/data/watch_providers.dart'
+    show zoomButtonsProvider;
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -300,8 +302,15 @@ class TestApp {
     this.ecoregionData,
     this.references,
     this.speciesCatalog,
+    this.mapZoomButtons = false,
   }) : now = now ?? DateTime.utc(2026, 11, 28, 15),
        db = newTestDatabase();
+
+  /// S08-12 (2026-12-21): the maps' "+" and "−" show unless "false" is
+  /// stored, for the map tests whose layouts were measured with the full
+  /// button stack (the gloves case). Off, the app's own default: shown only
+  /// for a stored "true" (zoom_buttons_test.dart pins it).
+  final bool mapZoomButtons;
 
   final FutureOr<Catalog> Function()? catalog;
   final FutureOr<CountyDirectory> Function()? countyDirectory;
@@ -411,6 +420,12 @@ class TestApp {
   );
 
   List<Override> get overrides => [
+    if (mapZoomButtons)
+      zoomButtonsProvider.overrideWith(
+        (ref) => settings
+            .watchValue(SettingKeys.mapZoomButtons)
+            .map((stored) => stored != 'false'),
+      ),
     databaseProvider.overrideWithValue(db),
     clockProvider.overrideWithValue(clock),
     planFilePickerProvider.overrideWithValue(picker),

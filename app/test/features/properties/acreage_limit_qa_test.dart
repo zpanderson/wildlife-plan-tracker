@@ -3,6 +3,8 @@
 // as refined on 2026-11-30), checked as the user types, on the property form
 // and the import wizard's property step. Fixture ecoregion data (TestApp's).
 // Reads use plain queries.
+// S08-6 (2026-12-21): a source is a short "Source" link whose tooltip is the
+// full citation; the finders use support/source_links.dart.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart';
 
 import '../../support/test_app.dart';
+import '../../support/source_links.dart';
 
 const _cant = "Wildlife acres can't be more than total acres";
 const _required = 'Enter the total acres';
@@ -200,7 +203,9 @@ void main() {
       expect(
         find.descendant(
           of: field('Wildlife acres'),
-          matching: find.textContaining('Source: Guidelines for Qualification'),
+          matching: sourceLinkContaining(
+            'Source: Guidelines for Qualification',
+          ),
         ),
         findsOneWidget,
       );

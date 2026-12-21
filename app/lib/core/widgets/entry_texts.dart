@@ -14,7 +14,8 @@ abstract final class EntryTexts {
   static const amount = 'Amount';
   static const hours = 'Hours worked';
   static const cost = 'Cost';
-  static const performedBy = 'Performed by';
+  // S08-8 L6 (2026-12-21): plain words; was "Performed by".
+  static const performedBy = 'Who did it';
   static const notes = 'Notes';
   static const planVersion = 'Plan version';
 

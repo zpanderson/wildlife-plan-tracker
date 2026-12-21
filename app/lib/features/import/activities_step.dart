@@ -8,6 +8,7 @@ import '../../core/domain/activity.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/widgets/coverage_banner.dart';
 import 'wizard_layout.dart';
+import '../../core/widgets/destructive.dart';
 
 /// Step 3: tick the plan's activities, with the coverage warning updating
 /// as boxes are ticked (S01-8 AC17–AC20). Unticking an activity that has
@@ -54,6 +55,7 @@ class _ActivitiesStepState extends ConsumerState<ActivitiesStep> {
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: destructiveTextStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Remove'),
           ),

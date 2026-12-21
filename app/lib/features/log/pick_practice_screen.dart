@@ -10,6 +10,7 @@ import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/widgets/system_bar.dart';
+import '../../core/domain/plan_labels.dart' show unplannedWorkLabel;
 
 /// Opens [location] (the next step of "Log work") and, when it saved an
 /// entry, closes this screen too, reporting the save to the screen below.
@@ -72,8 +73,8 @@ class PickPracticeScreen extends ConsumerWidget {
           ListTile(
             key: const ValueKey('pick-unplanned'),
             leading: const Icon(Icons.add_task),
-            title: const Text('Unplanned work'),
-            subtitle: const Text("Work that isn't in your plan"),
+            title: const Text(unplannedWorkLabel),
+            subtitle: const Text('Pick the activity it was for'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openLogStep(
               context,

@@ -64,6 +64,7 @@ class CatalogPickerScreen extends ConsumerWidget {
                     unit: entry.defaultUnit,
                     window: entry.defaultWindow,
                     frequency: entry.defaultFrequency,
+                    countWord: entry.countWord,
                   ),
                 ),
                 trailing: _trailing(

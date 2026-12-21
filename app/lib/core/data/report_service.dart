@@ -120,9 +120,14 @@ class ReportService {
     final versions = await _plans.getVersions(propertyId);
     final practices = <String, List<PlannedPracticeInfo>>{};
     for (final practice in await _plans.getSavedPractices(propertyId)) {
+      // What it counts (S08-9), from [catalog]: "12 boxes" in the PDF.
       practices
           .putIfAbsent(practice.planVersionId, () => [])
-          .add(practice.toInfo());
+          .add(
+            practice.toInfo(
+              countWord: catalog?.countWordOf(practice.catalogKey),
+            ),
+          );
     }
 
     final entries = await _entries.getForYear(propertyId, year);

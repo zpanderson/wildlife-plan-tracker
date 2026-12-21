@@ -5,6 +5,8 @@
 //
 // Reads go through plain queries (`select(...).get()`), never `.first` of a
 // stream the app watches (see test/support/test_app.dart).
+// S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
+// plan" was "Unplanned work".
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -590,7 +592,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(appBarText('Unplanned work'), findsOneWidget);
+        expect(appBarText("Work that isn't in the plan"), findsOneWidget);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(appBarText('Pick a practice'), findsOneWidget);
@@ -799,7 +801,7 @@ void main() {
         await pageBackDiscarding(tester);
 
         await tapVisible(tester, pickSection('unplanned'));
-        await checkGuidelines('Unplanned work');
+        await checkGuidelines("Work that isn't in the plan");
         await tester.tap(find.text('Census counts'));
         await tester.pumpAndSettle();
         await saveForm(tester);
