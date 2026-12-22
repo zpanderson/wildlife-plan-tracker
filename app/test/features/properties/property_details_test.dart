@@ -321,10 +321,20 @@ void main() {
               text.data,
           ],
       ];
+      // 2026-12-22 (S09-3, D09-1): John Doe's unset address and phone are
+      // named in the card's "Add …" link, where they read "No mailing
+      // address" and "No phone".
       expect(owners, [
         ['Jane Doe', 'PO Box 12, Llano, TX 78643', '(325) 555-0100'],
-        ['John Doe', 'No mailing address', 'No phone'],
+        ['John Doe'],
       ]);
+      expect(
+        _inside(
+          'details-card-owners',
+          find.text('Add mailing address and phone'),
+        ),
+        findsOneWidget,
+      );
       expect(
         tester.getTopLeft(find.text('Jane Doe')).dy,
         lessThan(tester.getTopLeft(find.text('John Doe')).dy),

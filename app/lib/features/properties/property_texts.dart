@@ -114,8 +114,10 @@ const districtNameLabel = 'Name';
 const districtWebsiteLabel = 'Website';
 const districtPhoneLabel = 'Phone';
 const districtAddressLabel = 'Address';
-const noMailingAddressLabel = 'No mailing address';
-const noPhoneLabel = 'No phone';
+
+/// An owner's unset fields, named in the Owners card's "Add …" link (S09-3,
+/// D09-1), where "No mailing address" and "No phone" were.
+const mailingAddressLabel = 'Mailing address';
 const noOwnersLabel = 'No owners listed. Add them in Edit property.';
 const propertyMissingMessage = 'This property no longer exists.';
 const propertyLoadFailedMessage = "This property couldn't be loaded.";

@@ -205,7 +205,13 @@ class _Details extends ConsumerWidget {
               title: ownersHeading,
               propertyId: property.id,
               rows: const [],
-              missingLink: owners.isEmpty ? addOwnersLabel : null,
+              missingLink: owners.isEmpty
+                  ? addOwnersLabel
+                  : addMissingLabel([
+                      if (owners.any((o) => _mailingAddress(o) == null))
+                        mailingAddressLabel,
+                      if (owners.any((o) => o.phone == null)) phoneLabel,
+                    ]),
               after: [for (final owner in owners) _OwnerItem(owner: owner)],
             ),
             _AnnualReport(property: property),
@@ -533,6 +539,14 @@ class _AnnualReport extends ConsumerWidget {
 
 /// An owner: the name, the mailing address on one line or "No mailing
 /// address", and the phone or "No phone" (S03-29 AC13).
+/// An owner's mailing address on one line, or null when unset.
+String? _mailingAddress(PropertyOwner owner) => Address(
+  street: owner.mailingStreet,
+  city: owner.mailingCity,
+  state: owner.mailingState,
+  zip: owner.mailingZip,
+).oneLine;
+
 class _OwnerItem extends StatelessWidget {
   const _OwnerItem({required this.owner});
 
@@ -541,12 +555,8 @@ class _OwnerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final address = Address(
-      street: owner.mailingStreet,
-      city: owner.mailingCity,
-      state: owner.mailingState,
-      zip: owner.mailingZip,
-    ).oneLine;
+    final address = _mailingAddress(owner);
+    final phone = owner.phone;
     return Padding(
       key: ValueKey('owner-${owner.id}'),
       padding: const EdgeInsets.only(bottom: 12),
@@ -555,14 +565,10 @@ class _OwnerItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(owner.name, style: theme.textTheme.bodyLarge),
-            Text(
-              address ?? noMailingAddressLabel,
-              style: theme.textTheme.bodyMedium,
-            ),
-            Text(
-              owner.phone ?? noPhoneLabel,
-              style: theme.textTheme.bodyMedium,
-            ),
+            // Unset ones are named in the card's "Add …" link (D09-1).
+            if (address != null)
+              Text(address, style: theme.textTheme.bodyMedium),
+            if (phone != null) Text(phone, style: theme.textTheme.bodyMedium),
           ],
         ),
       ),

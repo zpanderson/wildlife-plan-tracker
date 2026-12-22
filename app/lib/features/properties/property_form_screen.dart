@@ -598,6 +598,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                   title: landHeading,
                   margin: const EdgeInsets.only(bottom: AppSpace.betweenCards),
                   padding: _cardPadding,
+                  outlined: false,
                   children: [
                     _field(
                       _name,
@@ -855,9 +856,10 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     );
   }
 
-  /// The form's cards' inner space: with the form's 8 dp edge, its fields
-  /// keep the 16 dp from the screen's edge they had before the cards, and
-  /// so their width (S09-4).
+  /// The form's sections' inner space: with the form's 8 dp edge, its
+  /// fields keep the 16 dp from the screen's edge they had before the
+  /// sections, and so their width (S09-4). The sections have no card
+  /// outline (QA Sprint 9 round 1: outlines inside outlines looked doubled).
   static const _cardPadding = EdgeInsets.fromLTRB(8, 16, 8, 8);
 
   /// Whether every fold opens: a Save found an error (S09-4), so the field
@@ -876,6 +878,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     key: ValueKey('property-form-$form'),
     margin: const EdgeInsets.only(bottom: AppSpace.betweenCards),
     padding: _cardPadding,
+    outlined: false,
     children: [
       RememberedMoreDetails(
         form: form,
@@ -894,14 +897,17 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   Future<bool> _check() async {
     final form = _formKey.currentState!;
     if (!_foldsForced && form.validateGranularly().isNotEmpty) {
-      // As the census form's "More details" (S07-7 AC6): open, then bring
-      // the first error into view once it shows.
+      // Open every fold, then bring the first error into view once it
+      // shows. The check waits for both, so Save stays busy ("Saving…",
+      // S04-34 AC10) until the error is in view. The form hasn't left
+      // here, so this is no wait after leaving (D05-1).
       setState(() => _foldsForced = true);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final shown = _formKey.currentState;
-        if (mounted && shown != null) unawaited(validateAndReveal(shown));
-      });
-      return false;
+      final built = Completer<void>();
+      WidgetsBinding.instance.addPostFrameCallback((_) => built.complete());
+      await built.future;
+      final shown = _formKey.currentState;
+      if (!mounted || shown == null) return false;
+      return validateAndReveal(shown);
     }
     return validateAndReveal(form);
   }

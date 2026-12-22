@@ -142,6 +142,36 @@ void main() {
       // Legal description and high fence are left.
       expect(find.text('Add legal description and high fence'), findsOneWidget);
     });
+
+    testWidgets('S09-3 R1 (D09-1): an owner with no mailing address or phone '
+        'shows the name alone, and the Owners card links "Add mailing '
+        'address and phone" to Edit', (tester) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final app = TestApp();
+      final property = await app.addProperty(
+        'Home Ranch',
+        owners: const ['Pat Roe'],
+      );
+      await openDetails(tester, app, property);
+      final owners = find.byKey(const ValueKey('details-card-owners'));
+      expect(
+        find.descendant(of: owners, matching: find.text('Pat Roe')),
+        findsOneWidget,
+      );
+      for (final gone in ['No mailing address', 'No phone']) {
+        expect(find.text(gone), findsNothing, reason: gone);
+      }
+      final link = find.descendant(
+        of: owners,
+        matching: find.text('Add mailing address and phone'),
+      );
+      expect(link, findsOneWidget);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit property'), findsOneWidget);
+    });
   });
 
   group('S09-4: the property form', () {
@@ -155,6 +185,21 @@ void main() {
       await openAdd(tester, app);
       expect(find.byType(PropertyFormScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('property-form-land')), findsOneWidget);
+      // No card outline around the fields' own (QA Sprint 9 round 1).
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey('property-form-land')),
+          matching: find.byType(Card),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('property-form-land')),
+          matching: find.byType(Card),
+        ),
+        findsNothing,
+      );
       expect(field(totalAcresLabel), findsOneWidget);
       for (final form in [
         'propertyDistrict',
