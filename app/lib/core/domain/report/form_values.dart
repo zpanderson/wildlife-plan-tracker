@@ -23,6 +23,7 @@ import 'detail_fill_rules.dart';
 import 'entry_columns.dart' show ExportPlanStatus;
 import 'fill_rules.dart';
 import 'form_definition.dart';
+import 'missing_details.dart';
 import 'year_report.dart';
 
 /// Where a field's value comes from (design 6.1: "From your log", "From
@@ -107,6 +108,11 @@ final class FilledField {
   /// Whether a box prints checked.
   bool get isChecked => value == answerYes;
 
+  /// Whether it prints something: a box checked, a blank or a choice with a
+  /// value.
+  bool get isFilledIn =>
+      field.kind == FormFieldKind.check ? isChecked : value.trim().isNotEmpty;
+
   @override
   String toString() => 'FilledField($key, "$value", ${source.name})';
 }
@@ -131,10 +137,12 @@ final class FilledItem {
     required Iterable<FilledField> fields,
     Iterable<PlannedPracticeInfo> practices = const [],
     Iterable<ItemCandidate> candidates = const [],
+    Iterable<MissingLine> missing = const [],
     this.hasWork = false,
   }) : fields = List.unmodifiable(fields),
        practices = List.unmodifiable(practices),
-       candidates = List.unmodifiable(candidates);
+       candidates = List.unmodifiable(candidates),
+       missing = List.unmodifiable(missing);
 
   final FormItem item;
 
@@ -148,6 +156,9 @@ final class FilledItem {
 
   /// The practices that could go in several items, this one among them.
   final List<ItemCandidate> candidates;
+
+  /// The lines its logged work leaves blank (S10-6), in the form's order.
+  final List<MissingLine> missing;
 
   /// Whether it has work in the year, or a done mark.
   final bool hasWork;
@@ -263,8 +274,10 @@ final class FilledForm {
     required this.form,
     required Iterable<FilledPart> parts,
     required Iterable<PartTwoBox> partTwo,
+    Iterable<EntryToFinish> entriesToFinish = const [],
   }) : parts = List.unmodifiable(parts),
        partTwo = List.unmodifiable(partTwo),
+       entriesToFinish = List.unmodifiable(entriesToFinish),
        _byKey = {
          for (final part in parts)
            for (final item in part.items)
@@ -276,6 +289,10 @@ final class FilledForm {
 
   /// Part II's boxes, in the form's order.
   final List<PartTwoBox> partTwo;
+
+  /// The year's entries with a question asked first and no answer (S10-6),
+  /// practice by practice.
+  final List<EntryToFinish> entriesToFinish;
 
   final Map<String, FilledField> _byKey;
 
@@ -354,6 +371,13 @@ final class _Filler {
   /// Each entry's place in the year's work, which date order falls back on.
   final _orderOf = <String, int>{};
 
+  /// The lines and entries with details missing; null without the questions
+  /// file.
+  late final _missing = switch (report.workDetails) {
+    final questions? => MissingDetails(questions, report.entryDetails),
+    null => null,
+  };
+
   final _itemWork = <String, List<_Work>>{};
   final _itemCandidates = <String, List<ItemCandidate>>{};
   final _ownLines = <Activity, List<OwnLinePractice>>{};
@@ -380,13 +404,24 @@ final class _Filler {
                 ],
                 practices: item.practices,
                 candidates: item.candidates,
+                missing: item.missing,
                 hasWork: item.hasWork,
               ),
           ],
           ownLines: part.ownLines,
         ),
     ];
-    return FilledForm(form: form, parts: withPartTwo, partTwo: boxes);
+    return FilledForm(
+      form: form,
+      parts: withPartTwo,
+      partTwo: boxes,
+      entriesToFinish:
+          _missing?.entriesToFinish([
+            for (final practice in _counted.values)
+              (practice, _entriesOf(practice)),
+          ]) ??
+          const [],
+    );
   }
 
   // ------------------------------------------------------------ the work
@@ -616,26 +651,55 @@ final class _Filler {
 
   FilledPart _fillPart(FormPart part) => FilledPart(
     part: part,
-    items: [
-      for (final item in part.items)
-        FilledItem(
-          item: item,
-          fields: [
-            for (final field in _walk(item.fields))
-              _fill(field, _ruleValue(field, part, item)),
-          ],
-          practices: [
-            for (final work in _itemWork[item.key] ?? const <_Work>[])
-              work.practice,
-          ],
-          candidates: _itemCandidates[item.key] ?? const [],
-          hasWork: (_itemWork[item.key] ?? const []).any((w) => w.isWorked),
-        ),
-    ],
+    items: [for (final item in part.items) _fillItem(part, item)],
     ownLines: part.activity == null
         ? const []
         : _ownLines[part.activity] ?? const [],
   );
+
+  FilledItem _fillItem(FormPart part, FormItem item) {
+    final works = _itemWork[item.key] ?? const <_Work>[];
+    final fields = [
+      for (final field in _walk(item.fields))
+        _fill(field, _ruleValue(field, part, item)),
+    ];
+    return FilledItem(
+      item: item,
+      fields: fields,
+      practices: [for (final work in works) work.practice],
+      candidates: _itemCandidates[item.key] ?? const [],
+      missing: _missingLines(item, fields, works),
+      hasWork: works.any((work) => work.isWorked),
+    );
+  }
+
+  /// The lines of [item] its [works] leave blank (S10-6). A rule that names
+  /// its practices reads their work wherever it is placed, so "Method of
+  /// control:" is missing for a trapping job placed under Coyotes.
+  List<MissingLine> _missingLines(
+    FormItem item,
+    List<FilledField> fields,
+    List<_Work> works,
+  ) {
+    final byKey = {for (final field in fields) field.key: field};
+    return _missing?.linesOf(
+          item,
+          stateOf: (def) {
+            final field = byKey[def.fullKey]!;
+            return (isFilled: field.isFilledIn, isAnswered: field.isAnswered);
+          },
+          scopeOf: (rule) => [
+            for (final entry in _scope(rule, works))
+              if (_counted[entry.entry.practiceKey] case final practice?)
+                (practice, entry.entry),
+          ],
+          worked: [
+            for (final work in works)
+              if (work.entries.isNotEmpty) work.practice,
+          ],
+        ) ??
+        const [];
+  }
 
   /// [field] with the year's answer over [app], the rule's value (S06-6
   /// AC3, AC10).

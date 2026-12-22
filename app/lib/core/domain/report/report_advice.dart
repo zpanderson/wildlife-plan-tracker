@@ -17,6 +17,7 @@ import 'form_definition.dart';
 import 'form_values.dart';
 import 'printable_text.dart';
 import 'report_inputs.dart';
+import 'report_review.dart' show bareLabel, missingLineCount;
 import 'year_report.dart';
 
 export 'printable_text.dart' show UnprintablePlace;
@@ -44,9 +45,9 @@ List<UnprintablePlace> unprintablePlaces(
       final characters = unprintable[field.fullKey];
       if (characters == null || characters.isEmpty) continue;
       final where = [
-        _bare(item.title),
-        if (field.label case final label? when _bare(label).isNotEmpty)
-          _bare(label),
+        bareLabel(item.title),
+        if (field.label case final label? when bareLabel(label).isNotEmpty)
+          bareLabel(label),
       ].join(', ');
       for (final character in characters) {
         places.add((character: character.character, where: where));
@@ -62,8 +63,6 @@ Iterable<FormFieldDef> _walk(List<FormFieldDef> fields) sync* {
     yield* _walk(field.fields);
   }
 }
-
-String _bare(String text) => text.trim().replaceAll(RegExp(r'[:.\s]+$'), '');
 
 /// [n] as a word up to ten ("three"), else its digits.
 String countWord(int n) => switch (n) {
@@ -89,7 +88,7 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 
 /// The advice for the year's [report] (S06-6 AC8), in the order of "Texts
 /// and labels": 3 of 7, Part II's count and readings, no plan, Part I's
-/// empty lines, owners' other addresses, a past year, copied answers,
+/// empty lines, the lines logged work leaves blank (S10-6), owners' other addresses, a past year, copied answers,
 /// copied census answers that differ from this year's records (S07-14),
 /// practices with several candidate items, the census advice (S07-13
 /// AC9), photos and documents, the
@@ -135,6 +134,7 @@ List<Advice> reportAdvice(
         'against one.',
       ),
     ..._partOne(filled),
+    ?missingDetailsAdvice(filled),
     ..._otherAddresses(report),
     if (year < today.year)
       Advice.note(
@@ -201,6 +201,20 @@ Advice? _partTwoCount(FilledForm filled) {
     referenceId: ReferenceIds.threeOfSevenRule,
   );
 }
+
+/// "Work you logged is missing details on 6 lines of the form." (S10-6; log
+/// details design 6.8): the review shows it with "Add details". Null with
+/// none missing.
+Advice? missingDetailsAdvice(FilledForm filled) =>
+    switch (missingLineCount(filled)) {
+      0 => null,
+      1 => const Advice.note(
+        'Work you logged is missing details on 1 line of the form.',
+      ),
+      final count => Advice.note(
+        'Work you logged is missing details on $count lines of the form.',
+      ),
+    };
 
 List<Advice> _partOne(FilledForm filled) {
   final form = filled.form;

@@ -93,6 +93,7 @@ import 'package:wildlife_plan_tracker/features/settings/reminders_screen.dart';
 import 'package:wildlife_plan_tracker/features/settings/restore_recovery_screen.dart';
 
 import 'feature_helpers.dart';
+import 'food_plot_year.dart';
 import 'photo_widget_helpers.dart';
 import 'plan_edit_helpers.dart'
     show burning, hogControl, nextStep, spotlightCounts, waterChecks;
@@ -645,6 +646,28 @@ final barSurfaces = <BarSurface>[
         'habitat.prescribed_burning',
       ),
     ),
+  ),
+  // S10-6 (2026-12-22): what "Add details" opens.
+  BarSurface(
+    'Annual report: missing details',
+    "route '/properties/:propertyId/annual-report' > 'missing-details'",
+    shows: find.byKey(const ValueKey('missing-details')),
+    open: (tester, w) async {
+      // Enough plantings to fill the page, and the food plots' setup.
+      final (_, practices) = await w.app.addPlan(
+        w.other.id,
+        practices: foodPlotPractices,
+      );
+      for (var i = 0; i < 12; i++) {
+        await w.app.logWork(
+          propertyId: w.other.id,
+          practice: practices[i % 2],
+          date: DateTime.utc(2026, 3, 1 + i),
+          amount: 2,
+        );
+      }
+      await push((w) => AppRoutes.missingDetails(w.other.id, 2026))(tester, w);
+    },
   ),
   BarSurface(
     'Plan',

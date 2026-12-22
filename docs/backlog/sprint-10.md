@@ -22,10 +22,10 @@ prints a date); CI runs the full suite.
 | --- | --- | --- | --- | --- |
 | S10-1 Schema v8: `entry_details`, its repository, its writes inside the entry's transaction (plain and census), delete and restore, the registry | M | §6.1, 6.10, 6.11 | Dev 1 | Ready for QA |
 | S10-2 The questions file, its parser and the pure functions over it | M | §5, 6.2 | Dev 2 | Ready for QA |
-| S10-3 The form worked out from details, with an entry's answer placing its work (S10-10) and amounts never added across practices | L | §4 F2, F3, F6; §5; 6.3 to 6.6 | Dev 2, after S10-1 and S10-2 | In progress |
+| S10-3 The form worked out from details, with an entry's answer placing its work (S10-10) and amounts never added across practices | L | §4 F2, F3, F6; §5; 6.3 to 6.6 | Dev 2, after S10-1 and S10-2 | Ready for QA |
 | S10-4 Log work asks: the plain form, each census form, and Edit entry | L | §6.7, 6.10 | Dev 1, after S10-1 and S10-2 | Todo |
 | S10-5 Details on the Entry screen | S | §6.9 | Dev 1 | Todo |
-| S10-6 The review marks what is missing, "Add details" lists the entries to finish, and "Start from last year" stays while it would copy something | M | §4 F4, F5; 6.8 | Dev 2, after S10-3 | Todo |
+| S10-6 The review marks what is missing, "Add details" lists the entries to finish, and "Start from last year" stays while it would copy something | M | §4 F4, F5; 6.8 | Dev 2, after S10-3 | Ready for QA |
 
 **The seam between the two developers.** An entry's details are a
 `Map<String, String>` from detail key (`food_plot.crops`) to stored value
@@ -60,6 +60,22 @@ Keys are pinned in `test/support/forms/work_details_keys_v1.txt`; they match §5
 Decided: set keys and `about` words for the sets asked only year lines, and labels where §5 has none or two alike
 ("Gap width, folded-up bottom" and "Gap width, replaced sections"). A save keeps a hidden answer when a newer option may reveal it.
 Nothing calls this yet: S10-3 and S10-4 do. §5's fields against the form's rules are S10-3's cross-file test.
+
+**S10-3** (Dev 2). The form's job lines are filled from what each entry says (`detail_fill_rules.dart`, `form_values.dart`;
+`pwd_888.json` version 3: 205 lines with rules and no `carry`, 14 `placeBy`), and an entry's answer places its work (D87).
+Amounts are never added across practices; "Size" is the largest. The year's answer still wins; without details the form prints as in v0.7.3 but for those sums.
+Wiring: `readInputs` reads `EntryDetailRepository.forEntries`; the review and the build are both given `workDetailsProvider`'s file; `entryDetails` is in `reportTables`.
+Verify: `form_details_test`, `detail_fill_rules_test`, `form_sources_test`, and `report_providers_test` ("S10-3").
+Decided (accepted): two practices on one amount line print "10 acres; 5 acres"; a done mark asks for no place once every entry said where.
+
+**S10-6** (Dev 2). `core/domain/report/missing_details.dart` finds the missing lines and the entries to finish; the review shows "Missing" in Part IV
+and "Add details" under the advice, which opens the new page "Missing details" (`missing_details_screen.dart`; its rows open Edit entry and the item's editor). Nothing stops a build.
+"Start from last year" shows while a copy would fill a field (`ReportService.yearToStartFrom`); its line has new words, and `yearHasAnswers` and its test are gone.
+Verify: `missing_details_test`, `missing_details_screen_test`, and `report_providers_test` ("S10-6": the owner's food plots, read back from the built PDF).
+Decided: a question's boxes count as one line; "Method of control:" is marked though the work is placed under another item; a done mark with no entry marks nothing;
+a line a person typed or blanked on the review is settled, so its question isn't asked for again. Once one entry fills a line its mark goes, though another entry may still be unanswered.
+For QA: answering on Edit entry itself (S10-4's questions) by tapping through; the tests save through the repository. For the analyst: S06-6 AC8, S06-8 AC2 and S06-9 AC4 change as design section 9 says.
+
 ### S10-1 (Dev 1, 2026-12-22)
 
 - **Built.** Schema 8: `entry_details`, its indexes (`entry_details_entry`, `entry_details_property`), `from7To8`, `entryDetailId`, the registry entry, and `core/domain/detail_values.dart` (each kind's one written form and 6.10's checks).
