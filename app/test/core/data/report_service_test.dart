@@ -58,9 +58,13 @@ final form = parseFormDefinition(
 // II, an item's own box, an amount, dates).
 const member = 'pwd888.part3.member';
 const association = 'pwd888.part3.association_name';
-const grubber = 'pwd888.habitat.brush_management.mechanical.grubber';
+// S10-3 (2026-12-22, O89, Q293): a line a job fills no longer carries, so a
+// box and a blank about the year's setup stand for those that do, and the
+// grubber's box for those that don't.
+const grazing = 'pwd888.habitat.grazing_management.hilf';
+const grazingOther = 'pwd888.habitat.grazing_management.other.describe';
 const additional = 'pwd888.habitat.brush_management.additional';
-const mixture = 'pwd888.habitat.range_enhancement.mixture';
+const grubber = 'pwd888.habitat.brush_management.mechanical.grubber';
 const document = 'package.document.3f2b9c1e-7a4d-4e8f-9b0a-1c2d3e4f5a6b';
 const itemFor =
     'pwd888.item_for.riparian_wetland_management.habitat.wetland_enhancement';
@@ -140,7 +144,7 @@ void main() {
       for (final (key, value) in [
         (member, 'yes'),
         (association, 'Hill Country WMA'),
-        (grubber, 'yes'),
+        (grazing, 'yes'),
         (additional, 'Grubbed mesquite along the creek.'),
         (document, 'yes'),
         (itemFor, 'yes'),
@@ -151,6 +155,7 @@ void main() {
         (ownBox, 'yes'),
         (acres, '40'),
         (burnDate, 'Feb 3, 2025'),
+        (grubber, 'yes'),
       ]) {
         await f.answer(2025, key, value);
       }
@@ -159,7 +164,7 @@ void main() {
       expect(await f.year(2026), [
         (document, 'yes', 2025),
         (additional, 'Grubbed mesquite along the creek.', 2025),
-        (grubber, 'yes', 2025),
+        (grazing, 'yes', 2025),
         (itemForNo, 'no', 2025),
         (itemFor, 'yes', 2025),
         (association, 'Hill Country WMA', 2025),
@@ -180,7 +185,7 @@ void main() {
       await f.answer(2025, member, null);
       await f.answer(2025, association, 'Deleted', deletedAt: reportRowTime);
       await f.answer(2025, unknown, 'kept as it is');
-      await f.answer(2025, grubber, 'perhaps');
+      await f.answer(2025, grazing, 'perhaps');
       await f.answer(2026, additional, 'This year');
       expect(
         await f.service.latestEarlierYear(form, f.property.id, 2026),
@@ -188,7 +193,7 @@ void main() {
       );
       expect(await f.start(2025), (fromYear: 2024, copied: 1));
       expect(await f.year(2025), [
-        (grubber, 'perhaps', null),
+        (grazing, 'perhaps', null),
         (association, 'From 2024', 2024),
         (member, null, null),
         (unknown, 'kept as it is', null),
@@ -237,18 +242,24 @@ void main() {
 
     test('S06-4 AC5: it copies into fields with no row or a null value; an '
         'answer there, the empty one included, is kept', () async {
-      for (final key in [member, association, grubber, additional, mixture]) {
+      for (final key in [
+        member,
+        association,
+        grazing,
+        additional,
+        grazingOther,
+      ]) {
         await f.answer(2025, key, _valueFor(key));
       }
       await f.answer(2026, member, 'no');
       await f.answer(2026, association, '');
-      await f.answer(2026, grubber, null);
+      await f.answer(2026, grazing, null);
       await f.answer(2026, additional, 'Deleted', deletedAt: reportRowTime);
       expect(await f.start(2026), (fromYear: 2025, copied: 3));
       expect(await f.year(2026), [
         (additional, _valueFor(additional), 2025),
-        (grubber, _valueFor(grubber), 2025),
-        (mixture, _valueFor(mixture), 2025),
+        (grazing, _valueFor(grazing), 2025),
+        (grazingOther, _valueFor(grazingOther), 2025),
         (association, '', null),
         (member, 'no', null),
       ]);
@@ -289,7 +300,7 @@ void main() {
     });
 
     test('S06-4 AC5: a value its field can\'t hold isn\'t copied', () async {
-      await f.answer(2025, grubber, 'perhaps');
+      await f.answer(2025, grazing, 'perhaps');
       await f.answer(2025, association, 'a' * 201);
       await f.answer(2025, member, 'yes');
       expect(await f.start(2026), (fromYear: 2025, copied: 1));
@@ -335,7 +346,7 @@ void main() {
       other.property = f.property;
       for (final fixture in [f, other]) {
         await fixture.answer(2025, member, 'yes');
-        await fixture.answer(2025, grubber, 'yes');
+        await fixture.answer(2025, grazing, 'yes');
         await fixture.answer(2025, ownerName, 'Pat Example');
         await fixture.answer(2026, association, '');
       }
@@ -357,7 +368,7 @@ void main() {
       final failing = Fixture(_FailingSink(after: 2));
       addTearDown(failing.data.close);
       await failing.setUp();
-      for (final key in [member, association, grubber, additional]) {
+      for (final key in [member, association, grazing, additional]) {
         await failing.answer(2025, key, _valueFor(key));
       }
       await expectLater(failing.start(2026), throwsA(isA<StateError>()));
@@ -457,7 +468,7 @@ void main() {
         (association, 'Hill Country WMA'),
         (association, ''),
         (additional, 'Grubbed mesquite.'),
-        (mixture, 'Native grasses'),
+        (grazingOther, 'Native grasses'),
         (document, 'no'),
         (itemFor, 'yes'),
         (itemForNo, 'no'),
@@ -498,7 +509,7 @@ void main() {
           (certificationDate, 'Dec 1, 2025'),
           (itemForGone, 'yes'),
           (unknown, 'kept as it is'),
-          (grubber, 'perhaps'),
+          (grazing, 'perhaps'),
           (association, 'x' * 201),
           (member, null),
         ]) {
@@ -863,10 +874,10 @@ final class _Reads extends QueryInterceptor {
 
 /// A stored value each carried key can hold.
 String _valueFor(String key) => switch (key) {
-  member || grubber => 'yes',
+  member || grazing => 'yes',
   association => 'Hill Country WMA',
   additional => 'Grubbed mesquite.',
-  mixture => 'Native mix',
+  grazingOther => 'Native mix',
   _ => 'x',
 };
 

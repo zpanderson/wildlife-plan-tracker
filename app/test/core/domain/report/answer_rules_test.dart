@@ -380,7 +380,12 @@ void main() {
             key.startsWith('pwd888.part1.') ||
             key.startsWith('pwd888.part2.') ||
             field.key == 'checked' ||
-            (rule != null && rule != 'workSummary' && !census.contains(rule));
+            (rule != null &&
+                rule != 'workSummary' &&
+                // S10-3 (2026-12-22, O89): the food plots' "Size:" is of
+                // what stands, so an answer to it carries.
+                rule != 'largestAmount' &&
+                !census.contains(rule));
         if (isFact) expect(spec.carry, isFalse, reason: key);
       }
       expect(answerSpec(bundled, 'pwd888.part3.member')!.carry, isTrue);

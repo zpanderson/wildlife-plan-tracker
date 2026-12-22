@@ -22,7 +22,7 @@ prints a date); CI runs the full suite.
 | --- | --- | --- | --- | --- |
 | S10-1 Schema v8: `entry_details`, its repository, its writes inside the entry's transaction (plain and census), delete and restore, the registry | M | §6.1, 6.10, 6.11 | Dev 1 | Todo |
 | S10-2 The questions file, its parser and the pure functions over it | M | §5, 6.2 | Dev 2 | Ready for QA |
-| S10-3 The form worked out from details, with an entry's answer placing its work (S10-10) and amounts never added across practices | L | §4 F2, F3, F6; §5; 6.3 to 6.6 | Dev 2, after S10-1 and S10-2 | Todo |
+| S10-3 The form worked out from details, with an entry's answer placing its work (S10-10) and amounts never added across practices | L | §4 F2, F3, F6; §5; 6.3 to 6.6 | Dev 2, after S10-1 and S10-2 | In progress |
 | S10-4 Log work asks: the plain form, each census form, and Edit entry | L | §6.7, 6.10 | Dev 1, after S10-1 and S10-2 | Todo |
 | S10-5 Details on the Entry screen | S | §6.9 | Dev 1 | Todo |
 | S10-6 The review marks what is missing, "Add details" lists the entries to finish, and "Start from last year" stays while it would copy something | M | §4 F4, F5; 6.8 | Dev 2, after S10-3 | Todo |

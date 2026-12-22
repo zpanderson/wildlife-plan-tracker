@@ -312,7 +312,10 @@ void main() {
       ).filledForm;
       expect(
         predators[_k('predator.general.additional')]!.value,
-        '2 entries, 5 acres, May 5 to Jun 1, 2026. See Work by activity.',
+        // S10-3 (2026-12-22, O89): one sentence a practice, never added.
+        'Practice hogs: 1 entry, 3 acres, May 5, 2026. '
+        'Practice ants: 1 entry, 2 acres, Jun 1, 2026. '
+        'See Work by activity.',
       );
     });
 
@@ -746,44 +749,50 @@ void main() {
   });
 
   group('S06-6 AC7: two practices in one item', () {
-    test('S06-6 AC7: the food plots: the item is checked by either; acres '
-        'summed; each practice checks its own season\'s box', () {
-      final warm = planPractice(
-        'warm',
-        Activity.supplementalFood,
-        catalogKey: 'food_plots_warm_season',
-      );
-      final cool = planPractice(
-        'cool',
-        Activity.supplementalFood,
-        catalogKey: 'food_plots_cool_season',
-        order: 1,
-      );
-      final warmOnly = reportOf(
-        practices: [warm, cool],
-        entries: [workEntry('w1', _d(5, 1), practice: warm, amount: 4)],
-      ).filledForm;
-      String value(FilledForm f, String key) =>
-          f[_k('food.food_plots.$key')]!.value;
-      expect(value(warmOnly, 'checked'), answerYes);
-      expect(value(warmOnly, 'warm_season'), answerYes);
-      expect(value(warmOnly, 'cool_season'), '');
-      expect(value(warmOnly, 'size'), '4');
+    // S10-3 (2026-12-22, O89): the sum of the two seasons' acres is
+    // withdrawn; "Size:" is the larger season's.
+    test(
+      'S06-6 AC7: the food plots: the item is checked by either; the '
+      'larger season\'s acres; each practice checks its own season\'s box',
+      () {
+        final warm = planPractice(
+          'warm',
+          Activity.supplementalFood,
+          catalogKey: 'food_plots_warm_season',
+        );
+        final cool = planPractice(
+          'cool',
+          Activity.supplementalFood,
+          catalogKey: 'food_plots_cool_season',
+          order: 1,
+        );
+        final warmOnly = reportOf(
+          practices: [warm, cool],
+          entries: [workEntry('w1', _d(5, 1), practice: warm, amount: 4)],
+        ).filledForm;
+        String value(FilledForm f, String key) =>
+            f[_k('food.food_plots.$key')]!.value;
+        expect(value(warmOnly, 'checked'), answerYes);
+        expect(value(warmOnly, 'warm_season'), answerYes);
+        expect(value(warmOnly, 'cool_season'), '');
+        expect(value(warmOnly, 'size'), '4');
 
-      final both = reportOf(
-        practices: [warm, cool],
-        entries: [
-          workEntry('w1', _d(5, 1), practice: warm, amount: 4),
-          workEntry('c1', _d(10, 1), practice: cool, amount: 2.5),
-        ],
-      ).filledForm;
-      expect(value(both, 'warm_season'), answerYes);
-      expect(value(both, 'cool_season'), answerYes);
-      expect(value(both, 'size'), '6.5');
-    });
+        final both = reportOf(
+          practices: [warm, cool],
+          entries: [
+            workEntry('w1', _d(5, 1), practice: warm, amount: 4),
+            workEntry('c1', _d(10, 1), practice: cool, amount: 2.5),
+          ],
+        ).filledForm;
+        expect(value(both, 'warm_season'), answerYes);
+        expect(value(both, 'cool_season'), answerYes);
+        expect(value(both, 'size'), '4');
+      },
+    );
 
-    test('S06-6 AC7: the watering practices: amounts summed where the units '
-        'match, shown per unit where they don\'t', () {
+    // S10-3 (2026-12-22, O89): amounts are never added across practices.
+    test('S06-6 AC7: the watering practices: one sentence for each, with its '
+        'own amount', () {
       final troughs = planPractice(
         'troughs',
         Activity.supplementalWater,
@@ -816,7 +825,9 @@ void main() {
       expect(
         form[_k('water.watering_facilities.additional')]!.value,
         // S08-9 (2026-12-21, Q283): `each` with no word reads "done".
-        '3 entries, 3 done, 6 hours, May 1 to May 3, 2026. '
+        'Practice troughs: 1 entry, 2 done, May 1, 2026. '
+        'Practice windmill: 1 entry, 1 done, May 2, 2026. '
+        'Practice checks: 1 entry, 6 hours, May 3, 2026. '
         'See Work by activity.',
       );
       final item = form.items.singleWhere(

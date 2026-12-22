@@ -14,6 +14,7 @@ library;
 import '../activity.dart';
 import '../census/census_kinds.dart' show CensusKind, surveyKindOf;
 import '../dashboard.dart';
+import '../details/work_details.dart';
 import '../entry_rules.dart';
 import '../map/boundary.dart';
 import '../map/geo_point.dart';
@@ -222,6 +223,8 @@ final class YearReport {
     required this.boundary,
     Iterable<ReportOwner> owners = const [],
     this.census,
+    this.entryDetails = const {},
+    this.workDetails,
   }) : answers = Map.unmodifiable(answers),
        owners = List.unmodifiable(owners),
        work = List.unmodifiable(work),
@@ -284,6 +287,12 @@ final class YearReport {
   /// The year's census (S07-13), or null when the year has no live survey
   /// and no live harvest record (D52).
   final CensusSection? census;
+
+  /// What the entries say about their work, by entry id and detail key, as
+  /// stored (S10-3; `ReportInputs.entryDetails`), and the questions file
+  /// that reads them.
+  final Map<String, Map<String, String>> entryDetails;
+  final WorkDetails? workDetails;
 
   /// The package's sections, in order (design 6.7): the form and the cover
   /// always; the summary with a plan in effect; the work, census, photos
@@ -528,6 +537,8 @@ YearReport buildYearReport(
     ),
     owners: inputs.owners,
     census: census,
+    entryDetails: inputs.entryDetails,
+    workDetails: inputs.workDetails,
   );
 }
 
