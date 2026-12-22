@@ -180,16 +180,17 @@ void main() {
 
     test("S10-3: a questions file that can't be read fills nothing, and "
         'the report still opens', () async {
-      app.now = localMoment(2026, 12, 22, 9);
+      final app = TestApp(
+        now: localMoment(2026, 12, 22, 9),
+        workDetails: () => throw const FormatException('Broken questions'),
+      );
+      addTearDown(app.db.close);
       final year = await seedFoodPlots(app);
       await answerJob(app, year.warm.id, 'Milo');
       final container = ProviderContainer(
         overrides: [
           ...app.overrides,
           formDefinitionProvider.overrideWith((ref) async => form),
-          workDetailsProvider.overrideWith(
-            (ref) => throw const FormatException('Broken questions'),
-          ),
         ],
       );
       addTearDown(container.dispose);
