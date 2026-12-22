@@ -163,6 +163,47 @@ void main() {
     expect(find.textContaining('missing details'), findsNothing);
   });
 
+  testWidgets('S10-6: of two warm-season plantings with one answered, no '
+      'line is missing, but a note with "Add details" still leads to the '
+      'other; its answer takes the note away', (tester) async {
+    final practices = await w.app.plans.getPractices(
+      (await w.app.plans.getVersions(w.ranch.id)).single.id,
+    );
+    final second = await w.app.logWork(
+      propertyId: w.ranch.id,
+      practice: practices.first,
+      date: DateTime.utc(2026, 5, 20),
+      amount: 2,
+    );
+    await answerJob(w.app, warm.id, 'Milo, cowpeas');
+    await answerJob(w.app, cool.id, 'Wheat, oats, clover');
+    await w.answer(2026, {
+      foodPlotField('fenced'): 'no',
+      foodPlotField('irrigated'): 'yes',
+    });
+    await openReport(tester);
+    const note = '1 entry could say more about the work.';
+    expect(find.text(note), findsOneWidget);
+    expect(find.textContaining('missing details'), findsNothing);
+    await showInReview(tester, reviewField(foodPlotField('warm_season.crops')));
+    expect(missing('warm_season.crops'), findsNothing);
+
+    final scrollable = find.byType(Scrollable).first;
+    tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tapInReview(tester, addDetails);
+    expect(entryRow(second), findsOneWidget);
+    expect(entryRow(warm), findsNothing);
+    expect(entryRow(cool), findsNothing);
+    expect(foodPlots, findsNothing);
+    await answerJob(w.app, second.id, 'Sunflowers');
+    await tester.pumpAndSettle();
+    expect(find.text(nothingMissingText), findsOneWidget);
+    await back(tester);
+    expect(find.text(note), findsNothing);
+    expect(addDetails, findsNothing);
+  });
+
   testWidgets('S10-6: with no year, the page is not found', (tester) async {
     await w.pump(tester);
     await w.push(

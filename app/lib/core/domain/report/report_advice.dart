@@ -203,15 +203,22 @@ Advice? _partTwoCount(FilledForm filled) {
 }
 
 /// "Work you logged is missing details on 6 lines of the form." (S10-6; log
-/// details design 6.8): the review shows it with "Add details". Null with
-/// none missing.
+/// details design 6.8). With no line missing, the entries that still leave
+/// a first question unanswered: "3 entries could say more about the work.",
+/// since each job is worth explaining (O89) though another filled its line.
+/// Some work has no answer to give, so it is only ever a note. The review
+/// shows either with "Add details". Null when neither is so.
 Advice? missingDetailsAdvice(FilledForm filled) =>
-    switch (missingLineCount(filled)) {
-      0 => null,
-      1 => const Advice.note(
+    switch ((missingLineCount(filled), filled.entriesToFinish.length)) {
+      (0, 0) => null,
+      (0, 1) => const Advice.note('1 entry could say more about the work.'),
+      (0, final entries) => Advice.note(
+        '$entries entries could say more about the work.',
+      ),
+      (1, _) => const Advice.note(
         'Work you logged is missing details on 1 line of the form.',
       ),
-      final count => Advice.note(
+      (final count, _) => Advice.note(
         'Work you logged is missing details on $count lines of the form.',
       ),
     };

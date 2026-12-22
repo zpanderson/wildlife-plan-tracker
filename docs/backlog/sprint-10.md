@@ -74,6 +74,7 @@ and "Add details" under the advice, which opens the new page "Missing details" (
 Verify: `missing_details_test`, `missing_details_screen_test`, and `report_providers_test` ("S10-6": the owner's food plots, read back from the built PDF).
 Decided: a question's boxes count as one line; "Method of control:" is marked though the work is placed under another item; a done mark with no entry marks nothing;
 a line a person typed or blanked on the review is settled, so its question isn't asked for again. Once one entry fills a line its mark goes, though another entry may still be unanswered.
+Then the advice becomes a note, "1 entry could say more about the work.", with the same "Add details" (coordinator, 2026-12-22, O89); it stays for work with no answer to give.
 For QA: answering on Edit entry itself (S10-4's questions) by tapping through; the tests save through the repository. For the analyst: S06-6 AC8, S06-8 AC2 and S06-9 AC4 change as design section 9 says.
 
 ### S10-1 (Dev 1, 2026-12-22)
