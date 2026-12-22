@@ -19,6 +19,7 @@ import 'tables/census_counts.dart';
 import 'tables/census_surveys.dart';
 import 'tables/changes.dart';
 import 'tables/documents.dart';
+import 'tables/entry_details.dart';
 import 'tables/entry_features.dart';
 import 'tables/file_states.dart';
 import 'tables/harvest_records.dart';
@@ -73,6 +74,7 @@ part 'database.g.dart';
     HarvestRecords,
     RouteVisibility,
     PropertySpecies,
+    EntryDetails,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -81,7 +83,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -254,6 +256,7 @@ class AppDatabase extends _$AppDatabase {
         from4To5: _from4To5,
         from5To6: _from5To6,
         from6To7: _from6To7,
+        from7To8: _from7To8,
       )(m, from, to);
       final problems = await customSelect('PRAGMA foreign_key_check').get();
       if (problems.isNotEmpty) {
@@ -534,6 +537,19 @@ class AppDatabase extends _$AppDatabase {
     await m.createIndex(schema.routeVisibilityFeature);
     await m.createTable(schema.propertySpecies);
     await m.createIndex(schema.propertySpeciesProperty);
+  }
+
+  /// Version 8 (S10-1): what a person said about each job (D84; log details
+  /// design 6.1). `entry_details` and its two indexes, by entry and by
+  /// property.
+  ///
+  /// Nothing else: no existing table changes, no row is rewritten and none
+  /// is created, so there are no ids to derive (D9). Only [schema]'s
+  /// objects.
+  Future<void> _from7To8(Migrator m, Schema8 schema) async {
+    await m.createTable(schema.entryDetails);
+    await m.createIndex(schema.entryDetailsEntry);
+    await m.createIndex(schema.entryDetailsProperty);
   }
 
   /// One `property_owners` row per name in each property's `owners`, and

@@ -224,7 +224,7 @@ const stampColumns = {'updated_at', 'updated_by'};
 /// The columns [RowWriter] sets when it makes a row.
 const creationColumns = {'id', 'created_at', 'created_by'};
 
-/// The registry of today's schema (version 7). A test fails when a table or
+/// The registry of today's schema (version 8). A test fails when a table or
 /// column in the Drift schema is missing from it, so a schema change updates
 /// it in the same story.
 final tableRegistry = TableRegistry(const [
@@ -1096,6 +1096,48 @@ final tableRegistry = TableRegistry(const [
         rule:
             'a row is never deleted by the app: remove writes listed = 0, so '
             'a count never points at a species with no name',
+      ),
+    ],
+  ),
+  // S10-1 (D84; log details design 6.1): what a person said about one job,
+  // one row per entry and question. The answer is the one field that
+  // changes, and its earlier values are kept (LOG-9, SYN-4).
+  TableSpec(
+    name: 'entry_details',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'log_entry_id': ColumnRole.setOnce,
+      'detail_key': ColumnRole.setOnce,
+      'value': ColumnRole.shared,
+    },
+    historyColumns: {'value'},
+    rules: [
+      RowRule(
+        columns: {'id', 'log_entry_id', 'detail_key'},
+        rule:
+            'the id is derivedId([entry_details, log_entry_id, detail_key]) '
+            '(entryDetailId), so there is one row per entry and question',
+      ),
+      RowRule(
+        columns: {'property_id', 'log_entry_id'},
+        rule: "property_id is the entry's",
+      ),
+      RowRule(
+        columns: {'deleted_at', 'log_entry_id'},
+        rule:
+            "a live detail whose entry is deleted takes the entry's "
+            'deleted_at (D3)',
+      ),
+      RowRule(
+        columns: {'detail_key', 'value'},
+        rule:
+            "a row whose detail_key this build doesn't know, or whose value "
+            "or option it can't read, is kept, read as not answered and "
+            'never rewritten; a Save that changes one option of a list '
+            'writes the stored list with that one changed (D16, D17)',
       ),
     ],
   ),

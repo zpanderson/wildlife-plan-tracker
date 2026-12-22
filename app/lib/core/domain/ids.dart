@@ -103,3 +103,10 @@ String firstRouteVisibilityId(String featureId) =>
 /// UUID). Two phones that list or unlist one species make one row (D1).
 String propertySpeciesId(String propertyId, String speciesKey) =>
     derivedId(['property_species', propertyId, speciesKey]);
+
+/// The id of log entry [logEntryId]'s answer to the question [detailKey]
+/// (S10-1, D84; log details design 6.1): [derivedId] of `entry_details`,
+/// the entry id and the question's key (such as `food_plot.crops`). Two
+/// phones that answer one question of one entry make one row (D1).
+String entryDetailId(String logEntryId, String detailKey) =>
+    derivedId(['entry_details', logEntryId, detailKey]);
