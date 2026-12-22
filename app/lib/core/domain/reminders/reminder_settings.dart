@@ -96,6 +96,23 @@ String ordinalDay(int day) {
   return '$day$suffix';
 }
 
+/// The Reminders screen's one choice of three (S09-9, P5), mapped onto the
+/// keys stored today (D6): no value of its own is stored.
+enum ReminderChoice {
+  /// `onlyMonthly` off and at least one kind on.
+  all('All reminders'),
+
+  /// `onlyMonthly` on.
+  monthlyOnly('Monthly summary only'),
+
+  /// `onlyMonthly` off and every kind off.
+  none('None');
+
+  const ReminderChoice(this.label);
+
+  final String label;
+}
+
 /// The phone's reminder settings, with S03-4's defaults.
 final class ReminderSettings {
   /// Throws a [RangeError] when [monthlyDay] is outside 1 to
@@ -214,6 +231,45 @@ final class ReminderSettings {
   /// switches keep their values, so turning it off again brings them back.
   ReminderSettings withOnlyMonthly(bool value) =>
       copyWith(onlyMonthly: value, monthly: value ? true : null);
+
+  /// Which of the three choices these settings are (S09-9).
+  ReminderChoice get choice {
+    if (onlyMonthly) return ReminderChoice.monthlyOnly;
+    final anyOn =
+        monthly ||
+        windowOpens ||
+        windowMidpoint ||
+        windowClosing ||
+        reportDue ||
+        chores;
+    return anyOn ? ReminderChoice.all : ReminderChoice.none;
+  }
+
+  /// These settings with [choice] made (S09-9): "Monthly summary only" is
+  /// [withOnlyMonthly] on; "None" turns it and every kind off; "All
+  /// reminders" turns it off and keeps the kinds as they were, or, coming
+  /// from "None", turns every kind on.
+  ReminderSettings withChoice(ReminderChoice choice) => switch (choice) {
+    ReminderChoice.monthlyOnly => withOnlyMonthly(true),
+    ReminderChoice.none => copyWith(
+      onlyMonthly: false,
+      monthly: false,
+      windowOpens: false,
+      windowMidpoint: false,
+      windowClosing: false,
+      reportDue: false,
+      chores: false,
+    ),
+    ReminderChoice.all when this.choice == ReminderChoice.none => copyWith(
+      monthly: true,
+      windowOpens: true,
+      windowMidpoint: true,
+      windowClosing: true,
+      reportDue: true,
+      chores: true,
+    ),
+    ReminderChoice.all => withOnlyMonthly(false),
+  };
 
   /// The latest day the monthly notification can be set to, so it comes
   /// every month (Q19).

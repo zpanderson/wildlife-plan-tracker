@@ -352,7 +352,7 @@ void main() {
     );
 
     test('QA S01-11 AC2: Recent keeps the newest-first order, skips keys not '
-        "in the year's plan and repeats, and stops at 5", () {
+        "in the year's plan and repeats, and stops at 3 (S09-8; was 5)", () {
       final yearPractices = [
         for (final key in ['a', 'b', 'c', 'd', 'e', 'f', 'g']) practice(key),
       ];
@@ -368,7 +368,8 @@ void main() {
         'd',
         'e',
       ], yearPractices);
-      expect(recent.map((p) => p.practiceKey), ['g', 'a', 'f', 'b', 'c']);
+      // S09-8 (2026-12-21; L5): three.
+      expect(recent.map((p) => p.practiceKey), ['g', 'a', 'f']);
       expect(
         recentPractices(['a', 'b'], yearPractices).map((p) => p.practiceKey),
         ['a', 'b'],

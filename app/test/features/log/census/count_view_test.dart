@@ -28,7 +28,13 @@ List<String> countLines(WidgetTester tester) => [
 ];
 
 /// The advice texts under the count's part.
-Finder get viewAdvice => find.byKey(const ValueKey('count-view-advice'));
+// S09-6 (2026-12-21; E2): the visible acres advice and its button moved
+// to the top of the count's part ('count-view-acres'); the rest stay.
+Finder get viewAdvice => find.byWidgetPredicate(
+  (w) =>
+      w.key == const ValueKey('count-view-advice') ||
+      w.key == const ValueKey('count-view-acres'),
+);
 Finder adviceText(String text) =>
     find.descendant(of: viewAdvice, matching: find.text(text));
 

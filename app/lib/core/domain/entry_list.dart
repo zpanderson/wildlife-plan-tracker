@@ -56,6 +56,44 @@ final class EntryRow {
   final String? censusLine;
 
   Activity get activity => entry.activity;
+
+  /// "Aug 12", or "Aug 12 – Aug 14" for a range (S09-5, E1): the list's
+  /// month headers give the year. A date-only value, read by its fields,
+  /// so it is the same in every zone (D2).
+  String get shortDateLabel {
+    final start = entry.startDate;
+    final end = entry.endDate;
+    final sameDay =
+        start.year == end.year &&
+        start.month == end.month &&
+        start.day == end.day;
+    return sameDay
+        ? formatMonthDay(start)
+        : '${formatMonthDay(start)} – ${formatMonthDay(end)}';
+  }
+
+  /// The row's one gray line (S09-5): "Aug 12 · Census counts".
+  String get detailLine => '$shortDateLabel · ${activity.label}';
+
+  /// The month header the row sits under (S09-5): its start date's month,
+  /// "August 2026".
+  String get monthTitle =>
+      formatMonthYear(entry.startDate.year, entry.startDate.month);
+}
+
+/// [rows] in their order, each month's under its header (S09-5, E1): a new
+/// group starts wherever the month changes.
+List<({String title, List<EntryRow> rows})> entryMonths(List<EntryRow> rows) {
+  final months = <({String title, List<EntryRow> rows})>[];
+  for (final row in rows) {
+    final title = row.monthTitle;
+    if (months.isEmpty || months.last.title != title) {
+      months.add((title: title, rows: [row]));
+    } else {
+      months.last.rows.add(row);
+    }
+  }
+  return months;
 }
 
 /// Rows for the [entries] of [year], in the given order (the repository's
@@ -145,7 +183,8 @@ EntryRow _row(
 }
 
 /// The most practices the picker's "Recent" section shows.
-const maxRecentPractices = 5;
+/// Three since S09-8 (L5), so "Recent" doesn't repeat most of the list.
+const maxRecentPractices = 3;
 
 /// The picker's "Recent" practices (S01-11 AC2): the practices of
 /// [yearPractices] whose keys are in [keysNewestFirst] (practice keys by

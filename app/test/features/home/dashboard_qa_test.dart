@@ -102,9 +102,9 @@ void main() {
         // S02-19 AC18: a plan practice logged in a year the plan doesn't
         // cover is "Outside plan years", not "Unplanned".
         expect(textsIn(tester, row), [
-          'Mar 1, 2026',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Mar 1 · Habitat control',
           'Outside plan years',
           '20 acres',
         ]);

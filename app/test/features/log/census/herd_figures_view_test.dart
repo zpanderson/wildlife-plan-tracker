@@ -4,6 +4,10 @@
 // reasons when absent (AC1, AC4); none on another kind's Entry screen
 // (AC5); the season follows the count's date (AC6); only a count's Entry
 // screen builds the season's provider (AC3).
+// S09-6 (2026-12-21; ux-review.md E2): the figures sit in one small
+// table, a cell holding the value alone; no visible acres is a dash
+// (said once at the top of the count's part), and the route line drops
+// "· No visible acres".
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,10 +88,7 @@ void main() {
         await herdText(tester, 'herd-species-$_deer'),
         'White-tailed deer',
       );
-      expect(
-        await herdText(tester, 'herd-acres-per-deer-$_deer'),
-        'Acres per deer: 15.00',
-      );
+      expect(await herdText(tester, 'herd-acres-per-deer-$_deer'), '15.00');
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('herd-note-$_deer')),
@@ -97,12 +98,9 @@ void main() {
       );
       expect(
         await herdText(tester, 'herd-bucks-to-does-$_deer'),
-        'Bucks to does: 1 : 2.40 (5 bucks, 12 does)',
+        '1 : 2.40 (5 bucks, 12 does)',
       );
-      expect(
-        await herdText(tester, 'herd-fawns-per-doe-$_deer'),
-        'Fawns per doe: 0.67',
-      );
+      expect(await herdText(tester, 'herd-fawns-per-doe-$_deer'), '0.67');
       // Under the counts: the block follows the count's last line.
       expect(
         tester.getTopLeft(herdBlock).dy,
@@ -149,10 +147,7 @@ void main() {
         await herdText(tester, 'herd-acres-source'),
         'From 78 visibility readings, measured Jul 20, 2026',
       );
-      expect(
-        await herdText(tester, 'herd-acres-per-deer-$_deer'),
-        'Acres per deer: 17.03',
-      );
+      expect(await herdText(tester, 'herd-acres-per-deer-$_deer'), '17.03');
     });
 
     testWidgets('S07-12 AC1: each deer species counted, most first, and no '
@@ -185,10 +180,7 @@ void main() {
               .dy,
         ),
       );
-      expect(
-        await herdText(tester, 'herd-acres-per-deer-axis_deer'),
-        'Acres per deer: 70.00',
-      );
+      expect(await herdText(tester, 'herd-acres-per-deer-axis_deer'), '70.00');
       expect(
         find.byKey(const ValueKey('herd-species-feral_hog')),
         findsNothing,
@@ -203,7 +195,7 @@ void main() {
       );
       expect(
         await herdText(tester, 'herd-acres-per-deer-$_deer'),
-        'Acres per deer: No deer counted',
+        'No deer counted',
       );
       expect(find.byKey(const ValueKey('herd-note-$_deer')), findsNothing);
     });
@@ -229,31 +221,22 @@ void main() {
       await openCount(tester, none.entry.id);
       expect(await herdText(tester, 'herd-route'), 'No route');
       expect(find.byKey(const ValueKey('herd-acres-source')), findsNothing);
-      expect(
-        await herdText(tester, 'herd-acres-per-deer-$_deer'),
-        'Acres per deer: No route',
-      );
+      expect(await herdText(tester, 'herd-acres-per-deer-$_deer'), 'No route');
       expect(find.byKey(const ValueKey('herd-note-$_deer')), findsNothing);
       expect(
         await herdText(tester, 'herd-bucks-to-does-$_deer'),
-        'Bucks to does: 3 bucks, 0 does',
+        '3 bucks, 0 does',
       );
       expect(
         await herdText(tester, 'herd-fawns-per-doe-$_deer'),
-        'Fawns per doe: No does identified',
+        'No does identified',
       );
       await tester.pageBack();
       await tester.pumpAndSettle();
 
       await openCount(tester, creek.entry.id);
-      expect(
-        await herdText(tester, 'herd-route'),
-        'Creek Road · 4.10 miles · No visible acres',
-      );
-      expect(
-        await herdText(tester, 'herd-acres-per-deer-$_deer'),
-        'Acres per deer: No visible acres for this route',
-      );
+      expect(await herdText(tester, 'herd-route'), 'Creek Road · 4.10 miles');
+      expect(await herdText(tester, 'herd-acres-per-deer-$_deer'), '—');
     });
   });
 
@@ -355,10 +338,7 @@ void main() {
         await herdText(tester, 'season-heading'),
         '2025 season · 2 counts · 15.40 miles',
       );
-      expect(
-        await herdText(tester, 'season-acres-per-deer-$_deer'),
-        'Acres per deer: 16.80',
-      );
+      expect(await herdText(tester, 'season-acres-per-deer-$_deer'), '16.80');
     });
   });
 
@@ -393,6 +373,70 @@ void main() {
 
       await openCount(tester, record.entry.id);
       expect(watch.built, [(propertyId: ranch.property.id, year: 2026)]);
+    });
+  });
+
+  group('S09-6: a calmer count Entry screen (E2)', () {
+    testWidgets('S09-6 E2: a route without acres says so once, at the top '
+        'of the count\'s part, with "Add visible acres"; the herd figures '
+        'are one table, this count beside its season', (tester) async {
+      useTallScreen(tester);
+      final ranch = await CountRanch.make();
+      final creek = await ranch.logCount(
+        date: DateTime.utc(2026, 8, 13),
+        featureIds: {ranch.creekRoad.id},
+        counts: {deerBucks: 4, deerDoes: 11, deerFawns: 6},
+      );
+      await ranch.pump(tester);
+      await openCount(tester, creek.entry.id);
+
+      final top = find.byKey(const ValueKey('count-view-acres'));
+      expect(top, findsOneWidget);
+      expect(
+        find.descendant(
+          of: top,
+          matching: find.byKey(const ValueKey('count-add-visible-acres')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(top).dy,
+        lessThan(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('entry-census-line-0')))
+              .dy,
+        ),
+      );
+      expect(find.textContaining('No visible acres'), findsNothing);
+      expect(
+        find.text("Acres per deer needs the route's visible acres."),
+        findsOneWidget,
+      );
+
+      final table = find.byKey(const ValueKey('herd-table-$_deer'));
+      expect(table, findsOneWidget);
+      expect(
+        find.descendant(of: table, matching: find.text('This count')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: table, matching: find.text('2026 season')),
+        findsOneWidget,
+      );
+      for (final id in ['acres-per-deer', 'bucks-to-does', 'fawns-per-doe']) {
+        for (final column in ['herd', 'season']) {
+          expect(
+            find.descendant(
+              of: table,
+              matching: find.byKey(ValueKey('$column-$id-$_deer')),
+            ),
+            findsOneWidget,
+            reason: '$column $id',
+          );
+        }
+      }
+      expect(await herdText(tester, 'herd-acres-per-deer-$_deer'), '—');
+      expect(await herdText(tester, 'herd-fawns-per-doe-$_deer'), '0.55');
     });
   });
 }

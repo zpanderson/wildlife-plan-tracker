@@ -145,3 +145,21 @@ final planDocumentsProvider = StreamProvider.autoDispose
           .watchDocumentsFor(versionId),
       retry: noRetry,
     );
+
+/// How many photos each of the property's entries has (S09-5), by entry
+/// id.
+final entryPhotoCountsProvider = StreamProvider.autoDispose
+    .family<Map<String, int>, String>(
+      (ref, propertyId) =>
+          ref.watch(photoRepositoryProvider).watchCountsByEntry(propertyId),
+      retry: noRetry,
+    );
+
+/// How many receipts and documents each of the property's entries has
+/// (S09-5), by entry id.
+final entryDocumentCountsProvider = StreamProvider.autoDispose
+    .family<Map<String, int>, String>(
+      (ref, propertyId) =>
+          ref.watch(documentRepositoryProvider).watchCountsByEntry(propertyId),
+      retry: noRetry,
+    );

@@ -28,12 +28,12 @@ else. The two sets share no screen.
 | S09-2 Map feature sheet: "Log work here" full width, then Edit, Move and History; Remove inside Edit; no "No practice"; coordinates small at the foot with a copy button | M | M2, M3 | Dev 1 | Todo |
 | S09-3 Property details in cards (Land, Appraisal district, Owners, Report, Documents, Map), unset rows hidden behind one "Add …" link per card | M | R1 | Dev 1 | Todo |
 | S09-4 Property form in the same cards, as collapsible sections, explanations shortened | M | R3 | Dev 1, after S09-3 | Todo |
-| S09-5 Entries list: month headers, the practice as the title, one gray line for date and activity, a photo or receipt mark with its count | M | E1 | Dev 2 | Todo |
-| S09-6 Entry screen: "No visible acres" once at the top with its link; herd figures as a small table; sources as links; the record details in one gray block at the foot | M | E2, E4 | Dev 2 | Todo |
-| S09-7 Plan: the top card hides unset rows behind one "Add plan details" link | S | P2 | Dev 2 | Todo |
-| S09-8 Pick a practice shows each row's progress; "Recent" holds three | S | L5 | Dev 2 | Todo |
-| S09-9 Reminders: one choice of three ("All reminders", "Monthly summary only", "None"); time rows show they can be tapped | S | P4, P5 | Dev 2 | Todo |
-| S09-10 First run: Home names the app, says what it does in one sentence, and lists three steps (add your property, enter your plan, log work) | S | I2 | Dev 2 | Todo |
+| S09-5 Entries list: month headers, the practice as the title, one gray line for date and activity, a photo or receipt mark with its count | M | E1 | Dev 2 | Ready for QA |
+| S09-6 Entry screen: "No visible acres" once at the top with its link; herd figures as a small table; sources as links; the record details in one gray block at the foot | M | E2, E4 | Dev 2 | Ready for QA |
+| S09-7 Plan: the top card hides unset rows behind one "Add plan details" link | S | P2 | Dev 2 | Ready for QA |
+| S09-8 Pick a practice shows each row's progress; "Recent" holds three | S | L5 | Dev 2 | Ready for QA |
+| S09-9 Reminders: one choice of three ("All reminders", "Monthly summary only", "None"); time rows show they can be tapped | S | P4, P5 | Dev 2 | Ready for QA |
+| S09-10 First run: Home names the app, says what it does in one sentence, and lists three steps (add your property, enter your plan, log work) | S | I2 | Dev 2 | Ready for QA |
 
 Notes:
 - **S09-1.** The single "Layers" button replaces the app bar's filter and
@@ -57,5 +57,14 @@ Notes:
 - The Sprint 7 leftovers S07-16, S07-22 and S07-27.
 
 ## Handoffs
+
+Developer 2, 2026-12-22. Before shots: scratchpad `ux-before-s9`; after: `ux-after-2`.
+
+- **S09-5:** Entries are grouped under month headers ("August 2026", from the date-only start, the same in every zone). Each row shows the practice, then one gray line "Aug 12 · Census counts", then the census line, plus a camera and/or paperclip mark with its count. The counts come from two grouped queries (`watchCountsByEntry` on photos and documents) through `entryPhotoCountsProvider` and `entryDocumentCountsProvider`; Home's "Recent entries" shows the same marks. Tests: `entries_screen_test`, `entry_list_test` S09-5, the repository tests; the old row pins were updated with dated comments. Shots: `20-entries`.
+- **S09-6:** The count's "Acres per deer needs the route's visible acres." and "Add visible acres" now sit once at the top of its part; the herd route line drops "· No visible acres". The figures are one small table per species ("This count" and "2026 season"; no visible acres is "—"), with TPWD's note once. The season block keeps its heading, daylight and last-year lines and advice. Sources were already short links (S08-6). The plan version, who logged it and where are in one gray "Record details" block at the foot (E4). Tests: `herd_figures_view_test` S09-6, `entry_screen_test` S09-6; herd and season pins updated. Shots: `21-entry-count`, `22-entry-count-scrolled`, `23-entry-harvest`.
+- **S09-7:** The plan's details card shows only the details that are set, plus one "Add plan details" link (it opens Edit plan) while any is unset. Tests: `plan_screen_test` S09-7. Shots: `30-plan`.
+- **S09-8:** Each row on "Pick a practice" now shows its progress in the shown year ("30 of 60 acres", "Done", "No entries"), then its location. "Recent" holds three (`maxRecentPractices`). Tests: `log_work_test` S09-8, Recent pins updated. Shots: `10-log-pick-practice`.
+- **S09-9:** "All reminders", "Monthly summary only" and "None" (`ReminderChoice`) map onto the keys stored today, with no new stored value. Monthly only means `onlyMonthly` is on. None means every kind is off. All means `onlyMonthly` is off and the kinds keep their stored values (or all are switched on when coming from None). The kinds show only under "All reminders", and the day and time show while the monthly one is on. Time rows show a clock icon (`TimeOfDayTile`, which the chore editor also uses). Tests: `reminder_settings_test` and `reminders_screen_test` S09-9; the AC2 tests were rewritten for the choice. Shots: `71-reminders`, `35-chore-new`.
+- **S09-10:** Home with no property shows a welcome (`features/home/welcome.dart`): the app's name, "Track your wildlife plan and build the yearly report.", the three steps and "Add property". The other tabs keep "Add a property to get started". Tests: `dashboard_test` S09-10; first-run pins updated. Shots: `90-empty-home`.
 
 ## Open questions

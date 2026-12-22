@@ -394,4 +394,31 @@ void main() {
       expect(await sweep.run(), isEmpty);
     });
   });
+
+  group('S09-5: receipts and documents counted by entry', () {
+    test('S09-5: each entry with live receipts or documents, by entry id; '
+        'removed ones aren\'t counted', () async {
+      final a = doc(propertyId, name: 'a.pdf');
+      final b = doc(propertyId, name: 'b.pdf');
+      final first = await entries.add(
+        fields(),
+        documentChanges: DocumentChanges(added: [a, b]),
+      );
+      final second = await entries.add(
+        fields(),
+        documentChanges: DocumentChanges(added: [doc(propertyId)]),
+      );
+      await entries.add(fields());
+      await entries.update(
+        first.id,
+        fields(),
+        featureIds: const [],
+        documentChanges: DocumentChanges(removed: {b.id}),
+      );
+      expect(await data.data.documents.watchCountsByEntry(propertyId).first, {
+        first.id: 1,
+        second.id: 1,
+      });
+    });
+  });
 }

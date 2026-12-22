@@ -217,9 +217,13 @@ void main() {
   });
 
   group('QA S03-4 AC2: "Only the monthly plan notification"', () {
-    testWidgets('QA S03-4 AC2: on, across a restart: monthly shows on and '
-        'can\'t be changed, the others keep their values disabled; turned '
-        'off, monthly stays on (assumption 1)', (tester) async {
+    // S09-9 (2026-12-21; P5): "Only the monthly plan notification" is now
+    // the choice "Monthly summary only", on the same stored key; the kinds
+    // it turns off are hidden instead of disabled, and keep their values.
+    testWidgets('QA S03-4 AC2 (S09-9): "Monthly summary only", across a '
+        'restart: the monthly one is stored on and its day and time show, '
+        'the kinds are hidden with their values kept; "All reminders" '
+        'brings them back as they were (assumption 1)', (tester) async {
       final app = await _appWithProperty();
       await app.settings.setValues({
         ReminderSettingKeys.monthly: 'false',
@@ -229,9 +233,13 @@ void main() {
       await pumpTall(app, tester);
       await openReminders(tester);
       expect(isOn(tester, monthlyLabel), isFalse);
-      await tester.tap(find.text(onlyMonthlyLabel));
+      await tester.tap(find.text(ReminderChoice.monthlyOnly.label));
       await tester.pumpAndSettle();
       expect(await app.settings.getValue(ReminderSettingKeys.monthly), 'true');
+      expect(
+        await app.settings.getValue(ReminderSettingKeys.onlyMonthly),
+        'true',
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(
@@ -242,35 +250,36 @@ void main() {
       );
       await tester.pumpAndSettle();
       await openReminders(tester);
-      expect(isOn(tester, onlyMonthlyLabel), isTrue);
-      expect(isOn(tester, monthlyLabel), isTrue);
-      expect(isEnabled(tester, monthlyLabel), isFalse);
-      expect(isOn(tester, windowOpensLabel), isTrue);
-      expect(isOn(tester, windowMidpointLabel), isFalse);
-      expect(isOn(tester, choresLabel), isFalse);
+      final group = tester.widget<RadioGroup<ReminderChoice>>(
+        find.byType(RadioGroup<ReminderChoice>),
+      );
+      expect(group.groupValue, ReminderChoice.monthlyOnly);
+      expect(
+        find.byKey(const ValueKey('reminders-monthly-time')),
+        findsOneWidget,
+      );
       for (final label in [
+        monthlyLabel,
         windowOpensLabel,
         windowMidpointLabel,
         windowClosingLabel,
         reportDueLabel,
         choresLabel,
       ]) {
-        expect(isEnabled(tester, label), isFalse, reason: label);
+        expect(find.text(label), findsNothing, reason: label);
       }
-      // Tapping a disabled switch changes nothing.
-      await tester.tap(find.text(windowOpensLabel));
-      await tester.pumpAndSettle();
       expect(
         await app.settings.getValue(ReminderSettingKeys.windowOpens),
         'true',
       );
 
-      await tester.tap(find.text(onlyMonthlyLabel));
+      await tester.tap(find.text(ReminderChoice.all.label));
       await tester.pumpAndSettle();
       expect(isOn(tester, monthlyLabel), isTrue);
       expect(isEnabled(tester, monthlyLabel), isTrue);
       expect(isOn(tester, windowMidpointLabel), isFalse);
       expect(isEnabled(tester, windowMidpointLabel), isTrue);
+      expect(isOn(tester, choresLabel), isFalse);
     });
   });
 
@@ -406,8 +415,12 @@ void main() {
         await openReminders(tester);
         expect(find.text(notificationsOffText), findsOneWidget);
         await _guidelines(tester, 'Reminders');
-        await tapVisible(tester, find.text(onlyMonthlyLabel));
-        expect(isOn(tester, onlyMonthlyLabel), isTrue);
+        // S09-9 (2026-12-21): the choice that was this switch.
+        await tapVisible(tester, find.text(ReminderChoice.monthlyOnly.label));
+        expect(
+          await app.settings.getValue(ReminderSettingKeys.onlyMonthly),
+          'true',
+        );
         await _guidelines(tester, 'Reminders, only monthly');
         await tester.scrollUntilVisible(
           find.text(remindersFooter),

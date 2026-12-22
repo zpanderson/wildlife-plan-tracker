@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_routes.dart';
+import '../app/app_theme.dart';
 import '../app/census_providers.dart';
 import '../data/entry_service.dart' show EntryService;
 import '../data/providers.dart';
@@ -13,6 +14,14 @@ import '../domain/entry_list.dart';
 import '../domain/retired_practices.dart';
 import 'entry_texts.dart';
 import 'status_pill.dart';
+
+/// What a screen reader says for the photo mark (S09-5): "2 photos".
+String photosMarkLabel(int count) => '$count photo${count == 1 ? '' : 's'}';
+
+/// What a screen reader says for the paperclip mark (S09-5): "1 receipt or
+/// document", "3 receipts or documents".
+String documentsMarkLabel(int count) =>
+    count == 1 ? '1 receipt or document' : '$count receipts or documents';
 
 /// Opens the Entry screen of [entryId] (S02-14 AC1) from Entries, or from
 /// Home's "Recent entries" (S02-18). When the entry is deleted there, it
@@ -66,10 +75,23 @@ void offerUndoOfDelete(
 /// "Unplanned", "Outside plan years" and "Late" chips. Tapping it opens the Entry screen (S02-14 AC1), from the
 /// Entries tab and from Home's "Recent entries" (S02-18 AC11), with "Undo"
 /// after a delete.
+///
+/// S09-5 (E1): the practice is the title, then one gray line, "Aug 12 ·
+/// Census counts", then the census line, and a camera or paperclip mark
+/// with its count when the entry has [photos] or [documents].
 class EntryTile extends ConsumerWidget {
-  const EntryTile({super.key, required this.row});
+  const EntryTile({
+    super.key,
+    required this.row,
+    this.photos = 0,
+    this.documents = 0,
+  });
 
   final EntryRow row;
+
+  /// How many photos and receipts or documents the entry has (S09-5).
+  final int photos;
+  final int documents;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -94,15 +116,41 @@ class EntryTile extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(row.dateLabel, style: secondary),
-                  Text(row.title, style: theme.textTheme.bodyLarge),
-                  Text(row.activity.label, style: secondary),
+                  Text(row.title, style: theme.rowTitleText),
+                  Text(
+                    row.detailLine,
+                    key: ValueKey('tile-detail-${row.entry.id}'),
+                    style: secondary,
+                  ),
                   // S07-7 AC10: a census entry's counts or harvest.
                   if (row.censusLine case final line?)
                     Text(
                       line,
                       key: ValueKey('entry-census-${row.entry.id}'),
                       style: theme.textTheme.bodyMedium,
+                    ),
+                  if (photos > 0 || documents > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(
+                        spacing: 12,
+                        children: [
+                          if (photos > 0)
+                            _Mark(
+                              key: ValueKey('tile-photos-${row.entry.id}'),
+                              icon: Icons.photo_camera_outlined,
+                              count: photos,
+                              label: photosMarkLabel(photos),
+                            ),
+                          if (documents > 0)
+                            _Mark(
+                              key: ValueKey('tile-documents-${row.entry.id}'),
+                              icon: Icons.attach_file,
+                              count: documents,
+                              label: documentsMarkLabel(documents),
+                            ),
+                        ],
+                      ),
                     ),
                   if (inProgress ||
                       row.isUnplanned ||
@@ -168,6 +216,38 @@ class EntryTile extends ConsumerWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A small mark with its count: a camera or a paperclip (S09-5).
+class _Mark extends StatelessWidget {
+  const _Mark({
+    super.key,
+    required this.icon,
+    required this.count,
+    required this.label,
+  });
+
+  final IconData icon;
+  final int count;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 4),
+          Text('$count', style: theme.secondaryText),
+        ],
       ),
     );
   }

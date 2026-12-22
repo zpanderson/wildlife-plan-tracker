@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/data/watch_providers.dart';
 import '../../core/domain/agenda.dart';
 import '../../core/widgets/entry_tile.dart';
 import '../../core/widgets/schedule_widgets.dart';
@@ -34,6 +35,11 @@ class RecentEntriesSection extends ConsumerWidget {
         .watch(entryRowsProvider((propertyId: propertyId, year: year)))
         .value;
     if (rows == null || rows.isEmpty) return const SizedBox.shrink();
+    // The entries' photo and receipt marks (S09-5).
+    final photos =
+        ref.watch(entryPhotoCountsProvider(propertyId)).value ?? const {};
+    final documents =
+        ref.watch(entryDocumentCountsProvider(propertyId)).value ?? const {};
     return Column(
       key: const ValueKey('recent-entries'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -42,7 +48,12 @@ class RecentEntriesSection extends ConsumerWidget {
         const ScheduleSectionTitle(recentEntriesTitle),
         ScheduleCard(
           children: [
-            for (final row in rows.take(maxRecentEntries)) EntryTile(row: row),
+            for (final row in rows.take(maxRecentEntries))
+              EntryTile(
+                row: row,
+                photos: photos[row.entry.id] ?? 0,
+                documents: documents[row.entry.id] ?? 0,
+              ),
           ],
         ),
         Align(

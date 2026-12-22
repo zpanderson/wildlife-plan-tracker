@@ -439,28 +439,56 @@ class _EntryDetails extends StatelessWidget {
         ?_field('cost', EntryTexts.cost, detail.costText),
         ?_field('performed-by', EntryTexts.performedBy, detail.performedBy),
         ?_field('notes', EntryTexts.notes, detail.notes),
-        ?_field('version', EntryTexts.planVersion, detail.versionText),
         census,
         location,
         ?photos,
         ?documents,
         const Divider(height: 32),
-        Text(
-          detail.loggedText,
-          key: const ValueKey('entry-logged'),
-          style: secondary,
-        ),
-        // S03-19 AC6: under "Logged by You on …".
-        if (site != null) LoggedSiteLine(site),
-        if (changed != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              changed,
-              key: const ValueKey('entry-changed'),
-              style: secondary,
-            ),
+        // S09-6 (E4): the record's own details in one small gray block at
+        // the foot, below the work.
+        Semantics(
+          container: true,
+          child: Column(
+            key: const ValueKey('entry-record-details'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  EntryTexts.recordDetails,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                key: const ValueKey('entry-field-version'),
+                spacing: 8,
+                children: [
+                  Text(EntryTexts.planVersion, style: secondary),
+                  Text(detail.versionText, style: secondary),
+                ],
+              ),
+              Text(
+                detail.loggedText,
+                key: const ValueKey('entry-logged'),
+                style: secondary,
+              ),
+              // S03-19 AC6: under "Logged by You on …".
+              if (site != null) LoggedSiteLine(site),
+              if (changed != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    changed,
+                    key: const ValueKey('entry-changed'),
+                    style: secondary,
+                  ),
+                ),
+            ],
           ),
+        ),
       ],
     );
   }
