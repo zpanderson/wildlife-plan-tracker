@@ -100,3 +100,124 @@ rewrites, read) and probe 2 (this test).
 
 Sprint 9 added none and removed none. The seven from Sprint 7 listed in
 `sprint-08-report.md` remain.
+
+## Round 1, part B: S09-1 to S09-4 (2026-12-22, commit 0800a0f)
+
+This round covers Developer 1's four stories. It also checks the part A
+follow-ups (c0d3604). A fresh set of 96 shots was rendered and all passed.
+Light shots checked: 40, 41, 42, 51 to 54, 85 and 92; dark: 40.
+
+| Story | Findings | Evidence | Result |
+| --- | --- | --- | --- |
+| S09-1 Map controls | M1, M4, M5, R2 | `map_layers_button_test`: one "Layers" button with its word, 48 dp, opening one sheet with the filters, "Legend", "Zoom buttons" and "Saved imagery"; locate and "Whole property" one size and one style. `core/map/map_credit_test`: the credit is one line with an "i". The saved imagery tests were moved to "Layers" (below). Shot 40. | PASS, Done |
+| S09-2 Feature sheet | M2, M3 | `feature_sheet_actions_test`: "Log work here" full width, then Edit, Move and History at 48 dp or more; "Remove" inside Edit, which still asks; no "No practice"; the coordinates small at the foot, with a copy button. Shots 41, 42. | PASS, Done |
+| S09-3 Property details | R1, R2 | `property_cards_test` S09-3: six cards, "Add …" links, no "Saved imagery". Shots 51 to 53. The Owners card still lists unset rows (D09-1). | FAIL, Failed QA (D09-1) |
+| S09-4 Property form | R3 | `property_cards_test` S09-4: Land open; the other folds closed, opened when they hold data, remembered as `moreDetails.propertyDistrict`, `propertyOwners` and `propertyReport` in `local_settings`; an error opens every card and nothing is saved; the four helpers are 60 characters or fewer. QA's new test adds that the error is brought into view on a phone. No table, schema or migration changed (D6). Shots 54, 85. CI failed three property form tests (D09-2). | FAIL, Failed QA (D09-2) |
+
+### Defects
+
+**D09-1 (S09-3, minor): the Owners card on Property details shows unset
+rows.** Steps: open Property details for a property whose owner has no
+mailing address or phone (the demo's "Dale and Ruth Whitaker", shots 51
+and 52).
+- Expected (S09-3, R1): unset rows are hidden behind one "Add …" link for
+  the card, for example "Add mailing address and phone", which opens Edit.
+- Actual: the card shows "No mailing address" and "No phone" under the
+  name, and it has no "Add …" link.
+- Cause: `_OwnerItem` in `property_details_screen.dart` (S03-29 AC13's
+  wording). S09-3 replaces that wording on this screen.
+- Test gap: the S09-3 test checks the Owners link only for a property with
+  no owners.
+
+**D09-2 (S09-4, blocks Done): CI on 0800a0f failed three property form
+tests.** CI found these, not QA:
+- `save_busy_test` S04-34 AC10;
+- `s04_34_forms_round25_qa_test` AC10;
+- `system_bar_shell_keyboard_test` S04-43 AC2 (padding).
+
+Developer 1 is fixing them. QA did not reproduce them, as asked. S09-4 is
+retested once they pass.
+
+### Checks the coordinator asked for
+
+- **S09-1: "Layers" in the app bar, not on the map.** M4's intent still
+  holds, so it is not failed. M4 asked for one control in place of the two
+  unlabeled icons, easy to find. "Layers" is one button with its word, in
+  the same place on both maps, and the property's name still shows whole
+  at 393 dp (QA's Sprint 8 test was updated to pin this). The story said
+  "on the map". Developer 1's reason holds: D47 measures the map's button
+  stack, and another button there pushes the last one off short maps for
+  zoom-button users.
+- **S09-1: saved imagery moved without loss.** `SavedImagerySection` is
+  unchanged. It moved from Property details to the property map's "Layers"
+  with the property's id, so it saves, shows progress, stops and clears.
+  On the "All properties" map it has no property, so it only shows and
+  clears, as before. Property details no longer has it: it was a section,
+  not a route, so there is no route to redirect. Its seven test files now
+  open "Layers" and keep their assertions. One assertion became
+  conditional: in `save_imagery_round5_qa_test`, "Draw the property
+  boundary …" can't show here, because the map already has the boundary.
+  Starting, stopping, the connection and the resume are still pinned.
+- **S09-4: Save with an error, and fold state.**
+  - *Error reveal (probe 1).* QA's test "QA S09-4 R3 (NFR-15)" uses a
+    phone-sized screen. With an error in a closed "Owners" and the form
+    scrolled to the top, Save opens the card, brings the field with its
+    error between the app bar and the Save bar, and saves nothing.
+  - *Fold state.* It is kept in `local_settings` under
+    `moreDetails.<form>`, as in Sprint 8. No database field was added.
+- **Changed tests (probe 2, read).** Six test files have fewer `expect`
+  lines than before; each removed assertion was replaced.
+  - `county_lines_test` now opens "Layers" and checks the zoom switch and
+    the missing county lines switch there (O44).
+  - `zoom_buttons_test` (QA's): "Layers" is in the app bar and the name is
+    whole.
+  - `empty_card_layout_qa_test` and `map_overlays_test`: the one-line
+    credit gives the cards more room. The new numbers are pinned (27 and
+    19 dp spare; a 9 dp scroll). "Clear" is no longer under the chip and
+    still works.
+  - The saved imagery files are covered above.
+- **Part A observations 1 and 3 (c0d3604): fixed.**
+  - *Observation 1.* "All reminders" now turns every kind on when only
+    the monthly one is on (`reminder_settings_test`).
+  - *Observation 3.* Each ratio cell holds the ratio with "4 bucks, 11
+    does" under it. The season line sits above the table, and the block
+    under it is "Season notes" (shots 21, 22). QA's 320 dp test still
+    passes.
+
+### Observations (user-visible)
+
+4. **The Documents card has extra space at its top.** On Property details
+   its heading sits about 16 dp lower than in the other cards (shots 52,
+   53). The card's first child, the photo storage line, takes room even
+   when it shows nothing. Suggestion: make `PhotoStorageSection` build
+   nothing when there is nothing to say, or let the card's own heading be
+   "Documents".
+5. **The property form's cards are tight.** With 8 dp inside the cards,
+   the card outline nearly touches each field's outline, so the edges look
+   doubled (shots 54, 85). The wildlife acres explanation for the Edwards
+   Plateau is still four lines; R3 asked for shorter explanations.
+   Suggestion: in the form, either drop the card outline and keep the
+   headings, or use 16 dp inside and accept slightly narrower fields.
+   Shorten that explanation to one line with the rest behind "More".
+
+### QA's test (round 1, part B)
+
+`property_cards_test.dart`, group "QA Sprint 9 round 1, part B
+(2026-12-22)": one test (T1). It adds no test file import (T2). Two
+probes were used (the error reveal and the read of the changed tests); D09-1
+was found by reading the code and screenshots.
+
+### Runs (part B)
+
+- `flutter analyze`: no issues.
+- Focused, UTC: 4283 passed, 1 skipped, 0 failed. The files run were
+  `test/features/map`, `test/features/properties`, `test/core/map`,
+  `test/core/widgets`, `reminder_settings`, `reminders_screen`,
+  `herd_figures_view` and its QA test, `season_view`, `system_bar_guard`,
+  `core/system_bar_scan` and `layers`.
+- The three tests in D09-2 are outside that set. There were no shard runs.
+- No date-related logic changed in part B, so no other time zones were run.
+
+### T3 (part B)
+
+No "(as built)" test was added or removed.
