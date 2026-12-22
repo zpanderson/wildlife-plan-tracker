@@ -230,4 +230,58 @@ void main() {
       }
     });
   });
+
+  group('QA Sprint 9 round 1, part B (2026-12-22)', () {
+    testWidgets('QA S09-4 R3 (NFR-15): on a phone-sized screen, Save with an '
+        'error in a closed "Owners" opens every card and brings the field '
+        'with the error into view, above the Save bar', (tester) async {
+      tester.view.physicalSize = const Size(393 * 3, 851 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final app = TestApp(moreDetailsOpen: false);
+      final property = await app.addProperty(
+        'Home Ranch',
+        owners: const ['Pat Roe'],
+      );
+      await openEdit(tester, app, property);
+      final long = 'P' * 101;
+      await tester.ensureVisible(find.widgetWithText(TextFormField, 'Pat Roe'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Pat Roe'),
+        long,
+      );
+      await tester.pumpAndSettle();
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('property-form-propertyOwners-toggle')),
+      );
+      expect(_open(tester, 'propertyOwners'), isFalse);
+      // Back to the top of the form, far from the owner's field.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+      await tester.pumpAndSettle();
+
+      await saveForm(tester);
+      expect(find.byType(PropertyFormScreen), findsOneWidget);
+      expect(_open(tester, 'propertyOwners'), isTrue);
+      final field = find.widgetWithText(TextFormField, long);
+      expect(field, findsOneWidget);
+      final rect = tester.getRect(field);
+      final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
+      final appBar = tester.getRect(find.byType(AppBar));
+      expect(rect.top, greaterThanOrEqualTo(appBar.bottom - 1));
+      expect(rect.bottom, lessThanOrEqualTo(save.top + 1));
+      final error = tester
+          .widget<TextField>(
+            find.descendant(of: field, matching: find.byType(TextField)),
+          )
+          .decoration
+          ?.errorText;
+      expect(error, isNotNull);
+      expect(
+        (await app.owners.getForProperty(property.id)).single.name,
+        'Pat Roe',
+      );
+    });
+  });
 }
