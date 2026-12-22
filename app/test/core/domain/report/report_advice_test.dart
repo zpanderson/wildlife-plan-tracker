@@ -512,6 +512,7 @@ void main() {
       expect(
         _texts(reportAdvice(away, today: reportToday, pdfsGoIn: pdfsGoIn)),
         [
+          // S10-6 (2026-12-22): the gully's seed mix and total acres.
           gullyMissing,
           "2 documents aren't on this phone and will only be listed.",
           if (!pdfsGoIn)

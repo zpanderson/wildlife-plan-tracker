@@ -355,6 +355,46 @@ void main() {
       expect(setupLinesText(item), 'Fenced, Irrigated');
     });
 
+    test('S10-6: with no line missing, the note counts the entries that '
+        'could say more, "1 entry" and "3 entries"; none once every entry '
+        'has, or a person typed the line', () {
+      String? note({required List<String> answered, String? typed}) {
+        final form = _form(
+          [_warm],
+          [
+            for (final (i, id) in ['a', 'b', 'c', 'd'].indexed)
+              workEntry(id, _d(4, 12 + i), practice: _warm, amount: 2),
+          ],
+          details: {
+            for (final id in answered) id: {'food_plot.crops': 'Milo'},
+          },
+          answers: {
+            foodKey('fenced'): 'no',
+            foodKey('irrigated'): 'no',
+            foodKey('warm_season.crops'): ?typed,
+          },
+        );
+        expect(_missing(form), isEmpty);
+        final advice = missingDetailsAdvice(form);
+        if (advice != null) {
+          // Never the advice amber: some work has no answer to give.
+          expect(advice, Advice.note(advice.text));
+          expect(advice.level, AdviceLevel.info);
+        }
+        return advice?.text;
+      }
+
+      expect(note(answered: ['a']), '3 entries could say more about the work.');
+      expect(
+        note(answered: ['a', 'b', 'd']),
+        '1 entry could say more about the work.',
+      );
+      expect(note(answered: ['a', 'b', 'c', 'd']), isNull);
+      for (final typed in ['Milo, all season', '']) {
+        expect(note(answered: const [], typed: typed), isNull);
+      }
+    });
+
     test('S10-6: one note under Part I\'s, with how many lines; none when '
         'nothing is missing', () {
       expect(
