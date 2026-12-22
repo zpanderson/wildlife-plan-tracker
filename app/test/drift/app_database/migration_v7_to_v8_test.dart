@@ -362,7 +362,7 @@ void main() {
       entryId,
       const DetailChanges(
         now: {'brush.method': '["dozer"]'},
-        kinds: {'brush.method': DetailValueKind.choices},
+        kinds: {'brush.method': DetailKind.choices},
       ),
     );
     expect(await details.forEntries([entryId, goneId]), {
@@ -502,10 +502,7 @@ void main() {
       entryId,
       const DetailChanges(
         now: {'food_plot.crops': 'Milo, cowpeas', 'a.b': 'gone'},
-        kinds: {
-          'food_plot.crops': DetailValueKind.text,
-          'a.b': DetailValueKind.text,
-        },
+        kinds: {'food_plot.crops': DetailKind.text, 'a.b': DetailKind.text},
       ),
     );
     await source.db.customStatement(

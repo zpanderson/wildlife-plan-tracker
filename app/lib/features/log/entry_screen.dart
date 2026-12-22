@@ -5,12 +5,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/app_theme.dart';
 import '../../core/app/census_providers.dart';
+import '../../core/catalog/work_details_provider.dart';
 import '../../core/data/database.dart';
 import '../../core/data/document_providers.dart';
 import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
+import '../../core/domain/details/entry_answers.dart';
 import '../../core/domain/entry_detail.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/logged_site.dart';
@@ -100,6 +103,19 @@ class _EntryScreenState extends ConsumerState<EntryScreen>
         ),
       ),
     );
+  }
+
+  /// "Details" (S10-5): what was said about the job, each answered question
+  /// with its answer in the file's order, whatever the entry's practice is
+  /// today; null with none, or while they load.
+  Widget? _answers(LogEntry entry) {
+    final answers = ref.watch(entryAnswersProvider(entry.id)).value;
+    final details = ref.watch(workDetailsProvider).value;
+    if (answers == null || details == null) return null;
+    final read = readAnswers(details, answers);
+    final unread = unreadableAnswerCount(details, answers);
+    if (read.isEmpty && unread == 0) return null;
+    return _Answers(read: read, unread: unread);
   }
 
   /// Opens the viewer at [item], in its saved mode (S03-16 AC6, AC9).
@@ -219,6 +235,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen>
               )
             : null,
         detail: shown.detail,
+        answers: _answers(entry),
         // S07-7 AC8: a census entry's counts, under its fields.
         census: CensusEntryView(
           entryId: entry.id,
@@ -333,6 +350,7 @@ class _EntryDetails extends StatelessWidget {
   const _EntryDetails({
     this.continueCounting,
     required this.detail,
+    this.answers,
     required this.census,
     required this.location,
     this.loggedSite,
@@ -345,6 +363,9 @@ class _EntryDetails extends StatelessWidget {
   final Widget? continueCounting;
 
   final EntryDetail detail;
+
+  /// "Details" (S10-5), or null with none.
+  final Widget? answers;
 
   /// A census entry's part (S07-7 AC8); it shows nothing for a plain entry.
   final Widget census;
@@ -439,6 +460,7 @@ class _EntryDetails extends StatelessWidget {
         ?_field('cost', EntryTexts.cost, detail.costText),
         ?_field('performed-by', EntryTexts.performedBy, detail.performedBy),
         ?_field('notes', EntryTexts.notes, detail.notes),
+        ?answers,
         census,
         location,
         ?photos,
@@ -500,6 +522,50 @@ class _EntryDetails extends StatelessWidget {
       key: ValueKey('entry-field-$key'),
       label: label,
       value: value,
+    );
+  }
+}
+
+/// The "Details" block (S10-5; log details design 6.9).
+class _Answers extends StatelessWidget {
+  const _Answers({required this.read, required this.unread});
+
+  final List<DetailAnswer> read;
+
+  /// How many answers this build can't read, wholly or in part.
+  final int unread;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('entry-details'),
+      padding: const EdgeInsets.only(top: AppSpace.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(EntryTexts.details, style: theme.sectionText),
+          ),
+          const SizedBox(height: AppSpace.s),
+          for (final answer in read)
+            _Field(
+              key: ValueKey('entry-detail-${answer.question.detailKey}'),
+              label: answer.question.label,
+              value: answer.text,
+            ),
+          if (unread > 0)
+            Padding(
+              key: const ValueKey('entry-details-unread'),
+              padding: const EdgeInsets.only(bottom: AppSpace.m),
+              child: Text(
+                EntryTexts.newerAnswers(unread),
+                style: theme.secondaryText,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

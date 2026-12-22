@@ -293,6 +293,7 @@ class CountPart extends CensusPart {
       ),
     slots.performedBy,
     Padding(padding: const EdgeInsets.only(bottom: 16), child: build(context)),
+    slots.details,
     slots.notes,
     slots.photos,
     slots.moreDetails,

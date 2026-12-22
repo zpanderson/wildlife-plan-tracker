@@ -14,11 +14,11 @@ import '../../support/census_helpers.dart';
 import '../../support/write_refusal_matchers.dart';
 
 const _kinds = {
-  'food_plot.crops': DetailValueKind.text,
-  'food_plot.acres': DetailValueKind.number,
-  'food_plot.planted': DetailValueKind.yesNo,
-  'brush.pattern': DetailValueKind.choice,
-  'brush.method': DetailValueKind.choices,
+  'food_plot.crops': DetailKind.text,
+  'food_plot.acres': DetailKind.number,
+  'food_plot.planted': DetailKind.yesNo,
+  'brush.pattern': DetailKind.choice,
+  'brush.method': DetailKind.choices,
 };
 
 DetailChanges _changes(
@@ -202,13 +202,13 @@ void main() {
         'a question of no known kind are refused as invalid, and the entry '
         "isn't written either", () async {
       for (final (key, value, kind) in [
-        ('crops', 'Milo', DetailValueKind.text),
-        ('food_plot.crops', 'x' * 201, DetailValueKind.text),
-        ('food_plot.acres', '-1', DetailValueKind.number),
-        ('food_plot.acres', '1000000001', DetailValueKind.number),
-        ('food_plot.planted', 'maybe', DetailValueKind.yesNo),
-        ('brush.pattern', 'A b', DetailValueKind.choice),
-        ('brush.method', 'dozer', DetailValueKind.choices),
+        ('crops', 'Milo', DetailKind.text),
+        ('food_plot.crops', 'x' * 201, DetailKind.text),
+        ('food_plot.acres', '-1', DetailKind.number),
+        ('food_plot.acres', '1000000001', DetailKind.number),
+        ('food_plot.planted', 'maybe', DetailKind.yesNo),
+        ('brush.pattern', 'A b', DetailKind.choice),
+        ('brush.method', 'dozer', DetailKind.choices),
         ('brush.method', '["dozer"]', null),
       ]) {
         await expectLater(
@@ -216,7 +216,7 @@ void main() {
             fields,
             detailChanges: DetailChanges(
               now: {'food_plot.other': 'fine', key: value},
-              kinds: {'food_plot.other': DetailValueKind.text, key: ?kind},
+              kinds: {'food_plot.other': DetailKind.text, key: ?kind},
             ),
           ),
           throwsRefused(WriteRefusalReason.invalid),
@@ -282,21 +282,19 @@ void main() {
         "that one changed: another phone's and an unknown option "
         'stay', () async {
       final entry = await c.entryService.add(fields);
-      await otherPhones(entry.id, 'brush.method', '["Laser 2","dozer"]');
+      await otherPhones(entry.id, 'brush.method', '["dozer","laser"]');
       final opened = await of(entry.id);
       // Meanwhile another writer adds chain.
       await details.applyChanges(
         entry.id,
-        _changes({
-          'brush.method': '["Laser 2","chain","dozer"]',
-        }, opened: opened),
+        _changes({'brush.method': '["chain","dozer","laser"]'}, opened: opened),
       );
       await details.applyChanges(
         entry.id,
-        _changes({'brush.method': '["Laser 2","chemical"]'}, opened: opened),
+        _changes({'brush.method': '["chemical","laser"]'}, opened: opened),
       );
       expect(await of(entry.id), {
-        'brush.method': '["Laser 2","chain","chemical"]',
+        'brush.method': '["chain","chemical","laser"]',
       });
     });
   });

@@ -159,6 +159,7 @@ class ObservationPart extends CensusPart {
       padding: const EdgeInsets.only(bottom: 16),
       child: _part(context, locationOnMap: slots.locationOnMap),
     ),
+    slots.details,
     slots.date,
     slots.performedBy,
     slots.notes,

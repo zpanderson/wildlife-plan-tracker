@@ -179,6 +179,45 @@ String? chosenDetail(
   return _choicesValue(keys);
 }
 
+/// [value] in the one written form of [kind], for the write path to store
+/// and to compare (S10-1): trimmed, a number and a list of options as
+/// [typedDetail] and [chosenDetail] write them; null when it is empty. A
+/// value not of [kind]'s shape comes back trimmed, for
+/// [isStoredDetailValue] to refuse.
+String? storedDetailValue(DetailKind kind, String? value) {
+  final text = value == null ? null : trimToNull(value);
+  if (text == null) return null;
+  switch (kind) {
+    case DetailKind.text || DetailKind.yesNo || DetailKind.choice:
+      return text;
+    case DetailKind.number:
+      return _canonicalNumber(text) ?? text;
+    case DetailKind.choices:
+      final keys = _chosenKeys(kind, text);
+      return keys == null ? text : _choicesValue(keys);
+  }
+}
+
+/// The [DetailKind.choices] answer to store when a form that opened with
+/// [opened] now shows [now] and the row holds [stored] (S10-1): the stored
+/// list with the options the form added and removed (D16, D41), so an option
+/// another phone added meanwhile, or this build doesn't know, stays. A
+/// [stored] value that can't be read as a list gives way to [now].
+String? mergeDetailChoices({
+  required String? stored,
+  required String? opened,
+  required String? now,
+}) {
+  Set<String>? keys(String? value) => _chosenKeys(DetailKind.choices, value);
+  final after = keys(now) ?? const {};
+  final before = keys(opened) ?? const {};
+  final kept = keys(stored);
+  if (kept == null) return _choicesValue(after);
+  return _choicesValue(
+    {...kept, ...after.difference(before)}..removeAll(before.difference(after)),
+  );
+}
+
 /// The one written form of a [DetailKind.choices] answer: sorted, each once,
 /// null when empty.
 String? _choicesValue(Set<String> keys) =>

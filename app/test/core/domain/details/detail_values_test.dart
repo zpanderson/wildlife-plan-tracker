@@ -1,5 +1,6 @@
 // S10-2: reading, writing, checking and showing one stored answer
-// (docs/design/log-details.md 6.1 and 6.10).
+// (docs/design/log-details.md 6.1 and 6.10), and what the write path stores
+// and compares (S10-1).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/details/detail_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/details/work_details.dart';
@@ -273,6 +274,98 @@ void main() {
     });
   });
 
+  group('S10-1: the write path (6.1, 6.10)', () {
+    test('S10-1: each kind has one written form, and blank is not '
+        'answered', () {
+      for (final (kind, given, written) in [
+        (DetailKind.text, '  Milo, cowpeas \n', 'Milo, cowpeas'),
+        (DetailKind.number, ' 2.50 ', '2.5'),
+        (DetailKind.number, '2.0', '2'),
+        (DetailKind.number, '000', '0'),
+        (DetailKind.number, '100', '100'),
+        (DetailKind.number, '0.0000001', '0.0000001'),
+        (DetailKind.number, '1,000', '1000'),
+        (DetailKind.yesNo, 'yes', 'yes'),
+        (DetailKind.choice, 'strips', 'strips'),
+        (DetailKind.choices, '["b","a","b"]', '["a","b"]'),
+        (DetailKind.choices, '[ "a" ]', '["a"]'),
+      ]) {
+        expect(storedDetailValue(kind, given), written, reason: given);
+        expect(isStoredDetailValue(kind, written), isTrue, reason: given);
+      }
+      expect(storedDetailValue(DetailKind.choices, '[]'), isNull);
+      for (final kind in DetailKind.values) {
+        for (final blank in [null, '', '  ', '\n']) {
+          expect(storedDetailValue(kind, blank), isNull);
+        }
+      }
+    });
+
+    test('S10-1: a value not of its kind\'s shape is refused, and the limits '
+        'themselves are taken', () {
+      bool taken(DetailKind kind, String value) =>
+          isStoredDetailValue(kind, storedDetailValue(kind, value)!);
+      // Characters as a person counts them: each of these is one.
+      expect(taken(DetailKind.text, '👨‍👩‍👧' * 200), isTrue);
+      expect(taken(DetailKind.number, '1000000000.00'), isTrue);
+      for (final (kind, value) in [
+        (DetailKind.text, 'x' * 201),
+        for (final value in [
+          '-1',
+          '+1',
+          '1e3',
+          'two',
+          '2 acres',
+          'NaN',
+          '1000000001',
+          '9' * 400,
+        ])
+          (DetailKind.number, value),
+        for (final value in ['Yes', 'true', '1', 'unknown'])
+          (DetailKind.yesNo, value),
+        for (final value in ['["strips"]', 'Strips', 'a b', 'a,b'])
+          (DetailKind.choice, value),
+        for (final value in [
+          'strips',
+          '{"a":1}',
+          '[1]',
+          '["a",null]',
+          '["a b"]',
+          '[""]',
+          '["a"',
+        ])
+          (DetailKind.choices, value),
+      ]) {
+        expect(taken(kind, value), isFalse, reason: '${kind.name} $value');
+      }
+    });
+
+    test('S10-1 (D16): a changed list is the stored one with the changed '
+        'options added or removed', () {
+      for (final (stored, opened, now, next) in [
+        // Nothing stored yet.
+        (null, null, '["b","a"]', '["a","b"]'),
+        // Another phone added z, and this form added b and removed a.
+        ('["a","z"]', '["a"]', '["b"]', '["b","z"]'),
+        // An option this build doesn't know stays.
+        ('["a","laser"]', '["a","laser"]', '["laser"]', '["laser"]'),
+        // Cleared: everything the form opened with goes.
+        ('["a","b"]', '["a","b"]', null, null),
+        ('["a","z"]', '["a"]', null, '["z"]'),
+        // Cleared meanwhile: only what the form added.
+        (null, '["a"]', '["a","b"]', '["b"]'),
+        // A value that can't be read as a list gives way to what was picked.
+        ('{"a":1}', '{"a":1}', '["b"]', '["b"]'),
+      ]) {
+        expect(
+          mergeDetailChoices(stored: stored, opened: opened, now: now),
+          next,
+          reason: '$stored, $opened -> $now',
+        );
+      }
+    });
+  });
+
   test('S10-2: a detail key is two lowercase words joined with a dot', () {
     for (final key in ['food_plot.crops', 'a.b2']) {
       expect(isWellFormedDetailKey(key), isTrue, reason: key);
@@ -286,6 +379,7 @@ void main() {
       '.b',
       '1a.b',
       'a b.c',
+      'food_plot.crops\n',
     ]) {
       expect(isWellFormedDetailKey(key), isFalse, reason: key);
     }
