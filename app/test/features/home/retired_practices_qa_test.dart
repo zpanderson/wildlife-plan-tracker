@@ -183,6 +183,12 @@ void main() {
       expect(appBarText('Entry'), findsOneWidget);
       expect(find.text('Apr 10, 2026'), findsOneWidget);
       expect(textsIn(tester, entryChips()), ['Retired']);
+      // S09-6 (2026-12-21; E4): in "Record details" at the foot.
+      await tester.scrollUntilVisible(
+        find.text('Version 1'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Version 1'), findsOneWidget);
 
       // Apr 10 to Aug 10: v2 doesn't have burning. S02-23 AC7: the advice

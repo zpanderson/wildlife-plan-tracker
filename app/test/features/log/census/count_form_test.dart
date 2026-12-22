@@ -24,9 +24,9 @@ import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart'
     show LoggedFix;
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
+import 'package:wildlife_plan_tracker/features/log/census/counts_table.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
-import 'package:wildlife_plan_tracker/features/log/census/counts_table.dart';
 
 import '../../../support/census_form_helpers.dart';
 import '../../../support/count_form_helpers.dart';

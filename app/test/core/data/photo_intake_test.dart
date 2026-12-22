@@ -18,8 +18,8 @@ import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/gallery_saver.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
-import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
 import '../../support/photo_fakes.dart';
 import '../domain/photos/photo_fixtures.dart';

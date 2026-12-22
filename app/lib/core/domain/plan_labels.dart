@@ -132,6 +132,10 @@ const workLoggedKeptMessage = 'Work already logged for it is kept.';
 /// Shown for an optional plan field that is empty.
 const notSetLabel = 'Not set';
 
+/// The Plan screen's link under its details while any is unset (S09-7,
+/// P2): it opens "Edit plan".
+const addPlanDetailsLabel = 'Add plan details';
+
 /// A dialog's button that changes nothing.
 const cancelLabel = 'Cancel';
 

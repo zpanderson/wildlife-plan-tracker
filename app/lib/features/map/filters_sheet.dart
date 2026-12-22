@@ -16,17 +16,20 @@ import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
 import '../../core/map/map_symbol_icon.dart';
+import '../../core/map/saved_imagery_section.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'legend_card.dart';
 import 'map_data.dart' show saveMapFilter;
-import 'map_layers_sheet.dart' show MapLayersTexts;
+import 'map_layers_sheet.dart' show MapLayersSwitches, MapLayersTexts;
 
 /// The map filters' texts (S03-13 AC1, AC2, AC5; S04-31 AC3).
 abstract final class MapFilterTexts {
-  /// The AppBar action's tooltip, and the sheet's title.
-  static const action = 'Filters';
-  static const title = 'Filters';
+  /// The map's "Layers" button's tooltip, and the sheet's title (S09-1,
+  /// M4: the filters are in "Layers" with the legend, the switches and
+  /// saved imagery; they were the AppBar's "Filters").
+  static const action = MapLayersTexts.title;
+  static const title = MapLayersTexts.title;
   static const activities = 'Activities';
   static const featureTypes = 'Feature types';
   static const points = 'Points';
@@ -92,7 +95,7 @@ Future<void> showMapFiltersSheet(
   required SymbolChoices choices,
   ValueChanged<String>? onMessage,
   Future<bool>? Function(MapFilter filter)? askBefore,
-  VoidCallback? onMapLayers,
+  VoidCallback? onLegend,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -104,7 +107,7 @@ Future<void> showMapFiltersSheet(
     choices: choices,
     onMessage: onMessage,
     askBefore: askBefore,
-    onMapLayers: onMapLayers,
+    onLegend: onLegend,
   ),
 );
 
@@ -118,7 +121,7 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
     required this.choices,
     this.onMessage,
     this.askBefore,
-    this.onMapLayers,
+    this.onLegend,
   });
 
   final String propertyId;
@@ -138,9 +141,9 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
   /// chips and the saved filter as they were.
   final Future<bool>? Function(MapFilter filter)? askBefore;
 
-  /// "Map layers" in the title row (S08-12; QA Sprint 8 observation 3):
-  /// the sheet closes and this opens the layers sheet. None: no button.
-  final VoidCallback? onMapLayers;
+  /// "Legend" (S09-1, M4): the sheet closes and this shows the legend over
+  /// the map. None (a tool's bar is up): the row is disabled.
+  final VoidCallback? onLegend;
 
   @override
   ConsumerState<MapFiltersSheet> createState() => _MapFiltersSheetState();
@@ -329,30 +332,15 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 16, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    MapFilterTexts.title,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: colors.onSurface,
-                    ),
-                  ),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+            child: Semantics(
+              header: true,
+              child: Text(
+                MapFilterTexts.title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: colors.onSurface,
                 ),
-                if (widget.onMapLayers case final onMapLayers?)
-                  // An icon with its name as the tooltip: it fits beside
-                  // the title at any text size.
-                  IconButton(
-                    key: const ValueKey('map-layers'),
-                    tooltip: MapLayersTexts.title,
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      onMapLayers();
-                    },
-                    icon: const Icon(Icons.layers),
-                  ),
-              ],
+              ),
             ),
           ),
           heading(MapFilterTexts.activities),
@@ -402,6 +390,32 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet>
               ),
             ),
           ),
+          // S09-1 (M4, R2): what the app bar's "Legend" and the "Map
+          // layers" sheet held, and saving this property's imagery, which
+          // was on Property details.
+          heading(MapLayersTexts.onTheMap),
+          ListTile(
+            key: const ValueKey('map-open-legend'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            leading: const Icon(Icons.legend_toggle),
+            title: const Text(MapLayersTexts.legend),
+            subtitle: const Text(MapLayersTexts.legendNote),
+            trailing: const Icon(Icons.chevron_right),
+            enabled: widget.onLegend != null,
+            onTap: switch (widget.onLegend) {
+              final onLegend? => () {
+                Navigator.of(context).pop();
+                onLegend();
+              },
+              null => null,
+            },
+          ),
+          MapLayersSwitches(
+            overview: false,
+            onFailed: (message) => _sheetMessenger.currentState?.show(message),
+          ),
+          const SizedBox(height: 8),
+          SavedImagerySection(inset: 24, propertyId: widget.propertyId),
         ],
       ),
     );

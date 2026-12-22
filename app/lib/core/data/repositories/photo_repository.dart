@@ -328,6 +328,27 @@ class PhotoRepository extends StampedRepository {
   Future<List<Photo>> _liveOn({String? entryId, String? featureId}) =>
       _onTarget(entryId: entryId, featureId: featureId).get();
 
+  /// How many live photos each of property [propertyId]'s entries has, by
+  /// entry id; an entry with none isn't listed (S09-5, the Entries list's
+  /// marks).
+  Stream<Map<String, int>> watchCountsByEntry(String propertyId) {
+    final photos = db.photos;
+    final count = photos.id.count();
+    final query = db.selectOnly(photos)
+      ..addColumns([photos.logEntryId, count])
+      ..where(
+        photos.propertyId.equals(propertyId) &
+            photos.logEntryId.isNotNull() &
+            photos.deletedAt.isNull(),
+      )
+      ..groupBy([photos.logEntryId]);
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows) row.read(photos.logEntryId)!: row.read(count)!,
+      },
+    );
+  }
+
   /// The entry's photos that aren't deleted, by position.
   Stream<List<Photo>> watchForEntry(String entryId) =>
       _onTarget(entryId: entryId).watch();

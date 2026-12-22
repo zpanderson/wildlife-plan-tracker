@@ -2,8 +2,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:wildlife_plan_tracker/app.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/reminder_settings.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chores_screen.dart';
 import 'package:wildlife_plan_tracker/features/settings/reminders_screen.dart';
@@ -53,7 +53,15 @@ void main() {
         '/settings/reminders',
       );
 
-      expect(isOn(tester, 'Only the monthly plan notification'), isFalse);
+      // S09-9 (2026-12-21; P5): "All reminders" chosen, not a switch.
+      expect(
+        tester
+            .widget<RadioGroup<ReminderChoice>>(
+              find.byType(RadioGroup<ReminderChoice>),
+            )
+            .groupValue,
+        ReminderChoice.all,
+      );
       expect(isOn(tester, 'Monthly plan notification'), isTrue);
       expect(find.text('Day of the month'), findsOneWidget);
       expect(
@@ -128,8 +136,11 @@ void main() {
     },
   );
 
+  // S09-9 (2026-12-21; P5): the switch is the choice "Monthly summary
+  // only" on the same key; the other kinds are hidden instead of disabled,
+  // and keep their values.
   testWidgets(
-    'S03-4 AC2: "Only the monthly plan notification" turns the monthly one on and disables the others, keeping their values',
+    'S03-4 AC2 (S09-9): "Monthly summary only" turns the monthly one on and hides the others, keeping their values',
     (tester) async {
       final app = await appWithProperty();
       await pumpTall(app, tester);
@@ -142,13 +153,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(isOn(tester, 'Monthly plan notification'), isFalse);
 
-      await tester.tap(find.text('Only the monthly plan notification'));
+      await tester.tap(find.text(ReminderChoice.monthlyOnly.label));
       await tester.pumpAndSettle();
-      expect(isOn(tester, 'Only the monthly plan notification'), isTrue);
-      expect(isOn(tester, 'Monthly plan notification'), isTrue);
       for (final label in otherSwitches) {
-        expect(isEnabled(tester, label), isFalse, reason: label);
+        expect(find.text(label), findsNothing, reason: label);
       }
+      expect(
+        find.byKey(const ValueKey('reminders-monthly-time')),
+        findsOneWidget,
+      );
+      final stored = await ReminderSettings.load(app.settings);
+      expect(stored.onlyMonthly, isTrue);
+      expect(stored.monthly, isTrue);
+      expect(stored.windowOpens, isTrue);
+      expect(stored.windowMidpoint, isFalse);
+      expect(stored.chores, isFalse);
+
+      await tester.tap(find.text(ReminderChoice.all.label));
+      await tester.pumpAndSettle();
       final expected = {
         windowOpensLabel: true,
         windowMidpointLabel: false,
@@ -158,24 +180,7 @@ void main() {
       };
       for (final MapEntry(:key, :value) in expected.entries) {
         expect(isOn(tester, key), value, reason: key);
-      }
-      // Disabled: tapping changes nothing.
-      await tester.tap(find.text('When a window opens'));
-      await tester.pumpAndSettle();
-      expect(isOn(tester, windowOpensLabel), isTrue);
-      final stored = await ReminderSettings.load(app.settings);
-      expect(stored.onlyMonthly, isTrue);
-      expect(stored.monthly, isTrue);
-      expect(stored.windowMidpoint, isFalse);
-      expect(stored.chores, isFalse);
-
-      await tester.tap(find.text('Only the monthly plan notification'));
-      await tester.pumpAndSettle();
-      for (final label in otherSwitches) {
-        expect(isEnabled(tester, label), isTrue, reason: label);
-      }
-      for (final MapEntry(:key, :value) in expected.entries) {
-        expect(isOn(tester, key), value, reason: key);
+        expect(isEnabled(tester, key), isTrue, reason: key);
       }
       expect(isOn(tester, 'Monthly plan notification'), isTrue);
       expect(isEnabled(tester, 'Monthly plan notification'), isTrue);
@@ -325,8 +330,9 @@ void main() {
         final handle = tester.ensureSemantics();
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
-        // With only the monthly notification, and the switches disabled.
-        await tester.tap(find.text(onlyMonthlyLabel));
+        // With only the monthly summary (S09-9, 2026-12-21: the choice that
+        // was "Only the monthly plan notification").
+        await tester.tap(find.text(ReminderChoice.monthlyOnly.label));
         await tester.pumpAndSettle();
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
@@ -334,4 +340,82 @@ void main() {
       },
     );
   }
+
+  group('S09-9: one choice of three; times look tappable (P4, P5)', () {
+    testWidgets('S09-9 P5: three choices, "All reminders" by default; '
+        '"None" stores every kind off in today\'s keys and hides them; '
+        '"Monthly summary only" stores onlyMonthly', (tester) async {
+      final app = await appWithProperty();
+      await pumpTall(app, tester);
+      await openReminders(tester);
+      for (final choice in ReminderChoice.values) {
+        expect(
+          find.byKey(ValueKey('reminders-choice-${choice.name}')),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('Only the monthly plan notification'), findsNothing);
+      RadioGroup<ReminderChoice> group() =>
+          tester.widget(find.byType(RadioGroup<ReminderChoice>));
+      expect(group().groupValue, ReminderChoice.all);
+
+      await tester.tap(find.text(ReminderChoice.none.label));
+      await tester.pumpAndSettle();
+      expect(group().groupValue, ReminderChoice.none);
+      for (final key in [
+        ReminderSettingKeys.onlyMonthly,
+        ReminderSettingKeys.monthly,
+        ReminderSettingKeys.windowOpens,
+        ReminderSettingKeys.windowMidpoint,
+        ReminderSettingKeys.windowClosing,
+        ReminderSettingKeys.reportDue,
+        ReminderSettingKeys.chores,
+      ]) {
+        expect(await app.settings.getValue(key), 'false', reason: key);
+      }
+      expect(find.text(windowOpensLabel), findsNothing);
+      expect(
+        find.byKey(const ValueKey('reminders-monthly-time')),
+        findsNothing,
+      );
+      expect(find.text(repeatingChoresLabel), findsOneWidget);
+
+      await tester.tap(find.text(ReminderChoice.monthlyOnly.label));
+      await tester.pumpAndSettle();
+      expect(
+        await app.settings.getValue(ReminderSettingKeys.onlyMonthly),
+        'true',
+      );
+      expect(
+        find.byKey(const ValueKey('reminders-monthly-time')),
+        findsOneWidget,
+      );
+      expect(find.text(windowOpensLabel), findsNothing);
+
+      await tester.tap(find.text(ReminderChoice.all.label));
+      await tester.pumpAndSettle();
+      expect(group().groupValue, ReminderChoice.all);
+      expect(find.text(windowOpensLabel), findsOneWidget);
+    });
+
+    testWidgets('S09-9 P4: the time rows show a clock, and a tap opens the '
+        'time picker', (tester) async {
+      final app = await appWithProperty();
+      await pumpTall(app, tester);
+      await openReminders(tester);
+      for (final key in ['reminders-monthly-time', 'reminders-time']) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byIcon(Icons.schedule),
+          ),
+          findsOneWidget,
+          reason: key,
+        );
+      }
+      await tester.tap(find.byKey(const ValueKey('reminders-time')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+    });
+  });
 }

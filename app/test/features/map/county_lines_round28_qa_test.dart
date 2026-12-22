@@ -300,7 +300,8 @@ void main() {
           'Zoom in',
           'Zoom out',
           OverviewTexts.showAll,
-          'Map layers',
+          // 'Map layers' until S09-1 (M4).
+          'Layers',
         ])
           tester.getRect(find.byTooltip(tip)),
       ];

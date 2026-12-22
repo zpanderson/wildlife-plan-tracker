@@ -10,6 +10,8 @@
 // S05-21 AC2 (D45): "Add photos" chooses the limit's message by the
 // refusal's reason (`WriteRefused`, `limit`), never by the error's class.
 // With the fake map surface and fake repositories that throw.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -434,7 +436,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       await tester.tap(dialogButton('Delete'));
       await tester.pumpAndSettle();
@@ -447,9 +449,9 @@ void main() {
       // The sheet still works under the message: "Delete" takes a tap and
       // asks again (S05-5, 2026-12-06: the button is "Remove", and its
       // box asks).
-      expect(sheetButton('Remove').hitTestable(), findsOneWidget);
-      await tester.tap(sheetButton('Remove'));
-      await tester.pumpAndSettle();
+      // 2026-12-21 (S09-2): "Remove" is under "Edit".
+      expect(sheetButton('Edit').hitTestable(), findsOneWidget);
+      await removeFromSheet(tester);
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.tap(dialogButton('Cancel'));
       await tester.pumpAndSettle();

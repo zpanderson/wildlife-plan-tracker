@@ -814,4 +814,63 @@ void main() {
       expect(find.byType(PopupMenuItem<int>), findsNWidgets(2));
     });
   });
+
+  group('S09-10: the first run (I2)', () {
+    testWidgets('S09-10 I2: with no property, Home names the app, says what '
+        'it does and lists the three steps; "Add property" opens the new '
+        'property form; Entries keeps its short prompt', (tester) async {
+      final app = TestApp();
+      await app.pump(tester);
+      final welcome = find.byKey(const ValueKey('home-welcome'));
+      expect(welcome, findsOneWidget);
+      expect(
+        find.descendant(
+          of: welcome,
+          matching: find.text('Wildlife Plan Tracker'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: welcome,
+          matching: find.text(
+            'Track your wildlife plan and build the yearly report.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      final steps = [
+        for (var i = 0; i < 3; i++) find.byKey(ValueKey('welcome-step-$i')),
+      ];
+      for (final (i, step) in [
+        'Add your property',
+        'Enter your plan',
+        'Log work',
+      ].indexed) {
+        expect(
+          find.descendant(of: steps[i], matching: find.text(step)),
+          findsOneWidget,
+        );
+        if (i > 0) {
+          expect(
+            tester.getTopLeft(steps[i - 1]).dy,
+            lessThan(tester.getTopLeft(steps[i]).dy),
+          );
+        }
+      }
+      expect(find.text('Add a property to get started'), findsNothing);
+
+      await tester.tap(navTab('Entries'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a property to get started'), findsOneWidget);
+      await tester.tap(navTab('Home'));
+      await tester.pumpAndSettle();
+
+      final add = find.byKey(const ValueKey('welcome-add-property'));
+      expect(tester.getSize(add).height, greaterThanOrEqualTo(48));
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(appBarText('Add property'), findsOneWidget);
+    });
+  });
 }

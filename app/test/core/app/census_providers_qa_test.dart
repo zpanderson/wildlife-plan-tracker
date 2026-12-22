@@ -20,14 +20,14 @@ import 'package:wildlife_plan_tracker/core/app/census_providers.dart';
 import 'package:wildlife_plan_tracker/core/data/census_service.dart';
 import 'package:wildlife_plan_tracker/core/data/device_identity.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/report_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart'
     show EntryFields;
-import 'package:wildlife_plan_tracker/core/domain/activity.dart';
-import 'package:wildlife_plan_tracker/core/data/report_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_species_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_answer_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/route_visibility_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_season.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/herd_figures.dart';

@@ -7,6 +7,8 @@
 // S05-11 (2026-12-07): a past year's "Add" on the map: its message and
 // "Show" (AC5, AC10), and none on a date (AC8); the form's own criteria are
 // in `feature_form_past_year_test.dart`.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,8 +16,8 @@ import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
-import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
@@ -33,8 +35,8 @@ import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 import '../../support/discard_helpers.dart'
     show answerToolQuestion, toolDiscardTitled;
 import '../../support/feature_helpers.dart';
-import '../../support/test_app.dart';
 import '../../support/past_year_add_helpers.dart';
+import '../../support/test_app.dart';
 import '../../support/year_map_helpers.dart';
 
 /// [text] in a snack bar in the Map tab.
@@ -140,8 +142,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip(LegendTexts.action));
-      await tester.pumpAndSettle();
+      await openLegendFromLayers(tester);
       final legend = tester.widget<MapLegendCard>(find.byType(MapLegendCard));
       expect(legend.legend.activities, [Activity.supplementalFood]);
     });
@@ -497,7 +498,7 @@ void main() {
         isTrue,
       );
       expect(
-        enabled(tester, featureSheetButton(FeatureSheetTexts.remove)),
+        enabled(tester, featureSheetButton(FeatureSheetTexts.edit)),
         isTrue,
       );
       expect(enabled(tester, logWork), isTrue);

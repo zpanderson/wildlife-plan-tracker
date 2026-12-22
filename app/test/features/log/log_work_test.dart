@@ -17,9 +17,9 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../support/home_helpers.dart';
+import '../../support/source_links.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
-import '../../support/source_links.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
 
@@ -119,7 +119,8 @@ void main() {
     });
 
     testWidgets(
-      'S01-11 AC2: "Pick a practice" lists Recent (5, newest logged first), '
+      'S01-11 AC2: "Pick a practice" lists Recent (3 since S09-8, newest '
+      'logged first), '
       'then each activity, then Unplanned work',
       (tester) async {
         useTallScreen(tester);
@@ -181,12 +182,11 @@ void main() {
           find.descendant(of: recent, matching: find.text('Recent')),
           findsOneWidget,
         );
+        // S09-8 (2026-12-21; L5): three, newest logged first.
         expect(tileTitles(tester, recent), [
           'Brush management',
           'Spotlight counts',
           'Water source checks',
-          'Feral hog control',
-          'Gully shaping',
         ]);
 
         final expected = {
@@ -746,35 +746,35 @@ void main() {
         expect(entryRow(lastYear), findsNothing);
 
         expect(textsIn(tester, entryRow(range)), [
-          'Apr 1, 2026 – Apr 3, 2026',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Apr 1 – Apr 3 · Habitat control',
           '1,250 acres',
         ]);
         expect(textsIn(tester, entryRow(turkeys)), [
-          'Mar 14, 2026',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Counted turkeys',
-          'Census counts',
+          'Mar 14 · Census counts',
           'Unplanned',
         ]);
         expect(textsIn(tester, entryRow(march)), [
-          'Mar 14, 2026',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Mar 14 · Habitat control',
           '12.5 acres',
         ]);
         expect(textsIn(tester, entryRow(january)), [
-          'Jan 10, 2026',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Spotlight counts',
-          'Census counts',
+          'Jan 10 · Census counts',
         ]);
 
         // The entry for 2025 was saved in 2026, so it is late.
         await chooseYear(tester, 2025);
         expect(textsIn(tester, entryRow(lastYear)), [
-          'Jun 1, 2025',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Jun 1 · Habitat control',
           'Late',
           '5 acres',
         ]);
@@ -829,9 +829,9 @@ void main() {
         final late = (await storedEntries(app)).single;
         expect(late.startDate, DateTime.utc(2025, 12, 31));
         expect(textsIn(tester, entryRow(late)), [
-          'Dec 31, 2025',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Dec 31 · Habitat control',
           'Late',
           '10 acres',
         ]);
@@ -862,12 +862,55 @@ void main() {
             .singleWhere((e) => e.id != late.id);
         expect(onTime.startDate, DateTime.utc(2026, 1, 2));
         expect(textsIn(tester, entryRow(onTime)), [
-          'Jan 2, 2026',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Jan 2 · Habitat control',
         ]);
         expect(find.text('Late'), findsNothing);
       },
     );
+  });
+
+  group('S09-8: "Pick a practice" shows progress (L5)', () {
+    testWidgets('S09-8 L5: each row\'s second line is its progress in the '
+        'year: "30 of 60 acres", "Done", "No entries"; the location follows', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(fourPractices());
+      final [brush, _, water, _] = practices;
+      await app.logWork(
+        propertyId: property.id,
+        practice: brush,
+        date: DateTime.utc(2026, 3, 1),
+        amount: 30,
+      );
+      await app.completions.markDone(property.id, water.practiceKey, 2026);
+      await app.pump(tester);
+      await tester.tap(logWorkFab());
+      await tester.pumpAndSettle();
+
+      String? subtitleOf(String section, String title) {
+        final tile = tester.widget<ListTile>(
+          find.descendant(
+            of: pickSection(section),
+            matching: find.widgetWithText(ListTile, title),
+          ),
+        );
+        return (tile.subtitle as Text?)?.data;
+      }
+
+      expect(
+        subtitleOf('habitatControl', 'Brush management'),
+        '30 of 60 acres',
+      );
+      expect(subtitleOf('recent', 'Brush management'), '30 of 60 acres');
+      expect(
+        subtitleOf('predatorControl', 'Feral hog control'),
+        '0 of 10 head',
+      );
+      expect(subtitleOf('supplementalWater', 'Water source checks'), 'Done');
+      expect(subtitleOf('census', 'Spotlight counts'), 'No entries');
+    });
   });
 }

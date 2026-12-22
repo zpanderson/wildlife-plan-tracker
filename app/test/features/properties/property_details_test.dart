@@ -108,18 +108,21 @@ void main() {
       expect(detail(tester, 'Due date'), ['Due date', 'Apr 30 each year']);
     });
 
-    testWidgets('S03-1 AC4: an empty district reads "Not set" with no '
-        'provenance line, unknown report values read as such, and No hides '
-        'the due date', (tester) async {
+    // 2026-12-21 (S09-3, R1): unset rows are hidden behind one "Add …"
+    // link per card, where they read "Not set" or the report's "Unknown".
+    testWidgets('S03-1 AC4: an empty district shows no rows and no '
+        'provenance line, only its "Add …" link; unknown report values are '
+        'hidden the same way, and No hides the due date', (tester) async {
       useScreenSize(tester);
       final app = TestApp();
       final property = await app.properties.create(
         const PropertyFields(name: 'Bare Ranch'),
       );
       await openDetails(tester, app, property);
+      expect(_inside('details-district', find.text('Not set')), findsNothing);
       expect(
-        _inside('details-district', find.text('Not set')),
-        findsNWidgets(4),
+        _inside('details-district', find.text('Add 4 more details')),
+        findsOneWidget,
       );
       expect(
         _inside(
@@ -128,9 +131,17 @@ void main() {
         ),
         findsNothing,
       );
-      expect(detail(tester, 'Report required'), ['Report required', _unknown]);
-      expect(detail(tester, 'Due date'), ['Due date', _unknown]);
-      expect(detail(tester, 'County'), ['County', 'Not set']);
+      expect(find.text('Report required'), findsNothing);
+      expect(find.text('Due date'), findsNothing);
+      expect(find.text(_unknown), findsNothing);
+      expect(
+        _inside(
+          'details-annual-report',
+          find.text('Add report required and due date'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('County'), findsNothing);
 
       await app.properties.update(
         property.id,
@@ -310,44 +321,54 @@ void main() {
               text.data,
           ],
       ];
+      // 2026-12-22 (S09-3, D09-1): John Doe's unset address and phone are
+      // named in the card's "Add …" link, where they read "No mailing
+      // address" and "No phone".
       expect(owners, [
         ['Jane Doe', 'PO Box 12, Llano, TX 78643', '(325) 555-0100'],
-        ['John Doe', 'No mailing address', 'No phone'],
+        ['John Doe'],
       ]);
+      expect(
+        _inside(
+          'details-card-owners',
+          find.text('Add mailing address and phone'),
+        ),
+        findsOneWidget,
+      );
       expect(
         tester.getTopLeft(find.text('Jane Doe')).dy,
         lessThan(tester.getTopLeft(find.text('John Doe')).dy),
       );
     });
 
-    testWidgets('S03-29 AC13: nothing filled reads "None", "Not set" and "No '
-        'owners listed. Add them in Edit property."', (tester) async {
+    // 2026-12-21 (S09-3, R1): nothing filled shows no rows: each card has
+    // one "Add …" link instead of "None", "Not set" and "No owners listed".
+    testWidgets('S03-29 AC13: nothing filled shows no empty rows, only each '
+        'card\'s "Add …" link', (tester) async {
       useScreenSize(tester);
       final app = TestApp();
       final property = await app.properties.create(
         const PropertyFields(name: 'Bare Ranch'),
       );
       await openDetails(tester, app, property);
-      expect(detail(tester, 'Additional counties'), [
-        'Additional counties',
-        'None',
-      ]);
       for (final label in [
+        'Additional counties',
         'Physical address',
         'Location',
         'Legal description',
         'High fence',
+        'Appraisal account numbers',
       ]) {
-        expect(detail(tester, label), [label, 'Not set'], reason: label);
+        expect(find.text(label), findsNothing, reason: label);
       }
+      expect(find.text('Not set'), findsNothing);
+      expect(find.text('None'), findsNothing);
       expect(
         find.text('No owners listed. Add them in Edit property.'),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(
-        detail(tester, 'Appraisal account numbers').contains('None'),
-        isTrue,
-      );
+      expect(find.text('Add owners'), findsOneWidget);
+      expect(find.text('Add 8 more details'), findsOneWidget);
     });
 
     testWidgets('S03-29 AC13 (D16): a code the directory doesn\'t have shows '

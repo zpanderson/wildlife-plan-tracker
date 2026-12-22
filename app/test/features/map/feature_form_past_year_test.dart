@@ -26,9 +26,9 @@ import '../../support/discard_helpers.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/form_discard_helpers.dart'
     show formGuardsOf, systemBackSettled;
+import '../../support/past_year_add_helpers.dart';
 import '../../support/system_bar_surfaces.dart' show barSurfaces;
 import '../../support/test_app.dart' show appBarText;
-import '../../support/past_year_add_helpers.dart';
 import '../../support/year_map_helpers.dart';
 
 /// Where the new point is put.

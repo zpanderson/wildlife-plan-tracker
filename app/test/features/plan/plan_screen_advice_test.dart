@@ -14,9 +14,9 @@ import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
 
 import '../../support/plan_edit_helpers.dart';
+import '../../support/source_links.dart';
 import '../../support/test_app.dart';
 import '../accessibility_qa_test.dart' show expectGuidelines;
-import '../../support/source_links.dart';
 
 final _ruleTitle = diskReferences().byId(ReferenceIds.threeOfSevenRule)!.title;
 

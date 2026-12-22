@@ -1,5 +1,6 @@
 // D03-111: screens keep their overlays above the map's credit by measuring
 // it with MapCredit.heightFor, so the measure must match what is drawn.
+// S09-1 (M5): one line with an "i", the full text behind a tap.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/map/map_credit.dart';
@@ -71,10 +72,30 @@ void main() {
               credit.textScaler!.scale(12),
               closeTo(12 * (scale < 1.3 ? scale : 1.3), 0.001),
             );
-            if (scale > 1 && width <= 360) {
-              // On a phone, larger text wraps the credit; it never clips.
-              expect(drawn.height, greaterThan(12 * 1.3 * 1.5));
-            }
+            // 2026-12-21 (S09-1, M5): one line at any size, ending in "…"
+            // when it doesn't fit, with an "i"; the full text is the tap's
+            // tooltip and what screen readers read.
+            expect(drawn.height, lessThan(12 * 1.3 * 1.5 + 4));
+            expect(credit.maxLines, 1);
+            expect(credit.overflow, TextOverflow.ellipsis);
+            expect(
+              find.descendant(
+                of: find.byType(MapCredit),
+                matching: find.byIcon(Icons.info_outline),
+              ),
+              findsOneWidget,
+            );
+            expect(
+              tester
+                  .widget<Tooltip>(
+                    find.descendant(
+                      of: find.byType(MapCredit),
+                      matching: find.byType(Tooltip),
+                    ),
+                  )
+                  .message,
+              text,
+            );
           },
         );
       }

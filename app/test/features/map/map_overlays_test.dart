@@ -521,9 +521,10 @@ void main() {
     // 37 is closed "No change" and the test stays: it pins what a tap on
     // the chip does there (T3).
     testWidgets('QA S05-15 AC3 (round 6, observation 37): on a '
-        '320 x 568 dp phone at 2.0x, offline, on today\'s map, the chip '
-        'covers the middle of the filter bar\'s "Clear": a tap there scrolls '
-        'the cards, and "Clear" works once scrolled up', (tester) async {
+        '320 x 568 dp phone at 2.0x, offline, on today\'s map, '
+        'the filter bar\'s "Clear" is whole, under no chip (until S09-1 the '
+        'chip covered its middle and a tap there scrolled the cards), and '
+        'works', (tester) async {
       tester.view.physicalSize = const Size(320, 568) * 3;
       tester.view.devicePixelRatio = 3;
       tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -537,7 +538,6 @@ void main() {
       final scroll = find
           .ancestor(of: filterBar, matching: find.byType(Scrollable))
           .first;
-      final at = tester.state<ScrollableState>(scroll).position;
       final clearButton = find.descendant(
         of: filterBar,
         matching: find.ancestor(
@@ -546,14 +546,14 @@ void main() {
         ),
       );
       final clear = tester.getRect(clearButton);
-      // "Clear" is whole in the column, and the chip lies over its middle.
+      // "Clear" is whole in the column. 2026-12-21 (S09-1, M5): with the
+      // credit on one line the column has the room, so no chip lies over
+      // "Clear" any more, and it works with no scroll first.
       expect(tester.getRect(scroll).contains(clear.topLeft), isTrue);
       expect(tester.getRect(scroll).contains(clear.bottomRight), isTrue);
-      expect(tester.getRect(more).contains(clear.center), isTrue);
-
-      await tester.tap(clearButton, warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(at.pixels, greaterThan(0));
+      if (more.evaluate().isNotEmpty) {
+        expect(tester.getRect(more).contains(clear.center), isFalse);
+      }
       expect(await ranch.storedFilter(), hiding);
 
       await tester.tap(clearButton);

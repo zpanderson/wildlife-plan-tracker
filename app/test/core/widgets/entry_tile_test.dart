@@ -18,10 +18,10 @@ import 'package:wildlife_plan_tracker/core/widgets/entry_tile.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 
 import '../../support/census_form_helpers.dart';
+import '../../support/count_form_helpers.dart' show CountRanch;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart' show FeatureTestApp, gp, openMapTab;
 import '../../support/home_helpers.dart' show navTab, useTallScreen;
-import '../../support/count_form_helpers.dart' show CountRanch;
 import '../../support/tally_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';

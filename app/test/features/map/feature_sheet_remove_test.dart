@@ -8,6 +8,8 @@
 // S05-6 (2026-12-07): `RemoveRanch`, its feeders' places and `point` moved
 // to `test/support/remove_ranch.dart`, unchanged, so "Where it's been"'s
 // tests use the same ranch without importing this file (T2).
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -134,7 +136,7 @@ Future<void> tapInSheet(WidgetTester tester, Finder finder) async {
 /// Opens feature [id]'s sheet and its "Remove Feeder 4?" box.
 Future<void> openRemove(WidgetTester tester, RemoveRanch r, String id) async {
   await openSheet(tester, r, id);
-  await tapInSheet(tester, sheetButton('Remove'));
+  await removeFromSheet(tester);
   expect(box, findsOneWidget);
 }
 
@@ -187,11 +189,12 @@ void main() {
       final r = await RemoveRanch.make();
       await r.open(tester);
       await openSheet(tester, r, r.feeder4);
-      expect(sheetButton('Remove'), findsOneWidget);
+      // 2026-12-21 (S09-2, M2): "Remove" is the form's, under "Edit".
+      expect(sheetButton('Remove'), findsNothing);
       expect(sheetButton('Delete'), findsNothing);
-      expect(heightOf(tester, sheetButton('Remove')), greaterThanOrEqualTo(48));
+      expect(heightOf(tester, sheetButton('Edit')), greaterThanOrEqualTo(48));
 
-      await tapInSheet(tester, sheetButton('Remove'));
+      await removeFromSheet(tester);
       expect(inBox('Remove Feeder 4?'), findsOneWidget);
       expect(inBox('No longer there'), findsOneWidget);
       expect(
@@ -494,7 +497,7 @@ void main() {
       expect(itsBack, findsOneWidget);
       // "Remove" again: "No longer there" isn't offered, and the box says
       // why; "Delete" still is.
-      await tapInSheet(tester, sheetButton('Remove'));
+      await removeFromSheet(tester);
       expect(noLongerThere, findsNothing);
       expect(
         textOf(tester, 'remove-why-not-0'),
@@ -716,7 +719,7 @@ void main() {
         expect(mapTabSnack("The change couldn't be saved."), findsNothing);
         expect(await r.rows(r.feeder4), [('2025-03-01', point(feederAt))]);
         // The sheet still works: "Remove" asks again.
-        await tapInSheet(tester, sheetButton('Remove'));
+        await removeFromSheet(tester);
         expect(inBox('Remove Feeder 4?'), findsOneWidget);
       });
 
@@ -893,8 +896,8 @@ void main() {
       await r.chooseYear(2023);
       await r.open(tester);
       await openSheet(tester, r, r.feeder1);
-      expect(enabled(tester, sheetButton('Remove')), isTrue);
-      await tapInSheet(tester, sheetButton('Remove'));
+      expect(enabled(tester, sheetButton('Edit')), isTrue);
+      await removeFromSheet(tester);
 
       expect(inBox('Change the 2023 map?'), findsOneWidget);
       expect(inBox('Remove Feeder 1?'), findsNothing);
@@ -1143,7 +1146,7 @@ void main() {
       expect(sheet, findsOneWidget);
       expect((await r.row(r.feeder1)).deletedAt, isNull);
 
-      await tapInSheet(tester, sheetButton('Remove'));
+      await removeFromSheet(tester);
       await tapInBox(tester, removeDelete);
       await tester.tap(dialogButton('Delete'));
       await tester.pumpAndSettle();
@@ -1325,8 +1328,8 @@ void main() {
       );
       expect(find.text('Showing the map on May 1, 2023'), findsOneWidget);
       expect(sheet, findsOneWidget);
-      expect(enabled(tester, sheetButton('Remove')), isTrue);
-      await tapInSheet(tester, sheetButton('Remove'));
+      expect(enabled(tester, sheetButton('Edit')), isTrue);
+      await removeFromSheet(tester);
 
       expect(inBox('Remove Feeder 5?'), findsOneWidget);
       expect(find.textContaining('Change the'), findsNothing);
@@ -1386,7 +1389,7 @@ void main() {
         AppRoutes.mapFeature(r.home.id, r.feeder2, on: DateTime.utc(2023, 5)),
       );
       expect(find.text('Showing the map on May 1, 2023'), findsOneWidget);
-      await tapInSheet(tester, sheetButton('Remove'));
+      await removeFromSheet(tester);
       expect(inBox('Remove Feeder 2?'), findsOneWidget);
       expect(noLongerThere, findsNothing);
       expect(notThereYet, findsNothing);
@@ -1508,7 +1511,7 @@ void main() {
           expect(sheetSnack("The change couldn't be saved."), findsOneWidget);
           expect(mapTabSnack("The change couldn't be saved."), findsNothing);
           expect(await r.rows(r.feeder1), [(null, point(pastAt['Feeder 1']!))]);
-          await tapInSheet(tester, sheetButton('Remove'));
+          await removeFromSheet(tester);
           expect(inBox('Change the 2023 map?'), findsOneWidget);
         });
       }
@@ -1739,7 +1742,7 @@ void main() {
       await openSheet(tester, r, r.feeder4);
       expect(inSheet(find.text('Removed Dec 5, 2026')), findsOneWidget);
       expect(itsBack, findsNothing);
-      await tapInSheet(tester, sheetButton('Remove'));
+      await removeFromSheet(tester);
       expect(noLongerThere, findsNothing);
       expect(
         textOf(tester, 'remove-why-not-0'),

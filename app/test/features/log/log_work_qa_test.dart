@@ -224,9 +224,9 @@ void main() {
         await tester.tap(navTab('Entries'));
         await tester.pumpAndSettle();
         expect(textsIn(tester, entryRow(entry)), [
-          'Dec 30, 2025 – Dec 31, 2025',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Dec 30 – Dec 31 · Habitat control',
           'Late',
           '15 acres',
         ]);
@@ -254,9 +254,9 @@ void main() {
         await tester.tap(navTab('Entries'));
         await tester.pumpAndSettle();
         expect(textsIn(tester, entryRow(onTime)), [
-          'Dec 31, 2025',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Dec 31 · Habitat control',
           '10 acres',
         ]);
 
@@ -280,9 +280,9 @@ void main() {
         expect(late.startDate, DateTime.utc(2025, 12, 31));
 
         expect(textsIn(tester, entryRow(late)), [
-          'Dec 31, 2025',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Dec 31 · Habitat control',
           'Late',
           '5 acres',
         ]);
@@ -454,13 +454,14 @@ void main() {
         final late = entries.singleWhere((e) => e.startDate.year == 2025);
 
         expect(textsIn(tester, entryRow(range)), [
-          'Mar 14, 2026 – Nov 21, 2026',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           longDescription,
-          'Supplemental water',
+          'Mar 14 – Nov 21 · Supplemental water',
           '9,999,999.99 gallons',
         ]);
         for (final text in [
-          'Mar 14, 2026 – Nov 21, 2026',
+          // S09-5 (2026-12-21): the date is in the gray line.
+          'Mar 14 – Nov 21 · Supplemental water',
           longDescription,
           '9,999,999.99 gallons',
         ]) {
@@ -479,15 +480,16 @@ void main() {
         await chooseYear(tester, 2025);
         expect(tester.takeException(), isNull);
         expect(textsIn(tester, entryRow(late)), [
-          'Dec 31, 2025',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'W' * 200,
-          'Erosion control',
+          'Dec 31 · Erosion control',
           'Unplanned',
           'Late',
           '1,234,567.89 miles',
         ]);
         for (final text in [
           'W' * 200,
+          'Dec 31 · Erosion control',
           'Unplanned',
           'Late',
           '1,234,567.89 miles',
@@ -649,7 +651,8 @@ void main() {
       (tester) async {
         final app = TestApp();
         await app.pump(tester);
-        expect(find.text('Add a property to get started'), findsOneWidget);
+        // S09-10 (2026-12-21): Home's first run is the welcome.
+        expect(find.byKey(const ValueKey('home-welcome')), findsOneWidget);
         expect(logWorkFab(), findsNothing);
         await tester.tap(navTab('Entries'));
         await tester.pumpAndSettle();
@@ -707,16 +710,16 @@ void main() {
       await tester.tap(navTab('Entries'));
       await tester.pumpAndSettle();
       expect(textsIn(tester, entryRow(trapped)), [
-        'Nov 28, 2026',
+        // S09-5 (2026-12-21): the practice, then one gray line.
         'Trapped hogs',
-        'Predator control',
+        'Nov 28 · Predator control',
         'Unplanned',
         '12 head',
       ]);
       expect(textsIn(tester, entryRow(checked)), [
-        'Nov 28, 2026',
+        // S09-5 (2026-12-21): the practice, then one gray line.
         'Checked traps',
-        'Predator control',
+        'Nov 28 · Predator control',
         'Unplanned',
       ]);
       expect(

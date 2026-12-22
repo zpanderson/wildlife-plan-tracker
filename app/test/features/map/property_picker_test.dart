@@ -286,14 +286,8 @@ void main() {
 
         await startTool(tester, f, tool, feeder: feeder, fence: fence);
         expect(titleEnabled(tester), isFalse);
-        expect(
-          tester
-              .widget<IconButton>(
-                find.widgetWithIcon(IconButton, Icons.legend_toggle),
-              )
-              .onPressed,
-          isNull,
-        );
+        // 2026-12-21 (S09-1): "Legend" is a row in "Layers".
+        expect(await legendRowEnabled(tester), isFalse);
         expect(
           tester.getSemantics(title),
           isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
@@ -538,11 +532,12 @@ void main() {
         expect(rect.height, greaterThanOrEqualTo(48));
         expect(rect.width, greaterThanOrEqualTo(48));
         expect(rect.left, greaterThanOrEqualTo(0));
-        // Clear of the app bar's buttons.
-        final filters = tester.getRect(
-          find.widgetWithIcon(IconButton, Icons.filter_list),
+        // Within the app bar, which has no buttons since S09-1 ("Layers"
+        // is on the map).
+        expect(
+          rect.right,
+          lessThanOrEqualTo(tester.getRect(find.byType(AppBar)).right),
         );
-        expect(rect.right, lessThanOrEqualTo(filters.left));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
 

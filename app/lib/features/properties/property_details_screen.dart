@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/app_theme.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/catalog/county_directory.dart';
 import '../../core/catalog/county_directory_provider.dart';
+import '../../core/catalog/property_location.dart' show districtSourceLine;
 import '../../core/data/database.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/annual_report.dart';
@@ -15,10 +17,9 @@ import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/report/report_labels.dart';
 import '../../core/domain/report_requirement.dart';
-import '../../core/map/saved_imagery_section.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/open_link.dart';
-import '../../core/catalog/property_location.dart' show districtSourceLine;
+import '../../core/widgets/section_card.dart';
 import '../../core/widgets/system_bar.dart';
 import 'county_names.dart';
 import 'map_icons_row.dart';
@@ -127,8 +128,10 @@ class _Details extends ConsumerWidget {
           ),
         ],
       ),
-      // One column, built whole; it scrolls on a small screen (S03-29
-      // AC15).
+      // One column of cards, built whole; it scrolls on a small screen
+      // (S03-29 AC15). S09-1 (R1): Land, Appraisal district, Owners,
+      // Report, Documents and Map, each hiding its unset rows behind one
+      // "Add …" link that opens Edit.
       body: SingleChildScrollView(
         padding: padAboveSystemBar(
           context,
@@ -137,80 +140,170 @@ class _Details extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Detail(countyLabelText, property.county ?? notSetLabel),
-            _Detail(
-              additionalCountiesLabel,
-              additional.isEmpty
-                  ? noneLabel
-                  : additional
-                        .map((fips) => countyDisplayName(directory, fips))
-                        .join(', '),
-              note: directoryFailed && additional.isNotEmpty
-                  ? countyListFailedMessage
-                  : null,
-            ),
-            _Detail(
-              totalAcresLabel,
-              totalAcres == null ? notSetLabel : acresLabel(totalAcres),
-            ),
-            _Detail(
-              wildlifeAcresLabel,
-              wildlifeAcres == null ? notSetLabel : acresLabel(wildlifeAcres),
-            ),
-            _Detail(ecoregionLabelText, property.ecoregion ?? notSetLabel),
-            _Detail(physicalAddressLabel, address.oneLine ?? notSetLabel),
-            _Detail(locationLabel, property.locationDescription ?? notSetLabel),
-            _Detail(
-              legalDescriptionLabel,
-              property.legalDescription ?? notSetLabel,
-            ),
-            // S03-29 AC19 to AC21.
-            MapPointRow(property: property),
-            // S04-9 AC6: right after the map point.
-            MapIconsRow(propertyId: property.id),
-            // S07-5 AC1: right after "Map icons".
-            SpeciesRow(propertyId: property.id),
-            _Detail(
-              highFenceLabel,
-              property.highFence?.label ?? notSetLabel,
-              note: property.highFence == null ? null : property.highFenceNote,
-              advice: fenceAdvice == null
-                  ? null
-                  : AdviceView(
-                      fenceAdvice,
-                      textKey: const ValueKey('high-fence-advice'),
-                    ),
-            ),
-            _Heading(accountNumbersHeading),
-            if (accounts.isEmpty)
-              const _Value(noneLabel)
-            else
-              for (final account in accounts)
-                _AccountItem(
-                  account: account,
-                  counties: counties,
-                  directory: directory,
-                ),
-            _DistrictDetails(property: property),
-            _AnnualReport(property: property),
-            _Heading(ownersHeading),
-            if (owners.isEmpty)
-              const _Value(noOwnersLabel)
-            else
-              for (final owner in owners) _OwnerItem(owner: owner),
-            // S03-15 AC11.
-            PhotoStorageSection(propertyId: property.id),
-            // S03-18 AC9.
-            PropertyDocumentsSection(
+            _DetailsCard(
+              key: const ValueKey('details-card-land'),
+              title: landHeading,
               propertyId: property.id,
-              propertyName: property.name,
+              rows: [
+                (countyLabelText, property.county, null, null),
+                (
+                  additionalCountiesLabel,
+                  additional.isEmpty
+                      ? null
+                      : additional
+                            .map((fips) => countyDisplayName(directory, fips))
+                            .join(', '),
+                  directoryFailed && additional.isNotEmpty
+                      ? countyListFailedMessage
+                      : null,
+                  null,
+                ),
+                (
+                  totalAcresLabel,
+                  totalAcres == null ? null : acresLabel(totalAcres),
+                  null,
+                  null,
+                ),
+                (
+                  wildlifeAcresLabel,
+                  wildlifeAcres == null ? null : acresLabel(wildlifeAcres),
+                  null,
+                  null,
+                ),
+                (ecoregionLabelText, property.ecoregion, null, null),
+                (physicalAddressLabel, address.oneLine, null, null),
+                (locationLabel, property.locationDescription, null, null),
+                (legalDescriptionLabel, property.legalDescription, null, null),
+                (
+                  highFenceLabel,
+                  property.highFence?.label,
+                  property.highFence == null ? null : property.highFenceNote,
+                  fenceAdvice == null
+                      ? null
+                      : AdviceView(
+                          fenceAdvice,
+                          textKey: const ValueKey('high-fence-advice'),
+                        ),
+                ),
+              ],
+              // Additional counties are optional: none is no gap.
+              optional: const {additionalCountiesLabel},
             ),
-            // S03-8 AC13 (D03-112). Section 1 orders the additions "Photos
-            // on this phone" (S03-15), "Documents" (S03-18), then this.
-            SavedImagerySection(inset: 0, propertyId: property.id),
+            _DistrictDetails(
+              property: property,
+              accounts: [
+                for (final account in accounts)
+                  _AccountItem(
+                    account: account,
+                    counties: counties,
+                    directory: directory,
+                  ),
+              ],
+            ),
+            _DetailsCard(
+              key: const ValueKey('details-card-owners'),
+              title: ownersHeading,
+              propertyId: property.id,
+              rows: const [],
+              missingLink: owners.isEmpty
+                  ? addOwnersLabel
+                  : addMissingLabel([
+                      if (owners.any((o) => _mailingAddress(o) == null))
+                        mailingAddressLabel,
+                      if (owners.any((o) => o.phone == null)) phoneLabel,
+                    ]),
+              after: [for (final owner in owners) _OwnerItem(owner: owner)],
+            ),
+            _AnnualReport(property: property),
+            // S03-18 AC9, S03-15 AC11: each section has its own heading.
+            SectionCard(
+              key: const ValueKey('details-card-documents'),
+              margin: const EdgeInsets.only(bottom: AppSpace.betweenCards),
+              children: [
+                // S03-18 AC9: "Documents" after "Photos on this phone".
+                PhotoStorageSection(propertyId: property.id),
+                PropertyDocumentsSection(
+                  propertyId: property.id,
+                  propertyName: property.name,
+                ),
+              ],
+            ),
+            SectionCard(
+              key: const ValueKey('details-card-map'),
+              title: mapHeading,
+              children: [
+                // S03-29 AC19 to AC21.
+                MapPointRow(property: property),
+                // S04-9 AC6: right after the map point.
+                MapIconsRow(propertyId: property.id),
+                // S07-5 AC1: right after "Map icons".
+                SpeciesRow(propertyId: property.id),
+              ],
+            ),
+            // "Saved imagery" moved to the map's "Layers" (S09-1, R2).
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A row of a details card: its label, its value (null: unset, hidden), a
+/// second line and advice.
+typedef _Row = (String label, String? value, String? note, Widget? advice);
+
+/// A card of Property details (S09-3, R1): its set rows, then one "Add …"
+/// link (S09-3: `addMissingLabel`) for the unset ones, which opens Edit,
+/// then [after].
+class _DetailsCard extends StatelessWidget {
+  const _DetailsCard({
+    super.key,
+    required this.title,
+    required this.propertyId,
+    required this.rows,
+    this.optional = const {},
+    this.missingLink,
+    this.after = const [],
+  });
+
+  final String title;
+  final String propertyId;
+  final List<_Row> rows;
+
+  /// Labels whose unset value is no gap, so the link doesn't name them.
+  final Set<String> optional;
+
+  /// The link's words when they don't come from [rows] ("Add owners").
+  final String? missingLink;
+  final List<Widget> after;
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = [
+      for (final (label, value, _, _) in rows)
+        if (value == null && !optional.contains(label)) label,
+    ];
+    final link = missingLink ?? addMissingLabel(missing);
+    return SectionCard(
+      title: title,
+      margin: const EdgeInsets.only(bottom: AppSpace.betweenCards),
+      children: [
+        for (final (label, value, note, advice) in rows)
+          if (value case final shown?)
+            _Detail(label, shown, note: note, advice: advice),
+        ...after,
+        if (link != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: ValueKey('details-add-$title'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => context.push(AppRoutes.editProperty(propertyId)),
+              icon: const Icon(Icons.add),
+              label: Text(link),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -228,19 +321,6 @@ class _Heading extends StatelessWidget {
       header: true,
       child: Text(text, style: Theme.of(context).textTheme.titleMedium),
     ),
-  );
-}
-
-/// A line of text in the body style.
-class _Value extends StatelessWidget {
-  const _Value(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
   );
 }
 
@@ -332,13 +412,15 @@ class _AccountItem extends StatelessWidget {
   }
 }
 
-/// "Appraisal district" (S03-1 AC4): name, website, phone and address,
-/// each "Not set" when empty, and S02-6 AC2's line when the county was
-/// picked from the directory.
+/// "Appraisal district" (S03-1 AC4; S09-3 R1: a card): name, website,
+/// phone and address, the unset ones behind "Add …", S02-6 AC2's line
+/// when the county was picked from the directory, then the account
+/// numbers.
 class _DistrictDetails extends ConsumerWidget {
-  const _DistrictDetails({required this.property});
+  const _DistrictDetails({required this.property, required this.accounts});
 
   final Property property;
+  final List<Widget> accounts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -347,35 +429,34 @@ class _DistrictDetails extends ConsumerWidget {
       AsyncData(:final value) => value.source.retrievedOn,
       _ => null,
     };
-    return Column(
+    return KeyedSubtree(
       key: const ValueKey('details-district'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Heading(appraisalDistrictHeading),
-        _Detail(districtNameLabel, property.appraisalDistrict ?? notSetLabel),
-        _Detail(
-          districtWebsiteLabel,
-          property.appraisalDistrictWebsite ?? notSetLabel,
-        ),
-        _Detail(
-          districtPhoneLabel,
-          property.appraisalDistrictPhone ?? notSetLabel,
-        ),
-        _Detail(
-          districtAddressLabel,
-          property.appraisalDistrictAddress ?? notSetLabel,
-        ),
-        if (property.countyFips != null && retrievedOn != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              districtSourceLine(formatDate(retrievedOn)),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      child: _DetailsCard(
+        title: appraisalDistrictHeading,
+        propertyId: property.id,
+        rows: [
+          (districtNameLabel, property.appraisalDistrict, null, null),
+          (districtWebsiteLabel, property.appraisalDistrictWebsite, null, null),
+          (districtPhoneLabel, property.appraisalDistrictPhone, null, null),
+          (districtAddressLabel, property.appraisalDistrictAddress, null, null),
+        ],
+        after: [
+          if (property.countyFips != null && retrievedOn != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                districtSourceLine(formatDate(retrievedOn)),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-      ],
+          if (accounts.isNotEmpty) ...[
+            const _Heading(accountNumbersHeading),
+            ...accounts,
+          ],
+        ],
+      ),
     );
   }
 }
@@ -405,43 +486,67 @@ class _AnnualReport extends ConsumerWidget {
           due: due,
           website: website,
         );
-    return Column(
+    final requirementKnown =
+        property.reportRequired != ReportRequirement.unknown;
+    final showsDue = property.reportRequired != ReportRequirement.notRequired;
+    return KeyedSubtree(
       key: const ValueKey('details-annual-report'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Heading(annualReportHeading),
-        _Detail(
-          reportRequiredLabel,
-          reportRequiredText(property.reportRequired),
-        ),
-        if (property.reportRequired != ReportRequirement.notRequired)
-          _Detail(dueDateLabel, reportDueLabel(due)),
-        if (showLink)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => openLink(context, ref, url),
-              child: Text(districtVisitLabel(website!.trim())),
+      child: _DetailsCard(
+        title: annualReportHeading,
+        propertyId: property.id,
+        rows: [
+          (
+            reportRequiredLabel,
+            requirementKnown
+                ? reportRequiredText(property.reportRequired)
+                : null,
+            null,
+            null,
+          ),
+          if (showsDue)
+            (
+              dueDateLabel,
+              due == null ? null : reportDueLabel(due),
+              null,
+              null,
             ),
-          ),
-        // The report screen for the selected year (S06-7 AC1).
-        if (year != null)
-          ListTile(
-            key: const ValueKey('details-open-annual-report'),
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.description_outlined),
-            title: Text(annualReportTitle(year)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () =>
-                context.push(AppRoutes.annualReport(property.id, year)),
-          ),
-      ],
+        ],
+        after: [
+          if (showLink)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => openLink(context, ref, url),
+                child: Text(districtVisitLabel(website!.trim())),
+              ),
+            ),
+          // The report screen for the selected year (S06-7 AC1).
+          if (year != null)
+            ListTile(
+              key: const ValueKey('details-open-annual-report'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.description_outlined),
+              title: Text(annualReportTitle(year)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  context.push(AppRoutes.annualReport(property.id, year)),
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// An owner: the name, the mailing address on one line or "No mailing
 /// address", and the phone or "No phone" (S03-29 AC13).
+/// An owner's mailing address on one line, or null when unset.
+String? _mailingAddress(PropertyOwner owner) => Address(
+  street: owner.mailingStreet,
+  city: owner.mailingCity,
+  state: owner.mailingState,
+  zip: owner.mailingZip,
+).oneLine;
+
 class _OwnerItem extends StatelessWidget {
   const _OwnerItem({required this.owner});
 
@@ -450,12 +555,8 @@ class _OwnerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final address = Address(
-      street: owner.mailingStreet,
-      city: owner.mailingCity,
-      state: owner.mailingState,
-      zip: owner.mailingZip,
-    ).oneLine;
+    final address = _mailingAddress(owner);
+    final phone = owner.phone;
     return Padding(
       key: ValueKey('owner-${owner.id}'),
       padding: const EdgeInsets.only(bottom: 12),
@@ -464,14 +565,10 @@ class _OwnerItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(owner.name, style: theme.textTheme.bodyLarge),
-            Text(
-              address ?? noMailingAddressLabel,
-              style: theme.textTheme.bodyMedium,
-            ),
-            Text(
-              owner.phone ?? noPhoneLabel,
-              style: theme.textTheme.bodyMedium,
-            ),
+            // Unset ones are named in the card's "Add …" link (D09-1).
+            if (address != null)
+              Text(address, style: theme.textTheme.bodyMedium),
+            if (phone != null) Text(phone, style: theme.textTheme.bodyMedium),
           ],
         ),
       ),

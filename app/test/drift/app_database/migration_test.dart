@@ -3,11 +3,10 @@
 // ignore_for_file: unused_local_variable, unused_import
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift_dev/api/migrations_native.dart';
-import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/data/database.dart';
 
 import 'generated/schema.dart';
-
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 

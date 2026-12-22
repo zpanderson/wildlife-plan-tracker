@@ -20,8 +20,8 @@ import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart';
 import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
 import 'package:wildlife_plan_tracker/core/widgets/open_link.dart';
 
-import '../../support/test_app.dart';
 import '../../support/source_links.dart';
+import '../../support/test_app.dart';
 
 final _references = diskReferences();
 final _guidelines = _references.byId(ReferenceIds.comptroller96354)!;

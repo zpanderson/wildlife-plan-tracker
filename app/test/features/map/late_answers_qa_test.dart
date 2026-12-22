@@ -41,6 +41,8 @@
 // and one it doesn't list (observation 3). `_HeldClear` can now also hold
 // or refuse `setBoundary` ([setGate], [setError]); the earlier tests don't
 // set them.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -341,7 +343,7 @@ void main() {
       expect(find.byType(FeatureSheet), findsOneWidget);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       service.holdDelete();
       await tester.tap(dialogButton('Delete'));
@@ -458,7 +460,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       expect(dialogButton('Cancel'), findsOneWidget);
 
@@ -488,7 +490,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
 
       await map.features.softDelete(feeder.id);
@@ -561,7 +563,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       service.deleteGate = Completer<void>();
       await tester.tap(dialogButton('Delete'));
@@ -643,7 +645,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       expect(dialogButton('Delete'), findsOneWidget);
 

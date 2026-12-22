@@ -128,7 +128,13 @@ void main() {
     const none = GuardView('360 x 640, 1.0x text, light, no bar', inset: 0);
 
     for (final (name, location, padding) in <(String, String, EdgeInsets)>[
-      ('Add property', AppRoutes.newProperty, const EdgeInsets.all(16)),
+      // 2026-12-22 (S09-4): 8 dp at the sides, as the form's cards add
+      // their own 8 dp, so the fields keep their 16 dp from the edge.
+      (
+        'Add property',
+        AppRoutes.newProperty,
+        const EdgeInsets.fromLTRB(8, 16, 8, 16),
+      ),
       ('Backup and restore', AppRoutes.backup, const EdgeInsets.all(16)),
       ('About', AppRoutes.about, const EdgeInsets.fromLTRB(16, 16, 16, 32)),
       (

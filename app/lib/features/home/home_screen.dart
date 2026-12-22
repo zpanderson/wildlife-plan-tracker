@@ -15,13 +15,13 @@ import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/domain/about_texts.dart' show aboutLabel;
 import '../../core/domain/plan_labels.dart';
-import '../../core/widgets/add_property_prompt.dart';
 import '../../core/widgets/count_banner.dart';
 import '../../core/widgets/log_work_fab.dart';
 import '../../core/widgets/property_title.dart';
 import '../../core/widgets/year_button.dart';
 import 'plan_dashboard.dart';
 import 'plan_status_card.dart';
+import 'welcome.dart';
 
 /// Home tab: the current property and its plan (S01-7, S01-8), and the
 /// year's dashboard once a plan is saved (S01-10).
@@ -61,7 +61,8 @@ class HomeScreen extends ConsumerWidget {
             ),
           ],
         ),
-        body: const AddPropertyPrompt(message: 'Add a property to get started'),
+        // The first run's welcome (S09-10, I2).
+        body: const Welcome(),
       );
     }
     return Scaffold(

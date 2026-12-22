@@ -9,8 +9,17 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
 import '../../core/domain/plan_rules.dart';
+import '../../core/domain/practice_progress.dart';
 import '../../core/widgets/system_bar.dart';
 import '../../core/domain/plan_labels.dart' show unplannedWorkLabel;
+
+/// A practice's line on "Pick a practice" (S09-8, L5): "30 of 40 acres",
+/// else "Done" or its entry count ("2 entries", "No entries").
+String pickProgressLabel(PracticeProgress progress) =>
+    progress.progressLabel ??
+    (progress.status == PracticeStatus.done
+        ? PracticeStatus.done.label
+        : progress.entryCountLabel);
 
 /// Opens [location] (the next step of "Log work") and, when it saved an
 /// entry, closes this screen too, reporting the save to the screen below.
@@ -51,6 +60,15 @@ class PickPracticeScreen extends ConsumerWidget {
     }
     final practices = yearPlan.requireValue.plan?.practices ?? const [];
     final recent = recentPractices(recentKeys.requireValue, practices);
+    // Each row's progress in the year (S09-8, L5); none while it loads.
+    final dashboard = ref
+        .watch(yearDashboardProvider((propertyId: propertyId, year: year)))
+        .value;
+    String? progressOf(PlannedPracticeInfo practice) =>
+        switch (dashboard?.progressOf(practice.practiceKey)) {
+          final progress? => pickProgressLabel(progress),
+          null => null,
+        };
     return _Scaffold(
       body: ListView(
         padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
@@ -60,6 +78,7 @@ class PickPracticeScreen extends ConsumerWidget {
               key: const ValueKey('pick-recent'),
               title: 'Recent',
               practices: recent,
+              progressOf: progressOf,
               mapFeatureId: mapFeatureId,
             ),
           for (final group in groupByActivity(practices, (p) => p.activity))
@@ -67,6 +86,7 @@ class PickPracticeScreen extends ConsumerWidget {
               key: ValueKey('pick-${group.activity.name}'),
               title: group.activity.label,
               practices: group.items,
+              progressOf: progressOf,
               mapFeatureId: mapFeatureId,
             ),
           const Divider(),
@@ -94,11 +114,15 @@ class _Section extends StatelessWidget {
     super.key,
     required this.title,
     required this.practices,
+    required this.progressOf,
     this.mapFeatureId,
   });
 
   final String title;
   final List<PlannedPracticeInfo> practices;
+
+  /// The row's progress line ("30 of 40 acres"), or null.
+  final String? Function(PlannedPracticeInfo practice) progressOf;
   final String? mapFeatureId;
 
   @override
@@ -119,9 +143,10 @@ class _Section extends StatelessWidget {
         for (final practice in practices)
           ListTile(
             title: Text(practice.description),
-            subtitle: switch (practice.location) {
-              final location? => Text(location),
-              null => null,
+            // Its progress, then its location (S09-8, L5).
+            subtitle: switch ([?progressOf(practice), ?practice.location]) {
+              final lines when lines.isNotEmpty => Text(lines.join(' · ')),
+              _ => null,
             },
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openLogStep(

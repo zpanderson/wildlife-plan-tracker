@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/app_theme.dart';
 import '../../core/app/current_property.dart';
 import '../../core/catalog/county_directory.dart';
 import '../../core/catalog/county_directory_provider.dart';
@@ -23,14 +26,16 @@ import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/report_requirement.dart';
 import '../../core/platform/address_lookup.dart';
-import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/acreage_notice.dart';
+import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/county_field.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/district_section.dart';
 import '../../core/widgets/ecoregion_field.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/more_details.dart';
+import '../../core/widgets/section_card.dart';
 import '../../core/widgets/system_bar.dart';
 import 'account_rows.dart';
 import 'additional_counties_field.dart';
@@ -325,7 +330,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     final router = GoRouter.of(context);
     return _session.save(
       // Every error shows, and the first is brought into view (S02-7 AC7).
-      check: () => validateAndReveal(_formKey.currentState!),
+      check: _check,
       write: _write,
       refused: propertySaveFailedMessage,
       onRefused: _resumeLookups,
@@ -578,220 +583,270 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
         body: Form(
           key: _formKey,
           child: SingleChildScrollView(
-            padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
+            padding: padAboveSystemBar(
+              context,
+              const EdgeInsets.fromLTRB(8, 16, 8, 16),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _field(
-                  _name,
-                  nameLabel,
-                  validator: propertyNameError,
-                  capitalization: TextCapitalization.words,
-                ),
-                CountyField(location: _location, onChanged: _setLocation),
-                DistrictSection(location: _location),
-                AdditionalCountiesField(
-                  counties: _additionalCounties,
-                  countyFips: _location.countyFips,
-                  onAdd: (county) => _setAdditionalCounties([
-                    ..._additionalCounties,
-                    county.fips,
-                  ]),
-                  onRemove: (fips) => _setAdditionalCounties([
-                    for (final code in _additionalCounties)
-                      if (code != fips) code,
-                  ]),
-                ),
-                AnnualReportFields(
-                  required: _reportRequired,
-                  month: _dueMonth,
-                  day: _dueDay,
-                  suggestion: _suggestedDue(directory),
-                  onRequiredChanged: (value) =>
-                      setState(() => _reportRequired = value),
-                  onDueChanged: (month, day) => setState(() {
-                    _dueMonth = month;
-                    _dueDay = day;
-                  }),
-                ),
-                _field(
-                  _totalAcres,
-                  totalAcresLabel,
-                  fieldKey: _totalKey,
-                  validator: (text) => acreageErrors(
-                    totalAcres: text,
-                    wildlifeAcres: _wildlifeAcres.text,
-                  ).total,
-                  number: true,
-                  onChanged: (_) => _wildlifeKey.currentState?.validate(),
-                ),
-                _field(
-                  _wildlifeAcres,
-                  wildlifeAcresLabel,
-                  fieldKey: _wildlifeKey,
-                  validator: (text) => acreageErrors(
-                    totalAcres: _totalAcres.text,
-                    wildlifeAcres: text,
-                  ).wildlife,
-                  number: true,
-                  // The minimum acreage note follows the typing (S02-8 AC6).
-                  helper: acreageNoticeFor(
-                    ref,
-                    wildlifeAcres: _wildlifeAcres.text,
-                    ecoregionKey: _location.ecoregionKey,
-                  ),
-                  onChanged: (_) {
-                    setState(() {});
-                    _totalKey.currentState?.validate();
-                  },
-                ),
-                EcoregionField(location: _location, onChanged: _setLocation),
-                const SizedBox(height: 8),
-                _heading(whereHeading),
-                // Suggestions show under the part typed in (D04-5); the notice
-                // stays under the State and ZIP row (S04-3 AC7).
-                AddressSuggestionsSlot(
-                  suggester: _addressSuggester,
-                  part: AddressPart.street,
-                  field: _field(
-                    _street,
-                    streetAddressLabel,
-                    validator: streetError,
-                    capitalization: TextCapitalization.words,
-                    onChanged: (_) => _addressEdited(AddressPart.street),
-                  ),
-                ),
-                AddressSuggestionsSlot(
-                  suggester: _addressSuggester,
-                  part: AddressPart.city,
-                  field: _field(
-                    _city,
-                    cityLabel,
-                    validator: cityError,
-                    capitalization: TextCapitalization.words,
-                    onChanged: (_) => _addressEdited(AddressPart.city),
-                  ),
-                ),
-                AddressSuggestionsSlot(
-                  suggester: _addressSuggester,
-                  part: AddressPart.stateZip,
-                  field: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _field(
-                          _state,
-                          stateLabel,
-                          validator: stateError,
-                          capitalization: TextCapitalization.characters,
-                          onChanged: (_) =>
-                              _addressEdited(AddressPart.stateZip),
+                // S09-4 (R3): the cards of Property details (S09-3); Land
+                // open, the others fold, each open when it holds something
+                // or has an error.
+                SectionCard(
+                  key: const ValueKey('property-form-land'),
+                  title: landHeading,
+                  margin: const EdgeInsets.only(bottom: AppSpace.betweenCards),
+                  padding: _cardPadding,
+                  outlined: false,
+                  children: [
+                    _field(
+                      _name,
+                      nameLabel,
+                      validator: propertyNameError,
+                      capitalization: TextCapitalization.words,
+                    ),
+                    CountyField(location: _location, onChanged: _setLocation),
+                    AdditionalCountiesField(
+                      counties: _additionalCounties,
+                      countyFips: _location.countyFips,
+                      onAdd: (county) => _setAdditionalCounties([
+                        ..._additionalCounties,
+                        county.fips,
+                      ]),
+                      onRemove: (fips) => _setAdditionalCounties([
+                        for (final code in _additionalCounties)
+                          if (code != fips) code,
+                      ]),
+                    ),
+                    _field(
+                      _totalAcres,
+                      totalAcresLabel,
+                      fieldKey: _totalKey,
+                      validator: (text) => acreageErrors(
+                        totalAcres: text,
+                        wildlifeAcres: _wildlifeAcres.text,
+                      ).total,
+                      number: true,
+                      onChanged: (_) => _wildlifeKey.currentState?.validate(),
+                    ),
+                    _field(
+                      _wildlifeAcres,
+                      wildlifeAcresLabel,
+                      fieldKey: _wildlifeKey,
+                      validator: (text) => acreageErrors(
+                        totalAcres: _totalAcres.text,
+                        wildlifeAcres: text,
+                      ).wildlife,
+                      number: true,
+                      // The minimum acreage note follows the typing (S02-8 AC6).
+                      helper: acreageNoticeFor(
+                        ref,
+                        wildlifeAcres: _wildlifeAcres.text,
+                        ecoregionKey: _location.ecoregionKey,
+                      ),
+                      onChanged: (_) {
+                        setState(() {});
+                        _totalKey.currentState?.validate();
+                      },
+                    ),
+                    EcoregionField(
+                      location: _location,
+                      onChanged: _setLocation,
+                    ),
+                    const SizedBox(height: 8),
+                    _heading(whereHeading),
+                    // Suggestions show under the part typed in (D04-5); the notice
+                    // stays under the State and ZIP row (S04-3 AC7).
+                    AddressSuggestionsSlot(
+                      suggester: _addressSuggester,
+                      part: AddressPart.street,
+                      field: _field(
+                        _street,
+                        streetAddressLabel,
+                        validator: streetError,
+                        capitalization: TextCapitalization.words,
+                        onChanged: (_) => _addressEdited(AddressPart.street),
+                      ),
+                    ),
+                    AddressSuggestionsSlot(
+                      suggester: _addressSuggester,
+                      part: AddressPart.city,
+                      field: _field(
+                        _city,
+                        cityLabel,
+                        validator: cityError,
+                        capitalization: TextCapitalization.words,
+                        onChanged: (_) => _addressEdited(AddressPart.city),
+                      ),
+                    ),
+                    AddressSuggestionsSlot(
+                      suggester: _addressSuggester,
+                      part: AddressPart.stateZip,
+                      field: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _field(
+                              _state,
+                              stateLabel,
+                              validator: stateError,
+                              capitalization: TextCapitalization.characters,
+                              onChanged: (_) =>
+                                  _addressEdited(AddressPart.stateZip),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: _field(
+                              _zip,
+                              zipLabel,
+                              validator: zipError,
+                              keyboard: TextInputType.number,
+                              onChanged: (_) =>
+                                  _addressEdited(AddressPart.stateZip),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    AddressLookupNotice(suggester: _addressSuggester),
+                    _field(
+                      _locationText,
+                      locationLabel,
+                      validator: locationDescriptionError,
+                      multiline: true,
+                      helper: const Text(locationHelper, maxLines: 4),
+                    ),
+                    _field(
+                      _legal,
+                      legalDescriptionLabel,
+                      validator: legalDescriptionError,
+                      multiline: true,
+                      helper: const Text(legalDescriptionHelper, maxLines: 3),
+                    ),
+                    _heading(highFenceLabel),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SegmentedButton<HighFence>(
+                        key: const ValueKey('high-fence'),
+                        segments: [
+                          for (final value in HighFence.values)
+                            ButtonSegment(
+                              value: value,
+                              label: Text(value.label),
+                            ),
+                        ],
+                        selected: {?_highFence},
+                        emptySelectionAllowed: true,
+                        showSelectedIcon: false,
+                        // Tapping the chosen one clears it (S03-29 AC8).
+                        onSelectionChanged: (selected) => setState(
+                          () => _highFence = selected.isEmpty
+                              ? null
+                              : selected.single,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: _field(
-                          _zip,
-                          zipLabel,
-                          validator: zipError,
-                          keyboard: TextInputType.number,
-                          onChanged: (_) =>
-                              _addressEdited(AddressPart.stateZip),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                AddressLookupNotice(suggester: _addressSuggester),
-                _field(
-                  _locationText,
-                  locationLabel,
-                  validator: locationDescriptionError,
-                  multiline: true,
-                  helper: const Text(locationHelper, maxLines: 4),
-                ),
-                _field(
-                  _legal,
-                  legalDescriptionLabel,
-                  validator: legalDescriptionError,
-                  multiline: true,
-                  helper: const Text(legalDescriptionHelper, maxLines: 3),
-                ),
-                _heading(highFenceLabel),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: SegmentedButton<HighFence>(
-                    key: const ValueKey('high-fence'),
-                    segments: [
-                      for (final value in HighFence.values)
-                        ButtonSegment(value: value, label: Text(value.label)),
-                    ],
-                    selected: {?_highFence},
-                    emptySelectionAllowed: true,
-                    showSelectedIcon: false,
-                    // Tapping the chosen one clears it (S03-29 AC8).
-                    onSelectionChanged: (selected) => setState(
-                      () => _highFence = selected.isEmpty
+                    ),
+                    _field(
+                      _highFenceNote,
+                      highFenceNoteLabel,
+                      validator: highFenceNoteError,
+                      multiline: true,
+                      helper: fenceAdvice == null
                           ? null
-                          : selected.single,
+                          : AdviceView(
+                              fenceAdvice,
+                              textKey: const ValueKey('high-fence-advice'),
+                            ),
+                      onChanged: (_) => setState(() {}),
                     ),
-                  ),
+                  ],
                 ),
-                _field(
-                  _highFenceNote,
-                  highFenceNoteLabel,
-                  validator: highFenceNoteError,
-                  multiline: true,
-                  helper: fenceAdvice == null
-                      ? null
-                      : AdviceView(
-                          fenceAdvice,
-                          textKey: const ValueKey('high-fence-advice'),
+                _fold(
+                  'propertyDistrict',
+                  appraisalDistrictHeading,
+                  openAtStart:
+                      _accounts.isNotEmpty ||
+                      _stored?.appraisalDistrict != null,
+                  children: [
+                    DistrictSection(location: _location, showHeading: false),
+                    const SizedBox(height: 8),
+                    AccountRows(
+                      accounts: _accounts,
+                      property: _accountCounties,
+                      directory: directory,
+                      onAdd: () => setState(
+                        // A new row is preset to the County (section 1).
+                        () => _accounts.add(
+                          AccountDraft(county: _location.countyFips),
                         ),
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 8),
-                AccountRows(
-                  accounts: _accounts,
-                  property: _accountCounties,
-                  directory: directory,
-                  onAdd: () => setState(
-                    // A new row is preset to the County (section 1).
-                    () => _accounts.add(
-                      AccountDraft(county: _location.countyFips),
+                      ),
+                      onRemove: (index) {
+                        setState(() => _accounts.removeAt(index).dispose());
+                        _recheckAccounts();
+                      },
+                      onCountyChanged: (index, county) {
+                        setState(
+                          () => _accounts[index]
+                            ..county = county
+                            ..touched = true,
+                        );
+                        _recheckAccounts();
+                      },
+                      onNumberChanged: (index) {
+                        setState(() => _accounts[index].touched = true);
+                        _recheckAccounts();
+                      },
                     ),
-                  ),
-                  onRemove: (index) {
-                    setState(() => _accounts.removeAt(index).dispose());
-                    _recheckAccounts();
-                  },
-                  onCountyChanged: (index, county) {
-                    setState(
-                      () => _accounts[index]
-                        ..county = county
-                        ..touched = true,
-                    );
-                    _recheckAccounts();
-                  },
-                  onNumberChanged: (index) {
-                    setState(() => _accounts[index].touched = true);
-                    _recheckAccounts();
-                  },
+                  ],
                 ),
-                const SizedBox(height: 8),
-                OwnerCards(
-                  owners: _owners,
-                  propertyAddress: _physical,
-                  onAdd: () => setState(
-                    () => _owners.add(OwnerDraft()..suggester.lookup = _lookup),
-                  ),
-                  onRemove: (index) =>
-                      setState(() => _owners.removeAt(index).dispose()),
-                  onMoveUp: (index) => setState(
-                    () => _owners.insert(index - 1, _owners.removeAt(index)),
-                  ),
-                  onChanged: () => setState(() {}),
+                _fold(
+                  'propertyOwners',
+                  ownersHeading,
+                  openAtStart: _owners.isNotEmpty,
+                  children: [
+                    OwnerCards(
+                      showHeading: false,
+                      owners: _owners,
+                      propertyAddress: _physical,
+                      onAdd: () => setState(
+                        () => _owners.add(
+                          OwnerDraft()..suggester.lookup = _lookup,
+                        ),
+                      ),
+                      onRemove: (index) =>
+                          setState(() => _owners.removeAt(index).dispose()),
+                      onMoveUp: (index) => setState(
+                        () =>
+                            _owners.insert(index - 1, _owners.removeAt(index)),
+                      ),
+                      onChanged: () => setState(() {}),
+                    ),
+                  ],
+                ),
+                _fold(
+                  'propertyReport',
+                  annualReportHeading,
+                  openAtStart:
+                      _reportRequired != ReportRequirement.unknown ||
+                      _dueMonth != null,
+                  children: [
+                    AnnualReportFields(
+                      showHeading: false,
+                      required: _reportRequired,
+                      month: _dueMonth,
+                      day: _dueDay,
+                      suggestion: _suggestedDue(directory),
+                      onRequiredChanged: (value) =>
+                          setState(() => _reportRequired = value),
+                      onDueChanged: (month, day) => setState(() {
+                        _dueMonth = month;
+                        _dueDay = day;
+                      }),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -799,6 +854,62 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
         ),
       ),
     );
+  }
+
+  /// The form's sections' inner space: with the form's 8 dp edge, its
+  /// fields keep the 16 dp from the screen's edge they had before the
+  /// sections, and so their width (S09-4). The sections have no card
+  /// outline (QA Sprint 9 round 1: outlines inside outlines looked doubled).
+  static const _cardPadding = EdgeInsets.fromLTRB(8, 16, 8, 8);
+
+  /// Whether every fold opens: a Save found an error (S09-4), so the field
+  /// with it can be shown.
+  var _foldsForced = false;
+
+  /// A card that folds (S09-4, R3): its heading row opens and closes it,
+  /// remembered on this phone (`moreDetails.<form>`); it opens when it
+  /// holds something ([openAtStart]) and after a Save found an error.
+  Widget _fold(
+    String form,
+    String title, {
+    required bool openAtStart,
+    required List<Widget> children,
+  }) => SectionCard(
+    key: ValueKey('property-form-$form'),
+    margin: const EdgeInsets.only(bottom: AppSpace.betweenCards),
+    padding: _cardPadding,
+    outlined: false,
+    children: [
+      RememberedMoreDetails(
+        form: form,
+        label: title,
+        openAtStart: openAtStart,
+        forceOpen: _foldsForced,
+        toggleKey: ValueKey('property-form-$form-toggle'),
+        fieldsKey: ValueKey('property-form-$form-fields'),
+        children: children,
+      ),
+    ],
+  );
+
+  /// Save's check (S02-7 AC7): with an error in a closed card, every card
+  /// opens first, so the error can be brought into view (S09-4).
+  Future<bool> _check() async {
+    final form = _formKey.currentState!;
+    if (!_foldsForced && form.validateGranularly().isNotEmpty) {
+      // Open every fold, then bring the first error into view once it
+      // shows. The check waits for both, so Save stays busy ("Saving…",
+      // S04-34 AC10) until the error is in view. The form hasn't left
+      // here, so this is no wait after leaving (D05-1).
+      setState(() => _foldsForced = true);
+      final built = Completer<void>();
+      WidgetsBinding.instance.addPostFrameCallback((_) => built.complete());
+      await built.future;
+      final shown = _formKey.currentState;
+      if (!mounted || shown == null) return false;
+      return validateAndReveal(shown);
+    }
+    return validateAndReveal(form);
   }
 
   /// The county list's suggested due date for the County, if any (S03-1

@@ -247,9 +247,10 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Page not found'), findsNothing);
       // Property details is titled with the property's name and lists its
-      // fields (S03-1 AC4).
+      // fields (S03-1 AC4). 2026-12-21 (S09-3, R1): in cards, the unset
+      // ones behind each card's "Add …" link.
       expect(appBarText('Home Ranch'), findsOneWidget);
-      expect(find.text('Legal description'), findsOneWidget);
+      expect(find.text('Land'), findsOneWidget);
       expect(await tester.binding.handlePopRoute(), isTrue);
       await tester.pumpAndSettle();
       expect(appBarText('Home Ranch'), findsOneWidget);

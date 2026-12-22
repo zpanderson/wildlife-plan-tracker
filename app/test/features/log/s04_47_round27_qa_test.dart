@@ -32,8 +32,8 @@ import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
-import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/widgets/entry_texts.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 

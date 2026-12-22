@@ -16,16 +16,16 @@ import 'package:wildlife_plan_tracker/core/domain/address_lookup.dart';
 import 'package:wildlife_plan_tracker/core/domain/high_fence.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/month_day.dart';
-import 'package:wildlife_plan_tracker/core/domain/report_requirement.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
+import 'package:wildlife_plan_tracker/core/domain/report_requirement.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_texts.dart'
     show propertySaveFailedMessage;
 
 import '../../support/discard_helpers.dart';
+import '../../support/fixture_ecoregions.dart';
 import '../../support/form_discard_helpers.dart';
 import '../../support/property_helpers.dart';
-import '../../support/fixture_ecoregions.dart';
 import '../../support/schedule_helpers.dart' show locationOf, pushTo;
 import '../../support/test_app.dart';
 

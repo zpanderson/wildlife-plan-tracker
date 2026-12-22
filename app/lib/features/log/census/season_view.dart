@@ -52,54 +52,38 @@ class SeasonView extends ConsumerWidget {
     final advice = season.adviceBeside(entryId);
     return HerdBlock(
       key: const ValueKey('season-figures'),
-      heading: seasonHeading(season),
-      headingKey: const ValueKey('season-heading'),
+      // Its heading is above the herd table now (QA round 1).
+      heading: seasonNotesHeading,
+      headingKey: const ValueKey('season-notes-heading'),
       children: [
-        for (final shown in season.species) ...[
-          herdSubheading(
-            context,
-            shown.species.name,
-            key: ValueKey('season-species-${shown.species.key}'),
-          ),
-          herdLine(
-            context,
-            acresPerDeerLine(shown.figures.spotlight),
-            key: ValueKey('season-acres-per-deer-${shown.species.key}'),
-          ),
-          if (shown.figures.spotlight.acresPerDeer.isPresent)
-            AdviceView(
-              smallAcreagesNote,
-              key: ValueKey('season-note-${shown.species.key}'),
-            ),
-          herdLine(
-            context,
-            bucksToDoesLine(shown.figures.spotlight.ratios, shown.species),
-            key: ValueKey('season-bucks-to-does-${shown.species.key}'),
-          ),
-          herdLine(
-            context,
-            fawnsPerDoeLine(shown.figures.spotlight.ratios),
-            key: ValueKey('season-fawns-per-doe-${shown.species.key}'),
-          ),
-          if (shown.figures.withDaylight case final daylight?)
-            herdLine(
+        // S09-6 (E2): the season's three figures sit in the herd table
+        // beside the count's; here, its other lines.
+        for (final shown in season.species)
+          if (shown.figures.withDaylight != null || shown.lastYear != null) ...[
+            herdSubheading(
               context,
-              daylightLine(daylight, shown.species),
-              key: ValueKey('season-daylight-${shown.species.key}'),
+              shown.species.name,
+              key: ValueKey('season-species-${shown.species.key}'),
             ),
-          if (shown.lastYear case final lastYear?) ...[
-            herdLine(
-              context,
-              lastYearLine(season.year - 1, season.lastYearRuns, lastYear),
-              key: ValueKey('season-last-year-${shown.species.key}'),
-            ),
-            if (lastYear.acresPerDeer.isPresent)
-              AdviceView(
-                smallAcreagesNote,
-                key: ValueKey('season-last-year-note-${shown.species.key}'),
+            if (shown.figures.withDaylight case final daylight?)
+              herdLine(
+                context,
+                daylightLine(daylight, shown.species),
+                key: ValueKey('season-daylight-${shown.species.key}'),
               ),
+            if (shown.lastYear case final lastYear?) ...[
+              herdLine(
+                context,
+                lastYearLine(season.year - 1, season.lastYearRuns, lastYear),
+                key: ValueKey('season-last-year-${shown.species.key}'),
+              ),
+              if (lastYear.acresPerDeer.isPresent)
+                AdviceView(
+                  smallAcreagesNote,
+                  key: ValueKey('season-last-year-note-${shown.species.key}'),
+                ),
+            ],
           ],
-        ],
         if (advice.isNotEmpty)
           Padding(
             key: const ValueKey('season-advice'),

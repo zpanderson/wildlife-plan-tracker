@@ -28,9 +28,9 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
+import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart'
     show CenterOn, pointZoom;
-import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';

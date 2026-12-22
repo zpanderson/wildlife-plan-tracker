@@ -12,10 +12,12 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/map/imagery_downloader.dart';
 import 'package:wildlife_plan_tracker/core/map/imagery_saver.dart';
+import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart'
+    show MapFiltersSheet;
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
-import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 
 import '../../support/fake_map_surface.dart';
+import '../../support/feature_helpers.dart' show mapLayersButton, openMapTab;
 import '../../support/property_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -114,15 +116,18 @@ Finder get saveButton =>
     find.widgetWithText(FilledButton, 'Save imagery for offline use');
 Finder get stopButton => find.widgetWithText(OutlinedButton, 'Stop');
 
+/// "Saved imagery" in the property map's "Layers" (2026-12-21, S09-1, R2:
+/// it was on Property details).
 Future<void> openDetailsSection(WidgetTester tester) async {
-  await tapHomeMenu(tester, 'Property details');
-  expect(find.byType(PropertyDetailsScreen), findsOneWidget);
+  await openMapTab(tester);
+  await tester.tap(mapLayersButton);
+  await tester.pumpAndSettle();
   await tester.scrollUntilVisible(
     find.text('Clear saved imagery'),
     200,
     scrollable: find
         .descendant(
-          of: find.byType(PropertyDetailsScreen),
+          of: find.byType(MapFiltersSheet),
           matching: find.byType(Scrollable),
         )
         .first,
@@ -173,6 +178,9 @@ void main() {
         find.text('Draw the property boundary on the map to save its imagery.'),
         findsNothing,
       );
+      // 2026-12-21 (S09-1, R2): the section is in the map's "Layers", and
+      // the map checks the network for its own banner first.
+      t.app.network.checked.clear();
       await tapSave(tester);
       expect(
         find.text("You're offline. Connect to save imagery."),
@@ -366,9 +374,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Back to Home.
-      Navigator.of(tester.element(find.byType(PropertyDetailsScreen))).pop();
+      // S09-1 (R2): "Saved imagery" is in "Layers"; this closes it.
+      Navigator.of(tester.element(find.byType(MapFiltersSheet))).pop();
       await tester.pumpAndSettle();
-      expect(find.byType(PropertyDetailsScreen), findsNothing);
+      expect(find.byType(MapFiltersSheet), findsNothing);
       t.downloader.progress(10, 21);
       await tester.pumpAndSettle();
       expect(t.downloader.stop!.stopped, isFalse);
@@ -377,7 +386,8 @@ void main() {
       expect(find.text('Saving imagery: 10 of 21'), findsOneWidget);
       expect(stopButton, findsOneWidget);
 
-      Navigator.of(tester.element(find.byType(PropertyDetailsScreen))).pop();
+      // S09-1 (R2): "Saved imagery" is in "Layers"; this closes it.
+      Navigator.of(tester.element(find.byType(MapFiltersSheet))).pop();
       await tester.pumpAndSettle();
       t.downloader.finish();
       await tester.pumpAndSettle();
@@ -412,7 +422,8 @@ void main() {
       await t.pump(tester);
       await openDetailsSection(tester);
       await startSaving(tester);
-      Navigator.of(tester.element(find.byType(PropertyDetailsScreen))).pop();
+      // S09-1 (R2): "Saved imagery" is in "Layers"; this closes it.
+      Navigator.of(tester.element(find.byType(MapFiltersSheet))).pop();
       await tester.pumpAndSettle();
 
       await t.app.setLastProperty(other.id);

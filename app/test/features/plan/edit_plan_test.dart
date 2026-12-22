@@ -11,8 +11,8 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../support/location_helpers.dart';
 import '../../support/plan_edit_helpers.dart';
-import '../../support/test_app.dart';
 import '../../support/source_links.dart';
+import '../../support/test_app.dart';
 
 String fieldText(WidgetTester tester, String label) =>
     tester.widget<TextFormField>(field(label)).controller!.text;
@@ -198,7 +198,7 @@ void main() {
       );
 
       testWidgets(
-        'S02-13 AC4: removing the only document shows "No document attached" and deletes its copy',
+        'S02-13 AC4 (S09-7): removing the only document removes its row, offers "Add plan details" and deletes its copy',
         (tester) async {
           final plan = await appWithSavedPlan();
           final old = (await plan.app.planDocuments.documentsFor(
@@ -216,7 +216,13 @@ void main() {
           ]);
           await reviewAndSave(tester);
 
-          expect(planDocumentValue('No document attached'), findsOneWidget);
+          // S09-7 (2026-12-21; P2): with none, the row goes and "Add plan
+          // details" shows.
+          expect(find.text('Plan document'), findsNothing);
+          expect(
+            find.byKey(const ValueKey('add-plan-details')),
+            findsOneWidget,
+          );
           expect(await fileNamesOf(plan.app, plan.version.id), isEmpty);
           expect(plan.app.store.deleted, [old.localPath]);
         },

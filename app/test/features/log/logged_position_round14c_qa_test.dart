@@ -9,7 +9,6 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wildlife_plan_tracker/core/widgets/action_bar.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
@@ -17,6 +16,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
+import 'package:wildlife_plan_tracker/core/widgets/action_bar.dart';
 import 'package:wildlife_plan_tracker/core/widgets/entry_texts.dart';
 import 'package:wildlife_plan_tracker/core/widgets/photo_section.dart';
 

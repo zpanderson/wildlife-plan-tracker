@@ -137,13 +137,17 @@ void main() {
     );
 
     testWidgets(
-      'S02-13 AC1: with no file, "Plan document" reads "No document attached" with no button',
+      'S02-13 AC1 (S09-7): with no file, no "Plan document" row and no button, but "Add plan details"',
       (tester) async {
         final plan = await appWithSavedPlan(files: const []);
         await pumpTall(plan.app, tester);
         await openPlanScreen(tester);
 
-        expect(planDocumentValue('No document attached'), findsOneWidget);
+        // S09-7 (2026-12-21; P2): no file, no "Plan document" row; the
+        // card offers "Add plan details" instead.
+        expect(find.text('Plan document'), findsNothing);
+        expect(find.text('No document attached'), findsNothing);
+        expect(find.byKey(const ValueKey('add-plan-details')), findsOneWidget);
         expect(find.widgetWithText(TextButton, 'Open'), findsNothing);
         expect(find.widgetWithText(TextButton, 'View files'), findsNothing);
       },
@@ -309,5 +313,51 @@ void main() {
         expect(planDocumentValue('Plan 2024.PDF'), findsOneWidget);
       },
     );
+  });
+
+  group('S09-7: the plan\'s details card (P2)', () {
+    testWidgets('S09-7 P2: with every detail set, the card lists them and '
+        'offers no link', (tester) async {
+      final plan = await appWithSavedPlan();
+      await pumpTall(plan.app, tester);
+      await openPlanScreen(tester);
+      final card = find.byKey(const ValueKey('plan-details'));
+      for (final label in [
+        'Plan years',
+        'Target species',
+        'Prepared by',
+        'Plan document',
+      ]) {
+        expect(
+          find.descendant(of: card, matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      expect(find.byKey(const ValueKey('add-plan-details')), findsNothing);
+    });
+
+    testWidgets('S09-7 P2: an unset detail isn\'t shown as "Not set" or "No '
+        'document attached"; one "Add plan details" opens Edit plan', (
+      tester,
+    ) async {
+      final plan = await appWithSavedPlan(files: const []);
+      await pumpTall(plan.app, tester);
+      await openPlanScreen(tester);
+      expect(find.text('Not set'), findsNothing);
+      expect(find.text('No document attached'), findsNothing);
+      final link = find.byKey(const ValueKey('add-plan-details'));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('plan-details')),
+          matching: link,
+        ),
+        findsOneWidget,
+      );
+      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(appBarText('Edit plan'), findsOneWidget);
+    });
   });
 }

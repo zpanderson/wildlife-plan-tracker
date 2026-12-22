@@ -1,6 +1,8 @@
 // S03-33 AC3 on a map feature's sheet: the viewer's "Delete this photo?"
 // and the feature's delete dialog say a gallery copy stays only when one
 // was saved there.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
@@ -70,11 +72,7 @@ void main() {
         await feederWithPhotos(tester);
         // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box, opens
         // today's dialog, unchanged.
-        final delete = _inSheet(find.widgetWithText(OutlinedButton, 'Remove'));
-        await tester.ensureVisible(delete);
-        await tester.pumpAndSettle();
-        await tester.tap(delete);
-        await tester.pumpAndSettle();
+        await removeFromSheet(tester);
         await chooseDeleteInRemoveBox(tester);
         expect(
           _inDialog(

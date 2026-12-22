@@ -211,7 +211,8 @@ Finder get yearCardShowToday =>
 Finder get yearCardClear => find.byKey(const ValueKey('map-year-card-clear'));
 Finder get filterBar => find.byKey(const ValueKey('map-filter-bar'));
 
-Finder get filtersButton => find.byTooltip(MapFilterTexts.action);
+/// "Layers", which holds the filters (S09-1, M4).
+Finder get filtersButton => find.byKey(const ValueKey('map-layers'));
 Finder get filtersSheet => find.byType(MapFiltersSheet);
 Finder yearChip(int? year) =>
     find.byKey(ValueKey('filter-year-${year ?? 'any'}'));

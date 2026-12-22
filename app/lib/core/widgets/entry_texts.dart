@@ -19,6 +19,9 @@ abstract final class EntryTexts {
   static const notes = 'Notes';
   static const planVersion = 'Plan version';
 
+  /// The block at the foot with the record's details (S09-6, E4).
+  static const recordDetails = 'Record details';
+
   /// The link under the date that turns a date range on, and off again
   /// (S08-4, L7).
   static const tookMoreThanOneDay = 'Took more than one day?';

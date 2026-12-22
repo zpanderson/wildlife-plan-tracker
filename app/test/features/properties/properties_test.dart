@@ -28,7 +28,9 @@ void main() {
       final app = TestApp();
       await app.pump(tester);
 
-      expect(find.text('Add a property to get started'), findsOneWidget);
+      // 2026-12-22 (S09-10): Home with no property shows the first-run
+      // welcome, with its own Add property button.
+      expect(find.byKey(const ValueKey('home-welcome')), findsOneWidget);
       expect(addPropertyButton(), findsOneWidget);
       expect(appBarText('Home'), findsOneWidget);
 

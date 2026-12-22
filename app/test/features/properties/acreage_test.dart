@@ -14,8 +14,8 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/domain/property_input.dart';
 
 import '../../support/location_helpers.dart';
-import '../../support/test_app.dart';
 import '../../support/source_links.dart';
+import '../../support/test_app.dart';
 
 const cantExceed = "Wildlife acres can't be more than total acres";
 const blacklandNote =

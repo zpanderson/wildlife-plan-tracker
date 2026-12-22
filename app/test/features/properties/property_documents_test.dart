@@ -168,7 +168,7 @@ const _notSaved = "The document couldn't be saved.";
 void main() {
   group('S03-18 AC9: "Documents" on Property details', () {
     testWidgets(
-      'S03-18 AC9: with none, the section says so; it comes after "Photos on this phone" and before "Saved imagery"',
+      'S03-18 AC9: with none, the section says so; it comes after "Photos on this phone" and before the Map card (before "Saved imagery" until S09-1 moved it to the map)',
       (tester) async {
         final photos = PhotoTestApp();
         await photos.map.property('Hilltop Ranch');
@@ -181,7 +181,8 @@ void main() {
           ),
           findsOneWidget,
         );
-        final saved = find.text('Saved imagery');
+        // 2026-12-21 (S09-1, R2; S09-3): the Map card is last.
+        final saved = find.byKey(const ValueKey('details-card-map'));
         await tester.scrollUntilVisible(saved, 200);
         expect(
           tester.getTopLeft(documentsSection).dy,

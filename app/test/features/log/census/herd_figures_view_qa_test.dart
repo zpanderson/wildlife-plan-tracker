@@ -181,4 +181,47 @@ void main() {
       expect(watch.built, [(propertyId: ranch.property.id, year: 2026)]);
     });
   });
+
+  group('QA Sprint 9 round 1 (2026-12-22)', () {
+    for (final brightness in Brightness.values) {
+      testWidgets('QA S09-6 E2: the herd table, this count beside its '
+          'season, fits a 320 dp phone at 2.0x text with no overflow '
+          '(${brightness.name})', (tester) async {
+        tester.view.physicalSize = const Size(320 * 3, 640 * 3);
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final ranch = await CountRanch.make();
+        final count = await ranch.logCount(
+          date: DateTime.utc(2026, 8, 13),
+          featureIds: {ranch.creekRoad.id},
+          counts: {deerBucks: 4, deerDoes: 11, deerFawns: 6},
+        );
+        await ranch.pump(tester);
+        await pushTo(tester, AppRoutes.entry(count.entry.id));
+        final table = find.byKey(
+          const ValueKey('herd-table-white_tailed_deer'),
+        );
+        await tester.scrollUntilVisible(
+          table,
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final rect = tester.getRect(table);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(320));
+        for (final key in [
+          'herd-bucks-to-does-white_tailed_deer',
+          'season-bucks-to-does-white_tailed_deer',
+        ]) {
+          final cell = tester.getRect(find.byKey(ValueKey(key)));
+          expect(cell.right, lessThanOrEqualTo(320), reason: key);
+        }
+      });
+    }
+  });
 }

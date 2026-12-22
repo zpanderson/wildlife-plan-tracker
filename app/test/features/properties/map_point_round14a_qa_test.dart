@@ -64,6 +64,8 @@ Future<void> openDetails(WidgetTester tester, FeatureTestApp f) async {
 }
 
 Future<void> meetsGuidelines(WidgetTester tester, String reason) async {
+  // 2026-12-21 (S09-3): no button cut by the scroll view's top.
+  await hideButtonsCutAtTop(tester);
   final handle = tester.ensureSemantics();
   try {
     await expectLater(

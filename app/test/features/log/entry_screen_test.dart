@@ -1275,4 +1275,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EntryScreen), findsOneWidget);
   });
+
+  group('S09-6: the record details at the foot (E4)', () {
+    testWidgets('S09-6 E4: "Plan version", who logged it and when sit in one '
+        'small gray "Record details" block, below the work', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await ranch();
+      final entry = await addEntry(
+        app,
+        property,
+        practice: practices.first,
+        date: DateTime.utc(2026, 3, 14),
+        amount: 12.5,
+      );
+      await pumpApp(tester, app);
+      await pushEntry(tester, entry.id);
+      final block = find.byKey(const ValueKey('entry-record-details'));
+      expect(block, findsOneWidget);
+      expect(
+        find.descendant(of: block, matching: find.text('Record details')),
+        findsOneWidget,
+      );
+      for (final key in ['entry-field-version', 'entry-logged']) {
+        expect(
+          find.descendant(of: block, matching: find.byKey(ValueKey(key))),
+          findsOneWidget,
+          reason: key,
+        );
+      }
+      expect(
+        tester.getTopLeft(block).dy,
+        greaterThan(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('entry-field-amount')))
+              .dy,
+        ),
+      );
+      final gray = Theme.of(tester.element(block)).colorScheme.onSurfaceVariant;
+      for (final text in tester.widgetList<Text>(
+        find.descendant(of: block, matching: find.byType(Text)),
+      )) {
+        expect(text.style?.color, gray, reason: text.data);
+      }
+    });
+  });
 }

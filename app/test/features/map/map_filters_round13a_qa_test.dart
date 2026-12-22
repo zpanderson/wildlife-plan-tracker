@@ -4,6 +4,8 @@
 // no longer offers; "Show" with a year set (Q121); everything hidden with
 // no boundary (Q122); the bar's singular; the legend while a tool runs; and
 // a wider scan for activity colors (AC7). With the fake surface.
+// 2026-12-21 (S09-1, M4): the app bar's "Filters" and "Legend" are one
+// "Layers" button on the map; "Legend" is a row in its sheet.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +34,6 @@ import 'map_filters_test.dart'
         drawn,
         filterBar,
         hilltop,
-        legendAction,
         legendCard,
         openFilters,
         storedFilter,
@@ -97,7 +98,7 @@ void main() {
       expect(drawn(map), contains('f-windmill'));
       expect(filterBar, findsNothing);
 
-      await tester.tap(legendAction);
+      await openLegendFromLayers(tester);
       await tester.pumpAndSettle();
       // S04-6 AC7: "Other point" has no row of its own; the windmill shows
       // its activity's picture, which Supplemental water's row shows.
@@ -345,7 +346,7 @@ void main() {
       await map.app.properties.setBoundary(property.id, rectangle);
       await tester.pumpAndSettle();
       expect(find.text(emptyMapTitle), findsNothing);
-      await tester.tap(legendAction);
+      await openLegendFromLayers(tester);
       await tester.pumpAndSettle();
       expect(legendKeys(tester), ['legend-boundary']);
       expect(find.text(LegendTexts.empty), findsNothing);
@@ -360,7 +361,7 @@ void main() {
       final (map, _, _, _) = await hilltop();
       await map.pump(tester);
       await openMapTab(tester);
-      await tester.tap(legendAction);
+      await openLegendFromLayers(tester);
       await tester.pumpAndSettle();
       expect(legendCard, findsOneWidget);
       await openSheet(tester);
@@ -370,13 +371,7 @@ void main() {
       await tester.tap(line);
       await tester.pumpAndSettle();
       expect(legendCard, findsNothing);
-      final legendButton = tester.widget<IconButton>(
-        find.ancestor(
-          of: find.byIcon(Icons.legend_toggle),
-          matching: find.byType(IconButton),
-        ),
-      );
-      expect(legendButton.onPressed, isNull);
+      expect(await legendRowEnabled(tester), isFalse);
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey('drawing-bar')),
@@ -411,7 +406,7 @@ void main() {
       }
       await map.pump(tester);
       await openMapTab(tester);
-      await tester.tap(legendAction);
+      await openLegendFromLayers(tester);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       // Each point type has its row, after every activity's; "Other point"

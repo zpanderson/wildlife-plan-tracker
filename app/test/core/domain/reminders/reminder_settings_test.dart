@@ -262,4 +262,95 @@ void main() {
     expect(storedTimeOfDay(1439), '23:59');
     expect(() => storedTimeOfDay(1440), throwsRangeError);
   });
+
+  group('S09-9: one choice of three, on the keys stored today (P5)', () {
+    test(
+      'S09-9: the defaults are "All reminders"; "Only the monthly plan '
+      'notification" is "Monthly summary only"; every kind off is "None"',
+      () {
+        expect(ReminderSettings().choice, ReminderChoice.all);
+        expect(
+          ReminderSettings(onlyMonthly: true).choice,
+          ReminderChoice.monthlyOnly,
+        );
+        expect(
+          ReminderSettings(
+            monthly: false,
+            windowOpens: false,
+            windowMidpoint: false,
+            windowClosing: false,
+            reportDue: false,
+            chores: false,
+          ).choice,
+          ReminderChoice.none,
+        );
+        // One kind on is still "All reminders".
+        expect(
+          ReminderSettings(
+            monthly: false,
+            windowOpens: false,
+            windowMidpoint: false,
+            windowClosing: false,
+            reportDue: false,
+          ).choice,
+          ReminderChoice.all,
+        );
+      },
+    );
+
+    test('S09-9: each choice stores only today\'s keys and reads back as '
+        'itself; days and times are kept', () {
+      final start = ReminderSettings(monthlyDay: 9, time: 7 * 60);
+      for (final choice in ReminderChoice.values) {
+        final chosen = start.withChoice(choice);
+        expect(chosen.toStored().keys.toSet(), ReminderSettingKeys.all.toSet());
+        final back = ReminderSettings.fromStored((k) => chosen.toStored()[k]);
+        expect(back.choice, choice, reason: choice.name);
+        expect(back.monthlyDay, 9);
+        expect(back.time, 7 * 60);
+      }
+    });
+
+    test('S09-9: "None" plans nothing; "Monthly summary only" plans the '
+        'monthly one alone; "All reminders" from "None" turns every kind '
+        'on, and from "Monthly summary only" brings back the kinds as they '
+        'were', () {
+      final none = ReminderSettings().withChoice(ReminderChoice.none);
+      expect(none.monthlyOn, isFalse);
+      expect(none.windowOpensOn || none.reportDueOn || none.choresOn, isFalse);
+
+      final custom = ReminderSettings(reportDue: false);
+      final monthly = custom.withChoice(ReminderChoice.monthlyOnly);
+      expect(monthly.monthlyOn, isTrue);
+      expect(monthly.windowOpensOn || monthly.choresOn, isFalse);
+      final back = monthly.withChoice(ReminderChoice.all);
+      expect(back.reportDue, isFalse);
+      expect(back.windowOpens, isTrue);
+
+      final all = none.withChoice(ReminderChoice.all);
+      expect(all, ReminderSettings());
+    });
+
+    test('S09-9 (QA round 1, observation 1): "None", then "Monthly summary '
+        'only", then "All reminders" turns every kind on, not the monthly '
+        'one alone', () {
+      final path = ReminderSettings()
+          .withChoice(ReminderChoice.none)
+          .withChoice(ReminderChoice.monthlyOnly)
+          .withChoice(ReminderChoice.all);
+      expect(path, ReminderSettings());
+      expect(path.choice, ReminderChoice.all);
+      // With one other kind on, "All reminders" keeps the kinds as stored.
+      final kept = ReminderSettings(
+        onlyMonthly: true,
+        windowOpens: false,
+        windowMidpoint: false,
+        windowClosing: false,
+        reportDue: false,
+      ).withChoice(ReminderChoice.all);
+      expect(kept.chores, isTrue);
+      expect(kept.windowOpens, isFalse);
+      expect(kept.onlyMonthly, isFalse);
+    });
+  });
 }

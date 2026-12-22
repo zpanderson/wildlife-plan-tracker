@@ -12,6 +12,7 @@ import '../../core/domain/activity.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/formatting.dart' show formatDate;
+import '../../core/domain/map/feature_details.dart' show RemoveTexts;
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
@@ -31,6 +32,7 @@ import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/change_date.dart';
+import '../../core/widgets/destructive.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
@@ -39,6 +41,12 @@ import 'map_data.dart';
 import 'place_change_box.dart' show changeBoxButtonHeight;
 
 /// The feature form's texts (S03-9 AC5, AC6).
+/// What "Edit"'s form gives back for its "Remove" (S09-2, M2): the
+/// feature's sheet runs its "Remove".
+final class FeatureFormRemove {
+  const FeatureFormRemove();
+}
+
 abstract final class FeatureFormTexts {
   static String newTitle(GeometryKind kind) => switch (kind) {
     GeometryKind.point => 'New point',
@@ -729,6 +737,14 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
     _takenDownSaved,
   ];
 
+  /// "Remove" (S09-2, M2): back to the feature's sheet, which asks; what
+  /// was typed here is dropped, as the feature is going.
+  void _removeFromEdit() {
+    // As Save's: the form is closing, so Back no longer asks (S04-22).
+    _session.leave();
+    _close(const FeatureFormRemove());
+  }
+
   /// Back to the map with [result] (a [NewFeatureSaved], or an edit's
   /// name): to the screen under the form, or the property's map when the
   /// form was opened on its own.
@@ -1043,6 +1059,26 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
                     child: KeyedSubtree(
                       key: const ValueKey('feature-since'),
                       child: _sinceField(),
+                    ),
+                  ),
+                // "Remove" is inside Edit (S09-2, M2): the form closes and
+                // the feature's sheet asks its "Remove Feeder 4?" (S05-5).
+                if (!_isNew)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('feature-form-remove'),
+                        style: destructiveOutlinedStyle(context).merge(
+                          OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                        ),
+                        onPressed: _removeFromEdit,
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text(RemoveTexts.remove),
+                      ),
                     ),
                   ),
               ],

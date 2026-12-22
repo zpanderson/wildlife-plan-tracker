@@ -31,6 +31,10 @@ void _smallPhone(WidgetTester tester, Brightness brightness) {
 Future<int> _everyScreenful(WidgetTester tester, String where) async {
   final scrollable = find.byType(Scrollable).first;
   var pages = 0;
+  // 2026-12-21 (S09-3, S09-4): a cut button at the end is moved back by
+  // [_unclipTop], and the next drag clamps at the end again; a screenful
+  // that doesn't move on is the end.
+  var last = -1.0;
   while (true) {
     expect(tester.takeException(), isNull, reason: '$where, page $pages');
     await meetsGuidelines(tester, '$where, page $pages');
@@ -40,6 +44,8 @@ Future<int> _everyScreenful(WidgetTester tester, String where) async {
     await tester.drag(scrollable, const Offset(0, -350));
     await tester.pumpAndSettle();
     await _unclipTop(tester, scrollable);
+    if (position.pixels <= last) break;
+    last = position.pixels;
     expect(pages, lessThan(80), reason: 'the page ends');
   }
   return pages;

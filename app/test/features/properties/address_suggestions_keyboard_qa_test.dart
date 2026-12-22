@@ -358,9 +358,16 @@ void main() {
       'above the list slide down into view and "Add owner" stays put', (
     tester,
   ) async {
-    final app = await _phone(tester, height: _barRoom);
+    // 2026-12-21 (S09-4): the annual report's card is after the owners'
+    // now. Folded, and with 140 dp more room for its height, the list's
+    // last row shows at the form's end as before.
+    final app = await _phone(tester, height: _barRoom + 140);
     app.addressLookup.answer('1234 County Road 102, TX 78643', _three);
     await openAdd(tester, app);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('property-form-propertyReport-toggle')),
+    );
     await tapVisible(tester, find.text('Add owner'));
     await tapVisible(tester, find.text('Add owner'));
     final street = textField('Street or PO box', index: 1);

@@ -14,8 +14,8 @@ import 'package:wildlife_plan_tracker/core/data/file_sweep.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/restore_swap.dart';
-import 'package:wildlife_plan_tracker/core/platform/backup_archive.dart';
 import 'package:wildlife_plan_tracker/core/domain/stored_files.dart';
+import 'package:wildlife_plan_tracker/core/platform/backup_archive.dart';
 import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
