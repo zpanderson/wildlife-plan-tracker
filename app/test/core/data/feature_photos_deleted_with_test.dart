@@ -6,8 +6,8 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/change_sink.dart';
-import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_screening.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
 import '../../support/write_refusal_matchers.dart';

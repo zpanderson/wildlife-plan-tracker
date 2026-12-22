@@ -18,7 +18,6 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
-import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.dart';
 
@@ -164,8 +163,7 @@ void main() {
     await f.feeder(property.id, 'Feeder 1');
     await f.pump(tester);
     await openMapTab(tester);
-    await tester.tap(find.byTooltip(LegendTexts.action));
-    await tester.pumpAndSettle();
+    await openLegendFromLayers(tester);
     final row = find.byKey(const ValueKey('legend-property-location'));
     expect(row, findsOneWidget);
     expect(

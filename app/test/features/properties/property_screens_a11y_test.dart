@@ -132,7 +132,15 @@ void main() {
         find.textContaining("Travis County isn't one of this property's"),
         findsOneWidget,
       );
-      expect(find.byType(Card), findsNWidgets(3));
+      // The three owners' cards (2026-12-21, S09-4: the form's sections
+      // are cards too).
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('property-form-propertyOwners')),
+          matching: find.byType(Card),
+        ),
+        findsNWidgets(4),
+      );
       expect(
         find.text(
           "TPWD's wildlife management plan form asks you to describe a "

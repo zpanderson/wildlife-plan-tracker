@@ -23,10 +23,10 @@ import 'package:wildlife_plan_tracker/core/domain/photos/gallery_name.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_screening.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_type.dart';
-import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/image_size_reader.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
+import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
 
 import '../../support/photo_fakes.dart';
 import '../domain/photos/photo_fixtures.dart';

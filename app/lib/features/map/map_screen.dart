@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
-
 import '../../core/app/current_property.dart';
 import '../../core/app/form_guards.dart';
 import '../../core/app/map_overview.dart';
@@ -46,6 +45,7 @@ import '../../core/platform/address_lookup.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/add_property_prompt.dart';
 import '../../core/widgets/asked.dart';
+import '../../core/widgets/destructive.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/property_title.dart';
 import 'add_sheet.dart';
@@ -58,18 +58,17 @@ import 'feature_form_screen.dart';
 import 'feature_sheet.dart';
 import 'filters_sheet.dart';
 import 'legend_card.dart';
-import 'map_data.dart';
 import 'map_buttons.dart';
+import 'map_data.dart';
 import 'map_layers_sheet.dart';
 import 'map_overlays.dart';
 import 'move_point.dart';
-import 'place_change_box.dart';
-import 'places_sheet.dart';
 import 'network_watch.dart';
 import 'offline_banner.dart';
 import 'overview_map.dart';
+import 'place_change_box.dart';
+import 'places_sheet.dart';
 import 'property_marker_sheet.dart';
-import '../../core/widgets/destructive.dart';
 
 /// The banner shown offline, or when tiles fail to load (S03-8 AC8, as
 /// S03-28 AC4 words it now that imagery can be saved).
@@ -2090,9 +2089,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       // unsaved work; the chips that keep it ask nothing (S05-20 AC9,
       // AC10).
       askBefore: (filter) => _askBeforeView(_shownWith(filter)),
-      // "Map layers" (S08-12) is in the sheet's title row: as a third app
-      // bar button it cut the property's name (QA Sprint 8 observation 3).
-      onMapLayers: () => showMapLayersSheet(context, overview: false),
+      // "Legend" shows it over the map; not while a tool's bar is up, as
+      // the app bar's "Legend" was (S03-13).
+      onLegend: _toolRunning || _moving != null || _placingAtCenter
+          ? null
+          : () => setState(() => _legendOpen = true),
     );
   }
 
@@ -2276,23 +2277,19 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
               // "All properties" (S04-14 AC2).
               offerAllProperties: true,
             ),
+            // S09-1 (M4): one "Layers", with its word, for "Filters" and
+            // "Legend" (two unlabeled icons); the name keeps its room. Not
+            // in the map's buttons: there it would push the last of them
+            // off a short map (D47) for the zoom buttons' users.
             actions: [
-              if (view.hasValue && layers.hasValue) ...[
-                IconButton(
-                  tooltip: MapFilterTexts.action,
+              if (view.hasValue && layers.hasValue)
+                TextButton.icon(
+                  key: const ValueKey('map-layers'),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () => _openFilters(view.requireValue.choices),
-                  icon: const Icon(Icons.filter_list),
+                  icon: const Icon(Icons.layers),
+                  label: const Text(MapLayersTexts.title),
                 ),
-                IconButton(
-                  tooltip: LegendTexts.action,
-                  isSelected: _legendOpen,
-                  // The legend steps aside while a tool's bar shows.
-                  onPressed: _toolRunning || _moving != null || _placingAtCenter
-                      ? null
-                      : () => setState(() => _legendOpen = !_legendOpen),
-                  icon: const Icon(Icons.legend_toggle),
-                ),
-              ],
             ],
           ),
           body: body,
@@ -2412,6 +2409,7 @@ class _MapBody extends StatelessWidget {
   /// "Show property" (S05-26): moves the camera to the view's
   /// [MapView.propertyTarget].
   final ValueChanged<MapStart>? onShowProperty;
+
   final VoidCallback onTilesFailed;
   final VoidCallback onTilesRecovered;
   final ValueChanged<GeoPoint> onLongPress;

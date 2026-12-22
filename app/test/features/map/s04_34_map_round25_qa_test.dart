@@ -12,6 +12,8 @@
 //   the message and the sheet's buttons.
 // - AC8: a refusal by the limit of two prepared photos keeps its own
 //   message.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,14 +22,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/place_writes.dart'
-    show PlaceChange, ShownDates;
 import 'package:wildlife_plan_tracker/core/data/document_providers.dart'
     show attachmentServiceProvider;
 import 'package:wildlife_plan_tracker/core/data/feature_service.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/data/photo_providers.dart'
     show photoIntakeProvider;
+import 'package:wildlife_plan_tracker/core/data/place_writes.dart'
+    show PlaceChange, ShownDates;
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -42,9 +44,9 @@ import 'package:wildlife_plan_tracker/core/domain/photos/photo_screening.dart'
     show PhotoTarget, overLimitMessage;
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
+import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
-import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 
 import '../../support/boundary_box_helpers.dart'
     show GatedBoundaryPlaces, boundaryDeleteBox, removeFromEveryYear, tapBox;
@@ -61,8 +63,7 @@ import 'boundary_test.dart'
         stored,
         tapSheet;
 import 'draw_shapes_test.dart' show editBar;
-import 'feature_sheet_test.dart'
-    show inSheet, openFeature, ranch, sheet, tapSheetButton;
+import 'feature_sheet_test.dart' show inSheet, openFeature, ranch, sheet;
 import 'map_filters_test.dart'
     show activityChip, closeSheet, drawn, filtersSheet, openFilters, tapChip;
 import 'map_messages_test.dart'
@@ -448,7 +449,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       await tester.tap(dialogButton('Delete'));
       await tester.pumpAndSettle();
@@ -457,7 +458,7 @@ void main() {
       // "Delete" was scrolled into view, so the sheet's list is scrolled: a
       // drag down that starts on the message scrolls it back. (S05-5,
       // 2026-12-06: the sheet's button is now "Remove".)
-      final delete = find.descendant(of: sheet, matching: find.text('Remove'));
+      final delete = find.descendant(of: sheet, matching: find.text('Edit'));
       final before = tester.getTopLeft(delete).dy;
       await tester.dragFrom(tester.getCenter(message), const Offset(0, 80));
       await tester.pumpAndSettle();

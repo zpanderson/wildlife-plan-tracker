@@ -2,6 +2,8 @@
 // fake camera and gallery, and a scripted intake.
 // S05-7 AC4: a feature's photo without a position takes the feature's place
 // on the photo's date.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -91,17 +93,16 @@ void main() {
       final add = inSheet(find.widgetWithText(OutlinedButton, 'Add photos'));
       expect(empty, findsOneWidget);
       expect(tester.getTopLeft(empty).dy, lessThan(tester.getTopLeft(add).dy));
-      // Below the notes and the measurement: at the top of the sheet the
-      // measurement is above where the section is, scrolled.
+      // Below the facts: at the top of the sheet the name is above where
+      // the section is, scrolled. (2026-12-21, S09-2 M3: a point's
+      // coordinates moved to the sheet's foot, under the section.)
       final list = inSheet(find.byType(Scrollable)).first;
       final position = tester.state<ScrollableState>(list).position;
       final addTop = tester.getTopLeft(add).dy + position.pixels;
       position.jumpTo(0);
       await tester.pumpAndSettle();
-      final measure = inSheet(
-        find.byKey(const ValueKey('feature-sheet-measure')),
-      );
-      expect(tester.getTopLeft(measure).dy, lessThan(addTop));
+      final name = inSheet(find.byKey(const ValueKey('feature-sheet-name')));
+      expect(tester.getTopLeft(name).dy, lessThan(addTop));
     });
 
     testWidgets(
@@ -310,11 +311,7 @@ void main() {
         await openSheet(tester, photos, feeder.id);
         // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box, opens
         // today's dialog, unchanged.
-        final delete = inSheet(find.widgetWithText(OutlinedButton, 'Remove'));
-        await tester.ensureVisible(delete);
-        await tester.pumpAndSettle();
-        await tester.tap(delete);
-        await tester.pumpAndSettle();
+        await removeFromSheet(tester);
         await chooseDeleteInRemoveBox(tester);
         expect(
           dialogText(

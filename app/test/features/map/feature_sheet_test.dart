@@ -3,6 +3,8 @@
 // and a fake location service.
 // S08-8 L6 (2026-12-21): plain words in the finders: "Work that isn't in the
 // plan" was "Unplanned work".
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -148,11 +150,28 @@ void main() {
       expect(inSheet(find.text('Fill feeders')), findsOneWidget);
       expect(inSheet(find.text('Not in the current plan')), findsNothing);
       expect(inSheet(find.text('By the windmill')), findsOneWidget);
-      expect(inSheet(find.text('30.75102, -98.67541')), findsOneWidget);
-      // S05-5 AC1 (2026-12-06): "Delete" is now "Remove".
-      for (final label in ['Log work here', 'Edit', 'Move', 'Remove']) {
+      // S05-5 AC1 (2026-12-06): "Delete" is now "Remove"; 2026-12-21
+      // (S09-2, M2): "Remove" is inside "Edit", and "Where it's been" reads
+      // "History".
+      for (final label in ['Log work here', 'Edit', 'Move', 'History']) {
         expect(sheetButton(label), findsOneWidget, reason: label);
       }
+      expect(sheetButton('Remove'), findsNothing);
+      // 2026-12-21 (S09-2, M3): the coordinates are at the sheet's foot.
+      final coordinates = inSheet(
+        find.byKey(const ValueKey('feature-sheet-coordinates')),
+      );
+      await tester.scrollUntilVisible(
+        coordinates,
+        100,
+        scrollable: inSheet(find.byType(Scrollable)).first,
+      );
+      expect(inSheet(find.text('30.75102, -98.67541')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        inSheet(find.text('Feeder 4')),
+        -100,
+        scrollable: inSheet(find.byType(Scrollable)).first,
+      );
       // The map draws it selected while the sheet is open.
       expect(map.surface.scene.points.last.featureId, feeder.id);
       expect(map.surface.scene.points.last.selected, isTrue);
@@ -176,7 +195,8 @@ void main() {
 
       await openFeature(tester, map, gate.id);
       expect(inSheet(find.text('Gate · No activity')), findsOneWidget);
-      expect(inSheet(find.text('No practice')), findsOneWidget);
+      // 2026-12-21 (S09-2, M3): no "No practice" line.
+      expect(inSheet(find.text('No practice')), findsNothing);
       final badge = tester.widget<FeatureBadge>(
         inSheet(find.byType(FeatureBadge)),
       );
@@ -781,7 +801,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       expect(find.text('Delete Feeder 4?'), findsOneWidget);
       expect(
@@ -797,7 +817,7 @@ void main() {
 
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
       await tester.pumpAndSettle();
@@ -819,7 +839,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       expect(find.text('It will be removed from the map.'), findsOneWidget);
     });

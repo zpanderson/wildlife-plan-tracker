@@ -77,7 +77,9 @@ void main() {
     }
   }
 
-  for (final (scale, spare) in [(1.0, 10.0), (1.1, 0.0)]) {
+  // 2026-12-21 (S09-1, M5): the credit is one line, so the card has more
+  // room: 27 dp at 1.0x (was 10) and 19 at 1.1x (was 0).
+  for (final (scale, spare) in [(1.0, 27.0), (1.1, 19.0)]) {
     testWidgets('QA S04-11 (observation): offline at 360 x 640 dp and '
         '${scale}x text, the card has $spare dp to spare', (tester) async {
       await useLargeText(tester, phone: const Size(360, 640), scale: scale);
@@ -92,21 +94,19 @@ void main() {
   }
 
   testWidgets('QA S04-11 (observation): offline at 360 x 640 dp with '
-      'Android\'s "Large" text (1.15x), the card scrolls, anchored at its '
-      'end: "Add a point" is whole, the title above the fold and a scroll '
-      'away', (tester) async {
+      'Android\'s "Large" text (1.15x), the card scrolls by 9 dp, anchored '
+      'at its end: "Add a point" and the title are whole (it scrolled by '
+      'more, the title cut, until S09-1 made the credit one line)', (
+    tester,
+  ) async {
     await useLargeText(tester, phone: const Size(360, 640), scale: 1.15);
     await pumpMap(tester, Mode.card);
     expect(tester.takeException(), isNull);
     expect(banner, findsOneWidget);
-    expect(_scroll(tester).maxScrollExtent, greaterThan(0));
+    expect(_scroll(tester).maxScrollExtent, moreOrLessEquals(9, epsilon: 1));
     final addPoint = cardButton(addPointLabel);
     expect(visibleRect(tester, addPoint), tester.getRect(addPoint));
     final title = find.text(emptyMapTitle);
-    expect(visibleRect(tester, title), isNot(tester.getRect(title)));
-
-    await tester.ensureVisible(title);
-    await tester.pumpAndSettle();
     expect(visibleRect(tester, title), tester.getRect(title));
     expect(tester.takeException(), isNull);
   });

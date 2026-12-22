@@ -12,6 +12,7 @@ import 'property_texts.dart';
 class AnnualReportFields extends StatelessWidget {
   const AnnualReportFields({
     super.key,
+    this.showHeading = true,
     required this.required,
     required this.month,
     required this.day,
@@ -19,6 +20,10 @@ class AnnualReportFields extends StatelessWidget {
     required this.onRequiredChanged,
     required this.onDueChanged,
   });
+
+  /// Whether it shows its own heading; not inside a card that has it
+  /// (S09-4, the property form's folds).
+  final bool showHeading;
 
   final ReportRequirement required;
   final int? month;
@@ -42,11 +47,16 @@ class AnnualReportFields extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(annualReportHeading, style: theme.textTheme.titleSmall),
-          ),
-          const SizedBox(height: 8),
+          if (showHeading) ...[
+            Semantics(
+              header: true,
+              child: Text(
+                annualReportHeading,
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Text(reportRequiredLabel, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 4),
           SegmentedButton<ReportRequirement>(

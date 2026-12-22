@@ -17,10 +17,10 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/asked.dart';
+import '../../core/widgets/destructive.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
-import '../../core/widgets/destructive.dart';
 
 /// The first day "In effect from" offers: Jan 1, 1900.
 final _earliestDate = DateTime(1900);

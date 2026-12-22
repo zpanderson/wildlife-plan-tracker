@@ -57,19 +57,19 @@ import 'package:wildlife_plan_tracker/core/data/census_fields.dart'
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart'
     show EntryFields;
-import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
-import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
-    show CensusMethods;
 import 'package:wildlife_plan_tracker/core/domain/attachments.dart'
     show receiptsSectionTitle;
+import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
+    show CensusMethods;
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart'
     show DiscardTexts;
+import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart'
     show photosSectionTitle;
-import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
@@ -78,10 +78,10 @@ import '../../support/count_form_helpers.dart'
     show CountRanch, chooseRoute, linksOf, routeChoice;
 import '../../support/harvest_helpers.dart'
     show HarvestRanch, harvestDetails, harvestField, openMoreDetails, typeInto;
-import '../../support/tally_helpers.dart'
-    show activeRun, startCountingButton, tally;
 import '../../support/home_helpers.dart' show useTallScreen;
 import '../../support/schedule_helpers.dart';
+import '../../support/tally_helpers.dart'
+    show activeRun, startCountingButton, tally;
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart' show localDate;
 

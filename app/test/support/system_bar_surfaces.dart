@@ -13,11 +13,9 @@
 // showDialog keeps it clear on its own, and the scan refuses
 // `useSafeArea: false`.
 import 'dart:async';
-
-import 'package:drift/drift.dart' show Value;
-
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,9 +40,11 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
+    show beforeYouBuildTitle;
+import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
 import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart'
     show sourceLinkLabel;
-import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
 import 'package:wildlife_plan_tracker/core/widgets/county_picker_screen.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_switcher_sheet.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
@@ -83,8 +83,6 @@ import 'package:wildlife_plan_tracker/features/properties/properties_screen.dart
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/species_screen.dart';
-import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
-    show beforeYouBuildTitle;
 import 'package:wildlife_plan_tracker/features/schedule/agenda_screen.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chore_editor.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chores_screen.dart';
@@ -96,9 +94,9 @@ import 'package:wildlife_plan_tracker/features/settings/restore_recovery_screen.
 
 import 'feature_helpers.dart';
 import 'photo_widget_helpers.dart';
-import 'route_visibility_helpers.dart' show routeLine;
 import 'plan_edit_helpers.dart'
     show burning, hogControl, nextStep, spotlightCounts, waterChecks;
+import 'route_visibility_helpers.dart' show routeLine;
 import 'test_app.dart';
 
 /// Opens a surface: pumps the app (or what shows instead of it) and
@@ -1077,7 +1075,8 @@ final barSurfaces = <BarSurface>[
     shows: find.byType(MapFiltersSheet),
     open: (tester, w) async {
       await _openMap(tester, w);
-      await tester.tap(find.byTooltip(MapFilterTexts.action));
+      // "Layers" (S09-1, M4), which holds the filters.
+      await tester.tap(find.byKey(const ValueKey('map-layers')));
       await tester.pumpAndSettle();
     },
   ),

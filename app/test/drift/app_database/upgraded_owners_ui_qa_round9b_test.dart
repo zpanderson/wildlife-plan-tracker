@@ -161,18 +161,9 @@ void main() {
     expect(find.text('John Doe'), findsOneWidget);
     expect(find.text('No mailing address'), findsNWidgets(2));
     expect(find.text('No phone'), findsNWidgets(2));
-    expect(
-      find.descendant(
-        of: find
-            .ancestor(
-              of: find.text('Additional counties'),
-              matching: find.byType(Column),
-            )
-            .first,
-        matching: find.text('None'),
-      ),
-      findsOneWidget,
-    );
+    // No additional counties: since S09-3 (2026-12-21, R1) the row is
+    // hidden, where it read "None".
+    expect(find.text('Additional counties'), findsNothing);
   });
 
   testWidgets('QA S03-29 (upgrade): Edit property shows the upgraded owners '

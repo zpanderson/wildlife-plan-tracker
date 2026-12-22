@@ -7,6 +7,8 @@
 // a tap outside and a reminder (D05-6), other years' boxes, "Change date"
 // on the place's last day, the visit card during a "Move", and the box at
 // 2.0x text on a small phone (AC11's support; AC11 stays a phone check).
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +19,6 @@ import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/change_box.dart';
-import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -28,6 +29,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/placement_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/placements.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
+import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 import 'package:wildlife_plan_tracker/features/map/place_change_box.dart';
@@ -1474,7 +1476,7 @@ void main() {
       r.map.surface.tapFeature(r.feeder4);
       await tester.pumpAndSettle();
       expect(enabled(tester, button('Move')), isTrue);
-      expect(enabled(tester, button('Remove')), isTrue);
+      expect(enabled(tester, button('Edit')), isTrue);
       expect(find.text("This map can't be changed yet."), findsNothing);
       Navigator.of(tester.element(find.byType(FeatureSheet))).pop();
       await tester.pumpAndSettle();
@@ -1482,7 +1484,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(button('Move'), findsNothing);
       expect(button('Edit shape'), findsNothing);
-      expect(enabled(tester, button('Remove')), isTrue);
+      expect(enabled(tester, button('Edit')), isTrue);
       expect(find.text("This map can't be changed yet."), findsNothing);
     });
   });

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/map/base_layer.dart';
@@ -13,7 +14,6 @@ import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/core/map/tile_source.dart';
-import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 
 /// A camera that applies moves to its own fields.

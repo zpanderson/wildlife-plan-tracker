@@ -61,8 +61,10 @@ Finder get sheetChecks => find.descendant(
   matching: find.byIcon(Icons.check),
 );
 
-Finder get filtersButton => find.widgetWithIcon(IconButton, Icons.filter_list);
-Finder get legendButton => find.widgetWithIcon(IconButton, Icons.legend_toggle);
+// 2026-12-21 (S09-1, M4): a property's map has one "Layers" button on the
+// map for its filters and legend; the overview has none of it.
+Finder get filtersButton => find.byKey(const ValueKey('map-layers'));
+Finder get legendButton => find.byKey(const ValueKey('map-layers'));
 
 bool overviewFlag(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(NavigationBar)))

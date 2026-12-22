@@ -41,8 +41,8 @@ import 'package:wildlife_plan_tracker/core/widgets/open_link.dart';
 import '../../support/fixture_ecoregions.dart';
 import '../../support/home_helpers.dart';
 import '../../support/location_helpers.dart';
-import '../../support/test_app.dart';
 import '../../support/source_links.dart';
+import '../../support/test_app.dart';
 
 final _references = diskReferences();
 final _rule = _references.byId('three_of_seven_rule')!;

@@ -20,9 +20,9 @@ import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
 
 import '../../support/fake_map_surface.dart' show mapOverrides;
 import '../../support/feature_helpers.dart';
+import '../../support/test_app.dart' show FakeLinkOpener;
 import '../settings/about_catalog_source_test.dart'
     show bundled, pumpAbout, texts, useTallScreen, version3;
-import '../../support/test_app.dart' show FakeLinkOpener;
 import 'map_overview_test.dart' show enterOverview;
 import 'overview_map_test.dart' show twoPlaced;
 

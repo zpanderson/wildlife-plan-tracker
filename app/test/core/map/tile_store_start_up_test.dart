@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/testing.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
 import 'package:wildlife_plan_tracker/core/map/tile_store.dart';
 import 'package:wildlife_plan_tracker/start_up.dart';

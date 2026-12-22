@@ -43,6 +43,7 @@ import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
 import '../../support/fake_map_surface.dart';
+import '../../support/feature_helpers.dart' show openLegendFromLayers;
 import '../../support/map_body_checks.dart';
 import '../../support/year_map_helpers.dart'
     show YearRanch, yearCard, yearCardClear;
@@ -171,8 +172,7 @@ Future<void> pumpMap(
     case Mode.card || Mode.feature:
       break;
     case Mode.legend:
-      await tester.tap(find.byTooltip(LegendTexts.action));
-      await tester.pumpAndSettle();
+      await openLegendFromLayers(tester);
     case Mode.finding:
       await openSheet(tester);
       await tester.ensureVisible(find.text(AddSheetTexts.pointAtMyLocation));

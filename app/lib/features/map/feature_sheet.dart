@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/app_theme.dart';
 import '../../core/app/census_providers.dart'
     show watchCensusKinds, watchCensusLines;
 import '../../core/app/route_visibility.dart';
@@ -13,8 +15,8 @@ import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/feature_service.dart';
 import '../../core/data/mappers.dart';
-import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/photo_providers.dart';
+import '../../core/data/place_writes.dart' show ShownDates;
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/advice.dart';
@@ -26,6 +28,7 @@ import '../../core/domain/entry_list.dart';
 import '../../core/domain/formatting.dart' show formatDate;
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/feature_details.dart';
+import '../../core/domain/map/geo_point.dart' show formatCoordinates;
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_shown.dart' show MapOnDate, MapShown, YearMap;
@@ -45,20 +48,29 @@ import '../../core/map/map_providers.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/asked.dart';
+import '../../core/widgets/destructive.dart';
 import '../../core/widgets/entry_tile.dart';
 import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/sheet_messenger.dart';
+import 'feature_form_screen.dart' show FeatureFormRemove;
 import 'filters_sheet.dart' show MapFilterTexts;
 import 'map_data.dart';
 import 'places_sheet.dart';
 import 'remove_box.dart';
-import '../../core/widgets/destructive.dart';
 
 /// The feature sheet's texts (S03-10 AC1, AC2, AC6, AC7).
 abstract final class FeatureSheetTexts {
   static const logWorkHere = 'Log work here';
   static const edit = 'Edit';
+
+  /// The button that opens "Where it's been" (S05-6; S09-2, M2: a word
+  /// that says what it does).
+  static const history = 'History';
+
+  /// The coordinates' copy button and its message (S09-2, M3).
+  static const copyCoordinates = 'Copy coordinates';
+  static const coordinatesCopied = 'Coordinates copied';
   static const move = 'Move';
   static const editShape = 'Edit shape';
 
@@ -354,17 +366,30 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
   /// open and shows the saved changes. From a past year's [view], the route
   /// names the year, and the form says what isn't kept by year (S05-11
   /// AC7).
-  Future<void> _edit(MapFeatureInfo feature, MapShown view) {
+  /// "Edit": the feature's form. Its "Remove" (S09-2, M2: "Remove" is
+  /// inside Edit) comes back here and runs the sheet's own "Remove", asking
+  /// about the place the view shows ([question]).
+  Future<void> _edit(
+    MapFeatureInfo feature,
+    MapShown view, {
+    required PlaceQuestion? question,
+    required int linkedEntries,
+  }) async {
     final year = switch (view) {
       YearMap(:final year) when isPastYear(view, ref.read(todayProvider)) =>
         year,
       _ => null,
     };
-    return _run(
-      () => context.push<String>(
+    final asked = ask();
+    final result = await _run(
+      () => context.push<Object?>(
         AppRoutes.editMapFeature(feature.id, year: year),
       ),
     );
+    if (!asked.still) return;
+    if (result is FeatureFormRemove) {
+      await _remove(feature, question, linkedEntries);
+    }
   }
 
   /// Photos being prepared for this feature, from this sheet or one closed
@@ -749,6 +774,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
     );
   }
 
+  /// Copies a point's coordinates (S09-2, M3) and says so over the sheet.
+  Future<void> _copy(String text) async {
+    final asked = ask();
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!asked.still) return;
+    _sheetMessenger.currentState?.show(FeatureSheetTexts.coordinatesCopied);
+  }
+
   Future<T?> _run<T>(Future<T?> Function() action) async {
     if (_busy || _closing) return null;
     _busy = true;
@@ -872,11 +905,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
           _Buttons(
             feature: feature,
             onLogWork: () => _logWorkHere(feature!, plans.requireValue),
-            onEdit: () => _edit(feature!, resolved.view),
+            onEdit: () => _edit(
+              feature!,
+              resolved.view,
+              question: question,
+              linkedEntries: rows.value?.length ?? 0,
+            ),
             onMove: () => _close(FeatureSheetResult.move),
             onEditShape: () => _close(FeatureSheetResult.editShape),
-            onRemove: () =>
-                _remove(feature!, question, rows.value?.length ?? 0),
             // In every view: the sheet has no gate left (S05-14).
             onPlaces: _openPlaces,
             onVisibleAcres: routeAcres == null || routeAcres.unreadable
@@ -904,6 +940,40 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet>
           ],
           const Divider(height: 32),
           _Entries(rows: rows),
+          if (feature.geometry case PointGeometry(:final point))
+            _Coordinates(
+              text: formatCoordinates(point),
+              onCopy: () => unawaited(_copy(formatCoordinates(point))),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A point's coordinates at the sheet's foot (S09-2, M3): small gray text
+/// and a button that copies them.
+class _Coordinates extends StatelessWidget {
+  const _Coordinates({required this.text, required this.onCopy});
+
+  final String text;
+  final VoidCallback onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('feature-sheet-coordinates'),
+      padding: const EdgeInsets.fromLTRB(24, 16, 12, 0),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: theme.secondaryText)),
+          IconButton(
+            key: const ValueKey('feature-sheet-copy-coordinates'),
+            tooltip: FeatureSheetTexts.copyCoordinates,
+            onPressed: onCopy,
+            icon: const Icon(Icons.copy),
+          ),
         ],
       ),
     );
@@ -1048,36 +1118,42 @@ class _Details extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          _Line(
-            key: const ValueKey('feature-sheet-practice'),
-            icon: Icons.assignment_outlined,
-            text: practice?.description ?? noPracticeText,
-            below: practice == null || practice.inCurrentPlan
-                ? null
-                : Text(notInCurrentPlanText, style: secondary),
-          ),
+          // S09-2 (M3): no "No practice" line.
+          if (practice != null)
+            _Line(
+              key: const ValueKey('feature-sheet-practice'),
+              icon: Icons.assignment_outlined,
+              text: practice.description,
+              below: practice.inCurrentPlan
+                  ? null
+                  : Text(notInCurrentPlanText, style: secondary),
+            ),
           if (notes != null)
             _Line(
               key: const ValueKey('feature-sheet-notes'),
               icon: Icons.notes,
               text: notes,
             ),
-          _Line(
-            key: const ValueKey('feature-sheet-measure'),
-            icon: switch (feature.geometry) {
-              null => Icons.help_outline,
-              PointGeometry() => Icons.place_outlined,
-              LineGeometry() => Icons.straighten,
-              AreaGeometry() => Icons.square_foot,
-            },
-            text: measure.text,
-            below: advice == null
-                ? null
-                : AdviceView(
-                    advice,
-                    key: const ValueKey('feature-sheet-area-advice'),
-                  ),
-          ),
+          // A point's coordinates are at the sheet's foot, small, with
+          // a copy button (S09-2, M3); a line's length and an area's acres
+          // stay here.
+          if (feature.geometry is! PointGeometry)
+            _Line(
+              key: const ValueKey('feature-sheet-measure'),
+              icon: switch (feature.geometry) {
+                null => Icons.help_outline,
+                PointGeometry() => Icons.place_outlined,
+                LineGeometry() => Icons.straighten,
+                AreaGeometry() => Icons.square_foot,
+              },
+              text: measure.text,
+              below: advice == null
+                  ? null
+                  : AdviceView(
+                      advice,
+                      key: const ValueKey('feature-sheet-area-advice'),
+                    ),
+            ),
           if (acresLine case final line?)
             _Line(
               key: const ValueKey('feature-sheet-visible-acres'),
@@ -1157,12 +1233,13 @@ class _Line extends StatelessWidget {
   }
 }
 
-/// "Log work here", "Edit", "Move" (a point with a shape this version can
-/// read), "Edit shape" (a line, or an area of one part with no holes,
-/// S03-11 AC6, Q103), "Remove" (AC1; S05-5 AC1), "Where it's been"
-/// (S05-6 AC1) and a route's "Visible acres" (S07-6 AC1), each at least 48
-/// dp high, wrapping onto more rows as needed (D47), and on in every view
-/// (S05-10, S05-14).
+/// "Log work here", full width; under it one row of icon-and-word
+/// buttons (S09-2, M2): "Edit" (with "Remove" inside it), "Move" (a point
+/// with a shape this version can read) or "Edit shape" (a line, or an
+/// area of one part with no holes, S03-11 AC6, Q103), "History" (S05-6's
+/// "Where it's been") and a route's "Visible acres" (S07-6 AC1). Each is
+/// at least 48 dp; their words shrink to fit rather than wrap (D47). On in
+/// every view (S05-10, S05-14).
 class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.feature,
@@ -1170,7 +1247,6 @@ class _Buttons extends StatelessWidget {
     required this.onEdit,
     required this.onMove,
     required this.onEditShape,
-    required this.onRemove,
     required this.onPlaces,
     this.onVisibleAcres,
   });
@@ -1180,72 +1256,110 @@ class _Buttons extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onMove;
   final VoidCallback onEditShape;
-  final VoidCallback onRemove;
   final VoidCallback onPlaces;
 
-  /// "Visible acres" (S07-6 AC1), beside "Where it's been"; null for none.
+  /// "Visible acres" (S07-6 AC1), beside "History"; null for none.
   final VoidCallback? onVisibleAcres;
 
   @override
   Widget build(BuildContext context) {
-    const size = Size(48, 48);
-    final outlined = OutlinedButton.styleFrom(minimumSize: size);
+    final actions = [
+      _SheetAction(
+        icon: Icons.edit_outlined,
+        label: FeatureSheetTexts.edit,
+        onPressed: onEdit,
+      ),
+      if (feature.geometry is PointGeometry)
+        _SheetAction(
+          icon: Icons.open_with,
+          label: FeatureSheetTexts.move,
+          onPressed: onMove,
+        ),
+      if (canEditShape(feature.geometry))
+        _SheetAction(
+          icon: Icons.edit_location_alt_outlined,
+          label: FeatureSheetTexts.editShape,
+          onPressed: onEditShape,
+        ),
+      _SheetAction(
+        key: const ValueKey('feature-sheet-where-its-been'),
+        icon: Icons.history,
+        label: FeatureSheetTexts.history,
+        tooltip: PlaceListTexts.title,
+        onPressed: onPlaces,
+      ),
+      if (onVisibleAcres case final open?)
+        _SheetAction(
+          key: const ValueKey('feature-sheet-visible-acres-button'),
+          icon: Icons.visibility_outlined,
+          label: VisibleAcresTexts.title,
+          onPressed: open,
+        ),
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: size),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSpace.primaryAction),
+            ),
             onPressed: onLogWork,
             icon: const Icon(Icons.edit_note),
             label: const Text(FeatureSheetTexts.logWorkHere),
           ),
-          OutlinedButton.icon(
-            style: outlined,
-            onPressed: onEdit,
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text(FeatureSheetTexts.edit),
+          const SizedBox(height: AppSpace.s),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final action in actions) Expanded(child: action)],
           ),
-          if (feature.geometry is PointGeometry)
-            OutlinedButton.icon(
-              style: outlined,
-              onPressed: onMove,
-              icon: const Icon(Icons.open_with),
-              label: const Text(FeatureSheetTexts.move),
-            ),
-          if (canEditShape(feature.geometry))
-            OutlinedButton.icon(
-              style: outlined,
-              onPressed: onEditShape,
-              icon: const Icon(Icons.edit_location_alt_outlined),
-              label: const Text(FeatureSheetTexts.editShape),
-            ),
-          OutlinedButton.icon(
-            style: destructiveOutlinedStyle(context).merge(outlined),
-            onPressed: onRemove,
-            icon: const Icon(Icons.delete_outline),
-            label: const Text(FeatureSheetTexts.remove),
-          ),
-          OutlinedButton.icon(
-            key: const ValueKey('feature-sheet-where-its-been'),
-            style: outlined,
-            onPressed: onPlaces,
-            icon: const Icon(Icons.timeline),
-            label: const Text(PlaceListTexts.title),
-          ),
-          if (onVisibleAcres case final open?)
-            OutlinedButton.icon(
-              key: const ValueKey('feature-sheet-visible-acres-button'),
-              style: outlined,
-              onPressed: open,
-              icon: const Icon(Icons.visibility_outlined),
-              label: const Text(VisibleAcresTexts.title),
-            ),
         ],
       ),
     );
+  }
+}
+
+/// One of the sheet's row of actions: its icon over its word, at least
+/// 56 dp tall; the word shrinks to fit (S09-2, M2).
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  /// A longer name for screen readers and a long press.
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = TextButton(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 56),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      ),
+      onPressed: onPressed,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, softWrap: false),
+          ),
+        ],
+      ),
+    );
+    final tooltip = this.tooltip;
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
   }
 }
 

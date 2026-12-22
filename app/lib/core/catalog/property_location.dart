@@ -128,8 +128,8 @@ final class PropertyLocation {
 }
 
 /// Helper under "County" and "Appraisal district" for Sprint 1 text.
-const unpickedCountyHelper =
-    'Choose your county from the list to fill in the appraisal district.';
+/// Shortened in S09-4 (R3).
+const unpickedCountyHelper = 'Pick it from the list to fill in the district.';
 
 /// Shown for a district value the directory doesn't have.
 const notInDirectory =

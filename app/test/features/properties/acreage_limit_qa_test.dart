@@ -13,8 +13,8 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart';
 
-import '../../support/test_app.dart';
 import '../../support/source_links.dart';
+import '../../support/test_app.dart';
 
 const _cant = "Wildlife acres can't be more than total acres";
 const _required = 'Enter the total acres';

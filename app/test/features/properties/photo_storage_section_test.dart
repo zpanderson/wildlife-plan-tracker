@@ -94,6 +94,8 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> expectGuidelines(WidgetTester tester, String screen) async {
+  // 2026-12-21 (S09-3): no button cut by the scroll view's top.
+  await hideButtonsCutAtTop(tester);
   for (final (name, guideline) in [
     ('tap target', androidTapTargetGuideline),
     ('text contrast', textContrastGuideline),
@@ -138,7 +140,8 @@ void main() {
     });
 
     testWidgets(
-      'S03-15 AC11: it comes after the owners and before "Saved imagery"',
+      'S03-15 AC11: it comes after the owners and before the Map card '
+      '("Saved imagery" was after it until S09-1 moved it to the map)',
       (tester) async {
         useScreenSize(tester);
         final app = TestApp();
@@ -148,7 +151,8 @@ void main() {
         ).addAll([photo(property.id)], entryId: await entry(app, property.id));
         await openDetails(tester, app, property);
         final heading = inDetails(find.text('Photos on this phone'));
-        final saved = inDetails(find.text('Saved imagery'));
+        // 2026-12-21 (S09-1, R2; S09-3, R1): the Map card is last.
+        final saved = inDetails(find.byKey(const ValueKey('details-card-map')));
         await scrollTo(tester, saved);
         expect(
           tester.getRect(heading).top,
@@ -158,9 +162,10 @@ void main() {
           tester.getRect(heading).bottom,
           lessThan(tester.getRect(saved).top),
         );
+        // In the same column of cards as the owners' (S09-3).
         expect(
           tester.getRect(heading).left,
-          tester.getRect(find.text(ownersHeading)).left,
+          closeTo(tester.getRect(find.text(ownersHeading)).left, 0.5),
         );
         expect(find.text('1 photo · 5.4 MB'), findsOneWidget);
       },
@@ -207,7 +212,10 @@ void main() {
       final app = TestApp();
       final property = await app.addProperty('Home Ranch');
       await openDetails(tester, app, property);
-      await scrollTo(tester, inDetails(find.text('Saved imagery')));
+      await scrollTo(
+        tester,
+        inDetails(find.byKey(const ValueKey('details-card-map'))),
+      );
       expect(find.text('Photos on this phone'), findsNothing);
       expect(find.byType(PhotoStorageSection), findsOneWidget);
     });
@@ -223,7 +231,10 @@ void main() {
         ).addAll([photo(property.id)], entryId: await entry(app, property.id));
         await photos(app).softDelete([rows.single.id]);
         await openDetails(tester, app, property);
-        await scrollTo(tester, inDetails(find.text('Saved imagery')));
+        await scrollTo(
+          tester,
+          inDetails(find.byKey(const ValueKey('details-card-map'))),
+        );
         expect(find.text('Photos on this phone'), findsNothing);
       },
     );

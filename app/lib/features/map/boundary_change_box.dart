@@ -6,8 +6,8 @@ import '../../core/domain/map/placement_changes.dart';
 import '../../core/domain/map/placement_texts.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/change_date.dart';
-import 'place_change_box.dart';
 import '../../core/widgets/destructive.dart';
+import 'place_change_box.dart';
 
 /// What the boundary's delete box answered (S05-8 AC2, AC5): "No boundary
 /// from" a date, "No boundary yet" until a date (a past year), or "Remove

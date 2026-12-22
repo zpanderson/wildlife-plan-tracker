@@ -11,9 +11,9 @@ import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/inner_point.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/platform/location_service.dart';
+import '../../core/widgets/destructive.dart';
 import '../../core/widgets/form_validation.dart';
 import 'property_texts.dart';
-import '../../core/widgets/destructive.dart';
 
 /// Property details' "Place on map" row (S03-29 AC19, AC21; S04-2 AC7):
 /// the property's map point and where it came from (`propertyMapPoint`).

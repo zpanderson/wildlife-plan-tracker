@@ -20,8 +20,8 @@ const wildlifeAcresLabel = 'Wildlife acres';
 // Additional counties (S03-29 AC8).
 const additionalCountiesLabel = 'Additional counties';
 const addCountyLabel = 'Add county';
-const additionalCountiesHelper =
-    'Other counties this property is in, besides the county above.';
+// S09-4 (R3): explanations shortened.
+const additionalCountiesHelper = 'Counties besides the one above.';
 const countyListFailedMessage = "The county list couldn't be loaded.";
 
 /// The tooltip of an additional county's remove button: "Remove Burnet
@@ -45,11 +45,9 @@ const stateLabel = 'State';
 const zipLabel = 'ZIP';
 const locationLabel = 'Location';
 const locationHelper =
-    'Distance and direction from the nearest town, with highway or road '
-    'numbers. A 911 or gate address can go here too.';
+    'Directions from the nearest town, or a 911 or gate address.';
 const legalDescriptionLabel = 'Legal description';
-const legalDescriptionHelper =
-    "As on your appraisal district's records or your deed.";
+const legalDescriptionHelper = 'As on your deed or appraisal records.';
 const highFenceLabel = 'High fence';
 const highFenceNoteLabel = 'High fence note';
 
@@ -74,6 +72,20 @@ String notOnPropertyLabel(String countyName) =>
 
 // Owners (S03-29 AC8, AC10).
 const ownersHeading = 'Owners';
+
+/// Property details' cards (S09-3, R1) and their "Add …" links.
+const landHeading = 'Land';
+const mapHeading = 'Map';
+const addOwnersLabel = 'Add owners';
+
+/// The link for a card's unset rows (S09-3, R1): "Add ecoregion", "Add
+/// ecoregion and website", "Add 4 more details"; null when none is unset.
+String? addMissingLabel(List<String> labels) => switch (labels) {
+  [] => null,
+  [final one] => 'Add ${one.toLowerCase()}',
+  [final a, final b] => 'Add ${a.toLowerCase()} and ${b.toLowerCase()}',
+  _ => 'Add ${labels.length} more details',
+};
 const ownerNameLabel = 'Name';
 const ownerStreetLabel = 'Street or PO box';
 const phoneLabel = 'Phone';

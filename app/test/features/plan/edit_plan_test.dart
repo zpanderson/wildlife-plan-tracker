@@ -11,8 +11,8 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../support/location_helpers.dart';
 import '../../support/plan_edit_helpers.dart';
-import '../../support/test_app.dart';
 import '../../support/source_links.dart';
+import '../../support/test_app.dart';
 
 String fieldText(WidgetTester tester, String label) =>
     tester.widget<TextFormField>(field(label)).controller!.text;

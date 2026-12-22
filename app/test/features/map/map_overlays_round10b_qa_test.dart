@@ -74,16 +74,21 @@ void main() {
               final nav = tester.getRect(find.byType(NavigationBar));
               final mapRect = tester.getRect(find.byType(MapSurface));
 
-              // The credit: whole, on the map, above the navigation bar,
-              // never cut off, at the phone's scale up to 1.3x.
-              final creditText = find.descendant(
-                of: find.byType(MapCredit),
-                matching: find.byType(RichText),
-              );
+              // The credit: on the map, above the navigation bar, at the
+              // phone's scale up to 1.3x. 2026-12-21 (S09-1, M5): one line,
+              // ending in "…" when it doesn't fit, its whole text a tap
+              // away and read in full by screen readers
+              // (map_credit_test.dart).
+              final creditText = find
+                  .descendant(
+                    of: find.byType(MapCredit),
+                    matching: find.byType(RichText),
+                  )
+                  .first;
               final paragraph = tester.renderObject<RenderParagraph>(
                 creditText,
               );
-              expect(paragraph.didExceedMaxLines, isFalse);
+              expect(paragraph.maxLines, 1);
               final expectedScale = scale > 1.3 ? 1.3 : scale;
               expect(
                 paragraph.textScaler.scale(12),

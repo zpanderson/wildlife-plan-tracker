@@ -4,8 +4,8 @@
 // S05-21 AC3 (D45): the picker's Save uses the one rule.
 import 'dart:async';
 
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -171,8 +171,8 @@ Finder get activityField => find.byWidgetPredicate(
 );
 
 Future<void> openLegend(WidgetTester tester) async {
-  await tester.tap(find.widgetWithIcon(IconButton, Icons.legend_toggle));
-  await tester.pumpAndSettle();
+  // 2026-12-21 (S09-1): "Legend" is a row in "Layers".
+  await openLegendFromLayers(tester);
   expect(find.byType(MapLegendCard), findsOneWidget);
 }
 
@@ -382,7 +382,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // The filter sheet's type and activity chips.
-        await tester.tap(find.widgetWithIcon(IconButton, Icons.filter_list));
+        // 2026-12-21 (S09-1): the filters are in "Layers".
+        await tester.tap(mapLayersButton);
         await tester.pumpAndSettle();
         final typeChip = find.byKey(const ValueKey('filter-type-feeder'));
         final activityChip = find.byKey(

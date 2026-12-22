@@ -118,10 +118,21 @@ void main() {
       await openSheet(tester, photos, feeder.id);
       await scrollToPhotos(tester);
       final add = inSheet(find.widgetWithText(OutlinedButton, 'Add photos'));
-      // S05-5 (2026-12-06): the sheet's "Delete" is now "Remove".
-      final delete = inSheet(find.widgetWithText(OutlinedButton, 'Remove'));
+      // S05-5 (2026-12-06): the sheet's "Delete" is now "Remove";
+      // 2026-12-21 (S09-2, M2): "Remove" is inside "Edit", the row's first.
+      final list = inSheet(find.byType(Scrollable)).first;
+      final position = tester.state<ScrollableState>(list).position;
+      final addTop = tester.getTopLeft(add).dy + position.pixels;
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+      final delete = inSheet(
+        find.ancestor(
+          of: find.text('Edit'),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
       expect(delete, findsOneWidget);
-      expect(tester.getTopLeft(delete).dy, lessThan(tester.getTopLeft(add).dy));
+      expect(tester.getTopLeft(delete).dy, lessThan(addTop));
     },
   );
 
