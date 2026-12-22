@@ -1,0 +1,611 @@
+{
+  "format": 1,
+  "version": 1,
+  "updated": "2026-12-22",
+  "form": "pwd888",
+  "sets": [
+    {
+      "key": "grazing",
+      "catalogKeys": ["grazing_management"],
+      "about": "your grazing system",
+      "questions": [],
+      "yearFirst": [
+        { "label": "Which grazing system?", "fields": [
+          "habitat.grazing_management.one_herd_three_pastures",
+          "habitat.grazing_management.one_herd_four_pastures",
+          "habitat.grazing_management.one_herd_multiple_pastures",
+          "habitat.grazing_management.hilf",
+          "habitat.grazing_management.short_duration",
+          "habitat.grazing_management.other",
+          "habitat.grazing_management.other.describe"
+        ] }
+      ]
+    },
+    {
+      "key": "reseeding",
+      "catalogKeys": ["range_reseeding"],
+      "questions": [
+        { "key": "method", "kind": "choices", "ask": "first", "label": "How was it seeded?", "options": [
+          { "key": "broadcast", "label": "Broadcast" },
+          { "key": "drilled", "label": "Drilled" },
+          { "key": "native_hay", "label": "Native hay" }
+        ] },
+        { "key": "mixture", "kind": "text", "ask": "first", "label": "Seed mix" },
+        { "key": "fertilized", "kind": "yesNo", "ask": "more", "label": "Fertilized?" },
+        { "key": "weed_control", "kind": "yesNo", "ask": "more", "label": "Weed control needed to get it established?" }
+      ]
+    },
+    {
+      "key": "brush",
+      "catalogKeys": ["brush_management"],
+      "questions": [
+        { "key": "method", "kind": "choices", "ask": "first", "label": "How was the brush cleared?", "options": [
+          { "key": "grubber", "label": "Grubber" },
+          { "key": "chain", "label": "Chain" },
+          { "key": "roller_chopper", "label": "Roller chopper/aerator" },
+          { "key": "rhome_disc", "label": "Rhome disc" },
+          { "key": "brush_hog", "label": "Brush hog (shredder)" },
+          { "key": "dozer", "label": "Dozer" },
+          { "key": "hand_cutting", "label": "Hand-cutting (chainsaw)" },
+          { "key": "hydraulic_shears", "label": "Hydraulic shears" },
+          { "key": "other", "label": "Other machine or tool" },
+          { "key": "chemical", "label": "Herbicide" }
+        ] },
+        { "key": "other_method", "kind": "text", "label": "Other method", "showWhen": { "question": "method", "options": ["other"] } },
+        { "key": "herbicide", "kind": "text", "label": "Herbicide", "showWhen": { "question": "method", "options": ["chemical"] } },
+        { "key": "rate", "kind": "text", "label": "Rate", "showWhen": { "question": "method", "options": ["chemical"] } },
+        { "key": "pattern", "kind": "choice", "ask": "more", "label": "Pattern", "options": [
+          { "key": "block", "label": "Block" },
+          { "key": "mosaic", "label": "Mosaic" },
+          { "key": "strips", "label": "Strips" }
+        ] },
+        { "key": "strip_width", "kind": "text", "label": "Strip width", "showWhen": { "question": "pattern", "options": ["strips"] } },
+        { "key": "strip_length", "kind": "text", "label": "Strip length", "showWhen": { "question": "pattern", "options": ["strips"] } }
+      ]
+    },
+    {
+      "key": "riparian",
+      "catalogKeys": ["riparian_wetland_management"],
+      "questions": [
+        { "key": "where", "kind": "choices", "ask": "first", "label": "Where was the work?", "options": [
+          { "key": "riparian", "label": "Along a creek, river or draw" },
+          { "key": "wetland", "label": "In a wetland or marsh" }
+        ] },
+        { "key": "work", "kind": "choices", "label": "What did you do there?", "showWhen": { "question": "where", "options": ["riparian"] }, "options": [
+          { "key": "fenced_all", "label": "Fenced all of it" },
+          { "key": "fenced_part", "label": "Fenced part of it" },
+          { "key": "deferred_all", "label": "Kept livestock off all of it" },
+          { "key": "deferred_part", "label": "Kept livestock off part of it" },
+          { "key": "planted_trees", "label": "Planted trees" },
+          { "key": "planted_shrubs", "label": "Planted shrubs" },
+          { "key": "planted_herbaceous", "label": "Planted grasses or forbs" }
+        ] },
+        { "key": "season", "kind": "text", "label": "Season livestock were kept off", "showWhen": { "question": "work", "options": ["deferred_all", "deferred_part"] } },
+        { "key": "trees", "kind": "text", "label": "Trees planted", "showWhen": { "question": "work", "options": ["planted_trees"] } },
+        { "key": "shrubs", "kind": "text", "label": "Shrubs planted", "showWhen": { "question": "work", "options": ["planted_shrubs"] } },
+        { "key": "herbaceous", "kind": "text", "label": "Grasses and forbs planted", "showWhen": { "question": "work", "options": ["planted_herbaceous"] } },
+        { "key": "wetland_work", "kind": "choices", "label": "What did you do in the wetland?", "showWhen": { "question": "where", "options": ["wetland"] }, "options": [
+          { "key": "seasonal_water", "label": "Provide seasonal water" },
+          { "key": "permanent_water", "label": "Provide permanent water" },
+          { "key": "moist_soil", "label": "Moist soil management" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "wetland_other", "kind": "text", "label": "Other wetland work", "showWhen": { "question": "wetland_work", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "species_of_concern",
+      "catalogKeys": ["species_of_concern_habitat"],
+      "questions": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+          { "key": "fencing", "label": "Fencing" },
+          { "key": "firebreaks", "label": "Firebreaks" },
+          { "key": "prescribed_burning", "label": "Prescribed burning" },
+          { "key": "nest_parasites", "label": "Controlled nest parasites" },
+          { "key": "habitat_manipulation", "label": "Thinned or changed the habitat" },
+          { "key": "ungulate_control", "label": "Controlled deer or exotics" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "other", "kind": "text", "label": "Other work", "showWhen": { "question": "work", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "control",
+      "catalogKeys": ["exotic_invasive_control"],
+      "questions": [
+        { "key": "what", "kind": "choices", "ask": "first", "label": "What did you control?", "options": [
+          { "key": "vegetation", "label": "Plants" },
+          { "key": "animals", "label": "Animals" }
+        ] },
+        { "key": "species", "kind": "text", "ask": "first", "label": "Which species?" },
+        { "key": "method", "kind": "text", "ask": "first", "label": "How?" }
+      ]
+    },
+    {
+      "key": "restoration",
+      "catalogKeys": ["wildlife_restoration"],
+      "questions": [
+        { "key": "what", "kind": "choices", "ask": "first", "label": "What was restored?", "options": [
+          { "key": "habitat", "label": "Habitat" },
+          { "key": "wildlife", "label": "Wildlife" }
+        ] },
+        { "key": "species", "kind": "text", "ask": "first", "label": "Target species" },
+        { "key": "method", "kind": "text", "ask": "more", "label": "How?" }
+      ]
+    },
+    {
+      "key": "fence_mod",
+      "catalogKeys": ["fence_modification"],
+      "questions": [
+        { "key": "technique", "kind": "choices", "ask": "first", "label": "What did you do to the fence?", "options": [
+          { "key": "fold_up_bottom", "label": "Fold up bottom of net-wire" },
+          { "key": "replace_sections", "label": "Replace sections of net-wire with barbed wire" },
+          { "key": "replace_entire", "label": "Replace entire net-wire fence with barbed wire" }
+        ] },
+        { "key": "fold_gap", "kind": "text", "label": "Gap width, folded-up bottom", "showWhen": { "question": "technique", "options": ["fold_up_bottom"] } },
+        { "key": "sections_gap", "kind": "text", "label": "Gap width, replaced sections", "showWhen": { "question": "technique", "options": ["replace_sections"] } },
+        { "key": "species", "kind": "choices", "ask": "more", "label": "Which animals is it for?", "options": [
+          { "key": "pronghorn", "label": "Pronghorn antelope" },
+          { "key": "bighorn_sheep", "label": "Bighorn sheep" }
+        ] }
+      ]
+    },
+    {
+      "key": "pond",
+      "catalogKeys": ["pond_construction"],
+      "questions": [
+        { "key": "surface_acres", "kind": "number", "ask": "first", "label": "Surface area, acres" },
+        { "key": "cubic_yards", "kind": "number", "ask": "more", "label": "Soil moved, cubic yards" },
+        { "key": "dam_length", "kind": "number", "ask": "more", "label": "Dam length, feet" }
+      ]
+    },
+    {
+      "key": "gully",
+      "catalogKeys": ["gully_shaping"],
+      "about": "your gully project",
+      "questions": [
+        { "key": "seeding_mix", "kind": "text", "ask": "first", "label": "Seed mix used" }
+      ],
+      "yearFirst": [
+        { "label": "Total acres the project will treat", "fields": ["erosion.gully_shaping.total_acres"] }
+      ]
+    },
+    {
+      "key": "revegetation",
+      "catalogKeys": ["bank_revegetation"],
+      "questions": [
+        { "key": "techniques", "kind": "choices", "ask": "first", "label": "What did you use?", "options": [
+          { "key": "native_hay_bales", "label": "Native hay bales" },
+          { "key": "fencing", "label": "Fencing" },
+          { "key": "filter_strips", "label": "Filter strips" },
+          { "key": "upland_buffer", "label": "Seeded an upland buffer" },
+          { "key": "rip_rap", "label": "Rip-rap" },
+          { "key": "stream_crossings", "label": "Stream crossings" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "other", "kind": "text", "label": "Other technique", "showWhen": { "question": "techniques", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "critical_area",
+      "catalogKeys": ["critical_area_planting"],
+      "questions": [
+        { "key": "purpose", "kind": "choices", "ask": "first", "label": "What was it for?", "options": [
+          { "key": "windbreak", "label": "Establish windbreak" },
+          { "key": "shrub_mottes", "label": "Establish shrub mottes" },
+          { "key": "plant_diversity", "label": "Improve plant diversity" },
+          { "key": "wildlife_habitat", "label": "Improve wildlife habitat" },
+          { "key": "no_till", "label": "Conservation/no-till practices" },
+          { "key": "crp_cover", "label": "Manage CRP cover" }
+        ] }
+      ]
+    },
+    {
+      "key": "dike",
+      "catalogKeys": ["dike_levee_management"],
+      "questions": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+          { "key": "reshaping", "label": "Reshaped or repaired erosion damage" },
+          { "key": "revegetating", "label": "Revegetated or stabilized levee areas" },
+          { "key": "water_control", "label": "Put in a water control structure" },
+          { "key": "fencing", "label": "Fencing" }
+        ] }
+      ]
+    },
+    {
+      "key": "diversion",
+      "catalogKeys": ["water_diversion"],
+      "questions": [
+        { "key": "type", "kind": "choice", "ask": "first", "label": "Type", "options": [
+          { "key": "channel", "label": "Channel" },
+          { "key": "ridge", "label": "Ridge" }
+        ] },
+        { "key": "length", "kind": "number", "ask": "first", "label": "Length, feet" },
+        { "key": "slope", "kind": "choice", "ask": "more", "label": "Slope", "options": [
+          { "key": "level", "label": "Level" },
+          { "key": "graded", "label": "Graded" }
+        ] },
+        { "key": "vegetated", "kind": "yesNo", "ask": "more", "label": "Planted?" },
+        { "key": "cover", "kind": "choices", "label": "Planted with", "showWhen": { "question": "vegetated", "options": ["yes"] }, "options": [
+          { "key": "native", "label": "Native plants" },
+          { "key": "crop", "label": "Crop" }
+        ] },
+        { "key": "native_species", "kind": "text", "label": "Native plants", "showWhen": { "question": "cover", "options": ["native"] } },
+        { "key": "crop", "kind": "text", "label": "Crop", "showWhen": { "question": "cover", "options": ["crop"] } }
+      ]
+    },
+    {
+      "key": "predator",
+      "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
+      "questions": [
+        { "key": "species", "kind": "choices", "ask": "first", "label": "Which animals?", "options": [
+          { "key": "coyotes", "label": "Coyotes" },
+          { "key": "raccoon", "label": "Raccoon" },
+          { "key": "skunk", "label": "Skunk" },
+          { "key": "bobcat", "label": "Bobcat" },
+          { "key": "mountain_lion", "label": "Mountain lion" },
+          { "key": "rat_snakes", "label": "Rat snakes" },
+          { "key": "feral_cats_dogs", "label": "Feral cats/dogs" }
+        ] },
+        { "key": "method", "kind": "choices", "ask": "first", "label": "How?", "options": [
+          { "key": "trapping", "label": "Trapping" },
+          { "key": "shooting", "label": "Shooting" },
+          { "key": "m44", "label": "M-44 (licensed applicator)" },
+          { "key": "poison_collars", "label": "Poison collars (licensed applicator)" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "other_method", "kind": "text", "label": "Other method", "showWhen": { "question": "method", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "hog",
+      "catalogKeys": ["feral_hog_control"],
+      "questions": [
+        { "key": "method", "kind": "choices", "ask": "first", "label": "How?", "options": [
+          { "key": "trapping", "label": "Trapping" },
+          { "key": "shooting", "label": "Shooting" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "other_method", "kind": "text", "label": "Other method", "showWhen": { "question": "method", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "bird_control",
+      "catalogKeys": ["cowbird_control", "grackle_starling_sparrow_control"],
+      "questions": [
+        { "key": "method", "kind": "choices", "ask": "first", "label": "How?", "options": [
+          { "key": "trapping", "label": "Trapping" },
+          { "key": "shooting", "label": "Shooting" },
+          { "key": "baiting", "label": "Baiting" },
+          { "key": "scare_tactics", "label": "Scare tactics" }
+        ] },
+        { "key": "scare_tactics", "kind": "text", "label": "Scare tactics used", "showWhen": { "question": "method", "options": ["scare_tactics"] } }
+      ]
+    },
+    {
+      "key": "water_work",
+      "catalogKeys": ["troughs_and_drinkers", "well_windmill_overflow"],
+      "about": "your waterers",
+      "questions": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+          { "key": "new_well", "label": "Drilled a well" },
+          { "key": "windmill", "label": "Windmill" },
+          { "key": "pump", "label": "Pump" },
+          { "key": "pipeline", "label": "Ran pipeline" },
+          { "key": "fencing", "label": "Fenced a water source" },
+          { "key": "overflow", "label": "Added an overflow" },
+          { "key": "trough", "label": "Changed a trough for wildlife" },
+          { "key": "pipeline_change", "label": "Changed pipeline" }
+        ] },
+        { "key": "well_depth", "kind": "text", "label": "Well depth", "showWhen": { "question": "work", "options": ["new_well"] } },
+        { "key": "well_flow", "kind": "text", "label": "Gallons per minute", "showWhen": { "question": "work", "options": ["new_well"] } },
+        { "key": "pipe_size", "kind": "text", "label": "Pipe size", "showWhen": { "question": "work", "options": ["pipeline"] } },
+        { "key": "pipe_length", "kind": "text", "label": "Pipe length", "showWhen": { "question": "work", "options": ["pipeline"] } }
+      ],
+      "yearFirst": [
+        { "label": "Which kinds of waterers do you have, and how many of each?", "fields": [
+          "water.watering_facilities.pvc_pipe",
+          "water.watering_facilities.pvc_pipe.number",
+          "water.watering_facilities.drum",
+          "water.watering_facilities.drum.number",
+          "water.watering_facilities.small_game_guzzler",
+          "water.watering_facilities.small_game_guzzler.number",
+          "water.watering_facilities.pipe_dripper",
+          "water.watering_facilities.pipe_dripper.number",
+          "water.watering_facilities.plastic_container",
+          "water.watering_facilities.plastic_container.number",
+          "water.watering_facilities.bowl_trough",
+          "water.watering_facilities.bowl_trough.number",
+          "water.watering_facilities.big_game_guzzler",
+          "water.watering_facilities.big_game_guzzler.number",
+          "water.watering_facilities.umbrella_guzzler",
+          "water.watering_facilities.umbrella_guzzler.number",
+          "water.watering_facilities.flying_saucer_guzzler",
+          "water.watering_facilities.flying_saucer_guzzler.number",
+          "water.watering_facilities.ranch_specialties_guzzler",
+          "water.watering_facilities.ranch_specialties_guzzler.number",
+          "water.watering_facilities.other",
+          "water.watering_facilities.other.describe"
+        ] }
+      ]
+    },
+    {
+      "key": "water_checks",
+      "catalogKeys": ["water_source_checks"],
+      "about": "your waterers",
+      "questions": [],
+      "yearFirst": [
+        { "label": "Which kinds of waterers do you have, and how many of each?", "fields": [
+          "water.watering_facilities.pvc_pipe",
+          "water.watering_facilities.pvc_pipe.number",
+          "water.watering_facilities.drum",
+          "water.watering_facilities.drum.number",
+          "water.watering_facilities.small_game_guzzler",
+          "water.watering_facilities.small_game_guzzler.number",
+          "water.watering_facilities.pipe_dripper",
+          "water.watering_facilities.pipe_dripper.number",
+          "water.watering_facilities.plastic_container",
+          "water.watering_facilities.plastic_container.number",
+          "water.watering_facilities.bowl_trough",
+          "water.watering_facilities.bowl_trough.number",
+          "water.watering_facilities.big_game_guzzler",
+          "water.watering_facilities.big_game_guzzler.number",
+          "water.watering_facilities.umbrella_guzzler",
+          "water.watering_facilities.umbrella_guzzler.number",
+          "water.watering_facilities.flying_saucer_guzzler",
+          "water.watering_facilities.flying_saucer_guzzler.number",
+          "water.watering_facilities.ranch_specialties_guzzler",
+          "water.watering_facilities.ranch_specialties_guzzler.number",
+          "water.watering_facilities.other",
+          "water.watering_facilities.other.describe"
+        ] }
+      ]
+    },
+    {
+      "key": "marsh",
+      "catalogKeys": ["marsh_wetland_development"],
+      "questions": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What kind of work?", "options": [
+          { "key": "greentree_reservoirs", "label": "Greentree reservoirs" },
+          { "key": "roost_pond", "label": "Shallow roost pond development" },
+          { "key": "flooded_crops", "label": "Seasonally flooded crops" },
+          { "key": "artificial_wetlands", "label": "Artificially created wetlands" },
+          { "key": "marsh_restoration", "label": "Marsh restoration/development/protection" },
+          { "key": "prairie_pothole", "label": "Prairie pothole restoration/development/protection" },
+          { "key": "moist_soil_units", "label": "Moist soil management units" }
+        ] }
+      ]
+    },
+    {
+      "key": "spring",
+      "catalogKeys": ["spring_development"],
+      "questions": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+          { "key": "fencing", "label": "Fencing" },
+          { "key": "diversion", "label": "Water diversion or pipeline" },
+          { "key": "brush_removal", "label": "Brush removal" },
+          { "key": "clean_out", "label": "Spring clean out" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "other", "kind": "text", "label": "Other work", "showWhen": { "question": "work", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "food_plot",
+      "catalogKeys": ["food_plots_warm_season", "food_plots_cool_season"],
+      "about": "your food plots",
+      "questions": [
+        { "key": "crops", "kind": "text", "ask": "first", "label": "What did you plant?", "hint": "Milo, cowpeas" }
+      ],
+      "yearFirst": [
+        { "label": "Total acres in food plots", "fields": ["food.food_plots.size"] },
+        { "fields": ["food.food_plots.fenced"] },
+        { "fields": ["food.food_plots.irrigated"] }
+      ]
+    },
+    {
+      "key": "feeders",
+      "catalogKeys": ["feeders_and_minerals"],
+      "about": "your feeders",
+      "questions": [],
+      "yearFirst": [
+        { "label": "What are the feeders for?", "fields": ["food.feeders_minerals.supplementation", "food.feeders_minerals.harvesting"] },
+        { "label": "Which wildlife?", "fields": ["food.feeders_minerals.species"] },
+        { "label": "Feed", "fields": ["food.feeders_minerals.feed_type"] },
+        { "label": "Kind of feeder", "fields": ["food.feeders_minerals.feeder_type"] },
+        { "label": "All year, or when?", "fields": ["food.feeders_minerals.year_round", "food.feeders_minerals.when"] }
+      ]
+    },
+    {
+      "key": "tame_pasture",
+      "catalogKeys": ["tame_pasture_old_fields_cropland"],
+      "questions": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+          { "key": "overseeding", "label": "Overseeded legumes or small grains" },
+          { "key": "disturbance", "label": "Disked, mowed or shredded" },
+          { "key": "no_till", "label": "Conservation/no-till" }
+        ] }
+      ]
+    },
+    {
+      "key": "forage",
+      "catalogKeys": ["forage_grazing_burning_reseeding"],
+      "questions": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What was the work?", "options": [
+          { "key": "grazing_management", "label": "Grazing management" },
+          { "key": "prescribed_burning", "label": "Prescribed burning" },
+          { "key": "range_enhancement", "label": "Range reseeding" }
+        ] }
+      ]
+    },
+    {
+      "key": "transition",
+      "catalogKeys": ["tame_grass_transition"],
+      "questions": [
+        { "key": "species", "kind": "choices", "ask": "first", "label": "What did you overseed with?", "options": [
+          { "key": "clover", "label": "Clover" },
+          { "key": "peas", "label": "Peas" },
+          { "key": "vetch", "label": "Vetch" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "other", "kind": "text", "label": "Other species", "showWhen": { "question": "species", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "nest_boxes",
+      "catalogKeys": ["nest_boxes"],
+      "about": "your nest boxes",
+      "questions": [],
+      "yearFirst": [
+        { "label": "Which birds are the boxes for?", "fields": ["shelter.nest_boxes.target_species"] },
+        { "label": "How many cavity boxes, bat boxes and raptor poles?", "fields": [
+          "shelter.nest_boxes.cavity",
+          "shelter.nest_boxes.cavity.number",
+          "shelter.nest_boxes.bat_boxes",
+          "shelter.nest_boxes.bat_boxes.number",
+          "shelter.nest_boxes.raptor_poles",
+          "shelter.nest_boxes.raptor_poles.number"
+        ] }
+      ]
+    },
+    {
+      "key": "brush_piles",
+      "catalogKeys": ["brush_piles_slash"],
+      "questions": [
+        { "key": "type", "kind": "choices", "ask": "first", "label": "What did you make?", "options": [
+          { "key": "brush_piles", "label": "Brush piles" },
+          { "key": "slash", "label": "Left slash" }
+        ] },
+        { "key": "per_acre", "kind": "number", "ask": "more", "label": "About how many per acre?" }
+      ]
+    },
+    {
+      "key": "fence_line",
+      "catalogKeys": ["fence_line_management"],
+      "questions": [
+        { "key": "plants", "kind": "choices", "ask": "first", "label": "What grows there?", "options": [
+          { "key": "trees", "label": "Trees" },
+          { "key": "shrubs", "label": "Shrubs" },
+          { "key": "forbs", "label": "Forbs" },
+          { "key": "grasses", "label": "Grasses" }
+        ] },
+        { "key": "initial", "kind": "yesNo", "ask": "more", "label": "First-time planting?" }
+      ]
+    },
+    {
+      "key": "hay_meadow",
+      "catalogKeys": ["hay_meadow_pasture_cover"],
+      "questions": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+          { "key": "deferred_mowing", "label": "Put off mowing" },
+          { "key": "mowing", "label": "Mowing" },
+          { "key": "no_till", "label": "No till/minimum till" },
+          { "key": "roadside", "label": "Roadside management" },
+          { "key": "terraces", "label": "Terrace/wind breaks" },
+          { "key": "field_borders", "label": "Field borders" },
+          { "key": "shelterbelts", "label": "Shelterbelts" },
+          { "key": "crp_lands", "label": "Conservation Reserve Program lands management" }
+        ] },
+        { "key": "period", "kind": "text", "label": "When was mowing put off?", "showWhen": { "question": "work", "options": ["deferred_mowing"] } },
+        { "key": "vegetation", "kind": "choices", "ask": "more", "label": "Kind of plants", "options": [
+          { "key": "annual", "label": "Annual" },
+          { "key": "perennial", "label": "Perennial" }
+        ] },
+        { "key": "mixture", "kind": "text", "ask": "more", "label": "Species and percent of the mix" }
+      ]
+    },
+    {
+      "key": "half_cutting",
+      "catalogKeys": ["half_cutting"],
+      "questions": [
+        { "key": "cuts", "kind": "number", "ask": "first", "label": "How many half-cuts?" }
+      ]
+    },
+    {
+      "key": "woody",
+      "catalogKeys": ["woody_cover_planting"],
+      "questions": [
+        { "key": "species", "kind": "text", "ask": "first", "label": "What did you plant?" },
+        { "key": "pattern", "kind": "choice", "ask": "more", "label": "Pattern", "options": [
+          { "key": "block", "label": "Block" },
+          { "key": "mosaic", "label": "Mosaic" },
+          { "key": "strips", "label": "Strips" }
+        ] },
+        { "key": "strip_width", "kind": "text", "label": "Strip width", "showWhen": { "question": "pattern", "options": ["strips"] } },
+        { "key": "spacing", "kind": "text", "ask": "more", "label": "Spacing" }
+      ]
+    },
+    {
+      "key": "snags",
+      "catalogKeys": ["snags"],
+      "questions": [
+        { "key": "species", "kind": "text", "ask": "first", "label": "Tree species" },
+        { "key": "size", "kind": "text", "ask": "more", "label": "Size" },
+        { "key": "per_acre", "kind": "number", "ask": "more", "label": "About how many per acre?" }
+      ]
+    },
+    {
+      "key": "stand_counts",
+      "catalogKeys": ["stand_counts"],
+      "about": "your count stands",
+      "questions": [],
+      "yearFirst": [
+        { "label": "How many stands?", "fields": ["census.stand_counts.stands"] }
+      ]
+    },
+    {
+      "key": "aerial",
+      "catalogKeys": ["aerial_counts"],
+      "questions": [
+        { "key": "aircraft", "kind": "choice", "ask": "first", "label": "Aircraft", "options": [
+          { "key": "helicopter", "label": "Helicopter" },
+          { "key": "fixed_wing", "label": "Fixed-wing" }
+        ] },
+        { "key": "area", "kind": "choice", "ask": "first", "label": "How much of the property was flown?", "options": [
+          { "key": "total", "label": "All of it" },
+          { "key": "half", "label": "50%" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "percent", "kind": "text", "label": "Percent flown", "showWhen": { "question": "area", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "tracks",
+      "catalogKeys": ["track_scent_stations"],
+      "questions": [
+        { "key": "animals", "kind": "choices", "ask": "first", "label": "What were you tracking?", "options": [
+          { "key": "predators", "label": "Predators" },
+          { "key": "furbearers", "label": "Furbearers" },
+          { "key": "deer", "label": "Deer" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "other", "kind": "text", "label": "Other animals", "showWhen": { "question": "animals", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "daylight",
+      "catalogKeys": ["daylight_herd_composition"],
+      "questions": [
+        { "key": "species", "kind": "choices", "ask": "first", "label": "Which animals were you counting?", "options": [
+          { "key": "deer", "label": "Deer" },
+          { "key": "turkey", "label": "Turkey" },
+          { "key": "dove", "label": "Dove" },
+          { "key": "quail", "label": "Quail" },
+          { "key": "other", "label": "Other" }
+        ] },
+        { "key": "other", "kind": "text", "label": "Other animals", "showWhen": { "question": "species", "options": ["other"] } }
+      ]
+    },
+    {
+      "key": "nongame",
+      "catalogKeys": ["nongame_species_surveys"],
+      "questions": [
+        { "key": "kind", "kind": "choices", "ask": "first", "label": "Which wildlife?", "options": [
+          { "key": "nongame", "label": "Nongame wildlife" },
+          { "key": "protected_species", "label": "Endangered, threatened or protected" }
+        ] },
+        { "key": "method", "kind": "text", "ask": "first", "label": "Method" }
+      ]
+    }
+  ]
+}

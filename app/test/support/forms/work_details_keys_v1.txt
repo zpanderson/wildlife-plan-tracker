@@ -1,0 +1,96 @@
+# The keys of assets/catalog/work_details.json, version 1 (S10-2), checked
+# against the table of docs/design/log-details.md 5. Never edit a line: keys
+# are permanent once v0.8.0 ships (D6). A later version may only add lines,
+# or options to one. One question a line: its detail key, its
+# kind, and its option keys.
+reseeding.method choices broadcast drilled native_hay
+reseeding.mixture text
+reseeding.fertilized yesNo
+reseeding.weed_control yesNo
+brush.method choices grubber chain roller_chopper rhome_disc brush_hog dozer hand_cutting hydraulic_shears other chemical
+brush.other_method text
+brush.herbicide text
+brush.rate text
+brush.pattern choice block mosaic strips
+brush.strip_width text
+brush.strip_length text
+riparian.where choices riparian wetland
+riparian.work choices fenced_all fenced_part deferred_all deferred_part planted_trees planted_shrubs planted_herbaceous
+riparian.season text
+riparian.trees text
+riparian.shrubs text
+riparian.herbaceous text
+riparian.wetland_work choices seasonal_water permanent_water moist_soil other
+riparian.wetland_other text
+species_of_concern.work choices fencing firebreaks prescribed_burning nest_parasites habitat_manipulation ungulate_control other
+species_of_concern.other text
+control.what choices vegetation animals
+control.species text
+control.method text
+restoration.what choices habitat wildlife
+restoration.species text
+restoration.method text
+fence_mod.technique choices fold_up_bottom replace_sections replace_entire
+fence_mod.fold_gap text
+fence_mod.sections_gap text
+fence_mod.species choices pronghorn bighorn_sheep
+pond.surface_acres number
+pond.cubic_yards number
+pond.dam_length number
+gully.seeding_mix text
+revegetation.techniques choices native_hay_bales fencing filter_strips upland_buffer rip_rap stream_crossings other
+revegetation.other text
+critical_area.purpose choices windbreak shrub_mottes plant_diversity wildlife_habitat no_till crp_cover
+dike.work choices reshaping revegetating water_control fencing
+diversion.type choice channel ridge
+diversion.length number
+diversion.slope choice level graded
+diversion.vegetated yesNo
+diversion.cover choices native crop
+diversion.native_species text
+diversion.crop text
+predator.species choices coyotes raccoon skunk bobcat mountain_lion rat_snakes feral_cats_dogs
+predator.method choices trapping shooting m44 poison_collars other
+predator.other_method text
+hog.method choices trapping shooting other
+hog.other_method text
+bird_control.method choices trapping shooting baiting scare_tactics
+bird_control.scare_tactics text
+water_work.work choices new_well windmill pump pipeline fencing overflow trough pipeline_change
+water_work.well_depth text
+water_work.well_flow text
+water_work.pipe_size text
+water_work.pipe_length text
+marsh.work choices greentree_reservoirs roost_pond flooded_crops artificial_wetlands marsh_restoration prairie_pothole moist_soil_units
+spring.work choices fencing diversion brush_removal clean_out other
+spring.other text
+food_plot.crops text
+tame_pasture.work choices overseeding disturbance no_till
+forage.work choices grazing_management prescribed_burning range_enhancement
+transition.species choices clover peas vetch other
+transition.other text
+brush_piles.type choices brush_piles slash
+brush_piles.per_acre number
+fence_line.plants choices trees shrubs forbs grasses
+fence_line.initial yesNo
+hay_meadow.work choices deferred_mowing mowing no_till roadside terraces field_borders shelterbelts crp_lands
+hay_meadow.period text
+hay_meadow.vegetation choices annual perennial
+hay_meadow.mixture text
+half_cutting.cuts number
+woody.species text
+woody.pattern choice block mosaic strips
+woody.strip_width text
+woody.spacing text
+snags.species text
+snags.size text
+snags.per_acre number
+aerial.aircraft choice helicopter fixed_wing
+aerial.area choice total half other
+aerial.percent text
+tracks.animals choices predators furbearers deer other
+tracks.other text
+daylight.species choices deer turkey dove quail other
+daylight.other text
+nongame.kind choices nongame protected_species
+nongame.method text
