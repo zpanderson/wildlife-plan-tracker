@@ -52,8 +52,9 @@ class SeasonView extends ConsumerWidget {
     final advice = season.adviceBeside(entryId);
     return HerdBlock(
       key: const ValueKey('season-figures'),
-      heading: seasonHeading(season),
-      headingKey: const ValueKey('season-heading'),
+      // Its heading is above the herd table now (QA round 1).
+      heading: seasonNotesHeading,
+      headingKey: const ValueKey('season-notes-heading'),
       children: [
         // S09-6 (E2): the season's three figures sit in the herd table
         // beside the count's; here, its other lines.
