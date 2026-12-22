@@ -221,3 +221,26 @@ was found by reading the code and screenshots.
 ### T3 (part B)
 
 No "(as built)" test was added or removed.
+
+## Round 2: D09-1 and D09-2 (2026-12-22, commit f062f68)
+
+| Item | Evidence | Result |
+| --- | --- | --- |
+| D09-1 / S09-3: unset owner rows | Read: `_OwnerItem` shows only the address and phone that are set, and the Owners card's "Add …" link names what any owner lacks (`addMissingLabel`). Tests: `property_cards_test` "S09-3 R1 (D09-1)"; `property_details_test` and `upgraded_owners_ui_qa_round9b_test` were updated, and each still checks the owner rows, with the link where "No mailing address" and "No phone" were. Developer 1's shots 51 and 52 (`ux-after-1`) show "Add mailing address and phone". | PASS, fixed |
+| D09-2 / S09-4: CI failures | Read: `_check` now waits for the folds to open and for the scroll to the first error before it returns, so Save shows "Saving…" the whole time (S04-34 AC10). The padding pin is now (8, 16, 8, 16). The three tests CI failed (`save_busy_test`, `s04_34_forms_round25_qa_test`, `system_bar_shell_keyboard_test`) pass, and so does QA's error-reveal test from part B. | PASS, fixed |
+| Observation 4: space at the top of the Documents card | Shot 52: "Documents" sits where the other cards' headings sit. | Fixed |
+| Observation 5: doubled outlines | Shots 54 and 85: the form's sections keep their headings and draw no card outline (`SectionCard(outlined: false)`). | Fixed |
+
+**Left for the owner.** The four-line explanation of the Edwards Plateau
+wildlife acres is unchanged: S02-8's acceptance criteria quote it word for
+word (Q79, Q82). Shortening it is a change to the criteria, so the analyst
+and the owner decide.
+
+**Verdict.** S09-3 and S09-4 are Done. All ten Sprint 9 stories are Done.
+
+**Runs (round 2).**
+- `flutter analyze`: no issues.
+- UTC: 1350 passed, 0 failed. The files run were the three that failed in
+  CI, `test/features/forms`, `test/features/properties`,
+  `test/core/widgets`, `system_bar_guard` and `core/system_bar_scan`.
+- QA added no tests and used no probes. There were no shard runs.

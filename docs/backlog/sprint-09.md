@@ -26,8 +26,8 @@ else. The two sets share no screen.
 | --- | --- | --- | --- | --- |
 | S09-1 Map: one "Layers" button on the map holds the filter, the legend, county lines, zoom buttons and saved imagery; locate and "Whole property" match; a one-line attribution | M | M1, M4, M5, R2 | Dev 1 | Done |
 | S09-2 Map feature sheet: "Log work here" full width, then Edit, Move and History; Remove inside Edit; no "No practice"; coordinates small at the foot with a copy button | M | M2, M3 | Dev 1 | Done |
-| S09-3 Property details in cards (Land, Appraisal district, Owners, Report, Documents, Map), unset rows hidden behind one "Add …" link per card | M | R1 | Dev 1 | Failed QA (D09-1) |
-| S09-4 Property form in the same cards, as collapsible sections, explanations shortened | M | R3 | Dev 1, after S09-3 | Failed QA (D09-2) |
+| S09-3 Property details in cards (Land, Appraisal district, Owners, Report, Documents, Map), unset rows hidden behind one "Add …" link per card | M | R1 | Dev 1 | Done |
+| S09-4 Property form in the same cards, as collapsible sections, explanations shortened | M | R3 | Dev 1, after S09-3 | Done |
 | S09-5 Entries list: month headers, the practice as the title, one gray line for date and activity, a photo or receipt mark with its count | M | E1 | Dev 2 | Done |
 | S09-6 Entry screen: "No visible acres" once at the top with its link; herd figures as a small table; sources as links; the record details in one gray block at the foot | M | E2, E4 | Dev 2 | Done |
 | S09-7 Plan: the top card hides unset rows behind one "Add plan details" link | S | P2 | Dev 2 | Done |
