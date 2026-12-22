@@ -14,7 +14,8 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
-import 'package:wildlife_plan_tracker/core/domain/detail_values.dart';
+import 'package:wildlife_plan_tracker/core/domain/details/detail_values.dart';
+import 'package:wildlife_plan_tracker/core/domain/details/work_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
 import 'package:wildlife_plan_tracker/core/domain/high_fence.dart';
@@ -712,15 +713,15 @@ void main() {
   test('S10-1, D6: each kind of entry_details value has the listed written '
       'form, and no CHECK of the table lists a word (D17)', () async {
     expect([
-      for (final kind in DetailValueKind.values) kind.name,
+      for (final kind in DetailKind.values) kind.name,
     ], detailValueForms.keys);
-    for (final kind in DetailValueKind.values) {
+    for (final kind in DetailKind.values) {
       for (final (given, stored) in detailValueForms[kind.name]!) {
-        expect(cleanDetailValue(kind, given), stored);
-        expect(detailValueProblem(kind, stored), isNull, reason: stored);
+        expect(storedDetailValue(kind, given), stored);
+        expect(isStoredDetailValue(kind, stored), isTrue, reason: stored);
       }
     }
-    expect(detailYesNoValues, ['yes', 'no']);
+    expect([for (final option in yesNoOptions) option.key], ['yes', 'no']);
     final row = await db
         .customSelect(
           "SELECT sql FROM sqlite_master WHERE name = 'entry_details'",

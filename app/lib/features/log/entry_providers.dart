@@ -110,3 +110,12 @@ LinkedFeature linkedFeatureOf(StoredMapFeature feature) => LinkedFeature(
   name: feature.info.name,
   deleted: feature.deletedAt != null,
 );
+
+/// What was said about the job of the entry with this id, as stored, by
+/// detail key (S10-4, S10-5); empty for none.
+final entryAnswersProvider = StreamProvider.autoDispose
+    .family<Map<String, String>, String>(
+      (ref, entryId) =>
+          ref.watch(entryDetailRepositoryProvider).watchForEntry(entryId),
+      retry: noRetry,
+    );

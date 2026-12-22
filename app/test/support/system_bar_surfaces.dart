@@ -53,6 +53,7 @@ import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/catalog_picker_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/import_wizard_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
+import 'package:wildlife_plan_tracker/features/log/detail_questions.dart';
 import 'package:wildlife_plan_tracker/features/log/census/kind_choice_sheet.dart';
 import 'package:wildlife_plan_tracker/features/log/census/route_field.dart';
 import 'package:wildlife_plan_tracker/features/log/census/tally_screen.dart';
@@ -934,6 +935,29 @@ final barSurfaces = <BarSurface>[
       (_) => AppRoutes.logUnplannedWork(Activity.census),
       (_) => find.byKey(const ValueKey('census-add-row')),
     ),
+  ),
+  // S10-4: a question with more options than fit as chips, here the hog
+  // control's once its practice is the catalog's predator work.
+  BarSurface(
+    "A job question's checklist",
+    'sheet features/log/detail_questions.dart showDetailChecklist',
+    shows: find.byType(DetailChecklistSheet),
+    open: (tester, w) async {
+      final hogs = w.practices.firstWhere(
+        (p) => p.description == 'Feral hog control',
+      );
+      await (w.app.db.update(
+        w.app.db.plannedPractices,
+      )..where((p) => p.id.equals(hogs.id))).write(
+        const PlannedPracticesCompanion(
+          catalogKey: Value('predator_management'),
+        ),
+      );
+      await pushThenTap(
+        (_) => AppRoutes.logPractice(hogs.practiceKey),
+        (_) => find.byKey(const ValueKey('detail-predator.species-row')),
+      )(tester, w);
+    },
   ),
   // S07-8 AC3: the count's route picker opens from "Route".
   BarSurface(

@@ -80,7 +80,7 @@ Future<void> answerJob(
     DetailChanges(
       opened: (await details.forEntries([entryId]))[entryId]!,
       now: {key: text},
-      kinds: {key: DetailValueKind.text},
+      kinds: {key: DetailKind.text},
     ),
   );
 }

@@ -1,12 +1,13 @@
 import 'package:drift/drift.dart';
 
-import '../../domain/detail_values.dart';
+import '../../domain/details/detail_values.dart';
+import '../../domain/details/work_details.dart';
 import '../../domain/ids.dart';
 import '../../domain/write_refusal.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
-export '../../domain/detail_values.dart' show DetailValueKind;
+export '../../domain/details/work_details.dart' show DetailKind;
 
 /// What an entry form did to the answers about its job (S10-1, D41): what
 /// it [opened] with and what it shows [now], as stored values by detail key
@@ -32,7 +33,7 @@ final class DetailChanges {
   final Map<String, String?> now;
 
   /// The kind of each question in [now]: what its value is checked as.
-  final Map<String, DetailValueKind> kinds;
+  final Map<String, DetailKind> kinds;
 
   /// The keys whose answer differs from the one the form opened with, with
   /// the new answer in its written form. A key with no kind compares
@@ -40,7 +41,7 @@ final class DetailChanges {
   Map<String, String?> get changed {
     String? clean(String key, String? value) => switch (kinds[key]) {
       null => value,
-      final kind => cleanDetailValue(kind, value),
+      final kind => storedDetailValue(kind, value),
     };
     return {
       for (final MapEntry(:key, :value) in now.entries)
@@ -135,11 +136,13 @@ class EntryDetailRepository extends StampedRepository {
     final changed = changes.changed;
     for (final MapEntry(:key, :value) in changed.entries) {
       final kind = changes.kinds[key];
-      final problem = !isDetailKey(key)
+      final problem = !isWellFormedDetailKey(key)
           ? 'is not a detail key'
           : kind == null
           ? 'is a question of no known kind'
-          : detailValueProblem(kind, value, opened: changes.opened[key]);
+          : value != null && !isStoredDetailValue(kind, value)
+          ? 'has a value that is not a ${kind.name} answer'
+          : null;
       if (problem != null) {
         throw WriteRefused(WriteRefusalReason.invalid, '$key $problem');
       }
@@ -161,7 +164,7 @@ class EntryDetailRepository extends StampedRepository {
           db.entryDetails,
         )..where((d) => d.id.equals(id))).getSingleOrNull();
         final stored = row?.deletedAt == null ? row?.value : null;
-        final next = changes.kinds[key] == DetailValueKind.choices
+        final next = changes.kinds[key] == DetailKind.choices
             ? mergeDetailChoices(
                 stored: stored,
                 opened: changes.opened[key],

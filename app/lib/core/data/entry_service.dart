@@ -12,7 +12,7 @@ import 'repositories/photo_repository.dart';
 
 export 'attachment_service.dart' show DocumentChanges;
 export 'repositories/entry_detail_repository.dart'
-    show DetailChanges, DetailValueKind;
+    show DetailChanges, DetailKind;
 export 'repositories/photo_repository.dart' show PhotoChanges;
 
 /// What [EntryService.update] did.

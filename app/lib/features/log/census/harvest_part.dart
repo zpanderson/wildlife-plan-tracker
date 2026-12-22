@@ -289,6 +289,7 @@ class HarvestPart extends CensusPart {
     ),
     slots.photos,
     _HarvestAdvice(part: this),
+    slots.details,
     slots.moreDetailsWith([
       _HarvestDetails(part: this),
       slots.performedBy,

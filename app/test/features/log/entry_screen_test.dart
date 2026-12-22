@@ -11,6 +11,7 @@ import 'dart:async';
 // S02-14: the Entry screen, editing an entry and deleting it, showing who
 // logged and changed it and when. S07-9 AC13: "Continue counting" on the
 // count in progress.
+import 'package:drift/drift.dart' as drift;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -1317,6 +1318,135 @@ void main() {
       )) {
         expect(text.style?.color, gray, reason: text.data);
       }
+    });
+  });
+
+  group('S10-5: "Details" (log details design 6.9)', () {
+    /// An entry with [answers] stored as another build may have written
+    /// them.
+    Future<LogEntry> withAnswers(
+      TestApp app,
+      Property property,
+      PlannedPractice practice,
+      Map<String, String?> answers,
+    ) async {
+      final entry = await addEntry(
+        app,
+        property,
+        practice: practice,
+        date: DateTime.utc(2026, 3, 14),
+        amount: 12.5,
+        notes: 'North pasture',
+      );
+      for (final MapEntry(:key, :value) in answers.entries) {
+        await app.db
+            .into(app.db.entryDetails)
+            .insert(
+              EntryDetailsCompanion.insert(
+                id: '${entry.id}-$key',
+                createdAt: app.now,
+                createdBy: testUser,
+                updatedAt: app.now,
+                updatedBy: testUser,
+                propertyId: property.id,
+                logEntryId: entry.id,
+                detailKey: key,
+                value: drift.Value(value),
+              ),
+            );
+      }
+      return entry;
+    }
+
+    final block = find.byKey(const ValueKey('entry-details'));
+    final unread = find.byKey(const ValueKey('entry-details-unread'));
+
+    testWidgets('S10-5: each answered question is its label and its answer in '
+        "the file's order, whatever the practice; a cleared or hidden one "
+        "isn't shown", (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await ranch();
+      final entry = await withAnswers(app, property, practices.first, {
+        'food_plot.crops': 'Milo, cowpeas',
+        'brush.rate': null,
+        'brush.herbicide': 'Remedy',
+        'brush.method': '["chemical","dozer"]',
+        // Hidden: the pattern isn't strips.
+        'brush.pattern': 'block',
+        'brush.strip_width': '20 ft',
+        'pond.cubic_yards': '1250.5',
+      });
+      await pumpApp(tester, app);
+      await pushEntry(tester, entry.id);
+      expect(textsIn(tester, block), [
+        'Details',
+        'How was the brush cleared?',
+        'Dozer, Herbicide',
+        'Herbicide',
+        'Remedy',
+        'Pattern',
+        'Block',
+        'Soil moved, cubic yards',
+        '1,250.5',
+        'What did you plant?',
+        'Milo, cowpeas',
+      ]);
+      expect(unread, findsNothing);
+      // Under the entry's own fields, above the record's.
+      expect(
+        tester.getTopLeft(block).dy,
+        greaterThan(tester.getTopLeft(entryField('notes')).dy),
+      );
+      expect(
+        tester.getTopLeft(block).dy,
+        lessThan(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('entry-record-details')))
+              .dy,
+        ),
+      );
+    });
+
+    testWidgets("S10-5: answers this build can't read are one line, with what "
+        'it can read above it', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await ranch();
+      final one = await withAnswers(app, property, practices.first, {
+        'laser.angle': '{"deg": 3}',
+      });
+      final two = await withAnswers(app, property, practices.first, {
+        'laser.angle': '{"deg": 3}',
+        'brush.method': '["dozer","laser"]',
+      });
+      await pumpApp(tester, app);
+      await pushEntry(tester, one.id);
+      expect(textsIn(tester, block), [
+        'Details',
+        '1 answer from a newer version of the app',
+      ]);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await pushEntry(tester, two.id);
+      expect(textsIn(tester, block), [
+        'Details',
+        'How was the brush cleared?',
+        'Dozer',
+        '2 answers from a newer version of the app',
+      ]);
+    });
+
+    testWidgets('S10-5: an entry with no answers shows nothing', (
+      tester,
+    ) async {
+      final (app, property, practices) = await ranch();
+      final entry = await withAnswers(app, property, practices.first, {
+        'brush.rate': null,
+      });
+      await pumpApp(tester, app);
+      await pushEntry(tester, entry.id);
+      expect(entryField('amount'), findsOneWidget);
+      expect(block, findsNothing);
+      expect(find.text('Details'), findsNothing);
     });
   });
 }

@@ -14,7 +14,7 @@ import 'properties.dart';
 ///
 /// `value`: null is not answered (clearing an answer writes null; the app
 /// never deletes a row on its own, D27). Otherwise it holds the answer in
-/// its kind's one written form (`core/domain/detail_values.dart`). It has
+/// its kind's one written form (`core/domain/details/detail_values.dart`). It has
 /// no CHECK, and `detail_key` has no CHECK listing the keys (D17): a key,
 /// kind or option this build doesn't know is kept, read as not answered
 /// and never rewritten (D16). The names are permanent (D6).
