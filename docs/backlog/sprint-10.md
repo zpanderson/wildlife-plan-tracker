@@ -42,6 +42,19 @@ details as v0.7.3 leaves them. The review marks both crop lines, "Fenced" and
 "Irrigated". "Add details" leads to both entries. Once answered, the built PDF
 prints §6.6's "After" column, with "Size: 2".
 
+## What replaces Sprint 6's criteria (O89, O90)
+
+Sprint 6's file stays as it was accepted. From v0.8.0, these win:
+
+| Criterion | Now |
+| --- | --- |
+| S06-6 AC7, amounts over several practices | Never added across practices. Two practices on one amount line print "10 acres; 5 acres"; "Size:" is the larger season's acres until one is typed (§6.6) |
+| S06-6 AC2 and its texts, the summary | One sentence per practice with work, then "See Work by activity." once (§6.3) |
+| S06-6 AC6, a practice that fits several items | An entry's own answer places it; `item_for` places the rest (§6.5) |
+| S06-6 AC8, the advice | One more line, with "Add details": the count of missing lines, or, when none is missing, a quiet note of the entries that could say more (§6.8) |
+| S06-8 AC2, "Missing" | Also in Part IV, on an empty line of work that was logged (§6.8) |
+| S06-9 AC4, "Start from last year" | Offered while it would copy at least one line, whatever the year already holds (§4 F5). Lines a job fills don't copy (§4 F6) |
+
 ## Out of scope (v0.8.1)
 
 - S10-7, the "About …" row on Log work: until then the "Missing" marks lead to
