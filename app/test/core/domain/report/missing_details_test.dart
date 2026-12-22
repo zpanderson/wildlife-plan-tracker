@@ -290,6 +290,31 @@ void main() {
         ),
       ]);
     });
+
+    test('S10-6 (QA round 1, observation 1): putting in or fixing a trough is '
+        'an answer, though the form has no box for it', () {
+      final troughs = _practice(
+        'troughs_and_drinkers',
+        Activity.supplementalWater,
+      );
+      FilledForm form([String? work]) => _form(
+        [troughs],
+        [workEntry('t', _d(2, 1), practice: troughs)],
+        details: {
+          if (work != null) 't': {'water_work.work': work},
+        },
+      );
+      expect(_toFinish(form()), [('t', 'What did you do?')]);
+      expect(_missing(form()), hasLength(2));
+      expect(_toFinish(form('["waterer"]')), isEmpty);
+      expect(_missing(form('["waterer"]')), [
+        (
+          'water.watering_facilities',
+          'pvc_pipe',
+          'Type of wildlife watering facility:',
+        ),
+      ]);
+    });
   });
 
   group('S10-6: what counts as an answer', () {
@@ -352,7 +377,7 @@ void main() {
 
     test('S10-6: the setup lines of an item, without their colons', () {
       final item = _foodPlots().items.singleWhere((i) => i.item.key == _food);
-      expect(setupLinesText(item), 'Fenced, Irrigated');
+      expect(setupLinesText(item), 'Fenced · Irrigated');
     });
 
     test('S10-6: with no line missing, the note counts the entries that '

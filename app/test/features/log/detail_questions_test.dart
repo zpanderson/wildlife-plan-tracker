@@ -175,7 +175,11 @@ void main() {
         _fold,
       ]);
       expect(find.text('What did you plant?'), findsOneWidget);
-      expect(find.text('Milo, cowpeas'), findsOneWidget, reason: 'the hint');
+      expect(
+        find.text('Milo, cowpeas, wheat, oats'),
+        findsOneWidget,
+        reason: 'the hint',
+      );
       await _type(tester, _entryField('Acres'), '2');
       await _type(tester, _field('food_plot.crops'), '  Milo and lablab ');
       await tapSave(tester);
@@ -320,7 +324,7 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       expect(find.byType(DetailChecklistSheet), findsNothing);
-      expect(find.text('Coyotes, Raccoon'), findsOneWidget);
+      expect(find.text('Coyotes, Raccoons'), findsOneWidget);
       await tapShown(tester, _option('predator.method', 'trapping'));
       await tapShown(tester, _option('predator.method', 'shooting'));
       await tapSave(tester);

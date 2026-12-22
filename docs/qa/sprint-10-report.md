@@ -97,6 +97,15 @@ None.
    on the review settles it. It isn't marked, so the owner should be told in
    the release notes.
 
+**Closed by the coordinator (2026-12-22), before release:**
+1. Fixed: "Put in, cleaned or fixed a trough or guzzler" is a choice
+   (`water_work.work`, key `waterer`). It fills no line, so the entry is
+   answered truly and leaves "Add details". Pinned in `missing_details_test`.
+2. Fixed: the example is "Milo, cowpeas, wheat, oats".
+3. Fixed: the labels as recommended, "Managed moist soil" too, and the setup
+   rows use " · ".
+4. No change; the release notes say so, with what to do.
+
 ### QA's tests
 
 Five tests; no test file imports another (T2).

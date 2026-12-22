@@ -30,6 +30,11 @@ const _noPractice = {
   'pwd888.certification.date',
 };
 
+/// The options that fill no line, so that a true answer exists for work the
+/// form has no box for (QA Sprint 10, observation 1): a trough or guzzler is
+/// on the form as the year's setup, by kind and number.
+const _fillsNoLine = {'water_work.work waterer'};
+
 void main() {
   final form = pwd888;
   final questions = bundledWorkDetails;
@@ -146,7 +151,8 @@ void main() {
         if (!used.contains(question.detailKey)) question.detailKey,
         if (question.kind != DetailKind.yesNo)
           for (final option in question.options)
-            if (!used.contains('${question.detailKey} ${option.key}'))
+            if (!used.contains('${question.detailKey} ${option.key}') &&
+                !_fillsNoLine.contains('${question.detailKey} ${option.key}'))
               '${question.detailKey} ${option.key}',
       ],
     ], isEmpty);

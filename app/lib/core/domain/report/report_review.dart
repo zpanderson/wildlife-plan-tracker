@@ -223,7 +223,7 @@ String questionsToAnswerText(EntryToFinish item) =>
 String setupLinesText(FilledItem item) => [
   for (final line in item.missing)
     if (line.isSetup) bareLabel(missingLineLabel(line, item.item)),
-].join(', ');
+].join(' · ');
 
 /// [label] without its closing ":" or ".".
 String bareLabel(String label) =>

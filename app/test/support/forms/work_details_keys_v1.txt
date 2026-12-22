@@ -56,7 +56,7 @@ hog.method choices trapping shooting other
 hog.other_method text
 bird_control.method choices trapping shooting baiting scare_tactics
 bird_control.scare_tactics text
-water_work.work choices new_well windmill pump pipeline fencing overflow trough pipeline_change
+water_work.work choices waterer new_well windmill pump pipeline fencing overflow trough pipeline_change
 water_work.well_depth text
 water_work.well_flow text
 water_work.pipe_size text

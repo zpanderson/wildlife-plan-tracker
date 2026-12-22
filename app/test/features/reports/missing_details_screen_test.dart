@@ -125,7 +125,7 @@ void main() {
       'Oct 3 · Cool-season food plots · 2 acres',
       'What did you plant?',
     ]);
-    expect(textsIn(tester, foodPlots), ['Food plots', 'Fenced, Irrigated']);
+    expect(textsIn(tester, foodPlots), ['Food plots', 'Fenced · Irrigated']);
 
     // Each entry opens Edit entry. The answers are saved as it saves them
     // (its questions are S10-4's).

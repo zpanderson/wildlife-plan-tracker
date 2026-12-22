@@ -85,9 +85,9 @@
         { "key": "shrubs", "kind": "text", "label": "Shrubs planted", "showWhen": { "question": "work", "options": ["planted_shrubs"] } },
         { "key": "herbaceous", "kind": "text", "label": "Grasses and forbs planted", "showWhen": { "question": "work", "options": ["planted_herbaceous"] } },
         { "key": "wetland_work", "kind": "choices", "label": "What did you do in the wetland?", "showWhen": { "question": "where", "options": ["wetland"] }, "options": [
-          { "key": "seasonal_water", "label": "Provide seasonal water" },
-          { "key": "permanent_water", "label": "Provide permanent water" },
-          { "key": "moist_soil", "label": "Moist soil management" },
+          { "key": "seasonal_water", "label": "Provided seasonal water" },
+          { "key": "permanent_water", "label": "Provided permanent water" },
+          { "key": "moist_soil", "label": "Managed moist soil" },
           { "key": "other", "label": "Other" }
         ] },
         { "key": "wetland_other", "kind": "text", "label": "Other wetland work", "showWhen": { "question": "wetland_work", "options": ["other"] } }
@@ -138,9 +138,9 @@
       "catalogKeys": ["fence_modification"],
       "questions": [
         { "key": "technique", "kind": "choices", "ask": "first", "label": "What did you do to the fence?", "options": [
-          { "key": "fold_up_bottom", "label": "Fold up bottom of net-wire" },
-          { "key": "replace_sections", "label": "Replace sections of net-wire with barbed wire" },
-          { "key": "replace_entire", "label": "Replace entire net-wire fence with barbed wire" }
+          { "key": "fold_up_bottom", "label": "Folded up bottom of net-wire" },
+          { "key": "replace_sections", "label": "Replaced sections of net-wire with barbed wire" },
+          { "key": "replace_entire", "label": "Replaced entire net-wire fence with barbed wire" }
         ] },
         { "key": "fold_gap", "kind": "text", "label": "Gap width, folded-up bottom", "showWhen": { "question": "technique", "options": ["fold_up_bottom"] } },
         { "key": "sections_gap", "kind": "text", "label": "Gap width, replaced sections", "showWhen": { "question": "technique", "options": ["replace_sections"] } },
@@ -240,10 +240,10 @@
       "questions": [
         { "key": "species", "kind": "choices", "ask": "first", "label": "Which animals?", "options": [
           { "key": "coyotes", "label": "Coyotes" },
-          { "key": "raccoon", "label": "Raccoon" },
-          { "key": "skunk", "label": "Skunk" },
-          { "key": "bobcat", "label": "Bobcat" },
-          { "key": "mountain_lion", "label": "Mountain lion" },
+          { "key": "raccoon", "label": "Raccoons" },
+          { "key": "skunk", "label": "Skunks" },
+          { "key": "bobcat", "label": "Bobcats" },
+          { "key": "mountain_lion", "label": "Mountain lions" },
           { "key": "rat_snakes", "label": "Rat snakes" },
           { "key": "feral_cats_dogs", "label": "Feral cats/dogs" }
         ] },
@@ -288,9 +288,10 @@
       "about": "your waterers",
       "questions": [
         { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+          { "key": "waterer", "label": "Put in, cleaned or fixed a trough or guzzler" },
           { "key": "new_well", "label": "Drilled a well" },
-          { "key": "windmill", "label": "Windmill" },
-          { "key": "pump", "label": "Pump" },
+          { "key": "windmill", "label": "Put in or fixed a windmill" },
+          { "key": "pump", "label": "Put in or fixed a pump" },
           { "key": "pipeline", "label": "Ran pipeline" },
           { "key": "fencing", "label": "Fenced a water source" },
           { "key": "overflow", "label": "Added an overflow" },
@@ -395,7 +396,7 @@
       "catalogKeys": ["food_plots_warm_season", "food_plots_cool_season"],
       "about": "your food plots",
       "questions": [
-        { "key": "crops", "kind": "text", "ask": "first", "label": "What did you plant?", "hint": "Milo, cowpeas" }
+        { "key": "crops", "kind": "text", "ask": "first", "label": "What did you plant?", "hint": "Milo, cowpeas, wheat, oats" }
       ],
       "yearFirst": [
         { "label": "Total acres in food plots", "fields": ["food.food_plots.size"] },
@@ -472,9 +473,9 @@
       "key": "brush_piles",
       "catalogKeys": ["brush_piles_slash"],
       "questions": [
-        { "key": "type", "kind": "choices", "ask": "first", "label": "What did you make?", "options": [
+        { "key": "type", "kind": "choices", "ask": "first", "label": "What did you leave?", "options": [
           { "key": "brush_piles", "label": "Brush piles" },
-          { "key": "slash", "label": "Left slash" }
+          { "key": "slash", "label": "Slash" }
         ] },
         { "key": "per_acre", "kind": "number", "ask": "more", "label": "About how many per acre?" }
       ]
