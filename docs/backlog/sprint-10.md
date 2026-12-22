@@ -21,7 +21,7 @@ prints a date); CI runs the full suite.
 | Story | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- |
 | S10-1 Schema v8: `entry_details`, its repository, its writes inside the entry's transaction (plain and census), delete and restore, the registry | M | §6.1, 6.10, 6.11 | Dev 1 | Todo |
-| S10-2 The questions file, its parser and the pure functions over it | M | §5, 6.2 | Dev 2 | Todo |
+| S10-2 The questions file, its parser and the pure functions over it | M | §5, 6.2 | Dev 2 | Ready for QA |
 | S10-3 The form worked out from details, with an entry's answer placing its work (S10-10) and amounts never added across practices | L | §4 F2, F3, F6; §5; 6.3 to 6.6 | Dev 2, after S10-1 and S10-2 | Todo |
 | S10-4 Log work asks: the plain form, each census form, and Edit entry | L | §6.7, 6.10 | Dev 1, after S10-1 and S10-2 | Todo |
 | S10-5 Details on the Entry screen | S | §6.9 | Dev 1 | Todo |
@@ -51,6 +51,15 @@ prints §6.6's "After" column, with "Size: 2".
 - A typed count word for hand-entered practices, nest boxes, sync.
 
 ## Handoffs
+
+**S10-2** (Dev 2). `assets/catalog/work_details.json` version 1: 38 sets, 91 questions, 48 `yearFirst` lines.
+`core/catalog/work_details_file.dart` parses it, `workDetailsProvider` loads it, and `core/domain/details/`
+holds the model (`work_details.dart`), one stored value (`detail_values.dart`) and an entry's answers (`entry_answers.dart`).
+Verify: `flutter test test/core/catalog/work_details_*_test.dart test/core/domain/details test/core/catalog/data_file_format_test.dart`.
+Keys are pinned in `test/support/forms/work_details_keys_v1.txt`; they match §5's table (checked by script).
+Decided: set keys and `about` words for the sets asked only year lines, and labels where §5 has none or two alike
+("Gap width, folded-up bottom" and "Gap width, replaced sections"). A save keeps a hidden answer when a newer option may reveal it.
+Nothing calls this yet: S10-3 and S10-4 do. §5's fields against the form's rules are S10-3's cross-file test.
 
 ## Open questions
 
