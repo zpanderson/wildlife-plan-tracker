@@ -67,6 +67,16 @@ class HerdFiguresView extends ConsumerWidget {
         ),
         if (source != null)
           herdLine(context, source, key: const ValueKey('herd-acres-source')),
+        // The season the table's column is for (QA round 1): "2026 season ·
+        // 2 counts · 3.69 miles".
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            seasonHeading(value),
+            key: const ValueKey('season-heading'),
+            style: Theme.of(context).secondaryText,
+          ),
+        ),
         for (final species in _speciesOf(value, entryId)) ...[
           herdSubheading(
             context,
@@ -132,27 +142,46 @@ class _HerdTable extends StatelessWidget {
     final key = figures.species.key;
     final count = figures.count;
     final season = figures.season;
+    // A cell: its value, and under it a smaller line when there is one
+    // (the counts under a ratio, QA round 1).
+    Widget valueCell(
+      String column,
+      String id,
+      HerdFigures? figures,
+      String Function(HerdFigures f) value,
+      String? Function(HerdFigures f)? under,
+    ) {
+      final small = figures == null ? null : under?.call(figures);
+      return _cell(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              figures == null ? noFigureCell : value(figures),
+              key: ValueKey('$column-$id-$key'),
+              style: theme.bodyText,
+            ),
+            if (small != null)
+              Text(
+                small,
+                key: ValueKey('$column-$id-counts-$key'),
+                style: theme.secondaryText,
+              ),
+          ],
+        ),
+      );
+    }
+
     TableRow row(
       String label,
       String id,
-      String Function(HerdFigures f) value,
-    ) => TableRow(
+      String Function(HerdFigures f) value, [
+      String? Function(HerdFigures f)? under,
+    ]) => TableRow(
       children: [
         _cell(Text(label, style: theme.secondaryText)),
-        _cell(
-          Text(
-            count == null ? noFigureCell : value(count),
-            key: ValueKey('herd-$id-$key'),
-            style: theme.bodyText,
-          ),
-        ),
-        _cell(
-          Text(
-            season == null ? noFigureCell : value(season),
-            key: ValueKey('season-$id-$key'),
-            style: theme.bodyText,
-          ),
-        ),
+        valueCell('herd', id, count, value, under),
+        valueCell('season', id, season, value, under),
       ],
     );
     return Table(
@@ -182,6 +211,7 @@ class _HerdTable extends StatelessWidget {
           HerdTexts.bucksToDoes,
           'bucks-to-does',
           (f) => bucksToDoesCell(f.ratios, figures.species),
+          (f) => bucksAndDoesLine(f.ratios, figures.species),
         ),
         row(
           HerdTexts.fawnsPerDoe,

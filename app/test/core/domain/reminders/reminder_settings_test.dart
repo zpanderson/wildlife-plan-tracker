@@ -330,5 +330,27 @@ void main() {
       final all = none.withChoice(ReminderChoice.all);
       expect(all, ReminderSettings());
     });
+
+    test('S09-9 (QA round 1, observation 1): "None", then "Monthly summary '
+        'only", then "All reminders" turns every kind on, not the monthly '
+        'one alone', () {
+      final path = ReminderSettings()
+          .withChoice(ReminderChoice.none)
+          .withChoice(ReminderChoice.monthlyOnly)
+          .withChoice(ReminderChoice.all);
+      expect(path, ReminderSettings());
+      expect(path.choice, ReminderChoice.all);
+      // With one other kind on, "All reminders" keeps the kinds as stored.
+      final kept = ReminderSettings(
+        onlyMonthly: true,
+        windowOpens: false,
+        windowMidpoint: false,
+        windowClosing: false,
+        reportDue: false,
+      ).withChoice(ReminderChoice.all);
+      expect(kept.chores, isTrue);
+      expect(kept.windowOpens, isFalse);
+      expect(kept.onlyMonthly, isFalse);
+    });
   });
 }

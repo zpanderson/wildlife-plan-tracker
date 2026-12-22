@@ -182,13 +182,19 @@ String acresPerDeerCell(HerdFigures figures) =>
     ? noFigureCell
     : acresPerDeerValue(figures);
 
-/// Bucks to does in a cell (S09-6): "1 : 2.40 (5 bucks, 12 does)", or the
-/// two counts alone without a ratio.
-String bucksToDoesCell(HerdRatios ratios, SpeciesInfo species) {
-  final counts = _bucksAndDoes(ratios, species);
-  final ratio = ratios.bucksToDoesText;
-  return ratio == null ? counts : '$ratio ($counts)';
-}
+/// Bucks to does in a cell (S09-6; QA round 1, observation 3): the ratio
+/// alone, "1 : 2.40"; without a ratio, the two counts, "3 bucks, 0 does".
+String bucksToDoesCell(HerdRatios ratios, SpeciesInfo species) =>
+    ratios.bucksToDoesText ?? _bucksAndDoes(ratios, species);
+
+/// The smaller line under a ratio (S09-6): "5 bucks, 12 does"; null when
+/// there is no ratio, since the cell already reads the counts.
+String? bucksAndDoesLine(HerdRatios ratios, SpeciesInfo species) =>
+    ratios.bucksToDoesText == null ? null : _bucksAndDoes(ratios, species);
+
+/// The season block's heading under the herd table (S09-6, QA round 1):
+/// the table already names the season, so the block holds its notes.
+const seasonNotesHeading = 'Season notes';
 
 /// Fawns per doe in a cell (S09-6): "0.67", or "No does identified".
 String fawnsPerDoeCell(HerdRatios ratios) =>

@@ -110,9 +110,15 @@ void main() {
       expect(await seasonText(tester, 'season-acres-per-deer-$_deer'), '14.00');
       // TPWD's note, once beside the table (the count's or the season's).
       expect(find.text(_note), findsOneWidget);
+      // S09-6, QA round 1 (2026-12-22): the ratio alone, the counts
+      // on a smaller line under it.
       expect(
         await seasonText(tester, 'season-bucks-to-does-$_deer'),
-        '1 : 2.57 (14 bucks, 36 does)',
+        '1 : 2.57',
+      );
+      expect(
+        await seasonText(tester, 'season-bucks-to-does-counts-$_deer'),
+        '14 bucks, 36 does',
       );
       expect(await seasonText(tester, 'season-fawns-per-doe-$_deer'), '0.61');
       // No observations, no last year.
@@ -293,9 +299,15 @@ void main() {
         await seasonText(tester, 'season-acres-per-deer-$_deer'),
         '14.00 (from 1 of 2 counts)',
       );
+      // S09-6, QA round 1 (2026-12-22): the ratio alone, the counts
+      // on a smaller line under it.
       expect(
         await seasonText(tester, 'season-bucks-to-does-$_deer'),
-        '1 : 2.50 (4 bucks, 10 does)',
+        '1 : 2.50',
+      );
+      expect(
+        await seasonText(tester, 'season-bucks-to-does-counts-$_deer'),
+        '4 bucks, 10 does',
       );
       await tester.scrollUntilVisible(
         seasonAdvice,
@@ -358,9 +370,15 @@ void main() {
         'No route',
       );
       expect(find.byKey(const ValueKey('season-note-$_deer')), findsNothing);
+      // S09-6, QA round 1 (2026-12-22): the ratio alone, the counts
+      // on a smaller line under it.
       expect(
         await seasonText(tester, 'season-bucks-to-does-$_deer'),
-        '1 : 1.50 (2 bucks, 3 does)',
+        '1 : 1.50',
+      );
+      expect(
+        await seasonText(tester, 'season-bucks-to-does-counts-$_deer'),
+        '2 bucks, 3 does',
       );
     });
 

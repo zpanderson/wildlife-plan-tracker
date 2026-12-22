@@ -96,9 +96,12 @@ void main() {
         ),
         findsOneWidget,
       );
+      // S09-6, QA round 1 (2026-12-22): the ratio alone, the counts
+      // on a smaller line under it.
+      expect(await herdText(tester, 'herd-bucks-to-does-$_deer'), '1 : 2.40');
       expect(
-        await herdText(tester, 'herd-bucks-to-does-$_deer'),
-        '1 : 2.40 (5 bucks, 12 does)',
+        await herdText(tester, 'herd-bucks-to-does-counts-$_deer'),
+        '5 bucks, 12 does',
       );
       expect(await herdText(tester, 'herd-fawns-per-doe-$_deer'), '0.67');
       // Under the counts: the block follows the count's last line.
@@ -437,6 +440,24 @@ void main() {
       }
       expect(await herdText(tester, 'herd-acres-per-deer-$_deer'), '—');
       expect(await herdText(tester, 'herd-fawns-per-doe-$_deer'), '0.55');
+      // QA round 1 (2026-12-22): the ratio alone, the counts under it; the
+      // season the column is for above the table, and the block below it
+      // named "Season notes".
+      expect(await herdText(tester, 'herd-bucks-to-does-$_deer'), '1 : 2.75');
+      expect(
+        await herdText(tester, 'herd-bucks-to-does-counts-$_deer'),
+        '4 bucks, 11 does',
+      );
+      final seasonLine = find.byKey(const ValueKey('season-heading'));
+      expect(
+        find.descendant(of: herdBlock, matching: seasonLine),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(seasonLine).dy,
+        lessThan(tester.getTopLeft(table).dy),
+      );
+      expect(await herdText(tester, 'season-notes-heading'), 'Season notes');
     });
   });
 }

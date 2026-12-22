@@ -232,6 +232,10 @@ final class ReminderSettings {
   ReminderSettings withOnlyMonthly(bool value) =>
       copyWith(onlyMonthly: value, monthly: value ? true : null);
 
+  /// Whether a kind other than the monthly one is on (S09-9).
+  bool get _anyKindButMonthly =>
+      windowOpens || windowMidpoint || windowClosing || reportDue || chores;
+
   /// Which of the three choices these settings are (S09-9).
   ReminderChoice get choice {
     if (onlyMonthly) return ReminderChoice.monthlyOnly;
@@ -247,8 +251,9 @@ final class ReminderSettings {
 
   /// These settings with [choice] made (S09-9): "Monthly summary only" is
   /// [withOnlyMonthly] on; "None" turns it and every kind off; "All
-  /// reminders" turns it off and keeps the kinds as they were, or, coming
-  /// from "None", turns every kind on.
+  /// reminders" turns it off and keeps the kinds as they were, or, when no
+  /// kind but the monthly one is on (from "None", or from "Monthly summary
+  /// only" after "None"; QA round 1, observation 1), turns every kind on.
   ReminderSettings withChoice(ReminderChoice choice) => switch (choice) {
     ReminderChoice.monthlyOnly => withOnlyMonthly(true),
     ReminderChoice.none => copyWith(
@@ -260,7 +265,8 @@ final class ReminderSettings {
       reportDue: false,
       chores: false,
     ),
-    ReminderChoice.all when this.choice == ReminderChoice.none => copyWith(
+    ReminderChoice.all when !_anyKindButMonthly => copyWith(
+      onlyMonthly: false,
       monthly: true,
       windowOpens: true,
       windowMidpoint: true,
