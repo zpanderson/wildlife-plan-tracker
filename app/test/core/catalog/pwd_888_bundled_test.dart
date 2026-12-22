@@ -169,7 +169,8 @@ const proposed = {
   'pwd888.erosion.gully_shaping.date': 'workDates',
   'pwd888.erosion.revegetation.date': 'workDates',
   'pwd888.water.marsh_wetland.date': 'workDates',
-  'pwd888.food.food_plots.size': 'loggedAmount acres',
+  // S10-3 (2026-12-22, O89): never the two seasons' acres added.
+  'pwd888.food.food_plots.size': 'largestAmount acres',
   'pwd888.food.food_plots.cool_season': 'workLogged food_plots_cool_season',
   'pwd888.food.food_plots.warm_season': 'workLogged food_plots_warm_season',
   'pwd888.food.feeders_minerals.feeders': 'featureCount feeder',
@@ -208,12 +209,13 @@ List<String> logoNamers(Directory dir) => [
 
 void main() {
   group('S06-2 AC1: the bundled form file', () {
-    test('S06-2 AC1: format 1, version 2, form pwd888, number "PWD 888-W7000" '
+    test('S06-2 AC1: format 1, version 3, form pwd888, number "PWD 888-W7000" '
         'and revision "07/08"', () {
       expect(form.format, 1);
       // S07-14 (2026-12-17): version 2 adds the census items' fill rules
-      // (AC2 below holds that nothing else changed).
-      expect(form.version, 2);
+      // (AC2 below holds that nothing else changed). S10-3 (2026-12-22):
+      // version 3 adds the rules over what entries say (O89, O90).
+      expect(form.version, 3);
       expect(form.form, 'pwd888');
       expect(form.number, 'PWD 888-W7000');
       expect(form.revision, '07/08');
@@ -401,12 +403,14 @@ void main() {
     test('S06-2 AC1: the fill rules are section 7\'s "The app proposes", '
         'and no other field has one', () {
       // S07-14 (2026-12-17): the census rules are pinned by S07-14 AC2.
+      // S10-3 (2026-12-22): the detail rules by its cross-file test.
       final rules = {
         for (final f in form.allFields)
           if (f.fill != null &&
               f.key != 'checked' &&
               f.key != 'additional' &&
-              !_censusRules.contains(f.fill!.known))
+              !_censusRules.contains(f.fill!.known) &&
+              !_detailRules.contains(f.fill!.known))
             f.fullKey: describe(f.fill!),
         'pwd888.predator.general.additional': describe(
           form.fieldByKey('pwd888.predator.general.additional')!.fill!,
@@ -435,11 +439,14 @@ void main() {
             f.fill != null &&
             f.key != 'additional' &&
             !_censusRules.contains(f.fill!.known);
+        // S10-3 (2026-12-22, Q292, Q293): the food plots' "Size:" is what
+        // stands, so an answer to it carries; what a job fills doesn't.
         final carried =
+            f.fullKey == 'pwd888.food.food_plots.size' ||
             !ruled &&
-            !f.fullKey.startsWith('pwd888.part1.') &&
-            !f.fullKey.startsWith('pwd888.part2.') &&
-            f.fullKey != 'pwd888.certification.date';
+                !f.fullKey.startsWith('pwd888.part1.') &&
+                !f.fullKey.startsWith('pwd888.part2.') &&
+                f.fullKey != 'pwd888.certification.date';
         expect(f.carry, carried, reason: f.fullKey);
       }
       expect(form.fieldByKey('pwd888.part3.member')!.carry, isTrue);
@@ -884,8 +891,10 @@ void main() {
       return found;
     }
 
-    /// [decoded] as version 1 had it: no `version`, and each census rule
-    /// taken back out (`censusSummary` back to `workSummary`).
+    /// [decoded] as version 1 had it: no `version`, each census rule taken
+    /// back out (`censusSummary` back to `workSummary`), and what version 3
+    /// changed put back (S10-3, 2026-12-22): a detail rule's field carries
+    /// again, "Size:" adds the seasons' acres, and no item has `placeBy`.
     Map<String, Object?> asVersionOne(Map<String, Object?> decoded) {
       void walk(List<Object?> fields) {
         for (final f in fields.cast<Map<String, Object?>>()) {
@@ -897,6 +906,17 @@ void main() {
               f.remove('fill');
             }
           }
+          if ({for (final r in _detailRules) r.name}.contains(fill?['rule'])) {
+            // `carry` stood where the rule stands.
+            final entries = f.entries.toList();
+            f.clear();
+            for (final MapEntry(:key, :value) in entries) {
+              key == 'fill' ? f['carry'] = true : f[key] = value;
+            }
+          } else if (fill?['rule'] == 'largestAmount') {
+            f['fill'] = {'rule': 'loggedAmount', 'unit': 'acres'};
+            f.remove('carry');
+          }
           walk((f['fields'] as List<Object?>?) ?? const []);
         }
       }
@@ -906,6 +926,7 @@ void main() {
               .cast<Map<String, Object?>>()) {
         for (final item
             in (part['items']! as List<Object?>).cast<Map<String, Object?>>()) {
+          item.remove('placeBy');
           walk((item['fields'] as List<Object?>?) ?? const []);
         }
       }
@@ -914,12 +935,12 @@ void main() {
 
     final text = File('assets/forms/pwd_888.json').readAsStringSync();
 
-    test('S07-14 AC2: version 2, format 1; the census blanks and boxes of '
+    test('S07-14 AC2: format 1; the census blanks and boxes of '
         "design 6.7's table name the new rules; the items' dates keep "
         '`workDate` and `workDates`', () {
       final decoded = jsonDecode(text) as Map<String, Object?>;
       expect(decoded['format'], 1);
-      expect(decoded['version'], 2);
+      expect(decoded['version'], 3);
       expect(censusFills(decoded), [
         'pwd888.census.spotlight.species censusSpecies',
         'pwd888.census.spotlight.route_length routeLength',
@@ -959,8 +980,8 @@ void main() {
       }
     });
 
-    test('S07-14 AC2: nothing else changed: with the census rules taken '
-        'back out, the file is version 1 to the byte (its decoded text '
+    test('S07-14 AC2, S10-3: nothing else changed: with the census rules '
+        'and version 3\'s rules taken back out, the file is version 1 to the byte (its decoded text '
         'hashed as it was at v0.6.0), `layout` included', () {
       final canonical = jsonEncode(
         asVersionOne(jsonDecode(text) as Map<String, Object?>),
@@ -974,6 +995,16 @@ void main() {
 /// again without its `version` (S07-14 AC2).
 const _versionOne =
     'ae34bce5823e5aaa20692c6c83e4c002a4d3c83ecfbb9e2836cfee00ac24c129';
+
+/// The rules over what entries say (S10-3), whose fields a job fills.
+const _detailRules = {
+  FillRuleName.detailChecked,
+  FillRuleName.detailText,
+  FillRuleName.detailChoice,
+  FillRuleName.detailSum,
+  FillRuleName.detailEach,
+  FillRuleName.amountWhere,
+};
 
 /// The census fill rules (S07-14), whose fields are carried.
 const _censusRules = {

@@ -746,6 +746,18 @@ void main() {
         ),
         stamp,
       );
+      // S10-1 (2026-12-22): the schema 8 shared table, every column set.
+      await data.writer.insert(
+        data.db.entryDetails,
+        EntryDetailsCompanion(
+          id: Value(entryDetailId(entry.id, 'food_plot.crops')),
+          propertyId: Value(property.id),
+          logEntryId: Value(entry.id),
+          detailKey: const Value('food_plot.crops'),
+          value: const Value('Milo, cowpeas'),
+        ),
+        stamp,
+      );
       await ReminderRepository(
         data.db,
         clock: data.stamps.clock,
@@ -774,8 +786,9 @@ void main() {
       // photos, property_owners and appraisal_accounts; S04-2
       // map_symbol_choices; S05-1 (2026-12-05) map_feature_placements and
       // property_boundaries; S06-1 (2026-12-08) report_answers and reports;
-      // S07-1 (2026-12-12) the five census tables.
-      expect(tables, hasLength(23));
+      // S07-1 (2026-12-12) the five census tables; S10-1 (2026-12-22)
+      // entry_details.
+      expect(tables, hasLength(24));
       for (final table in tables) {
         final rows = await data.db.select(table).get();
         expect(rows, isNotEmpty, reason: table.actualTableName);

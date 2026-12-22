@@ -42,6 +42,7 @@ import '../catalog/catalog.dart';
 import '../catalog/county_directory.dart';
 import '../catalog/references.dart';
 import '../domain/census/species.dart' show SpeciesCatalog;
+import '../domain/details/work_details.dart' show WorkDetails;
 import '../domain/report/font_metrics.dart';
 import '../domain/report/form_definition.dart';
 import '../domain/report/form_layout.dart';
@@ -75,6 +76,7 @@ final class ReportBuildRequest {
     this.counties,
     this.species,
     this.references,
+    this.workDetails,
   });
 
   final String propertyId;
@@ -92,6 +94,10 @@ final class ReportBuildRequest {
 
   /// The references the census advice cites (S07-13 AC9).
   final References? references;
+
+  /// The questions file, which reads what entries say about their jobs
+  /// (S10-3).
+  final WorkDetails? workDetails;
 }
 
 /// How a build ended.
@@ -275,6 +281,7 @@ class ReportBuildService implements ReportBuilder {
       counties: request.counties,
       species: request.species,
       references: request.references,
+      workDetails: request.workDetails,
     );
     if (read == null) {
       return ReportBuildFailed(

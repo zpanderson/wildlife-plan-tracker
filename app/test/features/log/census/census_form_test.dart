@@ -126,6 +126,7 @@ class _CensusFake extends CensusService {
     Map<CountKey, int> counts = const {},
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    DetailChanges detailChanges = DetailChanges.none,
     LoggedFix? loggedPosition,
   }) async {
     adds++;
@@ -138,6 +139,7 @@ class _CensusFake extends CensusService {
       counts: counts,
       photoChanges: photoChanges,
       documentChanges: documentChanges,
+      detailChanges: detailChanges,
       loggedPosition: loggedPosition,
     );
   }
@@ -149,6 +151,7 @@ class _CensusFake extends CensusService {
     required CensusFormValues now,
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    DetailChanges detailChanges = DetailChanges.none,
   }) async {
     updates++;
     await hold?.future;
@@ -159,6 +162,7 @@ class _CensusFake extends CensusService {
       now: now,
       photoChanges: photoChanges,
       documentChanges: documentChanges,
+      detailChanges: detailChanges,
     );
   }
 }

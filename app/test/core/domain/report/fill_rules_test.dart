@@ -117,6 +117,48 @@ void main() {
       expect(workSummaryText(entryCount: 0, totals: {}, spans: const []), '');
     });
 
+    test('S10-3 (O89): over several practices, no amount is added: '
+        'loggedAmount names each, largestAmount takes the largest', () {
+      const acres = PracticeUnit.acres;
+      const ten = {acres: 10.0};
+      const five = {acres: 5.0};
+      const miles = {PracticeUnit.miles: 2.0};
+      expect(practiceAmountsText([ten, five], acres), '10 acres; 5 acres');
+      expect(practiceAmountsText([{}, five], acres), '5');
+      expect(practiceAmountsText([five, miles], acres), '5 acres; 2 miles');
+      expect(practiceAmountsText([{}, {}], acres), '');
+      expect(practiceAmountsText([], acres), '');
+      expect(largestAmountText([ten, five], acres), '10');
+      expect(largestAmountText([five, five], acres), '5');
+      expect(largestAmountText([five, miles], acres), '5 acres; 2 miles');
+      expect(largestAmountText([{}], acres), '');
+    });
+
+    test('S10-3 (O89): the summary of several practices is one sentence for '
+        'each with work, led by its description; one alone reads as '
+        'before', () {
+      PracticeWork work(String description, int count, WorkSpan span) => (
+        description: description,
+        entryCount: count,
+        totals: {if (count > 0) PracticeUnit.acres: 2.0},
+        spans: [if (count > 0) span],
+      );
+      final warm = work('Warm-season food plots', 1, _on(4, 12));
+      final cool = work('Cool-season food plots', 2, _on(10, 3));
+      final none = work('Feeders', 0, _on(1, 1));
+      expect(
+        workSummariesText([warm, none, cool]),
+        'Warm-season food plots: 1 entry, 2 acres, Apr 12, 2026. '
+        'Cool-season food plots: 2 entries, 2 acres, Oct 3, 2026. '
+        'See Work by activity.',
+      );
+      expect(
+        workSummariesText([none, warm]),
+        '1 entry, 2 acres, Apr 12, 2026. See Work by activity.',
+      );
+      expect(workSummariesText([none]), '');
+    });
+
     test('S06-6 AC7: the summary names each unit\'s total', () {
       expect(
         workSummaryText(

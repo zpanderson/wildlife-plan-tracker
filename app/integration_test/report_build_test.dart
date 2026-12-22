@@ -21,6 +21,7 @@ import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_fonts_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/work_details_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart'
@@ -56,6 +57,7 @@ void main() {
       counties: await container.read(countyDirectoryProvider.future),
       species: await container.read(speciesCatalogProvider.future),
       references: await container.read(referencesProvider.future),
+      workDetails: await container.read(workDetailsProvider.future),
     );
     final clock = Stopwatch()..start();
     final outcome = await container

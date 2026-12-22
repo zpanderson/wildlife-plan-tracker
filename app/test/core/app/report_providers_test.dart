@@ -1,7 +1,8 @@
 // S06-5: core/app/report_providers.dart, the year's report for a property
 // and a year, worked out again when its rows change (S06-8 AC7 relies on
 // it). S06-21: the characters its evidence sections can't print. D07-7:
-// the year's PDF built through the app's own wiring (reportBuilderProvider).
+// the year's PDF built through the app's own wiring (reportBuilderProvider);
+// S10-3 and S10-6: with what entries say about their work.
 import 'dart:async';
 import 'dart:io';
 
@@ -20,6 +21,7 @@ import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_fonts_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/work_details_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
@@ -28,6 +30,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.d
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/build_failure_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/printable_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/platform/display_copy_maker.dart';
@@ -35,6 +38,7 @@ import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 
 import '../../support/census_helpers.dart' show CensusData;
+import '../../support/food_plot_year.dart';
 import '../../support/forms/form_fonts.dart';
 import '../../support/report_build_seed.dart';
 import '../../support/report_copy_fakes.dart' show HeaderJpegCopyMaker;
@@ -140,6 +144,67 @@ void main() {
     ));
     await settle();
     expect(seen.last, const AsyncData<YearReport?>(null));
+  });
+
+  group('S10-3: what entries say about their work', () {
+    const crops = 'pwd888.food.food_plots.warm_season.crops';
+
+    // The questions file is read from the asset bundle.
+    setUp(TestWidgetsFlutterBinding.ensureInitialized);
+
+    test('S10-3: an answer saved, changed and cleared works the report out '
+        'again', () async {
+      app.now = localMoment(2026, 12, 22, 9);
+      final year = await seedFoodPlots(app);
+      await listen(year.ranch.id);
+
+      /// The line once it reads [text], or as it is after 3 seconds.
+      Future<String> printed(String text) async {
+        String now() => seen.last.requireValue!.filledForm[crops]!.value;
+        for (var i = 0; i < 100 && now() != text; i++) {
+          await settle();
+        }
+        return now();
+      }
+
+      expect(await printed(''), '');
+      for (final (answer, line) in [
+        ('Milo', 'Milo (2 acres, Apr 12)'),
+        ('Milo, cowpeas', 'Milo, cowpeas (2 acres, Apr 12)'),
+        ('', ''),
+      ]) {
+        await answerJob(app, year.warm.id, answer);
+        expect(await printed(line), line);
+      }
+    });
+
+    test("S10-3: a questions file that can't be read fills nothing, and "
+        'the report still opens', () async {
+      final app = TestApp(
+        now: localMoment(2026, 12, 22, 9),
+        workDetails: () => throw const FormatException('Broken questions'),
+      );
+      addTearDown(app.db.close);
+      final year = await seedFoodPlots(app);
+      await answerJob(app, year.warm.id, 'Milo');
+      final container = ProviderContainer(
+        overrides: [
+          ...app.overrides,
+          formDefinitionProvider.overrideWith((ref) async => form),
+        ],
+      );
+      addTearDown(container.dispose);
+      final provider = yearReportProvider((
+        propertyId: year.ranch.id,
+        year: 2026,
+      ));
+      container.listen(provider, (_, _) {});
+      final report = await container.read(provider.future);
+      expect(report!.workDetails, isNull);
+      expect(report.entryDetails[year.warm.id], {cropsKey: 'Milo'});
+      expect(report.filledForm[crops]!.value, '');
+      expect(report.filledForm.entriesToFinish, isEmpty);
+    });
   });
 
   test("S06-5: it waits for the form's file, and a form that can't be "
@@ -297,7 +362,8 @@ void main() {
     });
   });
 
-  group('D07-7: the build as the app wires it (reportBuilderProvider)', () {
+  group('D07-7, S10-6: the build as the app wires it '
+      '(reportBuilderProvider)', () {
     const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
     late Directory tmp;
     late Directory docs;
@@ -359,6 +425,7 @@ void main() {
         counties: await container.read(countyDirectoryProvider.future),
         species: await container.read(speciesCatalogProvider.future),
         references: await container.read(referencesProvider.future),
+        workDetails: await container.read(workDetailsProvider.future),
       );
       final outcome = await container
           .read(reportBuilderProvider)
@@ -409,6 +476,85 @@ void main() {
           if (e is File && !p.split(e.path).contains('pdfrx')) e.path,
       ];
       expect(left, isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test("S10-6: the owner's food plots, logged without details, build as "
+        'they are; with both jobs answered and the setup filled in, the '
+        'PDF prints the crops, and "Size: 2"', () async {
+      app.now = localMoment(2026, 12, 22, 9);
+      final year = await seedFoodPlots(app);
+      final container = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(app.db)],
+      );
+      addTearDown(container.dispose);
+      final request = ReportBuildRequest(
+        propertyId: year.ranch.id,
+        year: 2026,
+        form: await container.read(formDefinitionProvider.future),
+        fonts: await container.read(formFontsProvider.future),
+        today: DateTime.utc(2026, 12, 22),
+        catalog: await container.read(catalogProvider.future),
+        workDetails: await container.read(workDetailsProvider.future),
+      );
+
+      /// The built PDF's food plots, from their title to the next item's,
+      /// its white space evened out.
+      Future<String> foodPlots() async {
+        final outcome = await container
+            .read(reportBuilderProvider)
+            .start(request)
+            .outcome;
+        expect(outcome, isA<ReportBuilt>());
+        final built = (outcome as ReportBuilt).report.row;
+        final path = p.join(
+          docs.path,
+          'reports',
+          year.ranch.id,
+          '${built.id}.pdf',
+        );
+        final pdf = await engine.PdfDocument.openFile(path);
+        try {
+          final text = [
+            for (final page in pdf.pages)
+              (await page.loadSearchText(ensureLoaded: true)) ?? '',
+          ].join(' ').replaceAll(RegExp(r'\s+'), ' ');
+          final from = text.indexOf('Food plots');
+          return text.substring(from, text.indexOf('Feeders', from));
+        } finally {
+          await pdf.dispose();
+        }
+      }
+
+      final before = await foodPlots();
+      expect(before, contains('Size: 2 '));
+      expect(before, isNot(contains('Milo')));
+
+      await answerJob(app, year.warm.id, 'Milo, cowpeas');
+      await answerJob(app, year.cool.id, 'Wheat, oats, clover');
+      await container
+          .read(reportAnswerRepositoryProvider)
+          .saveAnswers(
+            request.form,
+            propertyId: year.ranch.id,
+            year: 2026,
+            opened: const {},
+            values: {
+              foodPlotField('fenced'): 'no',
+              foodPlotField('irrigated'): 'yes',
+            },
+          );
+      final after = await foodPlots();
+      printOnFailure(after);
+      expect(after, contains('Size: 2 '));
+      expect(after, contains('Milo, cowpeas (2 acres, Apr 12)'));
+      expect(after, contains('Wheat, oats, clover (2 acres, Oct 3)'));
+      expect(
+        after,
+        contains(
+          'Warm-season food plots: 1 entry, 2 acres, Apr 12, 2026. '
+          'Cool-season food plots: 1 entry, 2 acres, Oct 3, 2026.',
+        ),
+      );
     }, timeout: const Timeout(Duration(minutes: 3)));
   });
 }

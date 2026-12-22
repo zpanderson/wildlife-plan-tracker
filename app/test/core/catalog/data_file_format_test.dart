@@ -11,6 +11,7 @@ import 'package:wildlife_plan_tracker/core/catalog/data_file_checks.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species.dart';
+import 'package:wildlife_plan_tracker/core/catalog/work_details_file.dart';
 
 const _files = [
   'practices.json',
@@ -19,6 +20,8 @@ const _files = [
   'references.json',
   // S07-2: the species file follows the same rules.
   'species.json',
+  // S10-2: what Log work asks.
+  'work_details.json',
 ];
 
 String _text(String file) => File('assets/catalog/$file').readAsStringSync();
@@ -49,6 +52,10 @@ final _knownFips = [
   'species.json' => (
     parseSpeciesCatalog(json).format,
     parseSpeciesCatalog(json).version,
+  ),
+  'work_details.json' => (
+    parseWorkDetails(json).format,
+    parseWorkDetails(json).version,
   ),
   _ => throw ArgumentError(file),
 };
@@ -139,6 +146,7 @@ void main() {
           'classLabels': null,
           'groups': null,
           'species': null,
+          'sets': null,
         });
         expect(() => _parse(file, broken), _formatErrorFor(file, '2'));
         expect(

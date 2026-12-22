@@ -44,6 +44,8 @@ const tables = [
   'harvest_records',
   'route_visibility',
   'property_species',
+  // S10-1 (2026-12-22): what was said about each job.
+  'entry_details',
 ];
 
 const commonColumns = [
@@ -74,10 +76,11 @@ void main() {
     // S03-7 AC1 makes it version 3 with six more; S04-2 AC1 version 4
     // with one more; S05-1 AC1 (2026-12-05) version 5 with two more;
     // S06-1 AC1 (2026-12-08) version 6 with two more; S07-1 AC1 to AC4
-    // (2026-12-12) version 7 with five more.
+    // (2026-12-12) version 7 with five more; S10-1 (2026-12-22)
+    // version 8 with one more.
     test(
       'S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1, S05-1 AC1, S06-1 AC1, '
-      'S07-1 AC1: the twenty-six tables exist and schemaVersion is 7',
+      'S07-1 AC1, S10-1: the twenty-seven tables exist and schemaVersion is 8',
       () async {
         final rows = await data.db
             .customSelect(
@@ -86,11 +89,13 @@ void main() {
             )
             .get();
         expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-        expect(data.db.schemaVersion, 7);
+        // S10-1 (2026-12-22): now 8.
+        expect(data.db.schemaVersion, 8);
         final version = await data.db
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 7);
+        // S10-1 (2026-12-22): now 8.
+        expect(version.read<int>('user_version'), 8);
       },
     );
 

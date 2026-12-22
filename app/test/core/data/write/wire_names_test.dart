@@ -14,6 +14,8 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
+import 'package:wildlife_plan_tracker/core/domain/details/detail_values.dart';
+import 'package:wildlife_plan_tracker/core/domain/details/work_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
 import 'package:wildlife_plan_tracker/core/domain/high_fence.dart';
@@ -317,6 +319,15 @@ const sharedTableNames = <String, List<String>>{
     'species_group',
     'listed',
   ],
+  // Schema 8 (S10-1, 2026-12-22; D84; log details design 6.1). The keys of
+  // the questions and their options are data, pinned with their file (S10-2).
+  'entry_details': [
+    ..._common,
+    'property_id',
+    'log_entry_id',
+    'detail_key',
+    'value',
+  ],
 };
 
 /// Values stored as plain text in a shared column whose CHECK lists them
@@ -414,6 +425,19 @@ const answerKeyForms = [
   'package.document.<documentId>',
   'pwd888.item_for.<catalogKey>.<itemKey>',
 ];
+
+/// `entry_details.value`'s one written form of each kind of answer (S10-1,
+/// D6, D84; log details design 6.1), by kind: what is typed or picked, and
+/// what is stored.
+const detailValueForms = <String, List<(String, String)>>{
+  'text': [(' Milo, cowpeas ', 'Milo, cowpeas')],
+  'number': [('2.50', '2.5'), ('007', '7'), ('0', '0'), ('0.25', '0.25')],
+  'yesNo': [('yes', 'yes'), ('no', 'no')],
+  'choice': [('chemical', 'chemical')],
+  'choices': [
+    ('["trapping","shooting","trapping"]', '["shooting","trapping"]'),
+  ],
+};
 
 /// A `choice` answered "neither box, on purpose" (design 6.2 at `76e82ff`,
 /// Q228 (a)): stored as the empty value, beside its options' keys (which
@@ -684,6 +708,26 @@ void main() {
     ], answerKeyForms);
     expect(packageKeySegment, 'package');
     expect(itemForSegment, 'item_for');
+  });
+
+  test('S10-1, D6: each kind of entry_details value has the listed written '
+      'form, and no CHECK of the table lists a word (D17)', () async {
+    expect([
+      for (final kind in DetailKind.values) kind.name,
+    ], detailValueForms.keys);
+    for (final kind in DetailKind.values) {
+      for (final (given, stored) in detailValueForms[kind.name]!) {
+        expect(storedDetailValue(kind, given), stored);
+        expect(isStoredDetailValue(kind, stored), isTrue, reason: stored);
+      }
+    }
+    expect([for (final option in yesNoOptions) option.key], ['yes', 'no']);
+    final row = await db
+        .customSelect(
+          "SELECT sql FROM sqlite_master WHERE name = 'entry_details'",
+        )
+        .getSingle();
+    expect(row.read<String>('sql'), isNot(contains("'")));
   });
 
   test("S06-5, D6: the report's section keys are the listed wire names", () {

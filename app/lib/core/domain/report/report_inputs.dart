@@ -11,6 +11,7 @@ import '../census/count_lines.dart';
 import '../census/route_rules.dart' show VisibilityMeasurement;
 import '../census/species.dart';
 import '../dashboard.dart';
+import '../details/work_details.dart';
 import '../document_kind.dart';
 import '../entry_rules.dart';
 import '../map/boundary.dart';
@@ -310,6 +311,8 @@ final class ReportInputs {
     this.species,
     Iterable<PropertySpeciesChoice> propertySpecies = const [],
     Map<String, ReportReference> references = const {},
+    this.entryDetails = const {},
+    this.workDetails,
   }) : owners = List.unmodifiable(owners),
        accounts = List.unmodifiable(accounts),
        entries = List.unmodifiable(entries),
@@ -396,4 +399,12 @@ final class ReportInputs {
   /// The references the census advice cites, by id (`references.json`):
   /// the section prints each advice's source (S07-13 AC9).
   final Map<String, ReportReference> references;
+
+  /// What the year's entries say about their work (S10-3): by entry id, the
+  /// stored answers by detail key, null ones left out.
+  final Map<String, Map<String, String>> entryDetails;
+
+  /// The questions file, which [entryDetails] are read with; null when it
+  /// couldn't be loaded (they then fill nothing).
+  final WorkDetails? workDetails;
 }

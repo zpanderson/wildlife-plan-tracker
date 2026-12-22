@@ -315,9 +315,10 @@ void main() {
       expect(fill('nothing').known, isNull);
     });
 
-    test("S07-14 AC3: the bundled version 2 read with v0.6.0's list of rules "
-        'parses; each census rule is kept by name and known to none, the '
-        'rest as before', () {
+    // S10-3 (2026-12-22, D85): version 3's rules are read the same way.
+    test("S07-14 AC3: the bundled form read with v0.6.0's list of rules "
+        'parses; each census and detail rule is kept by name and known to '
+        'none, the rest as before', () {
       const v060 = {
         FillRuleName.workLogged,
         FillRuleName.loggedAmount,
@@ -337,24 +338,31 @@ void main() {
         FillRuleName.propertyAdditionalCounties,
         FillRuleName.attachments,
       };
-      expect(FillRuleName.values.length - v060.length, 6);
+      expect(FillRuleName.values.length - v060.length, 13);
       final text = File('assets/forms/pwd_888.json').readAsStringSync();
       final old = parseFormDefinition(text, rules: v060);
       final now = parseFormDefinition(text);
-      expect(old.version, 2);
-      const census = {
+      expect(old.version, 3);
+      const newer = {
         'censusSpecies',
         'routeLength',
         'routeVisibility',
         'censusSummary',
         'observedFrom',
         'harvestHas',
+        'detailChecked',
+        'detailText',
+        'detailChoice',
+        'detailSum',
+        'detailEach',
+        'amountWhere',
+        'largestAmount',
       };
       var kept = 0;
       for (final field in old.allFields) {
         final fill = field.fill;
         if (fill == null) continue;
-        if (census.contains(fill.name)) {
+        if (newer.contains(fill.name)) {
           kept++;
           expect(fill.known, isNull, reason: field.fullKey);
         } else {
@@ -365,7 +373,109 @@ void main() {
           );
         }
       }
-      expect(kept, 23);
+      expect(kept, 23 + 205 + 1);
+    });
+
+    test('S10-3: the detail rules\' parameters are read, and an item\'s '
+        '`placeBy`; a rule missing one it needs, or with a condition or '
+        'options it can\'t read, is kept and fills nothing', () {
+      const when = {
+        'detail': 'brush.method',
+        'options': ['dozer'],
+      };
+      const readable = {
+        'checked_by': {
+          'rule': 'detailChecked',
+          'details': ['brush.method', 'hog.method'],
+          'options': ['dozer', 'chain'],
+          'catalogKeys': ['brush_management'],
+        },
+        'any_answer': {
+          'rule': 'detailChecked',
+          'details': ['brush.pattern'],
+        },
+        'listed': {
+          'rule': 'detailText',
+          'details': ['brush.rate'],
+          'when': when,
+        },
+        'pair': {'rule': 'detailChoice', 'detail': 'fence_line.initial'},
+        'sum': {'rule': 'detailSum', 'detail': 'half_cutting.cuts'},
+        'each': {
+          'rule': 'detailEach',
+          'detail': 'food_plot.crops',
+          'with': ['amount', 'date', 'weather'],
+        },
+        'where': {'rule': 'amountWhere', 'unit': 'miles', 'when': when},
+        'largest': {'rule': 'largestAmount', 'unit': 'acres'},
+      };
+      const unreadable = {
+        'no_details': {'rule': 'detailChecked'},
+        'bad_options': {
+          'rule': 'detailChecked',
+          'details': ['brush.method'],
+          'options': <String>[],
+        },
+        'bad_details': {
+          'rule': 'detailText',
+          'details': ['brush.rate', 1],
+        },
+        'no_detail': {'rule': 'detailChoice'},
+        'two_details': {
+          'rule': 'detailSum',
+          'details': ['half_cutting.cuts', 'brush.rate'],
+        },
+        'bad_when': {
+          'rule': 'detailEach',
+          'detail': 'food_plot.crops',
+          'when': {'detail': 'brush.method'},
+        },
+        'no_unit': {'rule': 'amountWhere', 'when': when},
+        'no_unit_either': {'rule': 'largestAmount'},
+      };
+      final form = parseFormDefinition(
+        formFile((json) {
+          final fields = _fields(json);
+          for (final MapEntry(:key, value: fill) in {
+            ...readable,
+            ...unreadable,
+          }.entries) {
+            fields.add({
+              'key': key,
+              'kind': 'text',
+              'wordField': fields.length + 20,
+              'fill': fill,
+            });
+          }
+          final part =
+              (json['parts']! as List<Object?>).first! as Map<String, Object?>;
+          final item =
+              (part['items']! as List<Object?>).first! as Map<String, Object?>;
+          item['placeBy'] = {'detail': 'riparian.where', 'option': 'wetland'};
+        }),
+      );
+      FillRule fill(String key) =>
+          form.fieldByKey('fixture.habitat.brush.$key')!.fill!;
+      for (final MapEntry(:key, value: json) in readable.entries) {
+        expect(fill(key).known?.name, json['rule'], reason: key);
+      }
+      for (final MapEntry(:key, value: json) in unreadable.entries) {
+        expect(fill(key).name, json['rule'], reason: key);
+        expect(fill(key).known, isNull, reason: key);
+      }
+      expect(fill('checked_by').details, ['brush.method', 'hog.method']);
+      expect(fill('checked_by').options, ['dozer', 'chain']);
+      expect(fill('checked_by').catalogKeys, ['brush_management']);
+      expect(fill('any_answer').options, isEmpty);
+      expect(fill('listed').when!.detail, 'brush.method');
+      expect(fill('listed').when!.options, ['dozer']);
+      expect(fill('pair').details, ['fence_line.initial']);
+      expect(fill('each').withAmount, isTrue);
+      expect(fill('each').withDate, isTrue);
+      expect(fill('sum').withDate, isFalse);
+      expect(fill('where').unit, 'miles');
+      final place = form.allItems.first.placeBy!;
+      expect((place.detail, place.option), ('riparian.where', 'wetland'));
     });
 
     test('S06-2 AC2: a file with no "logo" entry is read with no logo', () {

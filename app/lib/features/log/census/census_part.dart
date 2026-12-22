@@ -95,6 +95,7 @@ abstract interface class CensusFormHost {
 final class CensusFormSlots {
   const CensusFormSlots({
     required this.date,
+    required this.details,
     required this.performedBy,
     required this.notes,
     required this.locationOnMap,
@@ -105,15 +106,20 @@ final class CensusFormSlots {
   });
 
   final Widget date;
+
+  /// The first questions about the job (S10-4), after the part's own
+  /// fields; nothing for a practice with none.
+  final Widget details;
   final Widget performedBy;
   final Widget notes;
   final Widget locationOnMap;
   final Widget photos;
 
-  /// "More details": the amount, hours, cost and receipts (S07-7 AC6).
+  /// "More details": the folded questions (S10-4), the amount, hours, cost
+  /// and receipts (S07-7 AC6).
   final Widget moreDetails;
 
-  /// "More details" with [leading] before the amount (S07-11 AC3: a
+  /// "More details" with [leading] after the questions and before the amount (S07-11 AC3: a
   /// harvest's own fields, "Hunter", "Location on map" and "Notes"). The
   /// part names the entry's fields it puts there
   /// ([CensusPart.entryFieldsInMoreDetails]), so an error in one opens it.
@@ -190,11 +196,12 @@ abstract class CensusPart extends ChangeNotifier {
   void propose() {}
 
   /// The form's fields with the part's, top to bottom (S07-7 AC6): by
-  /// default the part first, then the date, "Performed by", notes,
+  /// default the part first, then the questions about the job, the date, "Performed by", notes,
   /// "Location on map", photos and "More details". A count places them
   /// its own way (S07-8 AC2).
   List<Widget> layout(BuildContext context, CensusFormSlots slots) => [
     Padding(padding: const EdgeInsets.only(bottom: 16), child: build(context)),
+    slots.details,
     slots.date,
     slots.performedBy,
     slots.notes,

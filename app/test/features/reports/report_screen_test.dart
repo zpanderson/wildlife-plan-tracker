@@ -1078,9 +1078,12 @@ void main() {
   });
 
   group('S06-9 AC4: "Start from last year"', () {
-    testWidgets('S06-9 AC4: "Start from 2025\'s answers" shows only when the '
-        'year has no answers and an earlier year has (2025, the latest '
-        'with answers)', (tester) async {
+    // S10-6 (2026-12-22): it showed only while the year had no answers; it
+    // now shows while a copy would fill at least one field.
+    testWidgets('S06-9 AC4, S10-6: "Start from 2025\'s answers" shows while '
+        '2025 (the latest with answers) has one the year lacks', (
+      tester,
+    ) async {
       final w = ReviewWorld();
       await w.seedRanch();
       Finder offer() => find.byKey(const ValueKey('report-start-offer'));
@@ -1105,16 +1108,24 @@ void main() {
         find.descendant(
           of: offer(),
           matching: find.text(
-            'Copies what usually stays the same: Part III, practice details '
-            'and Additional Information.',
+            // S10-6 (2026-12-22): the line's new words.
+            'Copies what usually stays the same: Part III, your setup and '
+            'Additional Information. It never changes an answer you already '
+            'have.',
           ),
         ),
         findsOneWidget,
       );
-      // An answer of 2026: no longer offered.
+      // Another answer of 2026: 2025's can still be copied.
       await w.answer(2026, {'pwd888.part3.association_name': 'Co-op'});
       await tester.pumpAndSettle();
+      expect(offer(), findsOneWidget);
+      // The same field's: nothing to copy, so no longer offered. The menu
+      // stays.
+      await w.answer(2026, {'pwd888.part3.member': 'no'});
+      await tester.pumpAndSettle();
       expect(offer(), findsNothing);
+      expect(find.byKey(const ValueKey('report-menu')), findsOneWidget);
       // 2025's own screen: 2024 has nothing, so no offer there.
       w.container(tester).read(routerProvider).pop();
       await tester.pumpAndSettle();
@@ -1195,7 +1206,9 @@ void main() {
       await w.answer(2026, {'pwd888.part3.member': 'no'});
       await w.pump(tester);
       await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
-      expect(find.byKey(const ValueKey('report-start-offer')), findsNothing);
+      // S10-6 (2026-12-22): the offer shows beside the menu while there is
+      // an answer to copy; it was hidden once 2026 had an answer.
+      await showInReview(tester, find.text("Start from 2025's answers"));
       Future<void> copyFromMenu() async {
         await tester.tap(find.byKey(const ValueKey('report-menu')));
         await tester.pumpAndSettle();

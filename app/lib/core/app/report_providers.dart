@@ -12,14 +12,17 @@ import '../catalog/form_file_provider.dart';
 import '../catalog/form_fonts_provider.dart';
 import '../catalog/references_provider.dart';
 import '../catalog/species_provider.dart';
+import '../catalog/work_details_provider.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
 import '../data/report_attached_pdfs.dart';
 import '../data/report_build_service.dart';
 import '../data/report_files.dart';
 import '../data/report_photo_copies.dart';
+import '../data/report_service.dart';
 import '../data/repositories/report_repository.dart';
 import '../data/watch_providers.dart';
+import '../domain/report/form_definition.dart';
 import '../domain/report/form_layout.dart';
 import '../domain/report/form_values.dart';
 import '../domain/report/printable_text.dart';
@@ -43,6 +46,7 @@ List<ResultSetImplementation<dynamic, dynamic>> reportTables(AppDatabase db) =>
       db.planVersions,
       db.plannedPractices,
       db.logEntries,
+      db.entryDetails,
       db.entryFeatures,
       db.mapFeatures,
       db.mapFeaturePlacements,
@@ -62,15 +66,17 @@ List<ResultSetImplementation<dynamic, dynamic>> reportTables(AppDatabase db) =>
 /// The year's report for a property and a year (S06-5; D51, D52): read by
 /// `ReportService.readInputs` and worked out by `buildYearReport` with
 /// today's local date, again whenever one of [reportTables] changes, and
-/// when today or the form, catalog, county directory, species file or
-/// references change (S06-8 AC7). Null when the property is missing or
+/// when today or the form, catalog, county directory, species file,
+/// references or questions file change (S06-8 AC7). Null when the property is missing or
 /// deleted.
 ///
 /// It waits for the form's file; a form that can't be loaded is this
 /// provider's error. The catalog, the county directory, the species file
 /// and the references are only names here: while one loads the report
 /// waits, and one that fails gives none (a county code then reads "County
-/// 48999"; a species, "Unknown species"; an advice prints no source).
+/// 48999"; a species, "Unknown species"; an advice prints no source). So
+/// does the questions file (S10-3): without it, what was said about a job
+/// fills nothing.
 final yearReportProvider = StreamProvider.autoDispose
     .family<YearReport?, PropertyYear>((ref, key) {
       final form = ref.watch(formDefinitionProvider);
@@ -78,6 +84,7 @@ final yearReportProvider = StreamProvider.autoDispose
       final counties = ref.watch(countyDirectoryProvider);
       final species = ref.watch(speciesCatalogProvider);
       final references = ref.watch(referencesProvider);
+      final workDetails = ref.watch(workDetailsProvider);
       final today = ref.watch(todayProvider);
       final service = ref.watch(reportServiceProvider);
       final db = ref.watch(databaseProvider);
@@ -90,7 +97,8 @@ final yearReportProvider = StreamProvider.autoDispose
           !settled(catalog) ||
           !settled(counties) ||
           !settled(species) ||
-          !settled(references)) {
+          !settled(references) ||
+          !settled(workDetails)) {
         return const Stream.empty();
       }
       Future<YearReport?> read() async {
@@ -102,6 +110,7 @@ final yearReportProvider = StreamProvider.autoDispose
           counties: counties.value,
           species: species.value,
           references: references.value,
+          workDetails: workDetails.value,
         );
         return inputs == null
             ? null
@@ -145,30 +154,51 @@ final yearSectionsUnprintableProvider = Provider.autoDispose
     });
 
 /// The latest year before the key's year with an answer of the property
-/// that the copy takes (`ReportService.latestEarlierYear`; S06-4 AC5):
-/// what "Start from 2025's answers"
-/// and "Copy answers from 2025" name (S06-9 AC4). Null when there is none.
-/// Worked out again whenever the answers change.
+/// that the copy takes (`ReportService.latestEarlierYear`; S06-4 AC5): what
+/// the menu's "Copy answers from 2025" names (S06-9 AC4). Null when there
+/// is none. Worked out again whenever the answers change.
 final earlierAnswersYearProvider = StreamProvider.autoDispose
-    .family<int?, PropertyYear>((ref, key) {
-      final form = ref.watch(formDefinitionProvider);
-      final service = ref.watch(reportServiceProvider);
-      final db = ref.watch(databaseProvider);
-      if (form case AsyncError(:final error, :final stackTrace)) {
-        return Stream.error(error, stackTrace);
-      }
-      if (!form.hasValue) return const Stream.empty();
-      return db
-          .customSelect('SELECT 1', readsFrom: {db.reportAnswers})
-          .watch()
-          .asyncMap(
-            (_) => service.latestEarlierYear(
-              form.requireValue,
-              key.propertyId,
-              key.year,
-            ),
-          );
-    }, retry: (_, _) => null);
+    .family<int?, PropertyYear>(
+      (ref, key) => _watchAnswers(
+        ref,
+        (service, form) =>
+            service.latestEarlierYear(form, key.propertyId, key.year),
+      ),
+      retry: (_, _) => null,
+    );
+
+/// The year "Start from 2025's answers" offers (S06-9 AC4, S10-6): that
+/// one, while copying it would fill at least one field
+/// (`ReportService.yearToStartFrom`); null otherwise. Worked out again
+/// whenever the answers change.
+final startFromYearProvider = StreamProvider.autoDispose
+    .family<int?, PropertyYear>(
+      (ref, key) => _watchAnswers(
+        ref,
+        (service, form) =>
+            service.yearToStartFrom(form, key.propertyId, key.year),
+      ),
+      retry: (_, _) => null,
+    );
+
+/// [read] now and whenever the report's answers change, once the form's
+/// file is loaded; a form that can't be loaded is the error.
+Stream<int?> _watchAnswers(
+  Ref ref,
+  Future<int?> Function(ReportService service, FormDefinition form) read,
+) {
+  final form = ref.watch(formDefinitionProvider);
+  final service = ref.watch(reportServiceProvider);
+  final db = ref.watch(databaseProvider);
+  if (form case AsyncError(:final error, :final stackTrace)) {
+    return Stream.error(error, stackTrace);
+  }
+  if (!form.hasValue) return const Stream.empty();
+  return db
+      .customSelect('SELECT 1', readsFrom: {db.reportAnswers})
+      .watch()
+      .asyncMap((_) => read(service, form.requireValue));
+}
 
 /// The renderer a build uses (S06-11): `pdf`'s.
 final reportRendererProvider = Provider<ReportRenderer>(

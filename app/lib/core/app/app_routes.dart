@@ -197,6 +197,14 @@ abstract final class AppRoutes {
     queryParameters: {reportYearParam: '$year'},
   ).toString();
 
+  /// "Missing details" (S10-6): the entries of [propertyId]'s [year] with
+  /// details to add and the form's setup lines to fill in, over the report
+  /// screen.
+  static String missingDetails(String propertyId, int year) => Uri(
+    path: '/properties/$propertyId/annual-report/missing-details',
+    queryParameters: {reportYearParam: '$year'},
+  ).toString();
+
   /// The guided plan import (S01-8, S01-9).
   static String importPlan(String propertyId) =>
       '/properties/$propertyId/import';

@@ -11,6 +11,7 @@
 library;
 
 import '../activity.dart';
+import '../details/entry_answers.dart';
 import '../entry_rules.dart';
 import '../plan_rules.dart';
 import '../practice_progress.dart';
@@ -18,9 +19,11 @@ import '../practice_unit.dart';
 import '../three_of_seven.dart';
 import 'answer_rules.dart';
 import 'census_fill_rules.dart';
+import 'detail_fill_rules.dart';
 import 'entry_columns.dart' show ExportPlanStatus;
 import 'fill_rules.dart';
 import 'form_definition.dart';
+import 'missing_details.dart';
 import 'year_report.dart';
 
 /// Where a field's value comes from (design 6.1: "From your log", "From
@@ -105,13 +108,19 @@ final class FilledField {
   /// Whether a box prints checked.
   bool get isChecked => value == answerYes;
 
+  /// Whether it prints something: a box checked, a blank or a choice with a
+  /// value.
+  bool get isFilledIn =>
+      field.kind == FormFieldKind.check ? isChecked : value.trim().isNotEmpty;
+
   @override
   String toString() => 'FilledField($key, "$value", ${source.name})';
 }
 
 /// A plan practice that may belong in an item (S06-6 AC6): marked "may
 /// belong here" until it is [placed] there by an `item_for` answer of
-/// `yes`.
+/// `yes`. Work whose own answer places it needs none (S10-3; D87), so a
+/// practice with only such work is no candidate.
 final class ItemCandidate {
   const ItemCandidate(this.practice, {required this.placed});
 
@@ -128,10 +137,12 @@ final class FilledItem {
     required Iterable<FilledField> fields,
     Iterable<PlannedPracticeInfo> practices = const [],
     Iterable<ItemCandidate> candidates = const [],
+    Iterable<MissingLine> missing = const [],
     this.hasWork = false,
   }) : fields = List.unmodifiable(fields),
        practices = List.unmodifiable(practices),
-       candidates = List.unmodifiable(candidates);
+       candidates = List.unmodifiable(candidates),
+       missing = List.unmodifiable(missing);
 
   final FormItem item;
 
@@ -139,13 +150,17 @@ final class FilledItem {
   final List<FilledField> fields;
 
   /// The plan practices filled into it: those whose catalog key it alone
-  /// lists, and those put in it by an `item_for` answer of `yes`.
+  /// lists, those with an entry whose own answer names it (D87), and those
+  /// put in it by an `item_for` answer of `yes`.
   final List<PlannedPracticeInfo> practices;
 
   /// The practices that could go in several items, this one among them.
   final List<ItemCandidate> candidates;
 
-  /// Whether [practices] have work in the year, or a done mark.
+  /// The lines its logged work leaves blank (S10-6), in the form's order.
+  final List<MissingLine> missing;
+
+  /// Whether it has work in the year, or a done mark.
   final bool hasWork;
 
   /// The item's own box (`…checked`); null for an item without one.
@@ -178,7 +193,8 @@ enum OwnLineReason {
 
 /// A plan practice on a line of its own under its activity, after the
 /// form's items (S06-6 AC5, AC6): its box, its description as the plan has
-/// it, its amount and dates. It counts toward Part II.
+/// it, its amount and dates. It counts toward Part II. For a practice that
+/// fits several items, it is only the work no answer has placed (D87).
 final class OwnLinePractice {
   OwnLinePractice({
     required this.practice,
@@ -258,8 +274,10 @@ final class FilledForm {
     required this.form,
     required Iterable<FilledPart> parts,
     required Iterable<PartTwoBox> partTwo,
+    Iterable<EntryToFinish> entriesToFinish = const [],
   }) : parts = List.unmodifiable(parts),
        partTwo = List.unmodifiable(partTwo),
+       entriesToFinish = List.unmodifiable(entriesToFinish),
        _byKey = {
          for (final part in parts)
            for (final item in part.items)
@@ -271,6 +289,10 @@ final class FilledForm {
 
   /// Part II's boxes, in the form's order.
   final List<PartTwoBox> partTwo;
+
+  /// The year's entries with a question asked first and no answer (S10-6),
+  /// practice by practice.
+  final List<EntryToFinish> entriesToFinish;
 
   final Map<String, FilledField> _byKey;
 
@@ -317,6 +339,20 @@ Iterable<FormFieldDef> _walk(List<FormFieldDef> fields) sync* {
 
 const _noValue = (value: '', source: FormValueSource.none);
 
+/// A practice's work in one place of the form: all of the year's, or the
+/// entries placed there (S10-3; log-details.md F3, 6.5).
+final class _Work {
+  const _Work(this.practice, this.entries, {required this.done});
+
+  final PlannedPracticeInfo practice;
+  final List<EntryInfo> entries;
+
+  /// Whether the practice's done mark counts here.
+  final bool done;
+
+  bool get isWorked => entries.isNotEmpty || done;
+}
+
 final class _Filler {
   _Filler(this.report) : form = report.form;
 
@@ -329,7 +365,20 @@ final class _Filler {
   final _entries = <String, List<EntryInfo>>{};
   final _done = <String>{};
 
-  final _itemPractices = <String, List<PlannedPracticeInfo>>{};
+  /// What entries say about their work, by entry id, as it counts.
+  final _answers = <String, Map<String, DetailAnswer>>{};
+
+  /// Each entry's place in the year's work, which date order falls back on.
+  final _orderOf = <String, int>{};
+
+  /// The lines and entries with details missing; null without the questions
+  /// file.
+  late final _missing = switch (report.workDetails) {
+    final questions? => MissingDetails(questions, report.entryDetails),
+    null => null,
+  };
+
+  final _itemWork = <String, List<_Work>>{};
   final _itemCandidates = <String, List<ItemCandidate>>{};
   final _ownLines = <Activity, List<OwnLinePractice>>{};
 
@@ -355,13 +404,24 @@ final class _Filler {
                 ],
                 practices: item.practices,
                 candidates: item.candidates,
+                missing: item.missing,
                 hasWork: item.hasWork,
               ),
           ],
           ownLines: part.ownLines,
         ),
     ];
-    return FilledForm(form: form, parts: withPartTwo, partTwo: boxes);
+    return FilledForm(
+      form: form,
+      parts: withPartTwo,
+      partTwo: boxes,
+      entriesToFinish:
+          _missing?.entriesToFinish([
+            for (final practice in _counted.values)
+              (practice, _entriesOf(practice)),
+          ]) ??
+          const [],
+    );
   }
 
   // ------------------------------------------------------------ the work
@@ -382,6 +442,9 @@ final class _Filler {
       _entries.putIfAbsent(practice.practiceKey, () => []).addAll([
         for (final entry in group.entries) entry.entry.info,
       ]);
+      for (final entry in group.entries) {
+        _orderOf[entry.entry.id] = _orderOf.length;
+      }
     }
     for (final progress
         in report.summary?.practices ?? const <PracticeProgress>[]) {
@@ -392,44 +455,76 @@ final class _Filler {
   List<EntryInfo> _entriesOf(PlannedPracticeInfo practice) =>
       _entries[practice.practiceKey] ?? const [];
 
-  bool _hasWork(PlannedPracticeInfo practice) =>
-      _entriesOf(practice).isNotEmpty || _done.contains(practice.practiceKey);
+  /// All of [practice]'s work in the year.
+  _Work _workOf(PlannedPracticeInfo practice) => _Work(
+    practice,
+    _entriesOf(practice),
+    done: _done.contains(practice.practiceKey),
+  );
 
-  /// The year's totals of [practices], each in its own unit as Home sums
-  /// it (`evaluatePractice`), added up by unit (S06-6 AC7).
-  UnitTotals _totals(Iterable<PlannedPracticeInfo> practices) {
-    final totals = <PracticeUnit, double>{};
-    for (final practice in practices) {
-      final total = evaluatePractice(
-        practice: practice,
-        year: report.year,
-        entries: _entriesOf(practice),
-      ).loggedTotal;
-      if (total == 0) continue;
-      final sum = (totals[practice.unit] ?? 0) + total;
-      totals[practice.unit] = (sum * 100).round() / 100;
-    }
-    return totals;
+  /// The total of [work] in its practice's unit, as Home sums it
+  /// (`evaluatePractice`). Amounts are never added across practices (O89).
+  UnitTotals _totals(_Work work) {
+    final total = evaluatePractice(
+      practice: work.practice,
+      year: report.year,
+      entries: work.entries,
+    ).loggedTotal;
+    return total == 0 ? const {} : {work.practice.unit: total};
   }
 
-  List<WorkSpan> _spans(Iterable<PlannedPracticeInfo> practices) => [
-    for (final practice in practices)
-      for (final entry in _entriesOf(practice))
+  List<WorkSpan> _spans(Iterable<_Work> works) => [
+    for (final work in works)
+      for (final entry in work.entries)
         (start: entry.startDate, end: entry.endDate),
   ];
 
-  int _entryCount(Iterable<PlannedPracticeInfo> practices) =>
-      practices.fold(0, (sum, p) => sum + _entriesOf(p).length);
+  String _summary(Iterable<_Work> works) => workSummariesText([
+    for (final work in works)
+      (
+        description: work.practice.description,
+        entryCount: work.entries.length,
+        totals: _totals(work),
+        spans: _spans([work]),
+      ),
+  ]);
 
-  /// The census records behind [practices] (S07-14; design 6.7, "the
+  /// What [entry] says about its work, by detail key: only the answers that
+  /// count (`readAnswers`).
+  Map<String, DetailAnswer> _answersOf(EntryInfo entry) =>
+      _answers[entry.id] ??= switch ((
+        report.workDetails,
+        report.entryDetails[entry.id],
+      )) {
+        (final questions?, final stored?) => {
+          for (final answer in readAnswers(questions, stored))
+            answer.question.detailKey: answer,
+        },
+        _ => const {},
+      };
+
+  /// The entries of [works] with their answers, in date order.
+  List<DetailedEntry> _detailed(Iterable<_Work> works) =>
+      [
+        for (final work in works)
+          for (final entry in work.entries)
+            DetailedEntry(entry, _answersOf(entry)),
+      ]..sort((a, b) {
+        final byDate = a.entry.startDate.compareTo(b.entry.startDate);
+        return byDate != 0
+            ? byDate
+            : _orderOf[a.entry.id]!.compareTo(_orderOf[b.entry.id]!);
+      });
+
+  /// The census records behind [works] (S07-14; design 6.7, "the
   /// item's records"): the year's surveys and harvest records whose entry
   /// counts toward them, the entries `workLogged` counts. Unplanned census
   /// work isn't among them (O64).
-  CensusItemRecords _records(Iterable<PlannedPracticeInfo> practices) {
+  CensusItemRecords _records(Iterable<_Work> works) {
     final census = report.census;
     final ids = {
-      for (final practice in practices)
-        for (final entry in _entriesOf(practice)) entry.id,
+      for (final work in works)
+        for (final entry in work.entries) entry.id,
     };
     return census == null
         ? CensusItemRecords.none
@@ -453,22 +548,20 @@ final class _Filler {
       }
     }
     void ownLine(
-      PlannedPracticeInfo practice,
+      _Work work,
       OwnLineReason reason, [
       List<FormItem> candidates = const [],
     ]) {
+      final practice = work.practice;
       _ownLines
           .putIfAbsent(practice.activity, () => [])
           .add(
             OwnLinePractice(
               practice: practice,
               reason: reason,
-              checked: _hasWork(practice),
-              amount: amountsText(
-                _totals([practice]),
-                countWord: practice.countWord,
-              ),
-              dates: workDatesText(_spans([practice])),
+              checked: work.isWorked,
+              amount: amountsText(_totals(work), countWord: practice.countWord),
+              dates: workDatesText(_spans([work])),
               candidates: candidates,
             ),
           );
@@ -481,32 +574,76 @@ final class _Filler {
           : itemsOf[catalogKey] ?? const <FormItem>[];
       if (items.isEmpty) {
         ownLine(
-          practice,
+          _workOf(practice),
           catalogKey == null ? OwnLineReason.ownWords : OwnLineReason.notOnForm,
         );
       } else if (items.length == 1) {
-        _itemPractices.putIfAbsent(items.single.key, () => []).add(practice);
+        _itemWork
+            .putIfAbsent(items.single.key, () => [])
+            .add(_workOf(practice));
       } else {
-        // Several candidates (S06-6 AC6): filled into each answered `yes`;
-        // `no` reads as no answer.
-        final placed = {
-          for (final item in items)
-            if (_answer(itemForKey(form, catalogKey!, item.key)) == answerYes)
-              item.key,
-        };
-        for (final item in items) {
-          final here = placed.contains(item.key);
-          if (here) {
-            _itemPractices.putIfAbsent(item.key, () => []).add(practice);
-          }
-          _itemCandidates
-              .putIfAbsent(item.key, () => [])
-              .add(ItemCandidate(practice, placed: here));
-        }
-        if (placed.isEmpty) {
-          ownLine(practice, OwnLineReason.severalCandidates, items);
-        }
+        _placeAmong(items, practice, ownLine);
       }
+    }
+  }
+
+  /// Places [practice]'s work among the several [items] it fits (S06-6 AC6;
+  /// S10-3, D87; log-details.md 6.5): an entry goes in each item its own
+  /// answer names. One that names none, and the done mark, follow the
+  /// practice's `item_for` answers: into each answered `yes` (`no` reads as
+  /// no answer), else a line of its own.
+  void _placeAmong(
+    List<FormItem> items,
+    PlannedPracticeInfo practice,
+    void Function(_Work, OwnLineReason, List<FormItem>) ownLine,
+  ) {
+    final chosen = {
+      for (final item in items)
+        if (_answer(itemForKey(form, practice.catalogKey!, item.key)) ==
+            answerYes)
+          item.key,
+    };
+    bool names(EntryInfo entry, FormItem item) {
+      final place = item.placeBy;
+      return place != null &&
+          (_answersOf(entry)[place.detail]?.options.any(
+                (option) => option.key == place.option,
+              ) ??
+              false);
+    }
+
+    final all = _workOf(practice);
+    final unplaced = [
+      for (final entry in all.entries)
+        if (!items.any((item) => names(entry, item))) entry,
+    ];
+    // Work, or a plan's practice with none yet, that still needs a place. A
+    // done mark needs none once an entry has said where the work was.
+    final needsPlace = unplaced.isNotEmpty || all.entries.isEmpty;
+    for (final item in items) {
+      final here = chosen.contains(item.key);
+      final entries = [
+        for (final entry in all.entries)
+          if (names(entry, item) || (here && unplaced.contains(entry))) entry,
+      ];
+      final placedHere = here && (needsPlace || all.done);
+      if (entries.isNotEmpty || placedHere) {
+        _itemWork
+            .putIfAbsent(item.key, () => [])
+            .add(_Work(practice, entries, done: here && all.done));
+      }
+      if (needsPlace || placedHere) {
+        _itemCandidates
+            .putIfAbsent(item.key, () => [])
+            .add(ItemCandidate(practice, placed: here));
+      }
+    }
+    if (chosen.isEmpty && needsPlace) {
+      ownLine(
+        _Work(practice, unplaced, done: all.done),
+        OwnLineReason.severalCandidates,
+        items,
+      );
     }
   }
 
@@ -514,23 +651,55 @@ final class _Filler {
 
   FilledPart _fillPart(FormPart part) => FilledPart(
     part: part,
-    items: [
-      for (final item in part.items)
-        FilledItem(
-          item: item,
-          fields: [
-            for (final field in _walk(item.fields))
-              _fill(field, _ruleValue(field, part, item)),
-          ],
-          practices: _itemPractices[item.key] ?? const [],
-          candidates: _itemCandidates[item.key] ?? const [],
-          hasWork: (_itemPractices[item.key] ?? const []).any(_hasWork),
-        ),
-    ],
+    items: [for (final item in part.items) _fillItem(part, item)],
     ownLines: part.activity == null
         ? const []
         : _ownLines[part.activity] ?? const [],
   );
+
+  FilledItem _fillItem(FormPart part, FormItem item) {
+    final works = _itemWork[item.key] ?? const <_Work>[];
+    final fields = [
+      for (final field in _walk(item.fields))
+        _fill(field, _ruleValue(field, part, item)),
+    ];
+    return FilledItem(
+      item: item,
+      fields: fields,
+      practices: [for (final work in works) work.practice],
+      candidates: _itemCandidates[item.key] ?? const [],
+      missing: _missingLines(item, fields, works),
+      hasWork: works.any((work) => work.isWorked),
+    );
+  }
+
+  /// The lines of [item] its [works] leave blank (S10-6). A rule that names
+  /// its practices reads their work wherever it is placed, so "Method of
+  /// control:" is missing for a trapping job placed under Coyotes.
+  List<MissingLine> _missingLines(
+    FormItem item,
+    List<FilledField> fields,
+    List<_Work> works,
+  ) {
+    final byKey = {for (final field in fields) field.key: field};
+    return _missing?.linesOf(
+          item,
+          stateOf: (def) {
+            final field = byKey[def.fullKey]!;
+            return (isFilled: field.isFilledIn, isAnswered: field.isAnswered);
+          },
+          scopeOf: (rule) => [
+            for (final entry in _scope(rule, works))
+              if (_counted[entry.entry.practiceKey] case final practice?)
+                (practice, entry.entry),
+          ],
+          worked: [
+            for (final work in works)
+              if (work.entries.isNotEmpty) work.practice,
+          ],
+        ) ??
+        const [];
+  }
 
   /// [field] with the year's answer over [app], the rule's value (S06-6
   /// AC3, AC10).
@@ -556,11 +725,26 @@ final class _Filler {
     );
   }
 
+  /// The entries [rule], a detail rule, reads: those of the item's [works],
+  /// or of the practices it names, that meet its `when`.
+  List<DetailedEntry> _scope(FillRule rule, List<_Work> works) => entriesWhere(
+    _detailed(
+      rule.catalogKeys.isEmpty
+          ? works
+          : [
+              for (final practice in _counted.values)
+                if (rule.catalogKeys.contains(practice.catalogKey))
+                  _workOf(practice),
+            ],
+    ),
+    rule.when,
+  );
+
   _AppValue _ruleValue(FormFieldDef field, FormPart part, FormItem item) {
     final rule = field.fill;
     final known = rule?.known;
     if (rule == null || known == null) return _noValue;
-    final practices = _itemPractices[item.key] ?? const <PlannedPracticeInfo>[];
+    final works = _itemWork[item.key] ?? const <_Work>[];
     _AppValue log(String value) => (value: value, source: FormValueSource.log);
     _AppValue details(String? value) =>
         (value: value?.trim() ?? '', source: FormValueSource.propertyDetails);
@@ -570,19 +754,23 @@ final class _Filler {
       case FillRuleName.workLogged:
         final only = rule.catalogKeys;
         final counted = only.isEmpty
-            ? practices
-            : practices.where((p) => only.contains(p.catalogKey));
-        return log(counted.any(_hasWork) ? answerYes : '');
+            ? works
+            : works.where((work) => only.contains(work.practice.catalogKey));
+        return log(counted.any((work) => work.isWorked) ? answerYes : '');
       case FillRuleName.loggedAmount:
         final unit = PracticeUnit.values.asNameMap()[rule.unit];
         if (unit == null) return _noValue;
-        return log(loggedAmountText(_totals(practices), unit));
+        return log(practiceAmountsText(works.map(_totals), unit));
+      case FillRuleName.largestAmount:
+        final unit = PracticeUnit.values.asNameMap()[rule.unit];
+        if (unit == null) return _noValue;
+        return log(largestAmountText(works.map(_totals), unit));
       case FillRuleName.workDates:
-        return log(workDatesText(_spans(practices)));
+        return log(workDatesText(_spans(works)));
       case FillRuleName.workDate:
         final number = rule.number;
         if (number == null) return _noValue;
-        return log(workDateText(_spans(practices), number));
+        return log(workDateText(_spans(works), number));
       case FillRuleName.featureCount:
         final count = report.mapFeatures
             .where((feature) => feature.type.name == rule.featureType)
@@ -593,48 +781,56 @@ final class _Filler {
         final scope = rule.scope == 'activity' && activity != null
             ? [
                 for (final practice in _counted.values)
-                  if (practice.activity == activity) practice,
+                  if (practice.activity == activity) _workOf(practice),
               ]
-            : practices;
+            : works;
+        return log(_summary(scope));
+      case FillRuleName.detailChecked:
         return log(
-          workSummaryText(
-            entryCount: _entryCount(scope),
-            totals: _totals(scope),
-            spans: _spans(scope),
+          detailIsChecked(_scope(rule, works), rule.details, rule.options)
+              ? answerYes
+              : '',
+        );
+      case FillRuleName.detailText:
+        return log(detailListText(_scope(rule, works), rule.details));
+      case FillRuleName.detailChoice:
+        return log(detailYesNo(_scope(rule, works), rule.details.single));
+      case FillRuleName.detailSum:
+        return log(detailSumText(_scope(rule, works), rule.details.single));
+      case FillRuleName.detailEach:
+        return log(
+          detailEachText(
+            _scope(rule, works),
+            rule.details.single,
+            withAmount: rule.withAmount,
+            withDate: rule.withDate,
           ),
         );
+      case FillRuleName.amountWhere:
+        final unit = PracticeUnit.values.asNameMap()[rule.unit];
+        if (unit == null) return _noValue;
+        return log(amountWhereText(_scope(rule, works), unit));
       case FillRuleName.anyChecked:
         // Worked out once Part IV is (run's second pass).
         return _noValue;
       case FillRuleName.censusSpecies:
-        return log(censusSpeciesText(_records(practices)));
+        return log(censusSpeciesText(_records(works)));
       case FillRuleName.routeLength:
-        return log(routeLengthText(_records(practices)));
+        return log(routeLengthText(_records(works)));
       case FillRuleName.routeVisibility:
-        return log(routeVisibilityText(_records(practices)));
+        return log(routeVisibilityText(_records(works)));
       case FillRuleName.censusSummary:
         // With no census record behind the item, `workSummary`'s sentence
         // (S07-14 AC4): a plain entry reads as in v0.6.0.
-        return log(
-          censusSummaryText(_records(practices)) ??
-              workSummaryText(
-                entryCount: _entryCount(practices),
-                totals: _totals(practices),
-                spans: _spans(practices),
-              ),
-        );
+        return log(censusSummaryText(_records(works)) ?? _summary(works));
       case FillRuleName.observedFrom:
         final from = rule.from;
         if (from == null) return _noValue;
-        return log(
-          observedFromChecked(_records(practices), from) ? answerYes : '',
-        );
+        return log(observedFromChecked(_records(works), from) ? answerYes : '');
       case FillRuleName.harvestHas:
         final what = rule.what;
         if (what == null) return _noValue;
-        return log(
-          harvestHasChecked(_records(practices), what) ? answerYes : '',
-        );
+        return log(harvestHasChecked(_records(works), what) ? answerYes : '');
       case FillRuleName.year:
         return (value: '${report.year}', source: FormValueSource.report);
       case FillRuleName.accounts:

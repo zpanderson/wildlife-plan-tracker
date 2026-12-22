@@ -32,6 +32,8 @@ import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species.dart';
 import 'package:wildlife_plan_tracker/core/catalog/species_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/work_details_file.dart';
+import 'package:wildlife_plan_tracker/core/catalog/work_details_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/more_details_store.dart';
@@ -95,6 +97,11 @@ AppDatabase newTestDatabase() {
 /// The starter catalog, read from disk so widget tests need no asset I/O.
 Catalog diskCatalog() =>
     parseCatalog(File('assets/catalog/practices.json').readAsStringSync());
+
+/// The questions about each job, read from disk (S10-4), so widget tests
+/// need no asset I/O.
+WorkDetails diskWorkDetails() =>
+    parseWorkDetails(File(workDetailsAssetPath).readAsStringSync());
 
 /// The bundled references, read from disk (S02-19).
 References diskReferences() =>
@@ -298,6 +305,7 @@ class TestApp {
   TestApp({
     DateTime? now,
     this.catalog,
+    this.workDetails,
     this.linkOpener,
     this.countyDirectory,
     this.ecoregionData,
@@ -323,6 +331,9 @@ class TestApp {
   final bool moreDetailsOpen;
 
   final FutureOr<Catalog> Function()? catalog;
+
+  /// The questions about each job; the disk's when null (S10-4).
+  final WorkDetails Function()? workDetails;
   final FutureOr<CountyDirectory> Function()? countyDirectory;
   final FutureOr<EcoregionData> Function()? ecoregionData;
 
@@ -453,6 +464,9 @@ class TestApp {
     debugChecksProvider.overrideWithValue(debugChecks),
     entryLocationProvider.overrideWithValue(entryLocation),
     catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
+    workDetailsProvider.overrideWith(
+      (ref) => (workDetails ?? diskWorkDetails)(),
+    ),
     countyDirectoryProvider.overrideWith(
       (ref) => (countyDirectory ?? _diskDirectory)(),
     ),

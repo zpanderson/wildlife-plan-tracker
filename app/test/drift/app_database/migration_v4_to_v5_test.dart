@@ -224,7 +224,8 @@ Future<int> _userVersion(GeneratedDatabase db) async =>
 /// S06-1 (2026-12-08): [db] is the app's database, now at the latest version, 6.
 /// S07-1 (2026-12-12): now at the latest version, 7.
 Future<void> _expectVersion5Shape(GeneratedDatabase db) async {
-  expect(await _userVersion(db), 7);
+  // S10-1 (2026-12-22): now 8.
+  expect(await _userVersion(db), 8);
   for (final (table, shape, keys, indexes) in [
     (
       'map_feature_placements',
@@ -362,7 +363,8 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       // S06-1 (2026-12-08): the latest is 6. S07-1 (2026-12-12): 7.
-      expect(db.schemaVersion, 7);
+      // S10-1 (2026-12-22): now 8.
+      expect(db.schemaVersion, 8);
       await _expectVersion5Shape(db);
     },
   );
@@ -427,7 +429,8 @@ void main() {
   test('S05-1 AC2: the committed make-migrations files cover version 5: the '
       'schema dump and the generated version 5 helper', () {
     // S06-1 (2026-12-08): and version 6. S07-1 (2026-12-12): and version 7.
-    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7]);
+    // S10-1 (2026-12-22): and version 8.
+    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7, 8]);
     expect(
       File('drift_schemas/app_database/drift_schema_v5.json').existsSync(),
       isTrue,
@@ -563,7 +566,8 @@ void main() {
       final service = phone.service();
       await service.restore(await service.prepareRestore(zip));
       // S06-1 (2026-12-08): on to version 6. S07-1 (2026-12-12): on to 7.
-      expect(await phone.db.storedSchemaVersion(), 7);
+      // S10-1 (2026-12-22): now 8.
+      expect(await phone.db.storedSchemaVersion(), 8);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       final rows = await phone.rows();
       for (final table in tables) {

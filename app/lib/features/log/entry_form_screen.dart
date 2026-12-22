@@ -9,11 +9,13 @@ import '../../core/app/census_providers.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/catalog/work_details_provider.dart';
 import '../../core/data/attachment_service.dart' show DocumentChanges;
 import '../../core/data/census_service.dart';
 import '../../core/data/database.dart';
 import '../../core/data/document_providers.dart';
 import '../../core/data/entry_location.dart';
+import '../../core/data/entry_service.dart' show DetailChanges;
 import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/local_settings_repository.dart';
@@ -30,6 +32,7 @@ import '../../core/domain/census/census_texts.dart';
 import '../../core/domain/document_kind.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
+import '../../core/domain/details/work_details.dart';
 import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/map/feature_details.dart';
@@ -60,6 +63,7 @@ import 'census/census_part.dart';
 import 'census/census_parts.dart';
 import 'census/kind_choice_sheet.dart';
 import 'census/tally_screen.dart' show replaceWithTally;
+import 'detail_questions.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
@@ -158,7 +162,8 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         return _Message("This practice isn't in your plan for $year.");
       }
       final proposals = _censusProposals(propertyId, practice.activity);
-      if (proposals == null) return const _Message(null);
+      final details = ref.watch(workDetailsProvider);
+      if (proposals == null || !_isRead(details)) return const _Message(null);
       _keep(propertyId, year);
       return _EntryForm(
         key: ValueKey('log-$key'),
@@ -166,6 +171,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         year: year,
         plans: plans,
         planned: _plannedOf(practice),
+        details: details.value?.setFor(practice.catalogKey),
         activity: practice.activity,
         featureIds: {?widget.mapFeatureId},
         proposals: proposals,
@@ -216,6 +222,11 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
     return _proposals = found;
   }
 }
+
+/// Whether the questions file has been read, or can't be: then the form
+/// opens without questions (S10-4), as for a practice with none.
+bool _isRead(AsyncValue<WorkDetails> details) =>
+    details.hasValue || details.hasError;
 
 /// The "Log work" form's title.
 const _logWorkTitle = 'Log work';
@@ -286,18 +297,24 @@ class EditEntryScreen extends ConsumerWidget {
     final documents = ref.watch(entryDocumentsProvider(entryId));
     // And what it has, which says which form (S07-7 AC1, AC3).
     final census = ref.watch(entryCensusProvider(entryId));
+    // And what was said about the job (S10-4), with the questions.
+    final answers = ref.watch(entryAnswersProvider(entryId));
+    final details = ref.watch(workDetailsProvider);
     if (plans.hasError ||
         linked.hasError ||
         photos.hasError ||
         documents.hasError ||
-        census.hasError) {
+        census.hasError ||
+        answers.hasError) {
       return const _Message(EntryTexts.loadFailed, title: EntryTexts.editTitle);
     }
     if (!plans.hasValue ||
         !linked.hasValue ||
         !photos.hasValue ||
         !documents.hasValue ||
-        !census.hasValue) {
+        !census.hasValue ||
+        !answers.hasValue ||
+        !_isRead(details)) {
       return const _Message(null, title: EntryTexts.editTitle);
     }
     final key = saved.practiceKey;
@@ -320,6 +337,10 @@ class EditEntryScreen extends ConsumerWidget {
               catalogKey: latest?.catalogKey,
               countWord: latest?.countWord,
             ),
+      // Those of the practice as the plan has it today; what another
+      // practice's questions were answered stays stored (S10-4).
+      details: details.value?.setFor(latest?.catalogKey),
+      answers: answers.requireValue,
       activity: saved.activity,
       saved: saved,
       census: census.requireValue,
@@ -357,6 +378,8 @@ class _EntryForm extends ConsumerStatefulWidget {
     required this.plans,
     required this.activity,
     this.planned,
+    this.details,
+    this.answers = const {},
     this.saved,
     this.census,
     this.featureIds = const {},
@@ -374,6 +397,13 @@ class _EntryForm extends ConsumerStatefulWidget {
 
   /// The planned practice; null for unplanned work.
   final _Planned? planned;
+
+  /// What the practice's work is asked (S10-4); null for a practice with no
+  /// questions and for unplanned work.
+  final DetailSet? details;
+
+  /// The edited entry's stored answers, by detail key (S10-4).
+  final Map<String, String> answers;
 
   /// The practice's activity, or the activity picked for unplanned work.
   final Activity activity;
@@ -484,6 +514,10 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   _PositionWait? _positionWait;
   var _findingPosition = false;
 
+  /// The questions about the job and their answers (S10-4), as the form
+  /// opened with them.
+  late final DetailAnswersController _answers;
+
   /// Fields checked again when another changes (S02-7 AC6).
   final _startKey = GlobalKey<FormFieldState<String>>();
   final _endKey = GlobalKey<FormFieldState<String>>();
@@ -557,11 +591,15 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       propertyId: widget.propertyId,
       saved: widget.savedPhotos,
       discardFiles: intake.discard,
-    )..addListener(_photosChanged);
+    )..addListener(_contentChanged);
     _documents = FormDocumentList(
       saved: widget.savedDocuments,
       discardFiles: ref.read(attachmentServiceProvider).discard,
-    )..addListener(_photosChanged);
+    )..addListener(_contentChanged);
+    _answers = DetailAnswersController(
+      set: widget.details,
+      opened: widget.answers,
+    )..addListener(_contentChanged);
     // S07-7 AC1: the census part the form opens with, if any.
     _openCensus();
     // S07-10 AC3: the part hears the features' types once they are read.
@@ -587,7 +625,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     }
   }
 
-  void _photosChanged() {
+  void _contentChanged() {
     if (mounted) setState(() {});
   }
 
@@ -709,6 +747,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         _hours.text.trim().isNotEmpty ||
         _cost.text.trim().isNotEmpty ||
         _documents.items.isNotEmpty ||
+        _answers.foldedHaveValue ||
         part.moreDetailsHaveValue ||
         (widget.saved != null &&
             part.entryFieldsInMoreDetails.any(
@@ -925,6 +964,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         counts: part.countsNow(),
         photoChanges: _photos.changes,
         documentChanges: _documents.changes,
+        detailChanges: _answers.changes,
         loggedPosition: _position,
       );
       return record.entry.id;
@@ -945,6 +985,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       ),
       photoChanges: _photos.changes,
       documentChanges: _documents.changes,
+      detailChanges: _answers.changes,
     );
     return saved.id;
   }
@@ -971,8 +1012,8 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     await _session.leaveAfterFrame(() => replaceWithTally(router, entryId));
   }
 
-  /// Whether a field under "More details" has an error: the entry's, and
-  /// the part's own there (S07-11 AC3).
+  /// Whether a field under "More details" has an error: the entry's, a
+  /// question's (S10-4), and the part's own there (S07-11 AC3).
   bool _moreHasError() {
     final errors = _validate();
     final part = _part;
@@ -983,6 +1024,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
           EntryField.cost,
           ...?part?.entryFieldsInMoreDetails,
         ].any((field) => errors[field] != null) ||
+        _answers.foldedHaveError ||
         (part?.moreDetailsHaveError ?? false);
   }
 
@@ -1022,10 +1064,13 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       controller.dispose();
     }
     _photos
-      ..removeListener(_photosChanged)
+      ..removeListener(_contentChanged)
       ..dispose();
     _documents
-      ..removeListener(_photosChanged)
+      ..removeListener(_contentChanged)
+      ..dispose();
+    _answers
+      ..removeListener(_contentChanged)
       ..dispose();
     _part?.dispose();
     _positionWait?.cancel();
@@ -1240,6 +1285,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     final loggedPosition = _position;
     final photoChanges = _photos.changes;
     final documentChanges = _documents.changes;
+    final detailChanges = _answers.changes;
     final saved = widget.saved;
     final featureIds = _savedFeatureIds();
     final fields = _entryFields(values);
@@ -1251,6 +1297,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         featureIds: featureIds,
         photoChanges: photoChanges,
         documentChanges: documentChanges,
+        detailChanges: detailChanges,
         loggedPosition: loggedPosition,
       );
     }
@@ -1261,6 +1308,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         featureIds: featureIds,
         photoChanges: photoChanges,
         documentChanges: documentChanges,
+        detailChanges: detailChanges,
         loggedPosition: loggedPosition,
       );
       return true;
@@ -1271,6 +1319,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         featureIds: featureIds,
         photoChanges: photoChanges,
         documentChanges: documentChanges,
+        detailChanges: detailChanges,
       );
       // Unchanged, nothing was written: no "Entry updated" (S02-14 AC5).
       // A change of links or photos alone counts (S03-10 AC8, S03-16
@@ -1339,6 +1388,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     required Set<String> featureIds,
     required PhotoChanges photoChanges,
     required DocumentChanges documentChanges,
+    required DetailChanges detailChanges,
     required LoggedFix? loggedPosition,
   }) async {
     final census = ref.read(censusServiceProvider);
@@ -1353,6 +1403,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         counts: counts,
         photoChanges: photoChanges,
         documentChanges: documentChanges,
+        detailChanges: detailChanges,
         loggedPosition: loggedPosition,
       );
       return true;
@@ -1373,6 +1424,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       ),
       photoChanges: photoChanges,
       documentChanges: documentChanges,
+      detailChanges: detailChanges,
     );
     return updated.changed;
   }
@@ -1470,6 +1522,8 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       [for (final item in _documents.items) (item.id, item.kind)],
       listenables: [_documents],
     ),
+    // S10-4: the answers of the questions that show.
+    FormInput(_answers.inputs, listenables: [_answers]),
     // S07-7 AC7: the census part's inputs, counts included; a part added
     // with the row is a change.
     switch (_part) {
@@ -1876,8 +1930,17 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         ),
       ],
     );
-    // "More details" (S07-7 AC6), with a part's own fields first (S07-11
-    // AC3).
+    // S10-4: the first questions, and the folded ones.
+    final details = DetailQuestionsView(
+      answers: _answers,
+      place: DetailAsk.first,
+    );
+    final foldedDetails = DetailQuestionsView(
+      answers: _answers,
+      place: DetailAsk.more,
+    );
+    // "More details" (S07-7 AC6), with the folded questions (S10-4) and a
+    // part's own fields first (S07-11 AC3).
     Widget moreDetailsWith(List<Widget> leading) => MoreDetails(
       toggleKey: const ValueKey('census-more-details'),
       fieldsKey: const ValueKey('census-more-details-fields'),
@@ -1885,6 +1948,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       open: _moreOpen,
       onToggle: () => setState(() => _moreOpen = !_moreOpen),
       children: [
+        foldedDetails,
         ...leading,
         _gap(amount),
         _gap(hours),
@@ -1952,6 +2016,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
               EntryField.startDate,
               end: false,
             ),
+            details: details,
             performedBy: _gap(performedBy),
             notes: _gap(notes),
             locationOnMap: _gap(_locationOnMap()),
@@ -1973,6 +2038,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       if (part == null) ...[
         _rangeLink(),
         _gap(amount),
+        details,
         _gap(notes),
         _gap(photos),
         RememberedMoreDetails(
@@ -1980,6 +2046,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
           openAtStart: _plainMoreHasValue,
           forceOpen: _plainMoreHasError,
           children: [
+            foldedDetails,
             _gap(hours),
             _gap(cost),
             _gap(performedBy),
@@ -2015,15 +2082,18 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       _cost.text.trim().isNotEmpty ||
       _performedBy.text.trim().isNotEmpty ||
       _featureIds.isNotEmpty ||
-      _documents.items.isNotEmpty;
+      _documents.items.isNotEmpty ||
+      _answers.foldedHaveValue;
 
   /// Whether a field under the plain form's "More details" has an error,
   /// which keeps it open (S08-4).
-  bool get _plainMoreHasError => [
-    EntryField.hours,
-    EntryField.cost,
-    EntryField.performedBy,
-  ].any((field) => _error(field) != null);
+  bool get _plainMoreHasError =>
+      _answers.foldedHaveError ||
+      [
+        EntryField.hours,
+        EntryField.cost,
+        EntryField.performedBy,
+      ].any((field) => _error(field) != null);
 
   /// "Location on map": "None", or the chosen features in section 1's
   /// "Linked features" format. Tapping it opens the picker (S03-10 AC8).

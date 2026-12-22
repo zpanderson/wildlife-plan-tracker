@@ -165,9 +165,17 @@ final class _Parser {
       catalogKeys: json['catalogKeys'] == null
           ? const []
           : _strings(json, 'catalogKeys', where),
+      placeBy: json['placeBy'] == null
+          ? null
+          : _placeBy(_map(json, 'placeBy', where), '$where "placeBy"'),
       fields: _fields(json, prefix, where),
     );
   }
+
+  ItemPlace _placeBy(Map<String, Object?> json, String where) => ItemPlace(
+    detail: _string(json, 'detail', where),
+    option: _string(json, 'option', where),
+  );
 
   List<FormFieldDef> _fields(
     Map<String, Object?> json,
@@ -279,8 +287,25 @@ FillRule _fill(Map<String, Object?> json, Set<FillRuleName> rules) {
   final keys = catalogKeys is List<Object?>
       ? [for (final k in catalogKeys) ?(k is String ? k : null)]
       : const <String>[];
+  // One `detail` reads as a list of one.
+  final detail = json['detail'];
+  final details = detail == null ? _keys(json['details']) : _keys([detail]);
+  final options = json['options'] == null
+      ? const <String>[]
+      : _keys(json['options']);
+  final when = _condition(json['when']);
+  // Without its condition a rule would read too many entries.
+  final badCondition = json['when'] != null && when == null;
+  final parts = json['with'];
   final unreadable = switch (known) {
-    FillRuleName.loggedAmount => unit is! String,
+    FillRuleName.loggedAmount || FillRuleName.largestAmount => unit is! String,
+    FillRuleName.amountWhere => unit is! String || badCondition,
+    FillRuleName.detailChecked =>
+      details == null || options == null || badCondition,
+    FillRuleName.detailText => details == null || badCondition,
+    FillRuleName.detailChoice ||
+    FillRuleName.detailSum ||
+    FillRuleName.detailEach => details?.length != 1 || badCondition,
     FillRuleName.workDate => number is! int || number < 1,
     FillRuleName.featureCount => featureType is! String,
     FillRuleName.anyChecked => activity == null,
@@ -300,7 +325,30 @@ FillRule _fill(Map<String, Object?> json, Set<FillRuleName> rules) {
     scope: scope is String ? scope : null,
     from: from is String ? from : null,
     what: what is String ? what : null,
+    details: details ?? const [],
+    options: options ?? const [],
+    when: when,
+    withAmount: parts is List<Object?> && parts.contains('amount'),
+    withDate: parts is List<Object?> && parts.contains('date'),
   );
+}
+
+/// [value] as a list of one or more keys; null for anything else.
+List<String>? _keys(Object? value) =>
+    value is List<Object?> &&
+        value.isNotEmpty &&
+        value.every((key) => key is String && key.isNotEmpty)
+    ? List.unmodifiable(value.cast<String>())
+    : null;
+
+/// A rule's `when`; null for none, or for one this build can't read.
+FillCondition? _condition(Object? value) {
+  if (value is! Map<String, Object?>) return null;
+  final detail = value['detail'];
+  final options = _keys(value['options']);
+  return detail is String && options != null
+      ? FillCondition(detail: detail, options: options)
+      : null;
 }
 
 Activity _activity(String name, String where) {
