@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart'
     show propertyRepositoryProvider;
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
@@ -18,7 +19,6 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
-import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import 'package:wildlife_plan_tracker/core/widgets/form_validation.dart';
 import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.dart';

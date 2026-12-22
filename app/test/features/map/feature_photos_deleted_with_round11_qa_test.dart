@@ -9,6 +9,8 @@
 // (round 11's observation 45). See the dated notes on the four tests that
 // S04-39 changed on 2026-12-04.
 // Comment changed on 2026-12-05 by S04-35 AC9 (v0.4.0 observation 47).
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,15 +101,7 @@ Future<void> _delete(WidgetTester tester, {String button = 'Delete'}) async {
   await _frames(tester);
   // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box, opens
   // today's dialog, unchanged.
-  final delete = _inSheet(
-    find.ancestor(
-      of: find.text('Remove'),
-      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-    ),
-  );
-  await tester.scrollUntilVisible(delete, 100, scrollable: scrollable);
-  await _frames(tester);
-  await tester.tap(delete);
+  await removeFromSheet(tester, settle: () => _frames(tester));
   await _frames(tester);
   await tester.tap(find.byKey(const ValueKey('remove-delete')));
   await _frames(tester);

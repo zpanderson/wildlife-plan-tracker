@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart'
+    show MapFiltersSheet;
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 
 import 'test_app.dart';
@@ -32,27 +34,45 @@ void useScreenSize(
 /// Scrolls a tappable row of Property details' list that is half under
 /// the app bar fully into view, before a tap-target check: the guideline
 /// would count the row's hidden part as too small. Where a scroll stops
-/// depends on every row above it (S06-7 added one, 2026-12-08).
+/// depends on every row above it (S06-7 added one, 2026-12-08). Since
+/// S09-1 (2026-12-21, R2) "Saved imagery" is in the map's "Layers" sheet:
+/// when that sheet shows, its list is the one.
 Future<void> revealHalfHiddenRow(WidgetTester tester) async {
+  final sheet = find.byType(MapFiltersSheet);
   final scrollable = find
       .descendant(
-        of: find.byType(PropertyDetailsScreen),
+        of: sheet.evaluate().isNotEmpty
+            ? sheet
+            : find.byType(PropertyDetailsScreen),
         matching: find.byType(Scrollable),
       )
       .first;
   final list = tester.state<ScrollableState>(scrollable);
   final top = tester.getTopLeft(scrollable).dy;
-  for (final row
-      in find
-          .descendant(of: scrollable, matching: find.byType(InkWell))
-          .evaluate()) {
-    final rect = tester.getRect(find.byWidget(row.widget));
-    if (rect.top < top && rect.bottom > top) {
-      list.position.jumpTo(list.position.pixels - (top - rect.top));
-      break;
+  // Again while one is cut: in "Layers" (S09-1) the filter's chips are
+  // close together, so showing one can cut the one above it.
+  for (var pass = 0; pass < 10; pass++) {
+    var moved = false;
+    for (final row
+        in find
+            .descendant(
+              of: scrollable,
+              // A chip's tap target is taller than its ink.
+              matching: find.byWidgetPredicate(
+                (w) => w is InkWell || w is RawChip,
+              ),
+            )
+            .evaluate()) {
+      final rect = tester.getRect(find.byWidget(row.widget));
+      if (rect.top < top && rect.bottom > top) {
+        list.position.jumpTo(list.position.pixels - (top - rect.top));
+        moved = true;
+        break;
+      }
     }
+    await tester.pumpAndSettle();
+    if (!moved) return;
   }
-  await tester.pumpAndSettle();
 }
 
 /// The bundled county directory with Llano's suggested report due date set
@@ -229,4 +249,48 @@ List<String> accountCountyItems(WidgetTester tester, {int index = 0}) {
     for (final item in tester.widget<DropdownButton<String>>(button).items!)
       (item.child as Text).data!,
   ];
+}
+
+/// Scrolls Property details on until no button is cut by the top of its
+/// scroll view. A cut button's semantics are its visible part, which the
+/// tap-target guideline measures; since S09-3 (2026-12-21) each card's
+/// "Add …" link can sit just above a row a test scrolled to. Scrolling on by
+/// the cut button's visible height keeps everything below it in view; at
+/// the end, it scrolls back to show the button whole. Does nothing when
+/// Property details isn't showing.
+Future<void> hideButtonsCutAtTop(WidgetTester tester) async {
+  final details = find.byType(PropertyDetailsScreen);
+  if (details.evaluate().isEmpty) return;
+  final scrollable = find
+      .descendant(of: details, matching: find.byType(Scrollable))
+      .first;
+  final position = tester.state<ScrollableState>(scrollable).position;
+  for (var i = 0; i < 5; i++) {
+    final top = tester.getRect(scrollable).top;
+    double? delta;
+    for (final element
+        in find
+            .descendant(
+              of: scrollable,
+              matching: find.byWidgetPredicate(
+                (w) => w is ButtonStyleButton || w is InkWell,
+              ),
+            )
+            .evaluate()) {
+      final box = element.renderObject;
+      if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.top < top && rect.bottom > top) {
+        // On past it, or at the end, back to show it whole.
+        final on = rect.bottom - top;
+        delta = position.pixels + on <= position.maxScrollExtent
+            ? on
+            : rect.top - top;
+        break;
+      }
+    }
+    if (delta == null) return;
+    position.jumpTo(position.pixels + delta);
+    await tester.pumpAndSettle();
+  }
 }

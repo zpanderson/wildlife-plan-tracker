@@ -24,8 +24,8 @@ import 'package:wildlife_plan_tracker/features/properties/property_details_scree
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
-import '../../support/property_helpers.dart';
 import '../../support/plan_edit_helpers.dart' show useTallScreen;
+import '../../support/property_helpers.dart';
 import '../properties/property_documents_test.dart'
     show documentsSection, letter;
 import 'entry_documents_test.dart' show documentsOf, receipt, ranch;

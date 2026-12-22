@@ -6,8 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
-import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart'
-    show MapFilterTexts;
 import 'package:wildlife_plan_tracker/features/map/map_layers_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
 
@@ -18,10 +16,12 @@ Finder get _zoomIn => find.byTooltip('Zoom in');
 Finder get _zoomOut => find.byTooltip('Zoom out');
 Finder get _layers => find.byKey(const ValueKey('map-layers'));
 
-/// The property map's filter sheet, where "Map layers" is (2026-12-21, QA
-/// Sprint 8 observation 3: it left the app bar, where it cut the name).
+/// The property map's "Layers" (2026-12-21, S09-1, M4): the button on the
+/// map, whose sheet holds "Zoom buttons" with the filters and the legend.
 Future<void> _openFilters(WidgetTester tester) async {
-  await tester.tap(find.byTooltip(MapFilterTexts.action));
+  await tester.tap(_layers);
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(_zoomSwitch);
   await tester.pumpAndSettle();
 }
 
@@ -53,10 +53,8 @@ void main() {
   testWidgets('S08-12: "Map layers" on the property map has "Zoom buttons", '
       'off, at least 48 dp, and no county lines switch', (tester) async {
     await _propertyMap(tester);
-    await _openFilters(tester);
     expect(tester.getSize(_layers).height, greaterThanOrEqualTo(48));
-    await tester.tap(_layers);
-    await tester.pumpAndSettle();
+    await _openFilters(tester);
     expect(find.text(MapLayersTexts.title), findsWidgets);
     expect(find.text(MapLayersTexts.zoomButtons), findsOneWidget);
     expect(find.text(MapLayersTexts.zoomButtonsNote), findsOneWidget);
@@ -69,8 +67,6 @@ void main() {
       'keeps "true" on this phone, and off hides them again', (tester) async {
     final f = await _propertyMap(tester);
     await _openFilters(tester);
-    await tester.tap(_layers);
-    await tester.pumpAndSettle();
     await tester.tap(_zoomSwitch);
     await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(_zoomSwitch).value, isTrue);
@@ -84,8 +80,6 @@ void main() {
     }
 
     await _openFilters(tester);
-    await tester.tap(_layers);
-    await tester.pumpAndSettle();
     await tester.tap(_zoomSwitch);
     await tester.pumpAndSettle();
     expect(await f.app.settings.getValue(SettingKeys.mapZoomButtons), 'false');
@@ -158,8 +152,8 @@ void main() {
     });
   });
 
-  testWidgets('QA Sprint 8 observation 3: "Map layers" is in the filter sheet, '
-      'not in the app bar, so at 393 dp the app bar shows the '
+  testWidgets('QA Sprint 8 observation 3: "Layers" (S09-1) is the only app bar '
+      'button, so at 393 dp the app bar shows the '
       "property's whole name", (tester) async {
     // In Roboto, as Android draws it: the test font draws every glyph
     // 1 em wide.
@@ -172,17 +166,18 @@ void main() {
     await f.property('Cedar Hollow Ranch');
     await f.pump(tester);
     await openMapTab(tester);
-    expect(
-      find.descendant(of: find.byType(AppBar), matching: _layers),
-      findsNothing,
-    );
-    expect(_layers, findsNothing);
+    // S09-1 (M4): one "Layers", with its word, in place of the app bar's
+    // two icons.
     expect(
       find.descendant(
         of: find.byType(AppBar),
-        matching: find.byTooltip(MapLayersTexts.title),
+        matching: find.byType(IconButton),
       ),
       findsNothing,
+    );
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: _layers),
+      findsOneWidget,
     );
     final name = find.descendant(
       of: find.byType(AppBar),
@@ -195,11 +190,9 @@ void main() {
       paragraph.size.width,
       greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
     );
-    // It is in the filter sheet's title row, and opens the layers sheet.
-    await _openFilters(tester);
+    // It opens "Layers", which holds the zoom buttons' switch.
     expect(tester.getSize(_layers).height, greaterThanOrEqualTo(48));
-    await tester.tap(_layers);
-    await tester.pumpAndSettle();
+    await _openFilters(tester);
     expect(find.text(MapLayersTexts.zoomButtons), findsOneWidget);
   });
 }

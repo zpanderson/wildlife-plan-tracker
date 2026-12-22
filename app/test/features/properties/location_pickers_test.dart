@@ -17,8 +17,8 @@ import '../../support/test_app.dart';
 
 const notInDirectoryText =
     'Not in the directory. Check with your appraisal district.';
-const unpickedHelper =
-    'Choose your county from the list to fill in the appraisal district.';
+// 2026-12-21 (S09-4, R3): shortened.
+const unpickedHelper = 'Pick it from the list to fill in the district.';
 
 void useTallScreen(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2600);
@@ -116,7 +116,14 @@ void main() {
 
         final llano = diskCountyDirectory().byFips('48299')!.appraisalDistrict;
         expect(districtSection(), findsOneWidget);
-        expect(inDistrict('Appraisal district'), findsOneWidget);
+        // 2026-12-21 (S09-4): the heading is the card's, around the section.
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('property-form-propertyDistrict')),
+            matching: find.text('Appraisal district'),
+          ),
+          findsOneWidget,
+        );
         expect(inDistrict('Llano Appraisal District'), findsOneWidget);
         expect(inDistrict(llano.website!), findsOneWidget);
         expect(inDistrict(llano.phone!), findsOneWidget);

@@ -3,6 +3,8 @@
 // measurements newest first with the one in effect now, the advice
 // beside them, a deleted route and one no longer there, and the screen on
 // a small screen with large text.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -298,10 +300,7 @@ void main() {
       await ranch.measure(420);
       await ranch.pump(tester);
       await openSheetOf(tester, ranch.map, ranch.route.id);
-      await tapInSheet(
-        tester,
-        inFeatureSheet(find.widgetWithText(OutlinedButton, 'Remove')),
-      );
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       await tester.tap(
         find.descendant(

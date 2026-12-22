@@ -1,6 +1,8 @@
 // S04-36 on the feature sheet: the delete dialog counts the photos being
 // prepared, and photos saved after their feature is deleted go with it,
 // with no message.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,15 +107,7 @@ Future<void> _tapDelete(WidgetTester tester) async {
   await _frames(tester);
   // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box, opens
   // today's dialog, unchanged.
-  final delete = _inSheet(
-    find.ancestor(
-      of: find.text('Remove'),
-      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-    ),
-  );
-  await tester.scrollUntilVisible(delete, 100, scrollable: scrollable);
-  await _frames(tester);
-  await tester.tap(delete);
+  await removeFromSheet(tester, settle: () => _frames(tester));
   await _frames(tester);
   await tester.tap(find.byKey(const ValueKey('remove-delete')));
   await _frames(tester);

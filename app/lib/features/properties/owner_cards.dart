@@ -196,6 +196,7 @@ final class OwnerDraft {
 class OwnerCards extends StatelessWidget {
   const OwnerCards({
     super.key,
+    this.showHeading = true,
     required this.owners,
     required this.propertyAddress,
     required this.onAdd,
@@ -203,6 +204,10 @@ class OwnerCards extends StatelessWidget {
     required this.onMoveUp,
     required this.onChanged,
   });
+
+  /// Whether it shows its own heading; not inside a card that has it
+  /// (S09-4, the property form's folds).
+  final bool showHeading;
 
   final List<OwnerDraft> owners;
 
@@ -223,14 +228,16 @@ class OwnerCards extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            ownersHeading,
-            style: Theme.of(context).textTheme.titleMedium,
+        if (showHeading) ...[
+          Semantics(
+            header: true,
+            child: Text(
+              ownersHeading,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 8),
+        ],
         for (final (index, owner) in owners.indexed)
           _OwnerCard(
             key: ObjectKey(owner),

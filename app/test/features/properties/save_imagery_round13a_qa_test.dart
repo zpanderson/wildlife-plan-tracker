@@ -5,7 +5,8 @@
 // check; no network.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart'
+    show MapFiltersSheet;
 
 import 'save_imagery_test.dart'
     show
@@ -21,8 +22,10 @@ import 'save_imagery_test.dart'
 Finder get clearButton =>
     find.widgetWithText(OutlinedButton, 'Clear saved imagery');
 
+/// Closes "Layers", where "Saved imagery" is since S09-1 (R2; it was on
+/// Property details, which this closed).
 Future<void> leaveDetails(WidgetTester tester) async {
-  Navigator.of(tester.element(find.byType(PropertyDetailsScreen))).pop();
+  Navigator.of(tester.element(find.byType(MapFiltersSheet))).pop();
   await tester.pumpAndSettle();
 }
 

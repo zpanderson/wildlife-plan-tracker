@@ -25,6 +25,7 @@ import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
+import '../../support/feature_helpers.dart' show openLegendFromLayers;
 import '../../support/symbol_finders.dart';
 import '../../support/test_app.dart';
 import 'add_point_test.dart' show PointTestApp, openMap;
@@ -300,8 +301,7 @@ void main() {
       );
       expect(trap.color, activityColor(Activity.predatorControl));
 
-      await tester.tap(find.byTooltip(LegendTexts.action));
-      await tester.pumpAndSettle();
+      await openLegendFromLayers(tester);
       expect(pictureIdsIn(tester, _key('legend-activity-predatorControl')), [
         _boar,
       ]);

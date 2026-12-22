@@ -12,20 +12,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/data/backup_service.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart'
+    show newId;
+import 'package:wildlife_plan_tracker/core/data/restore_swap.dart';
 import 'package:wildlife_plan_tracker/core/data/store_lock.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/backup.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/stored_files.dart'
     show storedFileFolders;
-import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart'
-    show newId;
-import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/platform/backup_archive.dart';
 import 'package:wildlife_plan_tracker/core/platform/disk_space.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
-import 'package:wildlife_plan_tracker/core/data/restore_swap.dart';
 
 import 'data_test_helpers.dart';
 

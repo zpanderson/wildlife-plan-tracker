@@ -9,8 +9,8 @@ import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart';
-import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/core/widgets/status_pill.dart';
+import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/item_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 

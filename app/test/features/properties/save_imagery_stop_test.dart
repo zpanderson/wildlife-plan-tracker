@@ -4,7 +4,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/map/imagery_downloader.dart';
-import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart'
+    show MapFiltersSheet;
 
 import '../../support/property_helpers.dart';
 import 'save_imagery_test.dart'
@@ -23,7 +24,8 @@ const connectionMessage =
     'Saving stopped: the connection was lost. Try again later.';
 
 Future<void> leaveDetails(WidgetTester tester) async {
-  Navigator.of(tester.element(find.byType(PropertyDetailsScreen))).pop();
+  // S09-1 (R2): "Saved imagery" is in "Layers"; this closes it.
+  Navigator.of(tester.element(find.byType(MapFiltersSheet))).pop();
   await tester.pumpAndSettle();
 }
 

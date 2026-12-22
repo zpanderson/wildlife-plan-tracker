@@ -6,9 +6,9 @@
 // used the real provider while ecoregions.json didn't exist; S02-2 now ships
 // it, so the missing file is simulated.)
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
@@ -24,8 +24,8 @@ import '../../support/fixture_ecoregions.dart';
 import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
 
-const _unpickedHelper =
-    'Choose your county from the list to fill in the appraisal district.';
+// 2026-12-21 (S09-4, R3): shortened.
+const _unpickedHelper = 'Pick it from the list to fill in the district.';
 const _notInDirectory =
     'Not in the directory. Check with your appraisal district.';
 const _sourceLine =

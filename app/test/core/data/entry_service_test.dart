@@ -17,10 +17,10 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
-import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_links.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_shown.dart';

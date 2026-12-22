@@ -1,10 +1,10 @@
 // S07-3 AC15: the amount a census form proposes once (design 6.4).
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_amount.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_kinds.dart';
-import 'package:wildlife_plan_tracker/core/domain/activity.dart';
-import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_list.dart';
+import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 

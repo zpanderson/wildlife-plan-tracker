@@ -35,9 +35,9 @@ import '../../support/feature_helpers.dart';
 import '../../support/schedule_helpers.dart' show windowed;
 import '../../support/test_app.dart';
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
-import 'overview_fit_cards_test.dart' show fitBelowCards;
 import 'map_overview_test.dart'
     show expectPropertyMap, overview, overviewFlag, startB;
+import 'overview_fit_cards_test.dart' show fitBelowCards;
 import 'overview_map_test.dart'
     show
         markerLabels,

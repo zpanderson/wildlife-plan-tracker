@@ -18,8 +18,8 @@ import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
-import '../../support/test_app.dart';
 import '../../support/source_links.dart';
+import '../../support/test_app.dart';
 
 /// A 540 x 1200 screen, so dropdown menus and the catalog list are built
 /// in full.

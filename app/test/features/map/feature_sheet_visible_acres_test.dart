@@ -46,10 +46,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Beside "Where it's been": the next button in the same row of
-      // buttons.
+      // Beside "Where it's been" ("History" since S09-2): the next button in
+      // the same row of buttons (a Row since S09-2, M2).
       final places = find.byKey(const ValueKey('feature-sheet-where-its-been'));
-      final wrap = find.ancestor(of: places, matching: find.byType(Wrap)).first;
+      final wrap = find.ancestor(of: places, matching: find.byType(Row)).first;
       expect(
         find.descendant(of: wrap, matching: sheetAcresButton),
         findsOneWidget,
@@ -303,8 +303,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // 2026-12-21 (S09-2, M2): "Log work here" full width over one row
+      // of actions, whose words shrink to fit rather than wrap.
       final wrap = find
-          .ancestor(of: sheetAcresButton, matching: find.byType(Wrap))
+          .ancestor(of: sheetAcresButton, matching: find.byType(Column))
           .first;
       final buttons = find.descendant(
         of: wrap,

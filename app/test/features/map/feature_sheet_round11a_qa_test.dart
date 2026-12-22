@@ -5,6 +5,8 @@
 // coming back to the tab), EntryService's one transaction on `add`, D19's
 // link rows, observation 143 at the repository, "Places on the map" at
 // 2.0x, and "Move"'s bar offline (D03-140).
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,7 +68,7 @@ void main() {
       await openFeature(tester, map, feeder.id);
       // S05-5 AC3 (2026-12-06): "Remove", then "Delete" in its box,
       // opens today's dialog, unchanged.
-      await tapSheetButton(tester, 'Remove');
+      await removeFromSheet(tester);
       await chooseDeleteInRemoveBox(tester);
       expect(
         find.text('It will be removed from the map. Its 1 log entry is kept.'),

@@ -2,6 +2,8 @@
 // start (AC2), the property marker in the scene (AC3), the marker and the
 // map's long-press and legend (AC4, the screen's side), the empty card
 // (AC5) and when the camera moves on its own (AC6). With the fake surface.
+// 2026-12-21 (S09-1, M4): the app bar's "Filters" and "Legend" are one
+// "Layers" button on the map; "Legend" is a row in its sheet.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,7 +32,7 @@ final card = find.ancestor(
   matching: find.byType(Card),
 );
 Finder inCard(Finder finder) => find.descendant(of: card, matching: finder);
-final legendAction = find.byTooltip(LegendTexts.action);
+final legendAction = find.byKey(const ValueKey('map-open-legend'));
 
 /// Gives [property] an address in Llano and that address's point.
 Future<Property> withAddressPoint(
@@ -241,7 +243,7 @@ void main() {
         tester,
         (f, p) => withAddressPoint(f, p),
       );
-      await tester.tap(legendAction);
+      await openLegendFromLayers(tester);
       await tester.pumpAndSettle();
       final row = find.byKey(const ValueKey('legend-property-location'));
       expect(row, findsOneWidget);

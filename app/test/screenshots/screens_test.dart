@@ -15,17 +15,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
-import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/data/census_service.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart'
     show PlannedPractice;
+import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 
 import '../support/census_form_helpers.dart';
 import '../support/census_helpers.dart' show bucks, does, fawns, hogs, buck;

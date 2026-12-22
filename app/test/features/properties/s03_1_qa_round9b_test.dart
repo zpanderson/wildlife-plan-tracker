@@ -12,8 +12,8 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/annual_report.dart';
 import 'package:wildlife_plan_tracker/core/domain/month_day.dart';
-import 'package:wildlife_plan_tracker/core/domain/report_requirement.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
+import 'package:wildlife_plan_tracker/core/domain/report_requirement.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
@@ -226,7 +226,10 @@ void main() {
         'Visit http://www.llanocad.net',
       );
       expect(link, findsOneWidget);
-      expect(detail(tester, 'Report required'), ['Report required', _unknown]);
+      // 2026-12-21 (S09-3, R1): an unknown "Report required" is hidden
+      // behind the card's "Add …" link.
+      expect(find.text('Report required'), findsNothing);
+      expect(find.text('Add report required'), findsOneWidget);
       expect(detail(tester, 'Due date'), ['Due date', 'Apr 30 each year']);
 
       await app.properties.update(

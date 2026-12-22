@@ -48,17 +48,29 @@ void main() {
       await openAdd(tester, app);
       expect(find.text('Additional counties'), findsOneWidget);
       expect(
-        find.text(
-          'Other counties this property is in, besides the county above.',
-        ),
+        // 2026-12-21 (S09-4, R3): shortened.
+        find.text('Counties besides the one above.'),
         findsOneWidget,
       );
       await pickCounty(tester, 'Llano', 'Llano County');
-      // Below the County's "Appraisal district" section.
+      // Below the County. 2026-12-21 (S09-4, R3): in the Land card, so
+      // above the "Appraisal district" card (it was below the County's
+      // district section until then).
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('property-form-land')),
+          matching: find.text('Additional counties'),
+        ),
+        findsOneWidget,
+      );
       expect(
         tester.getTopLeft(find.text('Additional counties')).dy,
-        greaterThan(
-          tester.getTopLeft(find.byKey(const ValueKey('district-section'))).dy,
+        lessThan(
+          tester
+              .getTopLeft(
+                find.byKey(const ValueKey('property-form-propertyDistrict')),
+              )
+              .dy,
         ),
       );
 
@@ -114,14 +126,14 @@ void main() {
       }
       expect(textIn(tester, 'State'), 'TX');
       expect(
+        // 2026-12-21 (S09-4, R3): shortened.
         find.text(
-          'Distance and direction from the nearest town, with highway or road '
-          'numbers. A 911 or gate address can go here too.',
+          'Directions from the nearest town, or a 911 or gate address.',
         ),
         findsOneWidget,
       );
       expect(
-        find.text("As on your appraisal district's records or your deed."),
+        find.text('As on your deed or appraisal records.'),
         findsOneWidget,
       );
       // Location and Legal description take several lines.
@@ -158,8 +170,12 @@ void main() {
       expect(find.text('Owners'), findsOneWidget);
       expect(find.text('Remove owner'), findsNothing);
       await tapVisible(tester, find.text('Add owner'));
-      expect(find.byType(Card), findsOneWidget);
-      final card = find.byType(Card);
+      // 2026-12-21 (S09-4): the owner cards inside the Owners card.
+      final card = find.descendant(
+        of: find.byKey(const ValueKey('property-form-propertyOwners-fields')),
+        matching: find.byType(Card),
+      );
+      expect(card, findsOneWidget);
       for (final label in [
         'Name',
         'Street or PO box',
@@ -181,13 +197,14 @@ void main() {
       expect(find.text('Remove owner'), findsOneWidget);
       expect(find.text('Move up'), findsNothing);
       await tapVisible(tester, find.text('Add owner'));
-      expect(find.byType(Card), findsNWidgets(2));
+      final cards = find.descendant(
+        of: find.byKey(const ValueKey('property-form-propertyOwners-fields')),
+        matching: find.byType(Card),
+      );
+      expect(cards, findsNWidgets(2));
       expect(find.text('Remove owner'), findsNWidgets(2));
       expect(
-        find.descendant(
-          of: find.byType(Card).last,
-          matching: find.text('Move up'),
-        ),
+        find.descendant(of: cards.last, matching: find.text('Move up')),
         findsOneWidget,
       );
       expect(find.text('Move up'), findsOneWidget);

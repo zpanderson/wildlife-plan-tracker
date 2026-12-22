@@ -23,8 +23,8 @@ import 'fake_map_surface.dart';
 import 'feature_helpers.dart';
 import 'photo_widget_helpers.dart' show preparedPhoto;
 import 'place_write_fakes.dart';
-import 'test_dates.dart';
 import 'test_app.dart' show practiceFields;
+import 'test_dates.dart';
 
 final feederAt = gp(30.751, -98.675);
 final feeder9At = gp(30.741, -98.665);

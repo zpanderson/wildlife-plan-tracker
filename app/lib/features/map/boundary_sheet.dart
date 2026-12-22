@@ -16,10 +16,10 @@ import '../../core/domain/map/placement_changes.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/asked.dart';
+import '../../core/widgets/destructive.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'boundary_change_box.dart';
 import 'map_data.dart';
-import '../../core/widgets/destructive.dart';
 
 /// The property boundary's texts (S03-12).
 abstract final class BoundaryTexts {

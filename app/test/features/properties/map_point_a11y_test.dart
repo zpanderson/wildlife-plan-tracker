@@ -17,6 +17,8 @@ Finder locationButton() => find.byKey(const ValueKey('use-my-location-button'));
 Finder removeButton() => find.byKey(const ValueKey('remove-map-point-button'));
 
 Future<void> meetsGuidelines(WidgetTester tester, String screen) async {
+  // 2026-12-21 (S09-3): no button cut by the scroll view's top.
+  await hideButtonsCutAtTop(tester);
   final handle = tester.ensureSemantics();
   try {
     await expectLater(

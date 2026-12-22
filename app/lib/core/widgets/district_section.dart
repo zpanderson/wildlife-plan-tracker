@@ -9,7 +9,15 @@ import '../domain/formatting.dart';
 /// AC5). It changes only when another county is picked (Q38). The name is
 /// built from the county (Q80) and is never called official.
 class DistrictSection extends ConsumerWidget {
-  const DistrictSection({super.key, required this.location});
+  const DistrictSection({
+    super.key,
+    required this.location,
+    this.showHeading = true,
+  });
+
+  /// Whether it shows its own heading; not inside a card that has it
+  /// (S09-4, the property form's folds).
+  final bool showHeading;
 
   final PropertyLocation location;
 
@@ -56,14 +64,16 @@ class DistrictSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Appraisal district',
-              style: theme.textTheme.titleSmall,
+          if (showHeading) ...[
+            Semantics(
+              header: true,
+              child: Text(
+                'Appraisal district',
+                style: theme.textTheme.titleSmall,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
+          ],
           ...body,
         ],
       ),

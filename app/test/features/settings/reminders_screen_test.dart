@@ -2,8 +2,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:wildlife_plan_tracker/app.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/reminder_settings.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chores_screen.dart';
 import 'package:wildlife_plan_tracker/features/settings/reminders_screen.dart';

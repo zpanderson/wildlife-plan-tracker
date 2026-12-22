@@ -14,12 +14,12 @@ import 'package:wildlife_plan_tracker/core/app/app_licenses.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart'
+    show linkOpenerProvider;
 import 'package:wildlife_plan_tracker/core/domain/about_texts.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
 import 'package:wildlife_plan_tracker/core/map/reference_lines.dart';
 import 'package:wildlife_plan_tracker/core/map/reference_lines_provider.dart';
-import 'package:wildlife_plan_tracker/core/data/providers.dart'
-    show linkOpenerProvider;
 import 'package:wildlife_plan_tracker/features/settings/about_screen.dart';
 
 import '../../support/test_app.dart' show FakeLinkOpener;

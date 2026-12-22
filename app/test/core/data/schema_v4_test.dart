@@ -1,8 +1,8 @@
 // S04-2 AC3 and AC9: schema 4's names in S03-21's registry, and what the
 // database itself refuses in map_symbol_choices.
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart' show SqliteException;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';

@@ -22,27 +22,27 @@ import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/attachment_service.dart'
     show PreparedDocument;
+import 'package:wildlife_plan_tracker/core/data/census_service.dart'
+    show HarvestFields, SurveyFields;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart'
     show PropertyFields;
-import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
-import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
-import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
-import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart'
-    show NoPdfPages, pdfPagesProvider;
-import 'package:wildlife_plan_tracker/features/reports/csv_export.dart';
-import 'package:wildlife_plan_tracker/core/data/census_service.dart'
-    show HarvestFields, SurveyFields;
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
     show CensusMethods, HarvestSexes;
+import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/census_columns.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/harvest_columns.dart';
+import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart'
+    show NoPdfPages, pdfPagesProvider;
 import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart'
     show sourceLinkLabel;
+import 'package:wildlife_plan_tracker/features/reports/csv_export.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
 import '../../support/census_form_helpers.dart'

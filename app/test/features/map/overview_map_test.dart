@@ -35,8 +35,6 @@ import '../../support/feature_helpers.dart';
 import '../../support/property_helpers.dart' show saveForm, typeIn;
 import '../../support/test_app.dart';
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
-import 'map_screen_round9a_qa_test.dart' show bundledCredit;
-import 'overview_fit_cards_test.dart' show cardsTopPadding, fitBelowCards;
 import 'map_overview_test.dart'
     show
         enterOverview,
@@ -46,6 +44,8 @@ import 'map_overview_test.dart'
         overviewFlag,
         startA,
         startB;
+import 'map_screen_round9a_qa_test.dart' show bundledCredit;
+import 'overview_fit_cards_test.dart' show cardsTopPadding, fitBelowCards;
 import 'property_picker_test.dart'
     show chooseProperty, lastPropertyId, openHomeTab, placedB, sheetRow;
 

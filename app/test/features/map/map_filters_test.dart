@@ -2,6 +2,8 @@
 // filter read from the links (AC3), filters per property (AC4), hidden
 // features and the new feature's snackbar (AC5), the legend (AC6), the
 // colors (AC7) and the guidelines (AC8). With the fake surface.
+// 2026-12-21 (S09-1, M4): the app bar's "Filters" and "Legend" are one
+// "Layers" button on the map; "Legend" is a row in its sheet.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -35,8 +37,10 @@ import '../../support/year_map_helpers.dart'
 import 'add_point_test.dart' show choose, save, typeField;
 import 'feature_sheet_test.dart' show tapSheetButton;
 
-Finder get filtersAction => find.byTooltip(MapFilterTexts.action);
-Finder get legendAction => find.byTooltip(LegendTexts.action);
+// 2026-12-21 (S09-1, M4): the filters are in "Layers", a button with its
+// word in the app bar.
+Finder get filtersAction => find.byKey(const ValueKey('map-layers'));
+Finder get legendAction => find.byKey(const ValueKey('map-open-legend'));
 Finder get filtersSheet => find.byType(MapFiltersSheet);
 Finder get filterBar => find.byKey(const ValueKey('map-filter-bar'));
 Finder get legendCard => find.byType(MapLegendCard);
@@ -211,7 +215,14 @@ void main() {
       await openFilters(tester);
 
       expect(filtersSheet, findsOneWidget);
-      expect(find.text(MapFilterTexts.title), findsOneWidget);
+      // In the sheet: "Layers" is the app bar's button's word too (S09-1).
+      expect(
+        find.descendant(
+          of: filtersSheet,
+          matching: find.text(MapFilterTexts.title),
+        ),
+        findsOneWidget,
+      );
       for (final heading in [
         MapFilterTexts.activities,
         MapFilterTexts.featureTypes,
@@ -674,7 +685,7 @@ void main() {
       await map.pump(tester);
       await openMapTab(tester);
       expect(legendCard, findsNothing);
-      await tester.tap(legendAction);
+      await openLegendFromLayers(tester);
       await tester.pumpAndSettle();
       expect(legendCard, findsOneWidget);
 
@@ -750,7 +761,7 @@ void main() {
           .save(property.id, MapFilter(year: 2024));
       await map.pump(tester);
       await openMapTab(tester);
-      await tester.tap(legendAction);
+      await openLegendFromLayers(tester);
       await tester.pumpAndSettle();
       expect(
         find.descendant(
@@ -775,7 +786,7 @@ void main() {
       final (map, _, _, _) = await hilltop();
       await map.pump(tester);
       await openMapTab(tester);
-      await tester.tap(legendAction);
+      await openLegendFromLayers(tester);
       await tester.pumpAndSettle();
       for (final swatch in tester.widgetList<ActivitySwatch>(
         find.descendant(of: legendCard, matching: find.byType(ActivitySwatch)),
@@ -902,7 +913,7 @@ void main() {
             .save(property.id, MapFilter(hiddenActivities: [Activity.census]));
         await map.pump(tester);
         await openMapTab(tester);
-        await tester.tap(legendAction);
+        await openLegendFromLayers(tester);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final close = find.widgetWithText(TextButton, LegendTexts.close);
@@ -958,7 +969,7 @@ void main() {
             .save(property.id, MapFilter(hiddenActivities: [Activity.census]));
         await map.pump(tester);
         await openMapTab(tester);
-        await tester.tap(legendAction);
+        await openLegendFromLayers(tester);
         await tester.pumpAndSettle();
         expect(legendCard, findsOneWidget);
         expect(filterBar, findsOneWidget);
@@ -1075,8 +1086,10 @@ void main() {
       await ranch.saveFilter(MapFilter(year: 2023));
       await ranch.open(tester);
       await openFilters(tester);
-      // The sheet's end, where the switch is, as S03-13 AC8 checks it.
-      await tester.drag(filtersSheet, const Offset(0, -2000));
+      // The switch scrolled into view (2026-12-21, S09-1: the legend, the
+      // zoom buttons and saved imagery follow it in "Layers", so it is no
+      // longer at the sheet's end).
+      await tester.ensureVisible(onlyWithWorkSwitch);
       await tester.pumpAndSettle();
       await uncutChips(tester);
       expect(

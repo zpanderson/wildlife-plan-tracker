@@ -13,6 +13,7 @@ class SectionCard extends StatelessWidget {
     this.action,
     required this.children,
     this.margin = EdgeInsets.zero,
+    this.padding = const EdgeInsets.all(AppSpace.cardPadding),
   });
 
   /// The heading, e.g. "Photos" or "Weather".
@@ -27,6 +28,10 @@ class SectionCard extends StatelessWidget {
   /// ([AppSpace.betweenCards]).
   final EdgeInsetsGeometry margin;
 
+  /// Space inside the card; [AppSpace.cardPadding] by default. A form of
+  /// cards may narrow it so its fields keep their width (S09-4).
+  final EdgeInsetsGeometry padding;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -34,8 +39,11 @@ class SectionCard extends StatelessWidget {
     final action = this.action;
     return Card(
       margin: margin,
+      // Its rows are the screen's, for screen readers and for what a
+      // scroll view cuts at its edge (S09-3).
+      semanticContainer: false,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpace.cardPadding),
+        padding: padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

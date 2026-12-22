@@ -16,6 +16,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart'
+    show FeatureSheet, FeatureSheetTexts;
 
 import 'fake_map_surface.dart';
 import 'test_app.dart';
@@ -231,6 +233,73 @@ class FeatureTestApp {
 
 Finder navTab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+/// A feature sheet's "Remove", which is inside "Edit" since S09-2 (M2):
+/// "Edit", then the form's "Remove", which closes the form and opens the
+/// sheet's "Remove Feeder 4?" (S05-5).
+///
+/// [settle] lets the frames run between the taps; by default until the
+/// app is idle, which a photo still being prepared never is.
+Future<void> removeFromSheet(
+  WidgetTester tester, {
+  Future<void> Function()? settle,
+}) async {
+  final idle = settle ?? () => tester.pumpAndSettle();
+  final edit = find.descendant(
+    of: find.byType(FeatureSheet),
+    matching: find.text(FeatureSheetTexts.edit),
+  );
+  // Built only once scrolled to: a long name at large text pushes the
+  // sheet's buttons below its first view.
+  await tester.scrollUntilVisible(
+    edit,
+    100,
+    scrollable: find
+        .descendant(
+          of: find.byType(FeatureSheet),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await idle();
+  await tester.tap(edit);
+  await idle();
+  final remove = find.byKey(const ValueKey('feature-form-remove'));
+  await tester.ensureVisible(remove);
+  await idle();
+  await tester.tap(remove);
+  await idle();
+}
+
+/// The property map's "Layers" button (S09-1, M4), which opens the sheet
+/// of its filters, legend, zoom buttons and saved imagery.
+Finder get mapLayersButton => find.byKey(const ValueKey('map-layers'));
+
+/// Shows the legend over the property map: "Layers", then "Legend"
+/// (S09-1, M4: the app bar's "Legend" button was retired).
+Future<void> openLegendFromLayers(WidgetTester tester) async {
+  await tester.tap(mapLayersButton);
+  await tester.pumpAndSettle();
+  final row = find.byKey(const ValueKey('map-open-legend'));
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
+/// Whether "Legend" in the property map's "Layers" can be tapped; the
+/// sheet is opened and closed again (S09-1).
+Future<bool> legendRowEnabled(WidgetTester tester) async {
+  await tester.tap(mapLayersButton);
+  await tester.pumpAndSettle();
+  final row = find.byKey(const ValueKey('map-open-legend'));
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  final enabled = tester.widget<ListTile>(row).enabled;
+  Navigator.of(tester.element(row)).pop();
+  await tester.pumpAndSettle();
+  return enabled;
+}
 
 Future<void> openMapTab(WidgetTester tester) async {
   await tester.tap(navTab('Map'));

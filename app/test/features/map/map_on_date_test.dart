@@ -7,6 +7,8 @@
 // With the fake surface; today is Nov 28, 2026, and the ranch is
 // `YearRanch`: Feeder 1 moved on Jun 14, 2024, Feeder 2 taken down on Mar 1,
 // 2024, Feeder 3 put in on May 1, 2025, Feeder 4 taken down on Apr 1, 2026.
+// 2026-12-21 (S09-2, M2): "Remove" is inside the feature sheet's "Edit";
+// removeFromSheet taps "Edit", then the form's "Remove".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -682,7 +684,7 @@ void main() {
         isTrue,
       );
       expect(
-        enabled(tester, featureSheetButton(FeatureSheetTexts.remove)),
+        enabled(tester, featureSheetButton(FeatureSheetTexts.edit)),
         isTrue,
       );
       expect(
@@ -703,7 +705,7 @@ void main() {
         isTrue,
       );
       expect(
-        enabled(tester, featureSheetButton(FeatureSheetTexts.remove)),
+        enabled(tester, featureSheetButton(FeatureSheetTexts.edit)),
         isTrue,
       );
     });

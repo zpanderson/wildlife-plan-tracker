@@ -10,8 +10,8 @@ import '../../core/domain/map/placement_texts.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/asked.dart';
 import '../../core/widgets/change_date.dart';
-import 'place_change_box.dart' show ChangeBoxCancel, changeBoxButtonHeight;
 import '../../core/widgets/destructive.dart';
+import 'place_change_box.dart' show ChangeBoxCancel, changeBoxButtonHeight;
 
 /// What "Remove Feeder 4?" (or a past year's "Change the 2023 map?")
 /// answered (S05-5 AC1, S05-14 AC1): "No longer there" from a date, "It
