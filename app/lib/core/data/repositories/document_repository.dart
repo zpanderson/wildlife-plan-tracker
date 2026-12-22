@@ -217,6 +217,27 @@ class DocumentRepository extends StampedRepository {
       (d) => OrderingTerm.asc(d.id),
     ]);
 
+  /// How many live receipts and documents each of property [propertyId]'s
+  /// entries has, by entry id; an entry with none isn't listed (S09-5).
+  Stream<Map<String, int>> watchCountsByEntry(String propertyId) {
+    final documents = db.documents;
+    final count = documents.id.count();
+    final query = db.selectOnly(documents)
+      ..addColumns([documents.logEntryId, count])
+      ..where(
+        documents.propertyId.equals(propertyId) &
+            documents.logEntryId.isNotNull() &
+            documents.deletedAt.isNull(),
+      )
+      ..groupBy([documents.logEntryId]);
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows)
+          row.read(documents.logEntryId)!: row.read(count)!,
+      },
+    );
+  }
+
   /// The entry's receipts and documents that aren't deleted, oldest first
   /// (S03-18 AC11).
   Stream<List<Document>> watchForEntry(String entryId) =>

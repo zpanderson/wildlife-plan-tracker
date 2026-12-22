@@ -281,9 +281,9 @@ void main() {
         }
         // An Entries row: date, practice, activity and amount.
         expect(textsIn(tester, entryRow(shown.first)), [
-          'Nov 7, 2026',
+          // S09-5 (2026-12-21): the practice, then one gray line.
           'Brush management',
-          'Habitat control',
+          'Nov 7 · Habitat control',
           '1 acres',
         ]);
         final button = _inside(

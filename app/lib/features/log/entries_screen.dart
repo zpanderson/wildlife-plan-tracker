@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_theme.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
+import '../../core/data/watch_providers.dart';
+import '../../core/domain/entry_list.dart';
 import '../../core/widgets/add_property_prompt.dart';
 import '../../core/widgets/count_banner.dart';
 import '../../core/widgets/entry_tile.dart';
@@ -58,14 +61,30 @@ class _PropertyEntries extends ConsumerWidget {
     } else if (rows.requireValue.isEmpty) {
       body = _Centered('No work logged in $year yet.');
     } else {
-      final list = rows.requireValue;
-      body = ListView.separated(
+      // Month headers, then the month's entries (S09-5, E1), each with its
+      // photo and receipt marks.
+      final photos =
+          ref.watch(entryPhotoCountsProvider(property.id)).value ?? const {};
+      final documents =
+          ref.watch(entryDocumentCountsProvider(property.id)).value ?? const {};
+      final items = <Widget>[
+        for (final month in entryMonths(rows.requireValue)) ...[
+          _MonthHeader(month.title),
+          for (final (i, row) in month.rows.indexed) ...[
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            EntryTile(
+              row: row,
+              photos: photos[row.entry.id] ?? 0,
+              documents: documents[row.entry.id] ?? 0,
+            ),
+          ],
+        ],
+      ];
+      body = ListView.builder(
         // Room below the last row for the "Log work" button.
         padding: const EdgeInsets.only(top: 8, bottom: 96),
-        itemCount: list.length,
-        separatorBuilder: (_, _) =>
-            const Divider(height: 1, indent: 16, endIndent: 16),
-        itemBuilder: (_, index) => EntryTile(row: list[index]),
+        itemCount: items.length,
+        itemBuilder: (_, index) => items[index],
       );
     }
     // Its own messenger, so "Entry saved" shows in this Scaffold, above
@@ -88,6 +107,23 @@ class _PropertyEntries extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A month's header on the Entries list (S09-5): "August 2026".
+class _MonthHeader extends StatelessWidget {
+  const _MonthHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: ValueKey('entries-month-$title'),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).sectionText),
+    ),
+  );
 }
 
 class _Centered extends StatelessWidget {

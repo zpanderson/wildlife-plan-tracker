@@ -304,6 +304,12 @@ void main() {
         expect(find.text('Unplanned'), findsNothing);
         expect(find.text('Outside plan years'), findsNothing);
         // It stays on the version it was logged under.
+        // S09-6 (2026-12-21; E4): in "Record details" at the foot.
+        await tester.scrollUntilVisible(
+          find.text('Version 1'),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
         expect(find.text('Version 1'), findsOneWidget);
 
         await tester.pageBack();

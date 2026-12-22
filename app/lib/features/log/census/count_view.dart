@@ -109,6 +109,23 @@ class CountView extends ConsumerWidget {
       ?countCloudAdvice(survey.cloudCoverPct),
       ?countLengthAdvice(survey.startMinute, survey.endMinute),
     ];
+    // S09-6 (E2): the visible acres it lacks, said once at the top with
+    // "Add visible acres"; the herd figures show a dash.
+    final acresAdvice = countAcresAdvice(
+      route,
+      visibleAcres: acres?.visibleAcres,
+    );
+    final addAcres =
+        one != null &&
+        offersAddVisibleAcres(
+          route,
+          routeDeleted: lines.single.deletedAt != null,
+          acres: acres,
+        );
+    final rest = [
+      for (final a in advice)
+        if (a != acresAdvice) a,
+    ];
     final list = species.value;
     final counts = list == null
         ? const <String>[]
@@ -116,6 +133,19 @@ class CountView extends ConsumerWidget {
     return _CountPart(
       heading: heading,
       children: [
+        if (acresAdvice != null && advice.contains(acresAdvice))
+          Padding(
+            key: const ValueKey('count-view-acres'),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AdviceView(acresAdvice),
+                // S07-24: a deleted route offers no button.
+                if (addAcres) AddVisibleAcresButton(featureId: one.id),
+              ],
+            ),
+          ),
         if (time != null)
           _line(context, time, key: const ValueKey('count-view-time')),
         if (lines.isEmpty)
@@ -149,23 +179,13 @@ class CountView extends ConsumerWidget {
           for (final (i, line)
               in (counts.isEmpty ? const [nothingCountedText] : counts).indexed)
             _line(context, line, key: ValueKey('entry-census-line-$i')),
-        if (advice.isNotEmpty)
+        if (rest.isNotEmpty)
           Padding(
             key: const ValueKey('count-view-advice'),
             padding: const EdgeInsets.only(top: 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final a in advice) AdviceView(a),
-                // S07-24: a deleted route offers no button.
-                if (one != null &&
-                    offersAddVisibleAcres(
-                      route,
-                      routeDeleted: lines.single.deletedAt != null,
-                      acres: acres,
-                    ))
-                  AddVisibleAcresButton(featureId: one.id),
-              ],
+              children: [for (final a in rest) AdviceView(a)],
             ),
           ),
         // S07-12 AC1, AC2: the count's herd figures, then its season's.

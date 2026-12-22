@@ -102,18 +102,13 @@ Future<void> expectEntriesOfStep12(WidgetTester tester) async {
     for (final element in rows.evaluate())
       textsIn(tester, find.byWidget(element.widget)),
   ];
+  // S09-5 (2026-12-21): the practice, then one gray line.
   expect(first, [
-    'Nov 28, 2026',
     'Filled the deer feeder',
-    'Supplemental food',
+    'Nov 28 · Supplemental food',
     'Unplanned',
   ]);
-  expect(second, [
-    'Nov 28, 2026',
-    'Brush management',
-    'Habitat control',
-    '40 acres',
-  ]);
+  expect(second, ['Brush management', 'Nov 28 · Habitat control', '40 acres']);
   await tester.tap(navTab('Home'));
   await tester.pumpAndSettle();
 }
@@ -132,7 +127,8 @@ void main() {
       await app.pump(tester);
 
       // 1
-      expect(find.text('Add a property to get started'), findsOneWidget);
+      // S09-10 (2026-12-21; I2): Home's first run is the welcome.
+      expect(find.byKey(const ValueKey('home-welcome')), findsOneWidget);
 
       // 2
       await tapVisible(

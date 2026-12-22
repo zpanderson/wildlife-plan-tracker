@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app/app_theme.dart';
 import '../../../core/app/census_providers.dart';
 import '../../../core/domain/census/census_advice.dart' show smallAcreagesNote;
 import '../../../core/domain/census/herd_figures.dart' show censusYearOf;
+import '../../../core/domain/census/census_season.dart';
+import '../../../core/domain/census/herd_figures.dart' show HerdFigures;
 import '../../../core/domain/census/herd_texts.dart';
+import '../../../core/domain/census/species.dart' show SpeciesInfo;
 import '../../../core/widgets/advice_view.dart';
 
 /// A spotlight count's own herd figures on its Entry screen, under its
@@ -57,41 +61,139 @@ class HerdFiguresView extends ConsumerWidget {
       children: [
         herdLine(
           context,
-          herdRouteLine(run),
+          // S09-6 (E2): "No visible acres" is said once, at the top.
+          herdRouteLineOnEntry(run),
           key: const ValueKey('herd-route'),
         ),
         if (source != null)
           herdLine(context, source, key: const ValueKey('herd-acres-source')),
-        for (final (:species, :figures) in value.runFigures(entryId)) ...[
+        for (final species in _speciesOf(value, entryId)) ...[
           herdSubheading(
             context,
-            species.name,
-            key: ValueKey('herd-species-${species.key}'),
+            species.species.name,
+            key: ValueKey('herd-species-${species.species.key}'),
           ),
-          herdLine(
-            context,
-            acresPerDeerLine(figures),
-            key: ValueKey('herd-acres-per-deer-${species.key}'),
-          ),
-          if (figures.acresPerDeer.isPresent)
+          _HerdTable(year: value.year, figures: species),
+          // TPWD's note on small acreages, once beside the table.
+          if (species.count?.acresPerDeer.isPresent ?? false)
             AdviceView(
               smallAcreagesNote,
-              key: ValueKey('herd-note-${species.key}'),
+              key: ValueKey('herd-note-${species.species.key}'),
+            )
+          else if (species.season?.acresPerDeer.isPresent ?? false)
+            AdviceView(
+              smallAcreagesNote,
+              key: ValueKey('season-note-${species.species.key}'),
             ),
-          herdLine(
-            context,
-            bucksToDoesLine(figures.ratios, species),
-            key: ValueKey('herd-bucks-to-does-${species.key}'),
-          ),
-          herdLine(
-            context,
-            fawnsPerDoeLine(figures.ratios),
-            key: ValueKey('herd-fawns-per-doe-${species.key}'),
-          ),
         ],
       ],
     );
   }
+}
+
+/// A species' figures in the count and in its season (S09-6); either may
+/// be missing.
+typedef _SpeciesFigures = ({
+  SpeciesInfo species,
+  HerdFigures? count,
+  HerdFigures? season,
+});
+
+/// The deer species of the count, then the season's others (S09-6).
+List<_SpeciesFigures> _speciesOf(CensusSeason season, String entryId) {
+  final own = season.runFigures(entryId);
+  final seasonByKey = {
+    for (final shown in season.species) shown.species.key: shown,
+  };
+  return [
+    for (final (:species, :figures) in own)
+      (
+        species: species,
+        count: figures,
+        season: seasonByKey[species.key]?.figures.spotlight,
+      ),
+    for (final shown in season.species)
+      if (!own.any((o) => o.species.key == shown.species.key))
+        (species: shown.species, count: null, season: shown.figures.spotlight),
+  ];
+}
+
+/// The figures as a small table (S09-6, E2): acres per deer, bucks to
+/// does and fawns per doe, for this count and for its season.
+class _HerdTable extends StatelessWidget {
+  const _HerdTable({required this.year, required this.figures});
+
+  final int year;
+  final _SpeciesFigures figures;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final key = figures.species.key;
+    final count = figures.count;
+    final season = figures.season;
+    TableRow row(
+      String label,
+      String id,
+      String Function(HerdFigures f) value,
+    ) => TableRow(
+      children: [
+        _cell(Text(label, style: theme.secondaryText)),
+        _cell(
+          Text(
+            count == null ? noFigureCell : value(count),
+            key: ValueKey('herd-$id-$key'),
+            style: theme.bodyText,
+          ),
+        ),
+        _cell(
+          Text(
+            season == null ? noFigureCell : value(season),
+            key: ValueKey('season-$id-$key'),
+            style: theme.bodyText,
+          ),
+        ),
+      ],
+    );
+    return Table(
+      key: ValueKey('herd-table-$key'),
+      columnWidths: const {
+        0: FlexColumnWidth(1),
+        1: FlexColumnWidth(1.2),
+        2: FlexColumnWidth(1.2),
+      },
+      defaultVerticalAlignment: TableCellVerticalAlignment.top,
+      children: [
+        TableRow(
+          children: [
+            const SizedBox.shrink(),
+            _cell(Text(thisCountColumnTitle, style: theme.labelText)),
+            _cell(
+              Text(
+                seasonColumnTitle(year),
+                key: ValueKey('herd-season-column-$key'),
+                style: theme.labelText,
+              ),
+            ),
+          ],
+        ),
+        row(HerdTexts.acresPerDeer, 'acres-per-deer', acresPerDeerCell),
+        row(
+          HerdTexts.bucksToDoes,
+          'bucks-to-does',
+          (f) => bucksToDoesCell(f.ratios, figures.species),
+        ),
+        row(
+          HerdTexts.fawnsPerDoe,
+          'fawns-per-doe',
+          (f) => fawnsPerDoeCell(f.ratios),
+        ),
+      ],
+    );
+  }
+
+  Widget _cell(Widget child) =>
+      Padding(padding: const EdgeInsets.fromLTRB(0, 4, 8, 4), child: child);
 }
 
 /// A block of the herd figures: its heading, then its lines.

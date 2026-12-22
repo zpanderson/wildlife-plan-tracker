@@ -14,7 +14,8 @@ import '../../core/widgets/time_of_day_tile.dart';
 /// The screen's title, and Home's menu item (S03-4 AC1).
 const remindersScreenTitle = remindersLabel;
 
-const onlyMonthlyLabel = 'Only the monthly plan notification';
+/// S09-9 (P5): the three choices replace "Only the monthly plan
+/// notification" ([ReminderChoice]).
 const monthlyLabel = 'Monthly plan notification';
 const monthlyDayLabel = 'Day of the month';
 const monthlyTimeLabel = 'Time';
@@ -82,8 +83,9 @@ class _SettingsList extends ConsumerWidget {
     void change(ReminderSettings Function(ReminderSettings s) edit) =>
         ref.read(reminderSettingsProvider.notifier).change(edit);
     final theme = Theme.of(context);
-    final only = settings.onlyMonthly;
     final propertyId = ref.watch(currentPropertyIdProvider);
+    final choice = settings.choice;
+    final all = choice == ReminderChoice.all;
     return ListView(
       padding: padAboveSystemBar(
         context,
@@ -91,89 +93,103 @@ class _SettingsList extends ConsumerWidget {
       ),
       children: [
         const _NotificationsOff(),
-        SwitchListTile(
-          title: const Text(onlyMonthlyLabel),
-          value: only,
-          onChanged: (value) => change((s) => s.withOnlyMonthly(value)),
-        ),
-        // On while "Only the monthly plan notification" is (AC2).
-        SwitchListTile(
-          title: const Text(monthlyLabel),
-          value: settings.monthlyOn,
-          onChanged: only
-              ? null
-              : (value) => change((s) => s.copyWith(monthly: value)),
-        ),
-        ListTile(
-          title: const Text(monthlyDayLabel),
-          trailing: DropdownButton<int>(
-            key: const ValueKey('reminders-monthly-day'),
-            value: settings.monthlyDay,
-            underline: const SizedBox.shrink(),
-            items: [
-              for (var day = 1; day <= ReminderSettings.maxMonthlyDay; day++)
-                DropdownMenuItem(value: day, child: Text(ordinalDay(day))),
+        // One choice of three (S09-9, P5), stored in today's keys.
+        RadioGroup<ReminderChoice>(
+          groupValue: choice,
+          onChanged: (value) {
+            if (value != null) change((s) => s.withChoice(value));
+          },
+          child: Column(
+            children: [
+              for (final option in ReminderChoice.values)
+                RadioListTile<ReminderChoice>(
+                  key: ValueKey('reminders-choice-${option.name}'),
+                  value: option,
+                  title: Text(option.label),
+                ),
             ],
-            onChanged: (day) {
-              if (day != null) change((s) => s.copyWith(monthlyDay: day));
-            },
           ),
         ),
-        TimeOfDayTile(
-          key: const ValueKey('reminders-monthly-time'),
-          title: monthlyTimeLabel,
-          minutes: settings.monthlyTime,
-          onChanged: (time) => change((s) => s.copyWith(monthlyTime: time)),
-        ),
+        if (choice != ReminderChoice.none) ...[
+          const Divider(),
+          if (all)
+            SwitchListTile(
+              title: const Text(monthlyLabel),
+              value: settings.monthly,
+              onChanged: (value) => change((s) => s.copyWith(monthly: value)),
+            ),
+          if (settings.monthlyOn) ...[
+            ListTile(
+              title: const Text(monthlyDayLabel),
+              trailing: DropdownButton<int>(
+                key: const ValueKey('reminders-monthly-day'),
+                value: settings.monthlyDay,
+                underline: const SizedBox.shrink(),
+                items: [
+                  for (
+                    var day = 1;
+                    day <= ReminderSettings.maxMonthlyDay;
+                    day++
+                  )
+                    DropdownMenuItem(value: day, child: Text(ordinalDay(day))),
+                ],
+                onChanged: (day) {
+                  if (day != null) change((s) => s.copyWith(monthlyDay: day));
+                },
+              ),
+            ),
+            TimeOfDayTile(
+              key: const ValueKey('reminders-monthly-time'),
+              title: monthlyTimeLabel,
+              minutes: settings.monthlyTime,
+              onChanged: (time) => change((s) => s.copyWith(monthlyTime: time)),
+            ),
+          ],
+        ],
+        // The kinds, under "All reminders" only (S09-9); their values are
+        // kept while another choice is made.
+        if (all) ...[
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(windowsHeading, style: theme.textTheme.titleSmall),
+          ),
+          SwitchListTile(
+            title: const Text(windowOpensLabel),
+            value: settings.windowOpens,
+            onChanged: (value) => change((s) => s.copyWith(windowOpens: value)),
+          ),
+          SwitchListTile(
+            title: const Text(windowMidpointLabel),
+            value: settings.windowMidpoint,
+            onChanged: (value) =>
+                change((s) => s.copyWith(windowMidpoint: value)),
+          ),
+          SwitchListTile(
+            title: const Text(windowClosingLabel),
+            value: settings.windowClosing,
+            onChanged: (value) =>
+                change((s) => s.copyWith(windowClosing: value)),
+          ),
+          TimeOfDayTile(
+            key: const ValueKey('reminders-time'),
+            title: reminderTimeLabel,
+            minutes: settings.time,
+            onChanged: (time) => change((s) => s.copyWith(time: time)),
+          ),
+          const Divider(),
+          SwitchListTile(
+            title: const Text(reportDueLabel),
+            value: settings.reportDue,
+            onChanged: (value) => change((s) => s.copyWith(reportDue: value)),
+          ),
+          SwitchListTile(
+            title: const Text(choresLabel),
+            value: settings.chores,
+            onChanged: (value) => change((s) => s.copyWith(chores: value)),
+          ),
+        ],
         const Divider(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text(windowsHeading, style: theme.textTheme.titleSmall),
-        ),
-        // Disabled while only the monthly notification is on, keeping
-        // their values (AC2).
-        SwitchListTile(
-          title: const Text(windowOpensLabel),
-          value: settings.windowOpens,
-          onChanged: only
-              ? null
-              : (value) => change((s) => s.copyWith(windowOpens: value)),
-        ),
-        SwitchListTile(
-          title: const Text(windowMidpointLabel),
-          value: settings.windowMidpoint,
-          onChanged: only
-              ? null
-              : (value) => change((s) => s.copyWith(windowMidpoint: value)),
-        ),
-        SwitchListTile(
-          title: const Text(windowClosingLabel),
-          value: settings.windowClosing,
-          onChanged: only
-              ? null
-              : (value) => change((s) => s.copyWith(windowClosing: value)),
-        ),
-        TimeOfDayTile(
-          key: const ValueKey('reminders-time'),
-          title: reminderTimeLabel,
-          minutes: settings.time,
-          onChanged: (time) => change((s) => s.copyWith(time: time)),
-        ),
-        const Divider(),
-        SwitchListTile(
-          title: const Text(reportDueLabel),
-          value: settings.reportDue,
-          onChanged: only
-              ? null
-              : (value) => change((s) => s.copyWith(reportDue: value)),
-        ),
-        SwitchListTile(
-          title: const Text(choresLabel),
-          value: settings.chores,
-          onChanged: only
-              ? null
-              : (value) => change((s) => s.copyWith(chores: value)),
-        ),
         ListTile(
           title: const Text(repeatingChoresLabel),
           subtitle: propertyId == null

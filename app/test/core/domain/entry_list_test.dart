@@ -239,7 +239,7 @@ void main() {
     ];
 
     test("S01-11 AC2: Recent keeps the year's practices in newest-entry "
-        'order, at most 5', () {
+        'order, at most 3 (S09-8, L5; was 5)', () {
       final recent = recentPractices([
         'f',
         'gone',
@@ -249,7 +249,8 @@ void main() {
         'c',
         'b',
       ], practices);
-      expect(recent.map((p) => p.practiceKey), ['f', 'a', 'e', 'd', 'c']);
+      // S09-8 (2026-12-21): three, so Recent doesn't repeat the list.
+      expect(recent.map((p) => p.practiceKey), ['f', 'a', 'e']);
     });
 
     test('S01-11 AC2: with no entries there are no recent practices', () {
@@ -258,7 +259,62 @@ void main() {
         recentPractices(['x', 'a', 'a'], practices).map((p) => p.practiceKey),
         ['a'],
       );
-      expect(maxRecentPractices, 5);
+      expect(maxRecentPractices, 3);
+    });
+  });
+
+  group('S09-5: the Entries list by month (E1)', () {
+    EntryRow row(String id, DateTime start, [DateTime? end]) => EntryRow(
+      entry: EntryInfo(
+        id: id,
+        activity: Activity.census,
+        startDate: start,
+        endDate: end,
+      ),
+      dateLabel: '',
+      title: 'Spotlight counts',
+      amountLabel: null,
+      isUnplanned: false,
+      isLate: false,
+    );
+
+    test('S09-5: one gray line "Aug 12 · Census counts"; a range "Aug 12 – '
+        'Aug 14"; the month header "August 2026"', () {
+      final one = row('a', DateTime.utc(2026, 8, 12));
+      expect(one.shortDateLabel, 'Aug 12');
+      expect(one.detailLine, 'Aug 12 · Census counts');
+      expect(one.monthTitle, 'August 2026');
+      final range = row(
+        'b',
+        DateTime.utc(2026, 8, 12),
+        DateTime.utc(2026, 8, 14),
+      );
+      expect(range.shortDateLabel, 'Aug 12 – Aug 14');
+      expect(range.monthTitle, 'August 2026');
+    });
+
+    test('S09-5 (D2): a date-only value is read by its fields, so Jan 1 and '
+        'Dec 31 head their own months in every zone', () {
+      expect(row('a', DateTime.utc(2026, 1, 1)).monthTitle, 'January 2026');
+      expect(row('b', DateTime.utc(2026, 12, 31)).monthTitle, 'December 2026');
+      expect(row('b', DateTime.utc(2026, 12, 31)).shortDateLabel, 'Dec 31');
+    });
+
+    test('S09-5: entryMonths keeps the list\'s order and starts a group '
+        'wherever the month changes', () {
+      final rows = [
+        row('d', DateTime.utc(2026, 9, 3)),
+        row('c', DateTime.utc(2026, 8, 30)),
+        row('b', DateTime.utc(2026, 8, 1)),
+        row('a', DateTime.utc(2026, 3, 14)),
+      ];
+      final months = entryMonths(rows);
+      expect(
+        [for (final m in months) m.title],
+        ['September 2026', 'August 2026', 'March 2026'],
+      );
+      expect([for (final r in months[1].rows) r.entry.id], ['c', 'b']);
+      expect(entryMonths(const []), isEmpty);
     });
   });
 }

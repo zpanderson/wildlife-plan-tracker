@@ -10,7 +10,7 @@ library;
 import '../formatting.dart' show formatDate;
 import '../map/placement.dart' show readWorkDate;
 import 'census_records.dart' show CensusClassKeys;
-import 'count_texts.dart' show routeChoiceText;
+import 'count_texts.dart' show CountTexts, routeChoiceText;
 import 'herd_figures.dart';
 import 'route_rules.dart';
 import 'census_season.dart';
@@ -158,4 +158,48 @@ String lastYearLine(int year, int runs, HerdFigures figures) {
   ];
   final head = '$year season · ${_countsText(runs)}';
   return parts.isEmpty ? head : '$head: ${parts.join('; ')}';
+}
+
+// ---------------------------------------------------------------------------
+// S09-6 (ux-review.md E2): the herd figures as a small table on a count's
+// Entry screen, the count beside its season. The labels are the rows; the
+// cells hold the values alone.
+
+/// The column of the season (S09-6): "2026 season".
+String seasonColumnTitle(int year) => '$year season';
+
+/// The column of the count itself (S09-6).
+const thisCountColumnTitle = 'This count';
+
+/// A cell with no figure (S09-6).
+const noFigureCell = '—';
+
+/// [figures]' acres per deer in a table cell (S09-6): [acresPerDeerValue],
+/// but a dash for no visible acres, which the Entry screen says once at
+/// the top with "Add visible acres".
+String acresPerDeerCell(HerdFigures figures) =>
+    figures.acresPerDeer.absence == AcresPerDeerAbsence.noVisibleAcres
+    ? noFigureCell
+    : acresPerDeerValue(figures);
+
+/// Bucks to does in a cell (S09-6): "1 : 2.40 (5 bucks, 12 does)", or the
+/// two counts alone without a ratio.
+String bucksToDoesCell(HerdRatios ratios, SpeciesInfo species) {
+  final counts = _bucksAndDoes(ratios, species);
+  final ratio = ratios.bucksToDoesText;
+  return ratio == null ? counts : '$ratio ($counts)';
+}
+
+/// Fawns per doe in a cell (S09-6): "0.67", or "No does identified".
+String fawnsPerDoeCell(HerdRatios ratios) =>
+    ratios.fawnsPerDoe?.text ?? HerdTexts.noDoesIdentified;
+
+/// The count's route line on its Entry screen (S09-6): [herdRouteLine],
+/// without "· No visible acres", which the screen says once at the top.
+String herdRouteLineOnEntry(SeasonRun run) {
+  final line = herdRouteLine(run);
+  const suffix = ' · ${CountTexts.noVisibleAcres}';
+  return line.endsWith(suffix)
+      ? line.substring(0, line.length - suffix.length)
+      : line;
 }

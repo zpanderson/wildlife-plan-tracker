@@ -469,4 +469,35 @@ void main() {
       expect(counts, [0, 1]);
     });
   });
+
+  group('S09-5: photos counted by entry', () {
+    test(
+      'S09-5: each entry with live photos, by entry id; a feature\'s '
+      'photos, deleted ones and other properties\' aren\'t counted',
+      () async {
+        final other = await data.entry(propertyId);
+        final rows = await data.photos.addAll([
+          prepared(propertyId),
+          prepared(propertyId),
+          prepared(propertyId),
+        ], entryId: entryId);
+        await data.photos.addAll([prepared(propertyId)], entryId: other);
+        await data.photos.addAll([prepared(propertyId)], featureId: featureId);
+        await data.photos.softDelete([rows.first.id]);
+        final elsewhere = await data.property('Creek Place');
+        final elsewhereEntry = await data.entry(elsewhere);
+        await data.photos.addAll([
+          prepared(elsewhere),
+        ], entryId: elsewhereEntry);
+
+        expect(await data.photos.watchCountsByEntry(propertyId).first, {
+          entryId: 2,
+          other: 1,
+        });
+        expect(await data.photos.watchCountsByEntry(elsewhere).first, {
+          elsewhereEntry: 1,
+        });
+      },
+    );
+  });
 }

@@ -115,6 +115,11 @@ class _PlanView extends ConsumerWidget {
     final note = version.changeNote;
     final effectiveFrom = version.effectiveFrom;
     final unsaved = draft;
+    final preparer = preparerLabel(
+      preparedByOwner: version.preparedByOwner,
+      preparer: version.preparer,
+      owners: property.owners,
+    );
     // Not while the practices load, so it doesn't flash.
     final missing = loaded.hasValue
         ? planScreenMissingPracticesAdvice(
@@ -169,35 +174,45 @@ class _PlanView extends ConsumerWidget {
             placement: AdvicePlacement.banner,
           ),
         ],
+        // Only the details that are set; one "Add plan details" when any
+        // isn't (S09-7, P2).
         Card(
+          key: const ValueKey('plan-details'),
           margin: const EdgeInsets.only(top: 16),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SummaryRow(
-                  planYearsLabel,
-                  startYear == null
-                      ? notSetLabel
-                      : formatPlanYears(startYear, version.endYear),
-                ),
-                SummaryRow(
-                  targetSpeciesLabel,
-                  version.targetSpecies.isEmpty
-                      ? notSetLabel
-                      : version.targetSpecies.join(', '),
-                ),
-                SummaryRow(
-                  preparedByLabel,
-                  preparerLabel(
-                        preparedByOwner: version.preparedByOwner,
-                        preparer: version.preparer,
-                        owners: property.owners,
-                      ) ??
-                      notSetLabel,
-                ),
-                _DocumentRow(documents: documents),
+                if (startYear != null)
+                  SummaryRow(
+                    planYearsLabel,
+                    formatPlanYears(startYear, version.endYear),
+                  ),
+                if (version.targetSpecies.isNotEmpty)
+                  SummaryRow(
+                    targetSpeciesLabel,
+                    version.targetSpecies.join(', '),
+                  ),
+                if (preparer != null) SummaryRow(preparedByLabel, preparer),
+                if (documents.isNotEmpty) _DocumentRow(documents: documents),
+                if (startYear == null ||
+                    version.targetSpecies.isEmpty ||
+                    preparer == null ||
+                    documents.isEmpty)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: const ValueKey('add-plan-details'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: EdgeInsets.zero,
+                      ),
+                      onPressed: () =>
+                          context.push(AppRoutes.editPlan(property.id)),
+                      child: const Text(addPlanDetailsLabel),
+                    ),
+                  ),
               ],
             ),
           ),

@@ -355,13 +355,15 @@ void main() {
 
         await softDelete(app, only.id);
         await tester.pumpAndSettle();
-        expect(find.text('Add a property to get started'), findsOneWidget);
+        // S09-10 (2026-12-21; I2): Home's first run is the welcome.
+        expect(find.byKey(const ValueKey('home-welcome')), findsOneWidget);
         expect(appBarText('Home'), findsOneWidget);
         await tapTab(tester, 'Properties');
         expect(find.text('No properties yet'), findsOneWidget);
 
         await restart(app, tester);
-        expect(find.text('Add a property to get started'), findsOneWidget);
+        // S09-10 (2026-12-21; I2): Home's first run is the welcome.
+        expect(find.byKey(const ValueKey('home-welcome')), findsOneWidget);
         expect(
           find.widgetWithText(FilledButton, 'Add property'),
           findsOneWidget,

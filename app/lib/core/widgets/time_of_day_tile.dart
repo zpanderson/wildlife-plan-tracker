@@ -41,6 +41,8 @@ class TimeOfDayTile extends StatelessWidget {
       contentPadding: contentPadding,
       title: Text(title),
       subtitle: Text(formatTimeOfDay(minutes)),
+      // It can be tapped (S09-9, P4), as the count form's time fields show.
+      trailing: const Icon(Icons.schedule),
       onTap: () => _pick(context),
     );
   }

@@ -247,7 +247,8 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byType(AboutScreen), findsNothing);
-      expect(find.text('Add a property to get started'), findsOneWidget);
+      // S09-10 (2026-12-21; I2): Home's first run is the welcome.
+      expect(find.byKey(const ValueKey('home-welcome')), findsOneWidget);
     });
 
     test('QA S03-20 AC2: the imagery paragraph follows the limit it is given; '

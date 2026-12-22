@@ -310,7 +310,8 @@ void main() {
       (tester) async {
         final app = TestApp();
         await pumpApp(tester, app);
-        expect(find.text('Add a property to get started'), findsOneWidget);
+        // S09-10 (2026-12-21; I2): Home's first run is the welcome.
+        expect(find.byKey(const ValueKey('home-welcome')), findsOneWidget);
 
         await openAboutFromMenu(tester);
         expect(find.byType(AboutScreen), findsOneWidget);
