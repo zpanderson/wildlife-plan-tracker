@@ -28,12 +28,12 @@ else. The two sets share no screen.
 | S09-2 Map feature sheet: "Log work here" full width, then Edit, Move and History; Remove inside Edit; no "No practice"; coordinates small at the foot with a copy button | M | M2, M3 | Dev 1 | Todo |
 | S09-3 Property details in cards (Land, Appraisal district, Owners, Report, Documents, Map), unset rows hidden behind one "Add …" link per card | M | R1 | Dev 1 | Todo |
 | S09-4 Property form in the same cards, as collapsible sections, explanations shortened | M | R3 | Dev 1, after S09-3 | Todo |
-| S09-5 Entries list: month headers, the practice as the title, one gray line for date and activity, a photo or receipt mark with its count | M | E1 | Dev 2 | Ready for QA |
-| S09-6 Entry screen: "No visible acres" once at the top with its link; herd figures as a small table; sources as links; the record details in one gray block at the foot | M | E2, E4 | Dev 2 | Ready for QA |
-| S09-7 Plan: the top card hides unset rows behind one "Add plan details" link | S | P2 | Dev 2 | Ready for QA |
-| S09-8 Pick a practice shows each row's progress; "Recent" holds three | S | L5 | Dev 2 | Ready for QA |
-| S09-9 Reminders: one choice of three ("All reminders", "Monthly summary only", "None"); time rows show they can be tapped | S | P4, P5 | Dev 2 | Ready for QA |
-| S09-10 First run: Home names the app, says what it does in one sentence, and lists three steps (add your property, enter your plan, log work) | S | I2 | Dev 2 | Ready for QA |
+| S09-5 Entries list: month headers, the practice as the title, one gray line for date and activity, a photo or receipt mark with its count | M | E1 | Dev 2 | Done |
+| S09-6 Entry screen: "No visible acres" once at the top with its link; herd figures as a small table; sources as links; the record details in one gray block at the foot | M | E2, E4 | Dev 2 | Done |
+| S09-7 Plan: the top card hides unset rows behind one "Add plan details" link | S | P2 | Dev 2 | Done |
+| S09-8 Pick a practice shows each row's progress; "Recent" holds three | S | L5 | Dev 2 | Done |
+| S09-9 Reminders: one choice of three ("All reminders", "Monthly summary only", "None"); time rows show they can be tapped | S | P4, P5 | Dev 2 | Done |
+| S09-10 First run: Home names the app, says what it does in one sentence, and lists three steps (add your property, enter your plan, log work) | S | I2 | Dev 2 | Done |
 
 Notes:
 - **S09-1.** The single "Layers" button replaces the app bar's filter and
