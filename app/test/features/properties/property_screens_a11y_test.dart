@@ -132,14 +132,14 @@ void main() {
         find.textContaining("Travis County isn't one of this property's"),
         findsOneWidget,
       );
-      // The three owners' cards (2026-12-21, S09-4: the form's sections
-      // are cards too).
+      // The three owners' cards (2026-12-22, S09-4: in the Owners section,
+      // which draws no card of its own).
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('property-form-propertyOwners')),
           matching: find.byType(Card),
         ),
-        findsNWidgets(4),
+        findsNWidgets(3),
       );
       expect(
         find.text(

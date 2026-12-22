@@ -22,8 +22,10 @@ class PhotoStorageSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // First in the Documents card (S09-3), so no space above; the
+        // space below parts it from "Documents".
         Padding(
-          padding: const EdgeInsets.only(top: 16, bottom: 8),
+          padding: const EdgeInsets.only(bottom: 8),
           child: Semantics(
             header: true,
             child: Text(photosOnPhoneTitle, style: theme.textTheme.titleMedium),
@@ -42,6 +44,7 @@ class PhotoStorageSection extends ConsumerWidget {
             style: theme.textTheme.bodyMedium,
           ),
         ],
+        const SizedBox(height: 16),
       ],
     );
   }

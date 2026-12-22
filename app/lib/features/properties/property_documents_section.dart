@@ -89,37 +89,35 @@ class PropertyDocumentsSection extends ConsumerWidget {
     final items = ref.watch(propertyDocumentsProvider(propertyId)).value;
     if (items == null) return const SizedBox.shrink();
     final documents = ref.read(documentRepositoryProvider);
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: DocumentsSection(
-        title: propertyDocumentsTitle,
-        items: items,
-        emptyText: noPropertyDocumentsText,
-        removeTarget: propertyName,
-        onOpen: (item) => openDocumentItem(context, ref, item),
-        // Awaited: a failure says so, and the list shows what is stored
-        // (S04-34 AC5).
-        onKindChanged: (item, kind) => unawaited(
-          saveOrSay(
-            ScaffoldMessenger.maybeOf(context),
-            () => documents.setKind(item.id, kind),
-          ),
+    // In the Documents card (S09-3): the card's own padding is above it.
+    return DocumentsSection(
+      title: propertyDocumentsTitle,
+      items: items,
+      emptyText: noPropertyDocumentsText,
+      removeTarget: propertyName,
+      onOpen: (item) => openDocumentItem(context, ref, item),
+      // Awaited: a failure says so, and the list shows what is stored
+      // (S04-34 AC5).
+      onKindChanged: (item, kind) => unawaited(
+        saveOrSay(
+          ScaffoldMessenger.maybeOf(context),
+          () => documents.setKind(item.id, kind),
         ),
-        onRemove: (item) => unawaited(
-          saveOrSay(
-            ScaffoldMessenger.maybeOf(context),
-            () => documents.softDelete(item.id),
-          ),
-        ),
-        buttons: [
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: () => _add(context, ref, items.length),
-            icon: const Icon(Icons.note_add_outlined),
-            label: const Text(addDocumentLabel),
-          ),
-        ],
       ),
+      onRemove: (item) => unawaited(
+        saveOrSay(
+          ScaffoldMessenger.maybeOf(context),
+          () => documents.softDelete(item.id),
+        ),
+      ),
+      buttons: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => _add(context, ref, items.length),
+          icon: const Icon(Icons.note_add_outlined),
+          label: const Text(addDocumentLabel),
+        ),
+      ],
     );
   }
 }

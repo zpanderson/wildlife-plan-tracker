@@ -159,8 +159,9 @@ void main() {
     expect(find.textContaining('This account has no county'), findsNothing);
     expect(find.text('Jane Doe'), findsOneWidget);
     expect(find.text('John Doe'), findsOneWidget);
-    expect(find.text('No mailing address'), findsNWidgets(2));
-    expect(find.text('No phone'), findsNWidgets(2));
+    // 2026-12-22 (S09-3, D09-1): unset, so named in the Owners card's
+    // link, where each owner read "No mailing address" and "No phone".
+    expect(find.text('Add mailing address and phone'), findsOneWidget);
     // No additional counties: since S09-3 (2026-12-21, R1) the row is
     // hidden, where it read "None".
     expect(find.text('Additional counties'), findsNothing);
