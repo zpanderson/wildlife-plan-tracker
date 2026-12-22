@@ -11,16 +11,31 @@
 // 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
 // counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
 // work, with its own unit, keeps "Amount".
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx_engine/pdfrx_engine.dart' as engine;
+import 'package:wildlife_plan_tracker/app.dart' show WildlifePlanTrackerApp;
+import 'package:wildlife_plan_tracker/core/app/report_providers.dart'
+    show reportBuilderProvider;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart'
+    show databaseProvider;
+import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
+import '../support/food_plot_year.dart';
 import '../support/home_helpers.dart';
 import '../support/location_helpers.dart';
+import '../support/report_build_fakes.dart' show FakeReportBuilder;
+import '../support/report_review_helpers.dart'
+    show ReviewWorld, showInReview, tapInReview;
 import '../support/test_app.dart';
 import '../support/test_dates.dart';
 
@@ -329,4 +344,213 @@ void main() {
       },
     );
   }
+
+  // QA Sprint 10 round 1 (2026-12-22), probe 1: the owner's food plots by
+  // tapping, from Home's "Log work" to the words of the built PDF. The tap
+  // on "Build PDF" is the screen's; the build it asks for then runs for
+  // real, outside the test's fake time.
+  group('QA S10-6 (round 1): the owner\'s food plots, start to finish', () {
+    const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    late Directory tmp;
+
+    setUp(() {
+      // The build reads the app's database through a second container.
+      tmp = Directory.systemTemp.createTempSync('qa_s10_6_');
+      Directory('${tmp.path}/cache').createSync();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            pathProvider,
+            (call) async => switch (call.method) {
+              'getApplicationDocumentsDirectory' => tmp.path,
+              'getTemporaryDirectory' => '${tmp.path}/cache',
+              _ => null,
+            },
+          );
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProvider, null);
+      tmp.deleteSync(recursive: true);
+    });
+
+    testWidgets(
+      'QA S10-6 (round 1): both plantings logged with no details; the '
+      'report marks four lines; "Add details" leads to each entry, whose '
+      'crops are typed and saved, and to Fenced and Irrigated; the PDF '
+      'prints "Size: 2", one line and one sentence for each season, and no '
+      '4 in the item',
+      (tester) async {
+        useTallScreen(tester);
+        final w = ReviewWorld(now: localMoment(2026, 12, 22, 9));
+        final builder = FakeReportBuilder();
+        final ranch = await w.app.addProperty(
+          'Home Ranch',
+          county: 'Llano',
+          owners: ['Pat Smith'],
+          accountNumbers: ['R-0001'],
+        );
+        await w.app.setLastProperty(ranch.id);
+        await w.app.addPlan(ranch.id, practices: foodPlotPractices);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              ...w.overrides,
+              reportBuilderProvider.overrideWithValue(builder),
+            ],
+            child: const WildlifePlanTrackerApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Log work, twice, as v0.7.3 left it: the date and the acres.
+        for (final (practice, day, monthsBack) in [
+          ('Warm-season food plots', 12, 8),
+          ('Cool-season food plots', 3, 2),
+        ]) {
+          await tester.tap(logWorkFab());
+          await tester.pumpAndSettle();
+          await tapVisible(
+            tester,
+            find.widgetWithText(ListTile, practice).first,
+          );
+          expect(find.text('What did you plant?'), findsOneWidget);
+          await tapVisible(tester, find.byKey(const ValueKey('date-Date')));
+          Finder inPicker(Finder finder) => find.descendant(
+            of: find.byType(DatePickerDialog),
+            matching: finder,
+          );
+          for (var i = 0; i < monthsBack; i++) {
+            await tester.tap(inPicker(find.byTooltip('Previous month')));
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(inPicker(find.text('$day')));
+          await tester.pumpAndSettle();
+          await tester.tap(inPicker(find.text('OK')));
+          await tester.pumpAndSettle();
+          await tester.enterText(field('Acres'), '2');
+          await save(tester);
+        }
+        expect(await w.app.db.select(w.app.db.entryDetails).get(), isEmpty);
+        final entries = await w.app.db.select(w.app.db.logEntries).get();
+        final warm = entries.singleWhere((e) => e.startDate.month == 4);
+        final cool = entries.singleWhere((e) => e.startDate.month == 10);
+
+        // The report, from Home's card: the marks and the advice.
+        await tapVisible(tester, find.text('2026 annual report'));
+        const lines = [
+          'fenced',
+          'irrigated',
+          'cool_season.crops',
+          'warm_season.crops',
+        ];
+        for (final line in lines) {
+          final mark = find.byKey(
+            ValueKey('report-missing-${foodPlotField(line)}'),
+          );
+          await showInReview(tester, mark);
+          expect(mark, findsOneWidget, reason: line);
+        }
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Work you logged is missing details on 4 lines of the form.',
+          ),
+          findsOneWidget,
+        );
+        await tapInReview(tester, find.text('Add details'));
+
+        // Each entry: open it, type the crops, save; its row leaves.
+        Finder row(LogEntry entry) =>
+            find.byKey(ValueKey('missing-entry-${entry.id}'));
+        for (final (entry, crops) in [
+          (warm, 'Milo, cowpeas'),
+          (cool, 'Wheat, oats, clover'),
+        ]) {
+          expect(row(entry), findsOneWidget);
+          await tapVisible(tester, row(entry));
+          expect(appBarText('Edit entry'), findsOneWidget);
+          await tester.enterText(
+            find.descendant(
+              of: find.byKey(const ValueKey('detail-$cropsKey')),
+              matching: find.byType(TextFormField),
+            ),
+            crops,
+          );
+          await save(tester);
+          expect(appBarText('Missing details'), findsOneWidget);
+          expect(row(entry), findsNothing);
+        }
+
+        // Fenced and Irrigated, from the list.
+        final setup = find.byKey(
+          const ValueKey('missing-item-food.food_plots'),
+        );
+        await tapVisible(tester, setup);
+        for (final choice in ['fenced-no', 'irrigated-yes']) {
+          await tapVisible(
+            tester,
+            find.byKey(ValueKey('item-choice-${foodPlotField(choice)}')),
+          );
+        }
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey('item-editor-save')),
+        );
+        expect(setup, findsNothing);
+        expect(find.text('Nothing is missing.'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('Add details'), findsNothing);
+        expect(find.textContaining('missing details'), findsNothing);
+        expect(find.textContaining('could say more'), findsNothing);
+
+        // Build it, and read the item's words back.
+        await tester.tap(find.byKey(const ValueKey('build-pdf')));
+        await tester.pump();
+        final request = builder.requests.single;
+        final text = await tester.runAsync(() async {
+          final container = ProviderContainer(
+            overrides: [databaseProvider.overrideWithValue(w.app.db)],
+          );
+          final outcome = await container
+              .read(reportBuilderProvider)
+              .start(request)
+              .outcome;
+          expect(outcome, isA<ReportBuilt>());
+          final id = (outcome as ReportBuilt).report.row.id;
+          final pdf = await engine.PdfDocument.openFile(
+            '${tmp.path}/reports/${ranch.id}/$id.pdf',
+          );
+          final all = [
+            for (final page in pdf.pages)
+              (await page.loadSearchText(ensureLoaded: true)) ?? '',
+          ].join(' ').replaceAll(RegExp(r'\s+'), ' ');
+          await pdf.dispose();
+          container.dispose();
+          return all;
+        });
+        builder.last.end(const ReportBuildStopped());
+        await tester.pumpAndSettle();
+        final from = text!.indexOf('Food plots');
+        final item = text.substring(from, text.indexOf('Feeders', from));
+        printOnFailure(item);
+        for (final once in [
+          'Size: 2 ',
+          'Warm season annual crops: Milo, cowpeas (2 acres, Apr 12)',
+          'Cool season annual crops: Wheat, oats, clover (2 acres, Oct 3)',
+          'Warm-season food plots: 1 entry, 2 acres, Apr 12, 2026.',
+          'Cool-season food plots: 1 entry, 2 acres, Oct 3, 2026.',
+        ]) {
+          expect(once.allMatches(item), hasLength(1), reason: once);
+        }
+        expect(item, isNot(contains('4')));
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+  });
 }

@@ -10,10 +10,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/app/report_providers.dart'
+    show yearReportProvider;
+import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
 import '../../support/report_review_helpers.dart';
@@ -228,6 +232,193 @@ void main() {
         'pwd888.part3.member': ('yes', 2025),
       });
       expect(offer, findsNothing);
+    });
+  });
+
+  // QA Sprint 10 round 1 (2026-12-22), probe 3: the answers given on Edit
+  // entry by tapping, and what the review and the form's pages then hold.
+  group('QA S10-3, S10-4 (round 1): placing work and changing it', () {
+    Finder option(String key) => find.byKey(ValueKey('detail-$key'));
+    Finder itemView(String key) =>
+        find.byKey(ValueKey('report-item-view-$key'));
+
+    /// The ranch with [practice] alone in its plan and one entry of it.
+    Future<LogEntry> logged(PracticeFields practice) async {
+      w.ranch = await w.app.addProperty('Home Ranch', county: 'Llano');
+      await w.app.setLastProperty(w.ranch.id);
+      final (_, practices) = await w.app.addPlan(
+        w.ranch.id,
+        practices: [practice],
+      );
+      return w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: practices.single,
+        date: DateTime.utc(2026, 3, 1),
+        amount: 3,
+      );
+    }
+
+    /// Opens [entry]'s form, taps [options] of the checklist question [key],
+    /// types [texts], and saves.
+    Future<void> edit(
+      WidgetTester tester,
+      LogEntry entry,
+      String key,
+      List<String> options, {
+      Map<String, String> texts = const {},
+    }) async {
+      await w.push(tester, AppRoutes.editEntry(entry.id));
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(option('$key-row'));
+      for (final o in options) {
+        await tap(option('$key-$o'));
+      }
+      await tap(find.byKey(const ValueKey('detail-checklist-done')));
+      for (final MapEntry(key: question, value: text) in texts.entries) {
+        await tester.enterText(
+          find.descendant(
+            of: option(question),
+            matching: find.byType(TextFormField),
+          ),
+          text,
+        );
+      }
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
+    }
+
+    /// The form as the open report works it out.
+    FilledForm form(WidgetTester tester) => w
+        .container(tester)
+        .read(yearReportProvider((propertyId: w.ranch.id, year: 2026)))
+        .requireValue!
+        .filledForm;
+
+    testWidgets('QA S10-3 (round 1): "Coyotes, Raccoon" lands under both and '
+        'nowhere else; another animal moves it; no answer brings back "may '
+        'belong here"', (tester) async {
+      final entry = await logged(
+        PracticeFields(
+          activity: Activity.predatorControl,
+          description: 'Predator control',
+          unit: PracticeUnit.head,
+          catalogKey: 'predator_management',
+        ),
+      );
+      await open(tester);
+      const all = [
+        'coyotes',
+        'raccoon',
+        'skunk',
+        'bobcat',
+        'mountain_lion',
+        'rat_snakes',
+        'feral_cats_dogs',
+      ];
+      const maySay = 'Your plan\'s "Predator control" may belong here.';
+
+      /// The items that hold the work are exactly [placed]: on the screen,
+      /// and by the boxes the form prints. With none, all seven offer it.
+      Future<void> expectPlaced(List<String> placed) async {
+        final filled = form(tester);
+        final printed = filled.printedValues;
+        expect([
+          for (final animal in all)
+            if (printed['pwd888.predator.$animal.checked'] == 'yes') animal,
+        ], placed);
+        expect(
+          [
+            for (final item in filled.items)
+              if (item.hasWork) item.item.key,
+          ],
+          [for (final animal in placed) 'predator.$animal'],
+        );
+        expect(filled.ownLines, hasLength(placed.isEmpty ? 1 : 0));
+        final shown = itemView(
+          'predator.${placed.isEmpty ? all.first : placed.first}',
+        );
+        await showInReview(tester, shown);
+        for (final animal in all) {
+          final reason = '$animal, placed in $placed';
+          if (placed.isEmpty || placed.contains(animal)) {
+            await showInReview(tester, itemView('predator.$animal'));
+          } else {
+            expect(itemView('predator.$animal'), findsNothing, reason: reason);
+          }
+        }
+        expect(find.text(maySay), findsNWidgets(placed.isEmpty ? 7 : 0));
+      }
+
+      await expectPlaced([]);
+      await edit(tester, entry, 'predator.species', ['coyotes', 'raccoon']);
+      await expectPlaced(['coyotes', 'raccoon']);
+      await edit(tester, entry, 'predator.species', [
+        'coyotes',
+        'raccoon',
+        'bobcat',
+      ]);
+      await expectPlaced(['bobcat']);
+      await edit(tester, entry, 'predator.species', ['bobcat']);
+      await expectPlaced([]);
+    });
+
+    testWidgets('QA S10-4 (round 1): the herbicide and its rate, typed and '
+        'saved, print; once Herbicide is unchosen they are gone after Save, '
+        'don\'t print, and don\'t come back with it', (tester) async {
+      final entry = await logged(
+        PracticeFields(
+          activity: Activity.habitatControl,
+          description: 'Brush management',
+          unit: PracticeUnit.acres,
+          catalogKey: 'brush_management',
+        ),
+      );
+      await open(tester);
+      const brush = 'pwd888.habitat.brush_management';
+      Map<String, String> chemical() => {
+        for (final MapEntry(:key, :value) in form(tester).printedValues.entries)
+          if (key.startsWith('$brush.chemical')) key: value,
+      };
+      Future<Map<String, String?>> stored() async => {
+        for (final row in await w.app.db.select(w.app.db.entryDetails).get())
+          row.detailKey: row.value,
+      };
+
+      await edit(
+        tester,
+        entry,
+        'brush.method',
+        ['dozer', 'chemical'],
+        texts: {'brush.herbicide': 'Remedy Ultra', 'brush.rate': '1 qt/ac'},
+      );
+      expect(chemical(), {
+        '$brush.chemical': 'yes',
+        '$brush.chemical.kind': 'Remedy Ultra',
+        '$brush.chemical.rate': '1 qt/ac',
+      });
+
+      await edit(tester, entry, 'brush.method', ['chemical']);
+      expect(chemical(), isEmpty);
+      expect(form(tester).printedValues['$brush.mechanical.dozer'], 'yes');
+      expect(
+        form(tester).printedValues.values.where((v) => v.contains('Remedy')),
+        isEmpty,
+      );
+      expect(await stored(), {
+        'brush.method': '["dozer"]',
+        'brush.herbicide': null,
+        'brush.rate': null,
+      });
+
+      await edit(tester, entry, 'brush.method', ['chemical']);
+      expect(chemical(), {'$brush.chemical': 'yes'});
     });
   });
 }
