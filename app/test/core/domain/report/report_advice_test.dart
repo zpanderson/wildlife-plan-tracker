@@ -36,6 +36,10 @@ const revisionText =
     "not TPWD's file. Check with your appraisal district that it accepts "
     'them.';
 
+/// S10-6: what the gully work of the documents' tests leaves blank.
+const gullyMissing =
+    'Work you logged is missing details on 2 lines of the form.';
+
 final brush = planPractice(
   'brush',
   Activity.habitatControl,
@@ -415,6 +419,8 @@ void main() {
       ],
     );
     expect(_texts(reportAdvice(report, today: reportToday)), [
+      // S10-6 (2026-12-22): the gully's seed mix and total acres.
+      gullyMissing,
       "2 documents aren't on this phone and will only be listed.",
       "2 documents can't be put into the PDF and will be listed as \"Sent "
           'separately".',
@@ -433,6 +439,8 @@ void main() {
       ],
     );
     expect(_texts(reportAdvice(one, today: reportToday)), [
+      // S10-6 (2026-12-22): the gully's seed mix and total acres.
+      gullyMissing,
       "1 document isn't on this phone and will only be listed.",
       "1 document can't be put into the PDF and will be listed as \"Sent "
           'separately".',
@@ -470,12 +478,16 @@ void main() {
       document('d5', 'page.jpg'),
     ]);
     expect(_texts(reportAdvice(mixed, today: reportToday, pdfsGoIn: true)), [
+      // S10-6 (2026-12-22): the gully's seed mix and total acres.
+      gullyMissing,
       "2 documents can't be put into the PDF and will be listed as \"Sent "
           'separately".',
       revisionText,
     ]);
     // With no PDF reader (NoPdfPages), as built: the two PDFs too.
     expect(_texts(reportAdvice(mixed, today: reportToday)), [
+      // S10-6 (2026-12-22): the gully's seed mix and total acres.
+      gullyMissing,
       "4 documents can't be put into the PDF and will be listed as \"Sent "
           'separately".',
       revisionText,
@@ -485,6 +497,8 @@ void main() {
       document('d2', 'invoice.pdf'),
     ]);
     expect(_texts(reportAdvice(onlyPdfs, today: reportToday, pdfsGoIn: true)), [
+      // S10-6 (2026-12-22): the gully's seed mix and total acres.
+      gullyMissing,
       revisionText,
     ]);
     // A document not on this phone, a PDF or not, is counted by its own
@@ -498,6 +512,7 @@ void main() {
       expect(
         _texts(reportAdvice(away, today: reportToday, pdfsGoIn: pdfsGoIn)),
         [
+          gullyMissing,
           "2 documents aren't on this phone and will only be listed.",
           if (!pdfsGoIn)
             "1 document can't be put into the PDF and will be listed as "

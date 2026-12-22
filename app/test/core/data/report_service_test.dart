@@ -273,6 +273,31 @@ void main() {
       expect(await f.year(2026), [(additional, '', 2025), (member, '', 2025)]);
     });
 
+    test('S10-6: the year to start from is the latest with answers, while '
+        'a copy would fill a field, whatever the year already has', () async {
+      Future<int?> offered() =>
+          f.service.yearToStartFrom(form, f.property.id, 2026);
+      expect(await offered(), isNull);
+      // A line that a job fills, and a key this build doesn't know, don't
+      // copy.
+      await f.answer(2025, grubber, 'yes');
+      await f.answer(2025, unknown, 'yes');
+      expect(await offered(), isNull);
+      await f.answer(2024, association, 'Co-op');
+      expect(await offered(), 2024);
+      await f.answer(2025, member, 'yes');
+      await f.answer(2025, additional, '');
+      expect(await offered(), 2025);
+      // This year's other answers, and "Use the app's value", don't end it.
+      await f.answer(2026, association, 'Llano Co-op');
+      await f.answer(2026, member, null);
+      expect(await offered(), 2025);
+
+      expect(await f.start(2026), (fromYear: 2025, copied: 2));
+      expect(await offered(), isNull);
+      expect(await f.start(2026), (fromYear: 2025, copied: 0));
+    });
+
     test('S06-4 AC5: an answer with a key this build doesn\'t know is neither '
         'copied nor changed', () async {
       await f.answer(2025, unknown, 'from a newer form');

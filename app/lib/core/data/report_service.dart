@@ -7,6 +7,7 @@ import '../domain/census/count_lines.dart' show countTotals;
 import '../domain/census/route_rules.dart' show VisibilityMeasurement;
 import '../domain/census/species.dart' show SpeciesCatalog;
 import '../domain/dashboard.dart';
+import '../domain/details/work_details.dart';
 import '../domain/document_kind.dart';
 import '../domain/map/geo_point.dart';
 import '../domain/map/placements.dart' show calendarDate;
@@ -24,6 +25,7 @@ import 'database.dart';
 import 'mappers.dart';
 import 'repositories/appraisal_account_repository.dart';
 import 'repositories/completion_repository.dart';
+import 'repositories/entry_detail_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
 import 'repositories/plan_repository.dart';
@@ -72,6 +74,11 @@ class ReportService {
     clock: answers.clock,
     currentUserId: answers.currentUserId,
   );
+  late final _details = EntryDetailRepository(
+    db,
+    clock: answers.clock,
+    currentUserId: answers.currentUserId,
+  );
   late final _completions = CompletionRepository(
     db,
     clock: answers.clock,
@@ -99,6 +106,9 @@ class ReportService {
   /// rows; and [species] (the species file) and [references] (the census
   /// advice's sources) as given.
   ///
+  /// What the year's entries say about their jobs (S10-3), as stored, with
+  /// [workDetails] (the questions file) as given.
+  ///
   /// Null when there is no such property, or it is deleted.
   Future<ReportInputs?> readInputs(
     String propertyId,
@@ -108,6 +118,7 @@ class ReportService {
     CountyDirectory? counties,
     SpeciesCatalog? species,
     References? references,
+    WorkDetails? workDetails,
   }) => db.transaction(() async {
     final property =
         await (db.select(db.properties)
@@ -365,6 +376,8 @@ class ReportService {
             url: reference.url,
           ),
       },
+      entryDetails: await _details.forEntries(entryIds),
+      workDetails: workDetails,
     );
   });
 
@@ -575,34 +588,58 @@ class ReportService {
       }
       final from = await latestEarlierYear(form, propertyId, year);
       if (from == null) return null;
-      final source = await answers.getYear(propertyId, from);
-      final target = {
-        for (final row in await answers.getYear(propertyId, year))
-          row.fieldKey: row,
-      };
-      var copied = 0;
-      // By field key, then id (getYear's order): with two live rows for one
-      // key, which only a merge could leave, the first that reads as an
-      // answer is copied.
-      final done = <String>{};
-      for (final row in source) {
-        final key = row.fieldKey;
-        if (done.contains(key)) continue;
-        if (!readsAsAnswer(form, key, row.value)) continue;
-        if (!answerSpec(form, key)!.carry) continue;
-        done.add(key);
-        if (target[key]?.value != null) continue;
+      final rows = await _toCopy(form, propertyId, from: from, to: year);
+      for (final row in rows) {
         await answers.putAnswer(
           propertyId,
           year,
-          key,
+          row.fieldKey,
           row.value,
           s,
           copiedFromYear: from,
         );
-        copied++;
       }
-      return (fromYear: from, copied: copied);
+      return (fromYear: from, copied: rows.length);
     });
+  }
+
+  /// The year [startFromYear] would copy at least one answer from into
+  /// property [propertyId]'s [year]; null when it would copy nothing. While
+  /// it isn't null, "Start from 2025's answers" is offered (S06-9 AC4 as
+  /// S10-6 changed it), whatever the year already has.
+  Future<int?> yearToStartFrom(
+    FormDefinition form,
+    String propertyId,
+    int year,
+  ) => db.transaction(() async {
+    final from = await latestEarlierYear(form, propertyId, year);
+    if (from == null) return null;
+    final rows = await _toCopy(form, propertyId, from: from, to: year);
+    return rows.isEmpty ? null : from;
+  });
+
+  /// The answers of year [from] that a copy into year [to] takes: those
+  /// [form] carries whose field [to] has no value for. By field key, then
+  /// id (getYear's order): with two live rows for one key, which only a
+  /// merge could leave, the first that reads as an answer.
+  Future<List<ReportAnswer>> _toCopy(
+    FormDefinition form,
+    String propertyId, {
+    required int from,
+    required int to,
+  }) async {
+    final answered = {
+      for (final row in await answers.getYear(propertyId, to))
+        if (row.value != null) row.fieldKey,
+    };
+    final rows = <String, ReportAnswer>{};
+    for (final row in await answers.getYear(propertyId, from)) {
+      final key = row.fieldKey;
+      if (answered.contains(key) || !readsAsAnswer(form, key, row.value)) {
+        continue;
+      }
+      if (answerSpec(form, key)!.carry) rows.putIfAbsent(key, () => row);
+    }
+    return rows.values.toList();
   }
 }

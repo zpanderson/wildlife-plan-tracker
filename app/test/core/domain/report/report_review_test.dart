@@ -251,28 +251,18 @@ void main() {
   });
 
   group('S06-9 AC4: starting from last year', () {
-    test('S06-9 AC4: the year has answers only when a row reads as one', () {
-      expect(yearHasAnswers(reportOf()), isFalse);
-      expect(
-        yearHasAnswers(reportOf(answers: {'pwd888.part3.member': null})),
-        isFalse,
-      );
-      expect(
-        yearHasAnswers(reportOf(answers: {'pwd888.no.such.field': 'yes'})),
-        isFalse,
-      );
-      expect(
-        yearHasAnswers(reportOf(answers: {'pwd888.part3.member': 'no'})),
-        isTrue,
-      );
-    });
-
+    // S10-6 (2026-12-22): the test of `yearHasAnswers` went with it. The
+    // offer now shows while a copy would fill a field, not only while the
+    // year has no answer (`yearToStartFrom`, report_service_test.dart).
     test('S06-9 AC4: the offer, the menu and the messages', () {
       expect(startFromYearLabel(2025), "Start from 2025's answers");
       expect(
         startFromYearLine,
-        'Copies what usually stays the same: Part III, practice details and '
-        'Additional Information.',
+        // S10-6 (2026-12-22): a job's lines no longer copy, and the offer
+        // stays once the year has answers.
+        'Copies what usually stays the same: Part III, your setup and '
+        'Additional Information. It never changes an answer you already '
+        'have.',
       );
       expect(copyAnswersFromLabel(2025), 'Copy answers from 2025');
       expect(

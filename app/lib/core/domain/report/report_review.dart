@@ -10,11 +10,12 @@ library;
 import 'dart:math' as math;
 
 import '../formatting.dart';
-import 'answer_rules.dart';
 import 'attached_pdfs.dart';
 import 'form_definition.dart';
 import 'form_layout.dart';
+import 'fill_rules.dart' show amountsText;
 import 'form_values.dart';
+import 'missing_details.dart';
 import 'year_report.dart';
 
 // ------------------------------------------------------- the screen's parts
@@ -147,21 +148,97 @@ String partFourStatusText(List<FilledPart> activities) {
 
 /// Whether [field] prints something (S08-11): a box checked, a blank or a
 /// choice with a value.
-bool isFilledIn(FilledField field) => field.field.kind == FormFieldKind.check
-    ? field.isChecked
-    : field.value.trim().isNotEmpty;
+bool isFilledIn(FilledField field) => field.isFilledIn;
 
-/// The mark of an empty line of Part I (S08-11 A3).
+/// The mark of an empty line of Part I (S08-11 A3), and of a line of Part
+/// IV that logged work leaves blank (S10-6).
 const missingLabel = 'Missing';
+
+/// The words of [line] of [item]: the form's own label or heading, else what
+/// is asked.
+String missingLineLabel(MissingLine line, FormItem item) {
+  if (line.root case final root?) {
+    return fieldLabel(root, item, parentLabel: _labelOver(root, item.fields));
+  }
+  return line.group ?? line.words ?? item.title;
+}
+
+/// The nearest label above [field] among [fields]; null for none.
+String? _labelOver(FormFieldDef field, List<FormFieldDef> fields) {
+  String? found;
+  bool walk(List<FormFieldDef> fields, String? label) => fields.any((def) {
+    if (def.fullKey == field.fullKey) {
+      found = label;
+      return true;
+    }
+    return walk(def.fields, def.label ?? label);
+  });
+  walk(fields, null);
+  return found;
+}
+
+/// How many lines the year's logged work leaves blank (S10-6).
+int missingLineCount(FilledForm filled) =>
+    filled.items.fold(0, (count, item) => count + item.missing.length);
+
+/// Opens [missingDetailsTitle] from the advice (S10-6).
+const addDetailsLabel = 'Add details';
+
+/// The page of what is missing (S10-6; log details design 6.8): the entries
+/// to finish, then the setup lines by item.
+const missingDetailsTitle = 'Missing details';
+
+/// The page's two lists, each with a line saying what a tap does.
+const entriesToFinishTitle = 'Work you logged';
+const entriesToFinishLine = 'Open an entry to say more about the work.';
+const setupLinesTitle = 'Your setup';
+const setupLinesLine = 'These are once a year. Open one to fill it in.';
+
+/// The page once nothing is missing.
+const nothingMissingText = 'Nothing is missing.';
+
+/// "Apr 12 · Warm-season food plots · 2 acres" (log details design 6.8);
+/// "Apr 12 to Apr 14" for work of several days.
+String entryToFinishText(EntryToFinish item) {
+  final EntryToFinish(:entry, :practice) = item;
+  final first = formatMonthDay(entry.startDate);
+  final last = formatMonthDay(entry.endDate);
+  final unit = entry.unit ?? practice.unit;
+  final amount = amountsText({
+    unit: ?entry.amount,
+  }, countWord: practice.countWord);
+  return [
+    first == last ? first : '$first to $last',
+    practice.description,
+    if (amount.isNotEmpty) amount,
+  ].join(' · ');
+}
+
+/// What is still to answer: "What did you plant?", "Seed mix · How was it
+/// seeded?".
+String questionsToAnswerText(EntryToFinish item) =>
+    [for (final question in item.questions) question.label].join(' · ');
+
+/// An item's setup lines to fill in: "Fenced, Irrigated".
+String setupLinesText(FilledItem item) => [
+  for (final line in item.missing)
+    if (line.isSetup) bareLabel(missingLineLabel(line, item.item)),
+].join(', ');
+
+/// [label] without its closing ":" or ".".
+String bareLabel(String label) =>
+    label.trim().replaceAll(RegExp(r'[:.\s]+$'), '');
 
 /// Whether [item] shows open in its activity (S06-8 AC2): it has work this
 /// year (a practice filled into it, or a value worked out from the log or
-/// the map), an answer, or a practice that may belong in it. The rest are
-/// under "Not done this year (n)".
+/// the map), an answer, a practice that may belong in it, or a line that
+/// logged work leaves blank (S10-6). The rest are under "Not done this
+/// year (n)".
 bool showsOpen(FilledItem item) =>
     item.hasWork ||
     item.hasAnswer ||
     item.candidates.isNotEmpty ||
+    item.missing.isNotEmpty ||
     item.fields.any((field) => field.value.isNotEmpty);
 
 /// Whether the review shows [field] of an item in Part IV: it prints
@@ -185,13 +262,6 @@ String? choiceText(FormFieldDef field, String value) {
   }
   return null;
 }
-
-/// Whether [report]'s year has any answer (a live row whose value reads as
-/// an answer, `readsAsAnswer`): "Start from 2025's answers" shows only
-/// while it has none (S06-9 AC4).
-bool yearHasAnswers(YearReport report) => report.answers.values.any(
-  (answer) => readsAsAnswer(report.form, answer.fieldKey, answer.value),
-);
 
 /// The page to sign (S06-8 AC8; design 7): the page [pages] draws the
 /// certification's date's blank on, not the form's last page. Null when
@@ -278,14 +348,14 @@ const useAppValueLabel = "Use the app's value";
 /// The editor's Save.
 const saveAnswersLabel = 'Save';
 
-/// The offer when the year has no answers and an earlier year has (S06-9
-/// AC4): "Start from 2025's answers".
+/// The offer while an earlier year has an answer this year lacks (S06-9
+/// AC4, S10-6): "Start from 2025's answers".
 String startFromYearLabel(int year) => "Start from $year's answers";
 
 /// The offer's line.
 const startFromYearLine =
-    'Copies what usually stays the same: Part III, practice details and '
-    'Additional Information.';
+    'Copies what usually stays the same: Part III, your setup and Additional '
+    'Information. It never changes an answer you already have.';
 
 /// The screen's menu (S06-9 AC4): "Copy answers from 2025".
 String copyAnswersFromLabel(int year) => 'Copy answers from $year';

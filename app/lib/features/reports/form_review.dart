@@ -82,7 +82,7 @@ class FormReview extends StatelessWidget {
   final int? signPage;
 
   /// The year "Start from 2025's answers" offers to copy from; null when it
-  /// isn't offered (the year has answers, or no earlier year has any).
+  /// isn't offered: a copy would fill nothing (S10-6).
   final int? offerFromYear;
 
   final FormReviewActions actions;
@@ -314,7 +314,8 @@ class FormReview extends StatelessWidget {
   }
 
   /// [item]'s tile and its fields: every field when [all] (Parts I to III
-  /// and V), else those that print something or are answered (Part IV).
+  /// and V), else those that print something, are answered or are missing
+  /// (Part IV, S10-6).
   Widget _item(
     BuildContext context,
     FilledItem item, {
@@ -322,11 +323,26 @@ class FormReview extends StatelessWidget {
     required String partKey,
   }) {
     final rows = <Widget>[];
+    final missing = {for (final line in item.missing) line.first.fullKey: line};
     void walk(List<FormFieldDef> fields, int depth, String? parentLabel) {
       for (final def in fields) {
         final field = filled[def.fullKey];
+        final line = missing[def.fullKey];
+        // Several boxes left blank are one line (S10-6).
+        if (line != null && line.root == null) {
+          rows.add(
+            _MissingRow(
+              key: ValueKey('report-missing-line-${def.fullKey}'),
+              label: missingLineLabel(line, item.item),
+              fieldKey: def.fullKey,
+              depth: depth,
+            ),
+          );
+        }
         if (field != null &&
-            (all ? def.kind != FormFieldKind.unknown : showsField(field))) {
+            (all
+                ? def.kind != FormFieldKind.unknown
+                : showsField(field) || line?.root != null)) {
           rows.add(
             _FieldRow(
               field: field,
@@ -336,8 +352,11 @@ class FormReview extends StatelessWidget {
               onKeep: field.copiedFromYear == null
                   ? null
                   : () => actions.keep(field),
-              // An empty line of Part I says "Missing" (S08-11 A3).
-              missing: partKey == partOneKey && !isFilledIn(field),
+              // An empty line of Part I says "Missing" (S08-11 A3), and one
+              // that logged work leaves blank (S10-6).
+              missing:
+                  line?.root != null ||
+                  (partKey == partOneKey && !isFilledIn(field)),
             ),
           );
         }
@@ -441,7 +460,7 @@ class _FieldRow extends StatelessWidget {
   final PartTwoBox? box;
   final VoidCallback? onKeep;
 
-  /// Whether the line is empty and should be filled (S08-11 A3).
+  /// Whether the line is empty and should be filled (S08-11 A3, S10-6).
   final bool missing;
 
   @override
@@ -485,12 +504,7 @@ class _FieldRow extends StatelessWidget {
                   ),
                 ),
               Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
-              if (missing)
-                StatusPill(
-                  key: ValueKey('report-missing-${field.key}'),
-                  label: missingLabel,
-                  tone: PillTone.caution,
-                ),
+              if (missing) _MissingMark(field.key),
             ],
           ),
           if (reading != null)
@@ -525,6 +539,51 @@ class _FieldRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Missing" on the line that starts at field [fieldKey].
+class _MissingMark extends StatelessWidget {
+  const _MissingMark(this.fieldKey);
+
+  final String fieldKey;
+
+  @override
+  Widget build(BuildContext context) => StatusPill(
+    key: ValueKey('report-missing-$fieldKey'),
+    label: missingLabel,
+    tone: PillTone.caution,
+  );
+}
+
+/// Several fields that logged work leaves blank, as one line (S10-6): the
+/// form's heading over them, or what is asked, and "Missing".
+class _MissingRow extends StatelessWidget {
+  const _MissingRow({
+    super.key,
+    required this.label,
+    required this.fieldKey,
+    required this.depth,
+  });
+
+  final String label;
+
+  /// The first field's full key.
+  final String fieldKey;
+  final int depth;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(left: 16.0 * depth, top: 4, bottom: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+        ),
+        _MissingMark(fieldKey),
+      ],
+    ),
+  );
 }
 
 /// A practice that may belong in an item (S06-8 AC4, S06-9 AC7): "Your

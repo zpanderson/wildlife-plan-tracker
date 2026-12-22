@@ -17,6 +17,7 @@ import '../../core/catalog/form_file_provider.dart';
 import '../../core/catalog/form_fonts_provider.dart';
 import '../../core/catalog/references_provider.dart';
 import '../../core/catalog/species_provider.dart';
+import '../../core/catalog/work_details_provider.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/report_build_service.dart';
 import '../../core/data/repositories/report_repository.dart';
@@ -257,6 +258,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
             counties: ref.read(countyDirectoryProvider).value,
             species: ref.read(speciesCatalogProvider).value,
             references: ref.read(referencesProvider).value,
+            workDetails: ref.read(workDetailsProvider).value,
           ),
         );
     final asked = ask();
@@ -465,7 +467,6 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
   List<Widget> _review(BuildContext context, YearReport report) {
     final key = (propertyId: widget.propertyId, year: report.year);
     final pages = ref.watch(yearFormPagesProvider(key));
-    final earlier = ref.watch(earlierAnswersYearProvider(key)).value;
     final today = ref.watch(todayProvider);
     final filled = report.filledForm;
     // One answer for the advice and "The package" (S06-25 AC5).
@@ -506,16 +507,25 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     return [
       if (showBuilt) ...built,
       _heading(context, beforeYouBuildTitle),
-      ReportAdviceList(advice: advice),
+      ReportAdviceList(
+        advice: advice,
+        actions: {
+          // "Add details" (S10-6): advice, so it only opens the page.
+          ?missingDetailsAdvice(filled): (
+            label: addDetailsLabel,
+            onPressed: () => router.push(
+              AppRoutes.missingDetails(widget.propertyId, report.year),
+            ),
+          ),
+        },
+      ),
       _heading(context, theFormTitle),
       FormReview(
         filled: filled,
         year: report.year,
         pastYear: report.year < today.year,
         signPage: pages == null ? null : signPage(pages, report.form),
-        offerFromYear: earlier != null && !yearHasAnswers(report)
-            ? earlier
-            : null,
+        offerFromYear: ref.watch(startFromYearProvider(key)).value,
         openParts: _openParts,
         onPartChanged: (key, open) =>
             open ? _openParts.add(key) : _openParts.remove(key),
