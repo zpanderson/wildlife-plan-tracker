@@ -106,18 +106,90 @@ String loggedAmountText(UnitTotals totals, PracticeUnit unit) {
   return amountsText(totals, first: unit, separator: '; ');
 }
 
-/// `workSummary` (design 6.6; "Texts and labels"): "3 entries, 42.5 acres,
-/// Feb 3 to Mar 12, 2026. See Work by activity."; with no amount "2
-/// entries, Feb 3 to Mar 12, 2026. See Work by activity."; one entry on
-/// one day "1 entry, 12 acres, Feb 3, 2026. See Work by activity.". Empty
-/// with no entries.
+/// `loggedAmount` for an item with the [practices]' totals (O89): amounts
+/// are never added across practices, so when several have some, each is
+/// named with its unit: "10 acres; 5 acres".
+String practiceAmountsText(Iterable<UnitTotals> practices, PracticeUnit unit) {
+  final logged = [
+    for (final totals in practices)
+      if (loggedAmountText(totals, unit).isNotEmpty) totals,
+  ];
+  return logged.length == 1
+      ? loggedAmountText(logged.single, unit)
+      : [
+          for (final totals in logged)
+            amountsText(totals, first: unit, separator: '; '),
+        ].join('; ');
+}
+
+/// `largestAmount` with [unit] (log-details.md 6.6): [loggedAmountText] of
+/// the largest total among the [practices] in each unit.
+String largestAmountText(Iterable<UnitTotals> practices, PracticeUnit unit) {
+  final largest = <PracticeUnit, double>{};
+  for (final totals in practices) {
+    for (final MapEntry(key: unit, value: total) in totals.entries) {
+      if (total > (largest[unit] ?? 0)) largest[unit] = total;
+    }
+  }
+  return loggedAmountText(largest, unit);
+}
+
+/// One practice's work as [workSummariesText] reads it.
+typedef PracticeWork = ({
+  String description,
+  int entryCount,
+  UnitTotals totals,
+  Iterable<WorkSpan> spans,
+});
+
+/// `workSummary` (design 6.6; O89) of an item's [practices]: one with work
+/// reads as [workSummaryText]; several, one sentence each, led by the
+/// practice's description: "Warm-season food plots: 1 entry, 2 acres, Apr
+/// 12, 2026. Cool-season food plots: 1 entry, 2 acres, Oct 3, 2026. See
+/// Work by activity.". Nothing is added across them. Empty with no entries.
+String workSummariesText(Iterable<PracticeWork> practices) {
+  final worked = [
+    for (final work in practices)
+      if (work.entryCount > 0) work,
+  ];
+  return switch (worked) {
+    [] => '',
+    [final only] => workSummaryText(
+      entryCount: only.entryCount,
+      totals: only.totals,
+      spans: only.spans,
+    ),
+    _ => [
+      for (final work in worked)
+        '${work.description}: '
+            '${_workSentence(work.entryCount, work.totals, work.spans)}',
+      _seeWork,
+    ].join(' '),
+  };
+}
+
+const _seeWork = 'See Work by activity.';
+
+/// `workSummary` for one practice's work (design 6.6; "Texts and labels"):
+/// "3 entries, 42.5 acres, Feb 3 to Mar 12, 2026. See Work by activity.";
+/// with no amount "2 entries, Feb 3 to Mar 12, 2026. See Work by
+/// activity."; one entry on one day "1 entry, 12 acres, Feb 3, 2026. See
+/// Work by activity.". Empty with no entries.
 String workSummaryText({
   required int entryCount,
   required UnitTotals totals,
   required Iterable<WorkSpan> spans,
-}) {
+}) => entryCount == 0 || spans.isEmpty
+    ? ''
+    : '${_workSentence(entryCount, totals, spans)} $_seeWork';
+
+/// "3 entries, 42.5 acres, Feb 3 to Mar 12, 2026.", for at least one entry.
+String _workSentence(
+  int entryCount,
+  UnitTotals totals,
+  Iterable<WorkSpan> spans,
+) {
   final list = spans.toList();
-  if (entryCount == 0 || list.isEmpty) return '';
   var first = list.first.start;
   var last = list.first.end;
   for (final span in list) {
@@ -130,7 +202,7 @@ String workSummaryText({
     if (amounts.isNotEmpty) amounts,
     workSpanText(first, last),
   ];
-  return '${parts.join(', ')}. See Work by activity.';
+  return '${parts.join(', ')}.';
 }
 
 /// `accounts` (design 7; S06-6 AC1): the accounts in order, joined with

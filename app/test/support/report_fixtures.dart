@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
+import 'package:wildlife_plan_tracker/core/catalog/work_details_file.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
@@ -24,6 +25,11 @@ import 'placement_helpers.dart';
 /// The bundled PWD-888, read from disk.
 final FormDefinition pwd888 = parseFormDefinition(
   File('assets/forms/pwd_888.json').readAsStringSync(),
+);
+
+/// The bundled questions file, read from disk (S10-3).
+final WorkDetails bundledWorkDetails = parseWorkDetails(
+  File('assets/catalog/work_details.json').readAsStringSync(),
 );
 
 /// Today in the tests: Sep 15, 2026, a local calendar date.
@@ -104,7 +110,9 @@ ReportFeature mapFeature(String id, MapFeatureType type, int n) =>
     );
 
 /// The year's report for [year] (2026) and [today], from these inputs:
-/// [practices] in [reportVersion], or [plans] when given.
+/// [practices] in [reportVersion], or [plans] when given. [details] are the
+/// entries' stored answers, by entry id and detail key, read with the
+/// bundled questions file unless [withQuestions] is false.
 YearReport reportOf({
   List<PlannedPracticeInfo> practices = const [],
   bool withPlan = true,
@@ -120,6 +128,8 @@ YearReport reportOf({
   List<ReportFeature> features = const [],
   List<ReportPhoto> photos = const [],
   List<ReportDocument> documents = const [],
+  Map<String, Map<String, String>> details = const {},
+  bool withQuestions = true,
   FormDefinition? form,
   int year = 2026,
   DateTime? today,
@@ -155,6 +165,8 @@ YearReport reportOf({
         ),
     ],
     form: form ?? pwd888,
+    entryDetails: details,
+    workDetails: withQuestions ? bundledWorkDetails : null,
   ),
   year: year,
   today: today ?? reportToday,

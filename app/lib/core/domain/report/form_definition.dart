@@ -141,10 +141,48 @@ enum FillRuleName {
   /// Census: checked when one of the item's harvest records has `what`:
   /// `deer`, `gameBirds` (a species' form box), `age`, `weight`, `sex`,
   /// `antlerData` or `harvestDate`.
-  harvestHas;
+  harvestHas,
+
+  // What entries say about their work (S10-3; log-details.md 6.3). Each
+  // reads the entries of the item's work, or of `catalogKeys`' practices
+  // when it names them, and only those that meet `when`.
+
+  /// Checked when an entry chose one of `options` in one of `details`; with
+  /// no `options`, when one has an answer at all.
+  detailChecked,
+
+  /// Each different answer to `details` once, joined with "; ".
+  detailText,
+
+  /// A Yes or No box pair: yes when any entry says yes to `detail`.
+  detailChoice,
+
+  /// The numbers of `detail`, added.
+  detailSum,
+
+  /// One phrase per entry with an answer to `detail`, its amount and date
+  /// after it as `with` says.
+  detailEach,
+
+  /// The entries' amounts in `unit`, added.
+  amountWhere,
+
+  /// The largest of the year's totals of the item's practices in `unit`:
+  /// the size of something that stands, worked on under several practices.
+  largestAmount;
 
   /// The rule stored as [name], or null when this build doesn't know it.
   static FillRuleName? fromName(String name) => values.asNameMap()[name];
+}
+
+/// A rule's `when`: only the entries whose answer to [detail] has one of
+/// [options].
+final class FillCondition {
+  FillCondition({required this.detail, required Iterable<String> options})
+    : options = List.unmodifiable(options);
+
+  final String detail;
+  final List<String> options;
 }
 
 /// A field's `fill` rule as the file gives it. A rule this build doesn't
@@ -161,6 +199,11 @@ final class FillRule {
     this.scope,
     this.from,
     this.what,
+    this.details = const [],
+    this.options = const [],
+    this.when,
+    this.withAmount = false,
+    this.withDate = false,
   });
 
   /// The rule's name as stored.
@@ -169,7 +212,8 @@ final class FillRule {
   /// The rule, when this build knows it.
   final FillRuleName? known;
 
-  /// `loggedAmount`'s unit, as a `PracticeUnit` name (`acres`, `miles`).
+  /// The unit of `loggedAmount`, `largestAmount` and `amountWhere`, as a
+  /// `PracticeUnit` name (`acres`, `miles`).
   final String? unit;
 
   /// `workDate`'s place among the dates, from 1.
@@ -181,7 +225,8 @@ final class FillRule {
   /// `anyChecked`'s activity.
   final Activity? activity;
 
-  /// `workLogged`'s practices, when only some of the item's count.
+  /// `workLogged`'s practices, when only some of the item's count; the
+  /// practices a detail rule reads, whatever item they are in.
   final List<String> catalogKeys;
 
   /// `workSummary`'s scope: null for the item's practices, `activity` for
@@ -193,6 +238,21 @@ final class FillRule {
 
   /// `harvestHas`'s datum (`deer`, `age`, `antlerData`, …).
   final String? what;
+
+  /// The detail keys a detail rule reads (`brush.method`): one for all but
+  /// `detailChecked` and `detailText`.
+  final List<String> details;
+
+  /// `detailChecked`'s option keys; empty for any answer.
+  final List<String> options;
+
+  /// Which entries a detail rule or `amountWhere` reads; null for all.
+  final FillCondition? when;
+
+  /// `detailEach`'s `with`: whether each phrase has the entry's amount, and
+  /// its date.
+  final bool withAmount;
+  final bool withDate;
 
   @override
   String toString() => 'FillRule($name)';
@@ -283,6 +343,15 @@ final class FormFieldDef {
   String toString() => 'FormFieldDef($fullKey)';
 }
 
+/// What an entry says to be placed in an item (S10-3; D87; log-details.md
+/// 6.5): [option] chosen in [detail].
+final class ItemPlace {
+  const ItemPlace({required this.detail, required this.option});
+
+  final String detail;
+  final String option;
+}
+
 /// One item of a part: a practice line of Part IV, or a part's own lines.
 final class FormItem {
   const FormItem({
@@ -290,6 +359,7 @@ final class FormItem {
     required this.title,
     this.note,
     this.catalogKeys = const [],
+    this.placeBy,
     this.fields = const [],
   });
 
@@ -306,6 +376,10 @@ final class FormItem {
   /// mapping, P5). A practice in several items' lists may belong in any of
   /// them (design 6.6).
   final List<String> catalogKeys;
+
+  /// The answer that places an entry in this item, for one that shares its
+  /// practices with other items; null otherwise.
+  final ItemPlace? placeBy;
 
   final List<FormFieldDef> fields;
 
