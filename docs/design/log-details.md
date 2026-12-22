@@ -497,9 +497,8 @@ Also in version 3:
   with work, led by the practice's description as the plan has it, then
   "See Work by activity." once. One practice reads as today (F2).
 - `food.food_plots.size`: `largestAmount`, and `carry` (6.6).
-- Each field a job fills loses `carry` (F6) in the version that gives it
-  its rule: 184 in version 3, and the 21 of the riparian, wetland and
-  nongame items in version 4, with S10-10's placing.
+- Each of the 205 fields a job fills loses `carry` (F6). (O90: all in
+  version 3; S10-10's placing is part of v0.8.0.)
 
 "In scope" always means the entries `classifyEntries` counts toward the
 year's practices or its retired ones, as for every rule today
@@ -717,17 +716,21 @@ any kind may also have `entry_details` rows.
 | Another form, or a revised PWD-888 | New fill rules over the same answers (6.2) |
 | Play Store (NFR-*) | None |
 
-## 7. Proposed decisions
+## 7. Decisions (accepted, O90)
 
 | # | Decision | Consequences |
 | --- | --- | --- |
-| D84 *(proposed)* | A fact of one job is stored with its entry: rows of `entry_details`, one per entry and question, with a UUID v5 id from the two. `value` is the one field that changes; null means not answered. Keys are permanent and have no list CHECK. A fact of the year's standing setup is the year's answer (D50), whichever screen asks it. No fact is stored in both, and nothing worked out from details is stored. (F1; D1, D7, D17, D51, D57) | A re-dated, deleted or restored entry takes its facts with it. Two phones' answers to different questions both survive. The Entry screen and the exports have the evidence |
-| D85 *(proposed)* | What Log work asks is a bundled data file: sets of questions by catalog key, each question with a permanent key, a kind, permanent option keys and where it is asked. How answers reach a form is that form's fill rules. Code knows kinds and rules, never a practice. A key, kind, option or rule a build doesn't know is kept, not asked or filled, and never rewritten. (6.2, 6.3; D13, D16, D65) | A new question, practice or form revision is a data change. An older phone can't spoil a newer one's answers |
-| D86 *(proposed)* | Several entries make one line by the rule's own way, and none loses an entry: boxes when any says so, texts listed once each, Yes over No, numbers added only where the rule says. The year's answer wins over what entries say. Amounts are never added across practices. A field a job's answer fills is a year's fact and does not copy forward. (F2, F6; 6.4) | No "Size: 4". A form can't print last year's job. The review's answer is always the last word |
-| D87 *(proposed)* | Which item an entry's work prints in is the entry's answer first, then the practice's `item_for` answers for work that doesn't say. "May belong here" shows only for work with neither. (F3; 6.5; amends D50's amendment of 2026-12-12) | A trapping job that names coyotes ticks Coyotes with no step on the review. Work logged earlier is placed as before |
-| D88 *(proposed)* | NFR-15 for details. Every question is optional. Only a value's own shape blocks. Details missing for logged work are advice on the review, with a way to each entry, and never an error on Log work or a stop to a build. Last time's answers are offered and never filled in unasked. (6.7, 6.8, 6.10) | Logging stays as quick as today. Nothing a person didn't say is stored as theirs |
+| D84 | A fact of one job is stored with its entry: rows of `entry_details`, one per entry and question, with a UUID v5 id from the two. `value` is the one field that changes; null means not answered. Keys are permanent and have no list CHECK. A fact of the year's standing setup is the year's answer (D50), whichever screen asks it. No fact is stored in both, and nothing worked out from details is stored. (F1; D1, D7, D17, D51, D57) | A re-dated, deleted or restored entry takes its facts with it. Two phones' answers to different questions both survive. The Entry screen and the exports have the evidence |
+| D85 | What Log work asks is a bundled data file: sets of questions by catalog key, each question with a permanent key, a kind, permanent option keys and where it is asked. How answers reach a form is that form's fill rules. Code knows kinds and rules, never a practice. A key, kind, option or rule a build doesn't know is kept, not asked or filled, and never rewritten. (6.2, 6.3; D13, D16, D65) | A new question, practice or form revision is a data change. An older phone can't spoil a newer one's answers |
+| D86 | Several entries make one line by the rule's own way, and none loses an entry: boxes when any says so, texts listed once each, Yes over No, numbers added only where the rule says. The year's answer wins over what entries say. Amounts are never added across practices. A field a job's answer fills is a year's fact and does not copy forward. (F2, F6; 6.4) | No "Size: 4". A form can't print last year's job. The review's answer is always the last word |
+| D87 | Which item an entry's work prints in is the entry's answer first, then the practice's `item_for` answers for work that doesn't say. "May belong here" shows only for work with neither. (F3; 6.5; amends D50's amendment of 2026-12-12) | A trapping job that names coyotes ticks Coyotes with no step on the review. Work logged earlier is placed as before |
+| D88 | NFR-15 for details. Every question is optional. Only a value's own shape blocks. Details missing for logged work are advice on the review, with a way to each entry, and never an error on Log work or a stop to a build. Last time's answers are offered and never filled in unasked. (6.7, 6.8, 6.10) | Logging stays as quick as today. Nothing a person didn't say is stored as theirs |
 
 ## 8. For the owner
+
+Answered on 2026-12-22 (O90): all as recommended, with S10-10 moved into
+v0.8.0. D84 to D88 are accepted. `docs/backlog/sprint-10.md` holds the
+stories as built; where it and section 9 differ, it wins.
 
 | # | Question | Recommendation |
 | --- | --- | --- |
