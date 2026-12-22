@@ -374,6 +374,10 @@ void main() {
         'index route_visibility_feature',
         'table property_species',
         'index property_species_property',
+        // S10-1 (2026-12-22): the app opens it on to version 8.
+        'table entry_details',
+        'index entry_details_entry',
+        'index entry_details_property',
       });
       // Spaces and quotes aside: drift's version 7 snapshot writes
       // `properties(id)` and `PRIMARY KEY(id)` where the app's own CREATE

@@ -376,6 +376,27 @@ void main() {
     );
   });
 
+  test('S10-1: a schema 8 manifest is refused by an app at schema 7 '
+      '(v0.7.3) as made by a newer version and read by this build, and the '
+      "backup's format is still 1 (design 6.9, D56)", () {
+    final manifest = _manifest(schemaVersion: 8);
+    expect(manifest.format, 1);
+    expect(
+      () => checkBackupManifest(manifest, _minimal, schemaVersion: 7),
+      _refused(BackupProblem.newerVersion),
+    );
+    for (final version in [7, 8]) {
+      expect(
+        () => checkBackupManifest(
+          _manifest(schemaVersion: version),
+          _minimal,
+          schemaVersion: 8,
+        ),
+        returnsNormally,
+      );
+    }
+  });
+
   group('S06-20: a restore asks "newer version?" first (D56)', () {
     // The app these tests play: schema 6, backup format 1.
     const app = 6;

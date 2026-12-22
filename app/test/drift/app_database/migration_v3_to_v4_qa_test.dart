@@ -362,6 +362,10 @@ const _v7Indexes = [
   'property_species_property',
 ];
 
+/// S10-1 (2026-12-22): the table and indexes version 8 adds.
+const _v8Tables = ['entry_details'];
+const _v8Indexes = ['entry_details_entry', 'entry_details_property'];
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late SchemaVerifier verifier;
@@ -433,6 +437,7 @@ void main() {
         ..._v5Indexes,
         ..._v6Indexes,
         ..._v7Indexes,
+        ..._v8Indexes, // S10-1 (2026-12-22).
       ]..sort(),
     );
     expect(
@@ -443,6 +448,7 @@ void main() {
         ..._v5Tables,
         ..._v6Tables,
         ..._v7Tables,
+        ..._v8Tables, // S10-1 (2026-12-22).
       ]..sort(),
     );
     expect(await _names(db, 'trigger'), isEmpty);
@@ -573,6 +579,8 @@ void main() {
           ..._v6Indexes,
           ..._v7Tables,
           ..._v7Indexes,
+          ..._v8Tables, // S10-1 (2026-12-22): left out too.
+          ..._v8Indexes,
         ].contains(key))
           key: undoS061(key, value),
     };
@@ -653,7 +661,8 @@ void main() {
       await service.restore(await service.prepareRestore(zip));
       // S05-1 (2026-12-05): on to version 5. S06-1 (2026-12-08): on to version 6.
       // S07-1 (2026-12-12): on to version 7.
-      expect(await phone.db.storedSchemaVersion(), 7);
+      // S10-1 (2026-12-22): now 8.
+      expect(await phone.db.storedSchemaVersion(), 8);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       for (final table in _v3Tables) {
         if (table == 'local_settings') continue; // The phone's own.

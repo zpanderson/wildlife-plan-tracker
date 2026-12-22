@@ -171,6 +171,7 @@ void main() {
       'harvest_records',
       'route_visibility',
       'property_species',
+      'entry_details', // S10-1 (2026-12-22, D14).
     ]) {
       expect(
         tableRegistry[name].property,
@@ -281,6 +282,8 @@ void main() {
           'readings',
           'route_miles',
         },
+        // S10-1 (2026-12-22): an answer's earlier values (LOG-9, SYN-4).
+        'entry_details': {'value'},
       },
     );
   });
@@ -881,6 +884,46 @@ void main() {
       }
     });
   });
+
+  test('S10-1: entry_details is shared, names its property itself, sets the '
+      'entry and the key once, shares only value, whose history is kept, has '
+      'no merge group, and lists its four rules for the sync pass', () {
+    final spec = tableRegistry['entry_details'];
+    expect(spec.isShared, isTrue);
+    expect(spec.appendOnly, isFalse);
+    expect(spec.property, isA<OwnPropertyColumn>());
+    expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+      ...creationColumns,
+      'property_id',
+      'log_entry_id',
+      'detail_key',
+    });
+    expect(spec.columnsWith(ColumnRole.shared).toSet(), {
+      'updated_at',
+      'updated_by',
+      'deleted_at',
+      'value',
+    });
+    expect(spec.groups, isEmpty);
+    expect(spec.history, isFalse);
+    expect(spec.historyColumns, {'value'});
+    expect(spec.historyOnInsert, isFalse);
+    final rules = [for (final r in spec.rules) r.rule];
+    expect(rules, hasLength(4));
+    expect(
+      rules[0],
+      contains('derivedId([entry_details, log_entry_id, detail_key])'),
+    );
+    expect(rules[1], "property_id is the entry's");
+    expect(
+      rules[2],
+      "a live detail whose entry is deleted takes the entry's deleted_at (D3)",
+    );
+    expect(rules[3], contains('never rewritten'));
+    for (final rule in spec.rules) {
+      expect(spec.columns.keys, containsAll(rule.columns));
+    }
+  });
 }
 
 /// The set-once columns S03-7 adds beyond `id`, `created_*` and
@@ -916,4 +959,6 @@ const _setOnceSinceS037 = <String, Set<String>>{
   'harvest_records': {'log_entry_id'},
   'route_visibility': {'map_feature_id'},
   'property_species': {'species_key'},
+  // S10-1 (2026-12-22; log details design 6.1): only `value` changes.
+  'entry_details': {'log_entry_id', 'detail_key'},
 };

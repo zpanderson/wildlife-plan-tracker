@@ -338,7 +338,8 @@ Future<int> _userVersion(GeneratedDatabase db) async =>
 /// S07-1 (2026-12-12): [db] is the app's database, now at the latest
 /// version, 7; version 6's shape stays in version 7.
 Future<void> _expectVersion6Shape(GeneratedDatabase db) async {
-  expect(await _userVersion(db), 7);
+  // S10-1 (2026-12-22): now 8.
+  expect(await _userVersion(db), 8);
   for (final (table, columns, keys, checks, index) in [
     (
       'report_answers',
@@ -494,7 +495,8 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       // S07-1 (2026-12-12): the latest is 7.
-      expect(db.schemaVersion, 7);
+      // S10-1 (2026-12-22): now 8.
+      expect(db.schemaVersion, 8);
       await _expectVersion6Shape(db);
     },
   );
@@ -659,7 +661,8 @@ void main() {
   test('S06-1 AC4: the committed make-migrations files cover version 6: '
       'the schema dump and the generated version 6 helper', () {
     // S07-1 (2026-12-12): and version 7.
-    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7]);
+    // S10-1 (2026-12-22): and version 8.
+    expect(GeneratedHelper.versions, [1, 2, 3, 4, 5, 6, 7, 8]);
     expect(
       File('drift_schemas/app_database/drift_schema_v6.json').existsSync(),
       isTrue,
@@ -730,7 +733,8 @@ void main() {
       throwsA(anything),
     );
     // S07-1 (2026-12-12): the app opens it on to version 7.
-    expect(await db.storedSchemaVersion(), 7);
+    // S10-1 (2026-12-22): now 8.
+    expect(await db.storedSchemaVersion(), 8);
   });
 
   group('S06-1 AC5: a v0.5.0 backup', () {
@@ -791,7 +795,8 @@ void main() {
       final service = phone.service();
       await service.restore(await service.prepareRestore(zip));
       // S07-1 (2026-12-12): on to version 7.
-      expect(await phone.db.storedSchemaVersion(), 7);
+      // S10-1 (2026-12-22): now 8.
+      expect(await phone.db.storedSchemaVersion(), 8);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       final after = await _snapshot(phone.db, [...tables, ..._newTables]);
       for (final table in tables) {
@@ -829,7 +834,8 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       addTearDown(db.close);
       // S07-1 (2026-12-12): the app opens it on to version 7.
-      expect(await db.storedSchemaVersion(), 7);
+      // S10-1 (2026-12-22): now 8.
+      expect(await db.storedSchemaVersion(), 8);
       return db;
     }
 
@@ -858,6 +864,7 @@ void main() {
           'harvest_records',
           'route_visibility',
           'property_species',
+          'entry_details', // S10-1 (2026-12-22): and on to version 8.
         ]..sort(),
       );
       final integrity = await db

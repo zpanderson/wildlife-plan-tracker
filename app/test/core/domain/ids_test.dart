@@ -301,4 +301,25 @@ void main() {
       expect(propertySpeciesId('ab', 'c'), isNot(propertySpeciesId('a', 'bc')));
     });
   });
+
+  test('S10-1 (D84): entryDetailId is derivedId of entry_details, the entry id '
+      "and the detail key, pinned by Python's uuid5; each part counts", () {
+    const entry = '0b6f1f0e-3333-4aaa-8bbb-000000000001';
+    expect(
+      entryDetailId(entry, 'food_plot.crops'),
+      '54235653-bbcf-5bbe-9868-b292f5e9b46b',
+    );
+    expect(entryDetailId('e', 'k'), '75eac0b6-d6bd-58dc-9e42-194e939bf4fd');
+    expect(
+      entryDetailId(entry, 'food_plot.crops'),
+      derivedId(['entry_details', entry, 'food_plot.crops']),
+    );
+    expect(entryDetailId(entry, 'food_plot.crops'), matches(_uuidV5));
+    expect({
+      entryDetailId('ab', 'c'),
+      entryDetailId('a', 'bc'),
+      entryDetailId('ab', 'd'),
+      censusSurveyId('ab'),
+    }, hasLength(4));
+  });
 }

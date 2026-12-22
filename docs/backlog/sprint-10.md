@@ -20,7 +20,7 @@ prints a date); CI runs the full suite.
 
 | Story | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- |
-| S10-1 Schema v8: `entry_details`, its repository, its writes inside the entry's transaction (plain and census), delete and restore, the registry | M | §6.1, 6.10, 6.11 | Dev 1 | Todo |
+| S10-1 Schema v8: `entry_details`, its repository, its writes inside the entry's transaction (plain and census), delete and restore, the registry | M | §6.1, 6.10, 6.11 | Dev 1 | Ready for QA |
 | S10-2 The questions file, its parser and the pure functions over it | M | §5, 6.2 | Dev 2 | Todo |
 | S10-3 The form worked out from details, with an entry's answer placing its work (S10-10) and amounts never added across practices | L | §4 F2, F3, F6; §5; 6.3 to 6.6 | Dev 2, after S10-1 and S10-2 | Todo |
 | S10-4 Log work asks: the plain form, each census form, and Edit entry | L | §6.7, 6.10 | Dev 1, after S10-1 and S10-2 | Todo |
@@ -51,6 +51,15 @@ prints §6.6's "After" column, with "Size: 2".
 - A typed count word for hand-entered practices, nest boxes, sync.
 
 ## Handoffs
+
+### S10-1 (Dev 1, 2026-12-22)
+
+- **Built.** Schema 8: `entry_details`, its indexes (`entry_details_entry`, `entry_details_property`), `from7To8`, `entryDetailId`, the registry entry, and `core/domain/detail_values.dart` (each kind's one written form and 6.10's checks).
+- **Writing.** `EntryService.add` and `update`, and `CensusService.add`, `start` and `update`, take `detailChanges: DetailChanges(opened, now, kinds)`. A key absent from `now` is left as stored; null or blank clears. Delete and restore take the details along.
+- **Reading.** `entryDetailRepositoryProvider`: `watchForEntry(id)` and `forEntries(ids)` (an empty map for an entry with none). Values come as stored, unreadable ones too.
+- **Assumed.** `kinds` is passed beside the map, because 6.10's checks need each question's kind and the seam's map has none; a changed answer with no kind is refused. Numbers lose needless zeros (`2.50` is stored `2.5`). The row class is `EntryDetailRow`, as `EntryDetail` was taken.
+- **For S10-3.** Add `db.entryDetails` to `reportTables` (`report_providers.dart`), or the review won't refresh when an answer changes.
+- **Verify.** `migration_v7_to_v8_test.dart` (a v7 file with entries; stopped at each statement; a v0.7.3 backup restored), `entry_detail_repository_test.dart`, `detail_values_test.dart`. 1,381 focused tests pass in UTC, with every schema-version pin moved to 8; the full suite was not run.
 
 ## Open questions
 

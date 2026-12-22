@@ -4,24 +4,28 @@ import 'attachment_service.dart';
 import 'database.dart';
 import 'repositories/census_survey_repository.dart';
 import 'repositories/document_repository.dart';
+import 'repositories/entry_detail_repository.dart';
 import 'repositories/entry_feature_repository.dart';
 import 'repositories/harvest_record_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/photo_repository.dart';
 
 export 'attachment_service.dart' show DocumentChanges;
+export 'repositories/entry_detail_repository.dart'
+    show DetailChanges, DetailValueKind;
 export 'repositories/photo_repository.dart' show PhotoChanges;
 
 /// What [EntryService.update] did.
 typedef EntryUpdate = ({LogEntry entry, bool changed});
 
 /// Saves a log entry with the map features it names (S03-10 AC8; O9, M1,
-/// D19), its photos (S03-16 AC3) and its receipts and documents (S03-18
-/// AC2; D10: a service owns a write across repositories), and deletes and
-/// restores it with them and with its census survey, lines or harvest
-/// record (S03-16 AC13, S03-18 AC7, S07-4 AC6, D3, D57).
+/// D19), its photos (S03-16 AC3), its receipts and documents (S03-18 AC2)
+/// and what was said about the job (S10-1, D84; D10: a service owns a write
+/// across repositories), and deletes and restores it with them and with its
+/// census survey, lines or harvest record (S03-16 AC13, S03-18 AC7, S07-4
+/// AC6, D3, D57).
 class EntryService {
-  /// [photos], [documents], [surveys] and [harvests] default to
+  /// [photos], [documents], [surveys], [harvests] and [details] default to
   /// repositories on [db] that stamp as [entries] does and report to the
   /// same change sink.
   EntryService({
@@ -32,7 +36,16 @@ class EntryService {
     DocumentRepository? documents,
     CensusSurveyRepository? surveys,
     HarvestRecordRepository? harvests,
-  }) : surveys =
+    EntryDetailRepository? details,
+  }) : details =
+           details ??
+           EntryDetailRepository(
+             db,
+             clock: entries.clock,
+             currentUserId: entries.currentUserId,
+             changeSink: entries.changeSink,
+           ),
+       surveys =
            surveys ??
            CensusSurveyRepository(
              db,
@@ -72,13 +85,15 @@ class EntryService {
   final DocumentRepository documents;
   final CensusSurveyRepository surveys;
   final HarvestRecordRepository harvests;
+  final EntryDetailRepository details;
 
   /// Stores a new entry from [fields], then links it to [featureIds] and
   /// stores its [newPhotos] (with the captions and settings in
-  /// [photoChanges]), in one transaction. When any fails its checks
-  /// ([LogEntryRepository.add], [EntryFeatureRepository.setFeatures],
-  /// [PhotoRepository.addAll]), it throws their error and nothing is
-  /// written.
+  /// [photoChanges]) and its answers ([detailChanges]), in one transaction.
+  /// When any fails its checks ([LogEntryRepository.add],
+  /// [EntryFeatureRepository.setFeatures], [PhotoRepository.addAll],
+  /// [EntryDetailRepository.applyChanges]), it throws their error and
+  /// nothing is written.
   ///
   /// [loggedPosition] is where the phone was, stored with the entry in the
   /// same transaction (S03-19 AC2).
@@ -87,6 +102,7 @@ class EntryService {
     Iterable<String> featureIds = const [],
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    DetailChanges detailChanges = DetailChanges.none,
     LoggedFix? loggedPosition,
   }) => db.transaction(() async {
     final entry = loggedPosition == null
@@ -108,21 +124,25 @@ class EntryService {
       propertyId: entry.propertyId,
       entryId: entry.id,
     );
+    await details.applyChanges(entry.id, detailChanges);
     return entry;
   });
 
   /// Updates entry [id] from [fields], makes its live links exactly
-  /// [featureIds], and applies [photoChanges], in one transaction. Returns
-  /// the entry and whether anything changed: its fields (it was stamped),
-  /// its links or its photos. Links are recorded in `changes` by the link
-  /// rows; a change of links or photos alone leaves the entry's
-  /// `updated_at` as it was (S03-7 AC5, S03-16 AC4, Q71).
+  /// [featureIds], and applies [photoChanges], [documentChanges] and
+  /// [detailChanges], in one transaction. Returns the entry and whether
+  /// anything changed: its fields (it was stamped), its links, its photos,
+  /// its documents or its answers. Links and answers are recorded in
+  /// `changes` by their own rows; a change of those or of photos alone
+  /// leaves the entry's `updated_at` as it was (S03-7 AC5, S03-16 AC4,
+  /// S10-1, Q71).
   Future<EntryUpdate> update(
     String id,
     EntryFields fields, {
     required Iterable<String> featureIds,
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    DetailChanges detailChanges = DetailChanges.none,
   }) => db.transaction(() async {
     final before = await entries.getEntry(id);
     final entry = await entries.update(id, fields);
@@ -137,6 +157,7 @@ class EntryService {
       propertyId: entry.propertyId,
       entryId: id,
     );
+    final detailsChanged = await details.applyChanges(id, detailChanges);
     final entryChanged =
         before == null || !entry.updatedAt.isAtSameMomentAs(before.updatedAt);
     return (
@@ -145,14 +166,15 @@ class EntryService {
           entryChanged ||
           linksChanged ||
           !photoChanges.isEmpty ||
-          !documentChanges.isEmpty,
+          !documentChanges.isEmpty ||
+          detailsChanged,
     );
   });
 
-  /// Marks entry [id] deleted with its photos, receipts and documents, and
-  /// its census survey with its live lines or its harvest record, all with
-  /// the same `deleted_at`, in one transaction (S03-16 AC13, S07-4 AC6,
-  /// Q63, D3). Their files stay (S03-15 AC10). Returns the delete, for
+  /// Marks entry [id] deleted with its photos, receipts and documents, its
+  /// details, and its census survey with its live lines or its harvest
+  /// record, all with the same `deleted_at`, in one transaction (S03-16
+  /// AC13, S07-4 AC6, S10-1, Q63, D3). Their files stay (S03-15 AC10). Returns the delete, for
   /// [restore], or null when the entry is already deleted or doesn't
   /// exist.
   Future<EntryDeletion?> softDelete(String id) => db.transaction(() async {
@@ -162,6 +184,7 @@ class EntryService {
       await documents.softDeleteForEntry(id, deletion.deletedAt);
       await surveys.softDeleteForEntry(id, deletion.deletedAt);
       await harvests.softDeleteForEntry(id, deletion.deletedAt);
+      await details.softDeleteForEntry(id, deletion.deletedAt);
     }
     return deletion;
   });
@@ -181,6 +204,7 @@ class EntryService {
       await documents.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
       await surveys.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
       await harvests.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
+      await details.restoreDeletedWith(deletion.entryId, deletion.deletedAt);
     }
     return restored;
   });

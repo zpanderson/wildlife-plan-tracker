@@ -38,9 +38,10 @@ final class CensusFormValues {
 
 /// Saves a census record (S07-4; CEN-8, D57, D58; census design 6.4): its
 /// entry, through the same entry write as any entry's ([EntryService]),
-/// its survey or harvest record, its links, its count lines, its photos
-/// and documents, in one transaction (D10: a service owns a write across
-/// repositories). It writes the tally's taps, too (D62).
+/// its survey or harvest record, its links, its count lines, its photos,
+/// its documents and the answers about the job, in one transaction (D10: a
+/// service owns a write across repositories). It writes the tally's taps,
+/// too (D62).
 ///
 /// Every refused write is a [WriteRefused] (D45): `invalid` for a value
 /// out of shape (the entry's rules and S07-3 AC12's, run again here and in
@@ -76,7 +77,9 @@ class CensusService {
   /// time as any entry's, LOG-14), linked to [featureIds], with its photos
   /// and documents; the detail row from [detail], with the id derived from
   /// the entry's and the entry's `property_id`; and for a survey, a line
-  /// for each of [counts] above zero, each a UUID v4. All in one
+  /// for each of [counts] above zero, each a UUID v4. [detailChanges] are
+  /// the answers to what Log work asks about the job (D84), stored with the
+  /// entry; they are apart from the [detail] row. All in one
   /// transaction: when any write is refused or throws, nothing is written.
   Future<CensusRecord> add(
     EntryFields entry,
@@ -85,6 +88,7 @@ class CensusService {
     Map<CountKey, int> counts = const {},
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    DetailChanges detailChanges = DetailChanges.none,
     LoggedFix? loggedPosition,
   }) async {
     _checkCounts(detail, counts);
@@ -97,6 +101,7 @@ class CensusService {
         featureIds: featureIds,
         photoChanges: photoChanges,
         documentChanges: documentChanges,
+        detailChanges: detailChanges,
         loggedPosition: loggedPosition,
       );
       final detailId = await _addDetail(saved.id, detail, counts);
@@ -116,6 +121,7 @@ class CensusService {
     Map<CountKey, int> counts = const {},
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    DetailChanges detailChanges = DetailChanges.none,
     LoggedFix? loggedPosition,
   }) async {
     if (survey.startMinute == null) {
@@ -128,6 +134,7 @@ class CensusService {
       counts: counts,
       photoChanges: photoChanges,
       documentChanges: documentChanges,
+      detailChanges: detailChanges,
       loggedPosition: loggedPosition,
     );
   }
@@ -170,7 +177,8 @@ class CensusService {
   /// - the entry's fields that differ, over the entry as stored, through
   ///   [LogEntryRepository.update]; none differ, no entry write;
   /// - the links added and removed, the entry's other features untouched;
-  /// - [photoChanges] and [documentChanges];
+  /// - [photoChanges], [documentChanges] and the answers about the job that
+  ///   changed ([detailChanges], D84);
   /// - the detail row's fields that differ; with none when the form opened
   ///   (the row "Add counts or a harvest record" on a saved plain entry),
   ///   the detail row as [addDetail] adds it, after the entry's fields;
@@ -190,6 +198,7 @@ class CensusService {
     required CensusFormValues now,
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    DetailChanges detailChanges = DetailChanges.none,
   }) => db.transaction(() async {
     final stored = await _entries.getEntry(entryId);
     if (stored == null) {
@@ -210,6 +219,10 @@ class CensusService {
       propertyId: entry.propertyId,
       entryId: entryId,
     );
+    final answersChanged = await entryService.details.applyChanges(
+      entryId,
+      detailChanges,
+    );
     final detailChanged = await _applyDetail(entryId, opened, now);
     final countsChanged = await _applyCounts(entryId, opened, now);
     return (
@@ -219,6 +232,7 @@ class CensusService {
           linksChanged ||
           !photoChanges.isEmpty ||
           !documentChanges.isEmpty ||
+          answersChanged ||
           detailChanged ||
           countsChanged,
     );

@@ -14,6 +14,8 @@ import 'package:wildlife_plan_tracker/core/data/attachment_service.dart'
     show DocumentChanges;
 import 'package:wildlife_plan_tracker/core/data/census_service.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/entry_detail_repository.dart'
+    show DetailChanges;
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart'
     show EntryFields;
@@ -211,6 +213,7 @@ class HeldCensus extends CensusService {
     Map<CountKey, int> counts = const {},
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    DetailChanges detailChanges = DetailChanges.none,
     LoggedFix? loggedPosition,
   }) async {
     if (startFails case final error?) throw error;
@@ -221,6 +224,7 @@ class HeldCensus extends CensusService {
       counts: counts,
       photoChanges: photoChanges,
       documentChanges: documentChanges,
+      detailChanges: detailChanges,
       loggedPosition: loggedPosition,
     );
   }

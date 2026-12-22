@@ -25,6 +25,7 @@ import 'report_service.dart';
 import 'repositories/appraisal_account_repository.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
+import 'repositories/entry_detail_repository.dart';
 import 'repositories/entry_feature_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
@@ -275,6 +276,17 @@ final entryServiceProvider = Provider<EntryService>(
     entryFeatures: ref.watch(entryFeatureRepositoryProvider),
     photos: ref.watch(photoRepositoryProvider),
     documents: ref.watch(documentRepositoryProvider),
+    details: ref.watch(entryDetailRepositoryProvider),
+  ),
+);
+
+/// What a person said about each job (S10-1, D84). It is written through
+/// [entryServiceProvider] and [censusServiceProvider], with the entry.
+final entryDetailRepositoryProvider = Provider<EntryDetailRepository>(
+  (ref) => EntryDetailRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
   ),
 );
 
