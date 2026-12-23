@@ -354,6 +354,46 @@ String packageCountsText({required int photos, required int documents}) =>
     '${formatNumber(photos)} ${photos == 1 ? 'photo' : 'photos'}, '
     '${formatNumber(documents)} ${documents == 1 ? 'document' : 'documents'}';
 
+/// What the report leaves out of the map places' photos (S12-4, D93): "8
+/// photos of map places are not included". Null with none.
+String? leftOutPhotosText(YearReport report) {
+  final count = report.leftOutPlacePhotos.fold(
+    0,
+    (sum, place) => sum + place.photos.length,
+  );
+  return switch (count) {
+    0 => null,
+    1 => '1 photo of a map place is not included',
+    _ => '${formatNumber(count)} photos of map places are not included',
+  };
+}
+
+/// Under [leftOutPhotosText]'s list: how to put one in.
+const leftOutPhotosHelp =
+    'Open a photo and turn on "Include in report" to add it.';
+
+/// A place in that list, under its name: "2 photos".
+String placePhotosText(int count) =>
+    count == 1 ? '1 photo' : '${formatNumber(count)} photos';
+
+/// What it leaves out of the property's own documents: "2 property
+/// documents are not included". With all of them in, it says that, so the
+/// list can still take one out. Null when the property has none.
+String? leftOutDocumentsText(YearReport report) {
+  if (report.propertyDocuments.isEmpty) return null;
+  return switch (report.leftOutDocuments.length) {
+    0 => 'All property documents are included',
+    1 => '1 property document is not included',
+    final count => '${formatNumber(count)} property documents are not included',
+  };
+}
+
+/// Under [leftOutDocumentsText]'s list.
+const leftOutDocumentsHelp = 'Check a document to include it.';
+
+/// For a plan with files of its own (S12-4).
+const planFilesLeftOutText = "The plan's own files are never included.";
+
 /// "About 12 MB": [bytes] in whole megabytes (1,000,000 bytes, as the
 /// advice rounds them), at least 1.
 String aboutSizeText(int bytes) =>

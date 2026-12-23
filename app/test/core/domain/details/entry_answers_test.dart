@@ -222,6 +222,23 @@ void main() {
       }
     });
 
+    test('S12-2: a mark about the entry itself is not an answer, this '
+        "build's or a newer one's", () {
+      expect(
+        EntryAnswers.of(bundledWorkDetails, {
+          'entry.amount_from': 'places',
+          'entry.from_a_newer_build': 'x',
+        }),
+        isNull,
+      );
+      final said = EntryAnswers.of(bundledWorkDetails, {
+        'entry.amount_from': 'places',
+        'food_plot.crops': 'Milo',
+      })!;
+      expect(said.unread, 0);
+      expect(said.text, 'What did you plant? Milo.');
+    });
+
     test('S11-3: nothing to show is null: no answers, only hidden ones, or '
         'no questions file', () {
       expect(EntryAnswers.of(bundledWorkDetails, const {}), isNull);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import '../../core/app/census_providers.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/catalog/work_details_provider.dart';
 import '../../core/data/attachment_service.dart' show DocumentChanges;
@@ -33,12 +35,16 @@ import '../../core/domain/census/census_texts.dart';
 import '../../core/domain/document_kind.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
+import '../../core/domain/details/entry_marks.dart';
 import '../../core/domain/details/last_time.dart';
 import '../../core/domain/details/work_details.dart';
 import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
+import '../../core/domain/map/amount_source.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/logged_site.dart';
+import '../../core/domain/map/map_feature.dart' show MapFeatureInfo;
+import '../../core/domain/map/picked_places.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_location.dart';
@@ -65,10 +71,13 @@ import 'census/census_part.dart';
 import 'census/census_parts.dart';
 import 'census/kind_choice_sheet.dart';
 import 'census/tally_screen.dart' show replaceWithTally;
+import 'add_place_button.dart';
 import 'detail_questions.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
+import 'place_picker.dart';
+import 'places_field.dart';
 import 'setup_row.dart';
 import '../../core/widgets/destructive.dart';
 
@@ -166,7 +175,10 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       }
       final proposals = _censusProposals(propertyId, practice.activity);
       final details = ref.watch(workDetailsProvider);
-      if (proposals == null || !_isRead(details)) return const _Message(null);
+      final catalog = ref.watch(catalogProvider);
+      if (proposals == null || !_isRead(details) || !_isRead(catalog)) {
+        return const _Message(null);
+      }
       _keep(propertyId, year);
       return _EntryForm(
         key: ValueKey('log-$key'),
@@ -175,6 +187,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         plans: plans,
         planned: _plannedOf(practice),
         details: details.value?.setFor(practice.catalogKey),
+        places: _placesOf(catalog.value, _plannedOf(practice)),
         activity: practice.activity,
         featureIds: {?widget.mapFeatureId},
         proposals: proposals,
@@ -226,10 +239,19 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   }
 }
 
-/// Whether the questions file has been read, or can't be: then the form
-/// opens without questions (S10-4), as for a practice with none.
-bool _isRead(AsyncValue<WorkDetails> details) =>
-    details.hasValue || details.hasError;
+/// Whether a data file has been read, or can't be: then the form opens
+/// without its questions (S10-4) or its places (S12-2), as for a practice
+/// with none.
+bool _isRead(AsyncValue<Object> file) => file.hasValue || file.hasError;
+
+/// What [practice] picks beside its amount (S12-2); null for none, and for
+/// census work, whose forms have their own Route field and "Location on
+/// map".
+PracticePlaces? _placesOf(Catalog? catalog, _Planned practice) {
+  if (catalog == null || practice.activity == Activity.census) return null;
+  final key = practice.catalogKey;
+  return placesFor(key == null ? null : catalog.byKey(key), practice.unit);
+}
 
 /// The "Log work" form's title.
 const _logWorkTitle = 'Log work';
@@ -303,6 +325,7 @@ class EditEntryScreen extends ConsumerWidget {
     // And what was said about the job (S10-4), with the questions.
     final answers = ref.watch(entryAnswersProvider(entryId));
     final details = ref.watch(workDetailsProvider);
+    final catalog = ref.watch(catalogProvider);
     if (plans.hasError ||
         linked.hasError ||
         photos.hasError ||
@@ -317,32 +340,35 @@ class EditEntryScreen extends ConsumerWidget {
         !documents.hasValue ||
         !census.hasValue ||
         !answers.hasValue ||
-        !_isRead(details)) {
+        !_isRead(details) ||
+        !_isRead(catalog)) {
       return const _Message(null, title: EntryTexts.editTitle);
     }
     final key = saved.practiceKey;
     final latest = key == null ? null : plans.requireValue.latestPractice(key);
+    final _Planned? planned = key == null
+        ? null
+        : (
+            practiceKey: key,
+            description:
+                latest?.description ??
+                saved.description ??
+                saved.activity.label,
+            activity: saved.activity,
+            unit: saved.unit ?? latest?.unit,
+            catalogKey: latest?.catalogKey,
+            countWord: latest?.countWord,
+          );
     return _EntryForm(
       key: ValueKey('edit-${saved.id}'),
       propertyId: saved.propertyId,
       year: saved.startDate.year,
       plans: plans.requireValue,
-      planned: key == null
-          ? null
-          : (
-              practiceKey: key,
-              description:
-                  latest?.description ??
-                  saved.description ??
-                  saved.activity.label,
-              activity: saved.activity,
-              unit: saved.unit ?? latest?.unit,
-              catalogKey: latest?.catalogKey,
-              countWord: latest?.countWord,
-            ),
+      planned: planned,
       // Those of the practice as the plan has it today; what another
       // practice's questions were answered stays stored (S10-4).
       details: details.value?.setFor(latest?.catalogKey),
+      places: planned == null ? null : _placesOf(catalog.value, planned),
       answers: answers.requireValue,
       activity: saved.activity,
       saved: saved,
@@ -382,6 +408,7 @@ class _EntryForm extends ConsumerStatefulWidget {
     required this.activity,
     this.planned,
     this.details,
+    this.places,
     this.answers = const {},
     this.saved,
     this.census,
@@ -405,7 +432,12 @@ class _EntryForm extends ConsumerStatefulWidget {
   /// questions and for unplanned work.
   final DetailSet? details;
 
-  /// The edited entry's stored answers, by detail key (S10-4).
+  /// What the practice picks on the map, in place of the amount (S12-2);
+  /// null for a practice that picks nothing, for census work and for
+  /// unplanned work, which keep "Location on map".
+  final PracticePlaces? places;
+
+  /// The edited entry's stored answers, by detail key (S10-4), and marks.
   final Map<String, String> answers;
 
   /// The practice's activity, or the activity picked for unplanned work.
@@ -521,6 +553,19 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   /// opened with them.
   late final DetailAnswersController _answers;
 
+  /// The places added to the map from this form (S12-3). They are on the
+  /// map whether or not the entry is saved.
+  final _addedPlaces = <String, MapFeatureInfo>{};
+
+  /// Whether the amount is the places' or a typed number (S12-2).
+  late final AmountSource _amountSource;
+
+  /// The amount as the form opened: its text, and whether it was the
+  /// places'.
+  late final String _openedAmount;
+  late final bool _openedFollowing;
+  final _amountFocus = FocusNode();
+
   /// Fields checked again when another changes (S02-7 AC6).
   final _startKey = GlobalKey<FormFieldState<String>>();
   final _endKey = GlobalKey<FormFieldState<String>>();
@@ -606,13 +651,23 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       set: widget.details,
       opened: widget.answers,
     )..addListener(_contentChanged);
+    _openedAmount = _amount.text;
+    _amountSource = AmountSource(
+      measured: widget.places?.measure != null,
+      isNew: saved == null,
+      text: _amount.text,
+      marked: widget.answers[amountFromKey] == amountFromPlaces,
+      hasPlaces: _featureIds.isNotEmpty,
+    );
+    _openedFollowing = _amountSource.follows;
     // S07-7 AC1: the census part the form opens with, if any.
     _openCensus();
     // S07-10 AC3: the part hears the features' types once they are read.
-    ref.listenManual(
-      propertyMapFeaturesProvider(widget.propertyId),
-      (_, _) => _tellPartFeatures(),
-    );
+    ref.listenManual(propertyMapFeaturesProvider(widget.propertyId), (_, _) {
+      _tellPartFeatures();
+      _followMap();
+    });
+    _followMap();
     _opened = true;
     // S03-19 AC1: one fix for a new entry, while the user fills in the
     // form; never when editing (NFR-8). The result is ignored once the
@@ -970,7 +1025,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         counts: part.countsNow(),
         photoChanges: _photos.changes,
         documentChanges: _documents.changes,
-        detailChanges: _answers.changes,
+        detailChanges: _detailChanges,
         loggedPosition: _position,
       );
       return record.entry.id;
@@ -991,7 +1046,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       ),
       photoChanges: _photos.changes,
       documentChanges: _documents.changes,
-      detailChanges: _answers.changes,
+      detailChanges: _detailChanges,
     );
     return saved.id;
   }
@@ -1057,6 +1112,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   @override
   void dispose() {
     _session.dispose();
+    _amountFocus.dispose();
     for (final controller in [
       _amount,
       _hours,
@@ -1147,8 +1203,120 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     });
   }
 
+  /// The chosen features that are the property's, deleted ones included.
+  List<StoredMapFeature> _chosenFeatures() {
+    final features =
+        ref.read(propertyMapFeaturesProvider(widget.propertyId)).value ??
+        const [];
+    return [
+      for (final feature in features)
+        if (_featureIds.contains(feature.id)) feature,
+    ];
+  }
+
+  /// What the map makes of the chosen places on the form's date (S12-2),
+  /// with one just added before the map is read again.
+  PlacesAmount _mapAmount() {
+    final places = widget.places;
+    if (places == null) return const PlacesAmount();
+    final read = _chosenFeatures();
+    final ids = {for (final feature in read) feature.id};
+    return placesAmount(places, [
+      for (final feature in read) namedFeatureOf(feature),
+      for (final place in _addedPlaces.values)
+        if (_featureIds.contains(place.id) && !ids.contains(place.id))
+          (info: place, deleted: false),
+    ], _start);
+  }
+
+  /// A place added from the form is on the map and chosen (S12-3).
+  void _placeAdded(MapFeatureInfo place) {
+    _addedPlaces[place.id] = place;
+    _choose({..._featureIds, place.id});
+  }
+
+  /// The places are [ids] now, and the amount follows them.
+  void _choose(Set<String> ids) => setState(() {
+    _featureIds = ids;
+    _amount.text = _amountSource.placesChanged(_amount.text, _mapAmount());
+  });
+
+  /// New work's amount follows the map as it is read ("Log work here" names
+  /// a place before the map is); a saved entry's only what the person
+  /// changes.
+  void _followMap() {
+    if (widget.saved != null || !_amountSource.follows || _featureIds.isEmpty) {
+      return;
+    }
+    final text = _amountSource.placesChanged(_amount.text, _mapAmount());
+    if (text == _amount.text && _amountSource.follows) return;
+    _amount.text = text;
+    if (_opened) setState(() {});
+  }
+
+  /// Opens the places' list (S12-2); the amount follows the new ticks.
+  Future<void> _choosePlaces(PlaceWords words) async {
+    final chosen = await choosePlaces(
+      context,
+      PlacePick(
+        propertyId: widget.propertyId,
+        practiceKey: widget.planned!.practiceKey,
+        words: words,
+        date: _start,
+        entryId: widget.saved?.id,
+        createdAt: widget.saved?.createdAt,
+        position: _position?.point,
+        added: _addedNames,
+        onAdded: (place) {
+          if (mounted) setState(() => _addedPlaces[place.id] = place);
+        },
+      ),
+      chosen: _featureIds,
+    );
+    if (chosen == null || !mounted || setEquals(chosen, _featureIds)) return;
+    _choose(chosen);
+  }
+
+  void _typeNumber() {
+    setState(() => _amount.text = _amountSource.typeInstead(_amount.text));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _amountFocus.requestFocus();
+    });
+  }
+
+  void _useTheMap(double amount) => setState(
+    () => _amount.text = _amountSource.useTheMap(_amount.text, amount),
+  );
+
+  /// The answers' changes with the entry's mark (S12-2; D90): that its
+  /// amount is its places', cleared once it isn't. With the amount and the
+  /// places as they opened, the mark stays as it is stored.
+  DetailChanges get _detailChanges {
+    final answers = _answers.changes;
+    final stored = widget.answers[amountFromKey];
+    final now = _amountSource.isFromPlaces(_amount.text)
+        ? amountFromPlaces
+        : null;
+    final asOpened =
+        _amount.text == _openedAmount &&
+        _amountSource.follows == _openedFollowing &&
+        setEquals(_featureIds, _openedFeatureIds);
+    if (now == stored || (widget.saved != null && asOpened)) return answers;
+    return DetailChanges(
+      opened: {...answers.opened, amountFromKey: ?stored},
+      now: {...answers.now, amountFromKey: now},
+      kinds: {...answers.kinds, amountFromKey: DetailKind.choice},
+    );
+  }
+
   void _setStart(DateTime day) {
+    final before = _mapAmount();
     _start = day;
+    _amount.text = _amountSource.dateChanged(
+      _amount.text,
+      before,
+      _mapAmount(),
+    );
     _startText.text = formatDate(day);
     if (!_range) _setEnd(day);
   }
@@ -1200,6 +1368,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   /// Amount changed: the acreage warning follows it, and an unplanned
   /// entry's unit is checked again (S02-7 AC6, AC9).
   void _amountChanged(String _) {
+    _amountSource.typed();
     setState(() {});
     if (_isUnplanned) _unitKey.currentState?.validate();
   }
@@ -1303,7 +1472,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     final loggedPosition = _position;
     final photoChanges = _photos.changes;
     final documentChanges = _documents.changes;
-    final detailChanges = _answers.changes;
+    final detailChanges = _detailChanges;
     final saved = widget.saved;
     final featureIds = _savedFeatureIds();
     final fields = _entryFields(values);
@@ -1522,7 +1691,15 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     _startText,
     _range,
     _range ? _endText : null,
-    _amount,
+    // The places' amount is theirs and the date's; both are here.
+    _amountSource.measured
+        ? FormInput(
+            _amountSource.follows || _amount.text.trim().isEmpty
+                ? null
+                : _amount.text,
+            listenables: [_amount],
+          )
+        : _amount,
     _unit,
     _hours,
     _cost,
@@ -1671,7 +1848,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         .read(propertyMapFeaturesProvider(widget.propertyId))
         .value;
     if (known == null) return {..._featureIds};
-    final ids = {for (final feature in known) feature.id};
+    final ids = {for (final feature in known) feature.id, ..._addedPlaces.keys};
     return {
       for (final id in _featureIds)
         if (ids.contains(id)) id,
@@ -1822,6 +1999,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         ? TextFormField(
             autovalidateMode: AutovalidateMode.onUserInteraction,
             controller: _amount,
+            focusNode: _amountFocus,
             decoration:
                 _decoration(
                   part != null
@@ -2088,7 +2266,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       ],
       if (part == null) ...[
         _rangeLink(),
-        _gap(amount),
+        // With an amount from the map, the places come first; places that
+        // only say where come after it.
+        if (widget.places?.measure == null) _gap(amount),
+        if (_shownPlaces() case final places?)
+          _gap(_placesField(places, amount: amount, warning: warning)),
         details,
         _gap(notes),
         photos,
@@ -2102,7 +2284,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             _gap(hours),
             _gap(cost),
             _gap(performedBy),
-            _gap(_locationOnMap()),
+            if (_shownPlaces() == null) _gap(_locationOnMap()),
             _gap(receipts),
           ],
         ),
@@ -2133,7 +2315,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       _hours.text.trim().isNotEmpty ||
       _cost.text.trim().isNotEmpty ||
       _performedBy.text.trim().isNotEmpty ||
-      _featureIds.isNotEmpty ||
+      (_shownPlaces() == null && _featureIds.isNotEmpty) ||
       _documents.items.isNotEmpty ||
       _answers.foldedHaveValue;
 
@@ -2146,6 +2328,93 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         EntryField.cost,
         EntryField.performedBy,
       ].any((field) => _error(field) != null);
+
+  List<String> get _addedNames => [
+    for (final place in _addedPlaces.values) place.name,
+  ];
+
+  /// What the form's places row picks; null when "Location on map" stands
+  /// in for it. Places that only say where have a row once one of their
+  /// types is on the map.
+  PracticePlaces? _shownPlaces() {
+    final places = widget.places;
+    if (places == null || places.measure != null) return places;
+    return _anyOnMap(places) ? places : null;
+  }
+
+  /// Whether a place [places] picks is on the property's map, on any date,
+  /// or is a deleted one this entry names.
+  bool _anyOnMap(PracticePlaces places) =>
+      (_propertyFeatures() ?? const {}).values.any(
+        (feature) =>
+            places.types.contains(feature.info.type) &&
+            (feature.deletedAt == null || _featureIds.contains(feature.id)),
+      );
+
+  /// The places the practice picks, with their amount or [amount]'s field
+  /// (S12-2), in place of the amount and of "Location on map".
+  Widget _placesField(
+    PracticePlaces places, {
+    required Widget amount,
+    required Widget? warning,
+  }) {
+    final practice = widget.planned!;
+    final words = PlaceWords(
+      places,
+      unit: practice.unit,
+      countWord: practice.countWord,
+    );
+    final read = _propertyFeatures();
+    final features = read ?? const {};
+    final chosen = [for (final id in _featureIds) ?features[id]];
+    final offered = {
+      for (final feature in placeGroups(
+        places: places,
+        practiceKey: practice.practiceKey,
+        date: _start,
+        live: [
+          for (final feature in features.values)
+            if (feature.deletedAt == null) feature.info,
+        ],
+      ).offered)
+        feature.id,
+    };
+    final chosenHere = {
+      for (final feature in chosen)
+        if (places.types.contains(feature.info.type)) feature.id,
+    };
+    final pickable = offered.union(chosenHere).length;
+    return PlacesField(
+      words: words,
+      chosen: chosenHere.length,
+      offered: pickable,
+      // Until the map is read, neither "none" nor the field shows.
+      onMap: read == null || _anyOnMap(places),
+      addPlace: words.addedType == null
+          ? null
+          : AddPlaceButton(
+              propertyId: widget.propertyId,
+              words: words,
+              onAdded: _placeAdded,
+            ),
+      added: _addedNames,
+      names: linkedFeaturesText([
+        for (final feature in chosen) linkedFeatureOf(feature),
+      ]),
+      onChoose: () => unawaited(_choosePlaces(words)),
+      decoration: _decoration(words.rowLabel),
+      advice: entryFeaturesAdvice([
+        for (final feature in chosen) namedFeatureOf(feature),
+      ], date: _start),
+      follows: _amountSource.follows && (read == null || pickable > 0),
+      amount: readPositiveNumber(_amount.text).value,
+      mapAmount: _mapAmount(),
+      warning: warning,
+      amountField: amount,
+      onTypeNumber: _typeNumber,
+      onUseMap: _useTheMap,
+    );
+  }
 
   /// "Location on map": "None", or the chosen features in section 1's
   /// "Linked features" format. Tapping it opens the picker (S03-10 AC8).

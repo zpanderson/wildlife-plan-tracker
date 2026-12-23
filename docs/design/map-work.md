@@ -121,7 +121,7 @@ its activity, then the rest.
 | `feeders_and_minerals` | each (feeders) | Feeder | A count |
 | `troughs_and_drinkers`, `well_windmill_overflow`, `spring_development`, `pond_tank_improvements` | each | Water source | A count |
 | `pond_construction`, `dike_levee_management`, `water_diversion` | each | Erosion structure | A count |
-| `brush_piles_slash`, `snags` | each | Any point | A count, when mapped. Typing stays the usual way: nobody maps forty brush piles |
+| `brush_piles_slash`, `snags` | each | Other point (not every point, so "All" never counts a nest box as a brush pile) | A count, when mapped. Typing stays the usual way: nobody maps forty brush piles |
 | `water_source_checks` | each (checks) | Water source | Nothing: a check is a visit. The places say where |
 | `predator_management`, `predator_control_pre_fawning`, `feral_hog_control`, `cowbird_control`, `grackle_starling_sparrow_control` | head | Trap | Nothing: the amount is animals |
 | `spotlight_counts` | each (counts) | Spotlight route | As today: the route, and its miles when the unit is miles (D57) |

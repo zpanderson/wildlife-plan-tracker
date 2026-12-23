@@ -14,6 +14,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
@@ -683,7 +684,14 @@ void main() {
       final (_, practices) = await map.app.addPlan(
         property.id,
         startYear: 2025,
-        practices: [practiceFields('Fill feeders', Activity.supplementalFood)],
+        // S12-2: counted each time, so the form keeps "Location on map".
+        practices: [
+          practiceFields(
+            'Fill feeders',
+            Activity.supplementalFood,
+            unit: PracticeUnit.each,
+          ),
+        ],
       );
       final feeder = await map.feeder(property.id, 'Feeder 1');
       await setStoredBoundary(map, property.id, toGeoJson(boundaryArea));

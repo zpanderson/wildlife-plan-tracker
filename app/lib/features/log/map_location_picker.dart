@@ -110,7 +110,7 @@ class _MapLocationPickerScreenState
     final features = ref.watch(propertyMapFeaturesProvider(widget.propertyId));
     final Widget body;
     if (features.hasError) {
-      body = const _Centered(LocationOnMapTexts.loadFailed);
+      body = const PickerMessage(LocationOnMapTexts.loadFailed);
     } else if (!features.hasValue) {
       body = const Center(child: CircularProgressIndicator());
     } else {
@@ -153,7 +153,7 @@ class _MapLocationPickerScreenState
         groups.other.isEmpty &&
         groups.notThere.isEmpty &&
         groups.deleted.isEmpty) {
-      return const _Centered(LocationOnMapTexts.empty);
+      return const PickerMessage(LocationOnMapTexts.empty);
     }
     return ListView(
       padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
@@ -178,42 +178,85 @@ class _MapLocationPickerScreenState
     bool deleted = false,
   }) {
     if (features.isEmpty) return const [];
-    final theme = Theme.of(context);
-    // The property's own icons (S04-9); the defaults while they load.
-    final choices = ref.watch(
-      symbolChoicesOrDefaultsProvider(widget.propertyId),
-    );
     return [
-      Padding(
-        key: ValueKey('picker-group-$key'),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: theme.colorScheme.primary,
-          ),
-        ),
-      ),
+      PickerHeading(title, key: ValueKey('picker-group-$key')),
       for (final feature in features)
-        CheckboxListTile(
-          key: ValueKey('picker-feature-${feature.id}'),
-          minTileHeight: 56,
-          value: _chosen.contains(feature.id),
+        PickerTile(
+          propertyId: widget.propertyId,
+          feature: feature,
+          deleted: deleted,
+          chosen: _chosen.contains(feature.id),
           onChanged: (checked) => _toggle(feature.id, checked),
-          secondary: FeatureBadge(
-            picture: choices.pictureFor(
-              featureSymbol(feature.type, feature.activity),
-            ),
-            activity: feature.activity,
-          ),
-          title: Text(featureNameWithState(feature.name, deleted: deleted)),
         ),
     ];
   }
 }
 
-class _Centered extends StatelessWidget {
-  const _Centered(this.text);
+/// The heading of a group in a list of features to tick.
+class PickerHeading extends StatelessWidget {
+  const PickerHeading(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(
+        title,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// A feature to tick, with its icon and name, and [detail] under it.
+class PickerTile extends ConsumerWidget {
+  const PickerTile({
+    super.key,
+    required this.propertyId,
+    required this.feature,
+    required this.chosen,
+    required this.onChanged,
+    this.deleted = false,
+    this.detail,
+  });
+
+  final String propertyId;
+  final MapFeatureInfo feature;
+  final bool deleted;
+  final bool chosen;
+  final ValueChanged<bool?> onChanged;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The property's own icons (S04-9); the defaults while they load.
+    final choices = ref.watch(symbolChoicesOrDefaultsProvider(propertyId));
+    final detail = this.detail;
+    return CheckboxListTile(
+      key: ValueKey('picker-feature-${feature.id}'),
+      minTileHeight: 56,
+      value: chosen,
+      onChanged: onChanged,
+      secondary: FeatureBadge(
+        picture: choices.pictureFor(
+          featureSymbol(feature.type, feature.activity),
+        ),
+        activity: feature.activity,
+      ),
+      title: Text(featureNameWithState(feature.name, deleted: deleted)),
+      subtitle: detail == null ? null : Text(detail),
+    );
+  }
+}
+
+/// The one message of a list with nothing to tick.
+class PickerMessage extends StatelessWidget {
+  const PickerMessage(this.text, {super.key});
 
   final String text;
 

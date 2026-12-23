@@ -38,10 +38,15 @@ import 'package:wildlife_plan_tracker/core/domain/report/census_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/harvest_columns.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
+    show answersSaveFailedMessage;
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart'
     show NoPdfPages, pdfPagesProvider;
+import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart'
+    show StoredMapFeature;
 import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart'
     show sourceLinkLabel;
+import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/csv_export.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
@@ -843,6 +848,141 @@ void main() {
       );
       expect(find.text('0 photos, 0 documents'), findsOneWidget);
       expect(find.text('About 1 MB'), findsOneWidget);
+    });
+  });
+
+  group('S12-4: "The package" says what is left out', () {
+    late ReviewWorld w;
+    late StoredMapFeature feeder;
+
+    /// Home Ranch's 2026 with two photos of its feeder, two documents of
+    /// its own and a plan file.
+    Future<void> openYear(WidgetTester tester) async {
+      w = ReviewWorld();
+      await w.seedRanch();
+      feeder = await w.map.feeder(w.ranch.id, 'South feeder');
+      await PhotoRepository(
+        w.app.db,
+        clock: w.app.clock,
+        currentUserId: () async => 'local:test-user',
+      ).addAll([
+        for (var i = 0; i < 2; i++)
+          preparedPhoto(w.ranch.id, name: 'IMG_$i.jpg'),
+      ], featureId: feeder.id);
+      for (final (kind, name) in [
+        (DocumentKind.letter, 'Biologist letter.pdf'),
+        (DocumentKind.other, 'Deed.pdf'),
+        (DocumentKind.planSource, 'Plan.pdf'),
+      ]) {
+        await w.app.documents.add(
+          propertyId: w.ranch.id,
+          kind: kind,
+          fileName: name,
+          localPath: 'documents/$name',
+        );
+      }
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+    }
+
+    final photosLine = find.text('2 photos of map places are not included');
+
+    testWidgets('S12-4: a line for each kind; the photos open by place, at '
+        'the photo, where "Include in report" puts it in', (tester) async {
+      await openYear(tester);
+      await showInReview(tester, find.byKey(const ValueKey('report-package')));
+      expect(
+        find.text("The plan's own files are never included."),
+        findsOneWidget,
+      );
+      expect(
+        find.text('2 property documents are not included'),
+        findsOneWidget,
+      );
+      expect(find.text('0 photos, 0 documents'), findsOneWidget);
+      await tapInReview(tester, photosLine);
+      await expectReviewGuidelines(tester, 'the photos list');
+      await tapInReview(
+        tester,
+        find.byKey(ValueKey('left-out-place-${feeder.id}')),
+      );
+      expect(find.byType(PhotoViewerScreen), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('1 photo of a map place is not included'),
+        findsOneWidget,
+      );
+      expect(find.text('1 photo, 0 documents'), findsOneWidget);
+    });
+
+    testWidgets('S12-4: a property document goes in with a tap and comes out '
+        'with another', (tester) async {
+      await openYear(tester);
+      await tapInReview(
+        tester,
+        find.text('2 property documents are not included'),
+      );
+      await expectReviewGuidelines(tester, 'the documents list');
+      expect(find.text('Plan.pdf'), findsNothing);
+      await tapInReview(tester, find.text('Deed.pdf'));
+      expect(find.text('1 property document is not included'), findsOneWidget);
+      expect(find.text('0 photos, 1 document'), findsOneWidget);
+      await tapInReview(tester, find.text('Biologist letter.pdf'));
+      expect(find.text('All property documents are included'), findsOneWidget);
+      await tapInReview(tester, find.text('Deed.pdf'));
+      expect(find.text('1 property document is not included'), findsOneWidget);
+      expect((await w.storedAnswers(2026)).values.map((a) => a.$1).toSet(), {
+        'yes',
+        'no',
+      });
+    });
+
+    testWidgets('S12-4: a refused tap says so and the document stays out', (
+      tester,
+    ) async {
+      await openYear(tester);
+      await tapInReview(
+        tester,
+        find.text('2 property documents are not included'),
+      );
+      w.answers.refuse = true;
+      await tapInReview(tester, find.text('Deed.pdf'));
+      expect(find.text(answersSaveFailedMessage), findsOneWidget);
+      expect(
+        find.text('2 property documents are not included'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('S12-4: with nothing left out, no line', (tester) async {
+      w = ReviewWorld();
+      await w.seedRanch();
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await showInReview(tester, find.byKey(const ValueKey('report-package')));
+      expect(find.textContaining('included'), findsNothing);
+    });
+
+    testWidgets('S12-4: at 320 dp with text at 2.0x, both lists open', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 1600);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await openYear(tester);
+      await tapInReview(tester, photosLine);
+      await tapInReview(
+        tester,
+        find.text('2 property documents are not included'),
+      );
+      expect(tester.takeException(), isNull);
+      await expectReviewGuidelines(tester, 'at 320 dp and 2.0x');
     });
   });
 

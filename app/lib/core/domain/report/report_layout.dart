@@ -27,7 +27,8 @@ import '../census/census_line.dart' show nothingCountedText, surveyCountLines;
 import '../census/census_advice.dart' show smallAcreagesNote;
 import '../census/census_amount.dart' show censusUnitWord;
 import '../census/census_kinds.dart' show CensusKind;
-import '../census/census_texts.dart' show censusKindLabel;
+import '../census/census_texts.dart'
+    show censusKindLabel, censusPerformedByLabel;
 import '../census/count_texts.dart' show countWeatherLine, routeChoiceText;
 import '../census/herd_texts.dart';
 import '../census/observation.dart' show observedFromLabel, observedFromLine;
@@ -1507,8 +1508,9 @@ final class _ReportLayouter {
 }
 
 /// An entry's line in "Work by activity" (S06-12 AC4): its dates, practice,
-/// amount, map features, then "Logged on site" when the model calls it on
-/// site, and "Entered late". Never "No" for either.
+/// amount, who did it and the hours (S12-4), map features, then "Logged on
+/// site" when the model calls it on site, and "Entered late". Never "No" for
+/// either. Its cost isn't printed. A paragraph (D53): it can be long.
 String entryLineText(ReportWorkEntry entry) {
   final exported = entry.exported;
   return [
@@ -1526,12 +1528,20 @@ String entryLineText(ReportWorkEntry entry) {
             : censusUnitWord(exported.unit, entry.censusKind, amount),
         countWord: entry.practice?.countWord,
       ),
+    if (exported.performedBy case final who? when who.trim().isNotEmpty)
+      doneByText(who.trim(), entry.censusKind),
+    if (exported.hours case final hours?) formatHours(hours),
     if (entry.featureNames.isNotEmpty) entry.featureNames.join(', '),
     if (entry.isLoggedOnSite) loggedOnSiteText,
     if (entry.isLate) enteredLateText,
     if (entry.seeCensus) CensusReportTexts.seeCensus,
   ].join(lineSeparator);
 }
+
+/// Who did the work, on its line: "Done by Pat Smith"; a census record's in
+/// its form's word, "Observers: Pat Smith" or "Hunter: Pat Smith".
+String doneByText(String who, CensusKind? kind) =>
+    kind == null ? 'Done by $who' : '${censusPerformedByLabel(kind)}: $who';
 
 /// The entry a document belongs to, as the documents' list names it: its
 /// dates and practice.

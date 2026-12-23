@@ -10,8 +10,18 @@ void main() {
   testWidgets(
     'S01-3 AC9: catalogProvider loads the bundled catalog through rootBundle',
     (tester) async {
+      // S12-1 (2026-12-23): version 8 is over 50 KB, so rootBundle decodes
+      // it on another isolate: the load starts outside the test's
+      // fake-async zone, as the county directory's does.
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final catalog = await tester.runAsync(() {
+        expect(container.read(catalogProvider).isLoading, isTrue);
+        return container.read(catalogProvider.future);
+      });
       await tester.pumpWidget(
-        ProviderScope(
+        UncontrolledProviderScope(
+          container: container,
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: Consumer(
@@ -26,15 +36,6 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Loading'), findsOneWidget);
-
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(Consumer)),
-      );
-      final catalog = await tester.runAsync(
-        () => container.read(catalogProvider.future),
-      );
-      await tester.pump();
 
       // S06-16: 51 practices from version 5.
       expect(catalog!.practices, hasLength(51));

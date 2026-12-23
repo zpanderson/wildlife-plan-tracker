@@ -37,6 +37,11 @@
 // last time's answers used, the setup row's editor saved over the unsaved
 // form, then the entry saved, on Log work, Edit entry and a census form.
 //
+// QA Sprint 12 round 1 (2026-12-23): S12-2 and S12-3: entries saved before
+// v0.8.2 keep their amount; what is typed stays through the list, the cross
+// and the feature form, each left with Android's Back; the amount after ticks,
+// dates and typed numbers change.
+//
 // 2026-12-17 (developer, S07-25): the "(as built, observation 17)" test of a
 // census entry stored with a date range is deleted (T3); S07-25's tests in
 // `census/census_form_test.dart` take its place (the end date is kept).
@@ -65,28 +70,47 @@ import 'package:wildlife_plan_tracker/core/data/repositories/entry_detail_reposi
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart'
     show EntryFields;
+import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart'
+    show MapFeatureFields;
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart'
+    show PracticeFields;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/attachments.dart'
     show receiptsSectionTitle;
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
     show CensusMethods;
+import 'package:wildlife_plan_tracker/core/domain/details/entry_marks.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart'
     show DiscardTexts;
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart'
     show photosSectionTitle;
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
+import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
+import 'package:wildlife_plan_tracker/features/log/place_picker.dart';
+import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/place_point_screen.dart';
 
 import '../../support/census_form_helpers.dart';
 import '../../support/count_form_helpers.dart'
     show CountRanch, chooseRoute, linksOf, routeChoice;
-import '../../support/discard_helpers.dart' show pageBackDiscarding;
+import '../../support/discard_helpers.dart'
+    show dialogButton, pageBackDiscarding;
+import '../../support/feature_helpers.dart'
+    show FeatureTestApp, enterPickerDate, gp;
 import '../../support/food_plot_year.dart'
     show answerJob, cropsKey, foodPlotField, foodPlotPractices;
 import '../../support/harvest_helpers.dart'
     show HarvestRanch, harvestDetails, harvestField, openMoreDetails, typeInto;
 import '../../support/home_helpers.dart' show useTallScreen;
+import '../../support/photo_widget_helpers.dart'
+    show PhotoTestApp, addPhotosVia;
+import '../../support/places_helpers.dart';
 import '../../support/report_review_helpers.dart' show ReviewWorld;
 import '../../support/schedule_helpers.dart';
 import '../../support/tally_helpers.dart'
@@ -463,6 +487,9 @@ void main() {
         find.byKey(const ValueKey('log-header')),
         find.byKey(const ValueKey('date-Date')),
         find.byKey(const ValueKey('date-range-toggle')),
+        // S12-2: brush's places, in "Location on map"'s place, above the
+        // acres they would give.
+        placesRow,
         find.widgetWithText(TextFormField, 'Acres'),
         // 2026-12-21 (S08-4, L2): notes and photos before "More details",
         // which holds hours, cost, who did it, the location and receipts.
@@ -472,7 +499,6 @@ void main() {
         find.widgetWithText(TextFormField, 'Hours worked'),
         find.widgetWithText(TextFormField, 'Cost'),
         find.widgetWithText(TextFormField, 'Who did it'),
-        find.byKey(const ValueKey('location-on-map')),
         find.text(receiptsSectionTitle),
       ];
       final tops = [
@@ -1048,6 +1074,353 @@ void main() {
       expect(await answersOf(w, songbirds.id), {'nongame.method': 'Listened'});
       final second = (await surveysOf(w.app, songbirds.id)).single;
       expect(await countsOf(w.app, second.id), {deerDoes: 2});
+    });
+  });
+
+  group('QA S12-2, S12-3 (round 1): places on Log work', () {
+    late PhotoTestApp photos;
+    late FeatureTestApp map;
+    late Property ranch;
+
+    Finder field(String label) => find.widgetWithText(TextFormField, label);
+    String text(WidgetTester tester, String label) =>
+        tester.widget<TextFormField>(field(label)).controller!.text;
+
+    Future<void> type(WidgetTester tester, String label, String value) async {
+      await tester.ensureVisible(field(label));
+      await tester.enterText(field(label), value);
+      await tester.pumpAndSettle();
+    }
+
+    /// Android's Back.
+    Future<void> systemBack(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pickDate(WidgetTester tester, DateTime day) async {
+      await tapShown(tester, field('Date'));
+      await enterPickerDate(tester, day);
+    }
+
+    Future<List<PlannedPractice>> start(
+      WidgetTester tester,
+      List<PracticeFields> practices,
+    ) async {
+      useTallScreen(tester);
+      photos = PhotoTestApp(moreDetailsOpen: true);
+      map = photos.map;
+      ranch = await map.property('Home Ranch');
+      final (_, added) = await map.app.addPlan(
+        ranch.id,
+        startYear: 2025,
+        practices: practices,
+      );
+      await photos.pump(tester);
+      return added;
+    }
+
+    PracticeFields practice(
+      String catalogKey,
+      Activity activity,
+      PracticeUnit unit,
+    ) => PracticeFields(
+      activity: activity,
+      description: catalogKey,
+      unit: unit,
+      catalogKey: catalogKey,
+    );
+    final boxes = practice(
+      'nest_boxes',
+      Activity.supplementalShelter,
+      PracticeUnit.each,
+    );
+    final troughs = practice(
+      'troughs_and_drinkers',
+      Activity.supplementalWater,
+      PracticeUnit.each,
+    );
+    final plots = practice(
+      'food_plots_warm_season',
+      Activity.supplementalFood,
+      PracticeUnit.acres,
+    );
+
+    Future<String> point(
+      String name,
+      MapFeatureType type, {
+      DateTime? since,
+    }) async => (await map.features.addPlaced(
+      ranch.id,
+      MapFeatureFields(
+        type: type,
+        name: name,
+        geometry: toGeoJson(PointGeometry(gp(30.75, -98.67))),
+      ),
+      since: since,
+    )).id;
+
+    /// A plot of [before], and of [after] from Jul 1, 2026.
+    Future<String> grownPlot(AreaGeometry before, AreaGeometry after) async {
+      final id = (await map.add(ranch.id, 'North plot', before)).id;
+      await map.rawPlacement(
+        'grew',
+        ranch.id,
+        id,
+        from: '2026-07-01',
+        shape: toGeoJson(after),
+      );
+      return id;
+    }
+
+    /// An entry as v0.8.1 left it: no mark says where its amount is from.
+    Future<LogEntry> oldEntry(
+      PlannedPractice practice,
+      DateTime date,
+      double? amount, {
+      Iterable<String> places = const [],
+    }) async {
+      final entry = await map.app.logWork(
+        propertyId: ranch.id,
+        practice: practice,
+        date: date,
+        amount: amount,
+      );
+      await map.links.setFeatures(entry.id, places.toSet());
+      return entry;
+    }
+
+    Future<LogEntry> stored(String id) => (map.db.select(
+      map.db.logEntries,
+    )..where((e) => e.id.equals(id))).getSingle();
+
+    Future<String?> mark(String id) async =>
+        (await map.db.select(map.db.entryDetails).get())
+            .where((d) => d.logEntryId == id && d.detailKey == amountFromKey)
+            .firstOrNull
+            ?.value;
+
+    testWidgets('QA S12-2 (round 1): an entry of v0.8.1 or earlier keeps its '
+        'amount, links and lack of a mark when it is saved untouched, with only '
+        'its notes changed, and with only its date changed', (tester) async {
+      final [nest, food] = await start(tester, [boxes, plots]);
+      final one = await point('Box 1', MapFeatureType.nestBox);
+      final late = await point(
+        'Box 2',
+        MapFeatureType.nestBox,
+        since: DateTime.utc(2026, 3, 1),
+      );
+      final gate = await point('Gate', MapFeatureType.gate);
+      final plot = await grownPlot(squareArea(.001), squareArea(.002));
+      final june = DateTime.utc(2026, 6, 1);
+      final cases = [
+        ('typed, no places', nest, 12.0, <String>{}),
+        ('typed, two boxes and a gate', nest, 5.0, {one, late, gate}),
+        ('nothing typed, one box', nest, null, {one}),
+        ('acres typed, a plot of other acres', food, 1.5, {plot}),
+      ];
+      for (final (name, practice, amount, places) in cases) {
+        final entry = await oldEntry(practice, june, amount, places: places);
+        Future<void> expectKept(String when, DateTime date) async {
+          final now = await stored(entry.id);
+          expect((now.amount, now.startDate), (amount, date), reason: when);
+          expect(await mark(entry.id), isNull, reason: when);
+          expect(await map.linked(entry.id), places, reason: when);
+        }
+
+        await pushTo(tester, AppRoutes.editEntry(entry.id));
+        await tapSave(tester);
+        expect(_logForm, findsNothing);
+        await expectKept('$name: untouched', june);
+        expect((await stored(entry.id)).updatedAt, entry.updatedAt);
+
+        await pushTo(tester, AppRoutes.editEntry(entry.id));
+        await type(tester, 'Notes', 'Rain');
+        await tapSave(tester);
+        await expectKept('$name: notes', june);
+        expect((await stored(entry.id)).notes, 'Rain');
+
+        // To before Box 2 was put up, then to after the plot grew.
+        for (final day in [
+          DateTime.utc(2026, 1, 14),
+          DateTime.utc(2026, 8, 9),
+        ]) {
+          await pushTo(tester, AppRoutes.editEntry(entry.id));
+          await pickDate(tester, day);
+          await tapSave(tester);
+          expect(_logForm, findsNothing);
+          await expectKept('$name: date', day);
+        }
+      }
+    });
+
+    testWidgets('QA S12-2, S12-3 (round 1): notes, answers, hours and an '
+        'unsaved photo stay through the list, "Add a trough here", the cross '
+        "and the feature form, each left with Android's Back, and are saved", (
+      tester,
+    ) async {
+      final [water] = await start(tester, [troughs]);
+      final trough = await point('Trough 1', MapFeatureType.waterSource);
+      map.location.result = const LocationOff();
+      await pushTo(tester, AppRoutes.logPractice(water.practiceKey));
+      await type(tester, 'Notes', 'Float valve stuck');
+      await type(tester, 'Hours worked', '3.5');
+      final work = find.byKey(const ValueKey('detail-water_work.work'));
+      expect(work, findsOneWidget);
+      await tapShown(
+        tester,
+        find.byKey(const ValueKey('detail-water_work.work-row')),
+      );
+      await tester.tap(find.text('Put in or fixed a pump'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('detail-checklist-done')));
+      await tester.pumpAndSettle();
+      photos.cameraGives('IMG_0001.jpg');
+      await addPhotosVia(tester, 'Take photo');
+      void expectKept(String when) {
+        expect(find.byType(EntryFormScreen), findsOneWidget, reason: when);
+        expect(text(tester, 'Notes'), 'Float valve stuck', reason: when);
+        expect(text(tester, 'Hours worked'), '3.5', reason: when);
+        expect(find.text('Put in or fixed a pump'), findsOneWidget);
+        expect(find.text('1 photo'), findsOneWidget, reason: when);
+      }
+
+      expectKept('typed');
+      await openPlaces(tester);
+      await tickPlaces(tester, [trough]);
+      await donePlaces(tester);
+      expect(find.text('1 trough · from the map'), findsOneWidget);
+
+      await openPlaces(tester);
+      await systemBack(tester);
+      expectKept('the list');
+
+      await openPlaces(tester);
+      await tapShown(tester, addPlace);
+      expect(find.byType(PlacePointScreen), findsOneWidget);
+      final placePoint = find.widgetWithText(FilledButton, 'Place point');
+      await tester.tap(placePoint);
+      await tester.pumpAndSettle();
+      expect(find.byType(FeatureFormScreen), findsOneWidget);
+      await systemBack(tester);
+      expect(find.byType(PlacePointScreen), findsOneWidget);
+      await systemBack(tester);
+      expect(find.byType(PlacePickerScreen), findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(placeTile(trough)).value, isTrue);
+      await systemBack(tester);
+      expectKept('the cross');
+      expect(placesRowTexts(tester), ['1 of 1 chosen', 'Trough 1']);
+
+      await openPlaces(tester);
+      await tapShown(tester, addPlace);
+      await tester.tap(placePoint);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+      await tester.pumpAndSettle();
+      await donePlaces(tester);
+      expectKept('a trough added');
+      expect(placesRowTexts(tester), [
+        '2 of 2 chosen',
+        'Trough 1 and Trough 2',
+      ]);
+
+      await systemBack(tester);
+      await tester.tap(dialogButton('Keep editing'));
+      await tester.pumpAndSettle();
+      expectKept('Back, then "Keep editing"');
+      await tapSave(tester);
+      final entry = (await liveEntries(map.app)).single;
+      expect(
+        (entry.amount, entry.notes, entry.hours),
+        (2, 'Float valve stuck', 3.5),
+      );
+      expect(await map.linked(entry.id), hasLength(2));
+      expect(await photos.rowsOfEntry(entry.id), hasLength(1));
+      final answers = {
+        for (final d in await map.db.select(map.db.entryDetails).get())
+          d.detailKey: d.value,
+      };
+      expect(answers, {
+        'water_work.work': '["pump"]',
+        amountFromKey: amountFromPlaces,
+      });
+    });
+
+    testWidgets('QA S12-2 (round 1): the amount after a box is unticked, the '
+        'date moves to before one was put up, and a number is typed and the '
+        'map asked for again', (tester) async {
+      final [nest] = await start(tester, [boxes]);
+      final ids = [
+        for (final name in ['Box 1', 'Box 2'])
+          await point(name, MapFeatureType.nestBox),
+        await point(
+          'Box 3',
+          MapFeatureType.nestBox,
+          since: DateTime.utc(2026, 3, 1),
+        ),
+      ];
+      await pushTo(tester, AppRoutes.logPractice(nest.practiceKey));
+      await openPlaces(tester);
+      await tickPlaces(tester, ids);
+      await donePlaces(tester);
+      expect(find.text('3 boxes · from the map'), findsOneWidget);
+      await openPlaces(tester);
+      await tickPlaces(tester, [ids.first]);
+      await donePlaces(tester);
+      expect(find.text('2 boxes · from the map'), findsOneWidget);
+
+      // Counted still: the person ticked it, and is told.
+      await pickDate(tester, DateTime.utc(2026, 1, 14));
+      expect(find.text('2 boxes · from the map'), findsOneWidget);
+      expect(find.textContaining('Box 3'), findsWidgets);
+
+      await typeANumber(tester);
+      await type(tester, 'Boxes', '7');
+      expect(find.text('Use the map: 2 boxes'), findsOneWidget);
+      await tapShown(tester, useMapLink);
+      expect(find.text('2 boxes · from the map'), findsOneWidget);
+      await tapSave(tester);
+      final entry = (await liveEntries(map.app)).single;
+      expect((entry.amount, entry.startDate), (2, DateTime.utc(2026, 1, 14)));
+      expect(await mark(entry.id), amountFromPlaces);
+      expect(await map.linked(entry.id), ids.skip(1).toSet());
+
+      // On Edit entry, unticked again and saved.
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      await openPlaces(tester);
+      await tickPlaces(tester, [ids.last]);
+      await donePlaces(tester);
+      await tapSave(tester);
+      expect((await stored(entry.id)).amount, 1);
+    });
+
+    testWidgets('QA S12-2 (round 1): a plot that grew on Jul 1 gives the acres '
+        'of the day of the work: at first, and when a saved entry moves', (
+      tester,
+    ) async {
+      final [food] = await start(tester, [plots]);
+      final small = squareArea(.001);
+      final large = squareArea(.002);
+      final plot = await grownPlot(small, large);
+      await pushTo(tester, AppRoutes.logPractice(food.practiceKey));
+      await pickDate(tester, DateTime.utc(2026, 4, 12));
+      await openPlaces(tester);
+      await tickPlaces(tester, [plot]);
+      await donePlaces(tester);
+      await tapSave(tester);
+      final entry = (await liveEntries(map.app)).single;
+      expect(entry.amount, storedAcres(small));
+
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      await type(tester, 'Notes', 'Milo');
+      await tapSave(tester);
+      expect((await stored(entry.id)).amount, storedAcres(small));
+
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      await pickDate(tester, DateTime.utc(2026, 10, 3));
+      await tapSave(tester);
+      expect((await stored(entry.id)).amount, storedAcres(large));
+      expect(await mark(entry.id), amountFromPlaces);
     });
   });
 }
