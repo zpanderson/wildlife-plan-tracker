@@ -46,7 +46,7 @@ v9; Q275 to Q281); links inside the PDF; drawing from Log work.
 **Changed tests:** the pinned lists of types, pictures, rules and file versions; `carry` for these lines; "nest boxes: a hint only" is gone, since the map fills them now.
 No schema change, no packages.
 **Verify:** tests named `S13-2`; by hand, add a bat house and a raptor pole, then read the form's nest box line.
-**Copying last year (follow-up):** both buttons skip every line the app has a value for this year (`appFilledKeys`, `form_values.dart`), so "Additional Information" and the census lines too: last year's own words there aren't copied once this year has work. A line the app has nothing for copies as before.
+**Copying last year (follow-up):** both buttons skip every line the app has a value for this year (`appFilledKeys`, `form_values.dart`), census figures too. "Additional Information" still copies: it is the person's own words. A line the app has nothing for copies as before.
 **Pick list (follow-up):** "Worked Jan 3 · counts once this year" (`CountedYear.countsAlready`) only when ticking adds nothing: not for a plot that has grown, a place only a typed amount names, the edited entry's own places, or while the form's amount is typed.
 **Changed tests (follow-up):** `item_editor_screen_qa_test.dart` (S11-1 AC4: the acres logged now stay, and a new test covers a copy made earlier), `places_field_test.dart` ("Worked Jan 14" has the new words).
 
