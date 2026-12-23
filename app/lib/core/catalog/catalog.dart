@@ -3,9 +3,13 @@ import 'dart:convert';
 import '../domain/activity.dart';
 import '../domain/count_word.dart';
 import '../domain/frequency.dart';
+import '../domain/map/map_feature.dart';
+import '../domain/map/practice_places.dart';
 import '../domain/practice_unit.dart';
 import '../domain/timing_window.dart';
 import 'data_file_checks.dart';
+
+export '../domain/map/practice_places.dart' show PlaceMeasure, PracticePlaces;
 
 /// A link to TPWD material about a catalog practice ("Learn more", IMP-10).
 final class CatalogReference {
@@ -55,6 +59,7 @@ final class CatalogPractice {
     this.references = const [],
     this.countWord,
     this.amountHelp,
+    this.places,
   });
 
   final String key;
@@ -84,9 +89,24 @@ final class CatalogPractice {
   /// optional `amountHelp`, "How many ponds you built or repaired."
   final String? amountHelp;
 
+  /// What it picks on the map (S12-1, D89): the file's optional `places`.
+  /// Null when it picks nothing. Read it with [placesFor], which knows the
+  /// plan's unit.
+  final PracticePlaces? places;
+
   @override
   String toString() => 'CatalogPractice($key)';
 }
+
+/// What a plan's practice picks on the map, and what the map measures for
+/// it (S12-1; docs/design/map-work.md 3): from its catalog [entry] and its
+/// [unit] in the plan. Null when it picks nothing.
+///
+/// `measure` is null when the places only say where, and when [unit] isn't
+/// the measure's. A null [entry], a practice in the plan's own words, goes
+/// by its unit ([ownWordsPlaces]).
+PracticePlaces? placesFor(CatalogPractice? entry, PracticeUnit? unit) =>
+    entry == null ? ownWordsPlaces(unit) : entry.places?.inUnit(unit);
 
 /// The starter practice catalog, loaded from `assets/catalog/practices.json`.
 final class Catalog {
@@ -257,6 +277,7 @@ CatalogPractice _parsePractice(Object? raw, int index, Set<String> seenKeys) {
         : const [],
     countWord: _readCountWord(raw['countWord']),
     amountHelp: readHelp(raw['amountHelp']),
+    places: _readPlaces(raw['places']),
   );
 }
 
@@ -271,6 +292,24 @@ CountWord? _readCountWord(Object? value) {
   final other = word(value['other']);
   if (one == null || other == null) return null;
   return CountWord(one: one, other: other);
+}
+
+/// The optional `places` (S12-1): `{"types": ["nestBox"], "measure":
+/// "count"}`, the types by their stored names. A type or measure this build
+/// doesn't know is left out (D16); with no type left, or another shape, it
+/// reads as absent.
+PracticePlaces? _readPlaces(Object? value) {
+  if (value is! Map<String, Object?>) return null;
+  final names = value['types'];
+  if (names is! List<Object?>) return null;
+  final known = MapFeatureType.values.asNameMap();
+  final types = {for (final name in names) ?known[name]};
+  if (types.isEmpty) return null;
+  final measure = value['measure'];
+  return PracticePlaces(
+    types: types,
+    measure: measure is String ? PlaceMeasure.fromName(measure) : null,
+  );
 }
 
 String _requireTrimmedString(Object? value) {
