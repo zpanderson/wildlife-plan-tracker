@@ -24,6 +24,9 @@ void main() {
           'Feeder',
           'Water source',
           'Nest box or bird house',
+          // S13-2's two.
+          'Bat house',
+          'Raptor pole',
           'Blind or stand',
           'Game camera',
           'Photo point',

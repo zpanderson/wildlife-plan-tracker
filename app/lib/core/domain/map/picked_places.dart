@@ -197,7 +197,7 @@ final class PlaceWords {
       return amountFieldLabel(PracticeUnit.each, word: countWord);
     }
     return switch (places.types) {
-      [MapFeatureType.nestBox] => 'Nest boxes',
+      [MapFeatureType.nestBox, ...] => 'Nest boxes',
       [MapFeatureType.fence] => 'Fence',
       [final type] => '${type.defaultName}s',
       _ => '${MapFeatureType.otherOf(_kind).defaultName}s',

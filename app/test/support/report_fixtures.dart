@@ -13,6 +13,8 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/counted_once.dart'
+    show PickedPlaces;
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
     show SymbolChoices;
@@ -149,6 +151,7 @@ YearReport reportOf({
   String? county = 'Llano County',
   List<String> additionalCounties = const [],
   List<ReportFeature> features = const [],
+  Map<String, PickedPlaces> pickedPlaces = const {},
   BoundaryReading boundary = const BoundaryReading.none(),
   SymbolChoices symbolChoices = SymbolChoices.none,
   List<ReportPhoto> photos = const [],
@@ -179,6 +182,7 @@ YearReport reportOf({
     entries: entries,
     completions: completions,
     features: features,
+    pickedPlaces: pickedPlaces,
     boundary: boundary,
     symbolChoices: symbolChoices,
     photos: photos,

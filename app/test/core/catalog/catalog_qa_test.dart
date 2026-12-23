@@ -85,7 +85,8 @@ void main() {
     // counted `each` or `head`, and to the two counted in miles of fence.
     // S12-1 (2026-12-23): version 8 adds `places` to every practice but
     // the five with nothing of their own on the map.
-    expect(doc['version'], 8);
+    // S13-2: version 9 adds two map types to `places`, the same day.
+    expect(doc['version'], 9);
     expect(doc['updated'], '2026-12-23');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
