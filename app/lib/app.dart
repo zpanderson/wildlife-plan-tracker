@@ -15,6 +15,8 @@ import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
 import 'core/domain/map/feature_form.dart' show readAccuracyMeters;
 import 'core/domain/map/geojson.dart';
+import 'core/domain/map/geometry.dart' show GeometryKind;
+import 'core/domain/map/map_feature.dart' show MapFeatureType;
 import 'core/domain/map/map_symbol.dart';
 import 'core/widgets/photo_list.dart';
 import 'features/home/home_screen.dart';
@@ -31,6 +33,7 @@ import 'features/map/feature_form_screen.dart';
 import 'features/map/map_icons_screen.dart';
 import 'features/map/map_screen.dart';
 import 'features/map/measurement_editor.dart';
+import 'features/map/place_point_screen.dart';
 import 'features/map/visible_acres_screen.dart';
 import 'features/photos/photo_viewer_screen.dart';
 import 'features/plan/plan_screen.dart';
@@ -177,9 +180,36 @@ GoRouter buildRouter({
             // A value from a hand-made link that isn't a finite number from
             // 0 to 100 km counts as no accuracy (S04-30 AC3, D04-9).
             accuracyMeters: readAccuracyMeters(query['accuracy']),
+            // Filled in when "Log work" asks for a place (S12-3).
+            type: MapFeatureType.values.asNameMap()[query['type']],
+            name: query['name'],
             // The past year in view, read by the form against today; any
             // other value opens today's form (S05-11 AC6).
             year: query[AppRoutes.formYearParam],
+          ),
+        );
+      },
+    ),
+    // A new point placed by hand, from "Log work"'s places (S12-3).
+    GoRoute(
+      path: AppRoutes.placeNewPointPath,
+      redirect: (_, state) => _guardProperty(state, propertyExists),
+      builder: (_, state) {
+        final query = state.uri.queryParameters;
+        final propertyId = query[propertyIdParam];
+        final type = MapFeatureType.values.asNameMap()[query['type']];
+        final name = query['name'];
+        if (propertyId == null ||
+            type?.kind != GeometryKind.point ||
+            name == null) {
+          return const NotFoundScreen();
+        }
+        return OpensForProperty(
+          propertyId: propertyId,
+          child: PlacePointScreen(
+            propertyId: propertyId,
+            type: type!,
+            name: name,
           ),
         );
       },

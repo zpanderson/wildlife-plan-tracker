@@ -5,6 +5,8 @@ library;
 import '../../core/app/property_labels.dart';
 
 export '../../core/app/property_labels.dart';
+export '../../core/map/property_crosshair.dart'
+    show propertyLoadFailedMessage, propertyMissingMessage;
 
 // The form.
 const addPropertyTitle = 'Add property';
@@ -119,8 +121,6 @@ const districtAddressLabel = 'Address';
 /// D09-1), where "No mailing address" and "No phone" were.
 const mailingAddressLabel = 'Mailing address';
 const noOwnersLabel = 'No owners listed. Add them in Edit property.';
-const propertyMissingMessage = 'This property no longer exists.';
-const propertyLoadFailedMessage = "This property couldn't be loaded.";
 
 // The map point (S03-29 AC19 to AC21; S04-2 AC7). "Place on map", the
 // point's source texts, "Not placed" and the unreadable shape's text are

@@ -219,8 +219,19 @@ void validateFeature({
 /// "feeder 3" give "Feeder 4"). Only names that are exactly the default name,
 /// a space and a number count, so "Feeder 2b" and "Old feeder 7" don't
 /// (S03-6 AC9).
-String defaultFeatureName(MapFeatureType type, Iterable<String> existingNames) {
-  final prefix = '${type.defaultName.toLowerCase()} ';
+String defaultFeatureName(
+  MapFeatureType type,
+  Iterable<String> existingNames,
+) => nextNumberedName(type.defaultName, existingNames);
+
+/// [start] and one more than the highest number already used with it, by
+/// [defaultFeatureName]'s rule.
+String nextNumberedName(String start, Iterable<String> existingNames) =>
+    '$start ${highestNumberOf(start, existingNames) + 1}';
+
+/// The highest number [existingNames] use after [start]; 0 for none.
+int highestNumberOf(String start, Iterable<String> existingNames) {
+  final prefix = '${start.toLowerCase()} ';
   final number = RegExp(r'^[0-9]+$');
   var highest = 0;
   for (final name in existingNames) {
@@ -231,7 +242,7 @@ String defaultFeatureName(MapFeatureType type, Iterable<String> existingNames) {
     final value = int.tryParse(digits);
     if (value != null && value > highest) highest = value;
   }
-  return '${type.defaultName} ${highest + 1}';
+  return highest;
 }
 
 /// The longest feature name, in characters as the user sees them.

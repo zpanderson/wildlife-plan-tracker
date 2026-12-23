@@ -89,6 +89,10 @@ final class AmountSource {
     return formatNumber(amount);
   }
 
-  /// The person typed in the amount's field.
-  void typed() => _typedHere = true;
+  /// The person typed in the amount's field, which also shows while no
+  /// place is there to follow.
+  void typed() {
+    _typedHere = true;
+    _follows = false;
+  }
 }

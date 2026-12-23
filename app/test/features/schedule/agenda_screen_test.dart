@@ -11,7 +11,6 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../support/home_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
@@ -476,7 +475,6 @@ void main() {
         expect(_inside(row, find.text('Not started')), findsOneWidget);
 
         await tapVisible(tester, row);
-        await typeANumber(tester);
         await tester.enterText(field('Acres'), '50');
         await saveForm(tester);
 
