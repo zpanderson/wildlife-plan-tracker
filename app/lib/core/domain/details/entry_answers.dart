@@ -116,3 +116,50 @@ int unreadableAnswerCount(WorkDetails details, Map<String, String> answers) {
   }
   return count;
 }
+
+/// What an entry's answers say (S11-3; design 6.9), the same on the Entry
+/// screen, in the report's "Work by activity" and in the Entries CSV.
+final class EntryAnswers {
+  EntryAnswers._(Iterable<DetailAnswer> read, this.unread)
+    : read = List.unmodifiable(read);
+
+  /// What [answers] say, or null when there is nothing to show: no answer
+  /// that counts and none this build can't read, or no [details] because
+  /// the questions file couldn't be read.
+  static EntryAnswers? of(WorkDetails? details, Map<String, String> answers) {
+    if (details == null) return null;
+    final read = readAnswers(details, answers);
+    final unread = unreadableAnswerCount(details, answers);
+    return read.isEmpty && unread == 0 ? null : EntryAnswers._(read, unread);
+  }
+
+  /// The answers that count, in the file's order ([readAnswers]).
+  final List<DetailAnswer> read;
+
+  /// How many this build can't read ([unreadableAnswerCount]).
+  final int unread;
+
+  /// The line for the [unread] ones; null with none.
+  String? get unreadLine => switch (unread) {
+    0 => null,
+    1 => '1 answer from a newer version of the app',
+    final count => '$count answers from a newer version of the app',
+  };
+
+  /// All of it as running text: "What did you plant? Milo, cowpeas.
+  /// Herbicide: Remedy." A label that asks takes no colon after its "?".
+  String get text => [
+    for (final answer in read)
+      _sentence(
+        '${answer.question.label}'
+        '${answer.question.label.endsWith('?') ? '' : ':'} ${answer.text}',
+      ),
+    if (unreadLine case final line?) _sentence(line),
+  ].join(' ');
+}
+
+/// [text] with a period, unless it already ends as a sentence does.
+String _sentence(String text) =>
+    text.endsWith('.') || text.endsWith('!') || text.endsWith('?')
+    ? text
+    : '$text.';

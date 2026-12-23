@@ -234,6 +234,106 @@ void main() {
       );
     });
 
+    group('S11-3: details in Work by activity', () {
+      final feb3 = DateTime.utc(2026, 2, 3);
+      YearReport report({
+        String notes = 'Cleared the north pasture.',
+        Map<String, Map<String, String>> details = const {},
+        bool withQuestions = true,
+      }) => reportOf(
+        practices: [brush],
+        entries: [
+          noted(workEntry('e1', feb3, practice: brush, amount: 12), notes),
+          workEntry('e2', DateTime.utc(2026, 3, 3), practice: brush),
+        ],
+        details: details,
+        withQuestions: withQuestions,
+      );
+      List<String> work(YearReport report) => [
+        for (final b in blocksOf(laid(report), ReportSection.work)) '$b',
+      ];
+
+      test('S11-3: the answers are a paragraph of their own under the '
+          "entry's line, before its notes, never a cell; the CSV has the "
+          'same text; an entry with none prints as without them', () {
+        final with1 = report(
+          details: {
+            'e1': {
+              'brush.method': '["dozer"]',
+              'brush.strip_width': '20 ft',
+              'laser.angle': '3',
+            },
+          },
+        );
+        const text =
+            'How was the brush cleared? Dozer. '
+            '1 answer from a newer version of the app.';
+        final blocks = blocksOf(laid(with1), ReportSection.work);
+        final line = blocks.indexWhere(
+          (b) => b is ReportParagraph && b.text.startsWith('Feb 3, 2026'),
+        );
+        expect(
+          blocks[line + 1],
+          isA<ReportParagraph>()
+              .having((p) => p.text, 'text', text)
+              .having((p) => p.indent, 'indent', entryIndent)
+              .having((p) => p.style, 'style', ReportTextStyle.body),
+        );
+        expect(
+          (blocks[line + 2] as ReportParagraph).text,
+          'Cleared the north pasture.',
+        );
+        expect([for (final b in blocks) ...b.cells], isNot(contains(text)));
+        expect(
+          [for (final e in with1.exportedEntries) e.details],
+          [text, null],
+        );
+        // Without that one block, the section is as with no answers.
+        expect(work(with1)..removeAt(line + 1), work(report()));
+      });
+
+      test('S11-3: with no questions file, or only a hidden answer, nothing '
+          'is added', () {
+        final none = report(
+          details: {
+            'e1': {'brush.method': '["dozer"]'},
+          },
+          withQuestions: false,
+        );
+        expect(work(none), work(report()));
+        expect(none.exportedEntries.first.details, isNull);
+        final hidden = report(
+          details: {
+            'e1': {'brush.strip_width': '20 ft'},
+          },
+        );
+        expect(work(hidden), work(report()));
+      });
+
+      test('S11-3: a character the fonts lack prints "?" and counts at the '
+          "entry's place; a typed line break starts a paragraph", () {
+        const deer = '\u{1F98C}';
+        final odd = report(
+          details: {
+            'e1': {
+              'brush.method': '["chemical"]',
+              'brush.herbicide': '$deer Remedy\nand diesel',
+            },
+          },
+        );
+        expect(
+          paragraphs(blocksOf(laid(odd), ReportSection.work)),
+          containsAllInOrder([
+            'How was the brush cleared? Herbicide. Herbicide: ? Remedy',
+            'and diesel.',
+          ]),
+        );
+        expect(reportUnprintablePlaces(odd, fonts: bundledFormFonts()), [
+          (character: deer, where: 'Work by activity, Feb 3, 2026'),
+        ]);
+      });
+    });
+
     test('S06-12 AC1: the worst case (the longest value in every field, 50 '
         'owners and accounts, 500 entries) has no row, column or cell over '
         '200 characters, every character of every note, caption, '

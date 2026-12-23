@@ -14,6 +14,7 @@ library;
 import '../activity.dart';
 import '../census/census_kinds.dart' show CensusKind, surveyKindOf;
 import '../dashboard.dart';
+import '../details/entry_answers.dart';
 import '../details/work_details.dart';
 import '../entry_rules.dart';
 import '../map/boundary.dart';
@@ -616,6 +617,10 @@ ReportWorkEntry _workEntry(
       )?.versionNumber,
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
+      details: EntryAnswers.of(
+        inputs.workDetails,
+        inputs.entryDetails[entry.id] ?? const {},
+      )?.text,
     ),
     seeCensus: seeCensus,
     censusKind: censusKind,
