@@ -1,0 +1,38 @@
+# Sprint 12: pick places on Log work (v0.8.2)
+
+Source: O91, O92; the design is `docs/design/map-work.md` ("§" is its
+section; D89, D90, D92, D93). No schema change. The map is offered first and
+never required.
+
+**How a story is done.** As in Sprint 11: its acceptance in the design's
+section 6 has a passing test named after the story here (T1); read only the
+sections cited; the handoff is at most 8 lines; focused tests only (UTC, plus
+Chicago and Sydney for anything that reads or prints a date). CI runs the full
+suite.
+
+| Story | Design | Size | Reads | Who | Status |
+| --- | --- | --- | --- | --- | --- |
+| S12-1 The catalog says what a practice picks (`practices.json` version 8) | A1 | S | §3, 4.1; D89 | Dev 2 | Todo |
+| S12-2 Places beside the amount, on Log work and Edit entry | A2 | L | §4.1, 4.2; D90, D92 | Dev 1, after S12-1 | Todo |
+| S12-3 Add a point from the list | A3 | M | §4.1; D92 | Dev 1 | Todo |
+| S12-4 The report says what it leaves out, and prints who and hours | A4 | S | §4.7; D93 | Dev 2 | Todo |
+
+**With Sprint 11's screens.** The places row takes the amount field's place,
+so the amount's help (S11-4) shows only once "Type a number instead" is
+chosen. "Same as last time?" for answers (S11-2) and for places are two
+offers from one rule for which entry is last time; neither fills the other's.
+
+**Counting stays as it is.** Two entries at the same boxes still add up until
+Sprint 13, so the list doesn't say "counts once this year" yet. The mark
+`entry.amount_from` is written from this release on, so nothing has to be
+opened again when it does.
+
+## Out of scope
+
+Drawing an area or a line from Log work; everything in Sprint 13.
+
+## Handoffs
+
+## Open questions
+
+None.

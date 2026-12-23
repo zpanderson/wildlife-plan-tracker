@@ -81,6 +81,8 @@ Imagery: USDA, USGS The National Map: Orthoimagery.
 
 ### 1.3 What you decide
 
+Answered on 2026-12-23 (O92): all as recommended.
+
 | # | Question | Recommendation |
 | --- | --- | --- |
 | Q295 | Must places be picked from the map before work can be saved, or is the map offered first with "Type a number instead" one tap away? | Offered first, never required. The review then says which entries weren't tied to the map. |
@@ -338,15 +340,15 @@ person.
 Not checked: captions over a length, and what a photo's "Taken in the
 app" line prints (S06-12).
 
-## 5. Proposed decisions
+## 5. Decisions (accepted, O92)
 
 | # | Decision | Consequences |
 | --- | --- | --- |
-| D89 *(proposed)* | What a practice picks on the map, and what the map measures for it, is data in the catalog: types and a measure (count, acres, miles) or none. The amount follows the map only when the plan's unit is the measure's. Code knows measures, never a practice. (W4; D13, D85) | A new practice or type is a data change. Visits and animals are never measured from places |
-| D90 *(proposed)* | An entry's places are its links (D19), and there is one kind of link. With picked places the amount is proposed from them as they were on its date and stored as the person's (D57); a reserved detail, `entry.amount_from`, says the amount is its places. Nothing measured is stored beside it. (W1; D7, D18, D37, D84) | Every reader of an amount works unchanged. Box-by-box checks hang off the same links (D78) |
-| D91 *(proposed)* | A place counts once a year for a practice. The year's amount is worked out by one function from entries, links and the year's map: distinct places of entries that say "from places", plus every other entry's amount. Every reader of progress goes through it. Entries without the mark count as before. (W2; LOG-5, LOG-6, D7, D86) | Repeat work no longer doubles an amount. No past year changes until its entries are opened |
-| D92 *(proposed)* | NFR-15 for places. The map is offered first and never required: an amount can always be typed, a missing place is advice on the review, and a mismatch between an entry's amount and the map is advice (O18). A place added from Log work is saved at once and outlives a discarded entry. (Q295; D11, D88) | Work is never refused for want of a drawn plot or a signal |
-| D93 *(proposed)* | The report's map is drawn by the report from the year's scene and the tile store, credited under every map, with imagery only when all of a page's tiles are on the phone. A numbered key ties each place to the year's work. The report says, per kind, what it leaves out. (4.6, 4.7; D20, D21, D37, D39, D52, D55) | The map page needs no screen and no signal, and a build never waits for imagery. Nothing is left out silently |
+| D89 | What a practice picks on the map, and what the map measures for it, is data in the catalog: types and a measure (count, acres, miles) or none. The amount follows the map only when the plan's unit is the measure's. Code knows measures, never a practice. (W4; D13, D85) | A new practice or type is a data change. Visits and animals are never measured from places |
+| D90 | An entry's places are its links (D19), and there is one kind of link. With picked places the amount is proposed from them as they were on its date and stored as the person's (D57); a reserved detail, `entry.amount_from`, says the amount is its places. Nothing measured is stored beside it. (W1; D7, D18, D37, D84) | Every reader of an amount works unchanged. Box-by-box checks hang off the same links (D78) |
+| D91 | A place counts once a year for a practice. The year's amount is worked out by one function from entries, links and the year's map: distinct places of entries that say "from places", plus every other entry's amount. Every reader of progress goes through it. Entries without the mark count as before. (W2; LOG-5, LOG-6, D7, D86) | Repeat work no longer doubles an amount. No past year changes until its entries are opened |
+| D92 | NFR-15 for places. The map is offered first and never required: an amount can always be typed, a missing place is advice on the review, and a mismatch between an entry's amount and the map is advice (O18). A place added from Log work is saved at once and outlives a discarded entry. (Q295; D11, D88) | Work is never refused for want of a drawn plot or a signal |
+| D93 | The report's map is drawn by the report from the year's scene and the tile store, credited under every map, with imagery only when all of a page's tiles are on the phone. A numbered key ties each place to the year's work. The report says, per kind, what it leaves out. (4.6, 4.7; D20, D21, D37, D39, D52, D55) | The map page needs no screen and no signal, and a build never waits for imagery. Nothing is left out silently |
 
 For schema v9, to settle with `nest-boxes.md`: a place's own facts (what a
 box is for, the kind of waterer) are rows of a keyed table shaped as D84,
