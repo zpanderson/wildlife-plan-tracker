@@ -20,6 +20,7 @@ import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/map_views.dart' show featureHistory;
+import '../../core/domain/map/new_feature_saved.dart';
 import '../../core/domain/map/placement_changes.dart'
     show DateLimits, PastYearAdd, addedDates;
 import '../../core/domain/map/placement_checks.dart';
@@ -39,6 +40,8 @@ import '../../core/widgets/system_bar.dart';
 import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
 import 'place_change_box.dart' show changeBoxButtonHeight;
+
+export '../../core/domain/map/new_feature_saved.dart' show NewFeatureSaved;
 
 /// The feature form's texts (S03-9 AC5, AC6).
 /// What "Edit"'s form gives back for its "Remove" (S09-2, M2): the
@@ -113,21 +116,6 @@ abstract final class FeatureFormTexts {
   static const gone = 'This feature was deleted.';
 }
 
-/// What the form returns once a new feature is saved: the feature as
-/// stored, so the map can say whether its filters hide it (S03-13 AC5).
-/// An edit returns the saved name.
-final class NewFeatureSaved {
-  const NewFeatureSaved(this.feature, {this.year});
-
-  final MapFeatureInfo feature;
-
-  /// The past year whose map it was added to (S05-11 AC5); null for
-  /// today's "Add".
-  final int? year;
-
-  String get name => feature.name;
-}
-
 /// The text under "Size" for [shape]: a line's length or an area's
 /// acreage, which runs the area's full shape check (`areaAcres`, S03-11
 /// AC2); null for a point or a shape this version can't read.
@@ -164,6 +152,8 @@ class FeatureFormScreen extends ConsumerWidget {
     required String this.propertyId,
     required Geometry this.geometry,
     this.accuracyMeters,
+    this.type,
+    this.name,
     this.year,
   }) : featureId = null;
 
@@ -173,13 +163,20 @@ class FeatureFormScreen extends ConsumerWidget {
     this.year,
   }) : propertyId = null,
        geometry = null,
-       accuracyMeters = null;
+       accuracyMeters = null,
+       type = null,
+       name = null;
 
   final String? propertyId;
   final Geometry? geometry;
 
   /// A GPS point's accuracy, in meters; null for a point placed on the map.
   final double? accuracyMeters;
+
+  /// A new feature's type and name as the form opens (S12-3): what a list
+  /// on "Log work" was asked for. Null for the user to choose.
+  final MapFeatureType? type;
+  final String? name;
 
   final String? featureId;
 
@@ -198,6 +195,8 @@ class FeatureFormScreen extends ConsumerWidget {
           propertyId: propertyId!,
           geometry: geometry!,
           accuracyMeters: accuracyMeters,
+          type: type,
+          name: name,
           plans: plans,
           existingNames: names,
           year: year,
@@ -292,6 +291,8 @@ class _FeatureForm extends ConsumerStatefulWidget {
     required this.plans,
     required this.existingNames,
     this.accuracyMeters,
+    this.type,
+    this.name,
     this.initial,
     this.year,
   });
@@ -302,6 +303,10 @@ class _FeatureForm extends ConsumerStatefulWidget {
   /// which an edit keeps as it is.
   final Geometry? geometry;
   final double? accuracyMeters;
+
+  /// A new feature's type and name to open with; see [FeatureFormScreen].
+  final MapFeatureType? type;
+  final String? name;
   final PropertyPlans plans;
 
   /// The property's feature names, for the default name (S03-6 AC9).
@@ -394,10 +399,23 @@ class _FeatureFormState extends ConsumerState<_FeatureForm>
   void initState() {
     super.initState();
     final info = widget.initial?.info;
-    _name = TextEditingController(text: info?.name ?? '');
+    // S12-3: a type the form was opened for fills in what choosing it does;
+    // the name still follows a type chosen instead.
+    final given = info == null && widget.type?.kind == widget.geometry?.kind
+        ? widget.type
+        : null;
+    _name = TextEditingController(
+      text:
+          info?.name ??
+          switch (given) {
+            final type? =>
+              widget.name ?? defaultFeatureName(type, widget.existingNames),
+            null => '',
+          },
+    );
     _notes = TextEditingController(text: info?.notes ?? '');
-    _type = info?.type;
-    _activity = info?.activity;
+    _type = info?.type ?? given;
+    _activity = info?.activity ?? given?.suggestedActivity;
     _practiceKey = info?.practiceKey;
     _nameEdited = info != null;
     _activityEdited = info != null;

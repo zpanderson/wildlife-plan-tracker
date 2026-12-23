@@ -15,7 +15,6 @@ import 'package:wildlife_plan_tracker/features/reports/item_editor_screen.dart';
 
 import '../../support/census_form_helpers.dart' show liveEntries, tapSave;
 import '../../support/discard_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/report_review_helpers.dart';
 
 const _size = 'pwd888.food.food_plots.size';
@@ -205,7 +204,6 @@ void main() {
         'on return', (tester) async {
       final plots = await foodPlots(tester);
       await logWork(tester, plots);
-      await typeANumber(tester);
       await _type(tester, _field('Acres'), '2');
       await _type(tester, _field('Notes'), 'North plot');
       await _type(

@@ -464,10 +464,10 @@ void main() {
         find.byKey(const ValueKey('log-header')),
         find.byKey(const ValueKey('date-Date')),
         find.byKey(const ValueKey('date-range-toggle')),
-        // S12-2: brush's places, which give its acres, in the amount's
-        // place and in "Location on map"'s.
+        // S12-2: brush's places, in "Location on map"'s place, above the
+        // acres they would give.
         placesRow,
-        typeNumberLink,
+        find.widgetWithText(TextFormField, 'Acres'),
         // 2026-12-21 (S08-4, L2): notes and photos before "More details",
         // which holds hours, cost, who did it, the location and receipts.
         find.widgetWithText(TextFormField, 'Notes'),
@@ -490,7 +490,6 @@ void main() {
       expect(find.byKey(const ValueKey('date-End date')), findsOneWidget);
       await tapShown(tester, find.byKey(const ValueKey('date-range-toggle')));
 
-      await typeANumber(tester);
       await tester.enterText(find.widgetWithText(TextFormField, 'Acres'), '5');
       await tester.pumpAndSettle();
       await tapSave(tester);
@@ -934,7 +933,6 @@ void main() {
       expect(find.text('Same as Dec 31, 2025? Milo, cowpeas'), findsOneWidget);
       expect(find.text('List everything in the mix.'), findsOneWidget);
       expect(rowText(tester), endsWith('in 2026 · 0 of 3 answered'));
-      await typeANumber(tester);
       await type(tester, labeled('Acres'), '2');
       await type(tester, labeled('Notes'), 'North plot');
       await tapShown(tester, useThese);

@@ -21,7 +21,6 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import '../../features/log/log_work_test.dart'
     show dateText, saveForm, storedEntries;
 import '../../support/home_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
@@ -148,7 +147,6 @@ void main() {
       await pushTo(tester, AppRoutes.logPractice(key, dateToday: dateToday));
       expect(appBarText('Log work'), findsOneWidget);
       expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-      await typeANumber(tester);
       await tester.enterText(field('Acres'), '12');
       await tester.enterText(field('Notes'), 'East pasture');
       return (app, key);
