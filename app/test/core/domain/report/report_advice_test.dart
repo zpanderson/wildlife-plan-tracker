@@ -971,11 +971,8 @@ void main() {
 
   group('S07-14 AC5: a copied census answer that differs from this year\'s '
       'records', () {
-    test('S07-14 AC5: "Copied from 2025: "7.7 miles". This year\'s counts '
-        'give "7.70 miles"." for each census blank whose copied answer '
-        "differs from the app's value; nothing for one that agrees, one "
-        'not copied, a box, or a blank the app has nothing for; the copied '
-        'answer still prints (D50)', () {
+    test("S07-14 AC5, D13-1: this year's counts print over it, with no note; "
+        'a copied answer the app has nothing for prints', () {
       final spotlight = planPractice(
         'spot',
         Activity.census,
@@ -1017,22 +1014,16 @@ void main() {
         },
       );
       final filled = report.filledForm;
-      expect(filled[_k('census.spotlight.route_length')]!.value, '7.7 miles');
-      final advice = reportAdvice(report, today: reportToday);
-      final differs = [
-        for (final a in advice)
-          if (a.text.startsWith('Copied from ')) a,
-      ];
-      expect(differs, [
-        const Advice.note(
-          'Copied from 2025: "7.7 miles". This year\'s counts give "7.70 '
-          'miles".',
-        ),
-      ]);
-      // After the note on copied answers not yet looked at; none blocks.
+      final route = filled[_k('census.spotlight.route_length')]!;
+      expect((route.value, route.copiedFromYear), ('7.70 miles', null));
+      final feeders = filled[_k('census.incidental.feeders')]!;
+      expect((feeders.value, feeders.copiedFromYear), ('yes', 2025));
       expect(
-        advice.indexWhere((a) => a.text.contains('copied from 2025')),
-        lessThan(advice.indexOf(differs.single)),
+        reportAdvice(
+          report,
+          today: reportToday,
+        ).where((a) => a.text.startsWith('Copied from ')),
+        isEmpty,
       );
     });
   });

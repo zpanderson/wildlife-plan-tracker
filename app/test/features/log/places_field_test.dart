@@ -702,8 +702,12 @@ void main() {
       expect(placesRowTexts(tester), ['None of 3 chosen']);
       await openPlaces(tester);
       expect(find.text('Same 2 as Jan 14, 2026?'), findsOneWidget);
-      expect(find.text('Worked Jan 14'), findsNWidgets(2));
-      expect(find.textContaining('counts once'), findsNothing);
+      // S13-2 (2026-12-23): was "Worked Jan 14" alone.
+      expect(
+        find.text('Worked Jan 14 · counts once this year'),
+        findsNWidgets(2),
+      );
+      expect(find.textContaining('Worked'), findsNWidgets(2));
       for (final id in ids) {
         expect(tester.widget<CheckboxListTile>(placeTile(id)).value, isFalse);
       }
@@ -712,6 +716,80 @@ void main() {
       expect(find.byKey(const ValueKey('places-last-time')), findsNothing);
       await donePlaces(tester);
       expect(_amountLine(tester), '2 boxes · from the map');
+    });
+
+    testWidgets('S13-2: "counts once this year" only where ticking adds '
+        "nothing: not for a typed amount's boxes, the edited entry's own, or "
+        "last year's", (tester) async {
+      final practice = await ranch(tester, _boxes);
+      final ids = await boxes(3);
+      final counted = await logged(
+        tester,
+        practice,
+        january,
+        amount: 1,
+        places: [ids[0]],
+        fromMap: true,
+      );
+      await logged(tester, practice, january, amount: 1, places: [ids[1]]);
+      await logged(
+        tester,
+        practice,
+        DateTime.utc(2025, 12, 31),
+        amount: 1,
+        places: [ids[2]],
+        fromMap: true,
+      );
+      Finder says(String id, String text) =>
+          find.descendant(of: placeTile(id), matching: find.text(text));
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      expect(
+        says(ids[0], 'Worked Jan 14 · counts once this year'),
+        findsOneWidget,
+      );
+      expect(says(ids[1], 'Worked Jan 14'), findsOneWidget);
+      expect(find.textContaining('Worked'), findsNWidgets(2));
+      // Ticked, it stays, and the year keeps its one box.
+      await tickPlaces(tester, [ids[0]]);
+      expect(find.textContaining('counts once'), findsOneWidget);
+      await donePlaces(tester);
+      // A number typed here is added whatever is ticked.
+      await typeANumber(tester);
+      await _type(tester, 'Boxes', '4');
+      await openPlaces(tester);
+      expect(find.text('Worked Jan 14'), findsNWidgets(2));
+      expect(find.textContaining('counts once'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await pageBackDiscarding(tester);
+
+      await pushTo(tester, AppRoutes.editEntry(counted.id));
+      await openPlaces(tester);
+      expect(find.text('Worked Jan 14'), findsOneWidget);
+      expect(find.textContaining('counts once'), findsNothing);
+    });
+
+    testWidgets('S13-2: a plot says its acres, the day and "counts once this '
+        'year"', (tester) async {
+      final practice = await ranch(tester, _plots);
+      final id = await plot('North plot', squareArea(0.001));
+      await logged(
+        tester,
+        practice,
+        january,
+        amount: 2,
+        places: [id],
+        fromMap: true,
+      );
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      expect(
+        find.textContaining(
+          RegExp(r'^[\d.,]+ acres · Worked Jan 14 · counts once this year$'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('S12-2: closed without "Done", the list changes nothing', (
@@ -749,10 +827,18 @@ void main() {
 
       final practice = await ranch(tester, _boxes);
       final ids = await boxes(12);
-      await logged(tester, practice, january, amount: 1, places: ids.take(1));
+      await logged(
+        tester,
+        practice,
+        january,
+        amount: 1,
+        places: ids.take(1),
+        fromMap: true,
+      );
       await logWork(tester, practice);
       await openPlaces(tester);
       expect(find.byType(PlacePickerScreen), findsOneWidget);
+      expect(find.textContaining('counts once this year'), findsOneWidget);
       await check();
       await tester.tap(find.byKey(const ValueKey('places-all')));
       await tester.pumpAndSettle();

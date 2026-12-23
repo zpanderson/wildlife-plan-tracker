@@ -85,6 +85,16 @@ void main() {
     expect(source.placesChanged('', _three), '3');
   });
 
+  test('S13-2: whether the amount would be the places\' once one is ticked: '
+      'yes, but for a number typed in this form', () {
+    expect(AmountSource(measured: true, isNew: true).wouldFollow(''), isTrue);
+    expect(AmountSource(measured: false, isNew: true).wouldFollow(''), isFalse);
+    expect(saved('5', hasPlaces: true).wouldFollow('5'), isTrue);
+    final typed = AmountSource(measured: true, isNew: true)..typed();
+    expect(typed.wouldFollow('5'), isFalse);
+    expect(typed.wouldFollow(' '), isTrue);
+  });
+
   test("S12-2: a place that can't be measured leaves the last number to "
       'change by hand', () {
     final source = saved('2', marked: true, hasPlaces: true);

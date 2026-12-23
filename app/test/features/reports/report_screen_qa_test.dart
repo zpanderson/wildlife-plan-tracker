@@ -10,17 +10,29 @@
 // QA Sprint 6 round 7 (2026-12-11), S06-14: "Mark as filed", a filed
 // row's line and "Not filed", and the "Filed on" picker at 320 dp and
 // 200% text.
+//
+// QA Sprint 13 round 1 (2026-12-23), S13-2: both copies of last year's
+// answers in a year with work, places and answers of its own; and D13-1,
+// the same copy made before the year's work. Round 2, its fix: a box, work
+// deleted since, and last year's number typed again.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
 import '../../support/discard_helpers.dart';
+import '../../support/food_plot_year.dart'
+    show foodPlotField, foodPlotPractices;
 import '../../support/report_build_fakes.dart';
 import '../../support/report_review_helpers.dart';
 
@@ -327,6 +339,163 @@ void main() {
       await expectReviewGuidelines(tester, 'the picker');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+    });
+  });
+
+  group("QA S13-2 (round 1): last year's answers and this year's numbers", () {
+    const nest = 'pwd888.shelter.nest_boxes';
+    final size = foodPlotField('size');
+    final fenced = foodPlotField('fenced');
+    final irrigated = foodPlotField('irrigated');
+    final notes = foodPlotField('additional');
+    final startFrom = find.byKey(const ValueKey('report-start-from'));
+
+    /// A ranch with a plan of food plots, and 2025's answers.
+    Future<void> seed() async {
+      w.ranch = await w.app.addProperty('Home Ranch');
+      await w.app.setLastProperty(w.ranch.id);
+      final (_, practices) = await w.app.addPlan(
+        w.ranch.id,
+        startYear: 2025,
+        practices: foodPlotPractices,
+      );
+      w.practices = practices;
+      await w.answer(2025, {
+        size: '7',
+        fenced: 'no',
+        irrigated: 'no',
+        notes: 'Milo by the creek, for quail.',
+        '$nest.cavity': 'yes',
+        '$nest.cavity.number': '10',
+        '$nest.raptor_poles': 'yes',
+        '$nest.raptor_poles.number': '3',
+        '$nest.additional': 'Bluebird boxes face east.',
+      });
+    }
+
+    /// 2026: 2 acres planted, and one nest box on the map.
+    Future<void> work() async {
+      await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: w.practices.first,
+        date: DateTime.utc(2026, 1, 1),
+        amount: 2,
+      );
+      await w.map.add(
+        w.ranch.id,
+        'Box 1',
+        PointGeometry(GeoPoint(30.75, -98)),
+        type: MapFeatureType.nestBox,
+      );
+    }
+
+    FilledField line(WidgetTester tester, String key) => w
+        .container(tester)
+        .read(yearReportProvider((propertyId: w.ranch.id, year: 2026)))
+        .requireValue!
+        .filledForm[key]!;
+
+    testWidgets('QA S13-2 (round 1): with 2026 worked and partly answered, '
+        '"Use 2025\'s answers" and then "Start from 2025\'s answers" keep '
+        "the app's numbers and what was typed, a line left blank on purpose "
+        "too, and copy last year's own words", (tester) async {
+      await seed();
+      await work();
+      await w.answer(2026, {fenced: 'yes', irrigated: ''});
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await w.push(
+        tester,
+        AppRoutes.reportItem(w.ranch.id, 2026, 'shelter.nest_boxes'),
+      );
+      await tester.tap(find.byKey(const ValueKey('item-use-earlier')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('item-editor-save')));
+      await tester.pumpAndSettle();
+      final copied = {
+        fenced: ('yes', null),
+        irrigated: ('', null),
+        // The map has no raptor pole, so last year's stay.
+        '$nest.raptor_poles': ('yes', 2025),
+        '$nest.raptor_poles.number': ('3', 2025),
+        '$nest.additional': ('Bluebird boxes face east.', 2025),
+      };
+      expect(await w.storedAnswers(2026), copied);
+
+      await tapInReview(tester, startFrom);
+      expect(await w.storedAnswers(2026), {
+        ...copied,
+        notes: ('Milo by the creek, for quail.', 2025),
+      });
+      expect(line(tester, size).value, '2');
+      expect(line(tester, '$nest.cavity.number').value, '1');
+      expect(line(tester, notes).value, 'Milo by the creek, for quail.');
+      expect(line(tester, fenced).value, 'yes');
+      expect(line(tester, irrigated).value, isEmpty);
+    });
+
+    testWidgets("QA S13-2 (round 1), D13-1: copied before the year's work, "
+        "last year's 7 acres and 10 boxes give way to the 2 acres and 1 box "
+        'logged since', (tester) async {
+      await seed();
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await tapInReview(tester, startFrom);
+      await work();
+      await tester.pumpAndSettle();
+      for (final (key, app) in [(size, '2'), ('$nest.cavity.number', '1')]) {
+        final field = line(tester, key);
+        expect((field.value, field.copiedFromYear), (app, null), reason: key);
+      }
+    });
+
+    testWidgets("QA S13-2 (round 2), D13-1: last year's \"no\" on a box gives "
+        "way with its number; work deleted brings last year's 7 back, marked "
+        'as copied; the same 7 typed stays over the work', (tester) async {
+      await seed();
+      await w.answer(2025, {'$nest.bat_boxes': 'no'});
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await tapInReview(tester, startFrom);
+      expect(line(tester, '$nest.bat_boxes').copiedFromYear, 2025);
+      await work();
+      await w.map.add(
+        w.ranch.id,
+        'Bat house 1',
+        PointGeometry(GeoPoint(30.75, -98.001)),
+        type: MapFeatureType.batHouse,
+      );
+      await tester.pumpAndSettle();
+      expect(line(tester, '$nest.bat_boxes').value, 'yes');
+      expect(line(tester, '$nest.bat_boxes.number').value, '1');
+      expect(line(tester, size).value, '2');
+
+      final entries = await w.app.entries.getForYear(w.ranch.id, 2026);
+      await w
+          .container(tester)
+          .read(entryServiceProvider)
+          .softDelete(entries.single.id);
+      await tester.pumpAndSettle();
+      expect(line(tester, size).value, '7');
+      expect(line(tester, size).copiedFromYear, 2025);
+
+      await work();
+      await tester.pumpAndSettle();
+      expect(line(tester, size).value, '2');
+      await w.push(
+        tester,
+        AppRoutes.reportItem(w.ranch.id, 2026, 'food.food_plots'),
+      );
+      final field = find.byKey(ValueKey('item-text-$size'));
+      await tester.ensureVisible(field);
+      await tester.enterText(
+        find.descendant(of: field, matching: find.byType(TextField)),
+        '7',
+      );
+      await tester.tap(find.byKey(const ValueKey('item-editor-save')));
+      await tester.pumpAndSettle();
+      expect(line(tester, size).value, '7');
+      expect(line(tester, size).copiedFromYear, isNull);
     });
   });
 }

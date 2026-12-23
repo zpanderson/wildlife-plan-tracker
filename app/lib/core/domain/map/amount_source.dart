@@ -45,6 +45,11 @@ final class AmountSource {
   /// Whether an entry saved with [text] is marked as its places' amount.
   bool isFromPlaces(String text) => _follows && !_isEmpty(text);
 
+  /// Whether the amount is the places' once they change, with [text] in its
+  /// field: not a number typed since the form opened.
+  bool wouldFollow(String text) =>
+      measured && (_follows || !_typedHere || _isEmpty(text));
+
   static bool _isEmpty(String text) => text.trim().isEmpty;
 
   /// The places ticked changed, or the map was read: the text for the
@@ -60,7 +65,7 @@ final class AmountSource {
       _follows = false;
       return _isEmpty(_kept) ? text : _kept;
     }
-    if (amount == null || (_typedHere && !_isEmpty(text))) return text;
+    if (amount == null || !wouldFollow(text)) return text;
     _kept = text;
     _follows = true;
     return formatNumber(amount);

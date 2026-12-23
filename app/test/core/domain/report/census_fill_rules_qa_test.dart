@@ -322,11 +322,9 @@ void main() {
   });
 
   group('QA S07-14 AC5 (round 8): the copied-answer note', () {
-    test('QA S07-14 AC5 (round 8): one note for each census blank whose '
-        'copied answer differs, in the form\'s order, with the copied year; '
-        "`censusSummary`'s `workSummary` sentence counts as the app's value; a "
-        'copied box, a blank the app has nothing for, and (reading 7) another '
-        "item's `workSummary` blank that differs get none", () {
+    test("QA S07-14 AC5 (round 8), D13-1: this year's counts print over "
+        "copied answers that differ, with no note; a census item's copied "
+        'words print, with one, and (reading 7) another item\'s get none', () {
       final report = _report(
         [
           _count(
@@ -360,19 +358,23 @@ void main() {
           'pwd888.census.aerial.additional': 2025,
         },
       );
+      expect(
+        [
+          for (final key in [
+            'spotlight.species',
+            'spotlight.route_length',
+            'stand_counts.stands',
+            'harvest_data.additional',
+          ])
+            report.filledForm['pwd888.census.$key']!.value,
+        ],
+        ['White-tailed deer', '7.70 miles', '3', 'Kept a log.'],
+      );
       final notes = [
         for (final a in reportAdvice(report, today: _d(2026, 12, 31)))
           if (a.text.startsWith('Copied from ')) a,
       ];
       expect(notes, [
-        const Advice.note(
-          'Copied from 2024: "Deer". This year\'s counts give "White-tailed '
-          'deer".',
-        ),
-        const Advice.note(
-          'Copied from 2025: "7.7 miles". This year\'s counts give "7.70 '
-          'miles".',
-        ),
         const Advice.note(
           'Copied from 2025: "Kept a log.". This year\'s counts give "1 '
           'entry, Jan 10, 2026. See Work by activity.".',

@@ -287,26 +287,16 @@ List<Advice> _copied(FilledForm filled) {
   ];
 }
 
-/// The census fill rules whose blanks are carried to the next year
-/// (S07-14 AC5; design 6.7).
-const _censusRules = {
-  FillRuleName.censusSpecies,
-  FillRuleName.routeLength,
-  FillRuleName.routeVisibility,
-  FillRuleName.censusSummary,
-};
-
-/// "Copied from 2026: "7.7 miles". This year's counts give "8.10 miles"."
-/// (S07-14 AC5; design 6.7): one note for each census blank whose answer
-/// was copied from an earlier year (`carry`) and differs from what the
-/// app now works out for it. The copied answer still prints (D50). A
-/// blank the app has nothing for says nothing.
+/// "Copied from 2025: "Kept a log.". This year's counts give "1 entry, …"."
+/// (S07-14 AC5; design 6.7): one note for each census item whose
+/// "Additional Information" was copied from an earlier year (`carry`) and
+/// differs from the app's summary. The person's words still print (D50).
+/// Other copied census answers give way to this year's counts (D13-1).
 List<Advice> _copiedDiffers(FilledForm filled) => [
   for (final field in filled.fields)
     if (field.copiedFromYear case final from?
-        when _censusRules.contains(field.field.fill?.known) &&
-            (field.field.kind == FormFieldKind.text ||
-                field.field.kind == FormFieldKind.longText) &&
+        when field.field.fill?.known == FillRuleName.censusSummary &&
+            field.field.kind == FormFieldKind.longText &&
             (field.appValue ?? '').isNotEmpty &&
             field.appValue != field.value)
       Advice.note(
