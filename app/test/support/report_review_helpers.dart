@@ -133,11 +133,12 @@ class HeldReportService extends ReportService {
   Future<CopiedAnswers?> startFromYear(
     FormDefinition form,
     String propertyId,
-    int year,
-  ) async {
+    int year, {
+    required AppFilledKeys appFilled,
+  }) async {
     if (hold case final hold?) await hold.future;
     if (refuse) throw const WriteRefused(WriteRefusalReason.invalid, 'test');
-    return super.startFromYear(form, propertyId, year);
+    return super.startFromYear(form, propertyId, year, appFilled: appFilled);
   }
 }
 

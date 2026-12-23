@@ -328,6 +328,19 @@ extension YearReportForm on YearReport {
 /// The form of [report], worked out (S06-6). See [FilledForm].
 FilledForm fillForm(YearReport report) => _Filler(report).run();
 
+/// The keys of the fields the app has a value for in the year of [report],
+/// answered or not: what "Start from last year" leaves to the app (S13-2).
+/// Not "Additional Information", which is the person's own words.
+/// A number the map has is among them under a box a person unticked, where
+/// it doesn't print.
+///
+/// [placing] are `item_for` answers about to be copied: they put practices
+/// in items, whose lines the app then fills.
+Set<String> appFilledKeys(
+  YearReport report, {
+  Map<String, String> placing = const {},
+}) => (_Filler(report, placing: placing)..run())._appFilled;
+
 typedef _AppValue = ({String value, FormValueSource source});
 
 /// [fields] and the fields under them, depth first in the form's order.
@@ -355,10 +368,16 @@ final class _Work {
 }
 
 final class _Filler {
-  _Filler(this.report) : form = report.form;
+  _Filler(this.report, {this.placing = const {}}) : form = report.form;
 
   final YearReport report;
   final FormDefinition form;
+
+  /// `item_for` answers read where the year has none.
+  final Map<String, String> placing;
+
+  /// The fields whose rule gave a value.
+  final _appFilled = <String>{};
 
   /// The practices whose work counts in the year, by key: the year's plan
   /// practices in plan order, then retired ones with work (design 6.6).
@@ -544,7 +563,7 @@ final class _Filler {
     final answer = report.answers[key];
     return answer != null && readsAsAnswer(form, key, answer.value)
         ? answer.value
-        : null;
+        : placing[key];
   }
 
   void _place() {
@@ -735,6 +754,11 @@ final class _Filler {
   /// [field] with the year's answer over [app], the rule's value (S06-6
   /// AC3, AC10).
   FilledField _fill(FormFieldDef field, _AppValue app) {
+    // "Additional Information" is the person's own words: the app's summary
+    // is there for a year without any, so last year's still copy.
+    if (app.value.isNotEmpty && field.kind != FormFieldKind.longText) {
+      _appFilled.add(field.fullKey);
+    }
     if (field.fullKey == certificationDateKey(form)) {
       // Left for ink, whatever is stored (AC10): kept, never printed.
       return FilledField(field: field, value: '', source: FormValueSource.none);

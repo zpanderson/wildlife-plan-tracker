@@ -1473,7 +1473,10 @@ the certification's date, `certification.date`, doesn't.)
 any, whose field this build's form knows and marks `carry`, and whose
 value isn't null, where this year has no row or a null value, it writes
 the value with `copied_from_year`. It is idempotent, and two phones
-that both do it make the same rows (the ids are derived).
+that both do it make the same rows (the ids are derived). (Updated on
+2026-12-23, S13-2: a field the app has a value for this year isn't
+copied, so last year's answer never hides this year's work. "Additional
+Information" still is: it is the person's own words.)
 
 **The owner and tract lines for a past year.** They are today's. The
 review screen says so when the year is past ("Owner and property

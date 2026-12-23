@@ -1136,6 +1136,57 @@ void main() {
       expect(count([workEntry('c', _d(9, 1), practice: stands)]), '');
     });
 
+    test('S13-2: the app fills the lines it has a value for, answered or not: '
+        "a box's number too when a person unticked the box", () {
+      Set<String> filled({
+        List<ReportFeature> features = const [],
+        Map<String, String?> answers = const {},
+      }) => appFilledKeys(
+        reportOf(
+          practices: practices,
+          entries: [workEntry('w', _d(4, 12), practice: warm, amount: 2)],
+          features: features,
+          answers: answers,
+        ),
+      );
+      final bats = [mapFeature('b', MapFeatureType.batHouse, 1)];
+      final box = _k('shelter.nest_boxes.bat_boxes');
+      final lines = {box, '$box.number'};
+      final size = _k('food.food_plots.size');
+      expect(filled(), contains(size));
+      expect(filled().intersection(lines), isEmpty);
+      // The person's own words, which last year still brings.
+      expect(filled(), isNot(contains(_k('food.food_plots.additional'))));
+      expect(filled(features: bats), containsAll({...lines, size}));
+      expect(
+        filled(features: bats, answers: {box: answerNo, size: '9'}),
+        containsAll({...lines, size}),
+      );
+    });
+
+    test('S13-2: an item chosen for a practice counts as chosen when it is '
+        "about to be copied, but for the year's own answer", () {
+      final wetland = planPractice(
+        'wet',
+        Activity.habitatControl,
+        catalogKey: 'riparian_wetland_management',
+      );
+      const item = 'habitat.riparian_management';
+      final box = _k('$item.checked');
+      final choice = _k('item_for.riparian_wetland_management.$item');
+      Set<String> filled({String? now, String? copied}) => appFilledKeys(
+        reportOf(
+          practices: [wetland],
+          entries: [workEntry('w', _d(4, 12), practice: wetland, amount: 2)],
+          answers: {choice: ?now},
+        ),
+        placing: {choice: ?copied},
+      );
+      expect(filled(), isNot(contains(box)));
+      expect(filled(copied: answerYes), contains(box));
+      expect(filled(now: answerNo, copied: answerYes), isNot(contains(box)));
+    });
+
     test('S13-2: with nothing picked and no such places on the map, every '
         'line prints what the form before this version printed', () {
       final before = _formBefore();

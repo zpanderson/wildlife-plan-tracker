@@ -224,7 +224,12 @@ void main() {
         'details", "You wrote this" and "Copied from 2025"', (tester) async {
       await w.seedRanch();
       await w.answer(2025, {'pwd888.part3.association_name': 'Llano Co-op'});
-      await w.service.startFromYear(w.form, w.ranch.id, 2026);
+      await w.service.startFromYear(
+        w.form,
+        w.ranch.id,
+        2026,
+        appFilled: (_) => const {},
+      );
       await w.answer(2026, {'pwd888.part3.member': 'yes'});
       await open(tester);
       await showInReview(tester, reviewField('pwd888.part1.owner_name'));
@@ -447,7 +452,12 @@ void main() {
         'pwd888.part3.association_name': 'Llano Co-op',
         'pwd888.part3.member': 'yes',
       });
-      await w.service.startFromYear(w.form, w.ranch.id, 2026);
+      await w.service.startFromYear(
+        w.form,
+        w.ranch.id,
+        2026,
+        appFilled: (_) => const {},
+      );
       await open(tester);
       expect(
         find.text("2 answers copied from 2025 haven't been looked at."),

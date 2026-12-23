@@ -124,9 +124,15 @@ final class Fixture {
       (row.fieldKey, row.value, row.copiedFromYear),
   ];
 
-  Future<CopiedAnswers?> start(int year) =>
-      service.startFromYear(form, property.id, year);
+  /// "Start from last year" into [year], while the app fills [appFilled].
+  Future<CopiedAnswers?> start(
+    int year, {
+    AppFilledKeys appFilled = nothingFilled,
+  }) => service.startFromYear(form, property.id, year, appFilled: appFilled);
 }
+
+/// A year the app has nothing for.
+Set<String> nothingFilled(Map<String, String> placing) => const {};
 
 void main() {
   late Fixture f;
@@ -142,13 +148,16 @@ void main() {
     const fenced = 'pwd888.food.food_plots.fenced';
     const crops = 'pwd888.food.food_plots.warm_season.crops';
 
-    Future<EarlierAnswers?> offered([int year = 2026]) =>
-        f.service.earlierAnswersTo(
-          form,
-          f.property.id,
-          year,
-          itemFieldKeys(form, 'food.food_plots'),
-        );
+    Future<EarlierAnswers?> offered([
+      int year = 2026,
+      AppFilledKeys appFilled = nothingFilled,
+    ]) => f.service.earlierAnswersTo(
+      form,
+      f.property.id,
+      year,
+      itemFieldKeys(form, 'food.food_plots'),
+      appFilled: appFilled,
+    );
 
     test('S11-1 AC4: the latest earlier year with an answer of the item that '
         "carries gives the item's alone, and nothing is written", () async {
@@ -178,6 +187,77 @@ void main() {
     test('S11-1 AC4: none with no earlier answer', () async {
       await f.answer(2027, size, '2');
       expect(await offered(), isNull);
+    });
+
+    test('S13-2: a line the app fills this year is left to it, and with only '
+        'such lines there is no offer; the items another copy would choose '
+        "don't count, since this one doesn't copy them", () async {
+      await f.answer(2025, size, '7');
+      await f.answer(2025, itemFor, 'yes');
+      final asked = <Map<String, String>>[];
+      Set<String> filled(Map<String, String> placing) {
+        asked.add(placing);
+        return {size};
+      }
+
+      expect(await offered(2026, filled), isNull);
+      await f.answer(2025, fenced, 'no');
+      expect((await offered(2026, filled))!.answers, {fenced: 'no'});
+      expect(asked, everyElement(isEmpty));
+      expect((await offered())!.answers, {size: '7', fenced: 'no'});
+    });
+  });
+
+  group('S13-2: Start from last year leaves the app its lines', () {
+    const boxes = 'pwd888.shelter.nest_boxes.cavity.number';
+
+    test("S13-2: a line the app fills isn't copied; the others are, and one "
+        'copied before stays as it is', () async {
+      await f.answer(2025, boxes, '10');
+      await f.answer(2025, association, 'Llano Co-op');
+      await f.answer(2025, additional, 'Grubbed mesquite.');
+      await f.answer(2026, additional, 'Copied before', copiedFromYear: 2025);
+      expect(await f.start(2026, appFilled: (_) => {boxes, additional}), (
+        fromYear: 2025,
+        copied: 1,
+      ));
+      expect(await f.year(2026), [
+        (additional, 'Copied before', 2025),
+        (association, 'Llano Co-op', 2025),
+      ]);
+    });
+
+    test("S13-2: a year with only lines the app fills isn't offered", () async {
+      await f.answer(2025, boxes, '10');
+      Future<int?> offered(Set<String> filled) => f.service.yearToStartFrom(
+        form,
+        f.property.id,
+        2026,
+        appFilled: (_) => filled,
+      );
+      expect(await offered({boxes}), isNull);
+      expect(await offered(const {}), 2025);
+    });
+
+    test('S13-2: the items chosen for practices count as copied first: a line '
+        "the app then fills isn't copied either", () async {
+      await f.answer(2025, itemFor, 'yes');
+      await f.answer(2025, itemForNo, 'no');
+      await f.answer(2025, additional, 'Last year');
+      expect(
+        await f.start(
+          2026,
+          appFilled: (placing) => {
+            if (placing[itemFor] == 'yes' && placing[itemForNo] == 'no')
+              additional,
+          },
+        ),
+        (fromYear: 2025, copied: 2),
+      );
+      expect(
+        [for (final (key, _, _) in await f.year(2026)) key],
+        [itemForNo, itemFor],
+      );
     });
   });
 
@@ -320,8 +400,12 @@ void main() {
 
     test('S10-6: the year to start from is the latest with answers, while '
         'a copy would fill a field, whatever the year already has', () async {
-      Future<int?> offered() =>
-          f.service.yearToStartFrom(form, f.property.id, 2026);
+      Future<int?> offered() => f.service.yearToStartFrom(
+        form,
+        f.property.id,
+        2026,
+        appFilled: nothingFilled,
+      );
       expect(await offered(), isNull);
       // A line that a job fills, and a key this build doesn't know, don't
       // copy.
