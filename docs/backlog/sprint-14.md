@@ -15,8 +15,8 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | --- | --- | --- | --- | --- | --- |
 | S14-1 TPWD's plan form (PWD-885) as data | L | §6.3; D97, D99 | Dev 5 | none | Done |
 | S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Done |
-| S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Ready for QA |
-| S14-4 The card, the file lines, "From your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Ready for QA |
+| S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Done |
+| S14-4 The card, the file lines, "From your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Done |
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Done |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Done |
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Todo |

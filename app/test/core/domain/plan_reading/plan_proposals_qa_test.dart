@@ -75,4 +75,36 @@ void main() {
     expect(none.practices, isEmpty);
     expect(none.alsoWritten.single.text, 'None planned');
   });
+
+  test('QA S14-3 D14-1, round 2: real answers that look like none still start '
+      'ticked', () {
+    expect(
+      _exact(const {
+        'part1.account_number': 'NA12345',
+        'part1.owner_name': 'Nathan Seeley',
+        'part1.mailing_address': 'N. Main St, Unit 2',
+        'part1.city_state_zip': 'Notrees, TX 79759',
+        'part1.tract_name': 'Northfork',
+        'part2.location': 'Northwest of Notrees 5 miles',
+        'part2.legal_description': 'Abstract 1 (see attached deed)',
+        'part3.other_species.list': 'Nongame birds, Nighthawk; Seepwillow moth',
+        'preparer.company': 'Northfork Wildlife',
+      }),
+      [
+        (PlanField.accountNumber, 'NA12345'),
+        (PlanField.ownerName, 'Nathan Seeley'),
+        (PlanField.ownerMailingStreet, 'N. Main St, Unit 2'),
+        (PlanField.ownerMailingCity, 'Notrees'),
+        (PlanField.ownerMailingState, 'TX'),
+        (PlanField.ownerMailingZip, '79759'),
+        (PlanField.propertyName, 'Northfork'),
+        (PlanField.propertyLegalDescription, 'Abstract 1 (see attached deed)'),
+        (PlanField.propertyLocationDescription, 'Northwest of Notrees 5 miles'),
+        (PlanField.planTargetSpecies, 'Nongame birds'),
+        (PlanField.planTargetSpecies, 'Nighthawk'),
+        (PlanField.planTargetSpecies, 'Seepwillow moth'),
+        (PlanField.planPreparer, 'Northfork Wildlife'),
+      ],
+    );
+  });
 }

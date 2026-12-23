@@ -58,3 +58,29 @@ too?" is asked. "2025" alone is a plan that ends in 2025.
 ### Runs
 275 focused tests passed (Chicago), with QA's 6. `flutter analyze` and `dart format`: clean. Not run
 here: the full suite (CI run 51460642707, unfinished when this was written). "(as built)": D14-1, D14-2.
+
+## Round 2: D14-1 and D14-2 retested (2026-12-23, commit 27b8cbd)
+
+**Both fixed. S14-3 and S14-4: Done.** The three confusing spots are fixed too.
+- **D14-1.** Round 1's steps, typed into TPWD's form and read as Word and as PDF: none starts ticked, and
+  "none planned" picks no practice. Real answers still start ticked: "Nathan Seeley", "Notrees, TX", "N. Main
+  St", "NA12345", "Nongame birds", "Northfork" (`plan_proposals_qa_test`). A real one that begins with such a
+  word ("No. 12 Ranch Road", "Below the dam on CR 3") starts unticked, with the reason, as designed.
+- **D14-2.** The same PDF now says first, in view, that only some of Part V could be read, with "X Habitat
+  control" under it. "Also written on your plan" no longer holds it.
+- **The review button.** With two files looked at and one replaced, it asks about the new one, with its own
+  count, then is Next again (`plan_reading_screen_qa_test`). Whole at 320 dp and 2.0x (`s14-shots/qa-r2-*`).
+
+**Release notes: two claims are wrong as written.**
+1. "If last year's form said 10 nest boxes and only 1 is on your map, the report screen says so": only
+   after "Start from 2025's answers" has copied them. With nothing copied, there is no note.
+2. "Some answers may be left out, mostly long ones": in 21 PDFs from LibreOffice, 225 of 2,010 answers of 25
+   characters or fewer were left out, and 2 of 23 longer ones. The causes seen were words such as "N/A" in a
+   box and rows at a page's end.
+
+Would be noticed, no defect: "etc." in a species list still starts ticked as a species, as do "call Ann" and
+"unlisted" as a phone. All nine ordinary plans saved by LibreOffice say only some of Habitat control could be read, even with
+no answer missing, because of a row at a page's end; TPWD's own PDF, which Word made, doesn't.
+
+Ran: 212 focused tests (Chicago), all passed; `flutter analyze` and `dart format` clean. The full suite is
+CI's (run 51465683700, unfinished when this was written). "(as built)" tests: none remain.

@@ -368,4 +368,66 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('QA S14-4, round 2: of two files looked at, one replaced is '
+      'asked about again, with its own answers', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = TestApp();
+    final property = await app.addProperty('Home Ranch');
+    await app.setLastProperty(property.id);
+    final draft = await app.plans.getOrCreateDraft(property.id);
+    await app.plans.updateDraft(
+      draft.id,
+      const PlanVersionsCompanion(importStep: Value(1)),
+    );
+    await app.importService.attachFiles(draft.id, [
+      pickedFile('One.docx'),
+      pickedFile('Two.docx'),
+    ]);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...app.overrides,
+          planFileReadingProvider.overrideWith(
+            (ref, file) async => readWord(switch (file.name) {
+              'One.docx' => const {'part2.total_acreage': '500'},
+              'Two.docx' => const {
+                'part2.total_acreage': '600',
+                'part5.census': 'X',
+              },
+              _ => const {
+                'part2.total_acreage': '700',
+                'part5.census': 'X',
+                'part3.deer': 'X',
+              },
+            }),
+          ),
+        ],
+        child: const WildlifePlanTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Continue'));
+
+    Future<void> look(String button, String acres) async {
+      await tapVisible(tester, find.widgetWithText(FilledButton, button));
+      expect(find.text(acres), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+    }
+
+    await look('Review 1 answer', 'Total acres: 500');
+    await look('Review 2 answers', 'Total acres: 600');
+    expect(find.widgetWithText(FilledButton, 'Next'), findsOneWidget);
+
+    app.picker.next = pickedFile('Newer.docx');
+    await fileOption(tester, 'One.docx', 'Replace');
+    expect(find.widgetWithText(FilledButton, 'Next'), findsNothing);
+    await look('Review 3 answers', 'Total acres: 700');
+    expect(find.widgetWithText(FilledButton, 'Next'), findsOneWidget);
+    // Nothing was ticked in, so nothing was saved.
+    expect((await app.properties.getById(property.id))!.totalAcres, isNull);
+  });
 }
