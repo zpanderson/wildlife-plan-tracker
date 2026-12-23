@@ -17,7 +17,7 @@ that reads or prints a date). CI runs the full suite.
 | S11-1 "About your …" on Log work (S10-7) | M | §6.7 | Dev 1 | Ready for QA |
 | S11-2 "Same as last time?" (S10-8) | S | §6.7 | Dev 1 | Ready for QA |
 | S11-3 Details in Work by activity and the CSV (S10-9) | M | §6.9 | Dev 2 | Ready for QA |
-| S11-4 Every unclear field says what to put in it (O91) | M | O91; below | Texts: main session. Code: Dev 2 | Todo |
+| S11-4 Every unclear field says what to put in it (O91) | M | O91; below | Texts: main session. Code: Dev 2 | Ready for QA |
 
 ### S11-1 "About your …" on Log work
 
@@ -80,6 +80,15 @@ shows a tooltip only on a long press, which nobody finds.
 A typed count word for hand-entered practices, nest boxes, sync.
 
 ## Handoffs
+
+**S11-4** (2026-12-23). Both parsers read the help (`readHelp`; anything but clean
+text is left out). It is a field's or checklist row's helper text, and a line in
+that style under chips, which a screen reader hears with the question. The
+checklist shows it too, since that is where words like "Rhome disc" are. The
+amount's help shows only when the plan counts in the catalog's unit ("How many
+boxes" never shows under "Acres"). Errors on these fields now wrap fully; at 2.0x
+they were cut after 3 lines. Practices typed by hand and unplanned work have no
+help. To verify: the `S11-4:` tests in `detail_questions` and `core/catalog`.
 
 **S11-3** (2026-12-23). `EntryAnswers` in `core/domain/details/entry_answers.dart`
 is the one source for the Entry screen (looks as before), the PDF and the CSV.

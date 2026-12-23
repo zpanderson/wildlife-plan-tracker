@@ -120,6 +120,25 @@ void main() {
     expect(details.questionFor('species'), isNull);
   });
 
+  test("S11-4: a question's help is read; anything but clean text is left "
+      'out and the file still loads', () {
+    String? read(Object? value) =>
+        _parse((json) => _question(json, 0, 1)['help'] = value)
+            .questionFor('brush.herbicide')!
+            .help;
+    expect(_parse().questionFor('brush.herbicide')!.help, isNull);
+    expect(read("The product's name."), "The product's name.");
+    for (final bad in <Object?>[
+      null,
+      '',
+      ' padded',
+      3,
+      ['x'],
+    ]) {
+      expect(read(bad), isNull, reason: '$bad');
+    }
+  });
+
   test('S10-2 (D16): an unknown property is ignored, an unknown "ask" reads '
       'as folded, and a question of an unknown kind is kept without one', () {
     final details = _parse((json) {

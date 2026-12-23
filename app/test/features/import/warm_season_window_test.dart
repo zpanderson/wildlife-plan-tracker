@@ -31,7 +31,8 @@ void main() {
       final catalog = diskCatalog();
       // Version 3's window, kept by version 4 (S03-32 AC3), version 5
       // (S06-16 AC1) and version 6 (S08-9, 2026-12-21).
-      expect(catalog.version, 6);
+      // S11-4 (2026-12-23): version 7, with the same window.
+      expect(catalog.version, 7);
       expect(
         catalog.byKey('food_plots_warm_season')!.defaultWindow,
         TimingWindow(4, 5),

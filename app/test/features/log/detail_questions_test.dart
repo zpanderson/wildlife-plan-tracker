@@ -3,11 +3,18 @@
 // census form and on Edit entry: where each shows, by kind, what Save
 // writes, and what leaving asks. Run with the fold at the app's default
 // (closed until opened).
+import 'dart:io';
+
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/app/app_theme.dart';
+import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
+import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/work_details_file.dart';
+import 'package:wildlife_plan_tracker/core/catalog/work_details_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
@@ -15,7 +22,6 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_kinds.dart';
-import 'package:wildlife_plan_tracker/core/domain/details/work_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/features/log/census/census_parts.dart';
 import 'package:wildlife_plan_tracker/features/log/detail_questions.dart';
@@ -643,6 +649,263 @@ void main() {
         'aerial.area': 'other',
         'aerial.percent': '75%',
       });
+    });
+  });
+
+  group('S11-4: the help', () {
+    PracticeFields counted(
+      String description,
+      Activity activity,
+      String? catalogKey,
+      PracticeUnit unit,
+    ) => PracticeFields(
+      activity: activity,
+      description: description,
+      unit: unit,
+      catalogKey: catalogKey,
+    );
+    final nestBoxes = counted(
+      'Nest boxes',
+      Activity.supplementalShelter,
+      'nest_boxes',
+      PracticeUnit.each,
+    );
+    final nongame = censusPractice(
+      'Nongame surveys',
+      catalogKey: 'nongame_species_surveys',
+    );
+    const boxesHelp = 'How many boxes you put up, cleaned or fixed.';
+    const surveyHelp =
+        'Usually 1. Each time you go out and look is one survey.';
+    const animalsHelp =
+        "Nongame is wildlife that isn't hunted, such as songbirds, lizards "
+        'and bats. This decides where the work goes on the form.';
+    const methodHelp =
+        'What you did to find them, such as walking a route, listening for '
+        'calls or checking nest boxes.';
+
+    testWidgets("S11-4: a question's help is in view under its field, its "
+        'chips or its checklist row, and heard with it; one without help '
+        'has none', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final (_, _, survey) = await _ranch(tester, nongame);
+      await pushTo(tester, AppRoutes.logPractice(survey.practiceKey));
+      _expectOrder(tester, [
+        find.text('Which wildlife?'),
+        _option('nongame.kind', 'nongame'),
+        find.text(animalsHelp),
+        find.text('How did you survey?'),
+        find.text(methodHelp),
+      ]);
+      expect(find.text('Method'), findsNothing);
+      // Chips: with the question, before its buttons. A field: with it.
+      expect(
+        find.bySemanticsLabel('Which wildlife?\n$animalsHelp'),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(_field('nongame.method')),
+        isSemantics(
+          isTextField: true,
+          label: 'How did you survey?\n$methodHelp',
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets("S11-4: a checklist row's help is under it, heard with it, "
+        "and in the checklist, where the options' words are", (tester) async {
+      const help =
+          'Pick everything you used. A Rhome disc is a heavy disc plow.';
+      final semantics = tester.ensureSemantics();
+      final (_, _, brush) = await _ranch(tester, _brush);
+      await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
+      expect(
+        find.descendant(of: _row('brush.method'), matching: find.text(help)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(_row('brush.method')).getSemanticsData().label,
+        'How was the brush cleared?\nChoose any that apply\n$help',
+      );
+      await tapShown(tester, _row('brush.method'));
+      final sheet = find.byType(DetailChecklistSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.text(help)),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('S11-4: a question without help looks as it did', (
+      tester,
+    ) async {
+      final (_, _, seeding) = await _ranch(
+        tester,
+        _practice('Reseeding', Activity.habitatControl, 'range_reseeding'),
+      );
+      await pushTo(tester, AppRoutes.logPractice(seeding.practiceKey));
+      await tapShown(tester, _fold);
+      expect(
+        tester
+            .widgetList<Text>(
+              find.descendant(
+                of: _question('reseeding.fertilized'),
+                matching: find.byType(Text),
+              ),
+            )
+            .map((text) => text.data),
+        ['Fertilized?', 'Yes', 'No'],
+      );
+    });
+
+    testWidgets("S11-4: the amount's help is under it on Log work and Edit "
+        'entry; an error takes its place while it shows', (tester) async {
+      final (app, _, boxes) = await _ranch(tester, nestBoxes);
+      await pushTo(tester, AppRoutes.logPractice(boxes.practiceKey));
+      final amount = _entryField('Boxes');
+      Finder help() =>
+          find.descendant(of: amount, matching: find.text(boxesHelp));
+      expect(help(), findsOneWidget);
+      await _type(tester, amount, '-2');
+      expect(help(), findsNothing);
+      await _type(tester, amount, '2');
+      expect(help(), findsOneWidget);
+      await tapSave(tester);
+      final entry = (await liveEntries(app)).single;
+      await pushTo(tester, AppRoutes.editEntry(entry.id));
+      expect(help(), findsOneWidget);
+    });
+
+    testWidgets('S11-4: "Counts as" on a census form has the help too', (
+      tester,
+    ) async {
+      final (_, _, survey) = await _ranch(tester, nongame);
+      await pushTo(tester, AppRoutes.logPractice(survey.practiceKey));
+      expect(find.text(surveyHelp), findsOneWidget);
+      await tapShown(tester, censusRow);
+      await tester.tap(kindOption(CensusKind.observation));
+      await tester.pumpAndSettle();
+      await tapShown(tester, moreDetails);
+      expect(
+        find.descendant(
+          of: _entryField('Counts as'),
+          matching: find.text(surveyHelp),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('S11-4: a practice typed by hand, or counted in another unit '
+        'than the help speaks of, has none', (tester) async {
+      for (final practice in [
+        counted(
+          'Boxes by the acre',
+          Activity.supplementalShelter,
+          'nest_boxes',
+          PracticeUnit.acres,
+        ),
+        counted(
+          'My boxes',
+          Activity.supplementalShelter,
+          null,
+          PracticeUnit.each,
+        ),
+      ]) {
+        final (_, _, added) = await _ranch(tester, practice);
+        await pushTo(tester, AppRoutes.logPractice(added.practiceKey));
+        expect(find.text(practice.description), findsWidgets);
+        expect(find.text(boxesHelp), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('S11-4 (NFR-5): at 320 dp with 2.0x text, '
+          '${brightness.name}, the help wraps and neither it nor an error '
+          'that takes its place is cut', (tester) async {
+        final semantics = tester.ensureSemantics();
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher
+          ..textScaleFactorTestValue = 2
+          ..platformBrightnessTestValue = brightness;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final (_, _, survey) = await _ranch(tester, nongame);
+        await pushTo(tester, AppRoutes.logPractice(survey.practiceKey));
+
+        Future<void> expectWhole(String text) async {
+          final found = find.text(text);
+          await tester.ensureVisible(found);
+          await tester.pumpAndSettle();
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: found, matching: find.byType(RichText)),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+          expect(tester.getRect(found).right, lessThanOrEqualTo(320));
+        }
+
+        for (final help in [surveyHelp, animalsHelp, methodHelp]) {
+          await expectWhole(help);
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+        await _type(tester, _field('nongame.method'), 'x' * 201);
+        expect(find.text(methodHelp), findsNothing);
+        final error = tester
+            .state<FormFieldState<String>>(_field('nongame.method'))
+            .errorText!;
+        await expectWhole(error);
+        expect(tester.takeException(), isNull);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('S11-4: every help of both files is whole under a field at '
+        '2.0x text on a 320 dp phone', (tester) async {
+      final catalog = parseCatalog(File(catalogAssetPath).readAsStringSync());
+      final questions = parseWorkDetails(
+        File(workDetailsAssetPath).readAsStringSync(),
+      );
+      final helps = {
+        for (final set in questions.sets)
+          for (final question in set.questions) ?question.help,
+        for (final practice in catalog.practices) ?practice.amountHelp,
+      };
+      expect(helps.length, greaterThan(80));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final help in helps)
+                      SizedBox(
+                        width: 320 - 2 * AppSpace.l,
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            border: const OutlineInputBorder(),
+                            helperText: help,
+                            helperMaxLines: fieldHelpMaxLines,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      for (final help in helps) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(help), matching: find.byType(RichText)),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: help);
+      }
     });
   });
 
