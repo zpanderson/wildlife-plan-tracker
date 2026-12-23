@@ -349,7 +349,7 @@ void main() {
 
   group("D07-7: the Android emulator's report check", () {
     test('D07-7: android-report runs the report build test on an x86_64 '
-        'emulator, on branch pushes and pull requests only, within 30 '
+        'emulator, on branch pushes and pull requests only, within 40 '
         'minutes; it reads no secret, may only read, pastes no input into a '
         'script, waits for nothing, and no release job waits for it', () {
       final job = _job(workflow, 'android-report');
@@ -361,7 +361,7 @@ void main() {
           "startsWith(github.ref, 'refs/heads/'))\n",
         ),
       );
-      expect(job, contains('    timeout-minutes: 30\n'));
+      expect(job, contains('    timeout-minutes: 40\n'));
       expect(job, contains('permissions:\n      contents: read'));
       expect(job, isNot(contains('secrets.')));
       expect(job, isNot(contains('needs:')));
@@ -382,7 +382,7 @@ void main() {
       expect(
         job,
         contains(
-          '          script: flutter test '
+          '          script: bash ../tool/ci/retry_start.sh flutter test '
           'integration_test/report_build_test.dart -d emulator-5554',
         ),
       );
@@ -398,6 +398,44 @@ void main() {
         );
       }
     });
+  });
+
+  group('S14-8: an emulator test that never started runs once more', () {
+    /// The exit code and how often a command ran that prints [says] and
+    /// fails, but for a second run.
+    Future<(int, int)> tried(String says) async {
+      final dir = Directory.systemTemp.createTempSync('retry_start');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final runs = File('${dir.path}/runs');
+      final result = await Process.run(
+        'bash',
+        [
+          '../tool/ci/retry_start.sh',
+          'bash',
+          '-c',
+          'echo run >> "\$0"; [ \$(wc -l < "\$0") -gt 1 ] && exit 0; '
+              'echo "\$1"; exit 1',
+          runs.path,
+          says,
+        ],
+        environment: {'RETRY_WAIT': '0'},
+      );
+      return (result.exitCode, runs.readAsLinesSync().length);
+    }
+
+    test(
+      'S14-8: only when Flutter lost the app before the first test',
+      () async {
+        for (final lost in [
+          'Failed to start Dart Development Service',
+          "Instance of 'VmServiceDisappearedException'",
+        ]) {
+          expect(await tried('  Failed to load "/a_test.dart": $lost'), (0, 2));
+        }
+        expect(await tried('00:04 +0 -1: Some tests failed.'), (1, 1));
+        expect(await tried('  Failed to load "/a_test.dart": no such'), (1, 1));
+      },
+    );
   });
 
   group("S14-7: the emulator job's text recognizer check", () {

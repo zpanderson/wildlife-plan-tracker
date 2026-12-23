@@ -327,7 +327,7 @@ jobs:
     name: Build a report PDF on an Android emulator
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/'))
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
     defaults:
@@ -372,8 +372,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Boots the emulator, installs the test's APK and runs the test. It
-      # takes 3 minutes; the limit leaves time for the steps after it.
+      # Boots the emulator, installs the test's APK and runs the test, once
+      # more only if it never started (tool/ci/retry_start.sh). It takes 3
+      # minutes; the limit leaves time for the steps after it.
       - name: Build a report on the emulator
         timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -383,7 +384,7 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: app
-          script: flutter test integration_test/report_build_test.dart -d emulator-5554 --reporter expanded
+          script: bash ../tool/ci/retry_start.sh flutter test integration_test/report_build_test.dart -d emulator-5554 --reporter expanded
 
       # S14-7: ML Kit reads a page the test draws. Steps of its own, which
       # run even when the report's fail, so neither hides the other's result.
@@ -393,10 +394,10 @@ jobs:
         run: flutter build apk --debug --target=integration_test/text_recognition_test.dart
 
       # S14-8's recording is most of it: 37 pages at 7 to 10 s, and it
-      # starts none after 8 minutes.
+      # starts none after 8 minutes. A start that failed takes 2 more.
       - name: Recognize a drawn page on the emulator
         if: success() || failure()
-        timeout-minutes: 12
+        timeout-minutes: 14
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -404,7 +405,7 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: app
-          script: flutter test integration_test/text_recognition_test.dart -d emulator-5554 --reporter expanded
+          script: bash ../tool/ci/retry_start.sh flutter test integration_test/text_recognition_test.dart -d emulator-5554 --reporter expanded
 
       # Only a release build runs R8, which stops on a class it can't find,
       # and ML Kit's plugin names some it doesn't bring
