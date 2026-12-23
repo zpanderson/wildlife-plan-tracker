@@ -15,6 +15,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/map/feature_badge.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
@@ -88,7 +89,13 @@ Future<(FeatureTestApp, Property, List<PlannedPractice>)> ranch() async {
     property.id,
     startYear: 2025,
     practices: [
-      practiceFields('Fill feeders', Activity.supplementalFood),
+      // S12-2: counted each time, so no places give its amount and the form
+      // keeps "Location on map".
+      practiceFields(
+        'Fill feeders',
+        Activity.supplementalFood,
+        unit: PracticeUnit.each,
+      ),
       practiceFields('Prescribed burning', Activity.habitatControl),
     ],
   );

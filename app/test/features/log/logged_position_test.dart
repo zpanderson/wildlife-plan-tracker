@@ -26,6 +26,7 @@ import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/home_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
+import '../../support/places_helpers.dart';
 import '../../support/test_app.dart';
 
 /// Stands for the phone: [permitted] says whether location permission is
@@ -92,6 +93,7 @@ Future<void> _quickAdd(WidgetTester tester) async {
   // Once there are entries, "Recent" lists it too.
   await tester.tap(find.text('Brush management').first);
   await tester.pumpAndSettle();
+  await typeANumber(tester);
   await tester.enterText(field('Acres'), '12.5');
   await tester.tap(find.widgetWithText(FilledButton, 'Save'));
   await tester.pumpAndSettle();

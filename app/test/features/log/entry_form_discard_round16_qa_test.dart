@@ -35,6 +35,7 @@ import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import '../../support/discard_helpers.dart';
 import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
+import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart' show locationOf;
 import '../../support/test_app.dart';
 import '../map/draw_shapes_test.dart' show mapWithProperty;
@@ -633,6 +634,7 @@ void main() {
 
       photos.app.notifications.tap(chore);
       await tester.pumpAndSettle();
+      await typeANumber(tester);
       await _type(tester, 'Acres', '3');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

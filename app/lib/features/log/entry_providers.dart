@@ -130,3 +130,13 @@ final answeredWorkProvider = StreamProvider.autoDispose
           .watchAnsweredWork(key.propertyId, key.practiceKey),
       retry: noRetry,
     );
+
+/// The entries of a practice that name a map feature (S12-2): what "Same 12
+/// as Aug 9, 2025?" and "Worked Jan 3" read.
+final placedWorkProvider = StreamProvider.autoDispose
+    .family<List<PlacedWork>, ({String propertyId, String practiceKey})>(
+      (ref, key) => ref
+          .watch(entryFeatureRepositoryProvider)
+          .watchPlacedWork(key.propertyId, key.practiceKey),
+      retry: noRetry,
+    );

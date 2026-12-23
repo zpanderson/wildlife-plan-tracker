@@ -13,7 +13,7 @@ suite.
 | Story | Design | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- | --- |
 | S12-1 The catalog says what a practice picks (`practices.json` version 8) | A1 | S | §3, 4.1; D89 | Dev 2 | Ready for QA |
-| S12-2 Places beside the amount, on Log work and Edit entry | A2 | L | §4.1, 4.2; D90, D92 | Dev 1, after S12-1 | Todo |
+| S12-2 Places beside the amount, on Log work and Edit entry | A2 | L | §4.1, 4.2; D90, D92 | Dev 1, after S12-1 | Ready for QA |
 | S12-3 Add a point from the list | A3 | M | §4.1; D92 | Dev 1 | Todo |
 | S12-4 The report says what it leaves out, and prints who and hours | A4 | S | §4.7; D93 | Dev 2 | Ready for QA |
 
@@ -50,6 +50,15 @@ Smith · 3.5 hours" after the amount; census records say "Observers:" or "Hunter
 Never the cost; the CSV is unchanged. Files: `package_section.dart`,
 `report_screen.dart`, `report_review.dart`, `report_layout.dart`, `year_report.dart`,
 `report_inputs.dart`, `report_service.dart`. Verify: tests named `S12-4`.
+
+**S12-2** (2026-12-23). The row is `features/log/places_field.dart`, its list
+`place_picker.dart`; the rules are pure: `picked_places.dart` (amount, groups, words)
+and `amount_source.dart` (map's or typed). A saved entry opens unchanged; a typed
+number stays when ticks change; a saved one returns with "Type a number instead".
+Census forms keep "Location on map" and Route. "Other places" only say where. One
+unmeasurable place gives no partial amount. Practices in the plan's own words in acres
+or miles have the row too, so older tests tap `typeANumber` (`places_helpers.dart`)
+first. Tests: `places_field_test.dart` and one file per rule. Deferred: adding (S12-3).
 
 ## Open questions
 

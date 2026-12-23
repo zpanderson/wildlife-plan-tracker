@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../domain/details/entry_marks.dart' show entryMarkSet;
 import '../domain/details/work_details.dart';
 import '../domain/report/form_definition.dart' show isWellFormedFormKey;
 import 'data_file_checks.dart';
@@ -17,7 +18,7 @@ const _file = 'work_details.json';
 /// Throws a [FormatException] naming what is wrong for a file that isn't
 /// used: a `format` other than [supportedDataFormat] (D13), a missing or
 /// malformed entry, a set, question or option key that is malformed or
-/// repeated, a practice in two sets, and a `showWhen` that names no earlier
+/// repeated, the reserved set name `entry` (D90), a practice in two sets, and a `showWhen` that names no earlier
 /// question of its set or an option that question hasn't got.
 ///
 /// What this build doesn't know is read, not refused (D16): an unknown
@@ -52,6 +53,10 @@ WorkDetails parseWorkDetails(String json) {
   for (final raw in _maps(decoded, 'sets', 'the file')) {
     final set = _set(raw, form);
     if (!setKeys.add(set.key)) _fail('the set ${set.key} is repeated');
+    // D90: what the app says about an entry itself.
+    if (set.key == entryMarkSet) {
+      _fail('the set name $entryMarkSet is reserved');
+    }
     for (final key in set.catalogKeys) {
       if (!catalogKeys.add(key)) _fail('$key is named twice in "catalogKeys"');
     }

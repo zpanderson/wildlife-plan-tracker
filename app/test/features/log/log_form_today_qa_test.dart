@@ -24,6 +24,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 
 import '../../support/home_helpers.dart';
+import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
@@ -169,6 +170,7 @@ void main() {
         await app.pump(tester);
         await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
         expect(dateText(tester, 'Date'), 'Dec 31, 2026');
+        await typeANumber(tester);
         await tester.enterText(field('Acres'), '7');
         await tester.enterText(field('Notes'), 'North pasture');
 
@@ -213,6 +215,7 @@ void main() {
         await app.pump(tester);
         await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
         expect(appBarText('Log work'), findsOneWidget);
+        await typeANumber(tester);
         await tester.enterText(field('Acres'), '9');
 
         await cross(tester, app);
@@ -248,6 +251,7 @@ void main() {
           AppRoutes.logPractice(brush.practiceKey, dateToday: true),
         );
         expect(dateText(tester, 'Date'), 'Dec 31, 2026');
+        await typeANumber(tester);
         await tester.enterText(field('Acres'), '4');
 
         await cross(tester, app);
@@ -368,6 +372,7 @@ void main() {
       await app.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
       expect(dateText(tester, 'Date'), 'Jan 1, 2027');
+      await typeANumber(tester);
       await tester.enterText(field('Acres'), '3');
 
       app.now = localAt(2026, 12, 31, 23, 58);
@@ -418,6 +423,7 @@ void main() {
       expect(appBarText('2026'), findsOneWidget);
       await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
       expect(dateText(tester, 'Date'), 'Dec 31, 2026');
+      await typeANumber(tester);
       await tester.enterText(field('Acres'), '5');
 
       app.now = DateTime.utc(2027, 1, 1, 6, 0, 5);
@@ -730,6 +736,7 @@ void main() {
       final (app, _, added) = await scheduleApp();
       await app.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(added.first.practiceKey));
+      await typeANumber(tester);
       await tester.enterText(field('Acres'), '-1');
       await saveForm(tester);
       expect(appBarText('Log work'), findsOneWidget);

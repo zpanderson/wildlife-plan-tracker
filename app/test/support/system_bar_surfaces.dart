@@ -61,6 +61,7 @@ import 'package:wildlife_plan_tracker/features/log/entries_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/map_location_picker.dart';
+import 'package:wildlife_plan_tracker/features/log/place_picker.dart';
 import 'package:wildlife_plan_tracker/features/log/pick_practice_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/unplanned_activity_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
@@ -794,9 +795,21 @@ final barSurfaces = <BarSurface>[
     'Location on map',
     'page features/log/map_location_picker.dart chooseMapLocations',
     shows: find.byType(MapLocationPickerScreen),
+    // S12-2: unplanned work, since a practice with places of its own has
+    // the list below instead.
     open: pushThenTap(
-      (w) => AppRoutes.editEntry(w.entry.id),
+      (_) => AppRoutes.logUnplannedWork(Activity.habitatControl),
       (_) => find.byKey(const ValueKey('location-on-map')),
+    ),
+  ),
+  // S12-2: the places that give an amount.
+  BarSurface(
+    'Choose the places worked',
+    'page features/log/place_picker.dart choosePlaces',
+    shows: find.byType(PlacePickerScreen),
+    open: pushThenTap(
+      (w) => AppRoutes.logPractice(w.practices.first.practiceKey),
+      (_) => find.byKey(const ValueKey('places-row')),
     ),
   ),
   BarSurface(

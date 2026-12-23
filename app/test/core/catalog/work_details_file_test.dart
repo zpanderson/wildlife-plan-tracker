@@ -185,6 +185,11 @@ void main() {
       (json) => _set(json, 0)['key'] = 'Brush',
     );
     refuses(
+      'S12-2 (D90): the reserved set name entry',
+      'the set name entry is reserved',
+      (json) => _set(json, 1)['key'] = 'entry',
+    );
+    refuses(
       'a repeated set',
       'the set brush is repeated',
       (json) => _set(json, 1)['key'] = 'brush',

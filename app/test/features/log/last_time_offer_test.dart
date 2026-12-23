@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
 import '../../support/census_form_helpers.dart';
 import '../../support/discard_helpers.dart';
+import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart' show pushTo;
 import '../../support/test_app.dart';
 
@@ -186,6 +187,7 @@ void main() {
       expect(find.text('Dozer, Herbicide'), findsOneWidget);
       expect(find.text('Remedy'), findsOneWidget);
       expect(_question('brush.strip_width'), findsOneWidget);
+      await typeANumber(tester);
       expect(_textOf(tester, _entryField('Acres')), isEmpty);
       expect(_textOf(tester, _entryField('Notes')), isEmpty);
       expect(_textOf(tester, _entryField('Date')), date);
