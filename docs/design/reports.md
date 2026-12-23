@@ -829,7 +829,8 @@ Leaving with changes asks first.
 an earlier year does, the screen offers "Start from 2025's answers".
 Later, "Copy answers from 2025" in the menu fills only what is still
 unanswered. Each copied answer shows "Copied from 2025" until the user
-edits it or taps "Keep". The advice list counts those not yet looked
+edits it or taps "Keep". Until then it gives way to a value the app has
+for this year (D13-1). The advice list counts those not yet looked
 at. What copies and what doesn't is in 6.6.
 
 **Building.** "Build PDF" shows progress and "Stop". Leaving while it

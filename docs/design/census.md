@@ -1213,10 +1213,10 @@ work fills nothing by itself (O64).
 With no census record behind an item, `censusSummary` gives
 `workSummary`'s sentence, so a plain entry reads as it did in v0.6.0. A
 year's answer still wins over the app's value (D50). These fields are
-marked `carry`, so an answer typed for 2026 is copied to 2027; when a
-copied answer differs from what the app now works out, the review's
-advice says so ("Copied from 2026: '7.7 miles'. This year's counts give
-'8.10 miles'."), one rule for every field with both.
+marked `carry`, so an answer typed for 2026 is copied to 2027. (Updated
+on 2026-12-23, D13-1: once this year's counts give a value, it prints
+and the copied one gives way. Only a copied "Additional Information"
+still prints over the app's summary, and the review's advice says so.)
 
 ### 6.8 The CSVs
 

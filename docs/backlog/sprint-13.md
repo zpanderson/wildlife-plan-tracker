@@ -12,7 +12,7 @@ suite.
 | Story | Design | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- | --- |
 | S13-1 A place counts once a year | B1 | L | §4.2, 4.3; D91 | Dev 4 | Done |
-| S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 4, after S13-1 | Failed QA (D13-1) |
+| S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 4, after S13-1 | Ready for QA |
 | S13-3 The map page | B3 | L | §4.6; D93 | Dev 3 | Done |
 | S13-4 The key and close-up pages | B4 | M | §4.6 | Dev 3 | Done |
 | S13-5 Entries not tied to the map | B5 | S | §4.1 | Dev 3 | Done |
@@ -49,6 +49,8 @@ No schema change, no packages.
 **Copying last year (follow-up):** both buttons skip every line the app has a value for this year (`appFilledKeys`, `form_values.dart`), census figures too. "Additional Information" still copies: it is the person's own words. A line the app has nothing for copies as before.
 **Pick list (follow-up):** "Worked Jan 3 · counts once this year" (`CountedYear.countsAlready`) only when ticking adds nothing: not for a plot that has grown, a place only a typed amount names, the edited entry's own places, or while the form's amount is typed.
 **Changed tests (follow-up):** `item_editor_screen_qa_test.dart` (S11-1 AC4: the acres logged now stay, and a new test covers a copy made earlier), `places_field_test.dart` ("Worked Jan 14" has the new words).
+
+**D13-1, fixed** (main session). `_givesWay` in `form_values.dart`: an answer still marked as copied yields to the app's value for the year, except "Additional Information". It covers lines copied by earlier versions too, with nothing rewritten. The census note about a copied answer that differs is left for "Additional Information" alone, since the other lines now print this year's. Changed tests: S07-14 AC5 (two), QA's "(as built)" test, and the S13-2 editor test on an earlier version's copy. The three wrong claims in the notes are corrected.
 
 **S13-3** (2026-12-23). `YearReport.map` holds the year's places by number, `layoutMapPage` places the page, `pdf_map_figure.dart` draws it; `MapPageImagery` fetches missing tiles beside the photo copies, 60 s at most, "Stop" ends it.
 **Measured:** 36 tiles of 722 KB make a page of 732 KB (2.7 KB plain); JPEG tiles go in byte for byte. The tiles were made at 20 KB each; real ones weren't measured.

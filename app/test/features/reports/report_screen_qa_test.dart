@@ -432,31 +432,19 @@ void main() {
       expect(line(tester, irrigated).value, isEmpty);
     });
 
-    testWidgets('QA S13-2 (round 1, D13-1) (as built): copied before the '
-        "year's work, last year's 7 acres and 10 boxes print over the 2 "
-        "acres and 1 box logged since, and the review doesn't say so", (
-      tester,
-    ) async {
+    testWidgets("QA S13-2 (round 1), D13-1: copied before the year's work, "
+        "last year's 7 acres and 10 boxes give way to the 2 acres and 1 box "
+        'logged since', (tester) async {
       await seed();
       await w.pump(tester);
       await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
       await tapInReview(tester, startFrom);
       await work();
       await tester.pumpAndSettle();
-      for (final (key, printed, app) in [
-        (size, '7', '2'),
-        ('$nest.cavity.number', '10', '1'),
-      ]) {
+      for (final (key, app) in [(size, '2'), ('$nest.cavity.number', '1')]) {
         final field = line(tester, key);
-        expect((field.value, field.appValue), (printed, app), reason: key);
+        expect((field.value, field.copiedFromYear), (app, null), reason: key);
       }
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 20000));
-      await tester.pumpAndSettle();
-      expect(
-        find.text("9 answers copied from 2025 haven't been looked at."),
-        findsOneWidget,
-      );
-      expect(find.textContaining("This year's"), findsNothing);
     });
   });
 }

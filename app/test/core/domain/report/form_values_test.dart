@@ -1164,6 +1164,32 @@ void main() {
       );
     });
 
+    test("D13-1: last year's copied answer gives way to this year's value, and "
+        "comes back without one; a kept or typed answer and the person's own "
+        'words stay', () {
+      final size = _k('food.food_plots.size');
+      final words = _k('food.food_plots.additional');
+      final bats = _k('shelter.nest_boxes.bat_boxes');
+      FilledForm form({bool worked = true, int? from = 2025}) => reportOf(
+        practices: practices,
+        entries: [
+          if (worked) workEntry('w', _d(4, 12), practice: warm, amount: 2),
+        ],
+        features: [mapFeature('b', MapFeatureType.batHouse, 1)],
+        answers: {size: '7', words: 'Milo.', bats: answerNo},
+        copiedFrom: {size: ?from, words: ?from, bats: ?from},
+      ).filledForm;
+      expect(form()[size]!.value, '2');
+      expect(form()[size]!.copiedFromYear, isNull);
+      expect(form()[words]!.value, 'Milo.');
+      // The box gives way, so its number prints.
+      expect(form()[bats]!.isChecked, isTrue);
+      expect(form()['$bats.number']!.value, '1');
+      expect(form(worked: false)[size]!.value, '7');
+      expect(form(from: null)[size]!.value, '7');
+      expect(form(from: null)['$bats.number']!.value, isEmpty);
+    });
+
     test('S13-2: an item chosen for a practice counts as chosen when it is '
         "about to be copied, but for the year's own answer", () {
       final wetland = planPractice(

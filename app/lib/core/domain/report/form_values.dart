@@ -25,6 +25,7 @@ import 'entry_columns.dart' show ExportPlanStatus;
 import 'fill_rules.dart';
 import 'form_definition.dart';
 import 'missing_details.dart';
+import 'report_inputs.dart' show ReportAnswerInfo;
 import 'year_report.dart';
 
 /// Where a field's value comes from (design 6.1: "From your log", "From
@@ -764,7 +765,9 @@ final class _Filler {
       return FilledField(field: field, value: '', source: FormValueSource.none);
     }
     final answer = report.answers[field.fullKey];
-    if (answer != null && readsAsAnswer(form, field.fullKey, answer.value)) {
+    if (answer != null &&
+        !_givesWay(field, answer, app) &&
+        readsAsAnswer(form, field.fullKey, answer.value)) {
       return FilledField(
         field: field,
         value: answer.value!,
@@ -779,6 +782,14 @@ final class _Filler {
       source: app.value.isEmpty ? FormValueSource.none : app.source,
     );
   }
+
+  /// Whether [answer] is last year's, copied and not looked at yet, on a
+  /// line the app has this year's value for: this year's prints (D13-1).
+  /// "Additional Information" is the person's own words, so it stays.
+  bool _givesWay(FormFieldDef field, ReportAnswerInfo answer, _AppValue app) =>
+      answer.copiedFromYear != null &&
+      app.value.isNotEmpty &&
+      field.kind != FormFieldKind.longText;
 
   /// The entries [rule], a detail rule, reads: those of the item's [works],
   /// or of the practices it names, that meet its `when`.

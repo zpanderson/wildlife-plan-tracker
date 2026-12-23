@@ -373,9 +373,10 @@ void main() {
       expect(await w.storedAnswers(2026), {fenced: ('no', 2025)});
     });
 
-    testWidgets("S13-2: last year's acres copied by an earlier version stay "
-        "until \"Use the app's value\", which leaves the other copied "
-        'lines', (tester) async {
+    testWidgets("D13-1: last year's acres copied by an earlier version give "
+        "way to this year's, and a number typed over them stays", (
+      tester,
+    ) async {
       w.ranch = await w.app.addProperty('Home Ranch');
       await w.app.setLastProperty(w.ranch.id);
       final (_, practices) = await w.app.addPlan(
@@ -398,17 +399,23 @@ void main() {
         appFilled: (_) => const {},
       );
       await openEditor(tester, 'food.food_plots');
-      expect(lines(tester), containsPair(size, '7'));
-      expect(typed(tester, size), '7');
-      expect(useEarlier, findsNothing);
-      await tester.tap(find.byKey(ValueKey('item-use-app-$size')));
-      await tester.pumpAndSettle();
+      expect(lines(tester), containsPair(size, '2'));
       expect(typed(tester, size), '2');
+      expect(find.byKey(ValueKey('item-copied-$size')), findsNothing);
+      expect(find.byKey(ValueKey('item-use-app-$size')), findsNothing);
+      // Saved untouched, the copy is still there, and still gives way.
       await save(tester);
       expect(await w.storedAnswers(2026), {
-        size: (null, null),
+        size: ('7', 2025),
         fenced: ('no', 2025),
       });
+      await w.push(
+        tester,
+        AppRoutes.reportItem(w.ranch.id, 2026, 'food.food_plots'),
+      );
+      await enter(tester, size, '3');
+      await save(tester);
+      expect(lines(tester), containsPair(size, '3'));
     });
   });
 }
