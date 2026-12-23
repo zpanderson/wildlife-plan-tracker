@@ -13,6 +13,7 @@ import '../activity.dart';
 import '../advice.dart';
 import '../three_of_seven.dart';
 import 'attached_pdfs.dart';
+import 'entries_off_map.dart' show entriesOffMapAdvice;
 import 'form_definition.dart';
 import 'form_values.dart';
 import 'printable_text.dart';
@@ -88,7 +89,9 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 
 /// The advice for the year's [report] (S06-6 AC8), in the order of "Texts
 /// and labels": 3 of 7, Part II's count and readings, no plan, Part I's
-/// empty lines, the lines logged work leaves blank (S10-6), owners' other addresses, a past year, copied answers,
+/// empty lines, the lines logged work leaves blank (S10-6), the entries not
+/// tied to the map (S13-5), owners' other addresses, a past year, copied
+/// answers,
 /// copied census answers that differ from this year's records (S07-14),
 /// practices with several candidate items, the census advice (S07-13
 /// AC9), photos and documents, the map page's imagery (S13-3), the
@@ -105,7 +108,8 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 /// PDFs' pages in (S06-15 AC8: the app's PDF reader is PDFium's); then
 /// only the other documents that can't go in (Word, ODT, RTF and text
 /// files) are counted as "Sent separately". [mapImageryMissing] is whether
-/// the map page would have no imagery without a signal.
+/// the map page would have no imagery without a signal; [entriesOffMap] is
+/// how many entries the function of that name finds.
 List<Advice> reportAdvice(
   YearReport report, {
   required DateTime today,
@@ -116,6 +120,7 @@ List<Advice> reportAdvice(
   bool built = false,
   bool pdfsGoIn = false,
   bool mapImageryMissing = false,
+  int entriesOffMap = 0,
 }) {
   final filled = report.filledForm;
   final year = report.year;
@@ -137,6 +142,7 @@ List<Advice> reportAdvice(
       ),
     ..._partOne(filled),
     ?missingDetailsAdvice(filled),
+    ?entriesOffMapAdvice(entriesOffMap),
     ..._otherAddresses(report),
     if (year < today.year)
       Advice.note(

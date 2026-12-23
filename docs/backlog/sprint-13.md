@@ -15,7 +15,7 @@ suite.
 | S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 4, after S13-1 | Todo |
 | S13-3 The map page | B3 | L | §4.6; D93 | Dev 3 | Ready for QA |
 | S13-4 The key and close-up pages | B4 | M | §4.6 | Dev 3 | Ready for QA |
-| S13-5 Entries not tied to the map | B5 | S | §4.1 | Dev 3 | Todo |
+| S13-5 Entries not tied to the map | B5 | S | §4.1 | Dev 3 | Ready for QA |
 
 **The two checks that matter most.** A database with no picked places gives
 v0.8.2's numbers on every screen, in 3 of 7 and on the form. And Home, the
@@ -42,6 +42,13 @@ v9; Q275 to Q281); links inside the PDF; drawing from Log work.
 **Measured:** 500 long entries, five maps with imagery (40 made tiles of 20 KB): 244 pages, 2.4 MB, 4.6 s on this machine, not a phone. The size estimate adds 300 KB a close-up. Larger ranches took up to 102 tiles.
 **Changed tests:** the S13-3 key rows (size and work added) and one section list (a place's photo alone no longer makes a Photos section). The icons' authors now print under the map, not under the list.
 **Verify:** tests named `S13-4`; by hand, a property with places close together, with and without signal, printed in black and white.
+
+**S13-5** (2026-12-23). `entries_off_map.dart` finds the year's entries with no place linked for practices the map measures; "Before you build" says how many, and "Choose places" opens the list (`entries_off_map_screen.dart`), each row opening Edit entry. A note, never a block.
+**Left out from the data (D89):** a practice counted one by one whose places include "Other point" has no map type of its own (`PracticePlaces.isWorthAsking`): brush piles and snags today, held by a test on the bundled catalog. Census work and work outside the plan are left out too, since Log work offers them no places row.
+**Included:** a practice in the plan's own words, counted in acres or miles. With no catalog there is no line.
+**For S13-1:** the list has its own provider (`entries_off_map_provider.dart`); `form_values.dart` and `report_providers.dart` are unchanged.
+**Not run:** the system bar tests, which have a new row for this page, and the repo scans.
+**Verify:** tests named `S13-5`; by hand, open an entry from the list, choose a place, save, and see its row go.
 
 ## Open questions
 

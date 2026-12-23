@@ -63,6 +63,18 @@ final class PracticePlaces {
       ? this
       : PracticePlaces(types: types);
 
+  /// Whether work with no place is worth a word (S13-5): the map measures
+  /// it, and it isn't a count of things the map has no type for. The
+  /// catalog offers "Other point" for those, such as brush piles: nobody
+  /// marks forty of them one by one.
+  bool get isWorthAsking => switch (measure) {
+    null => false,
+    PlaceMeasure.count => !types.contains(
+      MapFeatureType.otherOf(GeometryKind.point),
+    ),
+    PlaceMeasure.acres || PlaceMeasure.miles => true,
+  };
+
   @override
   String toString() =>
       'PracticePlaces(${types.map((t) => t.name).join(', ')}; '

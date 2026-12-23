@@ -205,6 +205,13 @@ abstract final class AppRoutes {
     queryParameters: {reportYearParam: '$year'},
   ).toString();
 
+  /// "Choose places" (S13-5): the entries of [propertyId]'s [year]
+  /// that name no place on the map, over the report screen.
+  static String entriesOffMap(String propertyId, int year) => Uri(
+    path: '/properties/$propertyId/annual-report/not-on-map',
+    queryParameters: {reportYearParam: '$year'},
+  ).toString();
+
   /// The guided plan import (S01-8, S01-9).
   static String importPlan(String propertyId) =>
       '/properties/$propertyId/import';

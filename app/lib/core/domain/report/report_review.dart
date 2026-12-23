@@ -9,7 +9,9 @@ library;
 
 import 'dart:math' as math;
 
+import '../entry_rules.dart';
 import '../formatting.dart';
+import '../plan_rules.dart';
 import 'attached_pdfs.dart';
 import 'form_definition.dart';
 import 'form_layout.dart';
@@ -222,8 +224,11 @@ const nothingMissingText = 'Nothing is missing.';
 
 /// "Apr 12 · Warm-season food plots · 2 acres" (log details design 6.8);
 /// "Apr 12 to Apr 14" for work of several days.
-String entryToFinishText(EntryToFinish item) {
-  final EntryToFinish(:entry, :practice) = item;
+String entryToFinishText(EntryToFinish item) =>
+    entryText(item.entry, item.practice);
+
+/// The same for [entry] of [practice] (S13-5).
+String entryText(EntryInfo entry, PlannedPracticeInfo practice) {
   final first = formatMonthDay(entry.startDate);
   final last = formatMonthDay(entry.endDate);
   final unit = entry.unit ?? practice.unit;
