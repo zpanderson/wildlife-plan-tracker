@@ -67,22 +67,6 @@ ReportEntry noted(ReportEntry entry, String notes) => ReportEntry(
 void main() {
   late Directory dir;
 
-  /// The longest answers a brush entry can have, told apart by [n]: every
-  /// question shown, each text its full 200 characters (S11-3).
-  Map<String, String> longAnswers(int n) {
-    String full(String what) =>
-        ('$n $what of the mix ' * 20).substring(0, 199).trimRight();
-    return {
-      'brush.method': '["grubber","dozer","other","chemical"]',
-      'brush.other_method': full('Tractor'),
-      'brush.herbicide': full('Remedy'),
-      'brush.rate': full('Pints'),
-      'brush.pattern': 'strips',
-      'brush.strip_width': full('Wide'),
-      'brush.strip_length': full('Long'),
-    };
-  }
-
   setUp(() => dir = Directory.systemTemp.createTempSync('pdf_sections_test'));
   tearDown(() => dir.deleteSync(recursive: true));
 

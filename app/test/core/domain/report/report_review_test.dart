@@ -18,6 +18,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
 import '../../../support/forms/form_fonts.dart';
 import '../../../support/report_fixtures.dart';
+import '../../../support/report_map_fixtures.dart';
 
 DateTime _d(int month, int day) => DateTime.utc(2026, month, day);
 
@@ -283,6 +284,15 @@ void main() {
           pdfsGoIn: true,
         ),
         150000 + mapBytesEstimate,
+      );
+    });
+
+    test('S13-4: each close-up page adds its imagery to the estimate', () {
+      final report = ranchReport(places: fortyPlaces());
+      expect(report.map!.closeUps, hasLength(4));
+      expect(
+        estimatedPdfBytes(report, pdfsGoIn: true),
+        150000 + mapBytesEstimate + 4 * closeUpBytesEstimate,
       );
     });
 

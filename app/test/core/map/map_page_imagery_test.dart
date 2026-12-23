@@ -192,4 +192,15 @@ void main() {
     expect(await page.isOnPhone(map), isTrue);
     expect(requests, isEmpty);
   });
+
+  test("S13-4: a build gets every map's tiles, the close-ups' too", () async {
+    final crowded = ranchReport(places: fortyPlaces()).map!;
+    final every = ranchImagery().tilesFor(crowded);
+    expect({for (final t in every) t.z}.length, greaterThan(1));
+    final page = (await imagery(tile).tilesFor(crowded))!;
+    expect(requests.toSet(), {for (final t in every) pathOf(t)});
+    expect(requests, hasLength(every.length));
+    expect(page.bytes.keys.toSet(), every.toSet());
+    expect(await imagery(offline).isOnPhone(crowded), isTrue);
+  });
 }

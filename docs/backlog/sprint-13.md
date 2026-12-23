@@ -14,7 +14,7 @@ suite.
 | S13-1 A place counts once a year | B1 | L | §4.2, 4.3; D91 | Dev 1 | Todo |
 | S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 1, after S13-1 | Todo |
 | S13-3 The map page | B3 | L | §4.6; D93 | Dev 2 | Ready for QA |
-| S13-4 The key and close-up pages | B4 | M | §4.6 | Dev 2, after S13-3 | Todo |
+| S13-4 The key and close-up pages | B4 | M | §4.6 | Dev 2, after S13-3 | Ready for QA |
 | S13-5 Entries not tied to the map | B5 | S | §4.1 | Dev 1 | Todo |
 
 **The two checks that matter most.** A database with no picked places gives
@@ -34,6 +34,14 @@ v9; Q275 to Q281); links inside the PDF; drawing from Log work.
 **Chosen:** with only the tiles under the property on the phone (what "Save imagery" keeps), the map ends where they do, instead of a plain ground. Numbers run in rows from the north. Material's glyphs are drawn from `glyph_paths.dart`, since `pdf` can't embed their font. The icons' authors are credited under the list. The size estimate adds 600 KB, so "The package" reads higher.
 **Changed tests:** the section lists, sizes and picture scan now have the map; the " ft" scan allows `scaleBarLabel`, a length; the map icons scan skips `required this.symbolChoices` (`ReportInputs` and `YearReport` require it).
 **Left for S13-4:** places on top of each other hide a disc, never a number. **Verify:** tests named `S13-3`; by hand, the owner's property with and without saved imagery.
+
+**S13-4** (2026-12-23). `marker_groups.dart` decides which markers share one, `report_map.dart` numbers them and picks the close-ups, `map_key.dart` words the key, `report_layout.dart` lays it out.
+**Key:** the practice as the plan or entry words it, Log work's first answer in words (60 characters at most) in parentheses, then the dates. At most 3 kinds of work and 4 dates each, then "and 48 more" and "Work by activity lists every entry."
+**Close-ups:** the fullest groups first, four at most; one page can serve two groups. Places at one spot, and groups past the four, keep a shared marker ("5 to 9") listed in the key. Each map has imagery, or not, by its own tiles.
+**Photos:** a place's photos moved from Photos to its row in the key; a place not on the map keeps its photos in Photos.
+**Measured:** 500 long entries, five maps with imagery (40 made tiles of 20 KB): 244 pages, 2.4 MB, 4.6 s on this machine, not a phone. The size estimate adds 300 KB a close-up. Larger ranches took up to 102 tiles.
+**Changed tests:** the S13-3 key rows (size and work added) and one section list (a place's photo alone no longer makes a Photos section). The icons' authors now print under the map, not under the list.
+**Verify:** tests named `S13-4`; by hand, a property with places close together, with and without signal, printed in black and white.
 
 ## Open questions
 

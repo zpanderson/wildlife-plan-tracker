@@ -1,8 +1,9 @@
-// The imagery of the report's map page (S13-3; map-work.md 4.6; D20, D93):
-// the page's tiles, from the tile store, with those it lacks fetched before
+// The imagery of the report's maps (S13-3, S13-4; map-work.md 4.6; D20,
+// D93): their tiles, from the tile store, with those it lacks fetched before
 // the build renders. Never throws and never waits past its limit: whatever
 // is missing then, the page does without.
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../domain/map/tile_math.dart';
@@ -111,8 +112,8 @@ class MapPageImagery {
               layer: layer,
               tiles: TilePlan(
                 tiles: tiles,
-                minZoom: tiles.first.z,
-                deepestZoom: tiles.first.z,
+                minZoom: tiles.map((tile) => tile.z).reduce(math.min),
+                deepestZoom: tiles.map((tile) => tile.z).reduce(math.max),
                 maxNativeZoom: layer.maxNativeZoom,
               ),
             ),

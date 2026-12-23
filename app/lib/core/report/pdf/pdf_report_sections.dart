@@ -57,6 +57,9 @@ const sectionWidth = 612 - 2 * sectionMargin;
 /// high, so two fit on a page with their details and captions.
 const photoMaxHeight = 270.0;
 
+/// The same for a place's photo in the map's key (S13-4).
+const keyPhotoMaxHeight = 170.0;
+
 /// A thumbnail's box.
 const thumbnailSize = 88.0;
 
@@ -85,6 +88,10 @@ final class PdfReportSections {
 
   final _fonts = <FormFontFile, pw.Font>{};
   final _pictures = <String, PdfImage>{};
+
+  /// The tiles drawn so far; null for one that can't be read. Maps that
+  /// share a tile share its image.
+  final _tileImages = <TileId, PdfImage?>{};
   final _pages = <pw.Page>[];
 
   /// Each section's first page, the form's included.
@@ -259,19 +266,27 @@ final class PdfReportSections {
         ],
       ),
     ),
-    ReportPhotoBlock(:final photoId, :final details, :final missingCopyText) =>
-      pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          _picture(
-            images.photos[photoId],
-            sectionWidth,
-            photoMaxHeight,
-            missingCopyText: missingCopyText,
-          ),
-          pw.SizedBox(height: 4),
-          pw.Text(details, style: _style(ReportTextStyle.detail)),
-        ],
+    ReportPhotoBlock(
+      :final photoId,
+      :final details,
+      :final missingCopyText,
+      :final inKey,
+    ) =>
+      pw.Padding(
+        padding: pw.EdgeInsets.only(left: inKey ? keyIndent : 0),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            _picture(
+              images.photos[photoId],
+              inKey ? sectionWidth - keyIndent : sectionWidth,
+              inKey ? keyPhotoMaxHeight : photoMaxHeight,
+              missingCopyText: missingCopyText,
+            ),
+            pw.SizedBox(height: 4),
+            pw.Text(details, style: _style(ReportTextStyle.detail)),
+          ],
+        ),
       ),
     ReportMissingPhoto() => pw.Container(
       width: sectionWidth,
@@ -330,6 +345,7 @@ final class PdfReportSections {
       _pdf,
       page,
       tiles: mapTiles,
+      images: _tileImages,
       font: form.font(FormFontFile.sansBold),
     ),
     ReportMapLegend(:final items) => pw.Wrap(
@@ -350,7 +366,7 @@ final class PdfReportSections {
     ),
     // Left as pages of their own by [_generate]; never in a MultiPage.
     ReportAttachedPages() => pw.SizedBox(),
-    ReportPageBreak() => pw.NewPage(),
+    ReportPageBreak(:final unlessFree) => pw.NewPage(freeSpace: unlessFree),
     ReportGap(:final height) => pw.SizedBox(height: height),
   };
 

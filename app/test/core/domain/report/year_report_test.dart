@@ -902,6 +902,45 @@ void main() {
     });
   });
 
+  test("S13-4: a place's photos are in the map's key and an entry's in the "
+      "appendix, each once; with no map, a place's is in the appendix", () {
+    final report = build();
+    expect(
+      {
+        for (final MapEntry(:key, :value) in report.placePhotos.entries)
+          key: [for (final photo in value) photo.id],
+      },
+      {
+        'f1': ['p6', 'p4'],
+      },
+    );
+    final appendix = [for (final photo in report.appendixPhotos) photo.id];
+    expect(appendix, isNot(anyOf(contains('p4'), contains('p6'))));
+    expect(
+      [...appendix, 'p4', 'p6']..sort(),
+      [for (final photo in report.photos) photo.id]..sort(),
+    );
+
+    final noMap = reportOf(
+      features: const [
+        ReportFeature(
+          MapFeatureInfo(
+            id: 'f1',
+            type: MapFeatureType.feeder,
+            name: 'Old feeder',
+            geometry: null,
+            unreadableReason: 'Circle',
+          ),
+        ),
+      ],
+      photos: [photo('p4', featureId: 'f1', takenOn: day(2026, 5, 5))],
+    );
+    expect(noMap.map, isNull);
+    expect(noMap.placePhotos, isEmpty);
+    expect(noMap.appendixPhotos, hasLength(1));
+    expect(noMap.sections, contains(ReportSection.photos));
+  });
+
   group("S13-3: the year's map", () {
     test('S13-3: the section is absent when the year has no boundary and no '
         'place, and there with either', () {
@@ -1107,7 +1146,7 @@ void main() {
     });
 
     test('QA S06-5 AC8 (round 2): each section is there only with something '
-        "behind it: a feature's photo gives the photos with no work, the "
+        "behind it: a feature's photo gives the map's key, the "
         "property's own document answered yes gives the documents, and an "
         "entry's documents all answered no give none", () {
       final photosOnly = build(
@@ -1124,8 +1163,9 @@ void main() {
         ReportSection.form,
         ReportSection.cover,
         ReportSection.summary,
+        // S13-4 (2026-12-23): a place's photo prints in the map's key, so
+        // there is no appendix with only that.
         ReportSection.map,
-        ReportSection.photos,
         ReportSection.documents,
       ]);
       expect(

@@ -3,6 +3,8 @@
 // property.
 //
 // Imports only `lib/` and packages (T2).
+import 'dart:math' show Random;
+
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
@@ -110,3 +112,96 @@ MapImagery ranchImagery([Iterable<TileId> onPhone = const []]) => MapImagery(
   tileSize: 256,
   onPhone: onPhone,
 );
+
+/// A second invented ranch, with ten places of every shape, laid out over
+/// the first's square: an irregular boundary, three boxes in a row, a plot,
+/// brush, a feeder, a trough, a route, a gate and a camera.
+final tenPlacesBoundary = ranchArea([
+  (0, 0.05), (0.62, 0), (0.98, 0.12), (1, 0.8), (0.7, 1), (0.12, 0.93), //
+]);
+
+List<ReportFeature> tenPlaces() {
+  PointGeometry at(double east, double north) =>
+      PointGeometry(ranchPoint(east, north));
+  return [
+    ranchPlace('b1', MapFeatureType.nestBox, at(0.2, 0.8), name: 'Box 1'),
+    ranchPlace('b2', MapFeatureType.nestBox, at(0.26, 0.76), name: 'Box 2'),
+    ranchPlace('b3', MapFeatureType.nestBox, at(0.33, 0.71), name: 'Box 3'),
+    ranchPlace(
+      'fp',
+      MapFeatureType.foodPlot,
+      ranchArea([(0.55, 0.75), (0.7, 0.78), (0.72, 0.9), (0.58, 0.88)]),
+      name: 'North plot',
+    ),
+    ranchPlace(
+      'bt',
+      MapFeatureType.brushTreatment,
+      ranchArea([(0.1, 0.2), (0.35, 0.15), (0.4, 0.4), (0.15, 0.45)]),
+      name: 'Creek brush',
+    ),
+    ranchPlace('fd', MapFeatureType.feeder, at(0.8, 0.5), name: 'Feeder 4'),
+    ranchPlace(
+      'ws',
+      MapFeatureType.waterSource,
+      at(0.6, 0.45),
+      name: 'Windmill trough',
+    ),
+    ranchPlace(
+      'sr',
+      MapFeatureType.spotlightRoute,
+      LineGeometry([
+        ranchPoint(0.05, 0.55),
+        ranchPoint(0.3, 0.6),
+        ranchPoint(0.5, 0.55),
+        ranchPoint(0.75, 0.3),
+        ranchPoint(0.92, 0.28),
+      ]),
+      name: 'Spotlight route',
+    ),
+    ranchPlace('gt', MapFeatureType.gate, at(0.62, 0.02), name: 'Main gate'),
+    ranchPlace(
+      'cam',
+      MapFeatureType.gameCamera,
+      at(0.45, 0.3),
+      name: 'Camera 1',
+    ),
+  ];
+}
+
+/// [tenPlaces] and thirty more at random, always the same: S13-3's crowded
+/// picture, where several cover each other.
+List<ReportFeature> fortyPlaces() {
+  final random = Random(4);
+  const types = [
+    MapFeatureType.nestBox,
+    MapFeatureType.nestBox,
+    MapFeatureType.feeder,
+    MapFeatureType.gameCamera,
+    MapFeatureType.trap,
+    MapFeatureType.waterSource,
+    MapFeatureType.erosionStructure,
+    MapFeatureType.blindOrStand,
+    MapFeatureType.otherPoint,
+  ];
+  return [
+    ...tenPlaces(),
+    for (var i = 0; i < 30; i++)
+      ranchPlace(
+        'm$i',
+        types[i % types.length],
+        PointGeometry(
+          ranchPoint(
+            0.08 + random.nextDouble() * 0.84,
+            0.12 + random.nextDouble() * 0.7,
+          ),
+        ),
+        name: '${types[i % types.length].defaultName} ${i + 10}',
+      ),
+  ];
+}
+
+/// Two in three of [fortyPlaces], which are worked.
+List<String> fortyWorked() => [
+  for (final (i, place) in fortyPlaces().indexed)
+    if (i % 3 != 1) place.info.id,
+];

@@ -1,5 +1,7 @@
-// S13-3 (B3): what the report's map page holds and where it goes: the
+// S13-3 (B3), S13-4 (B4): what the report's map page holds and where it goes: the
 // year's places by number, imagery for all of it or none, and its credit.
+import 'dart:math' show Random;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
@@ -27,11 +29,8 @@ void main() {
     features: [for (final place in places) place.info],
     workedIds: worked,
   );
-  MapPage pageOf(ReportMap map, [MapImagery? imagery]) => layoutMapPage(
-    map,
-    numberFont: bundledFormFonts()[FormFontFile.sansBold],
-    imagery: imagery,
-  );
+  MapPage pageOf(ReportMap map, [MapImagery? imagery]) =>
+      layoutMapPage(map, imagery: imagery);
   ReportFeature unreadable(String id, String name) => ReportFeature(
     MapFeatureInfo(
       id: id,
@@ -247,6 +246,227 @@ void main() {
         'imagery', () {
       final saved = planTiles(ranchBoundary, maxNativeZoom: 16, minZoom: 12);
       expect(pageOf(map, ranchImagery(saved.tiles)).hasImagery, isTrue);
+    });
+  });
+
+  test('S13-4: a number is as wide as the bold face sets it', () {
+    final bold = bundledFormFonts()[FormFontFile.sansBold];
+    for (final text in ['7', '40', '5 to 9', '5, 6', '2, 14 to 109']) {
+      expect(
+        mapNumberWidth(text),
+        closeTo(bold.width(text, mapNumberSize), 0.05),
+        reason: text,
+      );
+    }
+  });
+
+  test('S13-4: numbers in few words', () {
+    expect(numbersText([7]), '7');
+    expect(numbersText([5, 6]), '5, 6');
+    expect(numbersText([5, 6, 7, 8, 9]), '5 to 9');
+    expect(numbersText([2, 5, 6, 7, 9]), '2, 5 to 7, 9');
+  });
+
+  group('S13-4: places that cover each other, and the close-ups', () {
+    /// [count] boxes around ([east], [north]), too near to tell apart on
+    /// the whole map.
+    List<ReportFeature> cluster(
+      String id,
+      double east,
+      double north, {
+      int count = 3,
+      double apart = 0.004,
+    }) => [
+      for (var i = 0; i < count; i++)
+        ranchPlace(
+          '$id$i',
+          MapFeatureType.nestBox,
+          PointGeometry(ranchPoint(east + apart * i, north)),
+        ),
+    ];
+    ReportMap ranch(
+      List<ReportFeature> places, [
+      Set<String> worked = const {},
+    ]) => mapOf(boundary: ranchBoundary, places: places, worked: worked)!;
+    List<String> numbersOn(MapView view) => [
+      for (final marker in view.markers) marker.number,
+    ];
+
+    test('S13-4: with every place clear of the others, no close-up', () {
+      final map = ranch([for (final place in tenPlaces()) place]);
+      expect(numbersOn(map.view), [for (var i = 1; i <= 10; i++) '$i']);
+      expect(map.closeUps, isEmpty);
+    });
+
+    test('S13-4: places that cover each other share a marker, numbered one '
+        'after the other, and a close-up shows them apart', () {
+      final map = ranch(
+        [...cluster('c', 0.3, 0.6), ranchPlaces.first, ranchPlaces.last],
+        {'c1'},
+      );
+      expect(numbersOn(map.view), ['1', '2 to 4', '5']);
+      final shared = map.view.markers[1];
+      expect([for (final p in shared.places) p.feature.id], ['c0', 'c1', 'c2']);
+      expect(shared.worked, isTrue);
+      final closeUp = map.closeUps.single;
+      expect((closeUp.number, closeUp.numbers), (1, '2 to 4'));
+      expect(numbersOn(closeUp.view), ['2', '3', '4']);
+      expect(closeUp.view.fit.zoom, greaterThan(map.fit.zoom));
+      expect(map.closeUpOf(shared), same(closeUp));
+    });
+
+    test('S13-4: four close-ups at most, the fullest groups first, in the '
+        'order of their numbers; the others keep a shared marker', () {
+      final map = ranch([
+        ...cluster('a', 0.1, 0.9, count: 2),
+        ...cluster('b', 0.8, 0.9, count: 5),
+        ...cluster('c', 0.1, 0.5, count: 4),
+        ...cluster('d', 0.8, 0.5, count: 3),
+        ...cluster('e', 0.1, 0.1, count: 6),
+        ...cluster('f', 0.8, 0.1, count: 2, apart: 0.003),
+      ]);
+      expect(numbersOn(map.view), [
+        '1, 2',
+        '3 to 7',
+        '8 to 11',
+        '12 to 14',
+        '15 to 20',
+        '21, 22',
+      ]);
+      expect(
+        [for (final c in map.closeUps) (c.number, c.numbers)],
+        [(1, '3 to 7'), (2, '8 to 11'), (3, '12 to 14'), (4, '15 to 20')],
+      );
+      expect(map.closeUpOf(map.view.markers.first), isNull);
+      expect(map.closeUpOf(map.view.markers.last), isNull);
+    });
+
+    test('S13-4: two groups near each other share one close-up', () {
+      final map = ranch([
+        ...cluster('a', 0.5, 0.5, count: 2, apart: 0.02),
+        ...cluster('b', 0.5, 0.42, count: 2, apart: 0.02),
+      ]);
+      expect(numbersOn(map.view), ['1, 2', '3, 4']);
+      expect(map.closeUps.single.numbers, '1 to 4');
+      expect(numbersOn(map.closeUps.single.view), ['1', '2', '3', '4']);
+    });
+
+    test(
+      'S13-4: places at one spot have no close-up: none could part them',
+      () {
+        final map = ranch([
+          for (final id in ['a', 'b', 'c'])
+            ranchPlace(
+              id,
+              MapFeatureType.feeder,
+              PointGeometry(ranchPoint(0.4, 0.4)),
+            ),
+        ]);
+        expect(numbersOn(map.view), ['1 to 3']);
+        expect(map.closeUps, isEmpty);
+      },
+    );
+
+    test('S13-4: with 40 places, and with other crowded ranches, every '
+        'place has one number, on every map it is on; every shared marker '
+        "either has a close-up with some of its places apart or can't "
+        'have one', () {
+      final random = Random(9);
+      final ranches = [
+        fortyPlaces(),
+        for (var round = 0; round < 30; round++)
+          [
+            for (var i = 0; i < 20 + 4 * round; i++)
+              ranchPlace(
+                '$i',
+                i.isEven ? MapFeatureType.nestBox : MapFeatureType.feeder,
+                PointGeometry(
+                  ranchPoint(
+                    0.1 + 0.8 * random.nextDouble(),
+                    0.1 + 0.8 * random.nextDouble(),
+                  ),
+                ),
+              ),
+          ],
+      ];
+      for (final (index, places) in ranches.indexed) {
+        final map = ranch(places, {
+          for (final (i, place) in places.indexed)
+            if (i % 3 != 1) place.info.id,
+        });
+        final numbers = {for (final p in map.drawn) p.feature.id: p.number};
+        expect(numbers.values.toSet(), {
+          for (var i = 1; i <= places.length; i++) i,
+        });
+        expect(
+          [for (final m in map.view.markers) ...m.places.map((p) => p.number)],
+          [for (var i = 1; i <= places.length; i++) i],
+          reason: 'ranch $index: every place is on the main map, in order',
+        );
+        expect(map.closeUps.length, lessThanOrEqualTo(maxCloseUps));
+        for (final view in map.views) {
+          for (final marker in view.markers) {
+            for (final place in marker.places) {
+              expect(place.number, numbers[place.feature.id]);
+            }
+          }
+        }
+        for (final marker in map.view.markers.where((m) => m.isShared)) {
+          final closeUp = map.closeUpOf(marker);
+          if (closeUp == null) {
+            expect(
+              map.closeUps,
+              hasLength(maxCloseUps),
+              reason: 'ranch $index',
+            );
+            continue;
+          }
+          final apart = closeUp.view.markers.where(
+            (m) => m.places.any(marker.places.contains),
+          );
+          expect(apart.length, greaterThan(1), reason: 'ranch $index');
+          expect({
+            for (final m in apart) ...m.places.map((p) => p.number),
+          }, containsAll([for (final p in marker.places) p.number]));
+        }
+      }
+    });
+
+    test('S13-4: the tiles are those of every map, each once; a close-up has '
+        'imagery by its own tiles alone', () {
+      final map = ranch(fortyPlaces());
+      expect(map.closeUps, hasLength(4));
+      final imagery = ranchImagery();
+      final all = imagery.tilesFor(map);
+      expect(all.toSet(), hasLength(all.length));
+      expect(all.toSet(), {
+        for (final view in map.views) ...imagery.tilesOf(view),
+      });
+      expect(all, containsAll(imagery.neededFor(map)));
+
+      final closeUp = map.closeUps.first.view;
+      final onPhone = ranchImagery(imagery.tilesOf(closeUp));
+      expect(
+        layoutMapPage(map, view: closeUp, imagery: onPhone).credit,
+        'Test imagery credit',
+      );
+      expect(layoutMapPage(map, imagery: onPhone).hasImagery, isFalse);
+    });
+
+    test('S13-4: what "Save imagery for offline use" keeps is enough for '
+        'the close-ups too', () {
+      final map = ranch(fortyPlaces());
+      final saved = planTiles(ranchBoundary, maxNativeZoom: 16, minZoom: 12);
+      for (final view in map.views) {
+        expect(
+          layoutMapPage(
+            map,
+            view: view,
+            imagery: ranchImagery(saved.tiles),
+          ).hasImagery,
+          isTrue,
+        );
+      }
     });
   });
 }

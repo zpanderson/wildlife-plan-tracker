@@ -309,11 +309,16 @@ const baseBytesEstimate = 150 * 1000;
 /// they are.
 const mapBytesEstimate = 600 * 1000;
 
+/// The same for each close-up page (S13-4). Past the imagery's own detail
+/// it takes fewer tiles, and maps that share a tile share its picture.
+const closeUpBytesEstimate = 300 * 1000;
+
 /// The PDF's estimated size for [report], in bytes: "The package"'s
 /// "About N MB" and the advice's size before a build, both from here
 /// (S06-25 AC5).
 ///
 /// [baseBytesEstimate], [mapBytesEstimate] when there is a map page,
+/// [closeUpBytesEstimate] for each of its close-ups,
 /// [photoBytesEstimate] for each photo and each image
 /// document on this phone (it prints as a page, copied as a photo is,
 /// S06-12 AC6), and, when [pdfsGoIn] (`pdfsGoInProvider`, S06-15 AC8),
@@ -329,6 +334,7 @@ int estimatedPdfBytes(YearReport report, {required bool pdfsGoIn}) {
   var bytes =
       baseBytesEstimate +
       (report.map == null ? 0 : mapBytesEstimate) +
+      closeUpBytesEstimate * (report.map?.closeUps.length ?? 0) +
       photoBytesEstimate * (report.photos.length + imageDocuments);
   if (pdfsGoIn) {
     for (final pdf in attachablePdfs(report)) {

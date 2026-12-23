@@ -16,6 +16,7 @@ import 'package:path_parsing/path_parsing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../domain/map/activity_colors.dart' show boundaryColor;
 import '../../domain/map/geo_point.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/map/glyph_paths.dart';
@@ -42,18 +43,20 @@ const _tileOverlap = 0.25;
 const _dash = <num>[5, 3];
 
 /// [page] as a widget as wide as the map's frame, centered, its strip over
-/// it. [tiles] are the bytes of its imagery, and [font] is the bold face
+/// it. [tiles] are the bytes of its imagery, [images] those already in
+/// [document], which it adds to, and [font] is the bold face
 /// its numbers were measured in.
 pw.Widget mapFigure(
   PdfDocument document,
   MapPage page, {
   required Map<TileId, Uint8List> tiles,
+  required Map<TileId, PdfImage?> images,
   required PdfFont font,
 }) => pw.Center(
   child: pw.CustomPaint(
     size: PdfPoint(page.frame.width, page.frame.height + mapStripHeight),
     painter: (canvas, size) =>
-        _MapDrawing(document, canvas, page, tiles, font).draw(),
+        _MapDrawing(document, canvas, page, tiles, images, font).draw(),
   ),
 );
 
@@ -64,6 +67,7 @@ pw.Widget legendMark(ReportLegendItem item) => pw.CustomPaint(
     final middle = size.y / 2;
     if (item.color case final color?) {
       _disc(canvas, 9, middle, color, ringed: item.ringed, scale: 0.6);
+      if (item.shared) _dots(canvas, 9, middle, scale: 0.6);
     } else {
       void path() => canvas
         ..moveTo(0, middle)
@@ -74,12 +78,20 @@ pw.Widget legendMark(ReportLegendItem item) => pw.CustomPaint(
 );
 
 final class _MapDrawing {
-  _MapDrawing(this.document, this.canvas, this.page, this.tiles, this.font);
+  _MapDrawing(
+    this.document,
+    this.canvas,
+    this.page,
+    this.tiles,
+    this.images,
+    this.font,
+  );
 
   final PdfDocument document;
   final PdfGraphics canvas;
   final MapPage page;
   final Map<TileId, Uint8List> tiles;
+  final Map<TileId, PdfImage?> images;
   final PdfFont font;
 
   /// The map's points on the canvas, whose y goes up from the frame's
@@ -89,7 +101,7 @@ final class _MapDrawing {
 
   void _go(List<GeoPoint> points, {required bool close}) {
     for (final (index, point) in points.indexed) {
-      final (x, y) = page.map.fit.project(point);
+      final (x, y) = page.view.fit.project(point);
       index == 0 ? canvas.moveTo(_x(x), _y(y)) : canvas.lineTo(_x(x), _y(y));
     }
     if (close) canvas.closePath();
@@ -119,21 +131,14 @@ final class _MapDrawing {
       ..setLineWidth(0.75)
       ..drawRect(0, 0, width, height)
       ..strokePath();
-    _markers(scene);
+    _markers();
     _strip(width, height);
   }
 
   void _imagery() {
     for (final (:tile, :box) in page.tiles) {
-      final bytes = tiles[tile];
-      if (bytes == null) continue;
-      final PdfImage image;
-      try {
-        image = PdfImage.file(document, bytes: bytes);
-      } on Object {
-        // A damaged file: its square stays bare, and the build goes on.
-        continue;
-      }
+      final image = images.putIfAbsent(tile, () => _imageOf(tile));
+      if (image == null) continue;
       canvas.drawImage(
         image,
         _x(box.left),
@@ -141,6 +146,18 @@ final class _MapDrawing {
         box.width + _tileOverlap,
         box.height + _tileOverlap,
       );
+    }
+  }
+
+  /// Null for a damaged file, or none: its square stays bare, and the build
+  /// goes on.
+  PdfImage? _imageOf(TileId tile) {
+    final bytes = tiles[tile];
+    if (bytes == null) return null;
+    try {
+      return PdfImage.file(document, bytes: bytes);
+    } on Object {
+      return null;
     }
   }
 
@@ -189,22 +206,22 @@ final class _MapDrawing {
 
   /// The places' discs, the worked ones over the rest, then every number
   /// over them all.
-  void _markers(MapScene scene) {
-    final points = {for (final point in scene.points) point.featureId: point};
-    final colors = {
-      for (final area in scene.areas) area.featureId: area.strokeColor,
-      for (final line in scene.lines) line.featureId: line.color,
-      for (final point in scene.points) point.featureId: point.color,
-    };
+  void _markers() {
+    final map = page.map;
     for (final marker in [
-      ...page.markers.where((m) => !m.place.worked),
-      ...page.markers.where((m) => m.place.worked),
+      ...page.markers.where((m) => !m.worked),
+      ...page.markers.where((m) => m.worked),
     ]) {
-      final id = marker.place.feature.id;
       final x = _x(marker.x);
       final y = _y(marker.y);
-      _disc(canvas, x, y, colors[id]!, ringed: marker.place.worked);
-      _picture(points[id]?.picture ?? page.map.pictureOf(marker.place), x, y);
+      final place = marker.places.first;
+      if (map.looksAlike(marker)) {
+        _disc(canvas, x, y, map.colorOf(place), ringed: marker.worked);
+        _picture(map.pictureOf(place), x, y);
+      } else {
+        _disc(canvas, x, y, boundaryColor, ringed: marker.worked);
+        _dots(canvas, x, y);
+      }
     }
     for (final marker in page.markers) {
       final box = marker.numberBox;
@@ -332,6 +349,17 @@ void _disc(
   }
   circle(mapDiscRadius, PdfColors.black);
   circle(mapDiscRadius - 0.7, _color(color));
+}
+
+/// Three dots on the disc at ([x], [y]): places that look different share
+/// it.
+void _dots(PdfGraphics canvas, double x, double y, {double scale = 1}) {
+  canvas.setFillColor(PdfColors.black);
+  for (final (dx, dy) in const [(0.0, 3.0), (-3.0, -2.0), (3.0, -2.0)]) {
+    canvas
+      ..drawEllipse(x + dx * scale, y + dy * scale, 1.7 * scale, 1.7 * scale)
+      ..fillPath();
+  }
 }
 
 /// The boundary's line: white dashes on black, which shows on imagery and

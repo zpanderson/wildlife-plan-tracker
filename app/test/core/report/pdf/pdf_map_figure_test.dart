@@ -1,4 +1,4 @@
-// S13-3 (B3): the map page in a really built PDF: its words, its imagery's
+// S13-3 (B3), S13-4 (B4): the map pages in a really built PDF: its words, its imagery's
 // bytes, and its size with the most tiles a page has.
 import 'dart:convert';
 import 'dart:io';
@@ -6,19 +6,25 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/tile_math.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_map.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
     show mapBytesEstimate;
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/report/pdf/pdf_report_renderer.dart';
+import 'package:wildlife_plan_tracker/core/report/render_isolate.dart';
+import 'package:wildlife_plan_tracker/core/report/report_renderer.dart';
 
 import '../../../support/forms/form_fonts.dart';
 import '../../../support/pdf_bytes.dart';
 import '../../../support/report_copy_fakes.dart';
+import '../../../support/report_fixtures.dart';
 import '../../../support/report_map_fixtures.dart';
 
 /// What a tile is taken to be, on the high side for a 256 by 256 JPEG of
@@ -31,6 +37,11 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   final fonts = bundledFormFonts();
+  final brush = planPractice(
+    'brush',
+    Activity.habitatControl,
+    description: 'Brush management',
+  );
 
   Future<Uint8List> built(
     YearReport report, {
@@ -175,6 +186,150 @@ void main() {
     final pdf = PdfBytes(await built(report, tiles: tiles, onPhone: all));
     expect(jpegsIn(pdf), hasLength(all.length - 3));
     expect(mapPageOf(pdf), contains('Main gate'));
+  });
+
+  group('S13-4: the key and the close-ups', () {
+    test('S13-4: a worst-case report, 500 entries with notes and the longest details at '
+        '40 places, with '
+        'imagery on all five maps: built within the time limit, the maps '
+        'under 2 MB, each tile in it once', () async {
+      final places = fortyPlaces();
+      final report = reportOf(
+        practices: [brush],
+        features: places,
+        boundary: BoundaryReading.readable(tenPlacesBoundary),
+        entries: [
+          for (var i = 0; i < 500; i++)
+            workEntry(
+              'e$i',
+              DateTime.utc(2026, 1 + i % 12, 1 + i % 28),
+              practice: brush,
+              amount: 1.5,
+              featureIds: [
+                for (var j = 0; j < 20; j++) places[(i + j) % 40].info.id,
+              ],
+              notes: 'Note $i. ${'Fence line checked and repaired. ' * 20}',
+            ),
+        ],
+        details: {for (var i = 0; i < 500; i++) 'e$i': longAnswers(i)},
+      );
+      final map = report.map!;
+      expect(map.closeUps, hasLength(4));
+      final tiles = jpegsFor(map, bytes: _tileBytes);
+      final tileBytes = tiles.values.fold(0, (sum, t) => sum + t.length);
+      final path = p.join(folder.path, 'worst.pdf');
+      final clock = Stopwatch()..start();
+      final job = reportRenderJob(
+        report,
+        fonts,
+        mapImagery: ranchImagery(tiles.keys),
+        mapTiles: tiles,
+      );
+      final run = await RenderRun.start(const PdfReportRenderer(), job, path);
+      final outcome = await run.outcome;
+      clock.stop();
+      expect(outcome, isA<RenderDone>());
+      final rendered = (outcome as RenderDone).report;
+      final plain = await const PdfReportRenderer().render(
+        reportRenderJob(report, fonts),
+        p.join(folder.path, 'plain.pdf'),
+      );
+      final maps = rendered.bytes - plain.bytes;
+      // ignore: avoid_print
+      print(
+        'S13-4: five maps, ${tiles.length} tiles of $tileBytes bytes; '
+        '${rendered.pageCount} pages, ${rendered.bytes} bytes, laid out and '
+        'rendered in ${clock.elapsedMilliseconds} ms; the imagery adds $maps',
+      );
+      expect(clock.elapsed, lessThan(renderTimeLimit));
+      expect(maps - tileBytes, inInclusiveRange(0, 50 * 1000));
+      expect(maps, lessThan(2000 * 1000));
+      final pdf = PdfBytes(File(path).readAsBytesSync());
+      expect(jpegsIn(pdf), hasLength(tiles.length));
+      final words = [for (final text in pdf.pageTexts) _words(text)];
+      final mapPages = [
+        for (final text in words)
+          if (text.contains('2026 map') || text.contains('Close-up ')) text,
+      ].where((text) => text.contains('Imagery: Test imagery credit'));
+      expect(mapPages, hasLength(5));
+    });
+
+    test('S13-4: each number of the main map and of each close-up is '
+        'printed on its page', () async {
+      final report = ranchReport(places: fortyPlaces(), worked: fortyWorked());
+      final pages = [
+        for (final text in PdfBytes(await built(report)).pageTexts)
+          _words(text),
+      ];
+      final map = report.map!;
+      for (final (title, view) in [
+        ('2026 map', map.view),
+        for (final c in map.closeUps) ('Close-up ${c.number}: ', c.view),
+      ]) {
+        final page = pages.singleWhere((text) => text.contains(title));
+        for (final marker in view.markers) {
+          expect(page, contains(marker.number), reason: title);
+        }
+      }
+    });
+
+    test("S13-4: a place's photo is drawn once in the file, in the key, and "
+        "an entry's once in the appendix", () async {
+      final report = reportOf(
+        practices: [brush],
+        features: ranchPlaces,
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: [
+          for (final (id, entry, place) in [
+            ('p1', 'e1', null),
+            ('p2', null, 'feeder'),
+          ])
+            ReportPhoto(
+              id: id,
+              entryId: entry,
+              featureId: place,
+              position: 1,
+              origin: PhotoOrigin.camera,
+              includeInReport: true,
+              addedOn: DateTime.utc(2026, 5, 5),
+              caption: 'Caption of $id',
+              isOnPhone: true,
+            ),
+        ],
+      );
+      ReportImageCopy copy(String id, int seed) {
+        final bytes = headerJpeg(1280, 960, payload: 3000, seed: seed);
+        final file = File(p.join(folder.path, '$id.jpg'))
+          ..writeAsBytesSync(bytes);
+        return ReportImageCopy(
+          path: file.path,
+          width: 1280,
+          height: 960,
+          bytes: bytes.length,
+        );
+      }
+
+      final path = p.join(folder.path, 'photos.pdf');
+      await const PdfReportRenderer().render(
+        reportRenderJob(
+          report,
+          fonts,
+          images: ReportImages(
+            photos: {'p1': copy('p1', 1), 'p2': copy('p2', 2)},
+          ),
+        ),
+        path,
+      );
+      final pdf = PdfBytes(File(path).readAsBytesSync());
+      expect(jpegsIn(pdf), hasLength(2));
+      final words = [for (final text in pdf.pageTexts) _words(text)];
+      final all = words.join(' ');
+      expect('Caption of p1'.allMatches(all), hasLength(1));
+      expect('Caption of p2'.allMatches(all), hasLength(1));
+      final inKey = words.singleWhere((t) => t.contains('Caption of p2'));
+      expect(inKey, contains('Main gate'));
+      expect(inKey, isNot(contains('Caption of p1')));
+    });
   });
 }
 

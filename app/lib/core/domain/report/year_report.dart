@@ -283,8 +283,10 @@ final class YearReport {
   /// export's order.
   final List<ExportedEntry> exportedEntries;
 
-  /// The photo appendix: the year's photos with "Include in report" on, a
-  /// photo this phone doesn't hold marked missing.
+  /// The report's photos: the year's with "Include in report" on, a photo
+  /// this phone doesn't hold marked missing. Each prints once, in the
+  /// appendix ([appendixPhotos]) or under its place in the map's key
+  /// ([placePhotos]).
   final List<ReportPhoto> photos;
 
   /// The supporting documents: an entry's unless answered `no`, the
@@ -326,9 +328,41 @@ final class YearReport {
     year: year,
     boundary: boundary.area,
     features: mapFeatures,
-    workedIds: {for (final entry in workEntries) ...entry.entry.featureIds},
+    workedIds: workByPlace.keys.toSet(),
     choices: symbolChoices,
   );
+
+  /// The photos printed under their places in the map's key (S13-4), by
+  /// place id: those of [photos] that are a place's on the map.
+  late final Map<String, List<ReportPhoto>> placePhotos = {
+    for (final place in map?.places ?? const <ReportMapPlace>[])
+      if ([
+            for (final photo in photos)
+              if (photo.entryId == null && photo.featureId == place.feature.id)
+                photo,
+          ]
+          case final own when own.isNotEmpty)
+        place.feature.id: own,
+  };
+
+  /// The photo appendix: [photos] but for [placePhotos], so each prints
+  /// once.
+  late final List<ReportPhoto> appendixPhotos = [
+    for (final photo in photos)
+      if (photo.entryId != null || !placePhotos.containsKey(photo.featureId))
+        photo,
+  ];
+
+  /// The year's work at each place, by place id.
+  late final Map<String, List<ReportWorkEntry>> workByPlace = () {
+    final work = <String, List<ReportWorkEntry>>{};
+    for (final entry in workEntries) {
+      for (final id in entry.entry.featureIds.toSet()) {
+        (work[id] ??= []).add(entry);
+      }
+    }
+    return work;
+  }();
 
   /// Today's live owners, in the property's order, with their mailing
   /// addresses and phones: Part I's lines (S06-6, design 7).
@@ -354,7 +388,7 @@ final class YearReport {
     if (work.isNotEmpty) ReportSection.work,
     if (census != null) ReportSection.census,
     if (map != null) ReportSection.map,
-    if (photos.isNotEmpty) ReportSection.photos,
+    if (appendixPhotos.isNotEmpty) ReportSection.photos,
     if (documents.isNotEmpty) ReportSection.documents,
   ];
 }
