@@ -25,7 +25,8 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-10 A note when the map has fewer than last year's answer | S | D13-1; NFR-15 | Main session | none | Done |
 
 S14-1 to S14-4 are the Word path and can ship alone. If S14-8 misses its bar,
-S14-7 and S14-8 stay out (§6.8).
+S14-7 and S14-8 stay out (§6.8). **2026-12-23 (O98):** v0.10.0 ships the Word
+and PDF path; S14-7 and S14-8 stay on `sprint-14-scan` for the next version.
 
 ## Texts (O95: "be clear to the user what the import is useful for and which formats actually work well")
 
