@@ -208,7 +208,10 @@ mark, Y or Yes; other text in a box is shown and left unticked.
 3. **Everything else on the page is an answer**, given to a field by the
    anchor beside it: a short piece in a box's offset left of its label
    is that box's; a piece on the side of an anchor where the form has a
-   blank is that blank's; a piece under it continues it.
+   blank is that blank's. A wrapped answer usually starts *above* its
+   label: a row's cells sit on its last line, and in Part I the label is
+   centered beside the lines (S14-5). So its lines are found on both
+   sides of the label's line, up to the next row's.
 4. **What can't be placed fills nothing.** An anchor not found leaves the
    fields on both sides unread. A piece that fits no field is "Also
    written here" and leaves its neighbors unread. The form's own words
