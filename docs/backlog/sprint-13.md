@@ -11,11 +11,11 @@ suite.
 
 | Story | Design | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- | --- |
-| S13-1 A place counts once a year | B1 | L | §4.2, 4.3; D91 | Dev 1 | Todo |
-| S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 1, after S13-1 | Todo |
-| S13-3 The map page | B3 | L | §4.6; D93 | Dev 2 | Ready for QA |
-| S13-4 The key and close-up pages | B4 | M | §4.6 | Dev 2, after S13-3 | Ready for QA |
-| S13-5 Entries not tied to the map | B5 | S | §4.1 | Dev 1 | Todo |
+| S13-1 A place counts once a year | B1 | L | §4.2, 4.3; D91 | Dev 4 | Todo |
+| S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 4, after S13-1 | Todo |
+| S13-3 The map page | B3 | L | §4.6; D93 | Dev 3 | Ready for QA |
+| S13-4 The key and close-up pages | B4 | M | §4.6 | Dev 3 | Ready for QA |
+| S13-5 Entries not tied to the map | B5 | S | §4.1 | Dev 3 | Todo |
 
 **The two checks that matter most.** A database with no picked places gives
 v0.8.2's numbers on every screen, in 3 of 7 and on the form. And Home, the
