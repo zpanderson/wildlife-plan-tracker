@@ -13,9 +13,9 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 
 | Story | Size | Reads | Who | After | Status |
 | --- | --- | --- | --- | --- | --- |
-| S14-1 TPWD's plan form (PWD-885) as data | L | §6.3; D97, D99 | Dev 5 | none | Todo |
+| S14-1 TPWD's plan form (PWD-885) as data | L | §6.3; D97, D99 | Dev 5 | none | Ready for QA |
 | S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Todo |
-| S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 6 | S14-1's keys | Todo |
+| S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Todo |
 | S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 6 | S14-3 | Todo |
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 5 | S14-1 | Todo |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 5 | S14-3, S14-5 | Todo |
@@ -72,3 +72,12 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
   one, with invented answers.
 
 ## Handoffs
+
+**S14-1** (Dev 5). `app/assets/forms/pwd_885.json` (204,776 bytes): 556 fields (312 boxes, 204 blanks, 40 one-point), 540 anchors, 58 items. Model `core/domain/plan_reading/plan_form.dart`, parser `core/catalog/plan_form_file.dart`, `planFormProvider`.
+- Scripts in `tool/forms/`: `measure_pwd885.py` (rerun on freshly fetched files: same bytes), `show_pwd885.py`, `fill_pwd885.py`; how to run them is in its README.
+- By eye: all ten pages with anchors and places drawn on them. No label was wrong; anchors cut at bold or italic words were joined.
+- Different from §6.3: a fourth side, `over` (547, 551 to 553, label under the line), and `shape` also holds the wording, so a part can be checked alone.
+- Different from §3: 13 items have an amount, not 15. Left out as not the practice's own: pond, brush piles and snags per acre, stands, route length, raptor poles.
+- Assumed: "Size:" (349), "Length:" (408) and "Acreage or length" (444) don't print a unit (`unitOnForm` false), so they should start unticked.
+- Verify: `flutter test test/core/catalog test/core/domain/plan_reading`. Focused tests only; no full run. No package or schema change.
+- Not done: no screen credits the PWD-885 yet (Q304); that belongs with S14-4.
