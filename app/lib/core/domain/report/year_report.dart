@@ -18,12 +18,14 @@ import '../details/entry_answers.dart';
 import '../details/work_details.dart';
 import '../entry_rules.dart';
 import '../map/boundary.dart';
+import '../map/counted_once.dart';
 import '../map/geo_point.dart';
 import '../map/logged_site.dart';
 import '../map/map_feature.dart';
 import '../map/map_shown.dart';
 import '../map/placements.dart' show addDays;
 import '../map/map_views.dart';
+import '../map/symbol_library.dart' show SymbolChoices;
 import '../photos/photo_location.dart';
 import '../plan_document.dart';
 import '../plan_rules.dart';
@@ -33,6 +35,7 @@ import 'census_section.dart';
 import 'entry_columns.dart';
 import 'form_definition.dart';
 import 'report_inputs.dart';
+import 'report_map.dart';
 
 /// The package's sections, by permanent key (D6, D52; design 6.5): the
 /// [name] is what `reports.sections` stores. In design 6.7's order; census,
@@ -54,7 +57,7 @@ enum ReportSection {
   /// records (S07-13; RPT-2 section 5).
   census,
 
-  /// The year's map (RPT-6, later).
+  /// The year's map (RPT-6, S13-3).
   map,
 
   /// The photo appendix.
@@ -230,6 +233,7 @@ final class YearReport {
     required Iterable<ReportDocumentItem> documents,
     required Iterable<MapFeatureInfo> mapFeatures,
     required this.boundary,
+    required this.symbolChoices,
     Iterable<ReportOwner> owners = const [],
     this.census,
     this.entryDetails = const {},
@@ -237,6 +241,8 @@ final class YearReport {
     Iterable<LeftOutPlacePhotos> leftOutPlacePhotos = const [],
     Iterable<ReportDocument> propertyDocuments = const [],
     this.hasPlanFiles = false,
+    this.pickedPlaces = const {},
+    this.placeTypes = const {},
   }) : answers = Map.unmodifiable(answers),
        owners = List.unmodifiable(owners),
        work = List.unmodifiable(work),
@@ -280,8 +286,10 @@ final class YearReport {
   /// export's order.
   final List<ExportedEntry> exportedEntries;
 
-  /// The photo appendix: the year's photos with "Include in report" on, a
-  /// photo this phone doesn't hold marked missing.
+  /// The report's photos: the year's with "Include in report" on, a photo
+  /// this phone doesn't hold marked missing. Each prints once, in the
+  /// appendix ([appendixPhotos]) or under its place in the map's key
+  /// ([placePhotos]).
   final List<ReportPhoto> photos;
 
   /// The supporting documents: an entry's unless answered `no`, the
@@ -308,11 +316,60 @@ final class YearReport {
   /// Whether the plan has files of its own, which are never in.
   final bool hasPlanFiles;
 
+  /// The type of each of the property's map features, by id, deleted ones
+  /// included: an entry can name one (S13-2).
+  final Map<String, MapFeatureType> placeTypes;
+
   /// The features on the year's map (`featuresIn`, D37).
   final List<MapFeatureInfo> mapFeatures;
 
   /// The boundary on the year's map (`boundaryIn`, D37).
   final BoundaryReading boundary;
+
+  /// The property's own map icons (D26).
+  final SymbolChoices symbolChoices;
+
+  /// The map page (S13-3; D93), with the places an entry of the year is
+  /// linked to marked as worked; null when there is nothing to draw (D52).
+  late final ReportMap? map = reportMapOf(
+    year: year,
+    boundary: boundary.area,
+    features: mapFeatures,
+    workedIds: workByPlace.keys.toSet(),
+    choices: symbolChoices,
+  );
+
+  /// The photos printed under their places in the map's key (S13-4), by
+  /// place id: those of [photos] that are a place's on the map.
+  late final Map<String, List<ReportPhoto>> placePhotos = {
+    for (final place in map?.places ?? const <ReportMapPlace>[])
+      if ([
+            for (final photo in photos)
+              if (photo.entryId == null && photo.featureId == place.feature.id)
+                photo,
+          ]
+          case final own when own.isNotEmpty)
+        place.feature.id: own,
+  };
+
+  /// The photo appendix: [photos] but for [placePhotos], so each prints
+  /// once.
+  late final List<ReportPhoto> appendixPhotos = [
+    for (final photo in photos)
+      if (photo.entryId != null || !placePhotos.containsKey(photo.featureId))
+        photo,
+  ];
+
+  /// The year's work at each place, by place id.
+  late final Map<String, List<ReportWorkEntry>> workByPlace = () {
+    final work = <String, List<ReportWorkEntry>>{};
+    for (final entry in workEntries) {
+      for (final id in entry.entry.featureIds.toSet()) {
+        (work[id] ??= []).add(entry);
+      }
+    }
+    return work;
+  }();
 
   /// Today's live owners, in the property's order, with their mailing
   /// addresses and phones: Part I's lines (S06-6, design 7).
@@ -328,16 +385,21 @@ final class YearReport {
   final Map<String, Map<String, String>> entryDetails;
   final WorkDetails? workDetails;
 
+  /// `ReportInputs.pickedPlaces`: the entries of [work] hold what was logged,
+  /// so whoever adds them up counts them with `countedOnce` first (S13-1).
+  final Map<String, PickedPlaces> pickedPlaces;
+
   /// The package's sections, in order (design 6.7): the form and the cover
-  /// always; the summary with a plan in effect; the work, census, photos
-  /// and documents when there is any. The map and expenses are absent.
+  /// always; the summary with a plan in effect; the work, census, map, photos
+  /// and documents when there is any. Expenses are absent.
   List<ReportSection> get sections => [
     ReportSection.form,
     ReportSection.cover,
     if (summary != null) ReportSection.summary,
     if (work.isNotEmpty) ReportSection.work,
     if (census != null) ReportSection.census,
-    if (photos.isNotEmpty) ReportSection.photos,
+    if (map != null) ReportSection.map,
+    if (appendixPhotos.isNotEmpty) ReportSection.photos,
     if (documents.isNotEmpty) ReportSection.documents,
   ];
 }
@@ -369,7 +431,7 @@ YearReport buildYearReport(
           year: year,
           today: today,
           plan: plan,
-          entries: infos,
+          entries: countedOnce(infos, inputs.pickedPlaces, year: year).entries,
           completions: inputs.completions,
           savedPractice: plans.latestPractice,
           retired: retired,
@@ -579,6 +641,10 @@ YearReport buildYearReport(
       today: inputs.boundary,
       rows: inputs.boundaryRows,
     ),
+    placeTypes: {
+      for (final feature in inputs.features) feature.info.id: feature.info.type,
+    },
+    symbolChoices: inputs.symbolChoices,
     owners: inputs.owners,
     census: census,
     entryDetails: inputs.entryDetails,
@@ -599,6 +665,7 @@ YearReport buildYearReport(
         }),
     propertyDocuments: propertyDocuments,
     hasPlanFiles: inputs.hasPlanFiles,
+    pickedPlaces: inputs.pickedPlaces,
   );
 }
 

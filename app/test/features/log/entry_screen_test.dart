@@ -21,14 +21,22 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/details/entry_marks.dart';
+import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
 
 import '../../support/count_form_helpers.dart' as counts;
 import '../../support/home_helpers.dart';
+import '../../support/marked_entry_helpers.dart';
+import '../../support/places_helpers.dart' show squareArea, storedAcres;
 import '../../support/schedule_helpers.dart' as schedule;
 import '../../support/tally_helpers.dart' as tallies;
 import '../../support/test_app.dart';
@@ -1447,6 +1455,137 @@ void main() {
       expect(entryField('amount'), findsOneWidget);
       expect(block, findsNothing);
       expect(find.text('Details'), findsNothing);
+    });
+  });
+
+  group("S13-1: the map against an entry's amount", () {
+    final check = find.byKey(const ValueKey('entry-map-check'));
+    final update = find.byKey(const ValueKey('entry-update-amount'));
+    final small = squareArea(0.001);
+    final large = squareArea(0.002);
+
+    /// An entry of the plot "North", drawn as [small], whose amount is it.
+    Future<(TestApp, LogEntry, String)> plotWork({bool marked = true}) async {
+      final (app, property, practices) = await ranch(
+        practices: [
+          PracticeFields(
+            activity: Activity.supplementalFood,
+            description: 'Warm-season food plots',
+            unit: PracticeUnit.acres,
+            targetAmount: 10,
+            catalogKey: 'food_plots_warm_season',
+          ),
+        ],
+      );
+      final plot = await featuresOf(app).add(
+        property.id,
+        MapFeatureFields(
+          type: MapFeatureType.foodPlot,
+          name: 'North',
+          geometry: toGeoJson(small),
+        ),
+      );
+      final entry = await addEntry(
+        app,
+        property,
+        practice: practices.single,
+        date: DateTime.utc(2026, 4, 12),
+        amount: storedAcres(small),
+        hours: 3.5,
+        notes: 'Milo',
+      );
+      if (marked) await markFromPlaces(app, entry, [plot.id]);
+      return (app, entry, plot.id);
+    }
+
+    testWidgets('S13-1: a corrected shape is advice and changes nothing; '
+        '"Update amount" changes the amount alone, and the advice goes', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, entry, plot) = await plotWork();
+      await pumpApp(tester, app);
+      await pushEntry(tester, entry.id);
+      expect(check, findsNothing);
+
+      app.now = app.now.add(const Duration(minutes: 1));
+      await featuresOf(app).setGeometry(plot, toGeoJson(large));
+      await tester.pumpAndSettle();
+      final now = storedAcres(large);
+      expect(
+        find.descendant(
+          of: check,
+          matching: find.text(
+            'The map now measures ${formatNumber(now)} acres.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(await stored(app, entry.id), entry);
+      expect(tester.getSize(update).height, greaterThanOrEqualTo(48));
+
+      await tester.tap(update);
+      await tester.pumpAndSettle();
+      expect(find.text('Entry updated'), findsOneWidget);
+      expect(fieldTexts(tester, 'amount'), [
+        'Amount',
+        '${formatNumber(now)} acres',
+      ]);
+      expect(check, findsNothing);
+      final after = await stored(app, entry.id);
+      expect(
+        after,
+        entry.copyWith(amount: drift.Value(now), updatedAt: after.updatedAt),
+      );
+      expect(
+        [for (final change in await changesOf(app, entry.id)) change.field],
+        ['amount'],
+      );
+      // Its places are still where its amount comes from.
+      final details = await app.db.select(app.db.entryDetails).get();
+      expect(details.single.value, amountFromPlaces);
+    });
+
+    testWidgets('S13-1: a deleted place is said, with nothing to update', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, entry, plot) = await plotWork();
+      await featuresOf(app).softDelete(plot);
+      await pumpApp(tester, app);
+      await pushEntry(tester, entry.id);
+      expect(textsIn(tester, check), ['1 place was deleted from the map.']);
+      expect(update, findsNothing);
+    });
+
+    testWidgets('S13-1: an entry with a typed amount says nothing of the '
+        'map', (tester) async {
+      useTallScreen(tester);
+      final (app, entry, plot) = await plotWork(marked: false);
+      await featuresOf(app).setGeometry(plot, toGeoJson(large));
+      await pumpApp(tester, app);
+      await pushEntry(tester, entry.id);
+      expect(entryField('amount'), findsOneWidget);
+      expect(check, findsNothing);
+    });
+
+    testWidgets('S13-1: an amount that can\'t be saved says so and stays', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, entry, plot) = await plotWork();
+      await featuresOf(app).setGeometry(plot, toGeoJson(large));
+      await pumpApp(tester, app);
+      await pushEntry(tester, entry.id);
+      await app.db.customStatement(
+        'CREATE TRIGGER refuse BEFORE UPDATE ON log_entries '
+        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+      );
+      await tester.tap(update);
+      await tester.pumpAndSettle();
+      expect(find.text(photoChangeFailedMessage), findsOneWidget);
+      expect(check, findsOneWidget);
+      expect((await stored(app, entry.id)).amount, entry.amount);
     });
   });
 }

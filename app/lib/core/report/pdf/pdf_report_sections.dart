@@ -33,12 +33,14 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../domain/map/tile_math.dart' show TileId;
 import '../../domain/report/attached_pdfs.dart';
 import '../../domain/report/font_metrics.dart';
 import '../../domain/report/report_layout.dart';
 import '../../domain/report/year_report.dart';
 import '../report_renderer.dart';
 import 'pdf_form_pages.dart';
+import 'pdf_map_figure.dart';
 
 /// The most pages one block may run across before `pdf` stops the build
 /// (checked in debug builds): a paragraph is at most 2,000 characters,
@@ -55,6 +57,9 @@ const sectionWidth = 612 - 2 * sectionMargin;
 /// high, so two fit on a page with their details and captions.
 const photoMaxHeight = 270.0;
 
+/// The same for a place's photo in the map's key (S13-4).
+const keyPhotoMaxHeight = 170.0;
+
 /// A thumbnail's box.
 const thumbnailSize = 88.0;
 
@@ -65,15 +70,28 @@ const documentMaxHeight = 540.0;
 /// [form] drew, with [images]' report copies. The pages are generated
 /// here and painted by [PdfReportSections.paint].
 final class PdfReportSections {
-  PdfReportSections(this.document, this.form, this.layout, this.images);
+  PdfReportSections(
+    this.document,
+    this.form,
+    this.layout,
+    this.images, {
+    this.mapTiles = const {},
+  });
 
   final pw.Document document;
   final PdfFormPages form;
   final ReportLayout layout;
   final ReportImages images;
 
+  /// The map page's tiles (S13-3).
+  final Map<TileId, Uint8List> mapTiles;
+
   final _fonts = <FormFontFile, pw.Font>{};
   final _pictures = <String, PdfImage>{};
+
+  /// The tiles drawn so far; null for one that can't be read. Maps that
+  /// share a tile share its image.
+  final _tileImages = <TileId, PdfImage?>{};
   final _pages = <pw.Page>[];
 
   /// Each section's first page, the form's included.
@@ -248,19 +266,27 @@ final class PdfReportSections {
         ],
       ),
     ),
-    ReportPhotoBlock(:final photoId, :final details, :final missingCopyText) =>
-      pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          _picture(
-            images.photos[photoId],
-            sectionWidth,
-            photoMaxHeight,
-            missingCopyText: missingCopyText,
-          ),
-          pw.SizedBox(height: 4),
-          pw.Text(details, style: _style(ReportTextStyle.detail)),
-        ],
+    ReportPhotoBlock(
+      :final photoId,
+      :final details,
+      :final missingCopyText,
+      :final inKey,
+    ) =>
+      pw.Padding(
+        padding: pw.EdgeInsets.only(left: inKey ? keyIndent : 0),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            _picture(
+              images.photos[photoId],
+              inKey ? sectionWidth - keyIndent : sectionWidth,
+              inKey ? keyPhotoMaxHeight : photoMaxHeight,
+              missingCopyText: missingCopyText,
+            ),
+            pw.SizedBox(height: 4),
+            pw.Text(details, style: _style(ReportTextStyle.detail)),
+          ],
+        ),
       ),
     ReportMissingPhoto() => pw.Container(
       width: sectionWidth,
@@ -315,9 +341,32 @@ final class PdfReportSections {
           missingCopyText: missingCopyText,
         ),
       ),
+    ReportMapFigure(:final page) => mapFigure(
+      _pdf,
+      page,
+      tiles: mapTiles,
+      images: _tileImages,
+      font: form.font(FormFontFile.sansBold),
+    ),
+    ReportMapLegend(:final items) => pw.Wrap(
+      spacing: 14,
+      runSpacing: 4,
+      crossAxisAlignment: pw.WrapCrossAlignment.center,
+      children: [
+        for (final item in items)
+          pw.Row(
+            mainAxisSize: pw.MainAxisSize.min,
+            children: [
+              legendMark(item),
+              pw.SizedBox(width: 5),
+              pw.Text(item.label, style: _style(ReportTextStyle.body)),
+            ],
+          ),
+      ],
+    ),
     // Left as pages of their own by [_generate]; never in a MultiPage.
     ReportAttachedPages() => pw.SizedBox(),
-    ReportPageBreak() => pw.NewPage(),
+    ReportPageBreak(:final unlessFree) => pw.NewPage(freeSpace: unlessFree),
     ReportGap(:final height) => pw.SizedBox(height: height),
   };
 

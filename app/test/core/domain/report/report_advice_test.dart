@@ -10,6 +10,9 @@ import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
+    show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
@@ -855,6 +858,7 @@ void main() {
       // Part I typed over: the cover's name is the only place it prints.
       final report = buildYearReport(
         ReportInputs(
+          symbolChoices: SymbolChoices.none,
           year: 2026,
           property: ReportProperty(
             id: 'property-1',
@@ -967,11 +971,8 @@ void main() {
 
   group('S07-14 AC5: a copied census answer that differs from this year\'s '
       'records', () {
-    test('S07-14 AC5: "Copied from 2025: "7.7 miles". This year\'s counts '
-        'give "7.70 miles"." for each census blank whose copied answer '
-        "differs from the app's value; nothing for one that agrees, one "
-        'not copied, a box, or a blank the app has nothing for; the copied '
-        'answer still prints (D50)', () {
+    test("S07-14 AC5, D13-1: this year's counts print over it, with no note; "
+        'a copied answer the app has nothing for prints', () {
       final spotlight = planPractice(
         'spot',
         Activity.census,
@@ -1013,24 +1014,43 @@ void main() {
         },
       );
       final filled = report.filledForm;
-      expect(filled[_k('census.spotlight.route_length')]!.value, '7.7 miles');
-      final advice = reportAdvice(report, today: reportToday);
-      final differs = [
-        for (final a in advice)
-          if (a.text.startsWith('Copied from ')) a,
-      ];
-      expect(differs, [
-        const Advice.note(
-          'Copied from 2025: "7.7 miles". This year\'s counts give "7.70 '
-          'miles".',
-        ),
-      ]);
-      // After the note on copied answers not yet looked at; none blocks.
+      final route = filled[_k('census.spotlight.route_length')]!;
+      expect((route.value, route.copiedFromYear), ('7.70 miles', null));
+      final feeders = filled[_k('census.incidental.feeders')]!;
+      expect((feeders.value, feeders.copiedFromYear), ('yes', 2025));
       expect(
-        advice.indexWhere((a) => a.text.contains('copied from 2025')),
-        lessThan(advice.indexOf(differs.single)),
+        reportAdvice(
+          report,
+          today: reportToday,
+        ).where((a) => a.text.startsWith('Copied from ')),
+        isEmpty,
       );
     });
+  });
+
+  test("S13-3: the map page's imagery isn't on the phone: a note, only when "
+      'the year has a map page', () {
+    List<Advice> notes(YearReport report, {required bool missing}) => [
+      for (final advice in reportAdvice(
+        report,
+        today: reportToday,
+        mapImageryMissing: missing,
+      ))
+        if (advice.text.contains('imagery')) advice,
+    ];
+    final mapped = reportOf(
+      features: [mapFeature('f1', MapFeatureType.feeder, 1)],
+    );
+    final note = notes(mapped, missing: true).single;
+    expect(note, mapImageryAdvice);
+    expect(note.kind, AdviceKind.note);
+    expect(
+      note.text,
+      "The map page's aerial imagery isn't on this phone yet. Building the "
+      "PDF gets it if you're online. If not, the map prints without it.",
+    );
+    expect(notes(mapped, missing: false), isEmpty);
+    expect(notes(reportOf(), missing: true), isEmpty);
   });
 
   test('S08-11 A2: several ticks not finished yet are one Recommendation '

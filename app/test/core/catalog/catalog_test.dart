@@ -133,9 +133,10 @@ void main() {
   // S08-9: version 6 adds what `each` practices count, on 2026-12-21.
   // S11-4: version 7 adds the amount's help, on 2026-12-23.
   // S12-1: version 8 adds what a practice picks on the map, the same day.
+  // S13-2: version 9 adds bat houses and raptor poles to it, the same day.
   test('S01-3 AC1: the bundled file parses to 51 practices with metadata', () {
     expect(catalog.practices, hasLength(51));
-    expect(catalog.version, 8);
+    expect(catalog.version, 9);
     expect(catalog.updated, '2026-12-23');
     expect(catalog.source.trim(), isNotEmpty);
   });
@@ -452,25 +453,28 @@ void main() {
 
     // S11-4 (2026-12-23): version 7 adds `amountHelp` to version 6's words.
     // S12-1 (2026-12-23): the bundled file is version 8, which adds
-    // `places`.
-    test('S08-9, S11-4, S12-1: version 8 is version 5 with the words, the '
-        "amount's help and the places added: nothing else changes", () {
-      List<Map<String, Object?>> practicesIn(String path) =>
-          ((jsonDecode(File(path).readAsStringSync())
-                      as Map<String, Object?>)['practices']!
-                  as List<Object?>)
-              .cast<Map<String, Object?>>();
-      final v5 = practicesIn('test/core/catalog/fixtures/practices_v5.json');
-      final v8 = practicesIn('assets/catalog/practices.json');
-      expect(v8, hasLength(v5.length));
-      for (final (i, before) in v5.indexed) {
-        final after = {...v8[i]}
-          ..remove('countWord')
-          ..remove('amountHelp')
-          ..remove('places');
-        expect(after, before, reason: '${before['key']}');
-      }
-    });
+    // `places`; S13-2's version 9 changes those alone.
+    test(
+      'S08-9, S11-4, S12-1, S13-2: version 9 is version 5 with the words, the '
+      "amount's help and the places added: nothing else changes",
+      () {
+        List<Map<String, Object?>> practicesIn(String path) =>
+            ((jsonDecode(File(path).readAsStringSync())
+                        as Map<String, Object?>)['practices']!
+                    as List<Object?>)
+                .cast<Map<String, Object?>>();
+        final v5 = practicesIn('test/core/catalog/fixtures/practices_v5.json');
+        final v9 = practicesIn('assets/catalog/practices.json');
+        expect(v9, hasLength(v5.length));
+        for (final (i, before) in v5.indexed) {
+          final after = {...v9[i]}
+            ..remove('countWord')
+            ..remove('amountHelp')
+            ..remove('places');
+          expect(after, before, reason: '${before['key']}');
+        }
+      },
+    );
 
     test('S08-9: the field is optional; a word that is missing, empty, '
         'padded or not an object reads as absent and the file still loads', () {

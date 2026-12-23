@@ -829,7 +829,8 @@ Leaving with changes asks first.
 an earlier year does, the screen offers "Start from 2025's answers".
 Later, "Copy answers from 2025" in the menu fills only what is still
 unanswered. Each copied answer shows "Copied from 2025" until the user
-edits it or taps "Keep". The advice list counts those not yet looked
+edits it or taps "Keep". Until then it gives way to a value the app has
+for this year (D13-1). The advice list counts those not yet looked
 at. What copies and what doesn't is in 6.6.
 
 **Building.** "Build PDF" shows progress and "Stop". Leaving while it
@@ -1473,7 +1474,10 @@ the certification's date, `certification.date`, doesn't.)
 any, whose field this build's form knows and marks `carry`, and whose
 value isn't null, where this year has no row or a null value, it writes
 the value with `copied_from_year`. It is idempotent, and two phones
-that both do it make the same rows (the ids are derived).
+that both do it make the same rows (the ids are derived). (Updated on
+2026-12-23, S13-2: a field the app has a value for this year isn't
+copied, so last year's answer never hides this year's work. "Additional
+Information" still is: it is the person's own words.)
 
 **The owner and tract lines for a past year.** They are today's. The
 review screen says so when the year is past ("Owner and property

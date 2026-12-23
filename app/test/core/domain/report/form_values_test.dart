@@ -4,17 +4,23 @@
 // answers over the app's values, Part II from Part IV, practices on a line
 // of their own, a practice with several candidate items, two practices in
 // one item, and the certification's date left for ink.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/counted_once.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/answer_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/three_of_seven.dart';
@@ -903,4 +909,382 @@ void main() {
       expect(report.answers[key]!.value, 'Jan 15, 2027');
     });
   });
+
+  group('S13-2: lines from the map', () {
+    final boxes = planPractice(
+      'boxes',
+      Activity.supplementalShelter,
+      catalogKey: 'nest_boxes',
+      unit: PracticeUnit.each,
+    );
+    final warm = planPractice(
+      'warm',
+      Activity.supplementalFood,
+      catalogKey: 'food_plots_warm_season',
+      order: 1,
+    );
+    final cool = planPractice(
+      'cool',
+      Activity.supplementalFood,
+      catalogKey: 'food_plots_cool_season',
+      order: 2,
+    );
+    final stands = planPractice(
+      'stands',
+      Activity.census,
+      catalogKey: 'stand_counts',
+      unit: PracticeUnit.each,
+      order: 3,
+    );
+    final practices = [boxes, warm, cool, stands];
+    final plots = PracticePlaces(
+      types: const [MapFeatureType.foodPlot],
+      measure: PlaceMeasure.acres,
+    );
+
+    /// A plot drawn as about [acres] acres, which it measures to the
+    /// hundredth.
+    ReportFeature plot(String id, double acres) {
+      const side = 0.0008696;
+      final shape = AreaGeometry.ring([
+        GeoPoint(30, -98),
+        GeoPoint(30, -98 + side),
+        GeoPoint(30 + side * acres / 2, -98 + side),
+        GeoPoint(30 + side * acres / 2, -98),
+      ]);
+      expect((areaAcres(shape)! * 100).round() / 100, acres, reason: id);
+      return ReportFeature(
+        MapFeatureInfo(
+          id: id,
+          type: MapFeatureType.foodPlot,
+          name: id,
+          geometry: shape,
+        ),
+      );
+    }
+
+    PickedPlaces picked(List<ReportFeature> places) => PickedPlaces([
+      for (final place in places) (info: place.info, deleted: place.deleted),
+    ], picks: plots);
+
+    String size(
+      List<ReportEntry> entries,
+      Map<String, PickedPlaces> pickedPlaces, {
+      Map<String, String?> answers = const {},
+    }) => reportOf(
+      practices: practices,
+      entries: entries,
+      pickedPlaces: pickedPlaces,
+      answers: answers,
+    ).filledForm[_k('food.food_plots.size')]!.value;
+
+    test('S13-2: one plot of 2 acres, disked and planted in the warm season '
+        'and planted again in the cool season, is "Size: 2"', () {
+      final plotA = plot('A', 2);
+      final work = [
+        workEntry('disk', _d(3, 28), practice: warm, amount: 2),
+        workEntry('plant', _d(4, 12), practice: warm, amount: 2),
+        workEntry('again', _d(9, 3), practice: cool, amount: 2),
+      ];
+      final places = {
+        for (final entry in work) entry.id: picked([plotA]),
+      };
+      expect(size(work, places), '2');
+      // Typed instead, the warm season's two entries add, as they did.
+      expect(size(work, const {}), '4');
+    });
+
+    test("S13-2: the seasons' plots are each counted once: two plots are "
+        'both, and one planted in both seasons is one', () {
+      final (a, b) = (plot('A', 2), plot('B', 3));
+      final work = [
+        workEntry('w', _d(4, 12), practice: warm, amount: 2),
+        workEntry('c', _d(9, 3), practice: cool, amount: 5),
+      ];
+      expect(
+        size(work, {
+          'w': picked([a]),
+          'c': picked([a, b]),
+        }),
+        '5',
+      );
+      final apart = [
+        work.first,
+        workEntry('c', _d(9, 3), practice: cool, amount: 3),
+      ];
+      expect(
+        size(apart, {
+          'w': picked([a]),
+          'c': picked([b]),
+        }),
+        '5',
+      );
+    });
+
+    test('S13-2: beside a typed amount it is never less than the larger '
+        "season's acres", () {
+      final a = plot('A', 2);
+      final work = [
+        workEntry('w', _d(4, 12), practice: warm, amount: 6),
+        workEntry('c', _d(9, 3), practice: cool, amount: 2),
+      ];
+      expect(
+        size(work, {
+          'c': picked([a]),
+        }),
+        '6',
+      );
+      expect(size(work, const {}), '6');
+    });
+
+    test('S13-2: the year\'s typed size wins, with what the app has beside '
+        'it', () {
+      final a = plot('A', 2);
+      final field = reportOf(
+        practices: practices,
+        entries: [workEntry('w', _d(4, 12), practice: warm, amount: 2)],
+        pickedPlaces: {
+          'w': picked([a]),
+        },
+        answers: {_k('food.food_plots.size'): '7.5'},
+      ).filledForm[_k('food.food_plots.size')]!;
+      expect((field.value, field.appValue), ('7.5', '2'));
+    });
+
+    test("S13-2: nest boxes, bat houses and raptor poles on the year's map "
+        'tick their boxes and give their numbers, each its own type', () {
+      final form = reportOf(
+        practices: practices,
+        features: [
+          for (var i = 0; i < 12; i++)
+            mapFeature('n$i', MapFeatureType.nestBox, i),
+          mapFeature('b1', MapFeatureType.batHouse, 20),
+          mapFeature('b2', MapFeatureType.batHouse, 21),
+        ],
+      ).filledForm;
+      String line(String key) =>
+          '${form[_k('shelter.nest_boxes.$key')]!.value}|'
+          '${form[_k('shelter.nest_boxes.$key.number')]!.value}';
+      expect(line('cavity'), 'yes|12');
+      expect(line('bat_boxes'), 'yes|2');
+      expect(line('raptor_poles'), '|');
+      expect(
+        form[_k('shelter.nest_boxes.cavity')]!.source,
+        FormValueSource.map,
+      );
+      // The item's own box, and Part II's, still need work.
+      expect(form[_k('shelter.nest_boxes.checked')]!.value, '');
+      expect(form[_k('part2.supplemental_shelter')]!.value, '');
+    });
+
+    test('S13-2: a typed number wins over the map; a box a person unticked '
+        'has no number from the map', () {
+      String line(Map<String, String?> answers) {
+        final form = reportOf(
+          practices: practices,
+          features: [mapFeature('b', MapFeatureType.batHouse, 1)],
+          answers: {
+            for (final MapEntry(:key, :value) in answers.entries)
+              _k('shelter.nest_boxes.bat_boxes$key'): value,
+          },
+        ).filledForm;
+        final box = form[_k('shelter.nest_boxes.bat_boxes')]!;
+        return '${box.isChecked}|'
+            '${form[_k('shelter.nest_boxes.bat_boxes.number')]!.value}';
+      }
+
+      expect(line(const {}), 'true|1');
+      expect(line(const {'.number': '6'}), 'true|6');
+      expect(line(const {'': answerNo}), 'false|');
+      expect(line(const {'': answerNo, '.number': '6'}), 'false|6');
+    });
+
+    test('S13-2: "Number of stands" is the distinct stands the stand counts '
+        'name, one deleted since included; other places and other work name '
+        'none', () {
+      String count(List<ReportEntry> entries, {String? typed}) => reportOf(
+        practices: practices,
+        entries: entries,
+        features: [
+          mapFeature('s1', MapFeatureType.blindOrStand, 1),
+          ReportFeature(
+            mapFeature('s2', MapFeatureType.blindOrStand, 2).info,
+            deleted: true,
+          ),
+          mapFeature('s3', MapFeatureType.blindOrStand, 3),
+          mapFeature('gate', MapFeatureType.gate, 4),
+        ],
+        answers: {_k('census.stand_counts.stands'): ?typed},
+      ).filledForm[_k('census.stand_counts.stands')]!.value;
+      final counts = [
+        workEntry(
+          'c1',
+          _d(9, 1),
+          practice: stands,
+          featureIds: const ['s1', 'gate'],
+        ),
+        workEntry(
+          'c2',
+          _d(9, 8),
+          practice: stands,
+          featureIds: const ['s2', 's1'],
+        ),
+        workEntry('w', _d(4, 1), practice: warm, featureIds: const ['s3']),
+      ];
+      expect(count(counts), '2');
+      expect(count(counts, typed: '5'), '5');
+      expect(count([workEntry('c', _d(9, 1), practice: stands)]), '');
+    });
+
+    test('S13-2: the app fills the lines it has a value for, answered or not: '
+        "a box's number too when a person unticked the box", () {
+      Set<String> filled({
+        List<ReportFeature> features = const [],
+        Map<String, String?> answers = const {},
+      }) => appFilledKeys(
+        reportOf(
+          practices: practices,
+          entries: [workEntry('w', _d(4, 12), practice: warm, amount: 2)],
+          features: features,
+          answers: answers,
+        ),
+      );
+      final bats = [mapFeature('b', MapFeatureType.batHouse, 1)];
+      final box = _k('shelter.nest_boxes.bat_boxes');
+      final lines = {box, '$box.number'};
+      final size = _k('food.food_plots.size');
+      expect(filled(), contains(size));
+      expect(filled().intersection(lines), isEmpty);
+      // The person's own words, which last year still brings.
+      expect(filled(), isNot(contains(_k('food.food_plots.additional'))));
+      expect(filled(features: bats), containsAll({...lines, size}));
+      expect(
+        filled(features: bats, answers: {box: answerNo, size: '9'}),
+        containsAll({...lines, size}),
+      );
+    });
+
+    test("D13-1: last year's copied answer gives way to this year's value, and "
+        "comes back without one; a kept or typed answer and the person's own "
+        'words stay', () {
+      final size = _k('food.food_plots.size');
+      final words = _k('food.food_plots.additional');
+      final bats = _k('shelter.nest_boxes.bat_boxes');
+      FilledForm form({bool worked = true, int? from = 2025}) => reportOf(
+        practices: practices,
+        entries: [
+          if (worked) workEntry('w', _d(4, 12), practice: warm, amount: 2),
+        ],
+        features: [mapFeature('b', MapFeatureType.batHouse, 1)],
+        answers: {size: '7', words: 'Milo.', bats: answerNo},
+        copiedFrom: {size: ?from, words: ?from, bats: ?from},
+      ).filledForm;
+      expect(form()[size]!.value, '2');
+      expect(form()[size]!.copiedFromYear, isNull);
+      expect(form()[words]!.value, 'Milo.');
+      // The box gives way, so its number prints.
+      expect(form()[bats]!.isChecked, isTrue);
+      expect(form()['$bats.number']!.value, '1');
+      expect(form(worked: false)[size]!.value, '7');
+      expect(form(from: null)[size]!.value, '7');
+      expect(form(from: null)['$bats.number']!.value, isEmpty);
+    });
+
+    test('S13-2: an item chosen for a practice counts as chosen when it is '
+        "about to be copied, but for the year's own answer", () {
+      final wetland = planPractice(
+        'wet',
+        Activity.habitatControl,
+        catalogKey: 'riparian_wetland_management',
+      );
+      const item = 'habitat.riparian_management';
+      final box = _k('$item.checked');
+      final choice = _k('item_for.riparian_wetland_management.$item');
+      Set<String> filled({String? now, String? copied}) => appFilledKeys(
+        reportOf(
+          practices: [wetland],
+          entries: [workEntry('w', _d(4, 12), practice: wetland, amount: 2)],
+          answers: {choice: ?now},
+        ),
+        placing: {choice: ?copied},
+      );
+      expect(filled(), isNot(contains(box)));
+      expect(filled(copied: answerYes), contains(box));
+      expect(filled(now: answerNo, copied: answerYes), isNot(contains(box)));
+    });
+
+    test('S13-2: with nothing picked and no such places on the map, every '
+        'line prints what the form before this version printed', () {
+      final before = _formBefore();
+      final entries = [
+        workEntry('w1', _d(3, 28), practice: warm, amount: 2),
+        workEntry('w2', _d(4, 12), practice: warm, amount: 2),
+        workEntry('c1', _d(9, 3), practice: cool, amount: 3),
+        workEntry('n1', _d(1, 14), practice: boxes, amount: 12),
+        workEntry('n2', _d(8, 9), practice: boxes, amount: 12),
+        workEntry('s1', _d(9, 1), practice: stands, amount: 1),
+      ];
+      for (final answers in [
+        const <String, String?>{},
+        {
+          _k('food.food_plots.size'): '9',
+          _k('shelter.nest_boxes.cavity'): answerYes,
+          _k('shelter.nest_boxes.cavity.number'): '14',
+          _k('shelter.nest_boxes.bat_boxes'): answerNo,
+          _k('shelter.nest_boxes.bat_boxes.number'): '2',
+          _k('census.stand_counts.stands'): '3',
+        },
+      ]) {
+        Map<String, String> printed(FormDefinition form) => reportOf(
+          practices: practices,
+          entries: entries,
+          features: [
+            mapFeature('f1', MapFeatureType.feeder, 1),
+            mapFeature('f2', MapFeatureType.foodPlot, 2),
+            mapFeature('f3', MapFeatureType.blindOrStand, 3),
+          ],
+          answers: answers,
+          form: form,
+        ).filledForm.printedValues;
+        expect(printed(pwd888), printed(before));
+        expect(
+          printed(pwd888)[_k('food.food_plots.size')],
+          answers.isEmpty ? '4' : '9',
+        );
+      }
+    });
+  });
+}
+
+/// The bundled form with the rules its version 3 had where S13-2 put the
+/// map's.
+FormDefinition _formBefore() {
+  final file = jsonDecode(
+    File('assets/forms/pwd_888.json').readAsStringSync(),
+  ) as Map<String, Object?>;
+  var changed = 0;
+  void walk(Object? node) {
+    if (node is List<Object?>) node.forEach(walk);
+    if (node is! Map<String, Object?>) return;
+    if (node['fill'] case final Map<String, Object?> fill
+        when node['carry'] == true) {
+      final rule = fill['rule'];
+      if (rule == 'placesAmount' && fill['unit'] != null) {
+        node['fill'] = {'rule': 'largestAmount', 'unit': fill['unit']};
+        changed++;
+      } else if (const {
+        'placesAmount',
+        'featureAny',
+        'featureCount',
+      }.contains(rule)) {
+        node.remove('fill');
+        changed++;
+      }
+    }
+    node.values.forEach(walk);
+  }
+
+  walk(file['parts']);
+  expect(changed, 8);
+  return parseFormDefinition(jsonEncode(file));
 }

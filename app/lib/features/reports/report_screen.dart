@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/app/backup.dart' show shareSheetProvider;
+import '../../core/app/entries_off_map_provider.dart';
 import '../../core/app/report_providers.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
@@ -33,6 +34,7 @@ import '../../core/domain/report/export_names.dart';
 import '../../core/domain/report/form_definition.dart';
 import '../../core/domain/report/form_values.dart';
 import '../../core/domain/report/harvest_columns.dart';
+import '../../core/domain/report/entries_off_map.dart';
 import '../../core/domain/report/report_advice.dart';
 import '../../core/domain/report/report_inputs.dart' show ReportDocument;
 import '../../core/domain/report/report_labels.dart';
@@ -408,11 +410,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
 
   /// "Start from 2025's answers" and the menu's "Copy answers from 2025"
   /// (S06-9 AC4): one service call that copies the latest earlier year's
-  /// carried answers into the fields still unanswered.
+  /// carried answers into the fields still unanswered that the app leaves
+  /// blank.
   void _copyAnswers(YearReport report) => _writeAnswers(
     () => ref
         .read(reportServiceProvider)
-        .startFromYear(report.form, widget.propertyId, report.year)
+        .startFromYear(
+          report.form,
+          widget.propertyId,
+          report.year,
+          appFilled: appFilledIn(report),
+        )
         .then(
           (copied) => copied == null
               ? null
@@ -493,6 +501,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     final filled = report.filledForm;
     // One answer for the advice and "The package" (S06-25 AC5).
     final pdfsGoIn = ref.watch(pdfsGoInProvider);
+    final offMap = ref.watch(entriesOffMapProvider(key))?.length ?? 0;
     final advice = reportAdvice(
       report,
       today: today,
@@ -505,6 +514,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       longAnswers: pages == null ? 0 : longAnswerCount(pages),
       pdfBytes: estimatedPdfBytes(report, pdfsGoIn: pdfsGoIn),
       pdfsGoIn: pdfsGoIn,
+      mapImageryMissing:
+          ref.watch(mapPageImageryOnPhoneProvider(key)).value == false,
+      entriesOffMap: offMap,
     );
     final router = GoRouter.of(context);
     // "Built reports" is at the top once a PDF exists for the year (S08-11
@@ -539,6 +551,19 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
               AppRoutes.missingDetails(widget.propertyId, report.year),
             ),
           ),
+          ?entriesOffMapAdvice(offMap): (
+            label: choosePlacesLabel,
+            onPressed: () => router.push(
+              AppRoutes.entriesOffMap(widget.propertyId, report.year),
+            ),
+          ),
+          // Saving needs a boundary (S03-28 AC4).
+          if (report.boundary.area != null)
+            mapImageryAdvice: (
+              label: saveImageryLabel,
+              onPressed: () =>
+                  router.push(AppRoutes.propertyDetails(widget.propertyId)),
+            ),
         },
       ),
       _heading(context, theFormTitle),

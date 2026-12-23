@@ -155,6 +155,9 @@ const _defaults = {
   // S04-8's symbols, in the library already.
   'trap': 'game-icons:box-trap',
   'erosionStructure': 'game-icons:dam',
+  // S13-2's.
+  'batHouse': 'mdi:bat',
+  'raptorPole': 'mdi:owl',
 };
 
 String _json() => File(librarySource).readAsStringSync();
@@ -168,10 +171,11 @@ final _pathText = RegExp(r'^[MmZzLlHhVvCcSsQqTtAa0-9eE.,+\-\s]+$');
 
 void main() {
   group('S04-6 AC2: the generated library', () {
-    test('S04-6 AC2: the constants hold exactly the JSON\'s 115 pictures, '
+    test('S04-6 AC2: the constants hold exactly the JSON\'s 117 pictures, '
         'every field', () {
       final pictures = _library()['pictures']! as Map<String, Object?>;
-      expect(pictures, hasLength(115));
+      // S13-2 (2026-12-23) added a bat and an owl to v0.3.1's 115.
+      expect(pictures, hasLength(117));
       expect(symbolPictures.keys.toList(), pictures.keys.toList());
       for (final MapEntry(:key, :value) in pictures.entries) {
         final json = value! as Map<String, Object?>;
@@ -270,9 +274,9 @@ void main() {
         if (picture is PathPicture) picture,
     ];
 
-    test('S04-6 AC3: 93 path pictures, each string only path commands and '
+    test('S04-6 AC3: 95 path pictures, each string only path commands and '
         'numbers', () {
-      expect(paths, hasLength(93));
+      expect(paths, hasLength(95));
       for (final picture in paths) {
         expect(picture.paths, isNotEmpty, reason: picture.id);
         for (final text in picture.paths) {

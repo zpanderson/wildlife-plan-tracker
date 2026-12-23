@@ -18,6 +18,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
 import '../../../support/forms/form_fonts.dart';
 import '../../../support/report_fixtures.dart';
+import '../../../support/report_map_fixtures.dart';
 
 DateTime _d(int month, int day) => DateTime.utc(2026, month, day);
 
@@ -246,7 +247,7 @@ void main() {
       expect(
         packageSectionsText(ReportSection.values),
         'Sections: Form, Cover and index, Summary, Work by activity, '
-        'Census, Photos, Supporting documents',
+        'Census, Map, Photos, Supporting documents',
       );
       // 150 KB and 250 KB a photo.
       // With no documents, whether PDFs go in changes nothing.
@@ -270,6 +271,28 @@ void main() {
         packageCountsText(photos: 0, documents: 0),
         '0 photos, 0 '
         'documents',
+      );
+    });
+
+    test('S13-3: a map page adds its imagery to the estimate', () {
+      YearReport withPlaces(List<ReportFeature> places) =>
+          reportOf(practices: [brush], features: places);
+      expect(estimatedPdfBytes(withPlaces([]), pdfsGoIn: true), 150000);
+      expect(
+        estimatedPdfBytes(
+          withPlaces([mapFeature('f1', MapFeatureType.feeder, 1)]),
+          pdfsGoIn: true,
+        ),
+        150000 + mapBytesEstimate,
+      );
+    });
+
+    test('S13-4: each close-up page adds its imagery to the estimate', () {
+      final report = ranchReport(places: fortyPlaces(), worked: fortyWorked());
+      expect(report.map!.closeUps, hasLength(4));
+      expect(
+        estimatedPdfBytes(report, pdfsGoIn: true),
+        150000 + mapBytesEstimate + 4 * closeUpBytesEstimate,
       );
     });
 

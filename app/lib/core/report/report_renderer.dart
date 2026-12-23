@@ -10,6 +10,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../domain/map/tile_math.dart' show TileId;
 import '../domain/report/attached_pdfs.dart';
 import '../domain/report/font_metrics.dart';
 import '../domain/report/form_layout.dart';
@@ -26,6 +27,7 @@ final class RenderJob {
     required this.properties,
     this.sections,
     this.images = ReportImages.none,
+    this.mapTiles = const {},
   }) : fonts = Map.unmodifiable(fonts);
 
   /// The form's pages, as `layoutForm` placed them (S06-10).
@@ -51,6 +53,11 @@ final class RenderJob {
   /// (design 6.8, step 2). A photo or document without one prints an empty
   /// frame in its place.
   final ReportImages images;
+
+  /// The map page's tiles (S13-3), the files' bytes as the tile store keeps
+  /// them, read before the render: clearing the saved imagery meanwhile
+  /// changes nothing.
+  final Map<TileId, Uint8List> mapTiles;
 }
 
 /// A report copy: a JPEG in the cache folder (S06-12 AC5), read only when

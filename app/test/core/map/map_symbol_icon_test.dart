@@ -1,8 +1,14 @@
+import 'dart:io';
+import 'dart:typed_data' show ByteData;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_parsing/path_parsing.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/glyph_paths.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/feature_icons.dart';
 import 'package:wildlife_plan_tracker/core/map/map_symbol_icon.dart';
@@ -48,14 +54,132 @@ Widget _grid(double size) {
   );
 }
 
+/// [glyph]'s outline of `glyph_paths.dart`, drawn as the report draws it.
+class _OutlinePainter extends CustomPainter {
+  const _OutlinePainter(this.glyph);
+
+  final String glyph;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _PathOf();
+    writeSvgPathDataToPath(materialGlyphPaths[glyph], path);
+    canvas
+      ..scale(size.width / materialGlyphViewBox)
+      ..drawPath(path.path, Paint()..color = _paint);
+  }
+
+  @override
+  bool shouldRepaint(_OutlinePainter old) => old.glyph != glyph;
+}
+
+class _PathOf extends PathProxy {
+  final path = Path();
+
+  @override
+  void moveTo(double x, double y) => path.moveTo(x, y);
+  @override
+  void lineTo(double x, double y) => path.lineTo(x, y);
+  @override
+  void cubicTo(double a, double b, double c, double d, double e, double f) =>
+      path.cubicTo(a, b, c, d, e, f);
+  @override
+  void close() => path.close();
+}
+
 void main() {
+  // S13-3: `pdf` can't embed the icon font, so the report draws these.
+  group("S13-3: the report's outlines of Material's glyphs", () {
+    test('S13-3: there is one for each glyph the library names, and for the '
+        'pin an unknown one shows', () {
+      expect(materialGlyphPaths.keys.toSet(), containsAll(materialGlyphs.keys));
+      expect(
+        materialGlyphPaths.keys,
+        containsAll({
+          for (final picture in symbolPictures.values)
+            if (picture is GlyphPicture) picture.glyph,
+          'place',
+        }),
+      );
+    });
+
+    testWidgets('S13-3: each covers the same pixels as its Icon, but for '
+        'the edges', (tester) async {
+      // The icon font itself: a test draws boxes without it.
+      var folder = File(Platform.resolvedExecutable).parent;
+      while (!Directory(p.join(folder.path, 'material_fonts')).existsSync()) {
+        folder = folder.parent;
+      }
+      final font = File(
+        p.join(folder.path, 'material_fonts/MaterialIcons-Regular.otf'),
+      );
+      await tester.runAsync(() async {
+        final data = ByteData.sublistView(font.readAsBytesSync());
+        await (FontLoader('MaterialIcons')..addFont(Future.value(data))).load();
+      });
+      const size = 96.0;
+      final glyphs = materialGlyphs.keys.toList();
+      tester.view.physicalSize = Size(2 * size, size * glyphs.length);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: RepaintBoundary(
+            key: const ValueKey('glyphs'),
+            child: Column(
+              children: [
+                for (final glyph in glyphs)
+                  Row(
+                    children: [
+                      Icon(materialGlyphs[glyph], size: size, color: _paint),
+                      CustomPaint(
+                        size: const Size(size, size),
+                        painter: _OutlinePainter(glyph),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('glyphs')),
+      );
+      final bytes = (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData(
+          format: ui.ImageByteFormat.rawStraightRgba,
+        );
+        image.dispose();
+        return data!;
+      }))!;
+      const side = size ~/ 1;
+      for (final (row, glyph) in glyphs.indexed) {
+        var icon = 0.0;
+        var difference = 0.0;
+        for (var y = row * side; y < (row + 1) * side; y++) {
+          for (var x = 0; x < side; x++) {
+            double alpha(int x) =>
+                bytes.getUint8((y * 2 * side + x) * 4 + 3) / 255;
+            icon += alpha(x);
+            difference += (alpha(x) - alpha(x + side)).abs();
+          }
+        }
+        expect(icon, greaterThan(size * size * 0.05), reason: glyph);
+        expect(difference / icon, lessThan(0.05), reason: glyph);
+      }
+    });
+  });
+
   group('S04-6 AC8: MapSymbolIcon', () {
     for (final size in [24.0, 32.0]) {
-      testWidgets('S04-6 AC8: each of the 93 path pictures at ${size.toInt()} '
+      testWidgets('S04-6 AC8: each of the 95 path pictures at ${size.toInt()} '
           'dp paints its color inside its box and nothing outside it', (
         tester,
       ) async {
-        expect(_paths, hasLength(93));
+        expect(_paths, hasLength(95));
         tester.view.physicalSize = const Size(2000, 2000);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);

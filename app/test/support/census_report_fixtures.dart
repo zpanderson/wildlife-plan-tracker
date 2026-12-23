@@ -18,6 +18,8 @@ import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
+    show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
@@ -297,6 +299,7 @@ ReportInputs censusInputsOf({
   Map<String, int> copiedFrom = const {},
   FormDefinition? form,
 }) => ReportInputs(
+  symbolChoices: SymbolChoices.none,
   year: year,
   property: const ReportProperty(id: 'property-1', name: 'Home Ranch'),
   owners: const [ReportOwner(name: 'Pat Smith')],

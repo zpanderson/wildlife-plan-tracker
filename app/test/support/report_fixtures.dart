@@ -12,7 +12,12 @@ import 'package:wildlife_plan_tracker/core/catalog/work_details_file.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/counted_once.dart'
+    show PickedPlaces;
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
+    show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -78,6 +83,8 @@ ReportEntry workEntry(
   DateTime? end,
   double? amount,
   PracticeUnit? unit,
+  Iterable<String> featureIds = const [],
+  String? notes,
 }) {
   final created = start.add(Duration(hours: 15, minutes: _minute++));
   return ReportEntry(
@@ -94,7 +101,25 @@ ReportEntry workEntry(
     loggedOn: start,
     createdAt: created,
     updatedAt: created,
+    notes: notes,
+    featureIds: featureIds,
   );
+}
+
+/// The longest answers a brush entry can have, told apart by [n]: every
+/// question shown, each text its full 200 characters (S11-3).
+Map<String, String> longAnswers(int n) {
+  String full(String what) =>
+      ('$n $what of the mix ' * 20).substring(0, 199).trimRight();
+  return {
+    'brush.method': '["grubber","dozer","other","chemical"]',
+    'brush.other_method': full('Tractor'),
+    'brush.herbicide': full('Remedy'),
+    'brush.rate': full('Pints'),
+    'brush.pattern': 'strips',
+    'brush.strip_width': full('Wide'),
+    'brush.strip_length': full('Long'),
+  };
 }
 
 /// A feature [id] of [type], numbered [n], on the map from the beginning.
@@ -126,6 +151,9 @@ YearReport reportOf({
   String? county = 'Llano County',
   List<String> additionalCounties = const [],
   List<ReportFeature> features = const [],
+  Map<String, PickedPlaces> pickedPlaces = const {},
+  BoundaryReading boundary = const BoundaryReading.none(),
+  SymbolChoices symbolChoices = SymbolChoices.none,
   List<ReportPhoto> photos = const [],
   List<ReportDocument> documents = const [],
   Map<String, Map<String, String>> details = const {},
@@ -154,6 +182,9 @@ YearReport reportOf({
     entries: entries,
     completions: completions,
     features: features,
+    pickedPlaces: pickedPlaces,
+    boundary: boundary,
+    symbolChoices: symbolChoices,
     photos: photos,
     documents: documents,
     answers: [

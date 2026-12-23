@@ -834,6 +834,17 @@ const symbolPictures = <String, SymbolPicture>{
     set: 'Material icons (in Flutter)',
     glyph: 'water_drop',
   ),
+  'mdi:bat': PathPicture(
+    id: 'mdi:bat',
+    label: 'Bat',
+    set: 'Material Design Icons',
+    viewBox: 24,
+    paths: [
+      'M.75 8S5 7 8 9c0 0 .5 3.75 2.5 3.75V11s.5 1 1.5 1s1.5-1 1.5-1v1.75C15.5 12.75 16 9 16 9c3-2 7.25-1 7.25-1c-2 1-2.25 4.5-2.25 4.5c-4 0-4 3.25-4 3.25c-5-1-5 2.75-5 2.75s0-3.75-5-2.75c0 0 0-3.25-4-3.25C3 12.5 2.75 9 .75 8',
+    ],
+    author: 'Pictogrammers',
+    license: 'Apache 2.0',
+  ),
   'mdi:bird': PathPicture(
     id: 'mdi:bird',
     label: 'Bird',
@@ -995,6 +1006,17 @@ const symbolPictures = <String, SymbolPicture>{
     viewBox: 24,
     paths: [
       'm15.47 13.79l-2.58-1.03L6 15.05L2 13.5v2.11l4 1.34zm-4.9-2.37L8 8H2v3.61l4 1.34zM6 19.05l-4-1.33V22h20l-4.97-6.62zM17 6V1l-5-1l-3 2v4l3 2zm1.5 1L16 9v3l2.5 2l4.5-2V8z',
+    ],
+    author: 'Pictogrammers',
+    license: 'Apache 2.0',
+  ),
+  'mdi:owl': PathPicture(
+    id: 'mdi:owl',
+    label: 'Owl',
+    set: 'Material Design Icons',
+    viewBox: 24,
+    paths: [
+      'M12 16c.56.84 1.31 1.53 2.2 2L12 20.2L9.8 18c.89-.47 1.65-1.16 2.2-2m5-4.8a2 2 0 0 0-2 2a2 2 0 0 0 2 2a2 2 0 0 0 2-2a2 2 0 0 0-2-2m-10 0a2 2 0 0 0-2 2a2 2 0 0 0 2 2a2 2 0 0 0 2-2a2 2 0 0 0-2-2m10-2.5a4 4 0 0 1 4 4a4 4 0 0 1-4 4a4 4 0 0 1-4-4a4 4 0 0 1 4-4m-10 0a4 4 0 0 1 4 4a4 4 0 0 1-4 4a4 4 0 0 1-4-4a4 4 0 0 1 4-4M2.24 1c1.76 3.7.49 6.46-.69 9.2c-.36.8-.55 1.63-.55 2.5a6 6 0 0 0 6 6c.21-.01.42-.02.63-.05l2.96 2.96L12 23l1.41-1.39l2.96-2.96c.21.03.42.04.63.05a6 6 0 0 0 6-6c0-.87-.19-1.7-.55-2.5C21.27 7.46 20 4.7 21.76 1c-2.64 2.06-6.4 3.69-9.76 3.7C8.64 4.69 4.88 3.06 2.24 1',
     ],
     author: 'Pictogrammers',
     license: 'Apache 2.0',
@@ -1198,6 +1220,20 @@ const symbolSuggestions = <String, SymbolSuggestions>{
       'material:cottage',
       'game-icons:nest-birds',
       'game-icons:nest-eggs',
+      'mdi:bird',
+    ],
+  ),
+  'batHouse': SymbolSuggestions(
+    defaultPicture: 'mdi:bat',
+    suggested: [
+      'mdi:bat',
+      'game-icons:bird-house',
+    ],
+  ),
+  'raptorPole': SymbolSuggestions(
+    defaultPicture: 'mdi:owl',
+    suggested: [
+      'mdi:owl',
       'mdi:bird',
     ],
   ),

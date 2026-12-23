@@ -4,21 +4,8 @@ import 'package:path_parsing/path_parsing.dart';
 import '../domain/map/symbol_library.dart';
 import 'feature_icons.dart';
 
-/// How much of the icon's box a game-icons.net picture fills (S04-6 AC8;
-/// design 4.4): its pictures fill most of their 512 box, so they are drawn
-/// smaller to sit like Material's glyphs. QA judges it on a phone (AC12).
-const gameIconsScale = 0.85;
-
-/// The same for Material Design Icons, whose pictures fill their 24 box
-/// about as Material's own glyphs do.
-const materialDesignIconsScale = 1.0;
-
-/// The scale of a path picture of [set], 1 for a set with none.
-double symbolSetScale(String set) => switch (set) {
-  'game-icons.net' => gameIconsScale,
-  'Material Design Icons' => materialDesignIconsScale,
-  _ => 1.0,
-};
+export '../domain/map/symbol_library.dart'
+    show gameIconsScale, materialDesignIconsScale, symbolSetScale;
 
 /// Draws [picture] [size] dp across in [color] (S04-6 AC6, AC8; D26): a
 /// Material glyph as [Icon] draws it, or a path picture scaled from its box

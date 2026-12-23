@@ -1,7 +1,8 @@
 /// The evidence sections, laid out as a flat list of blocks (S06-12 AC1;
 /// D52, D53; reports design 6.7): the cover and index, the summary, "Work
-/// by activity", the census (S07-13), the photos and the supporting
-/// documents, in design 6.7's order, after the form's pages (`layoutForm`).
+/// by activity", the census (S07-13), the map (S13-3), the photos and the
+/// supporting documents, in design 6.7's order, after the form's pages
+/// (`layoutForm`).
 ///
 /// Pure: [layoutReport] reads the year's report (S06-5), the form's pages
 /// (for the form's page count and the page to sign) and the bundled fonts'
@@ -37,7 +38,13 @@ import '../advice.dart';
 import '../entry_detail.dart';
 import '../formatting.dart';
 import '../map/geo_point.dart';
+import '../map/feature_details.dart' show noActivityLabel;
+import '../map/geometry.dart' show unreadableShapeLabel;
 import '../map/logged_site.dart';
+import '../map/map_feature.dart' show MapFeatureInfo;
+import '../map/map_legend.dart';
+import '../map/activity_colors.dart';
+import '../map/symbol_credits.dart' show symbolCredits;
 import '../photos/photo_labels.dart';
 import '../photos/photo_location.dart';
 import '../retired_practices.dart';
@@ -49,8 +56,10 @@ import 'font_metrics.dart';
 import 'form_definition.dart';
 import 'form_layout.dart';
 import 'form_values.dart';
+import 'map_key.dart';
 import 'printable_text.dart';
 import 'report_inputs.dart';
+import 'report_map.dart';
 import 'report_properties.dart';
 import 'report_review.dart';
 import 'year_report.dart';
@@ -103,7 +112,8 @@ String? reportSectionTitle(ReportSection section) => switch (section) {
   ReportSection.photos => 'Photos',
   ReportSection.documents => 'Supporting documents',
   ReportSection.census => CensusReportTexts.title,
-  ReportSection.map || ReportSection.expenses => null,
+  ReportSection.map => 'Map',
+  ReportSection.expenses => null,
 };
 
 /// "Work by activity"'s groups (S06-12 AC4).
@@ -143,6 +153,27 @@ const sentSeparatelyText = 'Sent separately';
 /// A document this phone doesn't hold, at the end of its kind line in the
 /// documents list, in place of [sentSeparatelyText] (S06-12 AC6).
 const documentNotOnPhoneText = 'Not on the phone that built the report';
+
+/// The map page's title (S13-3; map-work.md 1.2): "Oak Hollow · 2026 map".
+String mapPageTitle(String propertyName, int year) =>
+    '$propertyName$lineSeparator$year map';
+
+/// Under a map with imagery: the layer's own credit (D39).
+String imageryCreditText(String attribution) => 'Imagery: $attribution';
+
+/// Under a map on a plain ground (D93).
+const noImageryText =
+    "Aerial imagery wasn't on this phone when this report was built.";
+
+/// When the year has a boundary this version can't read (D16).
+const mapBoundaryUnreadableText =
+    "The property boundary can't be shown in this version.";
+
+/// The map's legend.
+String workLoggedText(int year) => 'Work logged in $year';
+String noWorkLoggedText(int year) => 'No work logged in $year';
+const boundaryLegendText = 'Property boundary';
+const sharedMarkerText = 'Places close together';
 
 /// "Activities met in 2026" and "3 of 7": Home's 3-of-7 card's words.
 String activitiesMetTitle(int year) => 'Activities met in $year';
@@ -325,11 +356,15 @@ final class ReportPhotoBlock extends ReportBlock {
     this.photoId,
     this.details, {
     this.missingCopyText = photoNotAddedText,
+    this.inKey = false,
     this.unprintable = const [],
   });
 
   final String photoId;
   final String details;
+
+  /// Under its place in the map's key: smaller, and [keyIndent] in.
+  final bool inKey;
 
   @override
   final List<UnprintablePlace> unprintable;
@@ -419,9 +454,59 @@ final class ReportAttachedPages extends ReportBlock {
   String toString() => 'ReportAttachedPages($documentId, $pageCount)';
 }
 
-/// The next block starts a new page.
+/// The map (S13-3): [page] as `layoutMapPage` placed it, with its north
+/// arrow and scale bar over it.
+final class ReportMapFigure extends ReportBlock {
+  const ReportMapFigure(this.page);
+
+  final MapPage page;
+
+  @override
+  List<String> get cells => [
+    northLabel,
+    page.scaleBar.label,
+    for (final marker in page.markers) marker.number,
+  ];
+
+  @override
+  String toString() => 'ReportMapFigure(${page.markers.length} places)';
+}
+
+/// The north arrow's letter.
+const northLabel = 'N';
+
+/// One line of the map's legend: a disc of [color] (ARGB), in a ring when
+/// [ringed]; or with no color, the boundary's dashes.
+///
+/// With [shared], the marker of places that look different.
+typedef ReportLegendItem = ({
+  String label,
+  int? color,
+  bool ringed,
+  bool shared,
+});
+
+/// The map's legend, its items side by side, as many to a line as fit.
+final class ReportMapLegend extends ReportBlock {
+  ReportMapLegend(Iterable<ReportLegendItem> items)
+    : items = List.unmodifiable(items);
+
+  final List<ReportLegendItem> items;
+
+  @override
+  List<String> get cells => [for (final item in items) item.label];
+
+  @override
+  String toString() => 'ReportMapLegend($cells)';
+}
+
+/// The next block starts a new page: always, or only when this page has
+/// less than [unlessFree] points left, so a line isn't parted from what it
+/// is about.
 final class ReportPageBreak extends ReportBlock {
-  const ReportPageBreak();
+  const ReportPageBreak({this.unlessFree});
+
+  final double? unlessFree;
 
   @override
   List<String> get cells => const [];
@@ -442,6 +527,10 @@ const thumbnailsPerRow = 5;
 
 /// How far an entry's notes and thumbnails are indented, in points.
 const entryIndent = 12.0;
+
+/// How far a place's work, notes and photos are indented under its row of
+/// the map's key: under its name.
+const keyIndent = 28.0;
 
 // ------------------------------------------------------------- the sections
 
@@ -519,6 +608,9 @@ final class ReportLayout {
 /// image documents' pages, in the list's order, and loses its "Sent
 /// separately". A count for any other document is ignored.
 ///
+/// [mapImagery] is the map page's imagery layer with the tiles this phone
+/// has (S13-3); without it the map is on a plain ground.
+///
 /// Each block keeps what `printableText` replaced in it, with its place
 /// ([ReportBlock.unprintable], [ReportLayout.unprintable]; S06-21).
 ReportLayout layoutReport(
@@ -527,6 +619,7 @@ ReportLayout layoutReport(
   required FormFonts fonts,
   required String appVersion,
   Map<String, int> attachedPdfs = const {},
+  MapImagery? mapImagery,
 }) => _ReportLayouter(
   report,
   fonts,
@@ -534,6 +627,7 @@ ReportLayout layoutReport(
   signPage: signPage(form, report.form),
   appVersion: appVersion,
   attachedPdfs: attachedPdfs,
+  mapImagery: mapImagery,
 ).run();
 
 /// The characters [report]'s evidence sections print as "?" in [fonts],
@@ -573,6 +667,7 @@ final class _ReportLayouter {
     required this.signPage,
     required this.appVersion,
     required Map<String, int> attachedPdfs,
+    this.mapImagery,
   }) : _attached = {
          for (final document in attachablePdfs(report))
            if (attachedPdfs[document.id] case final pages? when pages > 0)
@@ -588,6 +683,9 @@ final class _ReportLayouter {
   /// The page to sign, or null when the form has none.
   final int? signPage;
   final String appVersion;
+
+  /// The map page's imagery (S13-3).
+  final MapImagery? mapImagery;
 
   /// The attached PDFs whose pages go in, by document id.
   final Map<String, int> _attached;
@@ -680,7 +778,8 @@ final class _ReportLayouter {
     ReportSection.photos => _photos(),
     ReportSection.documents => _documents(),
     ReportSection.census => _census(),
-    ReportSection.form || ReportSection.map || ReportSection.expenses => null,
+    ReportSection.map => _map(),
+    ReportSection.form || ReportSection.expenses => null,
   };
 
   ReportHeading _heading(
@@ -938,6 +1037,160 @@ final class _ReportLayouter {
     return blocks;
   }
 
+  // -------------------------------------------------------------- the map
+
+  /// The whole property on one page (S13-3; D93), then the key to its
+  /// places, then the close-ups, each on a page of its own (S13-4).
+  List<ReportBlock> _map() {
+    final map = report.map!;
+    final icons = symbolCredits({
+      for (final place in map.drawn) map.pictureOf(place),
+    });
+    return [
+      _heading(
+        mapPageTitle(report.cover.propertyName, map.year),
+        ReportTextStyle.heading,
+        _partOnePrintsName,
+      ),
+      ..._figure(map, map.view),
+      // The pictures' licenses ask for their authors' names wherever they
+      // are printed (S04-6 AC9). Here, they never have a page to themselves.
+      for (final credit in icons)
+        _paragraph(credit.text, style: ReportTextStyle.detail),
+      if (report.boundary.isUnreadable)
+        _paragraph(mapBoundaryUnreadableText, style: ReportTextStyle.detail),
+      ReportMapLegend(_legendOf(map)),
+      const ReportGap(8),
+      ..._key(map),
+      for (final closeUp in map.closeUps) ...[
+        const ReportPageBreak(),
+        _heading(closeUpTitle(closeUp)),
+        ..._figure(map, closeUp.view),
+        ..._inThrees(closeUpPlaceNames(closeUp)),
+      ],
+    ];
+  }
+
+  /// [texts] in rows of three.
+  List<ReportBlock> _inThrees(List<String> texts) => [
+    for (var i = 0; i < texts.length; i += 3)
+      _row(
+        [for (var j = i; j < i + 3; j++) texts.elementAtOrNull(j) ?? ''],
+        flex: const [1, 1, 1],
+      ),
+  ];
+
+  /// One of the maps, with its credit or the line for a plain ground.
+  List<ReportBlock> _figure(ReportMap map, MapView view) {
+    final page = layoutMapPage(map, view: view, imagery: mapImagery);
+    return [
+      ReportMapFigure(page),
+      const ReportGap(4),
+      _paragraph(switch (page.credit) {
+        final credit? => imageryCreditText(credit),
+        null => noImageryText,
+      }, style: ReportTextStyle.detail),
+    ];
+  }
+
+  /// The key (S13-4): each place by number with its size, its work in the
+  /// year, its notes and its photos. Places that share a marker on the map
+  /// follow a line that says so.
+  List<ReportBlock> _key(ReportMap map) {
+    final blocks = <ReportBlock>[];
+    var isCut = false;
+    void add(ReportMapPlace place) {
+      final id = place.feature.id;
+      final work = keyWork(
+        report.workByPlace[id] ?? const [],
+        details: report.workDetails,
+        answers: report.entryDetails,
+      );
+      isCut = isCut || (work?.isCut ?? false);
+      final words = work?.text ?? noWorkLoggedText(map.year);
+      final long = words.characters.length > keyCellMaxLength;
+      blocks.add(
+        _row(
+          [
+            place.number == null ? '' : '${place.number}',
+            place.feature.name,
+            if (place.number == null)
+              '${place.feature.type.label}$lineSeparator$unreadableShapeLabel'
+            else
+              place.feature.type.label,
+            [?keySizeText(place.feature), if (!long) words].join(lineSeparator),
+          ],
+          flex: const [10, 38, 42, 90],
+          firstStyle: ReportTextStyle.strong,
+        ),
+      );
+      if (long) blocks.add(_paragraph(words, indent: keyIndent));
+      blocks.addAll(_paragraphs(place.feature.notes, indent: keyIndent));
+      for (final photo in report.placePhotos[id] ?? const <ReportPhoto>[]) {
+        blocks
+          ..add(const ReportGap(4))
+          ..addAll(_photo(photo, ReportSection.map, inKey: true));
+      }
+    }
+
+    for (final marker in map.view.markers) {
+      if (marker.isShared) {
+        blocks
+          ..add(const ReportPageBreak(unlessFree: 60))
+          ..add(const ReportGap(4))
+          ..add(
+            _paragraph(
+              keySharedText(marker, map.closeUpOf(marker)),
+              style: ReportTextStyle.detail,
+            ),
+          );
+      }
+      marker.places.forEach(add);
+      if (marker.isShared) blocks.add(const ReportGap(4));
+    }
+    map.places.where((place) => place.number == null).forEach(add);
+    if (isCut) {
+      blocks
+        ..add(const ReportGap(4))
+        ..add(_paragraph(keyMoreWorkText, style: ReportTextStyle.detail));
+    }
+    return blocks;
+  }
+
+  /// What the map's marks mean: a ring for work logged, gray for none, the
+  /// colors of the worked places' activities, and the boundary.
+  List<ReportLegendItem> _legendOf(ReportMap map) {
+    final worked = <MapFeatureInfo>[
+      for (final place in map.drawn)
+        if (place.worked) place.feature,
+    ];
+    final legend = MapLegend.of(worked, hasBoundary: map.boundary != null);
+    return [
+      if (worked.isNotEmpty)
+        _legendItem(workLoggedText(map.year), boundaryColor),
+      if (map.drawn.length > worked.length)
+        _legendItem(noWorkLoggedText(map.year), noActivityColor, ringed: false),
+      for (final activity in legend.activities)
+        _legendItem(activity.label, activityColor(activity)),
+      if (legend.noActivity) _legendItem(noActivityLabel, noActivityColor),
+      if (legend.boundary) _legendItem(boundaryLegendText, null, ringed: false),
+      if (map.view.markers.any((marker) => !map.looksAlike(marker)))
+        _legendItem(
+          sharedMarkerText,
+          boundaryColor,
+          ringed: false,
+          shared: true,
+        ),
+    ];
+  }
+
+  ReportLegendItem _legendItem(
+    String label,
+    int? color, {
+    bool ringed = true,
+    bool shared = false,
+  }) => (label: label, color: color, ringed: ringed, shared: shared);
+
   // ----------------------------------------------------------- the photos
 
   List<ReportBlock> _photos() {
@@ -947,39 +1200,56 @@ final class _ReportLayouter {
         ReportTextStyle.heading,
       ),
     ];
-    for (final photo in report.photos) {
-      final date = _photoDate(photo);
-      _where = _placeOf(ReportSection.photos, date);
-      final details = _p(_photoDetails(photo, date), ReportTextStyle.detail);
-      final caption = photo.caption?.trim() ?? '';
-      blocks.add(const ReportGap(8));
-      if (photo.isMissing) {
-        final message = _p(photoNotOnPhoneText, ReportTextStyle.body);
-        blocks.add(
-          ReportMissingPhoto(
-            photo.id,
-            details,
-            message: message,
-            closed: caption.isEmpty,
-            unprintable: _take(),
-          ),
-        );
-        if (caption.isNotEmpty) {
-          blocks.add(_paragraph(caption, closesBox: true));
-        }
-      } else {
-        final missingCopy = _p(photoNotAddedText, ReportTextStyle.body);
-        blocks.add(
+    for (final photo in report.appendixPhotos) {
+      blocks
+        ..add(const ReportGap(8))
+        ..addAll(_photo(photo, ReportSection.photos));
+    }
+    return blocks;
+  }
+
+  /// [photo] with its details and caption, or its box when this phone
+  /// doesn't hold it; smaller and indented [inKey], under its place.
+  List<ReportBlock> _photo(
+    ReportPhoto photo,
+    ReportSection section, {
+    bool inKey = false,
+  }) {
+    final date = _photoDate(photo);
+    final before = _where;
+    _where = _placeOf(section, date);
+    final details = _p(_photoDetails(photo, date), ReportTextStyle.detail);
+    final caption = photo.caption?.trim() ?? '';
+    final blocks = <ReportBlock>[];
+    if (photo.isMissing) {
+      final message = _p(photoNotOnPhoneText, ReportTextStyle.body);
+      blocks.add(
+        ReportMissingPhoto(
+          photo.id,
+          details,
+          message: message,
+          closed: caption.isEmpty,
+          unprintable: _take(),
+        ),
+      );
+      if (caption.isNotEmpty) {
+        blocks.add(_paragraph(caption, closesBox: true));
+      }
+    } else {
+      final missingCopy = _p(photoNotAddedText, ReportTextStyle.body);
+      blocks
+        ..add(
           ReportPhotoBlock(
             photo.id,
             details,
             missingCopyText: missingCopy,
+            inKey: inKey,
             unprintable: _take(),
           ),
-        );
-        blocks.addAll(_paragraphs(caption));
-      }
+        )
+        ..addAll(_paragraphs(caption, indent: inKey ? keyIndent : 0));
     }
+    _where = before;
     return blocks;
   }
 

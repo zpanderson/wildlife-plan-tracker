@@ -26,6 +26,21 @@ enum MapFeatureType {
     'Nest box',
     Activity.supplementalShelter,
   ),
+
+  /// Bat house and Raptor pole (S13-2; map-work.md 4.4): the form counts
+  /// them apart from nest boxes. Their stored names are permanent (D6).
+  batHouse(
+    GeometryKind.point,
+    'Bat house',
+    'Bat house',
+    Activity.supplementalShelter,
+  ),
+  raptorPole(
+    GeometryKind.point,
+    'Raptor pole',
+    'Raptor pole',
+    Activity.supplementalShelter,
+  ),
   blindOrStand(GeometryKind.point, 'Blind or stand', 'Stand', Activity.census),
   gameCamera(GeometryKind.point, 'Game camera', 'Camera', Activity.census),
   photoPoint(GeometryKind.point, 'Photo point', 'Photo point', null),

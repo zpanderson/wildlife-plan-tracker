@@ -171,6 +171,16 @@ class EntryService {
     );
   });
 
+  /// Makes entry [id]'s amount [amount], and nothing else: "Update amount"
+  /// on the Entry screen (S13-1). Its places and that its amount is them
+  /// stay as they are. Refused as [LogEntryRepository.update] refuses.
+  Future<LogEntry> updateAmount(String id, double amount) =>
+      db.transaction(() async {
+        final entry = await entries.getEntry(id);
+        if (entry == null) throw StateError('No entry $id');
+        return entries.update(id, EntryFields.of(entry, amount: amount));
+      });
+
   /// Marks entry [id] deleted with its photos, receipts and documents, its
   /// details, and its census survey with its live lines or its harvest
   /// record, all with the same `deleted_at`, in one transaction (S03-16

@@ -164,6 +164,15 @@ Future<void> choose(WidgetTester tester, Finder field, String item) async {
   await tester.pumpAndSettle();
   await tester.tap(field);
   await tester.pumpAndSettle();
+  // S13-2 (2026-12-23): with 12 point types a short screen scrolls the open
+  // menu, which builds only the items near the chosen one.
+  if (find.text(item).evaluate().isEmpty) {
+    final menu = find.byType(Scrollable).last;
+    tester.state<ScrollableState>(menu).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text(item), 96, scrollable: menu);
+    await tester.pumpAndSettle();
+  }
   await tester.tap(find.text(item).last);
   await tester.pumpAndSettle();
 }
@@ -530,12 +539,12 @@ void main() {
   });
 
   group('S03-9 AC5: the feature form', () {
-    testWidgets('S03-9 AC5, S04-8 AC1: "Type" lists the 10 point types; the '
+    testWidgets('S03-9 AC5, S04-8 AC1: "Type" lists the 12 point types; the '
         'name follows '
         'the type until edited; Activity is preset from the type', (
       tester,
     ) async {
-      // A phone's height (411 x 914 dp): with S04-8's 10 point types, the
+      // A phone's height (411 x 914 dp): with S13-2's 12 point types, the
       // test's default 600 dp screen scrolls the open menu, so the items
       // far from the chosen one aren't built.
       tester.view.physicalSize = const Size(1080, 2400);
@@ -554,6 +563,8 @@ void main() {
         'Feeder',
         'Water source',
         'Nest box or bird house',
+        'Bat house',
+        'Raptor pole',
         'Blind or stand',
         'Game camera',
         'Photo point',

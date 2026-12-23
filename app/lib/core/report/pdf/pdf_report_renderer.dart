@@ -65,7 +65,13 @@ drawReport(RenderJob job, {bool compress = true}) {
   final layout = job.sections;
   final sections = layout == null
       ? null
-      : (PdfReportSections(widgets, form, layout, job.images)
+      : (PdfReportSections(
+            widgets,
+            form,
+            layout,
+            job.images,
+            mapTiles: job.mapTiles,
+          )
           ..generate()
           ..paint());
   return (document: document, form: form, sections: sections);

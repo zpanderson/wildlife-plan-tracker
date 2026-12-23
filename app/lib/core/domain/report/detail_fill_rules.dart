@@ -107,12 +107,12 @@ String _days(EntryInfo entry) {
   return start == end ? start : '$start to $end';
 }
 
-/// `amountWhere`: the entries' amounts in [unit], added, as a plain number;
-/// empty with none.
+/// `amountWhere`: what the [entries] add to the year in [unit]
+/// (`countedOnce`), as a plain number; empty with none.
 String amountWhereText(Iterable<DetailedEntry> entries, PracticeUnit unit) {
   var sum = 0.0;
   for (final DetailedEntry(:entry) in entries) {
-    if (entry.unit == unit) sum += entry.amount ?? 0;
+    if (entry.unit == unit) sum += entry.yearAmount ?? 0;
   }
   return sum == 0 ? '' : formatNumber(sum);
 }

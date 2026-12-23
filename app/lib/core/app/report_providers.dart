@@ -30,6 +30,9 @@ import '../domain/report/printable_text.dart';
 import '../domain/report/report_layout.dart';
 import '../domain/report/setup_lines.dart';
 import '../domain/report/year_report.dart';
+import '../map/imagery_saver.dart';
+import '../map/map_page_imagery.dart';
+import '../map/map_providers.dart';
 import '../platform/display_copy_maker.dart';
 import '../platform/image_size_reader.dart';
 import '../platform/pdf_pages.dart';
@@ -63,6 +66,7 @@ List<ResultSetImplementation<dynamic, dynamic>> reportTables(AppDatabase db) =>
       db.harvestRecords,
       db.routeVisibility,
       db.propertySpecies,
+      db.mapSymbolChoices,
     ];
 
 /// The year's report for a property and a year (S06-5; D51, D52): read by
@@ -172,34 +176,46 @@ final earlierAnswersYearProvider = StreamProvider.autoDispose
 /// The year "Start from 2025's answers" offers (S06-9 AC4, S10-6): that
 /// one, while copying it would fill at least one field
 /// (`ReportService.yearToStartFrom`); null otherwise. Worked out again
-/// whenever the answers change.
-final startFromYearProvider = StreamProvider.autoDispose
-    .family<int?, PropertyYear>(
-      (ref, key) => _watchAnswers(
-        ref,
-        (service, form) =>
-            service.yearToStartFrom(form, key.propertyId, key.year),
-      ),
-      retry: (_, _) => null,
-    );
+/// whenever the report changes: a line the app fills isn't copied (S13-2).
+final startFromYearProvider = FutureProvider.autoDispose
+    .family<int?, PropertyYear>((ref, key) async {
+      final service = ref.watch(reportServiceProvider);
+      final report = await ref.watch(yearReportProvider(key).future);
+      if (report == null) return null;
+      return service.yearToStartFrom(
+        report.form,
+        key.propertyId,
+        key.year,
+        appFilled: appFilledIn(report),
+      );
+    }, retry: (_, _) => null);
 
 /// What an item's editor offers to fill in from an earlier year (S11-1;
 /// `ReportService.earlierAnswersTo`): null while the year has an answer for
-/// the item, or no earlier year has. Worked out again whenever the answers
-/// change.
-final earlierItemAnswersProvider = StreamProvider.autoDispose
-    .family<EarlierAnswers?, ({String propertyId, int year, String itemKey})>(
-      (ref, key) => _watchAnswers(
-        ref,
-        (service, form) => service.earlierAnswersTo(
-          form,
-          key.propertyId,
-          key.year,
-          itemFieldKeys(form, key.itemKey),
-        ),
-      ),
-      retry: (_, _) => null,
-    );
+/// the item, or no earlier year has one for a line the app leaves blank
+/// (S13-2). Worked out again whenever the report changes.
+final earlierItemAnswersProvider = FutureProvider.autoDispose
+    .family<EarlierAnswers?, ({String propertyId, int year, String itemKey})>((
+      ref,
+      key,
+    ) async {
+      final service = ref.watch(reportServiceProvider);
+      final report = await ref.watch(
+        yearReportProvider((propertyId: key.propertyId, year: key.year)).future,
+      );
+      if (report == null) return null;
+      return service.earlierAnswersTo(
+        report.form,
+        key.propertyId,
+        key.year,
+        itemFieldKeys(report.form, key.itemKey),
+        appFilled: appFilledIn(report),
+      );
+    }, retry: (_, _) => null);
+
+/// What the app fills in [report], as a copy asks it (S13-2).
+AppFilledKeys appFilledIn(YearReport report) =>
+    (placing) => appFilledKeys(report, placing: placing);
 
 /// [read] now and whenever the report's answers change, once the form's
 /// file is loaded; a form that can't be loaded is the error.
@@ -230,6 +246,26 @@ final reportRendererProvider = Provider<ReportRenderer>(
 Future<Directory> reportBuildFolder() async =>
     Directory(p.join((await getTemporaryDirectory()).path, 'report-builds'));
 
+/// Gets the map page's tiles (S13-3), from the tile store every map uses.
+final mapPageImageryProvider = Provider<MapPageImagery>(
+  (ref) => MapPageImagery(
+    store: ref.watch(tileStoreProvider),
+    downloader: ref.watch(imageryDownloaderProvider),
+    layer: () async => (await ref.read(baseLayersProvider.future)).defaultLayer,
+  ),
+);
+
+/// Whether the year's map page would have imagery with no signal (S13-3):
+/// what the review says before a build. True with no map page. Looked at
+/// again when the report changes and when a save of imagery starts or ends.
+final mapPageImageryOnPhoneProvider = FutureProvider.autoDispose
+    .family<bool, PropertyYear>((ref, key) async {
+      final map = ref.watch(yearReportProvider(key)).value?.map;
+      ref.watch(imagerySaverProvider.select((saving) => saving?.running));
+      if (map == null) return true;
+      return ref.watch(mapPageImageryProvider).isOnPhone(map);
+    }, retry: (_, _) => null);
+
 /// Starts the year's PDF builds (S06-13; design 6.8). Widget tests
 /// override it with a fake.
 final reportBuilderProvider = Provider<ReportBuilder>(
@@ -253,6 +289,7 @@ final reportBuilderProvider = Provider<ReportBuilder>(
       store: ref.watch(fileStoreProvider),
       pages: ref.watch(pdfPagesProvider),
     ),
+    mapTiles: ref.watch(mapPageImageryProvider).tilesFor,
     lock: ref.watch(storeLockProvider),
   ),
 );

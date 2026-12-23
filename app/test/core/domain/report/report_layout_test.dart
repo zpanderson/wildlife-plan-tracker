@@ -24,9 +24,14 @@ import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
+    show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
@@ -39,12 +44,14 @@ import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/printable_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_layout.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_map.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
 import '../../../support/census_report_fixtures.dart';
 import '../../../support/forms/form_fonts.dart';
 import '../../../support/placement_helpers.dart';
 import '../../../support/report_fixtures.dart';
+import '../../../support/report_map_fixtures.dart';
 
 /// [report]'s sections laid out after its form's pages, printed by 0.6.0.
 ReportLayout laid(YearReport report) => layoutReport(
@@ -769,6 +776,422 @@ void main() {
     });
   });
 
+  group('S13-3: the map page', () {
+    List<ReportBlock> mapBlocks(YearReport report, {MapImagery? imagery}) {
+      final fonts = bundledFormFonts();
+      return blocksOf(
+        layoutReport(
+          report,
+          form: layoutForm(report.form, report.filledForm.printedValues, fonts),
+          fonts: fonts,
+          appVersion: '0.9.0+1',
+          mapImagery: imagery,
+        ),
+        ReportSection.map,
+      );
+    }
+
+    List<(String, bool)> legendOf(YearReport report) => [
+      for (final item in mapBlocks(
+        report,
+      ).whereType<ReportMapLegend>().single.items)
+        (item.label, item.ringed),
+    ];
+
+    test('S13-3: the title, the map, the line for its ground, the legend, '
+        'then each place by number: number, name, type, size and work', () {
+      final blocks = mapBlocks(ranchReport());
+      expect(
+        blocks.first,
+        isA<ReportHeading>().having(
+          (h) => h.text,
+          'text',
+          'Home Ranch · 2026 map',
+        ),
+      );
+      expect(blocks.whereType<ReportMapFigure>(), hasLength(1));
+      expect(
+        [for (final row in blocks.whereType<ReportRow>()) row.cells],
+        // S13-4 (2026-12-23): each row has its size and work.
+        [
+          ['1', 'Box 1', MapFeatureType.nestBox.label, 'Work e1: Feb 3'],
+          [
+            '2',
+            'North plot',
+            MapFeatureType.foodPlot.label,
+            '15.9 acres · No work logged in 2026',
+          ],
+          [
+            '3',
+            'Night route',
+            MapFeatureType.spotlightRoute.label,
+            '0.72 miles · Work e1: Feb 3',
+          ],
+          [
+            '4',
+            'Feeder 4',
+            MapFeatureType.feeder.label,
+            'No work logged in 2026',
+          ],
+          [
+            '5',
+            'Main gate',
+            MapFeatureType.gate.label,
+            'No work logged in 2026',
+          ],
+        ],
+      );
+      final figure = blocks.whereType<ReportMapFigure>().single;
+      expect(figure.cells, containsAll(['N', '2,000 ft', '1', '5']));
+    });
+
+    test('S13-3: in the index as "Map", after the work and the census, '
+        'before the photos', () {
+      final layout = laid(ranchReport());
+      expect(layout.index, contains(ReportSection.map));
+      expect(texts(blocksOf(layout, ReportSection.cover)), contains('Map'));
+      expect(
+        reportOf(boundary: BoundaryReading.readable(ranchBoundary)).sections,
+        contains(ReportSection.map),
+      );
+      expect(laid(reportOf()).index, isNot(contains(ReportSection.map)));
+    });
+
+    test("S13-3: the layer's credit under imagery; on a plain ground, the "
+        'line that says there was none; never both', () {
+      const credit = 'Imagery: Test imagery credit';
+      final report = ranchReport();
+      final tiles = ranchImagery().tilesFor(report.map!);
+      final imagery = texts(mapBlocks(report, imagery: ranchImagery(tiles)));
+      expect(imagery, contains(credit));
+      expect(imagery, isNot(contains(noImageryText)));
+      for (final plain in [
+        texts(mapBlocks(report)),
+        texts(mapBlocks(report, imagery: ranchImagery())),
+      ]) {
+        expect(
+          plain,
+          contains(
+            "Aerial imagery wasn't on this phone when this report was "
+            'built.',
+          ),
+        );
+        expect(plain, isNot(contains(credit)));
+      }
+    });
+
+    test('S13-3: the legend names a ring for work logged, gray for none, '
+        "the worked places' activities, and the boundary; what isn't on "
+        "the map isn't in it", () {
+      expect(legendOf(ranchReport(worked: ['box', 'feeder'])), [
+        ('Work logged in 2026', true),
+        ('No work logged in 2026', false),
+        (Activity.supplementalFood.label, true),
+        (Activity.supplementalShelter.label, true),
+        ('Property boundary', false),
+      ]);
+      expect(
+        legendOf(
+          ranchReport(
+            worked: ['feeder'],
+            places: [ranchPlaces[1]],
+            boundary: const BoundaryReading.none(),
+          ),
+        ),
+        [
+          ('Work logged in 2026', true),
+          (Activity.supplementalFood.label, true),
+        ],
+      );
+      expect(legendOf(ranchReport(places: [], worked: [])), [
+        ('Property boundary', false),
+      ]);
+      final items = mapBlocks(ranchReport(worked: ['feeder']))
+          .whereType<ReportMapLegend>()
+          .single
+          .items;
+      expect(
+        items.singleWhere((i) => i.label == 'Supplemental food').color,
+        activityColor(Activity.supplementalFood),
+      );
+    });
+
+    test("S13-3: a boundary or a place this version can't read is said", () {
+      final blocks = texts(
+        mapBlocks(
+          ranchReport(
+            boundary: const BoundaryReading.unreadable('Circle'),
+            places: [
+              ranchPlaces.first,
+              const ReportFeature(
+                MapFeatureInfo(
+                  id: 'u',
+                  type: MapFeatureType.feeder,
+                  name: 'Old feeder',
+                  geometry: null,
+                  unreadableReason: 'Circle',
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(
+        blocks,
+        contains("The property boundary can't be shown in this version."),
+      );
+      expect(
+        blocks,
+        containsAllInOrder([
+          'Main gate',
+          '',
+          'Old feeder',
+          "Feeder · Shape can't be shown in this version",
+        ]),
+      );
+    });
+  });
+
+  group("S13-4: the map's key and the close-ups", () {
+    List<ReportBlock> mapBlocks(YearReport report, {MapImagery? imagery}) {
+      final fonts = bundledFormFonts();
+      return blocksOf(
+        layoutReport(
+          report,
+          form: layoutForm(report.form, report.filledForm.printedValues, fonts),
+          fonts: fonts,
+          appVersion: '0.9.0+1',
+          mapImagery: imagery,
+        ),
+        ReportSection.map,
+      );
+    }
+
+    ReportFeature withNotes(ReportFeature place, String notes) => ReportFeature(
+      MapFeatureInfo(
+        id: place.info.id,
+        type: place.info.type,
+        name: place.info.name,
+        geometry: place.info.geometry,
+        activity: place.info.activity,
+        notes: notes,
+      ),
+    );
+
+    test("S13-4: a place's notes, then its photos with their captions, are "
+        'under its row and nowhere else', () {
+      final report = reportOf(
+        practices: [brush],
+        features: [
+          for (final place in ranchPlaces)
+            place.info.id == 'feeder'
+                ? withNotes(place, 'Refill from the north gate.\nBy the road.')
+                : place,
+        ],
+        boundary: BoundaryReading.readable(ranchBoundary),
+        entries: [workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush)],
+        photos: [
+          photoOf('p1', entryId: 'e1', caption: 'North pile'),
+          ReportPhoto(
+            id: 'p2',
+            featureId: 'feeder',
+            position: 1,
+            origin: PhotoOrigin.gallery,
+            includeInReport: true,
+            addedOn: DateTime.utc(2026, 5, 5),
+            takenOn: DateTime.utc(2026, 5, 5),
+            caption: 'New lid',
+            isOnPhone: true,
+          ),
+          ReportPhoto(
+            id: 'p3',
+            featureId: 'feeder',
+            position: 2,
+            origin: PhotoOrigin.gallery,
+            includeInReport: true,
+            addedOn: DateTime.utc(2026, 5, 6),
+            isOnPhone: false,
+          ),
+        ],
+      );
+      final blocks = mapBlocks(report).where((b) => b is! ReportGap).toList();
+      final row = blocks.indexWhere(
+        (b) => b is ReportRow && b.cells.contains('Feeder 4'),
+      );
+      final under = blocks.sublist(row + 1).takeWhile((b) => b is! ReportRow);
+      expect(
+        [for (final b in under) b.runtimeType],
+        [
+          ReportParagraph,
+          ReportParagraph,
+          ReportPhotoBlock,
+          ReportParagraph,
+          ReportMissingPhoto,
+        ],
+      );
+      expect(texts(under), [
+        'Refill from the north gate.',
+        'By the road.',
+        'May 5, 2026 · From the gallery',
+        "This photo couldn't be added to the report.",
+        'New lid',
+        "This photo wasn't on the phone that built the report.",
+        'May 6, 2026 · From the gallery',
+      ]);
+      final layout = laid(report);
+      final printed = [
+        for (final section in layout.sections)
+          for (final block in section.blocks)
+            if (block is ReportPhotoBlock) block.photoId,
+      ];
+      expect(printed..sort(), ['p1', 'p2']);
+    });
+
+    test('S13-4: a group with no work keeps its line in the key, with no '
+        '"see close-up", and adds no page', () {
+      final blocks = mapBlocks(
+        ranchReport(
+          places: [
+            for (final (i, east) in [0.3, 0.304, 0.8, 0.804].indexed)
+              ranchPlace(
+                '$i',
+                MapFeatureType.nestBox,
+                PointGeometry(ranchPoint(east, 0.5)),
+              ),
+          ],
+          worked: ['3'],
+        ),
+      );
+      expect(
+        texts(blocks),
+        containsAllInOrder([
+          '1, 2: one marker on the map',
+          '3, 4: one marker on the map; see close-up 1',
+          'Close-up 1: places 3, 4',
+        ]),
+      );
+      expect(blocks.whereType<ReportMapFigure>(), hasLength(2));
+    });
+
+    test("S13-4: the pictures' authors are named under the map, before the "
+        'key, so their line never has a page to itself', () {
+      final printed = texts(
+        mapBlocks(ranchReport(places: fortyPlaces(), worked: fortyWorked())),
+      );
+      final credit = printed.indexWhere((t) => t.startsWith('Map icons by '));
+      expect(credit, printed.indexOf(noImageryText) + 1);
+    });
+
+    test('S13-4: a feeder filled every week takes one row, with how many '
+        'more, and the key says where every entry is', () {
+      YearReport weekly(int weeks) => reportOf(
+        practices: [brush],
+        features: ranchPlaces,
+        entries: [
+          for (var i = 0; i < weeks; i++)
+            workEntry(
+              'w$i',
+              DateTime.utc(2026, 1, 3 + 7 * i),
+              practice: brush,
+              featureIds: ['feeder'],
+            ),
+        ],
+      );
+      final printed = texts(mapBlocks(weekly(52)));
+      expect(printed, contains(endsWith('Jan 24 and 48 more')));
+      expect(printed, contains('Work by activity lists every entry.'));
+      expect(
+        texts(mapBlocks(weekly(4))),
+        isNot(contains('Work by activity lists every entry.')),
+      );
+    });
+
+    test('S13-4: work too long for its cell is a paragraph under the row', () {
+      final report = reportOf(
+        features: ranchPlaces,
+        entries: [
+          for (var i = 0; i < 3; i++)
+            workEntry(
+              'Long${'x' * 60}$i',
+              DateTime.utc(2026, 3, 1 + i),
+              activity: Activity.census,
+              featureIds: ['plot'],
+            ),
+        ],
+      );
+      final blocks = mapBlocks(report);
+      final row = blocks.indexWhere(
+        (b) => b is ReportRow && b.cells.contains('North plot'),
+      );
+      expect(blocks[row].cells.last, '15.9 acres');
+      expect((blocks[row + 1] as ReportParagraph).text, contains('Mar 3'));
+    });
+
+    test('S13-4: shared markers are said before their places, with the '
+        'close-up that shows them; each close-up is on a page of its own '
+        'with its map, its credit and its places by number', () {
+      final report = ranchReport(places: fortyPlaces(), worked: fortyWorked());
+      final map = report.map!;
+      final tiles = ranchImagery().tilesFor(map);
+      final blocks = mapBlocks(report, imagery: ranchImagery(tiles));
+      final printed = texts(blocks);
+      for (final marker in map.view.markers.where((m) => m.isShared)) {
+        final closeUp = map.closeUpOf(marker);
+        expect(
+          printed,
+          containsAllInOrder([
+            '${marker.number}: one marker on the map'
+                '${closeUp == null ? '' : '; see close-up ${closeUp.number}'}',
+            for (final place in marker.places) ...[
+              '${place.number}',
+              place.feature.name,
+            ],
+          ]),
+        );
+      }
+      expect(blocks.whereType<ReportMapFigure>(), hasLength(5));
+      expect(
+        printed.where((t) => t == 'Imagery: Test imagery credit'),
+        hasLength(5),
+      );
+      final pages = blocks
+          .skipWhile((b) => b is! ReportPageBreak || b.unlessFree != null)
+          .toList();
+      // The first such break is the first close-up's.
+      final starts = [
+        for (final (i, b) in pages.indexed)
+          if (b is ReportPageBreak) i,
+      ];
+      expect(starts, hasLength(4));
+      for (final (i, closeUp) in map.closeUps.indexed) {
+        final page = pages.sublist(
+          starts[i],
+          i == 3 ? pages.length : starts[i + 1],
+        );
+        expect(
+          (page[1] as ReportHeading).text,
+          'Close-up ${i + 1}: places ${closeUp.numbers}',
+        );
+        expect((page[2] as ReportMapFigure).page.view, same(closeUp.view));
+        expect(
+          texts(page),
+          containsAll([
+            for (final marker in closeUp.view.markers)
+              for (final place in marker.places)
+                '${place.number} ${place.feature.name}',
+          ]),
+        );
+      }
+      final legend = blocks.whereType<ReportMapLegend>().single.items;
+      expect(legend.last, (
+        label: 'Places close together',
+        color: boundaryColor,
+        ringed: false,
+        shared: true,
+      ));
+    });
+  });
+
   group('S06-12 AC5: the photos', () {
     test('S06-12 AC5: each photo with its caption, date, coordinates and '
         '"Taken in the app" or "From the gallery"; a photo this phone '
@@ -1232,6 +1655,7 @@ void main() {
         "place; when Part I is typed over, the cover's name is a place", () {
       final named = buildYearReport(
         ReportInputs(
+          symbolChoices: SymbolChoices.none,
           year: 2026,
           property: ReportProperty(
             id: 'property-1',
@@ -1273,6 +1697,7 @@ void main() {
       // Part I typed over: the cover's name is the only place it prints.
       final typedOver = buildYearReport(
         ReportInputs(
+          symbolChoices: SymbolChoices.none,
           year: 2026,
           property: ReportProperty(
             id: 'property-1',
@@ -1346,9 +1771,11 @@ void main() {
         for (final block in section.blocks) {
           final marks = texts([block])
               .fold(0, (n, t) => n + '?'.allMatches(t).length);
-          // The cover's repeats of the property's name, which Part I prints.
-          if (section.section == ReportSection.cover &&
-              texts([block]).contains(printedName)) {
+          // The repeats of the property's name, which Part I prints: the
+          // cover's, and the map's title (S13-3, 2026-12-23).
+          if ((section.section == ReportSection.cover &&
+                  texts([block]).contains(printedName)) ||
+              texts([block]).contains(mapPageTitle(printedName, 2026))) {
             repeats++;
             expect(block.unprintable, isEmpty);
             continue;
@@ -1360,8 +1787,9 @@ void main() {
           }
         }
       }
-      // The subtitle and the "Property" fact; Part I counts the name.
-      expect(repeats, 2);
+      // The subtitle, the "Property" fact and the map's title; Part I
+      // counts the name.
+      expect(repeats, 3);
       expect(form.unprintable.keys, contains('pwd888.part1.tract_name'));
       expect(layout.propertyName, printedName);
       // Every place of the screen's function is a place of the blocks, and
@@ -1371,7 +1799,7 @@ void main() {
       // places are "Census" (a route's line, a species' name, a table's
       // rows of the season) and "Census, Aug 12, 2026" (a record's).
       final shapes = RegExp(
-        r'^(Cover and contents|Summary|Census|'
+        r'^(Cover and contents|Summary|Census|Map|'
         r'(Work by activity|Census|Photos|Supporting documents), '
         r'[A-Z][a-z]{2} \d{1,2}, 2026)$',
       );
@@ -1385,6 +1813,7 @@ void main() {
           'Summary',
           'Work by activity',
           'Census',
+          'Map',
           'Photos',
           'Supporting documents',
         },
@@ -1443,6 +1872,13 @@ void main() {
           ],
           ReportDocumentImage(:final missingCopyText) => [
             (missingCopyText, ReportTextStyle.body),
+          ],
+          // S13-3: the numbers, the scale and the north arrow in bold.
+          ReportMapFigure(:final cells) => [
+            for (final cell in cells) (cell, ReportTextStyle.strong),
+          ],
+          ReportMapLegend(:final cells) => [
+            for (final cell in cells) (cell, ReportTextStyle.body),
           ],
           _ => const [],
         };
@@ -1538,8 +1974,11 @@ void main() {
             );
             marks += '?'.allMatches(text).length;
           }
-          // The cover's repeats of the property's name, which Part I counts.
-          final repeat = want.any((t) => t.$1 == name);
+          // The cover's and the map title's repeats of the property's name,
+          // which Part I counts.
+          final repeat = want.any(
+            (t) => t.$1 == name || t.$1 == mapPageTitle(name, 2026),
+          );
           expect(
             block.unprintable,
             hasLength(repeat ? 0 : marks),
@@ -1583,6 +2022,7 @@ void main() {
           ReportSection.summary,
           ReportSection.work,
           ReportSection.census,
+          ReportSection.map,
           ReportSection.photos,
         ],
       );
@@ -2334,6 +2774,7 @@ ReportInputs worstCaseInputs({String plant = ''}) {
         ),
   ];
   return ReportInputs(
+    symbolChoices: SymbolChoices.none,
     year: 2026,
     property: ReportProperty(
       id: 'property-1',

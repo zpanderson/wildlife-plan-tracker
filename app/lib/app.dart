@@ -43,6 +43,7 @@ import 'features/properties/property_details_screen.dart';
 import 'features/properties/property_form_screen.dart';
 import 'features/properties/species_screen.dart';
 import 'features/reports/item_editor_screen.dart';
+import 'features/reports/entries_off_map_screen.dart';
 import 'features/reports/missing_details_screen.dart';
 import 'features/reports/report_screen.dart';
 import 'features/schedule/agenda_screen.dart';
@@ -382,6 +383,20 @@ GoRouter buildRouter({
             );
             if (year == null) return const NotFoundScreen();
             return MissingDetailsScreen(
+              propertyId: state.pathParameters['propertyId']!,
+              year: year,
+            );
+          },
+        ),
+        // "Choose places" (S13-5), which the review's advice opens.
+        GoRoute(
+          path: 'not-on-map',
+          builder: (_, state) {
+            final year = int.tryParse(
+              state.uri.queryParameters[AppRoutes.reportYearParam] ?? '',
+            );
+            if (year == null) return const NotFoundScreen();
+            return EntriesOffMapScreen(
               propertyId: state.pathParameters['propertyId']!,
               year: year,
             );

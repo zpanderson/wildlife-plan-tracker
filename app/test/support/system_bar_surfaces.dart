@@ -684,6 +684,28 @@ final barSurfaces = <BarSurface>[
       await push((w) => AppRoutes.missingDetails(w.other.id, 2026))(tester, w);
     },
   ),
+  // S13-5 (2026-12-23): what "Choose places" opens.
+  BarSurface(
+    'Annual report: choose places',
+    "route '/properties/:propertyId/annual-report' > 'not-on-map'",
+    shows: find.byKey(const ValueKey('entries-off-map')),
+    open: (tester, w) async {
+      // Enough plantings to fill the page, none with a place.
+      final (_, practices) = await w.app.addPlan(
+        w.other.id,
+        practices: foodPlotPractices,
+      );
+      for (var i = 0; i < 12; i++) {
+        await w.app.logWork(
+          propertyId: w.other.id,
+          practice: practices[i % 2],
+          date: DateTime.utc(2026, 3, 1 + i),
+          amount: 2,
+        );
+      }
+      await push((w) => AppRoutes.entriesOffMap(w.other.id, 2026))(tester, w);
+    },
+  ),
   BarSurface(
     'Plan',
     "route '/properties/:propertyId/plan'",

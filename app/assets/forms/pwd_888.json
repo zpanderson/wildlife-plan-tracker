@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 3,
+  "version": 4,
   "form": "pwd888",
   "number": "PWD 888-W7000",
   "revision": "07/08",
@@ -1299,7 +1299,7 @@
           "catalogKeys": ["food_plots_warm_season", "food_plots_cool_season"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 274, "fill": {"rule": "workLogged"}},
-            {"key": "size", "kind": "text", "label": "Size:", "wordField": 275, "fill": {"rule": "largestAmount", "unit": "acres"}, "carry": true},
+            {"key": "size", "kind": "text", "label": "Size:", "wordField": 275, "fill": {"rule": "placesAmount", "unit": "acres"}, "carry": true},
             {"key": "fenced", "kind": "choice", "label": "Fenced:", "options": [{"key": "yes", "label": "Yes", "wordField": 276}, {"key": "no", "label": "No", "wordField": 277}], "carry": true},
             {"key": "irrigated", "kind": "choice", "label": "Irrigated:", "options": [{"key": "yes", "label": "Yes", "wordField": 278}, {"key": "no", "label": "No", "wordField": 279}], "carry": true},
             {
@@ -1424,9 +1424,10 @@
               "kind": "check",
               "label": "Cavity type.",
               "wordField": 320,
+              "fill": {"rule": "featureAny", "featureType": "nestBox"},
               "carry": true,
               "fields": [
-                {"key": "number", "kind": "text", "label": "#", "wordField": 321, "carry": true}
+                {"key": "number", "kind": "text", "label": "#", "wordField": 321, "fill": {"rule": "featureCount", "featureType": "nestBox"}, "carry": true}
               ]
             },
             {
@@ -1434,9 +1435,10 @@
               "kind": "check",
               "label": "Bat boxes.",
               "wordField": 322,
+              "fill": {"rule": "featureAny", "featureType": "batHouse"},
               "carry": true,
               "fields": [
-                {"key": "number", "kind": "text", "label": "#", "wordField": 323, "carry": true}
+                {"key": "number", "kind": "text", "label": "#", "wordField": 323, "fill": {"rule": "featureCount", "featureType": "batHouse"}, "carry": true}
               ]
             },
             {
@@ -1444,9 +1446,10 @@
               "kind": "check",
               "label": "Raptor pole.",
               "wordField": 324,
+              "fill": {"rule": "featureAny", "featureType": "raptorPole"},
               "carry": true,
               "fields": [
-                {"key": "number", "kind": "text", "label": "#", "wordField": 325, "carry": true}
+                {"key": "number", "kind": "text", "label": "#", "wordField": 325, "fill": {"rule": "featureCount", "featureType": "raptorPole"}, "carry": true}
               ]
             },
             {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 326, "carry": true, "fill": {"rule": "workSummary"}}
@@ -1630,7 +1633,7 @@
           "catalogKeys": ["stand_counts"],
           "fields": [
             {"key": "checked", "kind": "check", "wordField": 399, "fill": {"rule": "workLogged"}},
-            {"key": "stands", "kind": "text", "label": "Number of stands:", "wordField": 400, "carry": true},
+            {"key": "stands", "kind": "text", "label": "Number of stands:", "wordField": 400, "fill": {"rule": "placesAmount", "featureType": "blindOrStand"}, "carry": true},
             {"key": "dates", "kind": "text", "label": "Dates:", "wordField": 401, "fill": {"rule": "workDates"}},
             {"key": "additional", "kind": "longText", "label": "Additional Information:", "wordField": 402, "carry": true, "fill": {"rule": "workSummary"}}
           ]

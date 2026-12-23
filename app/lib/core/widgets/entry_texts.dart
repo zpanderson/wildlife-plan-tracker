@@ -13,6 +13,10 @@ abstract final class EntryTexts {
   /// The field labels (AC1).
   static const amount = 'Amount';
   static const hours = 'Hours worked';
+
+  /// Under the amount when the map measures the entry's places otherwise
+  /// (S13-1).
+  static const updateAmount = 'Update amount';
   static const cost = 'Cost';
   // S08-8 L6 (2026-12-21): plain words; was "Performed by".
   static const performedBy = 'Who did it';

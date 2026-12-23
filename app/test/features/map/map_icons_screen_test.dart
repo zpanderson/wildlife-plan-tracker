@@ -485,7 +485,10 @@ void main() {
         'without naming them; buildMapScene requires its choices, and the '
         "feature form has no choices parameter (it reads the property's)", () {
       final defaulted = RegExp(r'SymbolChoices\??\s+(this\.)?\w+\s*=');
-      final optional = RegExp(r'this\.symbolChoices');
+      // S13-3 (2026-12-23): the report's are required, which is the rule.
+      final optional = RegExp(r'(?<!required )this\.symbolChoices');
+      expect(optional.hasMatch('{this.symbolChoices}'), isTrue);
+      expect(optional.hasMatch('{required this.symbolChoices}'), isFalse);
       final sources = {...libSources('core'), ...libSources('features')};
       expect([
         for (final MapEntry(key: path, value: source) in sources.entries)

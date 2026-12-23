@@ -57,6 +57,8 @@ void main() {
         ReportSection.summary,
         ReportSection.work,
         ReportSection.census,
+        // S13-3 (2026-12-23): the route is on the year's map.
+        ReportSection.map,
       ]);
     });
 

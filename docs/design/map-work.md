@@ -216,8 +216,10 @@ only matters once two versions share data (sync). The new build leaves
 year's amount is:
 
 - each distinct place picked by the year's entries that say "from
-  places", counted once, as it last was in the year (D37): 1 for a point,
-  its acres for an area, its miles for a line;
+  places", counted once: 1 for a point, its acres for an area, its miles
+  for a line. It counts at the largest size it had on a day it was worked
+  (S13-1), so ground added after the last work isn't claimed and a plot
+  that shrank takes nothing back;
 - plus the amount of every other entry, as today.
 
 It is one pure function in `core/domain/`, `countedOnce(entries, links,
@@ -312,7 +314,9 @@ wins (D50).
 - **One page or more.** Page one is always the whole property. One pure
   function (as D29's grouping) finds numbers that would cover each other
   at page scale and adds a close-up page for each such group, four at
-  most; the rest share a marker listed as "5 to 9" in the key.
+  most; the rest share a marker listed as "5 to 9" in the key. A group gets
+  a close-up only if at least one of its places was worked in the report's
+  year, those with the most worked places first, then the most places.
 - **File size.** A page is about 30 tiles; they go in as the JPEG files
   they are, not re-encoded (to be confirmed with `pdf` in the story).
   Expect under 1 MB a page; the story measures it and the estimate and

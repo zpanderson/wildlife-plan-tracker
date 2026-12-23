@@ -15,6 +15,7 @@ import '../details/entry_answers.dart';
 import '../entry_rules.dart';
 import '../plan_rules.dart';
 import '../practice_progress.dart';
+import '../map/counted_once.dart';
 import '../practice_unit.dart';
 import '../three_of_seven.dart';
 import 'answer_rules.dart';
@@ -24,6 +25,7 @@ import 'entry_columns.dart' show ExportPlanStatus;
 import 'fill_rules.dart';
 import 'form_definition.dart';
 import 'missing_details.dart';
+import 'report_inputs.dart' show ReportAnswerInfo;
 import 'year_report.dart';
 
 /// Where a field's value comes from (design 6.1: "From your log", "From
@@ -327,6 +329,19 @@ extension YearReportForm on YearReport {
 /// The form of [report], worked out (S06-6). See [FilledForm].
 FilledForm fillForm(YearReport report) => _Filler(report).run();
 
+/// The keys of the fields the app has a value for in the year of [report],
+/// answered or not: what "Start from last year" leaves to the app (S13-2).
+/// Not "Additional Information", which is the person's own words.
+/// A number the map has is among them under a box a person unticked, where
+/// it doesn't print.
+///
+/// [placing] are `item_for` answers about to be copied: they put practices
+/// in items, whose lines the app then fills.
+Set<String> appFilledKeys(
+  YearReport report, {
+  Map<String, String> placing = const {},
+}) => (_Filler(report, placing: placing)..run())._appFilled;
+
 typedef _AppValue = ({String value, FormValueSource source});
 
 /// [fields] and the fields under them, depth first in the form's order.
@@ -354,10 +369,16 @@ final class _Work {
 }
 
 final class _Filler {
-  _Filler(this.report) : form = report.form;
+  _Filler(this.report, {this.placing = const {}}) : form = report.form;
 
   final YearReport report;
   final FormDefinition form;
+
+  /// `item_for` answers read where the year has none.
+  final Map<String, String> placing;
+
+  /// The fields whose rule gave a value.
+  final _appFilled = <String>{};
 
   /// The practices whose work counts in the year, by key: the year's plan
   /// practices in plan order, then retired ones with work (design 6.6).
@@ -462,13 +483,19 @@ final class _Filler {
     done: _done.contains(practice.practiceKey),
   );
 
+  /// [entries] with a place counted once for a practice (S13-1, D91), among
+  /// these entries alone: an item's amount is what its own entries worked,
+  /// though another item's worked there too.
+  List<EntryInfo> _once(Iterable<EntryInfo> entries) =>
+      countedOnce(entries, report.pickedPlaces, year: report.year).entries;
+
   /// The total of [work] in its practice's unit, as Home sums it
   /// (`evaluatePractice`). Amounts are never added across practices (O89).
   UnitTotals _totals(_Work work) {
     final total = evaluatePractice(
       practice: work.practice,
       year: report.year,
-      entries: work.entries,
+      entries: _once(work.entries),
     ).loggedTotal;
     return total == 0 ? const {} : {work.practice.unit: total};
   }
@@ -537,7 +564,7 @@ final class _Filler {
     final answer = report.answers[key];
     return answer != null && readsAsAnswer(form, key, answer.value)
         ? answer.value
-        : null;
+        : placing[key];
   }
 
   void _place() {
@@ -659,10 +686,10 @@ final class _Filler {
 
   FilledItem _fillItem(FormPart part, FormItem item) {
     final works = _itemWork[item.key] ?? const <_Work>[];
-    final fields = [
+    final fields = _withoutUnticked(item.fields, {
       for (final field in _walk(item.fields))
-        _fill(field, _ruleValue(field, part, item)),
-    ];
+        field.fullKey: _fill(field, _ruleValue(field, part, item)),
+    });
     return FilledItem(
       item: item,
       fields: fields,
@@ -672,6 +699,30 @@ final class _Filler {
       hasWork: works.any((work) => work.isWorked),
     );
   }
+
+  /// The [filled] fields of [defs] in order, but for what the map gives
+  /// under a box a person unticked (S13-2): "no bat boxes" has no number.
+  List<FilledField> _withoutUnticked(
+    List<FormFieldDef> defs,
+    Map<String, FilledField> filled, {
+    bool unticked = false,
+  }) => [
+    for (final def in defs)
+      if (filled[def.fullKey]! case final field) ...[
+        unticked && field.source == FormValueSource.map
+            ? FilledField(field: def, value: '', source: FormValueSource.none)
+            : field,
+        ..._withoutUnticked(
+          def.fields,
+          filled,
+          unticked:
+              unticked ||
+              def.kind == FormFieldKind.check &&
+                  field.isAnswered &&
+                  !field.isChecked,
+        ),
+      ],
+  ];
 
   /// The lines of [item] its [works] leave blank (S10-6). A rule that names
   /// its practices reads their work wherever it is placed, so "Method of
@@ -704,12 +755,19 @@ final class _Filler {
   /// [field] with the year's answer over [app], the rule's value (S06-6
   /// AC3, AC10).
   FilledField _fill(FormFieldDef field, _AppValue app) {
+    // "Additional Information" is the person's own words: the app's summary
+    // is there for a year without any, so last year's still copy.
+    if (app.value.isNotEmpty && field.kind != FormFieldKind.longText) {
+      _appFilled.add(field.fullKey);
+    }
     if (field.fullKey == certificationDateKey(form)) {
       // Left for ink, whatever is stored (AC10): kept, never printed.
       return FilledField(field: field, value: '', source: FormValueSource.none);
     }
     final answer = report.answers[field.fullKey];
-    if (answer != null && readsAsAnswer(form, field.fullKey, answer.value)) {
+    if (answer != null &&
+        !_givesWay(field, answer, app) &&
+        readsAsAnswer(form, field.fullKey, answer.value)) {
       return FilledField(
         field: field,
         value: answer.value!,
@@ -725,6 +783,14 @@ final class _Filler {
     );
   }
 
+  /// Whether [answer] is last year's, copied and not looked at yet, on a
+  /// line the app has this year's value for: this year's prints (D13-1).
+  /// "Additional Information" is the person's own words, so it stays.
+  bool _givesWay(FormFieldDef field, ReportAnswerInfo answer, _AppValue app) =>
+      answer.copiedFromYear != null &&
+      app.value.isNotEmpty &&
+      field.kind != FormFieldKind.longText;
+
   /// The entries [rule], a detail rule, reads: those of the item's [works],
   /// or of the practices it names, that meet its `when`.
   List<DetailedEntry> _scope(FillRule rule, List<_Work> works) => entriesWhere(
@@ -739,6 +805,28 @@ final class _Filler {
     ),
     rule.when,
   );
+
+  /// How many features of type [featureType] were on the year's map.
+  int _onMap(String? featureType) => report.mapFeatures
+      .where((feature) => feature.type.name == featureType)
+      .length;
+
+  /// How many places of type [featureType] the entries of [works] name,
+  /// each once, those deleted since included; empty for none.
+  String _placesNamed(List<_Work> works, String featureType) {
+    final entries = {
+      for (final work in works)
+        for (final entry in work.entries) entry.id,
+    };
+    final count = report.workByPlace.entries
+        .where(
+          (place) =>
+              report.placeTypes[place.key]?.name == featureType &&
+              place.value.any((work) => entries.contains(work.entry.id)),
+        )
+        .length;
+    return count == 0 ? '' : '$count';
+  }
 
   _AppValue _ruleValue(FormFieldDef field, FormPart part, FormItem item) {
     final rule = field.fill;
@@ -772,10 +860,32 @@ final class _Filler {
         if (number == null) return _noValue;
         return log(workDateText(_spans(works), number));
       case FillRuleName.featureCount:
-        final count = report.mapFeatures
-            .where((feature) => feature.type.name == rule.featureType)
-            .length;
+        final count = _onMap(rule.featureType);
         return (value: count == 0 ? '' : '$count', source: FormValueSource.map);
+      case FillRuleName.featureAny:
+        return (
+          value: _onMap(rule.featureType) == 0 ? '' : answerYes,
+          source: FormValueSource.map,
+        );
+      case FillRuleName.placesAmount:
+        if (rule.featureType case final type?) {
+          return log(_placesNamed(works, type));
+        }
+        final unit = PracticeUnit.values.asNameMap()[rule.unit];
+        if (unit == null) return _noValue;
+        return log(
+          largestAmountText([
+            for (final work in works) _totals(work),
+            {
+              unit: distinctPlacesAmount(
+                [for (final work in works) ...work.entries],
+                report.pickedPlaces,
+                year: report.year,
+                unit: unit,
+              ),
+            },
+          ], unit),
+        );
       case FillRuleName.workSummary:
         final activity = part.activity;
         final scope = rule.scope == 'activity' && activity != null
@@ -809,7 +919,14 @@ final class _Filler {
       case FillRuleName.amountWhere:
         final unit = PracticeUnit.values.asNameMap()[rule.unit];
         if (unit == null) return _noValue;
-        return log(amountWhereText(_scope(rule, works), unit));
+        return log(
+          amountWhereText([
+            for (final entry in _once([
+              for (final DetailedEntry(:entry) in _scope(rule, works)) entry,
+            ]))
+              DetailedEntry(entry, const {}),
+          ], unit),
+        );
       case FillRuleName.anyChecked:
         // Worked out once Part IV is (run's second pass).
         return _noValue;
