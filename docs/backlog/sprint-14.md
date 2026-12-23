@@ -17,7 +17,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Ready for QA |
 | S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Ready for QA |
 | S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Todo |
-| S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Todo |
+| S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Ready for QA |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 6 | S14-3, S14-5 | Todo |
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Todo |
 | S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Todo |
@@ -98,3 +98,9 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
 - Assumed: one year fills start and end; the company fills "Prepared by"; practices of an activity not ticked in Part V start unticked; "3 acres" in a blank that prints no unit still starts unticked.
 - Verify: `flutter test test/core/domain/plan_reading test/core/catalog`. Focused tests only. `word_fields.dart` is S14-2's, copied as it is.
 - Not done: no provider and no reader wired up; that is S14-4.
+
+**S14-5** (Dev 6). Test support only, in `app/test/support/plan_pages/`: `layOutPlan(form, answers by key, fonts)` gives `PlanPages`, whose `answers` has each answer with its lines, pages and places; then `planPagesPdf(pages, order:)` and `planPagePicture(pages, number, dpi:, tilt:, shade:, blur:)`.
+- Rows follow TPWD's Word file: cells sit on their row's last line, so a wrapped answer starts above its label (Part I's are centered, so its label is between lines); rows move whole; there are no page breaks.
+- `PlanTextOrder.byCell` (default) is LibreOffice's order, the one behind the two wrong answers; `byLine` mixes the lines of a row's answers. Empty fields hold en spaces, as in the real files.
+- By hand: with the 131 answers of `made2` and of `made3`, 30 of 31 wrapped answers break at the same words as in LibreOffice's PDFs, and both run to 11 pages; the other is on the part of a page LibreOffice lost.
+- Verify: `flutter test test/core/reading/plan_pages_test.dart` (19 tests). Not drawn, as the data file lacks them: logo, frames, gray headings, italics. No handwriting, and no PDF saved by Word was compared.
