@@ -19,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
 
 import '../../support/home_helpers.dart';
+import '../../support/places_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
 import '../accessibility_qa_test.dart' show expectGuidelines;
@@ -525,6 +526,7 @@ void main() {
         );
         expect(field('What was done'), findsNothing);
 
+        await typeANumber(tester);
         await tester.enterText(field('Acres'), '5');
         await saveForm(tester);
 

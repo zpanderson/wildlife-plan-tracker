@@ -7,6 +7,7 @@ import '../../core/app/app_theme.dart';
 import '../../core/data/entry_service.dart' show DetailChanges;
 import '../../core/domain/details/detail_values.dart';
 import '../../core/domain/details/entry_answers.dart';
+import '../../core/domain/details/entry_marks.dart';
 import '../../core/domain/details/last_time.dart';
 import '../../core/domain/details/work_details.dart';
 import '../../core/widgets/action_bar.dart';
@@ -129,7 +130,9 @@ class DetailAnswersController extends ChangeNotifier {
   bool get hasAnswer {
     final set = this.set;
     final answers = _answers;
-    return (set == null ? answers : answersToSave(set, answers)).isNotEmpty;
+    return (set == null ? answers : answersToSave(set, answers)).keys.any(
+      (key) => !isEntryMark(key),
+    );
   }
 
   /// "Use these" (S11-2): every question holds what [values] says, as

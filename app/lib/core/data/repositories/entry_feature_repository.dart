@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/details/last_time.dart';
 import '../../domain/ids.dart';
 import '../database.dart';
 import 'map_feature_repository.dart';
@@ -135,6 +136,42 @@ class EntryFeatureRepository extends StampedRepository {
             ...livePlacementsOrder(db),
           ]);
     return query.watch().map((rows) => storedFeatures(db, rows));
+  }
+
+  /// Property [propertyId]'s live entries of practice [practiceKey] that
+  /// name a map feature (S12-2), in no order; emitted again when an entry
+  /// or a link changes.
+  Stream<List<PlacedWork>> watchPlacedWork(
+    String propertyId,
+    String practiceKey,
+  ) {
+    final l = db.entryFeatures;
+    final e = db.logEntries;
+    final query =
+        db.select(l).join([innerJoin(e, e.id.equalsExp(l.logEntryId))])..where(
+          e.propertyId.equals(propertyId) &
+              e.practiceKey.equals(practiceKey) &
+              e.deletedAt.isNull() &
+              l.deletedAt.isNull(),
+        );
+    return query.watch().map((rows) {
+      final entries = <String, LogEntry>{};
+      final places = <String, Set<String>>{};
+      for (final row in rows) {
+        final entry = row.readTable(e);
+        entries[entry.id] = entry;
+        (places[entry.id] ??= {}).add(row.readTable(l).mapFeatureId);
+      }
+      return [
+        for (final entry in entries.values)
+          PlacedWork(
+            entryId: entry.id,
+            date: entry.startDate,
+            createdAt: entry.createdAt,
+            featureIds: places[entry.id]!,
+          ),
+      ];
+    });
   }
 
   /// The entries linked to feature [featureId] by live links, leaving out

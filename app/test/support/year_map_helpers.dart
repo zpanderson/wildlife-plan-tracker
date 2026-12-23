@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
@@ -91,7 +92,15 @@ class YearRanch {
     final (_, practices) = await map.app.addPlan(
       property.id,
       startYear: 2023,
-      practices: [practiceFields('Fill feeders', Activity.supplementalFood)],
+      // S12-2: counted each time, so no places give its amount and the form
+      // keeps "Location on map".
+      practices: [
+        practiceFields(
+          'Fill feeders',
+          Activity.supplementalFood,
+          unit: PracticeUnit.each,
+        ),
+      ],
     );
     final ids = <String, String>{};
     for (final (name, at) in [

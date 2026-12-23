@@ -6,6 +6,7 @@
 library;
 
 import 'detail_values.dart';
+import 'entry_marks.dart';
 import 'work_details.dart';
 
 /// The questions of [set] that show for [answers], in order: those with no
@@ -110,10 +111,12 @@ List<DetailAnswer> readSetAnswers(DetailSet set, Map<String, String> answers) =>
     ];
 
 /// How many of the [answers] this build can't read, wholly or in part
-/// ("1 answer from a newer version of the app").
+/// ("1 answer from a newer version of the app"). A mark about the entry
+/// itself ([isEntryMark]) is no answer.
 int unreadableAnswerCount(WorkDetails details, Map<String, String> answers) {
   var count = 0;
   for (final MapEntry(:key, :value) in answers.entries) {
+    if (isEntryMark(key)) continue;
     final question = details.questionFor(key);
     if (question == null || hasUnreadablePart(question, value)) count++;
   }

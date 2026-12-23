@@ -359,6 +359,44 @@ void main() {
       expect(withB.placements, isEmpty);
     });
   });
+
+  test("S12-2: watchPlacedWork: the practice's live entries with live "
+      'places, each with its date, and nothing else', () async {
+    final a = await feature('Feeder 1');
+    final b = await feature('Feeder 2');
+    Future<LogEntry> worked(String date, {String? practice = 'p1'}) {
+      final day = DateTime.parse('${date}T00:00:00Z');
+      return data.entries.add(
+        EntryFields(
+          propertyId: propertyId,
+          practiceKey: practice,
+          activity: Activity.supplementalFood,
+          startDate: day,
+          endDate: day,
+          description: practice == null ? 'Filled the feeders' : null,
+        ),
+      );
+    }
+
+    final both = await worked('2026-01-14');
+    await links.setFeatures(both.id, [a, b]);
+    final deleted = await worked('2026-02-14');
+    await links.setFeatures(deleted.id, [a]);
+    await data.entries.softDelete(deleted.id);
+    final unlinked = await worked('2026-03-14');
+    await links.setFeatures(unlinked.id, [a]);
+    await links.setFeatures(unlinked.id, const []);
+    final other = await worked('2026-04-14', practice: 'p2');
+    await links.setFeatures(other.id, [a]);
+
+    final work = await links.watchPlacedWork(propertyId, 'p1').first;
+    expect(
+      [for (final w in work) (w.entryId, w.date, w.createdAt)],
+      [(both.id, DateTime.utc(2026, 1, 14), both.createdAt)],
+    );
+    expect(work.single.featureIds, {a, b});
+    expect(await links.watchPlacedWork('elsewhere', 'p1').first, isEmpty);
+  });
 }
 
 bool _sameYears(Map<String, Set<int>> a, Map<String, Set<int>> b) =>

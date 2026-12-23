@@ -16,6 +16,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
+import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart' show pushTo;
 import '../../support/test_app.dart';
 
@@ -60,11 +61,11 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  // S12-2: brush management's places give its acres, so the amount is the
+  // row of places, which takes "Location on map"'s place too.
   testWidgets('S08-4 L2: the first screen is the date, "Took more than one '
-      'day?", the amount, notes and photos; hours, cost, who did it, the '
-      'map location and receipts are under a closed "More details"', (
-    tester,
-  ) async {
+      'day?", the amount, notes and photos; hours, cost, who did it and '
+      'receipts are under a closed "More details"', (tester) async {
     final (app, _, brush) = await _ranch();
     await app.pump(tester);
     await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
@@ -72,7 +73,8 @@ void main() {
     final order = [
       find.byKey(const ValueKey('date-Date')),
       _rangeLink,
-      _shown('Acres'),
+      placesRow,
+      typeNumberLink,
       _shown('Notes'),
       find.text('Photos'),
       _fold,
@@ -98,7 +100,13 @@ void main() {
     expect(find.text('Receipts and documents'), findsNothing);
     // The essentials are on the first screen of a phone, above Save.
     final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
+    expect(tester.getRect(typeNumberLink).bottom, lessThan(save.top));
+    await typeANumber(tester);
     expect(tester.getRect(_shown('Acres')).bottom, lessThan(save.top));
+    expect(
+      tester.getRect(_shown('Acres')).bottom,
+      lessThan(tester.getRect(_shown('Notes')).top),
+    );
   });
 
   testWidgets('S08-4 Q289: "More details" opened stays open on this phone: '
@@ -112,7 +120,12 @@ void main() {
     expect(_open(tester), isTrue);
     expect(_shown('Hours worked'), findsOneWidget);
     expect(_shown('Who did it'), findsOneWidget);
-    expect(find.byKey(const ValueKey('location-on-map')), findsOneWidget);
+    expect(find.text('Receipts and documents'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('location-on-map')),
+      findsNothing,
+      reason: 'S12-2: the places are beside the amount',
+    );
     expect(
       await app.settings.getValue('moreDetails.$logWorkMoreDetailsForm'),
       'true',
@@ -173,6 +186,7 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, _fold);
     expect(_open(tester), isTrue, reason: 'an error keeps it open');
+    await typeANumber(tester);
     await tester.enterText(_shown('Acres'), '5');
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(find.byType(EntryFormScreen), findsOneWidget);
@@ -203,6 +217,7 @@ void main() {
     expect(find.byKey(const ValueKey('date-Date')), findsOneWidget);
 
     await _tap(tester, _rangeLink);
+    await typeANumber(tester);
     await tester.enterText(_shown('Acres'), '5');
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     final saved = (await app.db.select(app.db.logEntries).get()).single;
@@ -296,6 +311,8 @@ void main() {
           '"$label", with no unit at its end, never "Amount", "each" or '
           '"done"', (tester) async {
         await openWith(tester, fields);
+        // S12-2: places that give the amount are offered first.
+        if (label == 'Acres' || label == 'Boxes') await typeANumber(tester);
         expect(find.widgetWithText(TextFormField, label), findsOneWidget);
         expect(find.text('Amount'), findsNothing);
         final decoration = amountDecoration(tester);
