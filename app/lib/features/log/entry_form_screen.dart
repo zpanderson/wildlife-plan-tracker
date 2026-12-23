@@ -1266,6 +1266,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         entryId: widget.saved?.id,
         createdAt: widget.saved?.createdAt,
         position: _position?.point,
+        measures: _amountSource.wouldFollow(_amount.text),
         added: _addedNames,
         onAdded: (place) {
           if (mounted) setState(() => _addedPlaces[place.id] = place);

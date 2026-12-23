@@ -686,6 +686,35 @@ void main() {
       expect(pdf.values.map((v) => v.why), [ReadDoubts.severalLines, null]);
     });
 
+    test("S14-6: a PDF's answer over several lines is never a number or a "
+        'name on a list, only its words', () {
+      final reading = readAnswers(
+        foundAnswers(PlanReadBy.pdf, {
+          'part1.year': '2026 -\n2030',
+          'part1.majority_county': 'Palo\nPinto',
+          'part1.additional_counties': 'Llano,\nMason',
+          'part2.total_acreage': '212.5\nacres',
+          'part2.ecoregion': 'Edwards\nPlateau',
+          'part3.other_species.list': 'White-tailed\ndeer',
+          partV(Activity.habitatControl): 'X',
+          'habitat.prescribed_burning.checked': 'X',
+          'habitat.prescribed_burning.acres': '40\nacres',
+        }),
+      );
+      final wrapped = [
+        for (final value in reading.values)
+          if (value.target != PlanField.planActivities) value,
+      ];
+      expect(wrapped, hasLength(6));
+      final amount = reading.practices.single.amount!;
+      for (final (value, why) in [
+        for (final value in wrapped) (value.value, value.why),
+        (amount.value, amount.why),
+      ]) {
+        expect((value, why), (null, ReadDoubts.severalLines));
+      }
+    });
+
     test("S14-3: a sum with an amount that couldn't be read starts "
         'unticked', () {
       final reading = readAnswers(

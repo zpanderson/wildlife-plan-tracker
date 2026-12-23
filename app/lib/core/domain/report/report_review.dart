@@ -161,13 +161,13 @@ const missingLabel = 'Missing';
 /// is asked.
 String missingLineLabel(MissingLine line, FormItem item) {
   if (line.root case final root?) {
-    return fieldLabel(root, item, parentLabel: _labelOver(root, item.fields));
+    return fieldLabel(root, item, parentLabel: labelOver(root, item.fields));
   }
   return line.group ?? line.words ?? item.title;
 }
 
 /// The nearest label above [field] among [fields]; null for none.
-String? _labelOver(FormFieldDef field, List<FormFieldDef> fields) {
+String? labelOver(FormFieldDef field, List<FormFieldDef> fields) {
   String? found;
   bool walk(List<FormFieldDef> fields, String? label) => fields.any((def) {
     if (def.fullKey == field.fullKey) {

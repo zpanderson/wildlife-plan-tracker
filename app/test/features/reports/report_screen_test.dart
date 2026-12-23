@@ -34,9 +34,13 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart'
     show CensusMethods, HarvestSexes;
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/census_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/harvest_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_advice.dart'
     show mapImageryAdvice;
@@ -1380,6 +1384,90 @@ void main() {
         find.text("2 answers copied from 2025 haven't been looked at."),
         findsOneWidget,
       );
+    });
+
+    group('S13-2: the lines the app fills this year', () {
+      const nest = 'pwd888.shelter.nest_boxes';
+      const brush = 'pwd888.habitat.brush_management.additional';
+      late ReviewWorld w;
+
+      /// 2026 with 12.5 acres of brush work and [bats] on the map, after a
+      /// 2025 that answered those lines and wrote about the brush.
+      Future<void> open(
+        WidgetTester tester, {
+        required int bats,
+        Map<String, String?> now = const {},
+      }) async {
+        w = ReviewWorld();
+        await w.seedRanch();
+        for (var i = 1; i <= bats; i++) {
+          await w.map.add(
+            w.ranch.id,
+            'Bat house $i',
+            PointGeometry(GeoPoint(30.75, -98 - i / 1000)),
+            type: MapFeatureType.batHouse,
+          );
+        }
+        await w.answer(2025, {
+          '$nest.bat_boxes': 'yes',
+          '$nest.bat_boxes.number': '5',
+          brush: 'Grubbed mesquite.',
+          'pwd888.part3.member': 'no',
+        });
+        await w.answer(2026, now);
+        await w.pump(tester);
+        await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+        await tapInReview(
+          tester,
+          find.byKey(const ValueKey('report-start-from')),
+        );
+      }
+
+      /// What 2026's form says on [key].
+      String line(WidgetTester tester, String key) => w
+          .container(tester)
+          .read(yearReportProvider((propertyId: w.ranch.id, year: 2026)))
+          .requireValue!
+          .filledForm[key]!
+          .value;
+
+      testWidgets('S13-2: "Start from 2025\'s answers" leaves the lines the '
+          'map fills, and copies the words a person wrote', (tester) async {
+        await open(tester, bats: 2);
+        expect(find.text('Copied 2 answers from 2025.'), findsOneWidget);
+        expect(await w.storedAnswers(2026), {
+          brush: ('Grubbed mesquite.', 2025),
+          'pwd888.part3.member': ('no', 2025),
+        });
+        expect(line(tester, '$nest.bat_boxes.number'), '2');
+        expect(line(tester, brush), 'Grubbed mesquite.', reason: 'own words');
+        expect(find.byKey(const ValueKey('report-start-offer')), findsNothing);
+      });
+
+      testWidgets("S13-2: with no such places on the map, last year's lines "
+          'are copied', (tester) async {
+        await open(tester, bats: 0);
+        expect(await w.storedAnswers(2026), {
+          brush: ('Grubbed mesquite.', 2025),
+          '$nest.bat_boxes': ('yes', 2025),
+          '$nest.bat_boxes.number': ('5', 2025),
+          'pwd888.part3.member': ('no', 2025),
+        });
+        expect(line(tester, '$nest.bat_boxes.number'), '5');
+      });
+
+      testWidgets('S13-2: an answer already typed this year stays, and a '
+          "number the map has isn't copied under a box unticked this year", (
+        tester,
+      ) async {
+        await open(tester, bats: 2, now: {'$nest.bat_boxes': 'no'});
+        expect(await w.storedAnswers(2026), {
+          brush: ('Grubbed mesquite.', 2025),
+          '$nest.bat_boxes': ('no', null),
+          'pwd888.part3.member': ('no', 2025),
+        });
+        expect(line(tester, '$nest.bat_boxes.number'), isEmpty);
+      });
     });
 
     testWidgets('S06-9 AC4: one answer copied says "Copied 1 answer from '

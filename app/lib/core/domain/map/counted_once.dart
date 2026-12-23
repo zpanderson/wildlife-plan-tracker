@@ -85,6 +85,35 @@ final class CountedYear {
   /// says where and isn't counted once.
   List<PlaceWork> workAt(String practiceKey, String placeId) =>
       _work[practiceKey]?[placeId] ?? const [];
+
+  /// Whether [place], picked for practice [practiceKey]'s work on [date],
+  /// would add nothing to the year: entries other than [entryId], the one
+  /// it is picked for, already count it for as much. [picks] is what the
+  /// practice picks, in its unit. False when that can't be known, and for a
+  /// plot that has grown past what they count.
+  bool countsAlready(
+    String practiceKey,
+    NamedFeature place, {
+    required PracticePlaces picks,
+    required DateTime date,
+    String? entryId,
+  }) {
+    final measure = picks.measure;
+    if (measure == null || !picks.types.contains(place.info.type)) return false;
+    // A deleted place keeps only its last shape, as [_EntryPlaces] has it.
+    if (place.deleted && measure != PlaceMeasure.count) return false;
+    final adds = placeMeasureOn(measure, place, date);
+    if (adds == null) return false;
+    final inUnit = {
+      for (final entry in entries)
+        if (entry.unit == measure.unit && entry.id != entryId) entry.id,
+    };
+    return workAt(practiceKey, place.info.id).any(
+      (work) =>
+          inUnit.contains(work.entryId) &&
+          (placeMeasureOn(measure, place, work.date) ?? 0) >= adds,
+    );
+  }
 }
 
 /// [entries] as they count toward [year], from the places of those whose

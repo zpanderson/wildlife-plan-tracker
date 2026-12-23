@@ -491,6 +491,100 @@ void main() {
     expect(counted.entries.first.amount, 2, reason: 'its own line');
   });
 
+  group('S13-2: whether a place picked again would add nothing', () {
+    final north = _place('North', shape: _plot(2));
+    // Two acres until June 1, then three.
+    final grown = _place(
+      'Grown',
+      was: [(null, _plot(2)), (DateTime.utc(2026, 6), _plot(3))],
+    );
+
+    /// Whether [place] would add nothing on [date], beside [entries] that
+    /// each picked it.
+    bool again(
+      NamedFeature place,
+      List<EntryInfo> entries, {
+      required DateTime date,
+      PracticePlaces? picks,
+      String practice = 'plots',
+      String? entryId,
+    }) =>
+        countedOnce(entries, {
+          for (final entry in entries)
+            if (entry.id != 'typed') entry.id: _at([place], picks),
+        }, year: 2026).countsAlready(
+          practice,
+          place,
+          picks: picks ?? _plots,
+          date: date,
+          entryId: entryId,
+        );
+
+    test('S13-2: yes for a place already counted for the practice, before or '
+        'after that day', () {
+      final entries = [_entry('may', _may, 2)];
+      expect(again(north, entries, date: _aug), isTrue);
+      expect(again(north, entries, date: _jan), isTrue);
+      expect(
+        again(
+          _box(1),
+          [_entry('jan', _jan, 1, unit: PracticeUnit.each)],
+          date: _aug,
+          picks: _boxes,
+        ),
+        isTrue,
+      );
+    });
+
+    test("S13-2: no for the edited entry's own places, another practice's, a "
+        "typed amount's and one never worked", () {
+      final entries = [_entry('may', _may, 2)];
+      expect(again(north, entries, date: _aug, entryId: 'may'), isFalse);
+      expect(again(north, entries, date: _aug, practice: 'cool'), isFalse);
+      expect(again(north, [_entry('typed', _may, 2)], date: _aug), isFalse);
+      expect(again(north, const [], date: _aug), isFalse);
+      // A second entry counts it all the same.
+      expect(
+        again(
+          north,
+          [...entries, _entry('jan', _jan, 2)],
+          date: _aug,
+          entryId: 'may',
+        ),
+        isTrue,
+      );
+    });
+
+    test('S13-2: a plot that has grown since would add its new ground; '
+        'worked at that size, or picked for a day before, it would not', () {
+      expect(again(grown, [_entry('may', _may, 2)], date: _aug), isFalse);
+      expect(again(grown, [_entry('aug', _aug, 3)], date: _aug), isTrue);
+      expect(again(grown, [_entry('aug', _aug, 3)], date: _jan), isTrue);
+    });
+
+    test("S13-2: no when the map doesn't measure the practice or the place, "
+        'or the entry counted in another unit', () {
+      final entries = [_entry('may', _may, 2)];
+      final where = PracticePlaces(types: const [MapFeatureType.foodPlot]);
+      expect(again(north, entries, date: _aug, picks: where), isFalse);
+      expect(again(north, entries, date: _aug, picks: _fence), isFalse);
+      expect(
+        again(
+          _place('Gone', shape: _plot(2), deleted: true),
+          entries,
+          date: _aug,
+        ),
+        isFalse,
+      );
+      expect(
+        again(north, [
+          _entry('may', _may, 1, unit: PracticeUnit.each),
+        ], date: _aug),
+        isFalse,
+      );
+    });
+  });
+
   test("S13-1: an entry's practice is found in the plan and asked of the "
       "catalog in the entry's own unit", () {
     final asked = <(String?, PracticeUnit?)>[];

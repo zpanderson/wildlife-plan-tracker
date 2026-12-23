@@ -971,11 +971,8 @@ void main() {
 
   group('S07-14 AC5: a copied census answer that differs from this year\'s '
       'records', () {
-    test('S07-14 AC5: "Copied from 2025: "7.7 miles". This year\'s counts '
-        'give "7.70 miles"." for each census blank whose copied answer '
-        "differs from the app's value; nothing for one that agrees, one "
-        'not copied, a box, or a blank the app has nothing for; the copied '
-        'answer still prints (D50)', () {
+    test("S07-14 AC5, D13-1: this year's counts print over it, with no note; "
+        'a copied answer the app has nothing for prints', () {
       final spotlight = planPractice(
         'spot',
         Activity.census,
@@ -1017,24 +1014,50 @@ void main() {
         },
       );
       final filled = report.filledForm;
-      expect(filled[_k('census.spotlight.route_length')]!.value, '7.7 miles');
-      final advice = reportAdvice(report, today: reportToday);
-      final differs = [
-        for (final a in advice)
-          if (a.text.startsWith('Copied from ')) a,
-      ];
-      expect(differs, [
-        const Advice.note(
-          'Copied from 2025: "7.7 miles". This year\'s counts give "7.70 '
-          'miles".',
-        ),
-      ]);
-      // After the note on copied answers not yet looked at; none blocks.
+      final route = filled[_k('census.spotlight.route_length')]!;
+      expect((route.value, route.copiedFromYear), ('7.70 miles', null));
+      final feeders = filled[_k('census.incidental.feeders')]!;
+      expect((feeders.value, feeders.copiedFromYear), ('yes', 2025));
       expect(
-        advice.indexWhere((a) => a.text.contains('copied from 2025')),
-        lessThan(advice.indexOf(differs.single)),
+        reportAdvice(
+          report,
+          today: reportToday,
+        ).where((a) => a.text.startsWith('Copied from ')),
+        isEmpty,
       );
     });
+  });
+
+  test('S14-10: a number from the map lower than the copied answer it '
+      'replaced: one note with both; none for one as high, one typed, or one '
+      'under a box a person unticked', () {
+    final boxes = _k('shelter.nest_boxes.cavity');
+    final bats = _k('shelter.nest_boxes.bat_boxes');
+    List<String> notes({
+      Map<String, int> copiedFrom = const {},
+      Map<String, String?> answers = const {},
+    }) => [
+      for (final advice in reportAdvice(
+        reportOf(
+          features: [
+            mapFeature('n', MapFeatureType.nestBox, 1),
+            mapFeature('b', MapFeatureType.batHouse, 1),
+          ],
+          answers: {'$boxes.number': '10', '$bats.number': '1', ...answers},
+          copiedFrom: copiedFrom,
+        ),
+        today: reportToday,
+      ))
+        if (advice.text.contains('from your map')) advice.text,
+    ];
+    final copied = {'$boxes.number': 2025, '$bats.number': 2025};
+    expect(notes(copiedFrom: copied), [
+      'Nest boxes, "Cavity type": the form says 1, from your map. The answer '
+          "copied from 2025 was 10. If some aren't on the map yet, add them, "
+          'or type the number on the form.',
+    ]);
+    expect(notes(), isEmpty);
+    expect(notes(copiedFrom: copied, answers: {boxes: answerNo}), isEmpty);
   });
 
   test("S13-3: the map page's imagery isn't on the phone: a note, only when "

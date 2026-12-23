@@ -176,34 +176,46 @@ final earlierAnswersYearProvider = StreamProvider.autoDispose
 /// The year "Start from 2025's answers" offers (S06-9 AC4, S10-6): that
 /// one, while copying it would fill at least one field
 /// (`ReportService.yearToStartFrom`); null otherwise. Worked out again
-/// whenever the answers change.
-final startFromYearProvider = StreamProvider.autoDispose
-    .family<int?, PropertyYear>(
-      (ref, key) => _watchAnswers(
-        ref,
-        (service, form) =>
-            service.yearToStartFrom(form, key.propertyId, key.year),
-      ),
-      retry: (_, _) => null,
-    );
+/// whenever the report changes: a line the app fills isn't copied (S13-2).
+final startFromYearProvider = FutureProvider.autoDispose
+    .family<int?, PropertyYear>((ref, key) async {
+      final service = ref.watch(reportServiceProvider);
+      final report = await ref.watch(yearReportProvider(key).future);
+      if (report == null) return null;
+      return service.yearToStartFrom(
+        report.form,
+        key.propertyId,
+        key.year,
+        appFilled: appFilledIn(report),
+      );
+    }, retry: (_, _) => null);
 
 /// What an item's editor offers to fill in from an earlier year (S11-1;
 /// `ReportService.earlierAnswersTo`): null while the year has an answer for
-/// the item, or no earlier year has. Worked out again whenever the answers
-/// change.
-final earlierItemAnswersProvider = StreamProvider.autoDispose
-    .family<EarlierAnswers?, ({String propertyId, int year, String itemKey})>(
-      (ref, key) => _watchAnswers(
-        ref,
-        (service, form) => service.earlierAnswersTo(
-          form,
-          key.propertyId,
-          key.year,
-          itemFieldKeys(form, key.itemKey),
-        ),
-      ),
-      retry: (_, _) => null,
-    );
+/// the item, or no earlier year has one for a line the app leaves blank
+/// (S13-2). Worked out again whenever the report changes.
+final earlierItemAnswersProvider = FutureProvider.autoDispose
+    .family<EarlierAnswers?, ({String propertyId, int year, String itemKey})>((
+      ref,
+      key,
+    ) async {
+      final service = ref.watch(reportServiceProvider);
+      final report = await ref.watch(
+        yearReportProvider((propertyId: key.propertyId, year: key.year)).future,
+      );
+      if (report == null) return null;
+      return service.earlierAnswersTo(
+        report.form,
+        key.propertyId,
+        key.year,
+        itemFieldKeys(report.form, key.itemKey),
+        appFilled: appFilledIn(report),
+      );
+    }, retry: (_, _) => null);
+
+/// What the app fills in [report], as a copy asks it (S13-2).
+AppFilledKeys appFilledIn(YearReport report) =>
+    (placing) => appFilledKeys(report, placing: placing);
 
 /// [read] now and whenever the report's answers change, once the form's
 /// file is loaded; a form that can't be loaded is the error.

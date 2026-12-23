@@ -50,6 +50,7 @@ PlacedAnswers? placeAnswers(PlanForm form, PlanAnswers answers) =>
 
 PlacedAnswers _placeFound(PlanForm form, PlanAnswers answers) {
   final parts = {for (final part in form.parts) part.key: part};
+  final read = {for (final answer in answers.fields) answer.number};
   final count = form.fields.length;
   return PlacedAnswers(
     texts: {
@@ -71,6 +72,18 @@ PlacedAnswers _placeFound(PlanForm form, PlanAnswers answers) {
               },
             ),
           ),
+    ],
+    partsNotRead: [
+      for (final part in form.parts)
+        if ([
+              for (final field in form.fields)
+                if (field.part == part.key &&
+                    field.kind != PlanFormFieldKind.hidden)
+                  field.number,
+            ]
+            case final fields
+            when fields.isNotEmpty && !fields.any(read.contains))
+          part,
     ],
   );
 }
