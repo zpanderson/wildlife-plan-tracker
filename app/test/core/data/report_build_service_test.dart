@@ -13,6 +13,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -30,6 +31,8 @@ import 'package:wildlife_plan_tracker/core/data/write/stamp.dart' show newId;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/tile_math.dart'
+    show TileId;
 import 'package:wildlife_plan_tracker/core/domain/photos/display_copy.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_type.dart';
@@ -38,7 +41,9 @@ import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_advice.dart'
     show mailSizeLimitBytes;
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_map.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
+import 'package:wildlife_plan_tracker/core/map/map_page_imagery.dart';
 import 'package:wildlife_plan_tracker/core/platform/display_copy_maker.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
@@ -55,6 +60,7 @@ import '../../support/pdf_page_fakes.dart';
 import '../../support/report_build_fakes.dart';
 import '../../support/report_copy_fakes.dart';
 import '../../support/report_fixtures.dart';
+import '../../support/report_map_fixtures.dart';
 import '../../support/test_app.dart' show diskReferences, diskSpeciesCatalog;
 import 'data_test_helpers.dart';
 
@@ -87,6 +93,7 @@ void main() {
     Duration? timeLimit,
     ReportCopiesMaker? copies,
     PdfPages? pdfPages,
+    MapTilesGetter? mapTiles,
   }) => testReportBuildService(
     data.db,
     store: store,
@@ -95,6 +102,7 @@ void main() {
     clock: data.stamps.clock,
     timeLimit: timeLimit ?? const Duration(minutes: 3),
     copies: copies,
+    mapTiles: mapTiles,
     attachedPdfs: pdfPages == null
         ? null
         : ReportAttachedPdfs(store: store, pages: pdfPages),
@@ -783,6 +791,78 @@ void main() {
       expect(row.sizeBytes, lessThan(mailSizeLimitBytes));
       expect(filesUnder(work), isEmpty);
     }, timeout: const Timeout(Duration(minutes: 4)));
+  });
+
+  group("S13-3: the map page's tiles", () {
+    /// The JPEG pictures of the one built file.
+    Future<List<Uint8List>> jpegsBuilt(MapTilesGetter? mapTiles) async {
+      final outcome = await service(
+        renderer: const PdfReportRenderer(),
+        mapTiles: mapTiles,
+      ).start(reportBuildRequest(ranch.id)).outcome;
+      expect(outcome, isA<ReportBuilt>(), reason: _why(outcome));
+      final pdf = PdfBytes(
+        File(p.join(root.path, filesUnder(root).single)).readAsBytesSync(),
+      );
+      return [
+        for (final image in pdf.images.values)
+          if (image.head.contains('/DCTDecode')) image.data!,
+      ];
+    }
+
+    MapPageTiles tilesOf(ReportMap map) {
+      final bytes = <TileId, Uint8List>{
+        for (final (i, tile) in ranchImagery().tilesFor(map).indexed)
+          tile: headerJpeg(256, 256, payload: 64, seed: i + 1),
+      };
+      return MapPageTiles(ranchImagery(bytes.keys), bytes);
+    }
+
+    test('S13-3: they are got before the render and are in the PDF', () async {
+      await data.properties.setBoundary(ranch.id, ranchBoundary);
+      ReportMap? asked;
+      final jpegs = await jpegsBuilt((map, {stopped}) async {
+        asked = map;
+        return tilesOf(map);
+      });
+      expect(asked!.boundary, isNotNull);
+      expect(jpegs, hasLength(ranchImagery().tilesFor(asked!).length));
+    });
+
+    test('S13-3: with none to be had, the report is built all the '
+        'same', () async {
+      await data.properties.setBoundary(ranch.id, ranchBoundary);
+      expect(await jpegsBuilt((_, {stopped}) async => null), isEmpty);
+    });
+
+    test('S13-3: a year with nothing on the map asks for none', () async {
+      var asked = 0;
+      await jpegsBuilt((_, {stopped}) async {
+        asked++;
+        return null;
+      });
+      expect(asked, 0);
+    });
+
+    test('S13-3: "Stop" while they are got ends the build: they are told, '
+        'and nothing is kept', () async {
+      await data.properties.setBoundary(ranch.id, ranchBoundary);
+      final asked = Completer<void>();
+      final running = service(
+        mapTiles: (map, {stopped}) async {
+          asked.complete();
+          await stopped;
+          return null;
+        },
+      ).start(reportBuildRequest(ranch.id));
+      await asked.future;
+      running.stop();
+      expect(
+        await running.outcome.timeout(const Duration(seconds: 10)),
+        isA<ReportBuildStopped>(),
+      );
+      await expectNothingKept();
+    });
   });
 
   group('S06-13 AC3: a second build of the same year', () {

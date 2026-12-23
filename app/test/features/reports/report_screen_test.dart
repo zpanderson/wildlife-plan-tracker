@@ -38,6 +38,8 @@ import 'package:wildlife_plan_tracker/core/domain/report/census_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/harvest_columns.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_advice.dart'
+    show mapImageryAdvice;
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart'
     show answersSaveFailedMessage;
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart'
@@ -47,6 +49,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_reposit
 import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart'
     show sourceLinkLabel;
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
+import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/csv_export.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
@@ -55,6 +58,7 @@ import '../../support/census_form_helpers.dart'
 import '../../support/csv_export_fakes.dart';
 import '../../support/late_answer_scan.dart';
 import '../../support/photo_widget_helpers.dart' show preparedPhoto;
+import '../../support/report_map_fixtures.dart' show ranchBoundary;
 import '../../support/report_review_helpers.dart';
 import '../../support/source_links.dart';
 import '../../support/test_app.dart';
@@ -785,6 +789,62 @@ void main() {
     });
   });
 
+  group("S13-3: the map page's imagery, before a build", () {
+    Future<ReviewWorld> openWith(
+      WidgetTester tester, {
+      required bool onPhone,
+      bool boundary = true,
+    }) async {
+      final w = ReviewWorld();
+      await w.seedRanch();
+      if (boundary) {
+        await w.app.properties.setBoundary(w.ranch.id, ranchBoundary);
+      }
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...w.overrides,
+            mapPageImageryOnPhoneProvider.overrideWith(
+              (ref, key) async => onPhone,
+            ),
+          ],
+          child: const WildlifePlanTrackerApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      return w;
+    }
+
+    final save = find.descendant(
+      of: advice(),
+      matching: find.widgetWithText(OutlinedButton, 'Save imagery'),
+    );
+
+    testWidgets('S13-3: missing, it is said with "Save imagery", which opens '
+        'Property details', (tester) async {
+      await openWith(tester, onPhone: false);
+      expect(textsIn(tester, advice()), contains(mapImageryAdvice.text));
+      await showInReview(tester, save);
+      expect(tester.getSize(save).height, greaterThanOrEqualTo(48));
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.byType(PropertyDetailsScreen), findsOneWidget);
+    });
+
+    testWidgets('S13-3: with no boundary there is nothing to save, so no '
+        'button', (tester) async {
+      await openWith(tester, onPhone: false, boundary: false);
+      expect(textsIn(tester, advice()), contains(mapImageryAdvice.text));
+      expect(save, findsNothing);
+    });
+
+    testWidgets('S13-3: on the phone, nothing is said', (tester) async {
+      await openWith(tester, onPhone: true);
+      expect(textsIn(tester, advice()), isNot(contains(mapImageryAdvice.text)));
+    });
+  });
+
   group('S06-8 AC6: "The package"', () {
     testWidgets('S06-8 AC6: its sections, how many photos and documents, and '
         'about how big the PDF will be', (tester) async {
@@ -826,13 +886,13 @@ void main() {
       expect(
         find.text(
           'Sections: Form, Cover and index, Summary, Work by activity, '
-          'Photos, Supporting documents',
+          'Map, Photos, Supporting documents',
         ),
         findsOneWidget,
       );
       expect(find.text('10 photos, 1 document'), findsOneWidget);
       // 150 KB, 250 KB a photo and, since PDFs go in, the PDF's stored
-      // 1.2 MB (S06-25): 3.85 MB.
+      // 1.2 MB (S06-25), and the map page's 600 KB (S13-3): 4.45 MB.
       expect(find.text('About 4 MB'), findsOneWidget);
     });
 
@@ -843,7 +903,8 @@ void main() {
       expect(w.ranch.name, 'Home Ranch');
       await showInReview(tester, find.byKey(const ValueKey('report-package')));
       expect(
-        find.text('Sections: Form, Cover and index, Summary'),
+        // The feeder of the seed was there in 2025 too (S13-3).
+        find.text('Sections: Form, Cover and index, Summary, Map'),
         findsOneWidget,
       );
       expect(find.text('0 photos, 0 documents'), findsOneWidget);
@@ -1045,22 +1106,23 @@ void main() {
     }
 
     const tooBig =
-        'The PDF will be about 23 MB. Many mail services refuse files over '
+        'The PDF will be about 24 MB. Many mail services refuse files over '
         '20 MB.';
 
-    testWidgets('S06-25 AC5: with PDFs going in, "About 23 MB" and "The PDF '
-        'will be about 23 MB."', (tester) async {
+    testWidgets('S06-25 AC5: with PDFs going in, "About 24 MB" and "The PDF '
+        'will be about 24 MB."', (tester) async {
       await openYear(tester, noPdfPages: false);
       expect(textsIn(tester, advice()), contains(tooBig));
       await showInReview(tester, find.byKey(const ValueKey('report-package')));
       expect(find.text('4 photos, 2 documents'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('package-size'))).data,
-        'About 23 MB',
+        // The map page's 600 KB too (S13-3).
+        'About 24 MB',
       );
     });
 
-    testWidgets('S06-25 AC5: with NoPdfPages, "About 1 MB" and no size '
+    testWidgets('S06-25 AC5: with NoPdfPages, "About 2 MB" and no size '
         'advice', (tester) async {
       await openYear(tester, noPdfPages: true);
       final texts = textsIn(tester, advice());
@@ -1070,7 +1132,7 @@ void main() {
       expect(find.text('4 photos, 2 documents'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('package-size'))).data,
-        'About 1 MB',
+        'About 2 MB',
       );
     });
   });

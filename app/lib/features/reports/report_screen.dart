@@ -505,6 +505,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       longAnswers: pages == null ? 0 : longAnswerCount(pages),
       pdfBytes: estimatedPdfBytes(report, pdfsGoIn: pdfsGoIn),
       pdfsGoIn: pdfsGoIn,
+      mapImageryMissing:
+          ref.watch(mapPageImageryOnPhoneProvider(key)).value == false,
     );
     final router = GoRouter.of(context);
     // "Built reports" is at the top once a PDF exists for the year (S08-11
@@ -539,6 +541,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
               AppRoutes.missingDetails(widget.propertyId, report.year),
             ),
           ),
+          // Saving needs a boundary (S03-28 AC4).
+          if (report.boundary.area != null)
+            mapImageryAdvice: (
+              label: saveImageryLabel,
+              onPressed: () =>
+                  router.push(AppRoutes.propertyDetails(widget.propertyId)),
+            ),
         },
       ),
       _heading(context, theFormTitle),

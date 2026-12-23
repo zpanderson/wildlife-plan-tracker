@@ -335,6 +335,8 @@ void main() {
       expect(lib.feetTexts, {
         ...accuracyTexts,
         'core/domain/map/geometry.dart lengthLabel',
+        // S13-3 (2026-12-23): the report map's scale bar, a length too.
+        'core/domain/map/map_fit.dart scaleBarLabel',
       });
     }, timeout: const Timeout(Duration(minutes: 5)));
 

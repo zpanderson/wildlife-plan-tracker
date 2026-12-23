@@ -91,7 +91,7 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 /// empty lines, the lines logged work leaves blank (S10-6), owners' other addresses, a past year, copied answers,
 /// copied census answers that differ from this year's records (S07-14),
 /// practices with several candidate items, the census advice (S07-13
-/// AC9), photos and documents, the
+/// AC9), photos and documents, the map page's imagery (S13-3), the
 /// characters that won't print, the PDF's size, the form's length, and the
 /// form's revision, always last.
 ///
@@ -104,7 +104,8 @@ const partOneAddIt = 'Add it in Property details, or type it here.';
 /// built file's when [built]. [pdfsGoIn] is whether the build puts attached
 /// PDFs' pages in (S06-15 AC8: the app's PDF reader is PDFium's); then
 /// only the other documents that can't go in (Word, ODT, RTF and text
-/// files) are counted as "Sent separately".
+/// files) are counted as "Sent separately". [mapImageryMissing] is whether
+/// the map page would have no imagery without a signal.
 List<Advice> reportAdvice(
   YearReport report, {
   required DateTime today,
@@ -114,6 +115,7 @@ List<Advice> reportAdvice(
   int? pdfBytes,
   bool built = false,
   bool pdfsGoIn = false,
+  bool mapImageryMissing = false,
 }) {
   final filled = report.filledForm;
   final year = report.year;
@@ -154,6 +156,7 @@ List<Advice> reportAdvice(
     ...?report.census?.advice,
     ?_photos(report),
     ..._documents(report, pdfsGoIn: pdfsGoIn),
+    if (mapImageryMissing && report.map != null) mapImageryAdvice,
     ?_unprintable(unprintable),
     ?_size(pdfBytes, built: built),
     ?_length(formPages, longAnswers),
@@ -305,6 +308,13 @@ List<Advice> _copiedDiffers(FilledForm filled) => [
         '"${field.appValue}".',
       ),
 ];
+
+/// Before a build whose map page lacks imagery on this phone (S13-3;
+/// map-work.md 4.6): the build gets it when it can.
+const mapImageryAdvice = Advice.note(
+  "The map page's aerial imagery isn't on this phone yet. Building the PDF "
+  "gets it if you're online. If not, the map prints without it.",
+);
 
 Advice? _photos(YearReport report) {
   final missing = report.photos.where((photo) => photo.isMissing).length;

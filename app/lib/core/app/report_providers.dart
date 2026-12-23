@@ -30,6 +30,9 @@ import '../domain/report/printable_text.dart';
 import '../domain/report/report_layout.dart';
 import '../domain/report/setup_lines.dart';
 import '../domain/report/year_report.dart';
+import '../map/imagery_saver.dart';
+import '../map/map_page_imagery.dart';
+import '../map/map_providers.dart';
 import '../platform/display_copy_maker.dart';
 import '../platform/image_size_reader.dart';
 import '../platform/pdf_pages.dart';
@@ -63,6 +66,7 @@ List<ResultSetImplementation<dynamic, dynamic>> reportTables(AppDatabase db) =>
       db.harvestRecords,
       db.routeVisibility,
       db.propertySpecies,
+      db.mapSymbolChoices,
     ];
 
 /// The year's report for a property and a year (S06-5; D51, D52): read by
@@ -230,6 +234,26 @@ final reportRendererProvider = Provider<ReportRenderer>(
 Future<Directory> reportBuildFolder() async =>
     Directory(p.join((await getTemporaryDirectory()).path, 'report-builds'));
 
+/// Gets the map page's tiles (S13-3), from the tile store every map uses.
+final mapPageImageryProvider = Provider<MapPageImagery>(
+  (ref) => MapPageImagery(
+    store: ref.watch(tileStoreProvider),
+    downloader: ref.watch(imageryDownloaderProvider),
+    layer: () async => (await ref.read(baseLayersProvider.future)).defaultLayer,
+  ),
+);
+
+/// Whether the year's map page would have imagery with no signal (S13-3):
+/// what the review says before a build. True with no map page. Looked at
+/// again when the report changes and when a save of imagery starts or ends.
+final mapPageImageryOnPhoneProvider = FutureProvider.autoDispose
+    .family<bool, PropertyYear>((ref, key) async {
+      final map = ref.watch(yearReportProvider(key)).value?.map;
+      ref.watch(imagerySaverProvider.select((saving) => saving?.running));
+      if (map == null) return true;
+      return ref.watch(mapPageImageryProvider).isOnPhone(map);
+    }, retry: (_, _) => null);
+
 /// Starts the year's PDF builds (S06-13; design 6.8). Widget tests
 /// override it with a fake.
 final reportBuilderProvider = Provider<ReportBuilder>(
@@ -253,6 +277,7 @@ final reportBuilderProvider = Provider<ReportBuilder>(
       store: ref.watch(fileStoreProvider),
       pages: ref.watch(pdfPagesProvider),
     ),
+    mapTiles: ref.watch(mapPageImageryProvider).tilesFor,
     lock: ref.watch(storeLockProvider),
   ),
 );

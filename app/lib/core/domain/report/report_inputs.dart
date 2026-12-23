@@ -18,6 +18,7 @@ import '../map/boundary.dart';
 import '../map/geo_point.dart';
 import '../map/map_feature.dart';
 import '../map/placement.dart';
+import '../map/symbol_library.dart' show SymbolChoices;
 import '../photos/photo_labels.dart';
 import '../practice_progress.dart';
 import 'form_definition.dart';
@@ -298,6 +299,7 @@ final class ReportInputs {
     Iterable<ReportEntry> entries = const [],
     Iterable<CompletionInfo> completions = const [],
     Iterable<ReportFeature> features = const [],
+    required this.symbolChoices,
     this.boundary = const BoundaryReading.none(),
     Iterable<Placement> boundaryRows = const [],
     Iterable<ReportPhoto> photos = const [],
@@ -352,6 +354,9 @@ final class ReportInputs {
   /// The property's map features, deleted ones included, each with its
   /// live placements: the year's map is worked out from them (D37).
   final List<ReportFeature> features;
+
+  /// The property's own map icons (O31, D26): the map page draws them.
+  final SymbolChoices symbolChoices;
 
   /// The property's stored boundary (today's) and its live boundary rows:
   /// the boundary on a date is worked out from them (D37).

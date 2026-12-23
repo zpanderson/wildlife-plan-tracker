@@ -9,11 +9,15 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:wildlife_plan_tracker/core/domain/map/tile_math.dart'
+    show TileId;
 import 'package:wildlife_plan_tracker/core/domain/photos/display_copy.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/font_metrics.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_layout.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_layout.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_map.dart'
+    show MapImagery;
 import 'package:wildlife_plan_tracker/core/domain/report/report_properties.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/platform/display_copy_maker.dart';
@@ -152,6 +156,8 @@ RenderJob reportRenderJob(
   ReportImages images = ReportImages.none,
   String appVersion = '0.6.0+7',
   Map<String, int> attachedPdfs = const {},
+  MapImagery? mapImagery,
+  Map<TileId, Uint8List> mapTiles = const {},
 }) {
   final form = layoutForm(report.form, report.filledForm.printedValues, fonts);
   return RenderJob(
@@ -173,7 +179,9 @@ RenderJob reportRenderJob(
       fonts: fonts,
       appVersion: appVersion,
       attachedPdfs: attachedPdfs,
+      mapImagery: mapImagery,
     ),
     images: images,
+    mapTiles: mapTiles,
   );
 }

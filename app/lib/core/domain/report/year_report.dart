@@ -24,6 +24,7 @@ import '../map/map_feature.dart';
 import '../map/map_shown.dart';
 import '../map/placements.dart' show addDays;
 import '../map/map_views.dart';
+import '../map/symbol_library.dart' show SymbolChoices;
 import '../photos/photo_location.dart';
 import '../plan_document.dart';
 import '../plan_rules.dart';
@@ -33,6 +34,7 @@ import 'census_section.dart';
 import 'entry_columns.dart';
 import 'form_definition.dart';
 import 'report_inputs.dart';
+import 'report_map.dart';
 
 /// The package's sections, by permanent key (D6, D52; design 6.5): the
 /// [name] is what `reports.sections` stores. In design 6.7's order; census,
@@ -54,7 +56,7 @@ enum ReportSection {
   /// records (S07-13; RPT-2 section 5).
   census,
 
-  /// The year's map (RPT-6, later).
+  /// The year's map (RPT-6, S13-3).
   map,
 
   /// The photo appendix.
@@ -230,6 +232,7 @@ final class YearReport {
     required Iterable<ReportDocumentItem> documents,
     required Iterable<MapFeatureInfo> mapFeatures,
     required this.boundary,
+    required this.symbolChoices,
     Iterable<ReportOwner> owners = const [],
     this.census,
     this.entryDetails = const {},
@@ -314,6 +317,19 @@ final class YearReport {
   /// The boundary on the year's map (`boundaryIn`, D37).
   final BoundaryReading boundary;
 
+  /// The property's own map icons (D26).
+  final SymbolChoices symbolChoices;
+
+  /// The map page (S13-3; D93), with the places an entry of the year is
+  /// linked to marked as worked; null when there is nothing to draw (D52).
+  late final ReportMap? map = reportMapOf(
+    year: year,
+    boundary: boundary.area,
+    features: mapFeatures,
+    workedIds: {for (final entry in workEntries) ...entry.entry.featureIds},
+    choices: symbolChoices,
+  );
+
   /// Today's live owners, in the property's order, with their mailing
   /// addresses and phones: Part I's lines (S06-6, design 7).
   final List<ReportOwner> owners;
@@ -329,14 +345,15 @@ final class YearReport {
   final WorkDetails? workDetails;
 
   /// The package's sections, in order (design 6.7): the form and the cover
-  /// always; the summary with a plan in effect; the work, census, photos
-  /// and documents when there is any. The map and expenses are absent.
+  /// always; the summary with a plan in effect; the work, census, map, photos
+  /// and documents when there is any. Expenses are absent.
   List<ReportSection> get sections => [
     ReportSection.form,
     ReportSection.cover,
     if (summary != null) ReportSection.summary,
     if (work.isNotEmpty) ReportSection.work,
     if (census != null) ReportSection.census,
+    if (map != null) ReportSection.map,
     if (photos.isNotEmpty) ReportSection.photos,
     if (documents.isNotEmpty) ReportSection.documents,
   ];
@@ -579,6 +596,7 @@ YearReport buildYearReport(
       today: inputs.boundary,
       rows: inputs.boundaryRows,
     ),
+    symbolChoices: inputs.symbolChoices,
     owners: inputs.owners,
     census: census,
     entryDetails: inputs.entryDetails,

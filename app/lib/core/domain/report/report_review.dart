@@ -200,6 +200,10 @@ int missingLineCount(FilledForm filled) =>
   total: lines.length,
 );
 
+/// Opens Property details, where the imagery is saved, from the advice
+/// about the map page (S13-3; D20).
+const saveImageryLabel = 'Save imagery';
+
 /// Opens [missingDetailsTitle] from the advice (S10-6).
 const addDetailsLabel = 'Add details';
 
@@ -301,11 +305,16 @@ int longAnswerCount(FormPages pages) =>
 const photoBytesEstimate = 250 * 1000;
 const baseBytesEstimate = 150 * 1000;
 
+/// The map page's imagery (S13-3): about 30 tiles of 20 KB, which go in as
+/// they are.
+const mapBytesEstimate = 600 * 1000;
+
 /// The PDF's estimated size for [report], in bytes: "The package"'s
 /// "About N MB" and the advice's size before a build, both from here
 /// (S06-25 AC5).
 ///
-/// [baseBytesEstimate], [photoBytesEstimate] for each photo and each image
+/// [baseBytesEstimate], [mapBytesEstimate] when there is a map page,
+/// [photoBytesEstimate] for each photo and each image
 /// document on this phone (it prints as a page, copied as a photo is,
 /// S06-12 AC6), and, when [pdfsGoIn] (`pdfsGoInProvider`, S06-15 AC8),
 /// the stored size of each attached PDF whose pages a build tries to put
@@ -319,6 +328,7 @@ int estimatedPdfBytes(YearReport report, {required bool pdfsGoIn}) {
       .length;
   var bytes =
       baseBytesEstimate +
+      (report.map == null ? 0 : mapBytesEstimate) +
       photoBytesEstimate * (report.photos.length + imageDocuments);
   if (pdfsGoIn) {
     for (final pdf in attachablePdfs(report)) {
@@ -332,7 +342,7 @@ int estimatedPdfBytes(YearReport report, {required bool pdfsGoIn}) {
 }
 
 /// A section's name in "The package" (S06-8 AC6; S07-13: "Census"); null
-/// for the sections no report has yet (the map, expenses).
+/// for the section no report has yet (expenses).
 String? packageSectionName(ReportSection section) => switch (section) {
   ReportSection.form => 'Form',
   ReportSection.cover => 'Cover and index',
@@ -341,7 +351,8 @@ String? packageSectionName(ReportSection section) => switch (section) {
   ReportSection.photos => 'Photos',
   ReportSection.documents => 'Supporting documents',
   ReportSection.census => 'Census',
-  ReportSection.map || ReportSection.expenses => null,
+  ReportSection.map => 'Map',
+  ReportSection.expenses => null,
 };
 
 /// "Sections: Form, Cover and index, Summary, Work by activity, Photos,

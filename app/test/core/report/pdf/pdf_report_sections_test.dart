@@ -879,7 +879,8 @@ void main() {
 
   group('S06-12: pictures go in as their JPEG bytes', () {
     test('S06-12: core/report/pdf/ makes pictures with PdfImage.jpegStream '
-        'only, but for the form\'s logo; nothing in lib/ uses '
+        'only, but for the form\'s logo and the map\'s tiles; '
+        'nothing in lib/ uses '
         'pw.MemoryImage or PdfImage.jpeg', () {
       final uses = <String>[];
       for (final MapEntry(key: path, value: source) in libSources(
@@ -895,6 +896,10 @@ void main() {
       }
       expect(uses, [
         'core/report/pdf/pdf_form_pages.dart file',
+        // S13-3 (2026-12-23): a tile may be a PNG, which `file` decodes; a
+        // JPEG tile still goes in as its bytes (the test in
+        // pdf_map_figure_test.dart).
+        'core/report/pdf/pdf_map_figure.dart file',
         'core/report/pdf/pdf_report_sections.dart jpegStream',
       ]);
     });

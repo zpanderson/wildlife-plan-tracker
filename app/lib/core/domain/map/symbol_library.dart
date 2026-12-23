@@ -71,6 +71,22 @@ final class PathPicture extends SymbolPicture {
   final String license;
 }
 
+/// How much of the icon's box a game-icons.net picture fills (S04-6 AC8;
+/// design 4.4): its pictures fill most of their 512 box, so they are drawn
+/// smaller to sit like Material's glyphs. QA judges it on a phone (AC12).
+const gameIconsScale = 0.85;
+
+/// The same for Material Design Icons, whose pictures fill their 24 box
+/// about as Material's own glyphs do.
+const materialDesignIconsScale = 1.0;
+
+/// The scale of a path picture of [set], 1 for a set with none.
+double symbolSetScale(String set) => switch (set) {
+  'game-icons.net' => gameIconsScale,
+  'Material Design Icons' => materialDesignIconsScale,
+  _ => 1.0,
+};
+
 /// A symbol's pictures in the library: its default (O28) and the pictures
 /// suggested for it, the default first.
 final class SymbolSuggestions {

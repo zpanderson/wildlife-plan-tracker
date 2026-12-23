@@ -33,12 +33,14 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../domain/map/tile_math.dart' show TileId;
 import '../../domain/report/attached_pdfs.dart';
 import '../../domain/report/font_metrics.dart';
 import '../../domain/report/report_layout.dart';
 import '../../domain/report/year_report.dart';
 import '../report_renderer.dart';
 import 'pdf_form_pages.dart';
+import 'pdf_map_figure.dart';
 
 /// The most pages one block may run across before `pdf` stops the build
 /// (checked in debug builds): a paragraph is at most 2,000 characters,
@@ -65,12 +67,21 @@ const documentMaxHeight = 540.0;
 /// [form] drew, with [images]' report copies. The pages are generated
 /// here and painted by [PdfReportSections.paint].
 final class PdfReportSections {
-  PdfReportSections(this.document, this.form, this.layout, this.images);
+  PdfReportSections(
+    this.document,
+    this.form,
+    this.layout,
+    this.images, {
+    this.mapTiles = const {},
+  });
 
   final pw.Document document;
   final PdfFormPages form;
   final ReportLayout layout;
   final ReportImages images;
+
+  /// The map page's tiles (S13-3).
+  final Map<TileId, Uint8List> mapTiles;
 
   final _fonts = <FormFontFile, pw.Font>{};
   final _pictures = <String, PdfImage>{};
@@ -315,6 +326,28 @@ final class PdfReportSections {
           missingCopyText: missingCopyText,
         ),
       ),
+    ReportMapFigure(:final page) => mapFigure(
+      _pdf,
+      page,
+      tiles: mapTiles,
+      font: form.font(FormFontFile.sansBold),
+    ),
+    ReportMapLegend(:final items) => pw.Wrap(
+      spacing: 14,
+      runSpacing: 4,
+      crossAxisAlignment: pw.WrapCrossAlignment.center,
+      children: [
+        for (final item in items)
+          pw.Row(
+            mainAxisSize: pw.MainAxisSize.min,
+            children: [
+              legendMark(item),
+              pw.SizedBox(width: 5),
+              pw.Text(item.label, style: _style(ReportTextStyle.body)),
+            ],
+          ),
+      ],
+    ),
     // Left as pages of their own by [_generate]; never in a MultiPage.
     ReportAttachedPages() => pw.SizedBox(),
     ReportPageBreak() => pw.NewPage(),

@@ -12,7 +12,9 @@
 ///    each picture (S06-23); they are deleted when the build ends, however
 ///    it ends. The attached PDFs' pages are counted
 ///    (`ReportAttachedPdfs`, S06-15), and the evidence sections are laid
-///    out with them, so the index and "Page n of N" count them.
+///    out with them, so the index and "Page n of N" count them. The map
+///    page's missing tiles are fetched meanwhile (`MapPageImagery`,
+///    S13-3), and the map goes on what is on the phone at the end.
 /// 3. In a spawned isolate, the renderer writes a temporary file
 ///    (`RenderRun`): "Stop" and the time limit kill it, and the file it was
 ///    writing goes. It leaves empty pages for the attached PDFs, and their
@@ -48,8 +50,10 @@ import '../domain/report/form_definition.dart';
 import '../domain/report/form_layout.dart';
 import '../domain/report/form_values.dart';
 import '../domain/report/report_layout.dart';
+import '../domain/report/report_map.dart';
 import '../domain/report/report_properties.dart';
 import '../domain/report/year_report.dart';
+import '../map/map_page_imagery.dart';
 import '../platform/file_store.dart';
 import '../platform/plan_file_picker.dart' show PickedFile;
 import '../report/render_isolate.dart';
@@ -156,6 +160,9 @@ enum ReportBuildStep {
   /// Step 2: counting the attached PDFs' pages.
   attachedPdfs,
 
+  /// Step 2: the map page's tiles.
+  mapImagery,
+
   /// Step 3: the render, in its own isolate.
   render,
 
@@ -197,6 +204,13 @@ typedef ReportCopiesMaker = Future<ReportCopies> Function(
   bool Function()? stopped,
 });
 
+/// Gets the map page's tiles (`MapPageImagery.tilesFor`, S13-3), giving up
+/// once [stopped] completes.
+typedef MapTilesGetter = Future<MapPageTiles?> Function(
+  ReportMap map, {
+  Future<void>? stopped,
+});
+
 /// [ReportBuilder] on the database, the file store and the renderer.
 class ReportBuildService implements ReportBuilder {
   ReportBuildService({
@@ -208,6 +222,7 @@ class ReportBuildService implements ReportBuilder {
     required this.readAsset,
     this.copies,
     this.attachedPdfs,
+    this.mapTiles,
     this.lock,
     this.appVersion = app.appVersion,
     this.timeLimit = renderTimeLimit,
@@ -237,6 +252,10 @@ class ReportBuildService implements ReportBuilder {
   /// step 3; S06-15). Null puts none in: each is listed as "Sent
   /// separately".
   final ReportAttachedPdfs? attachedPdfs;
+
+  /// Gets the map page's tiles (step 2; S13-3). Null draws the map on a
+  /// plain ground.
+  final MapTilesGetter? mapTiles;
 
   /// Held while the file moves into the store and its rows are written, so
   /// a restore never swaps the store's files in between (S03-26).
@@ -300,6 +319,7 @@ class ReportBuildService implements ReportBuilder {
       report.filledForm.printedValues,
       request.fonts,
     );
+    MapPageTiles? mapPage;
     ReportLayout sectionsWith(Map<String, AttachedPdfFile> attached) =>
         layoutReport(
           report,
@@ -309,8 +329,8 @@ class ReportBuildService implements ReportBuilder {
           attachedPdfs: {
             for (final file in attached.values) file.documentId: file.pageCount,
           },
+          mapImagery: mapPage?.imagery,
         );
-    final sections = sectionsWith(const {});
     build._step = ReportBuildStep.assets;
     final fonts = {
       for (final file in FormFontFile.values) file: await readAsset(file.asset),
@@ -323,7 +343,11 @@ class ReportBuildService implements ReportBuilder {
 
     // Step 2: the report copies, on this isolate; gone when the build ends.
     // "Stop" is read before each picture (S06-23). Then the attached PDFs'
-    // pages, counted (never throws).
+    // pages, counted (never throws). The map's tiles come in meanwhile.
+    final gettingMap = switch (report.map) {
+      final map? => mapTiles?.call(map, stopped: build._whenStopped.future),
+      null => null,
+    };
     build._step = ReportBuildStep.copies;
     final made = await copies?.call(
       report,
@@ -337,7 +361,11 @@ class ReportBuildService implements ReportBuilder {
           await attachedPdfs?.read(report, propertyId: request.propertyId) ??
           const <String, AttachedPdfFile>{};
       if (build._stopped) return const ReportBuildStopped();
+      build._step = ReportBuildStep.mapImagery;
+      mapPage = await gettingMap;
+      if (build._stopped) return const ReportBuildStopped();
       build._step = ReportBuildStep.layout;
+      final sections = sectionsWith(const {});
       RenderJob jobWith(Map<String, AttachedPdfFile> attached) => RenderJob(
         form: pages,
         fonts: fonts,
@@ -350,6 +378,7 @@ class ReportBuildService implements ReportBuilder {
         ),
         sections: attached.isEmpty ? sections : sectionsWith(attached),
         images: made?.images ?? ReportImages.none,
+        mapTiles: mapPage?.bytes ?? const {},
       );
       return await _render(
         request,
@@ -527,6 +556,9 @@ final class _Build implements ReportBuild {
   RenderRun? _run;
   var _stopped = false;
 
+  /// Completes when "Stop" ends it.
+  final _whenStopped = Completer<void>();
+
   /// The rows are being written: "Stop" comes too late.
   var _recording = false;
 
@@ -540,6 +572,7 @@ final class _Build implements ReportBuild {
   void stop() {
     if (_stopped || _recording || _outcome.isCompleted) return;
     _stopped = true;
+    _whenStopped.complete();
     _run?.stop();
   }
 

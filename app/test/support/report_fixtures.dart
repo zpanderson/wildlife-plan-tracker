@@ -12,7 +12,10 @@ import 'package:wildlife_plan_tracker/core/catalog/work_details_file.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
+    show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -78,6 +81,7 @@ ReportEntry workEntry(
   DateTime? end,
   double? amount,
   PracticeUnit? unit,
+  Iterable<String> featureIds = const [],
 }) {
   final created = start.add(Duration(hours: 15, minutes: _minute++));
   return ReportEntry(
@@ -94,6 +98,7 @@ ReportEntry workEntry(
     loggedOn: start,
     createdAt: created,
     updatedAt: created,
+    featureIds: featureIds,
   );
 }
 
@@ -126,6 +131,8 @@ YearReport reportOf({
   String? county = 'Llano County',
   List<String> additionalCounties = const [],
   List<ReportFeature> features = const [],
+  BoundaryReading boundary = const BoundaryReading.none(),
+  SymbolChoices symbolChoices = SymbolChoices.none,
   List<ReportPhoto> photos = const [],
   List<ReportDocument> documents = const [],
   Map<String, Map<String, String>> details = const {},
@@ -154,6 +161,8 @@ YearReport reportOf({
     entries: entries,
     completions: completions,
     features: features,
+    boundary: boundary,
+    symbolChoices: symbolChoices,
     photos: photos,
     documents: documents,
     answers: [

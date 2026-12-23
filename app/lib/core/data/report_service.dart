@@ -28,6 +28,7 @@ import 'repositories/completion_repository.dart';
 import 'repositories/entry_detail_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
+import 'repositories/map_symbol_choice_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
@@ -85,6 +86,12 @@ class ReportService {
     currentUserId: answers.currentUserId,
   );
 
+  late final _symbolChoices = MapSymbolChoiceRepository(
+    db,
+    clock: answers.clock,
+    currentUserId: answers.currentUserId,
+  );
+
   /// What property [propertyId]'s report for [year] is worked out from
   /// (S06-5 AC2; design 6.5), read in one transaction: the property, its
   /// live owners and accounts, its counties' names (from [counties]; a code
@@ -92,11 +99,11 @@ class ReportService {
   /// practices, the year's live entries with their live feature links,
   /// photos and documents, the year's done marks, the property's features
   /// (deleted ones too, for an entry's names) with their live placements,
-  /// its boundary and live boundary rows (D37), the year's live answers,
-  /// and [form] and [catalog] as given. Whether this phone holds a photo or
-  /// a document is its `file_states` row (D12), passed on as a flag.
-  /// Instants the report reads as dates are converted to the phone's local
-  /// dates here, so the model reads no time zone.
+  /// its own map icons (D26), its boundary and live boundary rows (D37), the
+  /// year's live answers, and [form] and [catalog] as given. Whether this
+  /// phone holds a photo or a document is its `file_states` row (D12), passed
+  /// on as a flag. Instants the report reads as dates are converted to the
+  /// phone's local dates here, so the model reads no time zone.
   ///
   /// The census (S07-13 AC1): the live surveys and harvest records of the
   /// year and the year before whose entries are live, each with its
@@ -300,6 +307,7 @@ class ReportService {
         for (final feature in features)
           ReportFeature(feature.info, deleted: feature.deletedAt != null),
       ],
+      symbolChoices: await _symbolChoices.getChoices(propertyId),
       boundary: await _properties.getBoundary(propertyId),
       boundaryRows: await _properties.getBoundaryRows(propertyId),
       photos: [

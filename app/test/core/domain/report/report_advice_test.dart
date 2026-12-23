@@ -10,6 +10,9 @@ import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
+    show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
@@ -855,6 +858,7 @@ void main() {
       // Part I typed over: the cover's name is the only place it prints.
       final report = buildYearReport(
         ReportInputs(
+          symbolChoices: SymbolChoices.none,
           year: 2026,
           property: ReportProperty(
             id: 'property-1',
@@ -1031,6 +1035,31 @@ void main() {
         lessThan(advice.indexOf(differs.single)),
       );
     });
+  });
+
+  test("S13-3: the map page's imagery isn't on the phone: a note, only when "
+      'the year has a map page', () {
+    List<Advice> notes(YearReport report, {required bool missing}) => [
+      for (final advice in reportAdvice(
+        report,
+        today: reportToday,
+        mapImageryMissing: missing,
+      ))
+        if (advice.text.contains('imagery')) advice,
+    ];
+    final mapped = reportOf(
+      features: [mapFeature('f1', MapFeatureType.feeder, 1)],
+    );
+    final note = notes(mapped, missing: true).single;
+    expect(note, mapImageryAdvice);
+    expect(note.kind, AdviceKind.note);
+    expect(
+      note.text,
+      "The map page's aerial imagery isn't on this phone yet. Building the "
+      "PDF gets it if you're online. If not, the map prints without it.",
+    );
+    expect(notes(mapped, missing: false), isEmpty);
+    expect(notes(reportOf(), missing: true), isEmpty);
   });
 
   test('S08-11 A2: several ticks not finished yet are one Recommendation '

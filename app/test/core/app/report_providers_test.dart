@@ -25,9 +25,11 @@ import 'package:wildlife_plan_tracker/core/catalog/work_details_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/map_symbol_choice_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/report_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/build_failure_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
@@ -144,6 +146,26 @@ void main() {
     ));
     await settle();
     expect(seen.last, const AsyncData<YearReport?>(null));
+  });
+
+  test("S13-3: a change of the property's map icons works the report out "
+      'again, with the pictures it now has', () async {
+    final property = await app.addProperty('Home Ranch');
+    await listen(property.id);
+    expect(
+      seen.last.requireValue!.symbolChoices.isChanged(MapSymbol.feeder),
+      isFalse,
+    );
+    await MapSymbolChoiceRepository(
+      app.db,
+      clock: app.clock,
+      currentUserId: () async => 'local:test-user',
+    ).setPicture(property.id, MapSymbol.feeder, 'game-icons:boar');
+    await settle();
+    expect(
+      seen.last.requireValue!.symbolChoices.pictureFor(MapSymbol.feeder).id,
+      'game-icons:boar',
+    );
   });
 
   group('S10-3: what entries say about their work', () {

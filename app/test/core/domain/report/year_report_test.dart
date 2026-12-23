@@ -14,6 +14,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
+    show SymbolChoices;
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
@@ -24,6 +26,8 @@ import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 
 import '../../../support/placement_helpers.dart';
+import '../../../support/report_fixtures.dart'
+    show mapFeature, reportOf, workEntry;
 
 final form = parseFormDefinition(
   File('assets/forms/pwd_888.json').readAsStringSync(),
@@ -300,6 +304,7 @@ ReportInputs inputs({
   List<ReportDocument>? documentList,
   List<ReportAnswerInfo>? answerList,
 }) => ReportInputs(
+  symbolChoices: SymbolChoices.none,
   year: year,
   property: const ReportProperty(
     id: 'property-1',
@@ -506,6 +511,7 @@ void main() {
         },
       );
       ReportInputs withPlans() => ReportInputs(
+        symbolChoices: SymbolChoices.none,
         year: 2026,
         property: const ReportProperty(id: 'property-1', name: 'Home Ranch'),
         plans: plans,
@@ -803,13 +809,15 @@ void main() {
   });
 
   group('S06-5 AC8: the sections', () {
-    test("S06-5 AC8: the sections are in design 6.7's order, census, map and "
+    test("S06-5 AC8: the sections are in design 6.7's order, census and "
         'expenses absent', () {
       expect(build().sections, [
         ReportSection.form,
         ReportSection.cover,
         ReportSection.summary,
         ReportSection.work,
+        // S13-3 (2026-12-23): the year's map, with its boundary and places.
+        ReportSection.map,
         ReportSection.photos,
         ReportSection.documents,
       ]);
@@ -824,6 +832,7 @@ void main() {
         ReportSection.form,
         ReportSection.cover,
         ReportSection.summary,
+        ReportSection.map,
       ]);
       final noPhotos = build(from: inputs(photoList: []));
       expect(noPhotos.sections, isNot(contains(ReportSection.photos)));
@@ -850,6 +859,7 @@ void main() {
         ReportSection.form,
         ReportSection.cover,
         ReportSection.work,
+        ReportSection.map,
         ReportSection.photos,
         ReportSection.documents,
       ]);
@@ -860,6 +870,7 @@ void main() {
       expect(report.workEntries, hasLength(6));
       final empty = buildYearReport(
         ReportInputs(
+          symbolChoices: SymbolChoices.none,
           year: 2026,
           property: const ReportProperty(id: 'p', name: 'Home Ranch'),
           plans: plansOf(false),
@@ -888,6 +899,54 @@ void main() {
           'expenses',
         ],
       );
+    });
+  });
+
+  group("S13-3: the year's map", () {
+    test('S13-3: the section is absent when the year has no boundary and no '
+        'place, and there with either', () {
+      expect(reportOf().map, isNull);
+      expect(reportOf().sections, isNot(contains(ReportSection.map)));
+      for (final report in [
+        reportOf(boundary: BoundaryReading.readable(outline(1))),
+        reportOf(features: [mapFeature('f1', MapFeatureType.feeder, 1)]),
+      ]) {
+        expect(report.map, isNotNull);
+        expect(report.sections, contains(ReportSection.map));
+      }
+    });
+
+    test("S13-3: it is the report's year's: its boundary, the places that "
+        'were there, and as worked those its own entries are linked to', () {
+      final map = build().map!;
+      expect(map.boundary, outline(5));
+      expect({for (final p in map.places) p.feature.id}, {'f1', 'f4'});
+      final past = build(year: 2025).map!;
+      expect(past.boundary, outline(1));
+      expect({for (final p in past.places) p.feature.id}, {'f1', 'f3'});
+
+      // The same feeder, worked in 2026 only.
+      YearReport linked(int year) => reportOf(
+        year: year,
+        features: [
+          mapFeature('f1', MapFeatureType.feeder, 1),
+          mapFeature('f2', MapFeatureType.feeder, 2),
+        ],
+        entries: [
+          if (year == 2026)
+            workEntry(
+              'e1',
+              day(2026, 2, 3),
+              activity: Activity.supplementalFood,
+              featureIds: ['f1'],
+            ),
+        ],
+      );
+      Map<String, bool> worked(int year) => {
+        for (final p in linked(year).map!.places) p.feature.id: p.worked,
+      };
+      expect(worked(2026), {'f1': true, 'f2': false});
+      expect(worked(2025), {'f1': false, 'f2': false});
     });
   });
 
@@ -945,6 +1004,7 @@ void main() {
       List<ReportEntry> entryList = const [],
       BoundaryReading boundary = const BoundaryReading.none(),
     }) => ReportInputs(
+      symbolChoices: SymbolChoices.none,
       year: 2026,
       property: const ReportProperty(id: 'property-1', name: 'Home Ranch'),
       plans: PropertyPlans(
@@ -1064,6 +1124,7 @@ void main() {
         ReportSection.form,
         ReportSection.cover,
         ReportSection.summary,
+        ReportSection.map,
         ReportSection.photos,
         ReportSection.documents,
       ]);
@@ -1087,6 +1148,7 @@ void main() {
         ReportSection.cover,
         ReportSection.summary,
         ReportSection.work,
+        ReportSection.map,
       ]);
       // The entry's document still counts in the CSV (reading 6).
       expect(answeredNo.exportedEntries.single.documentCount, 1);
@@ -1117,6 +1179,7 @@ void main() {
       status: PlanVersionStatus.draft,
     );
     ReportInputs plansOnly(List<ReportEntry> entryList) => ReportInputs(
+      symbolChoices: SymbolChoices.none,
       year: 2026,
       property: const ReportProperty(id: 'p', name: 'Home Ranch'),
       plans: PropertyPlans(
@@ -1206,6 +1269,7 @@ void main() {
       );
       final report = buildYearReport(
         ReportInputs(
+          symbolChoices: SymbolChoices.none,
           year: 2026,
           property: const ReportProperty(id: 'p', name: 'Home Ranch'),
           plans: PropertyPlans(
@@ -1237,6 +1301,7 @@ void main() {
         bool rows = true,
       }) => buildYearReport(
         ReportInputs(
+          symbolChoices: SymbolChoices.none,
           year: 2026,
           property: const ReportProperty(id: 'property-1', name: 'Home Ranch'),
           plans: plansOf(),
@@ -1318,6 +1383,7 @@ void main() {
       List<ReportEntry> entries = const [],
     ]) => buildYearReport(
       ReportInputs(
+        symbolChoices: SymbolChoices.none,
         year: year,
         property: const ReportProperty(id: 'p', name: 'Home Ranch'),
         plans: PropertyPlans(

@@ -246,7 +246,7 @@ void main() {
       expect(
         packageSectionsText(ReportSection.values),
         'Sections: Form, Cover and index, Summary, Work by activity, '
-        'Census, Photos, Supporting documents',
+        'Census, Map, Photos, Supporting documents',
       );
       // 150 KB and 250 KB a photo.
       // With no documents, whether PDFs go in changes nothing.
@@ -270,6 +270,19 @@ void main() {
         packageCountsText(photos: 0, documents: 0),
         '0 photos, 0 '
         'documents',
+      );
+    });
+
+    test('S13-3: a map page adds its imagery to the estimate', () {
+      YearReport withPlaces(List<ReportFeature> places) =>
+          reportOf(practices: [brush], features: places);
+      expect(estimatedPdfBytes(withPlaces([]), pdfsGoIn: true), 150000);
+      expect(
+        estimatedPdfBytes(
+          withPlaces([mapFeature('f1', MapFeatureType.feeder, 1)]),
+          pdfsGoIn: true,
+        ),
+        150000 + mapBytesEstimate,
       );
     });
 

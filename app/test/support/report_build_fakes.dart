@@ -100,6 +100,7 @@ ReportBuildService testReportBuildService(
   ReportRepository? reports,
   ReportCopiesMaker? copies,
   ReportAttachedPdfs? attachedPdfs,
+  MapTilesGetter? mapTiles,
 }) {
   Future<String> user() async => 'local:test-user';
   return ReportBuildService(
@@ -114,6 +115,7 @@ ReportBuildService testReportBuildService(
     readAsset: (asset) => File(asset).readAsBytes(),
     copies: copies,
     attachedPdfs: attachedPdfs,
+    mapTiles: mapTiles,
     lock: lock,
     appVersion: '0.6.0+7',
     timeLimit: timeLimit,
