@@ -111,11 +111,9 @@ class _EntryScreenState extends ConsumerState<EntryScreen>
   Widget? _answers(LogEntry entry) {
     final answers = ref.watch(entryAnswersProvider(entry.id)).value;
     final details = ref.watch(workDetailsProvider).value;
-    if (answers == null || details == null) return null;
-    final read = readAnswers(details, answers);
-    final unread = unreadableAnswerCount(details, answers);
-    if (read.isEmpty && unread == 0) return null;
-    return _Answers(read: read, unread: unread);
+    if (answers == null) return null;
+    final said = EntryAnswers.of(details, answers);
+    return said == null ? null : _Answers(said);
   }
 
   /// Opens the viewer at [item], in its saved mode (S03-16 AC6, AC9).
@@ -528,12 +526,9 @@ class _EntryDetails extends StatelessWidget {
 
 /// The "Details" block (S10-5; log details design 6.9).
 class _Answers extends StatelessWidget {
-  const _Answers({required this.read, required this.unread});
+  const _Answers(this.answers);
 
-  final List<DetailAnswer> read;
-
-  /// How many answers this build can't read, wholly or in part.
-  final int unread;
+  final EntryAnswers answers;
 
   @override
   Widget build(BuildContext context) {
@@ -549,20 +544,17 @@ class _Answers extends StatelessWidget {
             child: Text(EntryTexts.details, style: theme.sectionText),
           ),
           const SizedBox(height: AppSpace.s),
-          for (final answer in read)
+          for (final answer in answers.read)
             _Field(
               key: ValueKey('entry-detail-${answer.question.detailKey}'),
               label: answer.question.label,
               value: answer.text,
             ),
-          if (unread > 0)
+          if (answers.unreadLine case final line?)
             Padding(
               key: const ValueKey('entry-details-unread'),
               padding: const EdgeInsets.only(bottom: AppSpace.m),
-              child: Text(
-                EntryTexts.newerAnswers(unread),
-                style: theme.secondaryText,
-              ),
+              child: Text(line, style: theme.secondaryText),
             ),
         ],
       ),

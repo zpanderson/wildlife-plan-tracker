@@ -67,6 +67,22 @@ ReportEntry noted(ReportEntry entry, String notes) => ReportEntry(
 void main() {
   late Directory dir;
 
+  /// The longest answers a brush entry can have, told apart by [n]: every
+  /// question shown, each text its full 200 characters (S11-3).
+  Map<String, String> longAnswers(int n) {
+    String full(String what) =>
+        ('$n $what of the mix ' * 20).substring(0, 199).trimRight();
+    return {
+      'brush.method': '["grubber","dozer","other","chemical"]',
+      'brush.other_method': full('Tractor'),
+      'brush.herbicide': full('Remedy'),
+      'brush.rate': full('Pints'),
+      'brush.pattern': 'strips',
+      'brush.strip_width': full('Wide'),
+      'brush.strip_length': full('Long'),
+    };
+  }
+
   setUp(() => dir = Directory.systemTemp.createTempSync('pdf_sections_test'));
   tearDown(() => dir.deleteSync(recursive: true));
 
@@ -198,6 +214,31 @@ void main() {
         final start = squeezed('$i $note').substring(0, 30);
         final page = pages.indexWhere((t) => t.contains(start));
         if (!pages[page].contains(squeezed('$i $note'))) crossed++;
+      }
+      expect(crossed, greaterThan(0));
+    });
+
+    test('S11-3: a block of details longer than what is left of a page '
+        'crosses it, and every word of every one is on the pages', () async {
+      final report = reportOf(
+        practices: [brush],
+        entries: [
+          for (var i = 0; i < 24; i++)
+            workEntry('e$i', DateTime.utc(2026, 2, 1 + i), practice: brush),
+        ],
+        details: {for (var i = 0; i < 24; i++) 'e$i': longAnswers(i)},
+      );
+      final pages = bodies(await build(report));
+      final work = pages.indexWhere((t) => t.startsWith('Work by activity'));
+      final text = pages.sublist(work).join(' ');
+      var crossed = 0;
+      for (final entry in report.exportedEntries) {
+        final details = squeezed(entry.details!);
+        expect(details.length, greaterThan(800));
+        expect(text.contains(details), isTrue, reason: entry.id);
+        final starts = details.substring(0, details.indexOf(' of the mix'));
+        final page = pages.indexWhere((t) => t.contains(starts));
+        if (page >= 0 && !pages[page].contains(details)) crossed++;
       }
       expect(crossed, greaterThan(0));
     });
@@ -719,6 +760,43 @@ void main() {
       // ignore: avoid_print
       print(
         'S06-12: 500 entries, ${rendered.pageCount} pages, '
+        '${rendered.bytes} bytes, rendered in ${clock.elapsedMilliseconds} ms',
+      );
+      expect(clock.elapsed, lessThan(renderTimeLimit));
+    });
+
+    test('S11-3: 500 entries, each with a note and the longest details, '
+        'render in the render isolate within its limit', () async {
+      final report = reportOf(
+        practices: [brush],
+        entries: [
+          for (var i = 0; i < 500; i++)
+            noted(
+              workEntry(
+                'e$i',
+                DateTime.utc(2026, 1 + i % 12, 1 + i % 28),
+                practice: brush,
+                amount: 1.5,
+              ),
+              'Note $i. ${'Fence line checked and repaired. ' * 20}',
+            ),
+        ],
+        details: {for (var i = 0; i < 500; i++) 'e$i': longAnswers(i)},
+      );
+      final job = reportRenderJob(report, bundledFormFonts());
+      final clock = Stopwatch()..start();
+      final run = await RenderRun.start(
+        const PdfReportRenderer(),
+        job,
+        '${dir.path}/details.pdf',
+      );
+      final outcome = await run.outcome;
+      clock.stop();
+      expect(outcome, isA<RenderDone>());
+      final rendered = (outcome as RenderDone).report;
+      // ignore: avoid_print
+      print(
+        'S11-3: 500 entries with details, ${rendered.pageCount} pages, '
         '${rendered.bytes} bytes, rendered in ${clock.elapsedMilliseconds} ms',
       );
       expect(clock.elapsed, lessThan(renderTimeLimit));

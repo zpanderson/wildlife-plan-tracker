@@ -119,6 +119,7 @@ final class ExportedEntry {
     this.planVersionNumber,
     required this.createdAt,
     required this.updatedAt,
+    this.details,
   }) : featureNames = List.unmodifiable(featureNames);
 
   /// The entry's row id.
@@ -166,11 +167,16 @@ final class ExportedEntry {
   /// When it was logged, and last changed (UTC instants).
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// What was said about the job, as running text (`EntryAnswers.text`,
+  /// S11-3); null with no answers.
+  final String? details;
 }
 
 /// The entries' columns. Version 1 is the first 23, in this order; later
 /// columns are only ever added at the end ("Who logged it" comes with
-/// USR-4).
+/// USR-4). "Details" (S11-3) is for reading: its header and place are the
+/// wire format, its wording is not.
 final List<ExportColumn<ExportedEntry>>
 entryColumns = List.unmodifiable(<ExportColumn<ExportedEntry>>[
   ExportColumn('Start date', ColumnType.date, (e) => e.startDate),
@@ -223,6 +229,7 @@ entryColumns = List.unmodifiable(<ExportColumn<ExportedEntry>>[
   ExportColumn('Logged at (UTC)', ColumnType.instant, (e) => e.createdAt),
   ExportColumn('Last changed at (UTC)', ColumnType.instant, (e) => e.updatedAt),
   ExportColumn('Entry ID', ColumnType.text, (e) => e.id),
+  ExportColumn('Details', ColumnType.text, (e) => e.details),
 ]);
 
 /// Orders feature names ignoring case, then exactly, as the app lists

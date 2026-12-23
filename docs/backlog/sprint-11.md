@@ -16,8 +16,8 @@ that reads or prints a date). CI runs the full suite.
 | --- | --- | --- | --- | --- |
 | S11-1 "About your …" on Log work (S10-7) | M | §6.7 | Dev 1 | Todo |
 | S11-2 "Same as last time?" (S10-8) | S | §6.7 | Dev 1 | Todo |
-| S11-3 Details in Work by activity and the CSV (S10-9) | M | §6.9 | Dev 2 | Todo |
-| S11-4 Every unclear field says what to put in it (O91) | M | O91; below | Texts: main session. Code: Dev 1, after S11-2 | Todo |
+| S11-3 Details in Work by activity and the CSV (S10-9) | M | §6.9 | Dev 2 | Ready for QA |
+| S11-4 Every unclear field says what to put in it (O91) | M | O91; below | Texts: main session. Code: Dev 2 | Todo |
 
 ### S11-1 "About your …" on Log work
 
@@ -80,6 +80,15 @@ shows a tooltip only on a long press, which nobody finds.
 A typed count word for hand-entered practices, nest boxes, sync.
 
 ## Handoffs
+
+**S11-3** (2026-12-23). `EntryAnswers` in `core/domain/details/entry_answers.dart`
+is the one source for the Entry screen (looks as before), the PDF and the CSV.
+The report's block sits under the entry's line, above its notes; `Details` is
+column 24. The census counts and harvest exports are unchanged. Wording: a label
+that ends in "?" takes no colon ("What did you plant? Milo, cowpeas."), so it
+differs from AC1's example, as the coordinator allowed; others do ("Herbicide:
+Remedy."). Five S06-3 column pins now include `Details`. To verify: the `S11-3:`
+tests in `entry_answers`, `entry_columns`, `csv_text`, `report_layout`, `pdf_report_sections`.
 
 ## Open questions
 

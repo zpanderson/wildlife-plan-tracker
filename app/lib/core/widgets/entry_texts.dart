@@ -19,12 +19,8 @@ abstract final class EntryTexts {
   static const notes = 'Notes';
   static const planVersion = 'Plan version';
 
-  /// What was said about the job (S10-5), and how many of the answers this
-  /// build can't read.
+  /// What was said about the job (S10-5); its lines are `EntryAnswers`'.
   static const details = 'Details';
-  static String newerAnswers(int count) => count == 1
-      ? '1 answer from a newer version of the app'
-      : '$count answers from a newer version of the app';
 
   /// The block at the foot with the record's details (S09-6, E4).
   static const recordDetails = 'Record details';
