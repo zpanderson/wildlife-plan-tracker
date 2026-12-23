@@ -277,7 +277,7 @@ abstract final class AppRoutes {
     WizardMode mode = WizardMode.importPlan,
   }) => '${wizard(propertyId, mode)}/practices/$practiceId';
 
-  /// "Read from your plan" (S14-4): what the wizard's attached file
+  /// "From your plan" (S14-4): what the wizard's attached file
   /// [documentId] says, to check and use. It gives back the property and
   /// draft it saved, or null.
   static String planReading(

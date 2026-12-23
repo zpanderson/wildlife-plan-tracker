@@ -23,6 +23,25 @@ void main() {
     }
   });
 
+  test('S14-3 D14-1: how words that may be no answer start, whole words '
+      'only, whatever the case and punctuation', () {
+    for (final text in [
+      'None known', 'see above', 'See attached.', '(SEE ATTACHED MAP)', //
+      'same as above', 'TBD', 'T.B.D', 'unknown', 'no phone', 'N/A, none',
+      'N / A', 'none planned', 'Not yet', 'Don’t know', "I don't know", //
+      'To be determined', 'Ditto', 'attached', '?', '??', '-', 'None',
+    ]) {
+      expect(mayNotAnswer(text), isTrue, reason: text);
+    }
+    for (final text in [
+      'Noneman', 'Norris Ranch', 'Nathan Seeley', 'Unknowns Ranch', //
+      'Seeley Creek', 'Notts Tract', 'Deer', 'R12345', '325-555-0100',
+      'Ranch, see attached', 'X', '✓', 'Yes', '40',
+    ]) {
+      expect(mayNotAnswer(text), isFalse, reason: text);
+    }
+  });
+
   test('S14-3: a number is read only alone or with its own unit', () {
     String? acres(String text) => numberOnly(text, PracticeUnit.acres);
     expect(acres('200'), '200');

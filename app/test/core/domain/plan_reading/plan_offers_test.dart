@@ -4,6 +4,7 @@
 // plan-reading design 6.1; D94, D96). Every answer is invented.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_form.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_offers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading.dart';
@@ -368,6 +369,14 @@ void main() {
         "TPWD's plan form: 1 answer found",
       );
       expect(readingLine(readWord({})), contains('no answers found'));
+      final lost = readAnswers(
+        foundAnswers(
+          PlanReadBy.pdf,
+          const {},
+          loose: const [PlanLooseText('500')],
+        ),
+      );
+      expect(readingLine(lost), contains("answers couldn't be read"));
       String line(PlanReadOutcome outcome) =>
           readingLine(PlanReading.notRead(outcome));
       expect(

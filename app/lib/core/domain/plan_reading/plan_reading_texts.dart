@@ -11,7 +11,7 @@ import 'plan_reading.dart';
 const readingCardTitle = 'What the app can read';
 const readingCardText =
     "If your plan is on TPWD's form (PWD 885), the app can read it and fill "
-    'in a draft for you to check.';
+    'in a draft for you to check. A Word file works best.';
 const readingFillsHeading = 'Fills in for you';
 const readingFillsText =
     'Your county, acres, target species, activities and practices. Nothing is '
@@ -64,10 +64,18 @@ const readingFileText = 'Reading this file…';
 /// The button under a plan form that was read.
 const reviewReadingLabel = 'Review them';
 
+/// The Attach step's main button while a file has [count] answers that
+/// nobody has looked at (S14-4).
+String reviewAnswersLabel(int count) =>
+    count == 1 ? 'Review 1 answer' : 'Review $count answers';
+
 /// The line under an attached file: [reading], or null when no reader takes
 /// its kind.
 String readingLine(PlanReading? reading) => switch (reading?.outcome) {
   PlanReadOutcome.read => switch (reading!.answered) {
+    0 when reading.unplaced.isNotEmpty =>
+      "TPWD's plan form: its answers couldn't be read. It's kept with your "
+          'plan.',
     0 => "TPWD's plan form: no answers found. It's kept with your plan.",
     1 => "TPWD's plan form: 1 answer found",
     final count => "TPWD's plan form: $count answers found",
@@ -86,7 +94,7 @@ String readingLine(PlanReading? reading) => switch (reading?.outcome) {
 };
 
 /// The screen that lists what a plan says.
-const readFromPlanTitle = 'Read from your plan';
+const readFromPlanTitle = 'From your plan';
 const readFromPlanText =
     'Check each answer against your plan. Nothing is saved until you tap '
     '"Use these", and only what is ticked is used.';
@@ -99,6 +107,10 @@ const propertyDetailsText =
 const practicesReadText =
     "Months and how often come from the app's catalog, not your plan. Check "
     'them in the Practices step.';
+const unplacedHeading = "Couldn't be read";
+const unplacedText =
+    "The app couldn't tell where these belong. Check that part of your plan "
+    'and enter them yourself.';
 const alsoWrittenHeading = 'Also written on your plan';
 const alsoWrittenText = "The app has no place for these, so they aren't used.";
 const noneOfTheseLabel = 'None of these';
@@ -173,12 +185,34 @@ String partsNotReadText(List<PlanFormPart> parts) {
       '${one ? 'it says' : 'they say'} yourself.';
 }
 
+/// The parts only some of whose fields were read.
+String partsPartlyReadText(List<PlanFormPart> parts) {
+  final names = joinWithAnd([for (final part in parts) _title(part)]);
+  final one = parts.length == 1;
+  return 'Only some of $names could be read in this file. Check '
+      '${one ? 'that part' : 'those parts'} of your plan and enter what is '
+      'missing yourself.';
+}
+
+/// Where [words] are on the form, as far as is known.
+String unplacedPart(ReadWords words) => switch (words.part) {
+  final part? => 'In ${_title(part)}',
+  null => "The app can't tell which part of the form.",
+};
+
 /// Activities with practices ticked that Part V leaves out.
 String mismatchText(List<String> activities) =>
     'Part VIII of your plan has practices under ${joinWithAnd(activities)}, '
     "but Part V doesn't tick ${activities.length == 1 ? 'it' : 'them'}.";
 
-String _title(PlanFormPart part) => '"${_bare(part.title)}"';
+/// A part's heading as printed. One that is a whole sentence is cut to its
+/// first words.
+String _title(PlanFormPart part) {
+  final title = _bare(part.title);
+  final words = title.split(' ');
+  final short = title.length > 70 ? '${words.take(6).join(' ')}…' : title;
+  return '"$short"${part.key.startsWith('part8.') ? ' (Part VIII)' : ''}';
+}
 
 final _partNumber = RegExp(r'^(?:Part )?([IVX]+)\.');
 

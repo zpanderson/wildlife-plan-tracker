@@ -6,6 +6,7 @@ import '../catalog/form_file_provider.dart';
 import '../data/database.dart';
 import '../data/mappers.dart';
 import '../data/providers.dart';
+import '../data/repositories/local_settings_repository.dart';
 import '../data/watch_providers.dart';
 import '../domain/plan_reading/plan_form.dart';
 import '../domain/plan_reading/plan_proposals.dart';
@@ -83,6 +84,18 @@ final planFileReadingProvider = FutureProvider.autoDispose
       final copy = await ref.read(fileStoreProvider).open(key);
       return reader.read(PlanSourceFile(name: file.name, path: copy.path));
     }, retry: noRetry);
+
+/// Whether someone has looked at what the attached file with this document
+/// id says (S14-4). A replaced file is another document, so it is asked
+/// about again.
+final planFileReviewedProvider = StreamProvider.autoDispose
+    .family<bool, String>(
+      (ref, documentId) => ref
+          .watch(localSettingsRepositoryProvider)
+          .watchValue('${SettingKeys.planReviewedPrefix}$documentId')
+          .map((value) => value == 'true'),
+      retry: noRetry,
+    );
 
 /// What the plan version's attached files say, for the wizard's "From your
 /// plan": the ones that were read so far.

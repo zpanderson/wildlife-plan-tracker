@@ -13,25 +13,29 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 
 | Story | Size | Reads | Who | After | Status |
 | --- | --- | --- | --- | --- | --- |
-| S14-1 TPWD's plan form (PWD-885) as data | L | §6.3; D97, D99 | Dev 5 | none | Ready for QA |
-| S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Ready for QA |
-| S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Ready for QA |
-| S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Ready for QA |
-| S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Ready for QA |
-| S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Ready for QA |
+| S14-1 TPWD's plan form (PWD-885) as data | L | §6.3; D97, D99 | Dev 5 | none | Done |
+| S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Done |
+| S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Done |
+| S14-4 The card, the file lines, "From your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Done |
+| S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Done |
+| S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Done |
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Ready for QA |
 | S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | In progress |
 | S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Todo |
-| S14-10 A note when the map has fewer than last year's answer | S | D13-1; NFR-15 | Main session | none | Ready for QA |
+| S14-10 A note when the map has fewer than last year's answer | S | D13-1; NFR-15 | Main session | none | Done |
 
 S14-1 to S14-4 are the Word path and can ship alone. If S14-8 misses its bar,
-S14-7 and S14-8 stay out (§6.8).
+S14-7 and S14-8 stay out (§6.8). **2026-12-23 (O98):** v0.10.0 ships the Word
+and PDF path; S14-7 and S14-8 stay on `sprint-14-scan` for the next version.
 
 ## Texts (O95: "be clear to the user what the import is useful for and which formats actually work well")
 
+**The Attach step's first line**, with no file yet: "Attach your plan to keep it
+at hand while you enter it. You can skip this."
+
 **The card on the Attach step**, above the buttons. Always in view: **What the
 app can read**, "If your plan is on TPWD's form (PWD 885), the app can read it
-and fill in a draft for you to check." Opened, it adds:
+and fill in a draft for you to check. A Word file works best." Opened, it adds:
 
 - **Fills in for you:** "Your county, acres, target species, activities and
   practices. Nothing is used until you've checked it."
@@ -56,7 +60,21 @@ says the same.
 scan" with **Read this scan**; "Page 3 is too unclear to read. Retake it flat, in
 good light, filling the frame."; "This isn't TPWD's plan form, so the app can't
 read it. It's kept with your plan."; "This file couldn't be read. It may be
-damaged or need a password. It's kept with your plan." None of them stops Next.
+damaged or need a password. It's kept with your plan."; "TPWD's plan form: its
+answers couldn't be read. It's kept with your plan." with **Review them**, when
+there are only words the app couldn't place. None of them stops Next.
+
+**The bottom of the step.** While a file has answers nobody has looked at, the
+filled button is **Review 41 answers** (the first such file's), with **Next** as a
+text button. Once they've been looked at, Next is the filled button.
+
+**The screen, "From your plan".** First, never folded, **Couldn't be read**: "The app
+couldn't tell where these belong. Check that part of your plan and enter them
+yourself.", each with its words and its part of the form; and "Only some of "Part
+V. …" could be read in this file. Check that part of your plan and enter what is
+missing yourself." Last, folded, **Also written on your plan**: what was read but
+the app has no field for. Words such as "None known", "see above" or "TBD" start
+unticked: "These words may not be an answer."
 
 ## Decided for the owner (O98)
 
@@ -134,3 +152,10 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
 - About credits the PWD-885 after the PWD-888 (Q304).
 - Changed tests: the four About tests that list or measure its rows (one more row and link); two plan-files helpers use a taller screen, as each file has a line now. `TestApp` reads the plan form from disk; `test/support/plan_word_files.dart` makes filled forms.
 - Verify: `flutter test test/features/import/plan_reading_test.dart test/core/domain/plan_reading test/core/reading test/core/data/plan_reading_service_test.dart`. Focused tests only, no full run; not tried on a phone or with a file saved by Word itself (Q305).
+
+**S14-3 and S14-4, after QA round 1** (Dev 7)
+- D14-1: `mayNotAnswer` in `plan_ticks.dart`, with the words in one list. It holds back any text value and every name in a list; under a practice's line it neither picks the practice nor proposes one. A species that is only "N/A" or "none" can't be ticked at all.
+- D14-2: `PlanReading.unplaced` (words in no field's place, with their part) and `partsPartlyRead`, worked out in `readPlan` from any reader's missing fields and loose text, so the scan reader has nothing to add. In a Word file only the answers of a part that wasn't read are unplaced; a note typed outside the fields stays in `alsoWritten`.
+- That a file was looked at is kept on the phone by document (`planReading.reviewed.<id>` in `local_settings`; no schema change), so a replaced file is asked about again.
+- Changed tests: QA's two "(as built)" ones are now the fixes'; in `plan_proposals_test`, a deleted field's answers are in `unplaced`; the first line's and the card's words.
+- Verify: `flutter test test/core/domain/plan_reading test/core/reading test/features/import`. No full run, and no PDF from outside the drawn set was read again.

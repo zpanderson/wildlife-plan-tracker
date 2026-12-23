@@ -11,13 +11,58 @@ const _ticks = {'x', 'y', 'yes', '✓', '✔', '√', '☑', '☒'};
 /// Anything else, such as "N/A", is shown and ticks nothing.
 bool isTick(String text) => _ticks.contains(text.trim().toLowerCase());
 
-const _nothing = {'na', 'none', 'no', 'nil', 'notapplicable', '0', ''};
+const _nothing = {'na', 'n', 'none', 'no', 'nil', 'notapplicable', '0', ''};
 
 /// Whether [text] says there is nothing to say: "N/A", "None", "0" or a
 /// dash.
 bool saysNothing(String text) => _nothing.contains(
   text.toLowerCase().replaceAll(RegExp(r'[\s/.,\-–—_]'), ''),
 );
+
+/// How an answer starts that may be no answer: that there is none, that it
+/// isn't known yet, or where else to look (D14-1). Whole words, lowercase,
+/// without apostrophes. A real answer can start with one ("No. 12 Ranch
+/// Road"); it then only starts unticked.
+const _noAnswerStarts = [
+  // There is none.
+  'none', 'no', 'not', 'nothing', 'nil', 'na', 'n a', 'blank', //
+  'left blank', 'intentionally blank', 'currently none',
+  // It isn't known, or not yet.
+  'unknown', 'currently unknown', 'unk', 'unsure', 'undecided', //
+  'undetermined', 'dont know', 'do not know', 'i dont know', 'i do not know',
+  'dk', 'idk', 'tbd', 't b d', 'tba', 'tbc', 'to be', 'to come', 'pending', //
+  'will be', 'will provide', 'varies', 'various',
+  // It is somewhere else.
+  'see', 'please see', 'pls see', 'same', 'the same', 'ditto', 'refer', //
+  'please refer', 'as above', 'as before', 'as attached', 'as shown',
+  'above', 'below', 'attached', 'enclosed', 'per attached', //
+  'per the attached', 'on file',
+];
+
+final _noAnswers = [for (final start in _noAnswerStarts) start.split(' ')];
+
+final _answerWord = RegExp(r'[\p{L}\p{N}]+', unicode: true);
+
+/// Whether [text] may be no answer (D14-1): it [saysNothing], has no letter
+/// or digit, or starts as one of the words above does, whatever the case
+/// and the punctuation. "None known" and "(see attached)" are; "Noneman"
+/// isn't.
+bool mayNotAnswer(String text) {
+  if (isTick(text)) return false;
+  if (saysNothing(text)) return true;
+  final words = [
+    for (final word in _answerWord.allMatches(
+      text.toLowerCase().replaceAll(RegExp("['’‘]"), ''),
+    ))
+      word[0]!,
+  ];
+  return words.isEmpty ||
+      _noAnswers.any(
+        (start) =>
+            start.length <= words.length &&
+            start.indexed.every((at) => words[at.$1] == at.$2),
+      );
+}
 
 /// Digits, with commas only between thousands: "12,13" is two numbers, and
 /// "1,250.5" is one.

@@ -41,6 +41,7 @@ abstract final class ReadDoubts {
   static const besideOther =
       "There's other writing beside this answer on the form.";
   static const saysNothing = 'The plan gives no value here.';
+  static const mayNotAnswer = 'These words may not be an answer.';
   static const notANumber = "This isn't only a number.";
   static const unitNotSaid =
       "The form doesn't say which unit this number is in.";
@@ -117,11 +118,20 @@ final class _Proposals {
 
   final values = <ReadValue>[];
   final alsoWritten = <PlacedWords>[];
+  final unplaced = <PlacedWords>[];
 
   late final _parts = {for (final part in form.parts) part.key: part};
 
   PlanReading read() {
-    alsoWritten.addAll(placed.loose);
+    // What a PDF or a scan has in no field, the reader couldn't place. A
+    // Word file's fields hold every answer, so what is outside them is a
+    // note, unless its part wasn't read.
+    for (final loose in placed.loose) {
+      final lost =
+          readBy != PlanReadBy.word ||
+          placed.partsNotRead.contains(loose.words.part);
+      (lost ? unplaced : alsoWritten).add(loose);
+    }
     // A one-point field prints nothing, but something can be typed in it.
     for (final field in form.fields) {
       final text = placed.texts[field.number] ?? '';
@@ -148,12 +158,6 @@ final class _Proposals {
 
     final ticked = _tickedActivities();
     final practices = _practices(ticked);
-    final order =
-        [for (final (i, words) in alsoWritten.indexed) (words: words, i: i)]
-          ..sort((a, b) {
-            final byPlace = a.words.order.compareTo(b.words.order);
-            return byPlace != 0 ? byPlace : a.i.compareTo(b.i);
-          });
     return PlanReading(
       readBy: readBy,
       form: form,
@@ -171,9 +175,31 @@ final class _Proposals {
               ))
             activity,
       ],
-      alsoWritten: [for (final entry in order) entry.words.words],
+      alsoWritten: _inOrder(alsoWritten),
+      unplaced: _inOrder(unplaced),
       partsNotRead: placed.partsNotRead,
+      partsPartlyRead: [
+        for (final part in form.parts)
+          if (!placed.partsNotRead.contains(part) &&
+              form.fields.any(
+                (field) =>
+                    field.part == part.key &&
+                    field.kind != PlanFormFieldKind.hidden &&
+                    !placed.texts.containsKey(field.number),
+              ))
+            part,
+      ],
     );
+  }
+
+  /// [all] in the form's order; at one place, as they were found.
+  static List<ReadWords> _inOrder(List<PlacedWords> all) {
+    final order = [for (final (i, words) in all.indexed) (words: words, i: i)]
+      ..sort((a, b) {
+        final byPlace = a.words.order.compareTo(b.words.order);
+        return byPlace != 0 ? byPlace : a.i.compareTo(b.i);
+      });
+    return [for (final entry in order) entry.words.words];
   }
 
   // -------------------------------------------------------------------------
@@ -252,7 +278,12 @@ final class _Proposals {
       asWritten: asWritten ?? answer.text,
       value: value,
       shown: shown,
-      why: value == null ? why : why ?? _doubt(answer),
+      why: value == null
+          ? why
+          : why ??
+                (mayNotAnswer(asWritten ?? answer.text)
+                    ? ReadDoubts.mayNotAnswer
+                    : _doubt(answer)),
     ),
   );
 
@@ -407,6 +438,15 @@ final class _Proposals {
   /// Each species of a list, as written. One already read isn't repeated.
   void _species(_Filled answer) {
     for (final name in _names(answer.text, RegExp('[,;\n]'))) {
+      if (saysNothing(name)) {
+        _add(
+          answer,
+          PlanField.planTargetSpecies,
+          why: ReadDoubts.saysNothing,
+          asWritten: name,
+        );
+        continue;
+      }
       final before = [
         for (final value in values)
           if (value.target == PlanField.planTargetSpecies) ?value.value,
@@ -607,7 +647,7 @@ final class _Proposals {
       for (final answer in answers)
         if (answer != box) answer,
     ];
-    if (box == null && under.every((answer) => saysNothing(answer.text))) {
+    if (box == null && under.every((answer) => mayNotAnswer(answer.text))) {
       under.forEach(_also);
       return const [];
     }
@@ -617,6 +657,11 @@ final class _Proposals {
         : [
             for (final k in named) [k],
           ];
+    // "None planned" beside a practice that something else names is still
+    // shown.
+    for (final answer in under) {
+      if (!all.any((choices) => _isFor(answer, choices))) _also(answer);
+    }
     String? why;
     if (box != null && !isTick(box.text)) {
       why = '${ReadDoubts.notATick} It says "${box.text}".';
@@ -669,7 +714,7 @@ final class _Proposals {
       for (final answer in under)
         if (answer.field.kind == PlanFormFieldKind.box
             ? isTick(answer.text)
-            : !saysNothing(answer.text))
+            : !mayNotAnswer(answer.text))
           ...?answer.field.target?.catalogKeys,
     };
     return [

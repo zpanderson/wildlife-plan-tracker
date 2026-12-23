@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/import_steps.dart';
+import '../../core/app/plan_reading_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/plan_import_service.dart';
 import '../../core/data/plan_reading_service.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/plan_document.dart';
+import '../../core/domain/plan_reading/plan_reading_texts.dart';
 import '../../core/platform/plan_file_picker.dart';
 import '../../core/widgets/plan_files.dart';
 import 'reading_card.dart';
@@ -254,8 +256,61 @@ class _AttachStepState extends ConsumerState<AttachStep> {
           ),
         ),
       ],
-      actions: stepActions(primary: 'Next', onPrimary: _busy ? null : _next),
+      actions: _actions(documents),
     );
+  }
+
+  /// "Next"; while a file has answers nobody has looked at, the main button
+  /// opens the first such file's instead, with "Next" beside it, so that
+  /// going on without them is a choice (S14-4).
+  List<Widget> _actions(List<Document> documents) {
+    final next = _busy ? null : _next;
+    for (final document in documents) {
+      if (document.deletedAt != null) continue;
+      final answered =
+          ref
+              .watch(planFileReadingProvider(planFileRef(document)))
+              .value
+              ?.answered ??
+          0;
+      if (answered == 0) continue;
+      if (ref.watch(planFileReviewedProvider(document.id)).value != false) {
+        continue;
+      }
+      return [
+        Expanded(
+          child: OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            // The main button stays on top when the two don't fit side by
+            // side.
+            overflowDirection: VerticalDirection.up,
+            spacing: 8,
+            children: [
+              TextButton(onPressed: next, child: const Text('Next')),
+              FilledButton(
+                key: const ValueKey('review-answers'),
+                onPressed: _busy
+                    ? null
+                    : () => reviewPlanFile(
+                        context,
+                        ref,
+                        document: document,
+                        propertyId: widget.draft.propertyId,
+                        mode: widget.mode,
+                        onUsed: widget.onUsed,
+                      ),
+                child: Text(
+                  reviewAnswersLabel(answered),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    return stepActions(primary: 'Next', onPrimary: next);
   }
 
   Widget _fileRow(List<Document> documents, int index, {required Key key}) {
@@ -327,7 +382,7 @@ class _AttachStepState extends ConsumerState<AttachStep> {
         // Plain words (S08-8 I1, 2026-12-21): the file types are named only
         // in the picker's error (unsupportedFileMessage).
         const Text(
-          'Attach your plan so you can read it while you type it in. You can '
+          'Attach your plan to keep it at hand while you enter it. You can '
           'skip this.',
         ),
         const SizedBox(height: 16),

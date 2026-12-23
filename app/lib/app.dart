@@ -514,7 +514,7 @@ GoRouter buildRouter({
   errorBuilder: (_, _) => const NotFoundScreen(),
 );
 
-/// The catalog, practice editor and "Read from your plan" routes under the
+/// The catalog, practice editor and "From your plan" routes under the
 /// wizard of [mode].
 List<RouteBase> _wizardRoutes(WizardMode mode) => [
   GoRoute(

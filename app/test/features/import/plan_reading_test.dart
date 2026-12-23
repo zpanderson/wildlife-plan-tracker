@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 import 'package:wildlife_plan_tracker/features/import/plan_reading_screen.dart';
 
+import '../../support/plan_answer_fixtures.dart' show readWord;
 import '../../support/plan_word_files.dart';
 import '../../support/test_app.dart';
 
@@ -131,7 +132,7 @@ void main() {
       expect(
         find.text(
           "If your plan is on TPWD's form (PWD 885), the app can read it and "
-          'fill in a draft for you to check.',
+          'fill in a draft for you to check. A Word file works best.',
         ),
         findsOneWidget,
       );
@@ -223,7 +224,111 @@ void main() {
     });
   });
 
-  group('S14-4: "Read from your plan"', () {
+  group('S14-4: answers nobody has looked at', () {
+    FilledButton filled(WidgetTester tester, String label) =>
+        tester.widget(find.widgetWithText(FilledButton, label));
+    final review = 'Review ${ranchPlan.length} answers';
+
+    testWidgets('S14-4: the main button reviews them, with Next beside it; '
+        'after a look it is Next again, and stays so', (tester) async {
+      _tall(tester, height: 1600);
+      final (:app, property: _, draft: _) = await _start();
+      final overrides = readsWordAs(filledPlanDocx(ranchPlan));
+      await _openWizard(tester, app, overrides);
+      expect(filled(tester, review).onPressed, isNotNull);
+      expect(find.widgetWithText(TextButton, 'Next'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Next'), findsNothing);
+
+      await tapVisible(tester, find.text(review));
+      expect(find.byType(PlanReadingScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text(review), findsNothing);
+      expect(filled(tester, 'Next').onPressed, isNotNull);
+      // The answers can still be looked at again.
+      expect(find.text('Review them'), findsOneWidget);
+
+      // And the next time the app is open.
+      await tester.pumpWidget(const SizedBox());
+      await _openWizard(tester, app, overrides);
+      expect(find.text(review), findsNothing);
+      expect(filled(tester, 'Next').onPressed, isNotNull);
+    });
+
+    testWidgets('S14-4: Next goes on without them', (tester) async {
+      _tall(tester, height: 1600);
+      final (:app, property: _, draft: _) = await _start();
+      await _openWizard(tester, app, readsWordAs(filledPlanDocx(ranchPlan)));
+      await tapVisible(tester, find.widgetWithText(TextButton, 'Next'));
+      expect(field('Plan start year'), findsOneWidget);
+    });
+
+    testWidgets('S14-4: after "Use these" it is Next again', (tester) async {
+      _tall(tester);
+      final (:app, property: _, draft: _) = await _start();
+      await _openWizard(tester, app, readsWordAs(filledPlanDocx(ranchPlan)));
+      await tapVisible(tester, find.text(review));
+      await tapVisible(tester, find.text(_useThese));
+      await tapVisible(tester, find.text('Back'));
+      expect(filled(tester, 'Next').onPressed, isNotNull);
+      expect(find.text(review), findsNothing);
+    });
+
+    testWidgets('S14-4: with several files it is the first not looked at', (
+      tester,
+    ) async {
+      _tall(tester, height: 1800);
+      final (:app, property: _, draft: _) = await _start(
+        files: const ['Blank.docx', 'One.docx', 'Photo.jpg', 'Two.docx'],
+      );
+      await _openWizard(tester, app, [
+        planFileReadingProvider.overrideWith(
+          (ref, file) async => switch (file.name) {
+            'Blank.docx' => readWord(const {}),
+            'One.docx' => readWord(const {'part2.total_acreage': '500'}),
+            'Two.docx' => readWord(const {
+              'part2.total_acreage': '600',
+              'part5.census': 'X',
+            }),
+            _ => null,
+          },
+        ),
+      ]);
+      await tapVisible(tester, find.text('Review 1 answer'));
+      expect(find.text('Total acres: 500'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Review 2 answers'));
+      expect(find.text('Total acres: 600'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(filled(tester, 'Next').onPressed, isNotNull);
+    });
+
+    testWidgets('S14-4: at 320 dp with 2.0x text both buttons are whole and '
+        'at least 48 dp tall', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final (:app, property: _, draft: _) = await _start();
+      await _openWizard(tester, app, readsWordAs(filledPlanDocx(ranchPlan)));
+      expect(tester.takeException(), isNull);
+      for (final button in [
+        find.widgetWithText(FilledButton, review),
+        find.widgetWithText(TextButton, 'Next'),
+      ]) {
+        final place = tester.getRect(button);
+        expect(place.left, greaterThanOrEqualTo(0));
+        expect(place.right, lessThanOrEqualTo(320));
+        expect(place.bottom, lessThanOrEqualTo(640));
+        expect(place.height, greaterThanOrEqualTo(48));
+      }
+    });
+  });
+
+  group('S14-4: "From your plan", the screen', () {
     testWidgets('S14-4: every value has the plan\'s words and where they '
         'are; exact ones start ticked, the rest say why not', (tester) async {
       _tall(tester);

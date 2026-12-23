@@ -735,7 +735,7 @@ final barSurfaces = <BarSurface>[
   ),
   // S14-4 (2026-12-23): what "Review them" opens under a read plan.
   BarSurface(
-    'Read from your plan',
+    'From your plan: what an attached plan says',
     "route 'reading/:documentId'",
     shows: find.descendant(
       of: find.byType(PlanReadingScreen),

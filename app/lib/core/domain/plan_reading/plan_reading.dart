@@ -197,7 +197,9 @@ final class PlanReading {
     this.practices = const [],
     this.mismatches = const [],
     this.alsoWritten = const [],
+    this.unplaced = const [],
     this.partsNotRead = const [],
+    this.partsPartlyRead = const [],
   }) : outcome = PlanReadOutcome.read;
 
   /// A file nothing was read from.
@@ -210,7 +212,9 @@ final class PlanReading {
       practices = const [],
       mismatches = const [],
       alsoWritten = const [],
-      partsNotRead = const [];
+      unplaced = const [],
+      partsNotRead = const [],
+      partsPartlyRead = const [];
 
   final PlanReadOutcome outcome;
   final PlanReadBy? readBy;
@@ -232,10 +236,23 @@ final class PlanReading {
   /// Part V: shown, never resolved (O18). Their practices start unticked.
   final List<Activity> mismatches;
 
-  /// Everything else that is written on the form, in its order.
+  /// Everything else that is written on the form, in its order: read, but
+  /// the app has no field for it.
   final List<ReadWords> alsoWritten;
 
+  /// What is written on the form that couldn't be read as any field's
+  /// answer, in its order (D14-2): a PDF's or a scan's words that are in no
+  /// field's place, and a Word file's answers in [partsNotRead]. The app may
+  /// well have a field for them, so the person has to look. Each has its
+  /// part of the form, when that is known.
+  final List<ReadWords> unplaced;
+
   /// The parts whose fields or wording aren't the form's, from which
-  /// nothing was read (D96). What is written in them is in [alsoWritten].
+  /// nothing was read (D96). What is written in them is in [unplaced].
   final List<PlanFormPart> partsNotRead;
+
+  /// The parts some of whose fields couldn't be read, by a reader that finds
+  /// each by its place (D14-2). An answer can be missing from them with no
+  /// words in [unplaced].
+  final List<PlanFormPart> partsPartlyRead;
 }
