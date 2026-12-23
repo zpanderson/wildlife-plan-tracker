@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/widgets/photo_section.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_screen.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
@@ -33,7 +34,15 @@ Future<(PhotoTestApp, Property, String)> ranch() async {
   final (_, practices) = await photos.app.addPlan(
     property.id,
     startYear: 2025,
-    practices: [practiceFields('Fill feeders', Activity.supplementalFood)],
+    // S12-2: counted each time, so no places give its amount and the form
+    // keeps "Location on map".
+    practices: [
+      practiceFields(
+        'Fill feeders',
+        Activity.supplementalFood,
+        unit: PracticeUnit.each,
+      ),
+    ],
   );
   return (photos, property, practices.first.practiceKey);
 }

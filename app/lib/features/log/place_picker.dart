@@ -1,0 +1,321 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/app/app_theme.dart';
+import '../../core/data/repositories/map_feature_repository.dart';
+import '../../core/domain/details/last_time.dart';
+import '../../core/domain/formatting.dart';
+import '../../core/domain/map/feature_details.dart' show featureMeasure;
+import '../../core/domain/map/geo_point.dart';
+import '../../core/domain/map/geometry.dart';
+import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/picked_places.dart';
+import '../../core/widgets/action_bar.dart';
+import '../../core/widgets/more_details.dart';
+import '../../core/widgets/system_bar.dart';
+import 'detail_questions.dart' show DetailQuestionTexts;
+import 'entry_providers.dart';
+import 'map_location_picker.dart';
+
+/// The words of the place list (S12-2) that don't follow the practice.
+abstract final class PlacePickerTexts {
+  static const all = 'All';
+  static const none = 'None';
+  static const nearestFirst = 'Nearest first';
+  static const otherPlaces = 'Other places';
+  static const done = 'Done';
+
+  /// "Worked Jan 3", for a day of the entry's year.
+  static String worked(DateTime day) => 'Worked ${formatMonthDay(day)}';
+}
+
+/// The entry a place list is for: whose places it ticks, and when.
+final class PlacePick {
+  const PlacePick({
+    required this.propertyId,
+    required this.practiceKey,
+    required this.words,
+    required this.date,
+    this.entryId,
+    this.createdAt,
+    this.position,
+  });
+
+  final String propertyId;
+  final String practiceKey;
+
+  /// What the practice picks, and what it is called.
+  final PlaceWords words;
+
+  /// The entry's start date: the places are those there that day.
+  final DateTime date;
+
+  /// The edited entry's id and when it was logged; null for new work.
+  final String? entryId;
+  final DateTime? createdAt;
+
+  /// Where the phone is, for "Nearest first"; null when not known.
+  final GeoPoint? position;
+}
+
+/// Opens "Choose boxes" for [pick], with [chosen] ticked (S12-2;
+/// docs/design/map-work.md 4.1). Returns the new choice on "Done", or null
+/// when it was closed without; the form writes it only on Save.
+Future<Set<String>?> choosePlaces(
+  BuildContext context,
+  PlacePick pick, {
+  required Set<String> chosen,
+}) => Navigator.of(context).push<Set<String>>(
+  MaterialPageRoute(
+    builder: (_) => PlacePickerScreen(pick: pick, chosen: chosen),
+  ),
+);
+
+/// The places a practice picks on the map, each with a checkbox (S12-2):
+/// its own types first, by name with numbers in order, with "All" and
+/// "None"; "Other places"; those not there on the entry's date; and deleted
+/// ones the entry names. While nothing is ticked it offers the last entry's
+/// places, which are never ticked unasked.
+class PlacePickerScreen extends ConsumerStatefulWidget {
+  const PlacePickerScreen({
+    super.key,
+    required this.pick,
+    required this.chosen,
+  });
+
+  final PlacePick pick;
+
+  /// The features ticked when it opens.
+  final Set<String> chosen;
+
+  @override
+  ConsumerState<PlacePickerScreen> createState() => _PlacePickerScreenState();
+}
+
+class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
+  late final Set<String> _chosen = {...widget.chosen};
+  var _nearestFirst = false;
+
+  /// Whether "Other places" is open; null until tapped: then it is while one
+  /// of them was ticked as the list opened.
+  bool? _otherOpen;
+
+  void _tick(Iterable<String> ids, {required bool on}) =>
+      setState(() => on ? _chosen.addAll(ids) : _chosen.removeAll(ids));
+
+  @override
+  Widget build(BuildContext context) {
+    final pick = widget.pick;
+    final features = ref.watch(propertyMapFeaturesProvider(pick.propertyId));
+    return Scaffold(
+      appBar: AppBar(title: Text(pick.words.chooseTitle)),
+      bottomNavigationBar: BottomActionBar(
+        label: PlacePickerTexts.done,
+        buttonKey: const ValueKey('places-done'),
+        onPressed: () => Navigator.of(context).pop({..._chosen}),
+      ),
+      body: features.hasError
+          ? const PickerMessage(LocationOnMapTexts.loadFailed)
+          : features.hasValue
+          ? _list(features.requireValue)
+          : const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  Widget _list(List<StoredMapFeature> features) {
+    final pick = widget.pick;
+    final groups = placeGroups(
+      places: pick.words.places,
+      practiceKey: pick.practiceKey,
+      date: pick.date,
+      live: [
+        for (final f in features)
+          if (f.deletedAt == null) f.info,
+      ],
+      // Listed only when the entry names it, until "Done".
+      deletedLinked: [
+        for (final f in features)
+          if (f.deletedAt != null && widget.chosen.contains(f.id)) f.info,
+      ],
+    );
+    final work =
+        ref
+            .watch(
+              placedWorkProvider((
+                propertyId: pick.propertyId,
+                practiceKey: pick.practiceKey,
+              )),
+            )
+            .value ??
+        const <PlacedWork>[];
+    final worked = workedThatYear(work, date: pick.date, entryId: pick.entryId);
+    final position = pick.position;
+    final offered = position != null && _nearestFirst
+        ? nearestFirst(groups.offered, position, pick.date)
+        : groups.offered;
+    final otherOpen =
+        _otherOpen ??
+        groups.other.any((place) => widget.chosen.contains(place.id));
+
+    List<Widget> tiles(List<MapFeatureInfo> places, {bool deleted = false}) => [
+      for (final place in places)
+        PickerTile(
+          propertyId: pick.propertyId,
+          feature: place,
+          deleted: deleted,
+          chosen: _chosen.contains(place.id),
+          onChanged: (on) => _tick([place.id], on: on ?? false),
+          detail: _detail(place, worked[place.id], deleted: deleted),
+        ),
+    ];
+
+    return ListView(
+      padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
+      children: [
+        if (offered.isEmpty)
+          Padding(
+            key: const ValueKey('places-none'),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(PlaceWords.noneOnMap),
+                Text(
+                  pick.words.addThem,
+                  style: Theme.of(context).secondaryText,
+                ),
+              ],
+            ),
+          )
+        else
+          _choices(offered, canSort: position != null),
+        if (_chosen.isEmpty)
+          ?_lastTime(work, {
+            for (final place in [...groups.offered, ...groups.other]) place.id,
+          }),
+        ...tiles(offered),
+        if (groups.other.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: MoreDetails(
+              label: PlacePickerTexts.otherPlaces,
+              toggleKey: const ValueKey('places-other'),
+              fieldsKey: const ValueKey('places-other-list'),
+              open: otherOpen,
+              onToggle: () => setState(() => _otherOpen = !otherOpen),
+              children: tiles(groups.other),
+            ),
+          ),
+        if (groups.notThere.isNotEmpty) ...[
+          const PickerHeading(
+            LocationOnMapTexts.notThere,
+            key: ValueKey('picker-group-not-there'),
+          ),
+          ...tiles(groups.notThere),
+        ],
+        if (groups.deleted.isNotEmpty) ...[
+          const PickerHeading(
+            LocationOnMapTexts.deleted,
+            key: ValueKey('picker-group-deleted'),
+          ),
+          ...tiles(groups.deleted, deleted: true),
+        ],
+      ],
+    );
+  }
+
+  /// "All" ticks the practice's own places there that day; "None" unticks
+  /// everything. "Nearest first" when the phone knows where it is.
+  Widget _choices(List<MapFeatureInfo> offered, {required bool canSort}) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+        child: Wrap(
+          spacing: AppSpace.s,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _button(
+              PlacePickerTexts.all,
+              const ValueKey('places-all'),
+              () => _tick([for (final place in offered) place.id], on: true),
+            ),
+            _button(
+              PlacePickerTexts.none,
+              const ValueKey('places-clear'),
+              () => setState(_chosen.clear),
+            ),
+            if (canSort)
+              FilterChip(
+                key: const ValueKey('places-nearest'),
+                label: const Text(PlacePickerTexts.nearestFirst),
+                selected: _nearestFirst,
+                onSelected: (on) => setState(() => _nearestFirst = on),
+              ),
+          ],
+        ),
+      );
+
+  /// "Same 12 as Aug 9, 2025?" with "Use these", from the places [there].
+  Widget? _lastTime(List<PlacedWork> work, Set<String> there) {
+    final pick = widget.pick;
+    final last = lastPlaces(
+      work,
+      there: there,
+      date: pick.date,
+      entryId: pick.entryId,
+      createdAt: pick.createdAt,
+    );
+    if (last == null) return null;
+    return Padding(
+      key: const ValueKey('places-last-time'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpace.s,
+        children: [
+          Text(last.text, style: Theme.of(context).secondaryText),
+          _button(
+            DetailQuestionTexts.useThese,
+            const ValueKey('places-last-time-use'),
+            () => _tick(last.featureIds, on: true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Under a place's name: its size on the entry's date, and when it was
+  /// worked on that year. Null for neither.
+  String? _detail(
+    MapFeatureInfo place,
+    DateTime? worked, {
+    required bool deleted,
+  }) {
+    final shape = placeShapeOn((
+      info: place,
+      deleted: deleted,
+    ), widget.pick.date);
+    final size = shape == null || shape is PointGeometry
+        ? null
+        : featureMeasure(
+            MapFeatureInfo(
+              id: place.id,
+              type: place.type,
+              name: place.name,
+              geometry: shape,
+            ),
+          ).text;
+    final parts = [?size, if (worked != null) PlacePickerTexts.worked(worked)];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  static Widget _button(String text, Key key, VoidCallback onPressed) =>
+      TextButton(
+        key: key,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(AppSpace.minTarget, AppSpace.minTarget),
+        ),
+        onPressed: onPressed,
+        child: Text(text),
+      );
+}

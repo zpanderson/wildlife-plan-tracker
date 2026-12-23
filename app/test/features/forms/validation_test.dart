@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/widgets/form_validation.dart';
 
 import '../../support/home_helpers.dart';
+import '../../support/places_helpers.dart';
 import '../../support/test_app.dart';
 
 const notNumber = 'Enter a number greater than 0';
@@ -177,6 +178,7 @@ void main() {
       testWidgets('S02-7 AC5: the entry form', (tester) async {
         useScreen(tester);
         await openLogForm(tester);
+        await typeANumber(tester);
         await typeInto(tester, 'Hours worked', 'abc');
         expect(errorOf(tester, 'Hours worked'), 'Enter hours greater than 0');
         expect(errorOf(tester, 'Acres'), isNull);
@@ -409,6 +411,7 @@ void main() {
         (tester) async {
           useScreen(tester, width: 400, height: 700);
           final app = await openLogForm(tester);
+          await typeANumber(tester);
           await typeInto(tester, 'Notes', 'n' * 2001);
           await typeInto(tester, 'Acres', '0');
           await tester.tap(find.widgetWithText(FilledButton, 'Save'));
@@ -540,6 +543,7 @@ void main() {
     testWidgets('S02-7 AC9: an entry amount of 2,000 acres', (tester) async {
       useScreen(tester);
       final app = await openLogForm(tester);
+      await typeANumber(tester);
       await typeInto(tester, 'Acres', '2,000');
       expect(find.text(overTotal), findsOneWidget);
       expect(errorOf(tester, 'Acres'), isNull);
@@ -595,6 +599,7 @@ void main() {
         await tester.pumpWidget(const SizedBox());
 
         await openLogForm(tester);
+        await typeANumber(tester);
         await typeInto(tester, 'Acres', '2,000');
         await typeInto(tester, 'Hours worked', '0');
         expect(find.text(overTotal), findsOneWidget);

@@ -1,0 +1,241 @@
+/// The places picked for a job on Log work, and the amount they give
+/// (S12-2; D90, D92; docs/design/map-work.md 4.1 and 4.2). Pure.
+library;
+
+import 'dart:math' as math;
+
+import '../count_word.dart';
+import '../formatting.dart';
+import '../practice_unit.dart';
+import 'feature_details.dart';
+import 'geo_point.dart';
+import 'geometry.dart';
+import 'map_feature.dart';
+import 'map_views.dart' show lastStood;
+import 'practice_places.dart';
+
+/// [feature]'s shape for work on [date]: the one it had that day (D37). For
+/// a day it wasn't on the map, the nearest it had: its first, before it was
+/// put in, else its last. Null when this version can't read it.
+Geometry? placeShapeOn(NamedFeature feature, DateTime date) {
+  final history = linkedFeatureHistory(feature.info, deleted: feature.deleted);
+  if (history.isEmpty) return feature.info.geometry;
+  if (history.onDate(date) case final place?) return place.shape;
+  for (final place in history.places) {
+    if (place.isNotThere || place.holdsNoDay) continue;
+    if (place.firstDay?.isAfter(date) ?? false) return place.shape;
+  }
+  return lastStood(history)?.shape;
+}
+
+/// What [measure] makes of one place with [shape]; null when it can't be
+/// measured. A place counts as one whatever its shape.
+double? _measured(PlaceMeasure measure, Geometry? shape) => switch (measure) {
+  PlaceMeasure.count => 1,
+  PlaceMeasure.acres => shape is AreaGeometry ? areaAcres(shape) : null,
+  PlaceMeasure.miles =>
+    shape is LineGeometry ? lengthMeters(shape) / metersPerMile : null,
+};
+
+/// What the map makes of the places chosen for an entry.
+final class PlacesAmount {
+  const PlacesAmount({this.amount, this.unmeasured = const []});
+
+  /// The amount, with two decimals at most, as an amount is typed. Null when
+  /// no chosen place gives one, and when one can't be measured: part of the
+  /// acres would read as all of them.
+  final double? amount;
+
+  /// The names of the chosen places that can't be measured.
+  final List<String> unmeasured;
+}
+
+/// The amount of the [chosen] places for work on [date], measured as they
+/// were that day. Only places of the types [places] offers count: a gate
+/// ticked beside twelve boxes says where, and isn't a box.
+PlacesAmount placesAmount(
+  PracticePlaces places,
+  Iterable<NamedFeature> chosen,
+  DateTime date,
+) {
+  final measure = places.measure;
+  if (measure == null) return const PlacesAmount();
+  var sum = 0.0;
+  final unmeasured = <String>[];
+  for (final place in chosen) {
+    if (!places.types.contains(place.info.type)) continue;
+    final value = _measured(measure, placeShapeOn(place, date));
+    if (value == null) {
+      unmeasured.add(place.info.name);
+    } else {
+      sum += value;
+    }
+  }
+  // The smallest amount a person can type stands for less than it.
+  final amount = math.max((sum * 100).round() / 100, 0.01);
+  return PlacesAmount(
+    amount: unmeasured.isEmpty && sum > 0 ? amount : null,
+    unmeasured: unmeasured,
+  );
+}
+
+final _digits = RegExp('[0-9]+');
+
+/// Orders names as people number things: "Box 2" before "Box 10". Case
+/// doesn't matter; the exact text breaks a tie.
+int comparePlaceNames(String a, String b) {
+  String padded(String name) => name.toLowerCase().replaceAllMapped(
+    _digits,
+    (match) => match[0]!.padLeft(12, '0'),
+  );
+  final order = padded(a).compareTo(padded(b));
+  return order != 0 ? order : a.compareTo(b);
+}
+
+/// The place list's groups: the [offered] places there on the entry's date,
+/// the [other] features there, those [notThere] that day and the [deleted]
+/// ones the entry names.
+typedef PlaceGroups = ({
+  List<MapFeatureInfo> offered,
+  List<MapFeatureInfo> other,
+  List<MapFeatureInfo> notThere,
+  List<MapFeatureInfo> deleted,
+});
+
+/// Splits the property's features for a job of practice [practiceKey] that
+/// picks [places] on [date]. The offered are in this order: those tied to
+/// the practice, then by type as [places] names them, then by name.
+PlaceGroups placeGroups({
+  required PracticePlaces places,
+  required String? practiceKey,
+  required DateTime date,
+  required Iterable<MapFeatureInfo> live,
+  Iterable<MapFeatureInfo> deletedLinked = const [],
+}) {
+  int byName(MapFeatureInfo a, MapFeatureInfo b) {
+    final order = comparePlaceNames(a.name, b.name);
+    return order != 0 ? order : a.id.compareTo(b.id);
+  }
+
+  int rank(MapFeatureInfo f) =>
+      (practiceKey != null && f.practiceKey == practiceKey
+          ? 0
+          : places.types.length) +
+      places.types.indexOf(f.type);
+  final offered = <MapFeatureInfo>[];
+  final other = <MapFeatureInfo>[];
+  final notThere = <MapFeatureInfo>[];
+  for (final f in live) {
+    if (!linkedFeatureThereOn(linkedFeatureHistory(f, deleted: false), date)) {
+      notThere.add(f);
+    } else {
+      (places.types.contains(f.type) ? offered : other).add(f);
+    }
+  }
+  return (
+    offered: offered
+      ..sort((a, b) {
+        final order = rank(a).compareTo(rank(b));
+        return order != 0 ? order : byName(a, b);
+      }),
+    other: other..sort(byName),
+    notThere: notThere..sort(byName),
+    deleted: [...deletedLinked]..sort(byName),
+  );
+}
+
+/// [places] with the nearest to [from] first, each as it stood on [date]; a
+/// place with no shape to read comes last.
+List<MapFeatureInfo> nearestFirst(
+  List<MapFeatureInfo> places,
+  GeoPoint from,
+  DateTime date,
+) {
+  double away(MapFeatureInfo place) {
+    final points =
+        placeShapeOn((info: place, deleted: false), date)?.allPoints ??
+        const <GeoPoint>[];
+    return points.fold(double.infinity, (nearest, point) {
+      final meters = lengthMeters(LineGeometry([from, point]));
+      return meters < nearest ? meters : nearest;
+    });
+  }
+
+  final distances = {for (final place in places) place.id: away(place)};
+  // Those at one distance stay in the order given.
+  final order = {for (final (i, place) in places.indexed) place.id: i};
+  return [...places]..sort((a, b) {
+    final byDistance = distances[a.id]!.compareTo(distances[b.id]!);
+    return byDistance != 0 ? byDistance : order[a.id]!.compareTo(order[b.id]!);
+  });
+}
+
+/// The words of Log work's places row and its list (S12-2).
+final class PlaceWords {
+  PlaceWords(this.places, {required PracticeUnit? unit, this.countWord})
+    : unit = unit ?? places.measure?.unit;
+
+  final PracticePlaces places;
+  final PracticeUnit? unit;
+  final CountWord? countWord;
+
+  GeometryKind get _kind => places.types.first.kind;
+
+  /// What is picked, "Boxes", "Food plots", "Fence", "Areas": the practice's
+  /// count word when the places are counted, else their type, else their
+  /// kind.
+  String get label {
+    if (places.measure == PlaceMeasure.count && countWord != null) {
+      return amountFieldLabel(PracticeUnit.each, word: countWord);
+    }
+    return switch (places.types) {
+      [MapFeatureType.nestBox] => 'Nest boxes',
+      [MapFeatureType.fence] => 'Fence',
+      [final type] => '${type.defaultName}s',
+      _ => '${MapFeatureType.otherOf(_kind).defaultName}s',
+    };
+  }
+
+  /// The list's title: "Choose boxes".
+  String get chooseTitle => 'Choose ${_lower(label)}';
+
+  /// The row with [chosen] of [offered] ticked: "12 of 14 chosen", "None of
+  /// 14 chosen"; [noneOnMap] with none to offer.
+  String chosenText({required int chosen, required int offered}) => offered == 0
+      ? noneOnMap
+      : '${chosen == 0 ? 'None' : formatNumber(chosen)} of '
+            '${formatNumber(offered)} chosen';
+
+  static const noneOnMap = 'None on the map yet';
+
+  /// Under [noneOnMap]: how to put one there, or go on without.
+  String get addThem {
+    final add = _kind == GeometryKind.point
+        ? 'Add them on the Map tab'
+        : 'Draw it on the Map tab';
+    return switch (places.measure) {
+      null => '$add.',
+      PlaceMeasure.count => '$add, or type the number now.',
+      final measure => '$add, or type the ${measure.unit.label} now.',
+    };
+  }
+
+  /// [amount] in words: "12 boxes", "2.5 acres".
+  String amountText(double amount) =>
+      formatAmount(amount, unit, countWord: countWord);
+
+  /// Under the row: "12 boxes · from the map".
+  String fromTheMap(double amount) => '${amountText(amount)} · from the map';
+
+  static const typeNumber = 'Type a number instead';
+
+  /// Back from a typed number: "Use the map: 12 boxes".
+  String useTheMap(double amount) => 'Use the map: ${amountText(amount)}';
+
+  /// Why there is no amount: "The map can't measure North plot."
+  static String cantMeasure(List<String> names) =>
+      "The map can't measure ${cappedList(names)}.";
+
+  static String _lower(String text) =>
+      '${text[0].toLowerCase()}${text.substring(1)}';
+}

@@ -143,4 +143,47 @@ void main() {
     ], date: today)!;
     expect(last.values, {'brush.method': '["chemical","dozer"]'});
   });
+
+  group('S12-2: the places of last time', () {
+    PlacedWork placed(String id, DateTime date, Set<String> places) =>
+        PlacedWork(
+          entryId: id,
+          date: date,
+          createdAt: DateTime.utc(2026, 11),
+          featureIds: places,
+        );
+    final work = [
+      placed('a', DateTime.utc(2026, 1, 14), {'b1', 'b2'}),
+      placed('b', DateTime.utc(2026, 8, 9), {'b2', 'b3', 'gone'}),
+      placed('c', DateTime.utc(2025, 12, 31), {'b1'}),
+    ];
+
+    test('S12-2: the latest earlier entry, by the same rule as the answers, '
+        'with those of its places still there', () {
+      LastPlaces? last(Set<String> there, {String? entryId}) =>
+          lastPlaces(work, there: there, date: today, entryId: entryId);
+      final all = last({'b1', 'b2', 'b3'})!;
+      expect(all.date, DateTime.utc(2026, 8, 9));
+      expect(all.featureIds, {'b2', 'b3'});
+      expect(all.text, 'Same 2 as Aug 9, 2026?');
+      expect(last({'b1'})!.date, DateTime.utc(2026, 1, 14));
+      expect(last({'b1'})!.text, 'Same place as Jan 14, 2026?');
+      expect(last({'b1', 'b2'}, entryId: 'b')!.featureIds, {'b1', 'b2'});
+      expect(last(const {}), isNull);
+    });
+
+    test("S12-2: the days worked are the latest of the entry's year, without "
+        'its own', () {
+      expect(workedThatYear(work, date: today), {
+        'b1': DateTime.utc(2026, 1, 14),
+        'b2': DateTime.utc(2026, 8, 9),
+        'b3': DateTime.utc(2026, 8, 9),
+        'gone': DateTime.utc(2026, 8, 9),
+      });
+      expect(workedThatYear(work, date: today, entryId: 'b'), {
+        'b1': DateTime.utc(2026, 1, 14),
+        'b2': DateTime.utc(2026, 1, 14),
+      });
+    });
+  });
 }

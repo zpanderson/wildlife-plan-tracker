@@ -8,13 +8,12 @@ import 'detail_values.dart';
 import 'entry_answers.dart';
 import 'work_details.dart';
 
-/// A live entry of a practice, with what was said about the job.
-final class AnsweredWork {
-  const AnsweredWork({
+/// A live entry of a practice, as "last time" looks for it.
+base class PastWork {
+  const PastWork({
     required this.entryId,
     required this.date,
     required this.createdAt,
-    required this.answers,
   });
 
   final String entryId;
@@ -24,9 +23,32 @@ final class AnsweredWork {
 
   /// When it was logged: the order of two entries of one day.
   final DateTime createdAt;
+}
+
+/// An entry with what was said about the job.
+final class AnsweredWork extends PastWork {
+  const AnsweredWork({
+    required super.entryId,
+    required super.date,
+    required super.createdAt,
+    required this.answers,
+  });
 
   /// As stored, by detail key.
   final Map<String, String> answers;
+}
+
+/// An entry with the map features it names (S12-2).
+final class PlacedWork extends PastWork {
+  const PlacedWork({
+    required super.entryId,
+    required super.date,
+    required super.createdAt,
+    required this.featureIds,
+  });
+
+  /// By live links, deleted features included; never empty.
+  final Set<String> featureIds;
 }
 
 /// The entry a form offers to repeat.
@@ -72,12 +94,33 @@ final class LastTime {
   }
 }
 
-/// The latest of [work] before an entry of [date] that answers a question of
-/// [set] in a way this build can read; null when none does.
+/// Those of [work] before an entry of [date], the latest first: the one rule
+/// for "last time", whatever is said again.
 ///
 /// "Before" goes by the first day, and for one day by when each was logged:
 /// a second entry of today's can repeat the first. [entryId] and
 /// [createdAt] are the entry's own when it is edited, null for new work.
+List<T> workBefore<T extends PastWork>(
+  Iterable<T> work, {
+  required DateTime date,
+  String? entryId,
+  DateTime? createdAt,
+}) =>
+    [
+      for (final past in work)
+        if (past.entryId != entryId &&
+            (past.date.isBefore(date) ||
+                past.date.isAtSameMomentAs(date) &&
+                    (createdAt == null || past.createdAt.isBefore(createdAt))))
+          past,
+    ]..sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
+    });
+
+/// The latest of [work] before an entry of [date] ([workBefore]) that
+/// answers a question of [set] in a way this build can read; null when none
+/// does.
 LastTime? lastTime(
   DetailSet set,
   Iterable<AnsweredWork> work, {
@@ -85,22 +128,71 @@ LastTime? lastTime(
   String? entryId,
   DateTime? createdAt,
 }) {
-  int compare(AnsweredWork a, AnsweredWork b) {
-    final byDate = a.date.compareTo(b.date);
-    return byDate != 0 ? byDate : a.createdAt.compareTo(b.createdAt);
-  }
-
-  final earlier = [
-    for (final past in work)
-      if (past.entryId != entryId &&
-          (past.date.isBefore(date) ||
-              past.date.isAtSameMomentAs(date) &&
-                  (createdAt == null || past.createdAt.isBefore(createdAt))))
-        past,
-  ]..sort((a, b) => compare(b, a));
-  for (final past in earlier) {
+  for (final past in workBefore(
+    work,
+    date: date,
+    entryId: entryId,
+    createdAt: createdAt,
+  )) {
     final answers = readSetAnswers(set, past.answers);
     if (answers.isNotEmpty) return LastTime(date: past.date, answers: answers);
   }
   return null;
+}
+
+/// The places of an earlier entry that a form offers to tick (S12-2).
+final class LastPlaces {
+  LastPlaces({required this.date, required Set<String> featureIds})
+    : featureIds = Set.unmodifiable(featureIds);
+
+  final DateTime date;
+
+  /// Never empty.
+  final Set<String> featureIds;
+
+  /// "Same 12 as Aug 9, 2025?"
+  String get text => featureIds.length == 1
+      ? 'Same place as ${formatDate(date)}?'
+      : 'Same ${featureIds.length} as ${formatDate(date)}?';
+}
+
+/// The places of the latest of [work] before an entry of [date]
+/// ([workBefore]) that names one of [there], the features that can be ticked
+/// for that date; those alone, since a box taken down since isn't worked
+/// again. Null when none does.
+LastPlaces? lastPlaces(
+  Iterable<PlacedWork> work, {
+  required Set<String> there,
+  required DateTime date,
+  String? entryId,
+  DateTime? createdAt,
+}) {
+  for (final past in workBefore(
+    work,
+    date: date,
+    entryId: entryId,
+    createdAt: createdAt,
+  )) {
+    final again = past.featureIds.intersection(there);
+    if (again.isNotEmpty) return LastPlaces(date: past.date, featureIds: again);
+  }
+  return null;
+}
+
+/// The latest day of [date]'s year that each feature was worked on in
+/// [work], by feature id, but for entry [entryId] itself.
+Map<String, DateTime> workedThatYear(
+  Iterable<PlacedWork> work, {
+  required DateTime date,
+  String? entryId,
+}) {
+  final days = <String, DateTime>{};
+  for (final past in work) {
+    if (past.entryId == entryId || past.date.year != date.year) continue;
+    for (final id in past.featureIds) {
+      final day = days[id];
+      if (day == null || past.date.isAfter(day)) days[id] = past.date;
+    }
+  }
+  return days;
 }
