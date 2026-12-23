@@ -392,9 +392,11 @@ jobs:
         if: success() || failure()
         run: flutter build apk --debug --target=integration_test/text_recognition_test.dart
 
+      # S14-8's recording is most of it: 37 pages at 7 to 10 s, and it
+      # starts none after 8 minutes.
       - name: Recognize a drawn page on the emulator
         if: success() || failure()
-        timeout-minutes: 10
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35

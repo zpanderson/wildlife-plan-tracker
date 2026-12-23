@@ -4,24 +4,37 @@
 // and read a page this test draws? The second goes the way a scan will, by
 // a photo and a PDF, so a fault in either shows apart from ML Kit's.
 //
+// The last test records (S14-8): what ML Kit reads on drawn pages of the
+// PWD-885 is printed whole, for tests that need no emulator
+// (test/support/plan_pages/scan_recording.dart).
+//
 // Every word is invented. Each result is printed before it is checked, on
 // lines that begin "S14-7:".
 //
 // Run on a device or emulator, from app/:
 //   flutter test integration_test/text_recognition_test.dart -d <device>
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, debugPrintDone;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:wildlife_plan_tracker/core/catalog/plan_form_file.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/scanned_page.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/font_metrics.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_pictures.dart';
 import 'package:wildlife_plan_tracker/core/platform/page_text_recognizer.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
+
+import '../test/support/plan_pages/plan_page_layout.dart';
+import '../test/support/plan_pages/plan_page_pictures.dart';
+import '../test/support/plan_pages/scan_recording.dart';
+import '../test/support/plan_pages/scan_recording_pages.dart';
 
 /// What the page says, and how far down it each line starts, in pixels.
 const _lines = [
@@ -165,4 +178,85 @@ void main() {
       );
     }
   }, timeout: const Timeout(Duration(minutes: 4)));
+
+  testWidgets('S14-8: records what ML Kit reads on drawn pages of the '
+      'PWD-885', (tester) async {
+    final clock = Stopwatch()..start();
+    final form = parsePlanForm(
+      await rootBundle.loadString('assets/forms/pwd_885.json'),
+    );
+    final fonts = PlanPageFonts({
+      for (final file in FormFontFile.values)
+        file: Uint8List.sublistView(await rootBundle.load(file.asset)),
+    });
+    final drawn = <ScanAnswers, (Map<String, String>, PlanPages)>{};
+    final notRead = <String>[];
+    var recorded = 0;
+    for (final (index, page) in scanRecordingPages.indexed) {
+      // The step has a limit of its own, and what is printed must be whole.
+      if (clock.elapsed > _recordingTime) {
+        debugPrint(
+          'S14-8: out of time, not recorded: '
+          '${scanRecordingPages.skip(index).join('; ')}',
+        );
+        break;
+      }
+      final (answers, pages) = drawn[page.answers] ??= () {
+        final answers = scanAnswers(form, page.answers);
+        return (answers, layOutPlan(form, answers, fonts));
+      }();
+      final picture = await planPagePicture(
+        pages,
+        page.number,
+        dpi: page.dpi,
+        tilt: page.tilt,
+        shade: page.shade,
+        blur: page.blur,
+      );
+      // Grays only, so the order of the colors doesn't matter.
+      final asked = clock.elapsedMilliseconds;
+      final result = await const MlKitPageTextRecognizer().recognize(
+        PagePicture(
+          width: picture.width,
+          height: picture.height,
+          bgra: picture.rgba,
+        ),
+      );
+      final took = clock.elapsedMilliseconds - asked;
+      switch (result) {
+        case PageTextNotRead(:final error):
+          debugPrint('S14-8: $index, $page NOT READ: $error');
+          notRead.add('$page');
+        case PageTextRead(:final lines):
+          debugPrint('S14-8: $index, $page, ${lines.length} lines, $took ms');
+          scanRecordingLines(
+            index,
+            ScanRecording(
+              page: page,
+              answers: answers,
+              width: picture.width,
+              height: picture.height,
+              milliseconds: took,
+              lines: lines,
+              ink: {
+                for (final box
+                    in pages.pages[page.number - 1].whereType<PlanBox>())
+                  box.field.number: picture.ink(box.place),
+              },
+            ),
+          ).forEach(debugPrint);
+          recorded++;
+      }
+    }
+    debugPrint(
+      'S14-8: recorded $recorded of ${scanRecordingPages.length} pages in '
+      '${clock.elapsed.inSeconds} s',
+    );
+    await debugPrintDone;
+    expect(notRead, isEmpty);
+  }, timeout: const Timeout(Duration(minutes: 10)));
 }
+
+/// After this no page is started. With the emulator's start and the tests
+/// before, it keeps the step within its limit in ci.yml.
+const _recordingTime = Duration(minutes: 8);
