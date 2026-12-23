@@ -596,11 +596,54 @@ void main() {
       expect(reading.values.map((v) => v.value), ['48299', 'census']);
       expect(reading.practices.single.why, isNull);
       expect(reading.answered, 3);
-      expect(shown(reading.alsoWritten), [
+      // Changed on 2026-12-23 (D14-2): the app has fields for these, so they
+      // are "Couldn't be read", not "no place for".
+      expect(reading.alsoWritten, isEmpty);
+      expect(shown(reading.unplaced), [
         'Total Acreage: "212.5"',
         'Ecoregion "Edwards Plateau"',
       ]);
+      expect(reading.partsPartlyRead, isEmpty);
     });
+
+    for (final readBy in [PlanReadBy.pdf, PlanReadBy.scan]) {
+      test('S14-4 D14-2: from a ${readBy.name}, words in no field are '
+          'unplaced, each with its part, and a part read only partly is '
+          'named', () {
+        int n(String key) => planForm.fieldByKey(key)!.number;
+        final reading = readAnswers(
+          foundAnswers(
+            readBy,
+            const {'part2.total_acreage': '500', 'part4.goals': 'More grass.'},
+            unread: {
+              n('part5.habitat_control'),
+              n('part5.erosion_control'),
+              n('part1.phone'),
+            },
+            loose: [
+              // The first row of Part V, after the last field of Part IV.
+              PlanLooseText('X Habitat control', after: n('part4.goals')),
+              PlanLooseText('N/A', after: n('part5.erosion_control')),
+              PlanLooseText('555 0100', after: n('part1.phone')),
+              const PlanLooseText('Draft'),
+            ],
+          ),
+        );
+        expect(
+          [for (final w in reading.unplaced) (w.part?.key, w.text)],
+          [
+            ('part1', '555 0100'),
+            ('part5', 'X Habitat control'),
+            ('part5', 'N/A'),
+            (null, 'Draft'),
+          ],
+        );
+        expect(reading.partsPartlyRead.map((p) => p.key), ['part1', 'part5']);
+        expect(reading.partsNotRead, isEmpty);
+        // Read, but with no field in the app.
+        expect(shown(reading.alsoWritten).single, contains('More grass.'));
+      });
+    }
 
     test('S14-3: with Part V not read, no mismatch is claimed', () {
       final reading = readAnswers(

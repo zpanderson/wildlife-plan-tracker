@@ -17,10 +17,11 @@ import '../../support/test_app.dart';
 const _documentExtensions = ['pdf', 'doc', 'docx', 'odt', 'rtf', 'txt'];
 const _imageExtensions = ['jpg', 'jpeg', 'png', 'heic', 'heif', 'tif', 'tiff'];
 
+// Changed on 2026-12-23 (S14-4): the app can read a plan now.
 // S08-8 I1 (2026-12-21): plain words; the file types moved to the picker's
 // error, pinned below with unsupportedFileMessage.
 const _emptyText =
-    'Attach your plan so you can read it while you type it in. You can skip '
+    'Attach your plan to keep it at hand while you enter it. You can skip '
     'this.';
 
 const _stays =

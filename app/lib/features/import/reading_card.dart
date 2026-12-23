@@ -8,6 +8,8 @@ import '../../core/app/import_steps.dart';
 import '../../core/app/plan_reading_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/plan_reading_service.dart';
+import '../../core/data/providers.dart';
+import '../../core/data/repositories/local_settings_repository.dart';
 import '../../core/domain/plan_reading/plan_reading.dart';
 import '../../core/domain/plan_reading/plan_reading_texts.dart';
 import '../../core/reading/plan_reader.dart';
@@ -95,6 +97,31 @@ class _ReadingCardState extends ConsumerState<ReadingCard> {
   ];
 }
 
+/// Opens "From your plan" for [document]. Once the person is back, its
+/// answers count as looked at; [onUsed] is given what "Use these" saved.
+Future<void> reviewPlanFile(
+  BuildContext context,
+  WidgetRef ref, {
+  required Document document,
+  required String propertyId,
+  required WizardMode mode,
+  required ValueChanged<PlanUsed> onUsed,
+}) async {
+  final settings = ref.read(localSettingsRepositoryProvider);
+  final used = await context.push<PlanUsed>(
+    AppRoutes.planReading(propertyId, document.id, mode: mode),
+  );
+  if (used != null) onUsed(used);
+  try {
+    await settings.setValue(
+      '${SettingKeys.planReviewedPrefix}${document.id}',
+      'true',
+    );
+  } on Exception {
+    // The step only offers the review again.
+  }
+}
+
 /// The line under an attached file: what came of reading it, with "Review
 /// them" when it is a plan form with answers. It never stops Next (NFR-15).
 class PlanFileLine extends ConsumerWidget {
@@ -113,39 +140,40 @@ class PlanFileLine extends ConsumerWidget {
   /// "Use these" was tapped and saved.
   final ValueChanged<PlanUsed> onUsed;
 
-  Future<void> _review(BuildContext context) async {
-    final used = await context.push<PlanUsed>(
-      AppRoutes.planReading(propertyId, document.id, mode: mode),
-    );
-    if (used != null) onUsed(used);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // A deleted file says so in its name and has no copy to read.
     if (document.deletedAt != null) return const SizedBox.shrink();
     final reading = ref.watch(planFileReadingProvider(planFileRef(document)));
-    final (text, answered) = switch (reading) {
+    final (text, review) = switch (reading) {
       AsyncValue(hasValue: true, :final value) => (
         readingLine(value),
-        value?.answered ?? 0,
+        // With nothing read, there can still be words to look at (D14-2).
+        value != null && (value.answered > 0 || value.unplaced.isNotEmpty),
       ),
       AsyncValue(hasError: true) => (
         readingLine(const PlanReading.notRead(PlanReadOutcome.unreadable)),
-        0,
+        false,
       ),
-      _ => (readingFileText, 0),
+      _ => (readingFileText, false),
     };
     return Padding(
       key: ValueKey('reading-line-${document.id}'),
-      padding: EdgeInsets.fromLTRB(16, 0, 16, answered > 0 ? 4 : 12),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, review ? 4 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(text, style: Theme.of(context).secondaryText),
-          if (answered > 0)
+          if (review)
             TextButton(
-              onPressed: () => _review(context),
+              onPressed: () => reviewPlanFile(
+                context,
+                ref,
+                document: document,
+                propertyId: propertyId,
+                mode: mode,
+                onUsed: onUsed,
+              ),
               style: TextButton.styleFrom(
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(vertical: 8),

@@ -67,7 +67,7 @@ PlacedAnswers _placeFound(PlanForm form, PlanAnswers answers) {
               text: loose.text.trim(),
               part: switch (loose.after) {
                 final after? when after >= 1 && after <= count =>
-                  parts[form.fields[after - 1].part],
+                  parts[_fieldNear(form, after, read).part],
                 _ => null,
               },
             ),
@@ -86,6 +86,19 @@ PlacedAnswers _placeFound(PlanForm form, PlanAnswers answers) {
           part,
     ],
   );
+}
+
+/// The field whose part text after field [after] is most likely in: the
+/// next one when only that wasn't read, as at the head of a part, or else
+/// [after] itself.
+PlanFormField _fieldNear(PlanForm form, int after, Set<int> read) {
+  final here = form.fields[after - 1];
+  if (!read.contains(after)) return here;
+  final next = form.fields
+      .skip(after)
+      .where((field) => field.kind != PlanFormFieldKind.hidden)
+      .firstOrNull;
+  return next == null || read.contains(next.number) ? here : next;
 }
 
 /// An answer's text with Word's line ends as `\n`, trimmed of the en spaces

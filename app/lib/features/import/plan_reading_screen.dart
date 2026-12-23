@@ -32,12 +32,11 @@ import '../../core/domain/property_input.dart';
 import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/more_details.dart';
-import '../../core/widgets/notice_banner.dart';
 import '../../core/widgets/section_card.dart';
 import '../../core/widgets/system_bar.dart';
 import 'wizard_draft.dart';
 
-/// "Read from your plan" (S14-4; plan-reading design 6.1; D94, D96): every
+/// "From your plan" (S14-4; plan-reading design 6.1; D94, D96): every
 /// value the attached file [documentId] gives, grouped as the wizard's
 /// steps are, each with the plan's words and where they are on the form.
 /// "Use these" saves the ticked ones and pops with what was saved; until
@@ -440,15 +439,10 @@ class _ReadingFormState extends ConsumerState<_ReadingForm> {
               empty ? nothingFoundText : readFromPlanText,
               style: theme.bodyText,
             ),
-            if (reading.partsNotRead.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.m),
-              NoticeBanner(
-                key: const ValueKey('parts-not-read'),
-                icon: adviceCautionIcon,
-                message: partsNotReadText(reading.partsNotRead),
-                tone: NoticeTone.caution,
-              ),
-            ],
+            if (reading.unplaced.isNotEmpty ||
+                reading.partsNotRead.isNotEmpty ||
+                reading.partsPartlyRead.isNotEmpty)
+              _unplaced(theme),
             if (property.isNotEmpty) _section(importStepTitles[1], property),
             if (activities.isNotEmpty || reading.mismatches.isNotEmpty)
               _section(importStepTitles[2], [
@@ -497,6 +491,41 @@ class _ReadingFormState extends ConsumerState<_ReadingForm> {
     margin: const EdgeInsets.only(top: AppSpace.betweenCards),
     children: children,
   );
+
+  /// What the reader couldn't read as an answer (D14-2): first and never
+  /// folded, since the app may have a field for it.
+  Widget _unplaced(ThemeData theme) {
+    final PlanReading(:unplaced, :partsNotRead, :partsPartlyRead) =
+        widget.reading;
+    return SectionCard(
+      key: const ValueKey('not-read'),
+      title: unplacedHeading,
+      margin: const EdgeInsets.only(top: AppSpace.betweenCards),
+      children: [
+        if (partsNotRead.isNotEmpty)
+          FieldWarning(partsNotReadText(partsNotRead)),
+        if (partsPartlyRead.isNotEmpty)
+          FieldWarning(partsPartlyReadText(partsPartlyRead)),
+        if (unplaced.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.s),
+          Text(unplacedText, style: theme.bodyText),
+          for (final words in unplaced)
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpace.m),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(otherWords(words), style: theme.textTheme.titleMedium),
+                    Text(unplacedPart(words), style: theme.secondaryText),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
 
   /// What is on the form that the app has no field for, so nothing the
   /// person wrote is left out unsaid.

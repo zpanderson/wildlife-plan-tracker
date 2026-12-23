@@ -1,4 +1,4 @@
-// QA round 1 of Sprint 14: "Read from your plan" over a draft that already
+// QA round 1 of Sprint 14: "From your plan" (the screen) over a draft that already
 // has everything in it, and the plan it ends as (S14-4; D94). Every answer
 // is invented.
 import 'package:drift/drift.dart' show Value;
@@ -299,14 +299,19 @@ void main() {
     expect(find.text('40 of 40 acres'), findsOneWidget);
   });
 
-  testWidgets('QA S14-4 D14-2 (as built): an answer the app has a place for, '
-      'but couldn\'t read, is listed as having none', (tester) async {
+  testWidgets('QA S14-4 D14-2: an answer the reader couldn\'t place is first '
+      'and in view, with its part, and isn\'t one the app has no place '
+      'for', (tester) async {
     // What LibreOffice's PDF gives for "N/A" typed in Part V's box for
     // erosion control: its row, with habitat control's X, isn't read.
     final reading = readAnswers(
       foundAnswers(
         PlanReadBy.pdf,
-        const {'part2.total_acreage': '500', 'part5.census': 'X'},
+        const {
+          'part2.total_acreage': '500',
+          'part4.goals': 'More native grass.',
+          'part5.census': 'X',
+        },
         unread: {
           for (final key in ['habitat_control', 'erosion_control'])
             planForm.fieldByKey('part5.$key')!.number,
@@ -330,14 +335,37 @@ void main() {
         planFileReadingProvider.overrideWith((ref, file) async => reading),
       ],
     );
-    await tapVisible(tester, find.byKey(const ValueKey('also-written')));
-    expect(find.text('X Habitat control'), findsOneWidget);
-    // Expected: that it couldn't be read, so enter it yourself, in view.
+    final notRead = find.byKey(const ValueKey('not-read'));
+    for (final text in [
+      "Couldn't be read",
+      'Only some of "Part V. Qualifying Wildlife Management Activities" could '
+          'be read in this file. Check that part of your plan and enter what '
+          'is missing yourself.',
+      "The app couldn't tell where these belong. Check that part of your plan "
+          'and enter them yourself.',
+      'X Habitat control',
+      'In "Part V. Qualifying Wildlife Management Activities"',
+    ]) {
+      expect(
+        find.descendant(of: notRead, matching: find.text(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
     expect(
-      find.text("The app has no place for these, so they aren't used."),
+      tester.getTopLeft(notRead).dy,
+      lessThan(tester.getTopLeft(find.text('Property')).dy),
+    );
+    // What was read, but has no field, is still folded at the end.
+    await tapVisible(tester, find.byKey(const ValueKey('also-written')));
+    final also = find.byKey(const ValueKey('also-written-list'));
+    expect(
+      find.descendant(of: also, matching: find.textContaining('native grass')),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('parts-not-read')), findsNothing);
-    expect(find.textContaining("couldn't"), findsNothing);
+    expect(
+      find.descendant(of: also, matching: find.text('X Habitat control')),
+      findsNothing,
+    );
   });
 }
