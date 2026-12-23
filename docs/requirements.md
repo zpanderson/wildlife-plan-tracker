@@ -109,7 +109,7 @@ Plans are entered through a guided import that needs no AI and works offline. AI
 | IMP-3 | Catalog defaults fill in the unit, timing window and frequency for each chosen practice. | MVP |
 | IMP-4 | Practices missing from the catalog can be added in the plan's own words under the right activity. | MVP |
 | IMP-5 | Keyword suggestions: the app extracts the document's text (on-device text recognition for scans) and suggests catalog practices whose keywords appear, with the page number. The user accepts or ignores each one. | Next |
-| IMP-6 | If the plan is on TPWD's form and the PDF has fillable fields, the app reads the filled-in fields directly. | Next |
+| IMP-6 | If the plan is on TPWD's form (PWD 885-W7000), the app reads it from its Word file or its PDF, and from a scan or photo as unticked suggestions, and offers a draft to check. It says what reading is useful for and how well each kind of file works. | Next |
 | IMP-7 | Importing a revised plan shows what changed and saves it as a new version. | Next |
 | IMP-8 | AI extraction: Claude reads the document and fills the wizard with a draft, marking the source page and a confidence level on each field. The user still reviews every step. | Later |
 | IMP-9 | AI extraction runs through a small server that holds the API key and limits use per Google account. No key ships in the app. | Later |

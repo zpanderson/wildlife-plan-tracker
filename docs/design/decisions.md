@@ -190,6 +190,14 @@ census screen; the architect revises that part before the backlog is written.
 | D91 | A place counts once a year for a practice. The year's amount is worked out by one function from entries, links and the year's map: distinct places of entries that say "from places", plus every other entry's amount. Every reader of progress goes through it. Entries without the mark count as before. (W2; LOG-5, LOG-6, D7, D86) | Repeat work no longer doubles an amount. No past year changes until its entries are opened |
 | D92 | NFR-15 for places. The map is offered first and never required: an amount can always be typed, a missing place is advice on the review, and a mismatch between an entry's amount and the map is advice (O18). A place added from Log work is saved at once and outlives a discarded entry. (Q295; D11, D88) | Work is never refused for want of a drawn plot or a signal |
 | D93 | The report's map is drawn by the report from the year's scene and the tile store, credited under every map, with imagery only when all of a page's tiles are on the phone. A numbered key ties each place to the year's work. The report says, per kind, what it leaves out. (4.6, 4.7; D20, D21, D37, D39, D52, D55) | The map page needs no screen and no signal, and a build never waits for imagery. Nothing is left out silently |
+| D94 | A plan reading is a suggestion. It reaches the draft only when the person has seen it and tapped "Use these", through the steps' own saves and validations. Readers can't write to the database. |
+| D95 | One seam, `PlanReader` returning `PlanReading`; every value has a source and a certainty. A reading is worked out again when needed and never stored, so it needs no schema change. |
+| D96 | A blank is better than a wrong value. A value starts ticked only if exact and valid; numbers only from a number-only blank on one line, names only on an exact list match, nothing from a part whose shape doesn't match the form. |
+| D97 | A form the app reads is a data file that shares `catalogKeys` with `pwd_888.json`. A new edition is data and a measurement, as D49. |
+| D98 | A plan's content never leaves the phone except by the person's own action with the destination named, and never to a service that may use it. ML Kit keeps pages and results on the phone but sends Google usage statistics: the app says so on the Attach card and in About, and OCR runs only on a tap. |
+| D99 | The form's data file holds each printed run of wording (an anchor) and each field's side and place beside it, measured once from TPWD's PDF, for all three readers. |
+| D100 | In a PDF or a picture a field is found by the wording beside it, because long answers push the form down. What can't be placed fills nothing and leaves its neighbors unread. |
+| D101 | OCR ships only if CI's emulator run meets S14-8's bar; a page under the limits is refused with a reason; every OCR value starts unticked. The release doesn't wait for OCR. |
 
 ## Owner's decisions
 
