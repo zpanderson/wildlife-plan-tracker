@@ -242,6 +242,7 @@ final class YearReport {
     Iterable<ReportDocument> propertyDocuments = const [],
     this.hasPlanFiles = false,
     this.pickedPlaces = const {},
+    this.placeTypes = const {},
   }) : answers = Map.unmodifiable(answers),
        owners = List.unmodifiable(owners),
        work = List.unmodifiable(work),
@@ -314,6 +315,10 @@ final class YearReport {
 
   /// Whether the plan has files of its own, which are never in.
   final bool hasPlanFiles;
+
+  /// The type of each of the property's map features, by id, deleted ones
+  /// included: an entry can name one (S13-2).
+  final Map<String, MapFeatureType> placeTypes;
 
   /// The features on the year's map (`featuresIn`, D37).
   final List<MapFeatureInfo> mapFeatures;
@@ -636,6 +641,9 @@ YearReport buildYearReport(
       today: inputs.boundary,
       rows: inputs.boundaryRows,
     ),
+    placeTypes: {
+      for (final feature in inputs.features) feature.info.id: feature.info.type,
+    },
     symbolChoices: inputs.symbolChoices,
     owners: inputs.owners,
     census: census,

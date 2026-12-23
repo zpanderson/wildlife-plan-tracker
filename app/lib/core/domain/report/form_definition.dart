@@ -81,6 +81,10 @@ enum FillRuleName {
   /// How many features of `featureType` were on the year's map.
   featureCount,
 
+  /// Checked when any feature of `featureType` was on the year's map: the
+  /// box beside a [featureCount].
+  featureAny,
+
   /// "3 entries, 42.5 acres, … See Work by activity."; with `scope`
   /// `activity`, for every practice of the part's activity.
   workSummary,
@@ -169,7 +173,14 @@ enum FillRuleName {
 
   /// The largest of the year's totals of the item's practices in `unit`:
   /// the size of something that stands, worked on under several practices.
-  largestAmount;
+  largestAmount,
+
+  /// The places the item's work was at, each once whatever the practices
+  /// (S13-2; map-work.md 4.4). With `unit`, what they measure, of the
+  /// entries whose amount is their places; never less than
+  /// [largestAmount], which it is when none is. With `featureType`, how
+  /// many places of that type the entries name.
+  placesAmount;
 
   /// The rule stored as [name], or null when this build doesn't know it.
   static FillRuleName? fromName(String name) => values.asNameMap()[name];
@@ -212,14 +223,15 @@ final class FillRule {
   /// The rule, when this build knows it.
   final FillRuleName? known;
 
-  /// The unit of `loggedAmount`, `largestAmount` and `amountWhere`, as a
-  /// `PracticeUnit` name (`acres`, `miles`).
+  /// The unit of `loggedAmount`, `largestAmount`, `amountWhere` and
+  /// `placesAmount`, as a `PracticeUnit` name (`acres`, `miles`).
   final String? unit;
 
   /// `workDate`'s place among the dates, from 1.
   final int? number;
 
-  /// `featureCount`'s map feature type, as a `MapFeatureType` name.
+  /// The map feature type of `featureCount`, `featureAny` and
+  /// `placesAmount`, as a `MapFeatureType` name.
   final String? featureType;
 
   /// `anyChecked`'s activity.

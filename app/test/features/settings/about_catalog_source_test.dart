@@ -93,8 +93,8 @@ void main() {
     // S06-16: version 5 keeps version 4's source; so does S08-9's version
     // 6 (2026-12-21).
     // S11-4 (2026-12-23): version 7, with the same source.
-    // S12-1 (2026-12-23): version 8, with the same source.
-    expect(bundled.version, 8);
+    // S12-1 (2026-12-23): version 8, and S13-2: version 9, with the same source.
+    expect(bundled.version, 9);
     expect(bundled.source, v4Source);
     final opener = FakeLinkOpener();
     await pumpAbout(tester, catalog: bundled, opener: opener);

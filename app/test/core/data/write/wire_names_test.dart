@@ -468,6 +468,9 @@ const storedEnumNames = <String, List<String>>{
     'feeder',
     'waterSource',
     'nestBox',
+    // S13-2 (D6, D17).
+    'batHouse',
+    'raptorPole',
     'blindOrStand',
     'gameCamera',
     'photoPoint',

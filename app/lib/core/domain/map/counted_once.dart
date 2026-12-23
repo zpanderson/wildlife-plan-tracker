@@ -110,20 +110,10 @@ CountedYear countedOnce(
 }) {
   if (picked.isEmpty) return CountedYear._(entries);
   final all = entries.toList();
-  final fromPlaces = [
-    for (final entry in all)
-      if (!entry.isDeleted &&
-          entry.year == year &&
-          entry.practiceKey != null &&
-          entry.amount != null &&
-          entry.unit != null &&
-          picked.containsKey(entry.id))
-        entry,
-  ]..sort(_byDate);
   final tallies = <(String, PracticeUnit), _Tally>{};
   final counted = <String, CountedAmount>{};
   final work = <String, Map<String, List<PlaceWork>>>{};
-  for (final entry in fromPlaces) {
+  for (final entry in _fromPlaces(all, picked, year)) {
     final key = entry.practiceKey!;
     final own = _EntryPlaces.of(entry, picked[entry.id]!);
     counted[entry.id] = (tallies[(key, entry.unit!)] ??= _Tally()).add(own);
@@ -142,6 +132,42 @@ CountedYear countedOnce(
       },
   ], work);
 }
+
+/// What the places of [entries] whose amount is their places measure in
+/// [unit], each place once whatever the practice: a plot planted in the warm
+/// season and again in the cool season is one plot (S13-2). Places count as
+/// [countedOnce] says. Zero with none picked. An entry left with no place
+/// adds nothing: which plot it was can't be known.
+double distinctPlacesAmount(
+  Iterable<EntryInfo> entries,
+  Map<String, PickedPlaces> picked, {
+  required int year,
+  required PracticeUnit unit,
+}) {
+  final tally = _Tally();
+  for (final entry in _fromPlaces(entries, picked, year)) {
+    if (entry.unit != unit) continue;
+    tally.add(_EntryPlaces.of(entry, picked[entry.id]!));
+  }
+  return tally.total;
+}
+
+/// Those of [entries] that count toward [year] by their places, in date
+/// order.
+List<EntryInfo> _fromPlaces(
+  Iterable<EntryInfo> entries,
+  Map<String, PickedPlaces> picked,
+  int year,
+) => [
+  for (final entry in entries)
+    if (!entry.isDeleted &&
+        entry.year == year &&
+        entry.practiceKey != null &&
+        entry.amount != null &&
+        entry.unit != null &&
+        picked.containsKey(entry.id))
+      entry,
+]..sort(_byDate);
 
 int _byDate(EntryInfo a, EntryInfo b) {
   final byDate = a.startDate.compareTo(b.startDate);
@@ -196,13 +222,15 @@ final class _EntryPlaces {
   Iterable<String> get ids => measured.keys.followedBy(unmeasured);
 }
 
-/// What has counted so far for one practice in one unit.
+/// What has counted so far, in one unit.
 final class _Tally {
   final _counted = <String, double>{};
   var _sum = 0.0;
 
   /// [_sum] as an amount is stored, in hundredths.
   var _hundredths = 0;
+
+  double get total => _hundredths / 100;
 
   CountedAmount add(_EntryPlaces entry) {
     if (entry.ids.isEmpty) return (adds: entry.amount, again: false);
