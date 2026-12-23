@@ -62,6 +62,78 @@ void main() {
     });
   });
 
+  group('S12-4: "The package" says what is left out', () {
+    ReportPhoto placePhoto(
+      String id, {
+      String place = 'f1',
+      bool include = false,
+    }) => ReportPhoto(
+      id: id,
+      featureId: place,
+      position: 1,
+      origin: null,
+      includeInReport: include,
+      addedOn: _d(3, 1),
+      isOnPhone: true,
+    );
+    ReportDocument own(String id) => ReportDocument(
+      id: id,
+      kind: DocumentKind.other,
+      fileName: '$id.pdf',
+      addedOn: _d(3, 1),
+      isOnPhone: true,
+    );
+    final places = [
+      mapFeature('f1', MapFeatureType.nestBox, 1),
+      mapFeature('f2', MapFeatureType.nestBox, 2),
+    ];
+
+    test('S12-4: how many photos of map places are not included; nothing '
+        'with none', () {
+      String? of(List<ReportPhoto> photos) =>
+          leftOutPhotosText(reportOf(features: places, photos: photos));
+      expect(of([]), isNull);
+      expect(of([placePhoto('in', include: true)]), isNull);
+      expect(
+        of([placePhoto('a'), placePhoto('in', include: true)]),
+        '1 photo of a map place is not included',
+      );
+      expect(
+        of([
+          for (var i = 0; i < 8; i++)
+            placePhoto('p$i', place: i.isEven ? 'f1' : 'f2'),
+        ]),
+        '8 photos of map places are not included',
+      );
+      expect(placePhotosText(1), '1 photo');
+      expect(placePhotosText(2), '2 photos');
+    });
+
+    test('S12-4: how many property documents are not included; with all of '
+        'them in it says so; nothing with none', () {
+      String? of(List<String> ids, {List<String> included = const []}) =>
+          leftOutDocumentsText(
+            reportOf(
+              documents: [for (final id in ids) own(id)],
+              answers: {
+                for (final id in included) packageDocumentKey(id): 'yes',
+              },
+            ),
+          );
+      expect(of([]), isNull);
+      expect(of(['a']), '1 property document is not included');
+      expect(of(['a', 'b', 'c']), '3 property documents are not included');
+      expect(
+        of(['a', 'b', 'c'], included: ['a']),
+        '2 property documents are not included',
+      );
+      expect(
+        of(['a', 'b'], included: ['a', 'b']),
+        'All property documents are included',
+      );
+    });
+  });
+
   group('S06-8 AC2: which items show open', () {
     test('S06-8 AC2: an item with work, an answer, a value or a candidate '
         'shows open; one with none is under "Not done this year (n)"', () {

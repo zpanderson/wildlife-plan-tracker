@@ -206,6 +206,14 @@ final class ReportDocumentItem {
   final ReportDocumentMark mark;
 }
 
+/// A map place's photos taken in the year that aren't in the report, since
+/// "Include in report" is off (S12-4). By position; never empty.
+typedef LeftOutPlacePhotos = ({
+  String placeId,
+  String placeName,
+  List<ReportPhoto> photos,
+});
+
 /// The year's report (D52).
 final class YearReport {
   YearReport({
@@ -226,12 +234,17 @@ final class YearReport {
     this.census,
     this.entryDetails = const {},
     this.workDetails,
+    Iterable<LeftOutPlacePhotos> leftOutPlacePhotos = const [],
+    Iterable<ReportDocument> propertyDocuments = const [],
+    this.hasPlanFiles = false,
   }) : answers = Map.unmodifiable(answers),
        owners = List.unmodifiable(owners),
        work = List.unmodifiable(work),
        exportedEntries = List.unmodifiable(exportedEntries),
        photos = List.unmodifiable(photos),
        documents = List.unmodifiable(documents),
+       leftOutPlacePhotos = List.unmodifiable(leftOutPlacePhotos),
+       propertyDocuments = List.unmodifiable(propertyDocuments),
        mapFeatures = List.unmodifiable(mapFeatures);
 
   final int year;
@@ -274,6 +287,26 @@ final class YearReport {
   /// The supporting documents: an entry's unless answered `no`, the
   /// property's own when answered `yes`.
   final List<ReportDocumentItem> documents;
+
+  /// What the report leaves out, for the review to say (S12-4, D93): the
+  /// photos of the live map places, by the place's name.
+  final List<LeftOutPlacePhotos> leftOutPlacePhotos;
+
+  /// The property's own documents that can go in, in or out of [documents],
+  /// in the order added; never the plan's own files.
+  final List<ReportDocument> propertyDocuments;
+
+  /// Those of [propertyDocuments] that are out.
+  List<ReportDocument> get leftOutDocuments {
+    final included = {for (final item in documents) item.document.id};
+    return [
+      for (final document in propertyDocuments)
+        if (!included.contains(document.id)) document,
+    ];
+  }
+
+  /// Whether the plan has files of its own, which are never in.
+  final bool hasPlanFiles;
 
   /// The features on the year's map (`featuresIn`, D37).
   final List<MapFeatureInfo> mapFeatures;
@@ -357,15 +390,21 @@ YearReport buildYearReport(
   final entryDates = {for (final e in entries) e.id: e.info.startDate};
   final photosOfEntry = <String, List<ReportPhoto>>{};
   final appendix = <(DateTime, ReportPhoto)>[];
+  final leftOut = <String, List<ReportPhoto>>{};
   for (final photo in inputs.photos) {
     final entryId = photo.entryId;
     if (entryId != null) {
       if (!entryIds.contains(entryId)) continue;
       photosOfEntry.putIfAbsent(entryId, () => []).add(photo);
       if (photo.includeInReport) appendix.add((entryDates[entryId]!, photo));
-    } else if (photo.featureId != null && photo.includeInReport) {
+    } else if (photo.featureId case final featureId?) {
       final date = photoDate(takenOn: photo.takenOn, addedOn: photo.addedOn)!;
-      if (date.year == year) appendix.add((date, photo));
+      if (date.year != year) continue;
+      if (photo.includeInReport) {
+        appendix.add((date, photo));
+      } else {
+        leftOut.putIfAbsent(featureId, () => []).add(photo);
+      }
     }
   }
   appendix.sort((a, b) {
@@ -387,6 +426,7 @@ YearReport buildYearReport(
   final documentsOfEntry = <String, int>{};
   final entryDocuments = <ReportDocument>[];
   final ownDocuments = <ReportDocument>[];
+  final propertyDocuments = <ReportDocument>[];
   for (final document in inputs.documents) {
     final entryId = document.entryId;
     if (entryId != null) {
@@ -395,9 +435,11 @@ YearReport buildYearReport(
       if (answerTo(packageDocumentKey(document.id)) != answerNo) {
         entryDocuments.add(document);
       }
-    } else if (document.kind != DocumentKind.planSource &&
-        answerTo(packageDocumentKey(document.id)) == answerYes) {
-      ownDocuments.add(document);
+    } else if (document.kind != DocumentKind.planSource) {
+      propertyDocuments.add(document);
+      if (answerTo(packageDocumentKey(document.id)) == answerYes) {
+        ownDocuments.add(document);
+      }
     }
   }
   entryDocuments.sort((a, b) {
@@ -405,6 +447,7 @@ YearReport buildYearReport(
     return byDate != 0 ? byDate : _byAdded(a, b);
   });
   ownDocuments.sort(_byAdded);
+  propertyDocuments.sort(_byAdded);
 
   // Work by activity (`classifyEntries`), each entry once.
   final classified = classifyEntries(
@@ -540,6 +583,22 @@ YearReport buildYearReport(
     census: census,
     entryDetails: inputs.entryDetails,
     workDetails: inputs.workDetails,
+    leftOutPlacePhotos:
+        [
+          for (final feature in inputs.features)
+            if (!feature.deleted)
+              if (leftOut[feature.info.id] case final photos?)
+                (
+                  placeId: feature.info.id,
+                  placeName: feature.info.name,
+                  photos: photos..sort(_byPosition),
+                ),
+        ]..sort((a, b) {
+          final byName = compareFeatureNameText(a.placeName, b.placeName);
+          return byName != 0 ? byName : a.placeId.compareTo(b.placeId);
+        }),
+    propertyDocuments: propertyDocuments,
+    hasPlanFiles: inputs.hasPlanFiles,
   );
 }
 

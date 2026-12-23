@@ -34,6 +34,7 @@ import '../../core/domain/report/form_definition.dart';
 import '../../core/domain/report/form_values.dart';
 import '../../core/domain/report/harvest_columns.dart';
 import '../../core/domain/report/report_advice.dart';
+import '../../core/domain/report/report_inputs.dart' show ReportDocument;
 import '../../core/domain/report/report_labels.dart';
 import '../../core/domain/report/report_review.dart';
 import '../../core/domain/report/year_report.dart';
@@ -107,7 +108,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
   /// The year chosen on this screen; null until the user chooses one.
   int? _chosen;
 
-  /// The form's parts the user opened (S08-11 A4).
+  /// The form's parts the user opened (S08-11 A4), and the package's lists
+  /// (S12-4).
   final _openParts = <String>{};
   var _exporting = false;
 
@@ -458,6 +460,26 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     );
   }
 
+  /// Puts one of the property's documents in the year's report ([include])
+  /// or takes it out (S12-4): `yes` or `no` to its `package.document`
+  /// answer.
+  void _includeDocument(
+    YearReport report,
+    ReportDocument document,
+    bool include,
+  ) => _writeAnswers(
+    () => ref
+        .read(reportAnswerRepositoryProvider)
+        .writeAnswer(
+          report.form,
+          propertyId: widget.propertyId,
+          year: report.year,
+          fieldKey: packageDocumentKey(document.id),
+          value: include ? answerYes : answerNo,
+        )
+        .then((_) => null),
+  );
+
   Widget _heading(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.only(top: 24, bottom: 8),
     child: Text(text, style: Theme.of(context).textTheme.titleLarge),
@@ -542,7 +564,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
         ),
       ),
       _heading(context, thePackageTitle),
-      PackageSection(report: report),
+      PackageSection(
+        report: report,
+        openParts: _openParts,
+        onPartChanged: (part, open) =>
+            open ? _openParts.add(part) : _openParts.remove(part),
+        onOpenPlacePhotos: (place) => router.push(
+          AppRoutes.featurePhoto(place.placeId, place.photos.first.id),
+        ),
+        onDocumentChanged: (document, include) =>
+            _includeDocument(report, document, include),
+      ),
       const SizedBox(height: 8),
     ];
   }

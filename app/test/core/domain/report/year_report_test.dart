@@ -706,6 +706,52 @@ void main() {
     });
   });
 
+  group('S12-4: what the report leaves out', () {
+    test("S12-4: a map place's photos of the year with \"Include in report\" "
+        'off, by place; not one switched on, of another year, of an entry or '
+        'of a deleted place', () {
+      final report = build(
+        from: inputs(
+          photoList: [
+            photo('on', featureId: 'f3', addedOn: day(2026, 4)),
+            photo('b', featureId: 'f3', position: 3, include: false),
+            photo('a', featureId: 'f3', position: 2, include: false),
+            // Taken last year, added this year: last year's.
+            photo(
+              'old',
+              featureId: 'f3',
+              include: false,
+              takenOn: day(2025, 12, 31),
+            ),
+            photo('n', featureId: 'f4', include: false),
+            photo('entry', entryId: 'e1', include: false),
+            photo('gone', featureId: 'deleted-place', include: false),
+          ],
+        ),
+      );
+      expect(
+        [
+          for (final place in report.leftOutPlacePhotos)
+            (
+              place.placeId,
+              place.placeName,
+              [for (final p in place.photos) p.id].join(' '),
+            ),
+        ],
+        [('f4', 'New trough', 'n'), ('f3', 'Windmill', 'a b')],
+      );
+      expect([for (final p in report.photos) p.id], ['on']);
+    });
+
+    test("S12-4: the property's own documents, in or out; never an entry's "
+        'and never a plan file', () {
+      final report = build();
+      expect([for (final d in report.propertyDocuments) d.id], ['d5', 'd6']);
+      expect([for (final d in report.leftOutDocuments) d.id], ['d5']);
+      expect(report.hasPlanFiles, isFalse);
+    });
+  });
+
   group('S06-5 AC7: supporting documents', () {
     test("S06-5 AC7: an entry's documents are in unless answered no; the "
         "property's own are out unless answered yes; plan files never", () {
