@@ -37,6 +37,20 @@ List<String> pdfiumImportViolations(String path, String source) => [
       '$path imports $uri',
 ];
 
+/// S14-7 (O96): the one file under `lib/` that imports ML Kit's plugin or
+/// the package it brings.
+const textRecognizerAdapter = 'core/platform/page_text_recognizer.dart';
+
+/// S14-7's rule: one message per directive of the file at the
+/// `lib/`-relative [path] that imports or exports an ML Kit package
+/// anywhere but [textRecognizerAdapter].
+List<String> mlKitImportViolations(String path, String source) => [
+  for (final uri in directiveUris(source))
+    if (uri.startsWith('package:google_mlkit_') &&
+        path != textRecognizerAdapter)
+      '$path imports $uri',
+];
+
 void main() {
   test('S07-3 AC18: core/domain/census/ imports nothing outside core/domain/, '
       'no Flutter and no Drift, and reads no clock or time zone', () {
@@ -335,6 +349,29 @@ import 'package:pdf/widgets.dart' as pw;
       ]);
       expect(violations(pdfPagesAdapter, planted), isEmpty);
     });
+  });
+
+  test('S14-7: only core/platform/page_text_recognizer.dart imports ML '
+      'Kit, so it comes out with one file', () {
+    final sources = libSources('');
+    expect(
+      directiveUris(sources[textRecognizerAdapter]!),
+      contains(startsWith('package:google_mlkit_')),
+    );
+    expect([
+      for (final MapEntry(key: path, value: source) in sources.entries)
+        ...mlKitImportViolations(path, source),
+    ], isEmpty);
+    // The check would catch either package, imported or exported.
+    for (final directive in [
+      "import 'package:google_mlkit_text_recognition/a.dart';\n",
+      "export 'package:google_mlkit_commons/a.dart';\n",
+    ]) {
+      expect(
+        mlKitImportViolations('core/reading/a.dart', directive),
+        hasLength(1),
+      );
+    }
   });
 
   group('S03-24 AC1: a feature imports core/ and itself (D10)', () {

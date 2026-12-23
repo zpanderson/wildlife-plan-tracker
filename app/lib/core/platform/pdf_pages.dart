@@ -7,6 +7,7 @@
 // half, which bundles PDFium in the APK) and `pdfrx_engine` (its Dart half,
 // named directly as O29 named geocoding_android; O64). This is the only
 // file under lib/ that imports either (S06-15 AC4, the layers test).
+// It also draws a scanned PDF's pages for the text recognizer (S14-7).
 // Where PDFium doesn't load, it reads as [NoPdfPages] does: no PDF, so every
 // attached PDF stays listed as "Sent separately".
 //
@@ -14,13 +15,16 @@
 // rxdart and synchronized (approved by the owner, O72).
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
+import '../domain/plan_reading/scanned_page.dart';
 import '../domain/report/attached_pdfs.dart';
+import 'page_pictures.dart';
 
 /// Why a PDF's pages weren't read. For the log; every reason lists the PDF
 /// as "Sent separately".
@@ -160,7 +164,7 @@ final class NoPdfPages implements PdfPages {
 /// temporary folder unless given. It is set before pdfrx is initialized,
 /// so pdfrx never asks `path_provider` for it itself: under `flutter test`
 /// `path_provider` has no implementation, and PDFium would not load.
-final class PdfiumPdfPages implements PdfPages {
+final class PdfiumPdfPages implements PdfPages, PdfPagePictures {
   PdfiumPdfPages({Future<Directory> Function()? cacheFolder})
     : _cacheFolder = cacheFolder ?? getTemporaryDirectory;
 
@@ -196,6 +200,48 @@ final class PdfiumPdfPages implements PdfPages {
     } on Object {
       return const PdfPagesNotRead(PdfNotReadReason.damaged);
     } finally {
+      await _disposeQuietly(document);
+    }
+  }
+
+  /// Opens the file for each page and closes it again, so nothing is held
+  /// between two (S14-7).
+  @override
+  Future<PagePictureResult> pdfPage(String path, int number) async {
+    if (!await _loaded()) {
+      return const PageNotPictured(PageNotPicturedReason.unavailable);
+    }
+    PdfDocument? document;
+    PdfImage? image;
+    try {
+      document = await PdfDocument.openFile(path);
+      if (number < 1 || number > document.pages.length) {
+        return const PageNotPictured(PageNotPicturedReason.noPage);
+      }
+      final page = document.pages[number - 1];
+      final size = pdfPictureSize(page.width, page.height);
+      image = size == null
+          ? null
+          : await page.render(
+              fullWidth: size.width.toDouble(),
+              fullHeight: size.height.toDouble(),
+            );
+      if (image == null) {
+        return const PageNotPictured(PageNotPicturedReason.damaged);
+      }
+      return PagePictured(
+        PagePicture(
+          width: image.width,
+          height: image.height,
+          bgra: Uint8List.fromList(image.pixels),
+        ),
+      );
+    } on PdfPasswordException {
+      return const PageNotPictured(PageNotPicturedReason.password);
+    } on Object {
+      return const PageNotPictured(PageNotPicturedReason.damaged);
+    } finally {
+      image?.dispose();
       await _disposeQuietly(document);
     }
   }
@@ -278,3 +324,8 @@ Future<void> _disposeQuietly(PdfDocument? document) async {
 /// The attached PDFs' reader the build uses (S06-15): PDFium's. Tests
 /// override it with `FakePdfPages` (`test/support/pdf_page_fakes.dart`).
 final pdfPagesProvider = Provider<PdfPages>((ref) => PdfiumPdfPages());
+
+/// Draws a scanned PDF's pages (S14-7). Tests override it with a fake.
+final pdfPagePicturesProvider = Provider<PdfPagePictures>(
+  (ref) => PdfiumPdfPages(),
+);

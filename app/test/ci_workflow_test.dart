@@ -1,5 +1,5 @@
 // S05-22 (unit): the CI workflow, read as text, since a run needs GitHub.
-// D07-7: the Android emulator's report check.
+// D07-7: the Android emulator's report check. S14-7: its text recognizer's.
 // AC2: both zones in full, each as three shards from tool/test_shards.dart,
 // as parallel jobs beside the build job, and release-build waiting for all
 // of them. AC3: which runs a newer push cancels. AC4: the planning
@@ -190,8 +190,16 @@ void main() {
         reason: 'flutter test runs only through tool/test_shards.dart',
       );
       expect(
-        RegExp(r'flutter test integration_test/').allMatches(workflow),
-        hasLength(1),
+        [
+          for (final match in RegExp(
+            r'flutter test (integration_test/\S+)',
+          ).allMatches(workflow))
+            match[1],
+        ],
+        [
+          'integration_test/report_build_test.dart',
+          'integration_test/text_recognition_test.dart',
+        ],
       );
       expect(
         'tool/test_shards.dart --shard'.allMatches(workflow),
@@ -389,6 +397,44 @@ void main() {
           reason: release,
         );
       }
+    });
+  });
+
+  group("S14-7: the emulator job's text recognizer check", () {
+    late final steps = _steps(_job(workflow, 'android-report'));
+    String step(String name) => steps.singleWhere((s) => s.startsWith(name));
+
+    test('S14-7: the recognizer has steps of its own after the report, which '
+        "run whatever the report's gave, and neither can use up the other's "
+        'time', () {
+      const names = [
+        'Build a report on the emulator\n',
+        "Build the text recognizer's test APK\n",
+        'Recognize a drawn page on the emulator\n',
+        "Build the release app's code with R8\n",
+      ];
+      final places = [for (final name in names) steps.indexOf(step(name))];
+      expect(places, [...places]..sort());
+      for (final name in names.skip(1)) {
+        expect(step(name), contains('        if: success() || failure()\n'));
+      }
+      // The report's steps don't know of the recognizer's.
+      expect(step(names.first), isNot(contains('if:')));
+      expect(step(names.first), isNot(contains('text_recognition')));
+      for (final name in [names[0], names[2]]) {
+        expect(step(name), matches(RegExp(r'timeout-minutes: \d+\n')));
+      }
+      expect(_job(workflow, 'android-report'), isNot(contains('continue-on')));
+      expect(
+        File('integration_test/text_recognition_test.dart').existsSync(),
+        isTrue,
+      );
+    });
+
+    test('S14-7: the release code is built with R8 and no signing key', () {
+      final build = step("Build the release app's code with R8");
+      expect(build, contains('run: flutter build apk --release '));
+      expect(build, isNot(contains('WPT_RELEASE')));
     });
   });
 

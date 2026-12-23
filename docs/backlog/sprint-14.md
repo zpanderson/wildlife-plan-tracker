@@ -19,7 +19,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 6 | S14-3 | Todo |
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 5 | S14-1 | Todo |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 5 | S14-3, S14-5 | Todo |
-| S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Todo |
+| S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Ready for QA |
 | S14-8 Reading a scan | L | §6.6; D101 | Dev 5 | S14-6, S14-7 | Todo |
 | S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Todo |
 
@@ -89,3 +89,12 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
 - By hand: TPWD's blank gives 556 empty; the three filled copies give 42, 131 and 131 answers, all exact, `.doc` and `.docx`, each file under 0.2 s here. `truth.json` skips fields 2 and 547 (LibreOffice's floating frames), so its numbers are shifted.
 - Verify: `flutter test test/core/reading` (30 tests). LibreOffice wrote `test/support/word/`, from an invented form.
 - Not read: Word's own check box and drop-down fields (the form has none), headers, footers and text boxes. Not checked: a `.docx` saved by Word itself (Q305).
+
+**S14-7** (Dev 6)
+- `PageTextRecognizer.recognize(picture)` in `core/platform/page_text_recognizer.dart`, the one file that imports ML Kit, gives `PageTextRead(lines)` or `PageTextNotRead(error)`. Each page opens and closes a recognizer; a page over a minute isn't read. The fake is `test/support/page_text_fakes.dart`.
+- `pdfPage(path, number)` (PDFium, 200 dpi) and `photo(path)` in `core/platform/page_pictures.dart` and `pdf_pages.dart` give one page's pixels, or a reason. Nothing keeps a page. The types are in `core/domain/plan_reading/scanned_page.dart`.
+- A page has at most 8 million pixels, so a 12-megapixel photo is shrunk by about a fifth each way. ML Kit's plugin would open a photo whole in Android's memory, and running out there closes the app.
+- R8 needed rules: `android/app/proguard-rules.pro`. `minSdk` stays 24. Only `google_mlkit_text_recognition` is named in `pubspec.yaml`; `google_mlkit_commons` comes with it.
+- CI's emulator job gains three steps after the report's: build the test, `integration_test/text_recognition_test.dart`, and an unsigned release build for R8. They run when the report fails too.
+- Not checked: ML Kit itself, on anything, until CI runs; and ML Kit inside a release build, which CI only compiles.
+- To take out: those files and tests, `pdfPage`, the package, the rules file, the three steps and their checks in `ci_workflow_test.dart` and `layers_test.dart`.

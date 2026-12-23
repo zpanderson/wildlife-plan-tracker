@@ -1,0 +1,28 @@
+// A photo for the page pictures' tests (S14-7), made with Pillow. Data, not
+// code.
+import 'dart:convert';
+
+/// A JPEG stored 40 wide and 60 high with EXIF Orientation 6, so 60 wide
+/// and 40 high the right way up: its top left quarter is then black, its
+/// bottom right quarter red and the rest white.
+final turnedPhotoJpeg = base64Decode(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/'
+  '2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUV'
+  'DA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU'
+  'FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAA8ACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEA'
+  'AAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJx'
+  'FDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNk'
+  'ZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJ'
+  'ytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQF'
+  'BgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMz'
+  'UvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3'
+  'eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna'
+  '4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKAPhD/gqJ/zTP/uJ/wDtpXwhX3f/'
+  'AMFRP+aZ/wDcT/8AbSvhCvynPP8AkYVPl/6Sj+/vC7/kkMF/3E/9OzCiiivCP1U/d6ivlX/h6P8A'
+  'sxf9FN/8oGqf/I1H/D0f9mL/AKKb/wCUDVP/AJGr9zP8rDzr/gqJ/wA0z/7if/tpXwhX2t+0B4x0'
+  'j9vz+wf+FDXf/Cd/8In9o/tr90+nfZftXl/Z/wDj8EO/d9mn+5uxs5xkZ8h/4Ya+N3/Qk/8AlWsf'
+  '/j9fmmcYTEVcdUnTpyadtUm+iP7e8OOIcmwPC2Ew+LxlKnOPPeMqkItXqTaum01dNP0PB6K94/4Y'
+  'a+N3/Qk/+Vax/wDj9FeN9Qxf/PmX/gL/AMj9K/1s4e/6GNH/AMGw/wDkj8vaKKK/ZD/Nc/VT/ghj'
+  '/wA1s/7gn/t/X6qV+Vf/AAQx/wCa2f8AcE/9v6/VSgAooooA/lXooooA/VT/AIIY/wDNbP8AuCf+'
+  '39fqpX5V/wDBDH/mtn/cE/8Ab+v1UoAKKKKAP//Z',
+);

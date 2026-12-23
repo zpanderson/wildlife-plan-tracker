@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
+import 'package:wildlife_plan_tracker/core/platform/page_pictures.dart';
 import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 
 void main() {
@@ -67,5 +68,19 @@ void main() {
       isFalse,
     );
     expect(asked, 1, reason: 'loaded once, not at every call');
+  });
+
+  test("S14-7: when PDFium doesn't load, a scan's page is unavailable, and "
+      "the provider gives PDFium's reader", () async {
+    final pages = PdfiumPdfPages(
+      cacheFolder: () async => throw const FileSystemException('No folder'),
+    );
+    expect(
+      await pages.pdfPage('/nowhere/plan.pdf', 1),
+      const PageNotPictured(PageNotPicturedReason.unavailable),
+    );
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(container.read(pdfPagePicturesProvider), isA<PdfiumPdfPages>());
   });
 }
