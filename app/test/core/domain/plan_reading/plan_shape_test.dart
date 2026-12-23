@@ -254,6 +254,23 @@ void main() {
     }
   });
 
+  test('S14-6: a part none of whose fields was read is a part not read', () {
+    final placed = placeAnswers(
+      planForm,
+      foundAnswers(
+        PlanReadBy.pdf,
+        const {},
+        unread: {
+          for (final field in planForm.fields)
+            if (field.part == 'part4' ||
+                field.part == 'part3' && field.key != 'part3.deer')
+              field.number,
+        },
+      ),
+    )!;
+    expect(placed.partsNotRead.map((part) => part.key), ['part4']);
+  });
+
   test('S14-3: words of a ticked box say the box, and other words what was '
       'typed', () {
     expect(
