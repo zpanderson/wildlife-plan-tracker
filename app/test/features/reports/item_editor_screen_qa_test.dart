@@ -15,17 +15,26 @@
 //
 // QA Sprint 6 round 7 (2026-12-11): observation 18's test is no longer
 // "(as built)": the analyst closed it "No change" (T3).
+//
+// QA Sprint 11 round 1 (2026-12-23), S11-1 AC4: "Use 2025's answers" and
+// what the report then says: unchanged when left without Save, and the
+// log's own acres again after Save and "Use the app's value".
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
 import 'package:wildlife_plan_tracker/features/reports/item_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
+import '../../support/discard_helpers.dart' show pageBackDiscarding;
+import '../../support/food_plot_year.dart'
+    show foodPlotField, foodPlotPractices;
 import '../../support/report_review_helpers.dart';
 
 /// Three owners whose names (each within the owner's 100 characters) join
@@ -293,6 +302,85 @@ void main() {
       await save(tester);
       expect(find.byType(ReportItemEditorScreen), findsNothing);
       expect(await w.storedAnswers(2026), {additional: ('x' * 2000, null)});
+    });
+  });
+
+  group("QA S11-1 AC4 (round 1): \"Use 2025's answers\" and the report", () {
+    final size = foodPlotField('size');
+    final fenced = foodPlotField('fenced');
+    final useEarlier = find.byKey(const ValueKey('item-use-earlier'));
+
+    /// What the 2026 report says on every line of the item.
+    Map<String, String> lines(WidgetTester tester) {
+      final report = w
+          .container(tester)
+          .read(yearReportProvider((propertyId: w.ranch.id, year: 2026)))
+          .requireValue!;
+      return {
+        for (final key in [
+          size,
+          fenced,
+          foodPlotField('checked'),
+          foodPlotField('irrigated'),
+          foodPlotField('additional'),
+        ])
+          key: report.filledForm[key]!.value,
+      };
+    }
+
+    testWidgets('QA S11-1 AC4 (round 1): left without Save, no line changes; '
+        "after Save, \"Use the app's value\" brings back the acres logged and "
+        'leaves the other copied lines', (tester) async {
+      w.ranch = await w.app.addProperty('Home Ranch');
+      await w.app.setLastProperty(w.ranch.id);
+      final (_, practices) = await w.app.addPlan(
+        w.ranch.id,
+        startYear: 2025,
+        practices: foodPlotPractices,
+      );
+      await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: practices.first,
+        date: DateTime.utc(2026, 1, 1),
+        amount: 2,
+      );
+      await w.answer(2025, {size: '7', fenced: 'no'});
+      await openEditor(tester, 'food.food_plots');
+      final before = lines(tester);
+      expect(before[size], '2');
+      expect(typed(tester, size), '2');
+
+      await tester.tap(useEarlier);
+      await tester.pumpAndSettle();
+      expect(typed(tester, size), '7');
+      await pageBackDiscarding(tester);
+      expect(lines(tester), before);
+      expect(await w.storedAnswers(2026), isEmpty);
+
+      await w.push(
+        tester,
+        AppRoutes.reportItem(w.ranch.id, 2026, 'food.food_plots'),
+      );
+      expect(typed(tester, size), '2');
+      await tester.tap(useEarlier);
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(lines(tester), {...before, size: '7', fenced: 'no'});
+
+      await w.push(
+        tester,
+        AppRoutes.reportItem(w.ranch.id, 2026, 'food.food_plots'),
+      );
+      expect(useEarlier, findsNothing);
+      await tester.tap(find.byKey(ValueKey('item-use-app-$size')));
+      await tester.pumpAndSettle();
+      expect(typed(tester, size), '2');
+      await save(tester);
+      expect(lines(tester), {...before, fenced: 'no'});
+      expect(await w.storedAnswers(2026), {
+        size: (null, null),
+        fenced: ('no', 2025),
+      });
     });
   });
 }

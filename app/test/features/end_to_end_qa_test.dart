@@ -11,6 +11,7 @@
 // 2026-12-21 (D08-1, L3): Log work's amount is labeled with what is
 // counted ("Acres", "Head", "How many times"), not "Amount"; unplanned
 // work, with its own unit, keeps "Amount".
+import 'dart:convert' show utf8;
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -19,7 +20,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart' as engine;
-import 'package:wildlife_plan_tracker/app.dart' show WildlifePlanTrackerApp;
+import 'package:wildlife_plan_tracker/app.dart'
+    show AppRoutes, WildlifePlanTrackerApp;
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart'
     show reportBuilderProvider;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -552,5 +554,112 @@ void main() {
       },
       timeout: const Timeout(Duration(minutes: 3)),
     );
+
+    // QA Sprint 11 round 1 (2026-12-23), probe 3.
+    testWidgets(
+      'QA S11-3 (round 1): answers with commas, quotes, a line break and a '
+      'leading "=" read the same on the Entry screen, in the PDF and in the '
+      'CSV',
+      (tester) async {
+        useTallScreen(tester);
+        final w = ReviewWorld(now: localMoment(2026, 12, 22, 9));
+        final builder = FakeReportBuilder();
+        final seeded = await seedFoodPlots(w.app);
+        const typed = '=2+3 rows of "Red River", milo\ncowpeas, 20% rye';
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              ...w.overrides,
+              reportBuilderProvider.overrideWithValue(builder),
+            ],
+            child: const WildlifePlanTrackerApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await w.push(tester, AppRoutes.editEntry(seeded.warm.id));
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey('detail-$cropsKey')),
+            matching: find.byType(TextFormField),
+          ),
+          typed,
+        );
+        await save(tester);
+
+        await w.push(tester, AppRoutes.entry(seeded.warm.id));
+        final block = find.byKey(const ValueKey('entry-detail-$cropsKey'));
+        expect(
+          find.descendant(of: block, matching: find.text(typed)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: block,
+            matching: find.text('What did you plant?'),
+          ),
+          findsOneWidget,
+        );
+
+        await w.push(tester, AppRoutes.annualReport(seeded.ranch.id, 2026));
+        await tapInReview(tester, find.text('Export CSV'));
+        final csv = utf8.decode(w.csv.writes.single.bytes);
+        expect(
+          csv,
+          contains(
+            ',"What did you plant? =2+3 rows of ""Red River"", milo\n'
+            'cowpeas, 20% rye."\r\n',
+          ),
+        );
+
+        final build = find.byKey(const ValueKey('build-pdf'));
+        await showInReview(tester, build);
+        await tester.tap(build);
+        await tester.pump();
+        final text = await tester.runAsync(
+          () => _builtWords(w.app, tmp, seeded.ranch.id, builder),
+        );
+        builder.last.end(const ReportBuildStopped());
+        await tester.pumpAndSettle();
+        final from = text!.lastIndexOf('Work by activity');
+        printOnFailure(text.substring(from));
+        expect(
+          text.substring(from),
+          contains(
+            'What did you plant? =2+3 rows of "Red River", milo '
+            'cowpeas, 20% rye.',
+          ),
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
   });
+}
+
+/// Builds the PDF [builder] was last asked for, for real, and reads its
+/// words back, each run of white space as one space.
+Future<String> _builtWords(
+  TestApp app,
+  Directory tmp,
+  String propertyId,
+  FakeReportBuilder builder,
+) async {
+  final container = ProviderContainer(
+    overrides: [databaseProvider.overrideWithValue(app.db)],
+  );
+  final outcome = await container
+      .read(reportBuilderProvider)
+      .start(builder.requests.last)
+      .outcome;
+  expect(outcome, isA<ReportBuilt>());
+  final id = (outcome as ReportBuilt).report.row.id;
+  final pdf = await engine.PdfDocument.openFile(
+    '${tmp.path}/reports/$propertyId/$id.pdf',
+  );
+  final words = [
+    for (final page in pdf.pages)
+      (await page.loadSearchText(ensureLoaded: true)) ?? '',
+  ].join(' ').replaceAll(RegExp(r'\s+'), ' ');
+  await pdf.dispose();
+  container.dispose();
+  return words;
 }

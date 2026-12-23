@@ -14,10 +14,10 @@ that reads or prints a date). CI runs the full suite.
 
 | Story | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- |
-| S11-1 "About your …" on Log work (S10-7) | M | §6.7 | Dev 1 | Ready for QA |
-| S11-2 "Same as last time?" (S10-8) | S | §6.7 | Dev 1 | Ready for QA |
-| S11-3 Details in Work by activity and the CSV (S10-9) | M | §6.9 | Dev 2 | Ready for QA |
-| S11-4 Every unclear field says what to put in it (O91) | M | O91; below | Texts: main session. Code: Dev 2 | Ready for QA |
+| S11-1 "About your …" on Log work (S10-7) | M | §6.7 | Dev 1 | Done |
+| S11-2 "Same as last time?" (S10-8) | S | §6.7 | Dev 1 | Done |
+| S11-3 Details in Work by activity and the CSV (S10-9) | M | §6.9 | Dev 2 | Done |
+| S11-4 Every unclear field says what to put in it (O91) | M | O91; below | Texts: main session. Code: Dev 2 | Done |
 
 ### S11-1 "About your …" on Log work
 
