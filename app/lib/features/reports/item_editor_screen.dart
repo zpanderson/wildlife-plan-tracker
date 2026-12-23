@@ -4,14 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/app_theme.dart';
 import '../../core/app/report_providers.dart';
 import '../../core/catalog/form_file_provider.dart';
+import '../../core/catalog/work_details_provider.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/repositories/report_answer_repository.dart';
 import '../../core/domain/about_texts.dart' show annualReportFormFailedMessage;
 import '../../core/domain/report/answer_rules.dart';
 import '../../core/domain/report/form_definition.dart';
 import '../../core/domain/report/form_values.dart';
 import '../../core/domain/report/report_review.dart';
+import '../../core/domain/report/setup_lines.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/discard_guard.dart';
@@ -24,6 +28,12 @@ import 'report_screen.dart' show reportLoadFailedMessage;
 /// form for [year], by kind, each showing the year's answer or else the
 /// app's value. Save writes only the fields that changed, each as its own
 /// answer (S06-4 AC3), and closes; leaving with changes asks first.
+///
+/// An item with lines about the year's setup (S11-1; log details design
+/// 6.7) shows them first, in the questions file's order and words, and the
+/// rest under "All of TPWD's lines", wherever it was opened from. While
+/// the year has no answer for the item, an earlier year's are offered:
+/// "Use 2025's answers" fills them in, unsaved.
 ///
 /// The certification's item is never offered (design 7: the date is left
 /// for ink), nor an item the form doesn't have: [notFound] shows instead.
@@ -165,6 +175,10 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
         field.def.fullKey: TextEditingController(text: field.opened.value),
   };
 
+  /// The earlier year's answers "Use 2025's answers" filled in (S11-1);
+  /// null while it wasn't tapped. Save marks those still as copied.
+  EarlierAnswers? _copied;
+
   late final _session = FormSession(inputs: _inputs);
 
   static bool _isText(FormFieldDef def) =>
@@ -215,6 +229,54 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     });
   }
 
+  /// "Use 2025's answers" (S11-1): fills the item's fields in as if typed.
+  /// Save writes them, and leaving without it drops them.
+  void _useEarlier(EarlierAnswers earlier) {
+    setState(() {
+      _copied = earlier;
+      for (final MapEntry(:key, :value) in earlier.answers.entries) {
+        if (!_opened.containsKey(key)) continue;
+        _answers[key] = value;
+        _texts[key]?.text = value;
+      }
+    });
+  }
+
+  /// The offer to fill the item in from an earlier year (S11-1); null while
+  /// the editor holds an answer, or there is none to use.
+  Widget? _earlierOffer(BuildContext context) {
+    final earlier = ref
+        .watch(
+          earlierItemAnswersProvider((
+            propertyId: widget.propertyId,
+            year: widget.year,
+            itemKey: widget.item.item.key,
+          )),
+        )
+        .value;
+    if (earlier == null || _answers.values.any((answer) => answer != null)) {
+      return null;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s, bottom: AppSpace.s),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OutlinedButton(
+            key: const ValueKey('item-use-earlier'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(AppSpace.minTarget, AppSpace.minTarget),
+            ),
+            onPressed: () => _useEarlier(earlier),
+            child: Text(useAnswersFromYearLabel(earlier.fromYear)),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(useAnswersFromYearLine, style: Theme.of(context).secondaryText),
+        ],
+      ),
+    );
+  }
+
   void _close() {
     final router = GoRouter.of(context);
     if (router.canPop()) {
@@ -237,6 +299,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
           year: widget.year,
           opened: _opened,
           values: {for (final key in _opened.keys) key: _valueOf(key)},
+          copied: _copied,
         ),
     refused: answersSaveFailedMessage,
     done: (_) {
@@ -281,8 +344,9 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
                   const SizedBox(height: 4),
                   Text(note, style: theme.textTheme.bodySmall),
                 ],
+                ?_earlierOffer(context),
                 const SizedBox(height: 8),
-                ..._fieldWidgets(context),
+                ..._lines(context),
               ],
             ),
           ),
@@ -291,15 +355,82 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     );
   }
 
-  List<Widget> _fieldWidgets(BuildContext context) {
+  /// The item's fields: its setup lines first (S11-1), then the rest under
+  /// their heading; an item with no setup line shows its fields as the form
+  /// has them.
+  List<Widget> _lines(BuildContext context) {
+    final setup = setupLinesOf(
+      widget.item.item,
+      ref.watch(workDetailsProvider).value?.sets ?? const [],
+    );
+    if (setup.isEmpty) return _fieldWidgets(context, _fields);
+    final theme = Theme.of(context);
+    final byKey = {for (final field in _fields) field.def.fullKey: field};
+    final first = {
+      for (final line in setup)
+        for (final def in line.fields) def.fullKey,
+    };
+    return [
+      for (final line in setup) ..._setupLine(context, line, byKey),
+      const Divider(height: AppSpace.xxl),
+      Semantics(
+        header: true,
+        child: Text(
+          allOfTheLinesTitle,
+          key: const ValueKey('item-all-lines'),
+          style: theme.sectionText,
+        ),
+      ),
+      const SizedBox(height: AppSpace.s),
+      ..._fieldWidgets(context, [
+        for (final field in _fields)
+          if (!first.contains(field.def.fullKey)) field,
+      ]),
+    ];
+  }
+
+  /// One setup line: its plain words over its fields, in place of the
+  /// form's heading over them; a blank alone needs no second label. With no
+  /// words, the field says it itself.
+  List<Widget> _setupLine(
+    BuildContext context,
+    SetupLine line,
+    Map<String, _Edited> byKey,
+  ) {
+    final fields = [for (final def in line.fields) ?byKey[def.fullKey]];
+    final words = line.words;
+    if (words == null) return _fieldWidgets(context, fields);
+    final heading = Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s, bottom: AppSpace.xs),
+      child: Text(words, style: Theme.of(context).labelText),
+    );
+    final alone = fields.length == 1 && _isText(fields.single.def);
+    final widgets = _fieldWidgets(
+      context,
+      fields,
+      showGroups: false,
+      asked: alone ? heading : null,
+    );
+    return alone ? widgets : [heading, ...widgets];
+  }
+
+  /// [fields] in order, each under its group's heading while [showGroups].
+  /// With [asked], the words over the one blank of [fields] in place of its
+  /// own label.
+  List<Widget> _fieldWidgets(
+    BuildContext context,
+    List<_Edited> fields, {
+    bool showGroups = true,
+    Widget? asked,
+  }) {
     final theme = Theme.of(context);
     final widgets = <Widget>[];
     final groups = <String>{};
-    for (final field in _fields) {
+    for (final field in fields) {
       final def = field.def;
       final key = def.fullKey;
       final indent = EdgeInsets.only(left: 16.0 * field.depth);
-      if (def.group case final group? when groups.add(group)) {
+      if (def.group case final group? when showGroups && groups.add(group)) {
         widgets.add(
           Padding(
             padding: indent.copyWith(top: 8),
@@ -313,7 +444,19 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
           padding: indent.copyWith(top: 4, bottom: 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_input(context, field), ..._underField(context, field)],
+            children: [
+              if (asked == null)
+                _input(context, field)
+              else
+                // A screen reader hears the words with the blank.
+                MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [asked, _input(context, field, labeled: false)],
+                  ),
+                ),
+              ..._underField(context, field),
+            ],
           ),
         ),
       );
@@ -321,8 +464,9 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     return widgets;
   }
 
-  /// The field's input, by kind (S06-9 AC1).
-  Widget _input(BuildContext context, _Edited field) {
+  /// The field's input, by kind (S06-9 AC1). A blank whose words are above
+  /// it isn't [labeled].
+  Widget _input(BuildContext context, _Edited field, {bool labeled = true}) {
     final def = field.def;
     final key = def.fullKey;
     final shown = _answers[key] ?? _appValue(key);
@@ -365,7 +509,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
           controller: _texts[key],
           autovalidateMode: AutovalidateMode.onUserInteraction,
           decoration: InputDecoration(
-            labelText: field.label,
+            labelText: labeled ? field.label : null,
             border: const OutlineInputBorder(),
             errorMaxLines: 3,
           ),
@@ -421,9 +565,16 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     if (!_takesAnswer(field.def)) return const [];
     final theme = Theme.of(context);
     final answer = _valueOf(key);
-    final copied = field.opened.copiedFromYear;
+    final copied = answer == null
+        ? null
+        : answer == _opened[key]
+        ? field.opened.copiedFromYear
+        // Filled in from an earlier year and not changed since (S11-1).
+        : answer == _copied?.answers[key]
+        ? _copied?.fromYear
+        : null;
     return [
-      if (copied != null && answer != null && answer == _opened[key])
+      if (copied != null)
         Text(
           copiedFromText(copied),
           key: ValueKey('item-copied-$key'),

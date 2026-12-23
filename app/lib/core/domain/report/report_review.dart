@@ -16,6 +16,7 @@ import 'form_layout.dart';
 import 'fill_rules.dart' show amountsText;
 import 'form_values.dart';
 import 'missing_details.dart';
+import 'setup_lines.dart';
 import 'year_report.dart';
 
 // ------------------------------------------------------- the screen's parts
@@ -181,6 +182,24 @@ String? _labelOver(FormFieldDef field, List<FormFieldDef> fields) {
 int missingLineCount(FilledForm filled) =>
     filled.items.fold(0, (count, item) => count + item.missing.length);
 
+/// How many of an item's setup [lines] have an answer or a value from the
+/// log (S11-1), of how many: the others are what the review marks
+/// [missingLabel] once there is work.
+({int answered, int total}) setupCount(
+  FilledForm filled,
+  List<SetupLine> lines,
+) => (
+  answered: lines
+      .where(
+        (line) => line.fields.any((def) {
+          final field = filled[def.fullKey];
+          return field != null && (field.isFilledIn || field.isAnswered);
+        }),
+      )
+      .length,
+  total: lines.length,
+);
+
 /// Opens [missingDetailsTitle] from the advice (S10-6).
 const addDetailsLabel = 'Add details';
 
@@ -344,6 +363,16 @@ String aboutSizeText(int bytes) =>
 
 /// The item editor's button on a field with an answer (S06-9 AC3).
 const useAppValueLabel = "Use the app's value";
+
+/// Above the item's lines that the questions file doesn't put first
+/// (S11-1).
+const allOfTheLinesTitle = "All of TPWD's lines";
+
+/// The editor's offer while the year has no answer for the item and an
+/// earlier year has (S11-1): "Use 2025's answers", with its line.
+String useAnswersFromYearLabel(int year) => "Use $year's answers";
+const useAnswersFromYearLine =
+    'Fills in the lines below. Nothing is saved until you tap Save.';
 
 /// The editor's Save.
 const saveAnswersLabel = 'Save';

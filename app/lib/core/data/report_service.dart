@@ -523,12 +523,14 @@ class ReportService {
   /// whose key [form] marks `carry`, so a key this build doesn't know, or
   /// a year with only answers that don't copy (Part I's phone, say),
   /// counts for nothing (S06-4 AC5; QA's observation 15). Null when there
-  /// is none. What "Start from 2025's answers" names (S06-9 AC4).
+  /// is none. What "Start from 2025's answers" names (S06-9 AC4). With
+  /// [only], those fields' answers alone count.
   Future<int?> latestEarlierYear(
     FormDefinition form,
     String propertyId,
-    int year,
-  ) async {
+    int year, {
+    Set<String>? only,
+  }) async {
     final rows =
         await (db.select(db.reportAnswers)
               ..where(
@@ -541,7 +543,8 @@ class ReportService {
               ..orderBy([(a) => OrderingTerm.desc(a.year)]))
             .get();
     for (final row in rows) {
-      if (readsAsAnswer(form, row.fieldKey, row.value) &&
+      if ((only == null || only.contains(row.fieldKey)) &&
+          readsAsAnswer(form, row.fieldKey, row.value) &&
           answerSpec(form, row.fieldKey)!.carry) {
         return row.year;
       }
@@ -616,6 +619,35 @@ class ReportService {
     if (from == null) return null;
     final rows = await _toCopy(form, propertyId, from: from, to: year);
     return rows.isEmpty ? null : from;
+  });
+
+  /// What "Use 2025's answers" fills an item's editor with (S11-1): the
+  /// answers [startFromYear] would copy into property [propertyId]'s
+  /// [year], to [fields] (the item's keys) alone, from the latest earlier
+  /// year that has one of those. Null when [year] already has an answer to
+  /// one of [fields], or no earlier year has. Writes nothing.
+  Future<EarlierAnswers?> earlierAnswersTo(
+    FormDefinition form,
+    String propertyId,
+    int year,
+    Set<String> fields,
+  ) => db.transaction(() async {
+    final now = await answers.getYear(propertyId, year);
+    if (now.any(
+      (row) =>
+          fields.contains(row.fieldKey) &&
+          readsAsAnswer(form, row.fieldKey, row.value),
+    )) {
+      return null;
+    }
+    final from = await latestEarlierYear(form, propertyId, year, only: fields);
+    if (from == null) return null;
+    final rows = await _toCopy(form, propertyId, from: from, to: year);
+    final copied = {
+      for (final row in rows)
+        if (fields.contains(row.fieldKey)) row.fieldKey: row.value!,
+    };
+    return copied.isEmpty ? null : (fromYear: from, answers: copied);
   });
 
   /// The answers of year [from] that a copy into year [to] takes: those

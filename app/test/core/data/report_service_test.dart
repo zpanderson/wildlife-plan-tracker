@@ -35,6 +35,7 @@ import 'package:wildlife_plan_tracker/core/domain/report/csv_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/entry_columns.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_definition.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/setup_lines.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
@@ -135,6 +136,50 @@ void main() {
     await f.setUp();
   });
   tearDown(() => f.data.close());
+
+  group("S11-1 AC4: one item's answers of an earlier year", () {
+    const size = 'pwd888.food.food_plots.size';
+    const fenced = 'pwd888.food.food_plots.fenced';
+    const crops = 'pwd888.food.food_plots.warm_season.crops';
+
+    Future<EarlierAnswers?> offered([int year = 2026]) =>
+        f.service.earlierAnswersTo(
+          form,
+          f.property.id,
+          year,
+          itemFieldKeys(form, 'food.food_plots'),
+        );
+
+    test('S11-1 AC4: the latest earlier year with an answer of the item that '
+        "carries gives the item's alone, and nothing is written", () async {
+      await f.answer(2023, size, '9');
+      await f.answer(2024, size, '2');
+      await f.answer(2024, fenced, 'no');
+      await f.answer(2024, crops, 'Milo');
+      // A later year, of another item only.
+      await f.answer(2025, association, 'Hill Country WMA');
+      await f.answer(2025, crops, 'Oats');
+      final earlier = (await offered())!;
+      expect(earlier.fromYear, 2024);
+      expect(earlier.answers, {size: '2', fenced: 'no'});
+      expect(await f.year(2026), isEmpty);
+    });
+
+    test('S11-1 AC4: none once the year has an answer of the item; another '
+        "item's, and one put back to the app's value, are none", () async {
+      await f.answer(2025, size, '2');
+      await f.answer(2026, association, 'Hill Country WMA');
+      await f.answer(2026, fenced, null);
+      expect(await offered(), isNotNull);
+      await f.answer(2026, crops, 'Wheat');
+      expect(await offered(), isNull);
+    });
+
+    test('S11-1 AC4: none with no earlier answer', () async {
+      await f.answer(2027, size, '2');
+      expect(await offered(), isNull);
+    });
+  });
 
   group('S06-4 AC5: Start from last year', () {
     test('S06-4 AC5: it copies the latest earlier year\'s answers that carry '

@@ -72,6 +72,7 @@ class HeldAnswerRepository extends ReportAnswerRepository {
     required int year,
     required Map<String, String?> opened,
     required Map<String, String?> values,
+    EarlierAnswers? copied,
   }) async {
     await _gate();
     return super.saveAnswers(
@@ -80,6 +81,7 @@ class HeldAnswerRepository extends ReportAnswerRepository {
       year: year,
       opened: opened,
       values: values,
+      copied: copied,
     );
   }
 

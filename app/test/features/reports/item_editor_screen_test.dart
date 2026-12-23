@@ -8,12 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/item_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/report_review_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -67,6 +71,174 @@ void main() {
 
   Finder errorUnder(String key, String message) =>
       find.descendant(of: text(key), matching: find.text(message));
+
+  group("S11-1: the year's setup first", () {
+    const plots = 'pwd888.food.food_plots';
+    const nest = 'pwd888.shelter.nest_boxes';
+    final useEarlier = find.byKey(const ValueKey('item-use-earlier'));
+    Finder field(String key) => find.byKey(ValueKey('item-field-$key'));
+
+    /// Opens [item]'s editor for 2026.
+    Future<void> openItem(WidgetTester tester, String item) async {
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.reportItem(w.ranch.id, 2026, item));
+      expect(find.byType(ReportItemEditorScreen), findsOneWidget);
+    }
+
+    void expectOrder(WidgetTester tester, List<Finder> finders) {
+      final tops = [for (final finder in finders) tester.getTopLeft(finder).dy];
+      expect(tops, [...tops]..sort());
+    }
+
+    testWidgets("S11-1 AC2: food plots start with the questions file's lines "
+        "in its words, and the rest is under \"All of TPWD's lines\", each "
+        'field once', (tester) async {
+      await w.seedRanch();
+      await openItem(tester, 'food.food_plots');
+      expect(find.text('Total acres in food plots'), findsOneWidget);
+      expect(find.text('Size'), findsNothing, reason: "the form's own words");
+      expectOrder(tester, [
+        find.text('Total acres in food plots'),
+        text('$plots.size'),
+        field('$plots.fenced'),
+        field('$plots.irrigated'),
+        find.text(allOfTheLinesTitle),
+        field('$plots.checked'),
+        field('$plots.cool_season'),
+        field('$plots.additional'),
+      ]);
+      for (final key in ['size', 'fenced', 'irrigated', 'checked']) {
+        expect(field('$plots.$key'), findsOneWidget);
+      }
+      // A screen reader hears the words with their blank.
+      final semantics = tester.ensureSemantics();
+      expect(
+        find.bySemanticsLabel(RegExp('Total acres in food plots')),
+        findsOneWidget,
+      );
+      semantics.dispose();
+      // Both parts save together.
+      await enter(tester, '$plots.size', '3');
+      await enter(tester, '$plots.additional', 'By the creek');
+      await save(tester);
+      expect(await w.storedAnswers(2026), {
+        '$plots.size': ('3', null),
+        '$plots.additional': ('By the creek', null),
+      });
+    });
+
+    testWidgets('S11-1 AC2: opened from the review, the order is the same', (
+      tester,
+    ) async {
+      w.ranch = await w.app.addProperty('Home Ranch');
+      await w.app.setLastProperty(w.ranch.id);
+      final (_, added) = await w.app.addPlan(
+        w.ranch.id,
+        practices: [
+          PracticeFields(
+            activity: Activity.supplementalShelter,
+            description: 'Nest boxes',
+            unit: PracticeUnit.each,
+            catalogKey: 'nest_boxes',
+          ),
+        ],
+      );
+      await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: added.single,
+        date: DateTime.utc(2026, 3, 1),
+      );
+      await openEditor(tester, 'shelter.nest_boxes');
+      expectOrder(tester, [
+        find.text('Which birds are the boxes for?'),
+        text('$nest.target_species'),
+        find.text('How many cavity boxes, bat boxes and raptor poles?'),
+        field('$nest.cavity'),
+        field('$nest.cavity.number'),
+        field('$nest.raptor_poles.number'),
+        find.text(allOfTheLinesTitle),
+        field('$nest.checked'),
+      ]);
+    });
+
+    testWidgets('S11-1 AC2: an item with no such line is as it was', (
+      tester,
+    ) async {
+      await w.seedRanch();
+      await openEditor(tester, 'habitat.brush_management');
+      expect(find.text(allOfTheLinesTitle), findsNothing);
+    });
+
+    testWidgets("S11-1 AC4: \"Use 2025's answers\" fills this item's lines, "
+        'unsaved; Save writes them as copied, but for one changed '
+        'since', (tester) async {
+      await w.seedRanch();
+      await w.answer(2025, {
+        '$plots.size': '2',
+        '$plots.fenced': 'no',
+        '$plots.additional': 'By the creek',
+        '$nest.target_species': 'Bluebirds',
+      });
+      await openItem(tester, 'food.food_plots');
+      expect(find.text("Use 2025's answers"), findsOneWidget);
+      expect(typed(tester, '$plots.size'), isEmpty);
+      await tester.tap(useEarlier);
+      await tester.pumpAndSettle();
+      expect(useEarlier, findsNothing);
+      expect(typed(tester, '$plots.size'), '2');
+      expect(chosen(tester, '$plots.fenced', 'no'), isTrue);
+      expect(find.text(copiedFromText(2025)), findsNWidgets(3));
+      expect(await w.storedAnswers(2026), isEmpty);
+      await enter(tester, '$plots.size', '4');
+      expect(find.text(copiedFromText(2025)), findsNWidgets(2));
+      await save(tester);
+      expect(await w.storedAnswers(2026), {
+        '$plots.size': ('4', null),
+        '$plots.fenced': ('no', 2025),
+        '$plots.additional': ('By the creek', 2025),
+      });
+    });
+
+    testWidgets('S11-1 AC4: what it filled in is a change: leaving asks, and '
+        'discarding writes nothing', (tester) async {
+      await w.seedRanch();
+      await w.answer(2025, {'$plots.fenced': 'no'});
+      await openItem(tester, 'food.food_plots');
+      await tester.tap(useEarlier);
+      await tester.pumpAndSettle();
+      await pageBackDiscarding(tester);
+      expect(await w.storedAnswers(2026), isEmpty);
+    });
+
+    testWidgets('S11-1 AC4: no offer once the year has an answer for the item, '
+        "or when only another item's is there to copy, or once something is "
+        'typed', (tester) async {
+      await w.seedRanch();
+      await w.answer(2025, {
+        '$plots.fenced': 'no',
+        '$nest.target_species': 'Bluebirds',
+      });
+      await w.answer(2026, {'$nest.target_species': 'Owls'});
+      await openItem(tester, 'shelter.nest_boxes');
+      expect(useEarlier, findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await w.push(
+        tester,
+        AppRoutes.reportItem(w.ranch.id, 2026, 'habitat.brush_management'),
+      );
+      expect(useEarlier, findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await w.push(
+        tester,
+        AppRoutes.reportItem(w.ranch.id, 2026, 'food.food_plots'),
+      );
+      expect(useEarlier, findsOneWidget);
+      await enter(tester, '$plots.size', '3');
+      expect(useEarlier, findsNothing);
+    });
+  });
 
   group('S06-9 AC1: the fields by kind, validated as typed', () {
     testWidgets("S06-9 AC1: an item's editor, titled with the item's title, "

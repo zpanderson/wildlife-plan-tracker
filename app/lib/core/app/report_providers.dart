@@ -20,6 +20,7 @@ import '../data/report_build_service.dart';
 import '../data/report_files.dart';
 import '../data/report_photo_copies.dart';
 import '../data/report_service.dart';
+import '../data/repositories/report_answer_repository.dart';
 import '../data/repositories/report_repository.dart';
 import '../data/watch_providers.dart';
 import '../domain/report/form_definition.dart';
@@ -27,6 +28,7 @@ import '../domain/report/form_layout.dart';
 import '../domain/report/form_values.dart';
 import '../domain/report/printable_text.dart';
 import '../domain/report/report_layout.dart';
+import '../domain/report/setup_lines.dart';
 import '../domain/report/year_report.dart';
 import '../platform/display_copy_maker.dart';
 import '../platform/image_size_reader.dart';
@@ -181,11 +183,29 @@ final startFromYearProvider = StreamProvider.autoDispose
       retry: (_, _) => null,
     );
 
+/// What an item's editor offers to fill in from an earlier year (S11-1;
+/// `ReportService.earlierAnswersTo`): null while the year has an answer for
+/// the item, or no earlier year has. Worked out again whenever the answers
+/// change.
+final earlierItemAnswersProvider = StreamProvider.autoDispose
+    .family<EarlierAnswers?, ({String propertyId, int year, String itemKey})>(
+      (ref, key) => _watchAnswers(
+        ref,
+        (service, form) => service.earlierAnswersTo(
+          form,
+          key.propertyId,
+          key.year,
+          itemFieldKeys(form, key.itemKey),
+        ),
+      ),
+      retry: (_, _) => null,
+    );
+
 /// [read] now and whenever the report's answers change, once the form's
 /// file is loaded; a form that can't be loaded is the error.
-Stream<int?> _watchAnswers(
+Stream<T> _watchAnswers<T>(
   Ref ref,
-  Future<int?> Function(ReportService service, FormDefinition form) read,
+  Future<T> Function(ReportService service, FormDefinition form) read,
 ) {
   final form = ref.watch(formDefinitionProvider);
   final service = ref.watch(reportServiceProvider);

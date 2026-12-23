@@ -352,6 +352,33 @@ void main() {
       expect(await changesOf(member), isEmpty);
     });
 
+    test('S11-1 AC4: a saved answer that is still the one filled in from an '
+        'earlier year is marked as copied; one changed since, and one of no '
+        'copy, are not', () async {
+      await answers.saveAnswers(
+        form,
+        propertyId: property.id,
+        year: 2026,
+        opened: const {},
+        values: {member: 'yes', association: 'Changed', additional: 'Typed'},
+        copied: (
+          fromYear: 2025,
+          answers: {member: 'yes', association: 'Hill Country WMA'},
+        ),
+      );
+      expect(
+        {
+          for (final row in await rows())
+            row.fieldKey: (row.value, row.copiedFromYear),
+        },
+        {
+          member: ('yes', 2025),
+          association: ('Changed', null),
+          additional: ('Typed', null),
+        },
+      );
+    });
+
     test('S06-4 AC1: writing the same value again changes nothing: no new '
         'updated_at, no changes row', () async {
       await write(member, 'yes');
