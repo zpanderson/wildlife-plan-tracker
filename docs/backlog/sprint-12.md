@@ -12,10 +12,10 @@ suite.
 
 | Story | Design | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- | --- |
-| S12-1 The catalog says what a practice picks (`practices.json` version 8) | A1 | S | §3, 4.1; D89 | Dev 2 | Ready for QA |
-| S12-2 Places beside the amount, on Log work and Edit entry | A2 | L | §4.1, 4.2; D90, D92 | Dev 1, after S12-1 | Ready for QA |
-| S12-3 Add a point from the list | A3 | M | §4.1; D92 | Dev 1 | Ready for QA |
-| S12-4 The report says what it leaves out, and prints who and hours | A4 | S | §4.7; D93 | Dev 2 | Ready for QA |
+| S12-1 The catalog says what a practice picks (`practices.json` version 8) | A1 | S | §3, 4.1; D89 | Dev 2 | Done |
+| S12-2 Places beside the amount, on Log work and Edit entry | A2 | L | §4.1, 4.2; D90, D92 | Dev 1, after S12-1 | Done |
+| S12-3 Add a point from the list | A3 | M | §4.1; D92 | Dev 1 | Done |
+| S12-4 The report says what it leaves out, and prints who and hours | A4 | S | §4.7; D93 | Dev 2 | Done |
 
 **With Sprint 11's screens.** The places row takes the amount field's place,
 so the amount's help (S11-4) shows only once "Type a number instead" is
