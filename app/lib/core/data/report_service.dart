@@ -190,21 +190,22 @@ class ReportService {
     // reads as null rather than failing the read (S06-25, S07-17; D16,
     // D17).
     final d = db.documents;
+    final documentRows =
+        await (db.selectOnly(d)
+              ..addColumns([
+                d.id,
+                d.logEntryId,
+                d.kind,
+                d.fileName,
+                d.mimeType,
+                d.createdAt,
+                d.sizeBytes,
+              ])
+              ..where(d.propertyId.equals(propertyId) & d.deletedAt.isNull())
+              ..orderBy([OrderingTerm.asc(d.id)]))
+            .get();
     final documents = [
-      for (final row
-          in await (db.selectOnly(d)
-                ..addColumns([
-                  d.id,
-                  d.logEntryId,
-                  d.kind,
-                  d.fileName,
-                  d.mimeType,
-                  d.createdAt,
-                  d.sizeBytes,
-                ])
-                ..where(d.propertyId.equals(propertyId) & d.deletedAt.isNull())
-                ..orderBy([OrderingTerm.asc(d.id)]))
-              .get())
+      for (final row in documentRows)
         if (row.read(d.logEntryId) case final entryId
             when entryId == null
                 ? row.readWithConverter(d.kind) != DocumentKind.planSource
@@ -378,6 +379,9 @@ class ReportService {
       },
       entryDetails: await _details.forEntries(entryIds),
       workDetails: workDetails,
+      hasPlanFiles: documentRows.any(
+        (row) => row.readWithConverter(d.kind) == DocumentKind.planSource,
+      ),
     );
   });
 

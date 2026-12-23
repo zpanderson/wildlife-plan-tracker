@@ -313,6 +313,7 @@ final class ReportInputs {
     Map<String, ReportReference> references = const {},
     this.entryDetails = const {},
     this.workDetails,
+    this.hasPlanFiles = false,
   }) : owners = List.unmodifiable(owners),
        accounts = List.unmodifiable(accounts),
        entries = List.unmodifiable(entries),
@@ -407,4 +408,8 @@ final class ReportInputs {
   /// The questions file, which [entryDetails] are read with; null when it
   /// couldn't be loaded (they then fill nothing).
   final WorkDetails? workDetails;
+
+  /// Whether the property has files of its plan's own (`planSource`), which
+  /// no report includes: the review says so (S12-4).
+  final bool hasPlanFiles;
 }

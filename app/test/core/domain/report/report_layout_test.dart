@@ -16,6 +16,8 @@ import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/about_texts.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/census/census_kinds.dart'
+    show CensusKind;
 import 'package:wildlife_plan_tracker/core/domain/census/census_records.dart';
 import 'package:wildlife_plan_tracker/core/domain/census/species.dart';
 import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
@@ -122,7 +124,14 @@ ReportEntry noted(ReportEntry entry, String notes) => ReportEntry(
 );
 
 /// A work entry of the model with [site] and [late], for the line's marks.
-ReportWorkEntry markedEntry(LoggedSiteStatus site, {bool late = false}) {
+ReportWorkEntry markedEntry(
+  LoggedSiteStatus site, {
+  bool late = false,
+  String? who,
+  double? hours,
+  int? costCents,
+  CensusKind? censusKind,
+}) {
   final start = DateTime.utc(2026, 2, 3);
   return ReportWorkEntry(
     entry: workEntry('e', start, activity: Activity.census),
@@ -140,10 +149,14 @@ ReportWorkEntry markedEntry(LoggedSiteStatus site, {bool late = false}) {
       amount: 3,
       unit: PracticeUnit.head,
       featureNames: const ['North feeder', 'Tank'],
+      hours: hours,
+      costCents: costCents,
+      performedBy: who,
       isLate: late,
       createdAt: start,
       updatedAt: start,
     ),
+    censusKind: censusKind,
   );
 }
 
@@ -694,6 +707,65 @@ void main() {
         expect(line, isNot(matches(RegExp(r'\bNo\b'))), reason: site.name);
         expect(line.contains('Entered late'), isFalse);
       }
+    });
+
+    test('S12-4: who did it and the hours, after the amount; a census '
+        "record's in its form's word; neither when not given; never the "
+        'cost', () {
+      String line({
+        String? who,
+        double? hours,
+        int? costCents,
+        CensusKind? kind,
+      }) => entryLineText(
+        markedEntry(
+          LoggedSiteStatus.onSite,
+          who: who,
+          hours: hours,
+          costCents: costCents,
+          censusKind: kind,
+        ),
+      );
+      const start = 'Feb 3, 2026 – Feb 5, 2026 · Spotlight count · ';
+      const end = 'North feeder, Tank · Logged on site';
+      expect(
+        line(who: ' Pat Smith ', hours: 3.5, costCents: 98765),
+        '${start}3 head · Done by Pat Smith · 3.5 hours · $end',
+      );
+      expect(line(hours: 1), '${start}3 head · 1 hour · $end');
+      expect(line(who: 'Pat'), '${start}3 head · Done by Pat · $end');
+      expect(line(who: '  ', costCents: 98765), '${start}3 head · $end');
+      expect(
+        line(who: 'Pat', kind: CensusKind.count),
+        contains(' · Observers: Pat · '),
+      );
+      expect(
+        line(who: 'Pat', kind: CensusKind.harvest),
+        contains(' · Hunter: Pat · '),
+      );
+    });
+
+    test('S12-4, D53: it stays a paragraph, which can cross pages, with the '
+        'longest name', () {
+      final who = 'W' * 100;
+      final entry = workEntry('e1', DateTime.utc(2026, 2, 3), practice: brush);
+      final report = reportOf(
+        practices: [brush],
+        entries: [
+          ReportEntry(
+            info: entry.info,
+            loggedOn: entry.loggedOn,
+            hours: 2,
+            performedBy: who,
+            createdAt: entry.createdAt,
+            updatedAt: entry.updatedAt,
+          ),
+        ],
+      );
+      expect(
+        paragraphs(blocksOf(laid(report), ReportSection.work)),
+        contains('Feb 3, 2026 · Brush management · Done by $who · 2 hours'),
+      );
     });
   });
 
@@ -1829,14 +1901,23 @@ void main() {
       final lines = paragraphs(work);
       expect(
         lines,
-        contains('Aug 12, 2026 · Census e1 · North Loop · See Census.'),
+        // S12-4 (2026-12-23): who did it is on the line, before the map
+        // features; it still ends "See Census."
+        contains(
+          'Aug 12, 2026 · Census e1 · Observers: Ana, Pat · North Loop · '
+          'See Census.',
+        ),
       );
-      expect(lines, contains('Jan 10, 2026 · Census h1 · See Census.'));
+      expect(
+        lines,
+        contains('Jan 10, 2026 · Census h1 · Hunter: Pat Smith · See Census.'),
+      );
       expect(lines, contains('Mar 3, 2026 · Census plain'));
       final at = work.indexWhere(
         (b) =>
             b is ReportParagraph &&
-            b.text == 'Jan 10, 2026 · Census h1 · See Census.',
+            b.text ==
+                'Jan 10, 2026 · Census h1 · Hunter: Pat Smith · See Census.',
       );
       expect(work.skip(at + 1).whereType<ReportThumbnails>().first.photoIds, [
         'harvest-photo',

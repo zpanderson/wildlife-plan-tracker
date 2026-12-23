@@ -1373,6 +1373,17 @@ void readInputsTests() {
       );
     });
 
+    test('S12-4: it says whether the property has plan files; a deleted one '
+        "doesn't count", () async {
+      expect((await read()).hasPlanFiles, isTrue);
+      final file = (await p.db.select(p.db.documents).get()).singleWhere(
+        (d) => d.kind == DocumentKind.planSource,
+      );
+      await (p.db.update(p.db.documents)..where((d) => d.id.equals(file.id)))
+          .write(DocumentsCompanion(deletedAt: Value(DateTime.utc(2026, 3))));
+      expect((await read()).hasPlanFiles, isFalse);
+    });
+
     test("S06-5 AC2: it reads the year's live answers, the form and the "
         'catalog', () async {
       final inputs = await read();
