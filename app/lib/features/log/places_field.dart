@@ -8,18 +8,21 @@ import '../../core/widgets/advice_view.dart';
 /// The places a practice picks, in the amount's place on Log work and Edit
 /// entry (S12-2; docs/design/map-work.md 1.2 and 4.1): "Boxes: 12 of 14
 /// chosen", the amount they give and "Type a number instead". With a typed
-/// number, [amountField] and the way back to the map. Nothing here is
-/// required, and nothing blocks (D92).
+/// number, or no place there to pick, [amountField] shows, with the way back
+/// to the map. Nothing here is required, and nothing blocks (D92).
 class PlacesField extends StatelessWidget {
   const PlacesField({
     super.key,
     required this.words,
     required this.chosen,
     required this.offered,
+    this.onMap = true,
     required this.names,
     required this.onChoose,
     required this.decoration,
     this.advice = const [],
+    this.addPlace,
+    this.added = const [],
     this.follows = false,
     this.amount,
     this.mapAmount = const PlacesAmount(),
@@ -36,6 +39,9 @@ class PlacesField extends StatelessWidget {
   final int chosen;
   final int offered;
 
+  /// Whether any place of the practice's types is on the map, on any date.
+  final bool onMap;
+
   /// The ticked places by name, "Box 1, Box 2 and 10 more"; null for none.
   final String? names;
   final VoidCallback onChoose;
@@ -45,6 +51,14 @@ class PlacesField extends StatelessWidget {
 
   /// For each place that wasn't on the map that day.
   final List<Advice> advice;
+
+  /// "Add a box here" (S12-3), shown while none is on the map; null for
+  /// areas and lines.
+  final Widget? addPlace;
+
+  /// The names of the places added from this form: they are saved whatever
+  /// becomes of the entry.
+  final List<String> added;
 
   /// Whether the amount is the places' ([amount]), so no field shows.
   final bool follows;
@@ -82,7 +96,7 @@ class PlacesField extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           child: InputDecorator(
             decoration: decoration.copyWith(
-              labelText: words.label,
+              labelText: words.rowLabel,
               suffixIcon: const Icon(Icons.chevron_right),
               floatingLabelBehavior: FloatingLabelBehavior.always,
             ),
@@ -90,15 +104,24 @@ class PlacesField extends StatelessWidget {
               key: const ValueKey('places-chosen'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(words.chosenText(chosen: chosen, offered: offered)),
+                Text(
+                  words.chosenText(
+                    chosen: chosen,
+                    offered: offered,
+                    some: onMap,
+                  ),
+                ),
                 if (names != null) Text(names, style: theme.secondaryText),
               ],
             ),
           ),
         ),
         for (final a in advice) line(AdviceView(a)),
-        if (offered == 0 && names == null)
-          line(Text(words.addThem, style: theme.secondaryText)),
+        if (!onMap) ...[
+          if (words.drawIt case final drawIt?)
+            line(Text(drawIt, style: theme.secondaryText)),
+          ?addPlace,
+        ],
         if (unmeasured.isNotEmpty)
           line(
             Text(
@@ -112,6 +135,14 @@ class PlacesField extends StatelessWidget {
               words.fromTheMap(amount),
               key: const ValueKey('places-amount'),
               style: theme.labelText,
+            ),
+          ),
+        if (added.isNotEmpty)
+          line(
+            Text(
+              PlaceWords.added(added),
+              key: const ValueKey('places-added'),
+              style: theme.secondaryText,
             ),
           ),
         if (follows)

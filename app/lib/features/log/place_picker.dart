@@ -13,6 +13,7 @@ import '../../core/domain/map/picked_places.dart';
 import '../../core/widgets/action_bar.dart';
 import '../../core/widgets/more_details.dart';
 import '../../core/widgets/system_bar.dart';
+import 'add_place_button.dart';
 import 'detail_questions.dart' show DetailQuestionTexts;
 import 'entry_providers.dart';
 import 'map_location_picker.dart';
@@ -39,6 +40,8 @@ final class PlacePick {
     this.entryId,
     this.createdAt,
     this.position,
+    this.added = const [],
+    this.onAdded,
   });
 
   final String propertyId;
@@ -56,6 +59,12 @@ final class PlacePick {
 
   /// Where the phone is, for "Nearest first"; null when not known.
   final GeoPoint? position;
+
+  /// The names of the places added from this form so far (S12-3), and what
+  /// hears of one added here: they are on the map whatever becomes of the
+  /// list and the entry.
+  final List<String> added;
+  final ValueChanged<MapFeatureInfo>? onAdded;
 }
 
 /// Opens "Choose boxes" for [pick], with [chosen] ticked (S12-2;
@@ -94,6 +103,7 @@ class PlacePickerScreen extends ConsumerStatefulWidget {
 
 class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
   late final Set<String> _chosen = {...widget.chosen};
+  late final List<String> _added = [...widget.pick.added];
   var _nearestFirst = false;
 
   /// Whether "Other places" is open; null until tapped: then it is while one
@@ -102,6 +112,15 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
 
   void _tick(Iterable<String> ids, {required bool on}) =>
       setState(() => on ? _chosen.addAll(ids) : _chosen.removeAll(ids));
+
+  /// A place added from here is on the map, and ticked (S12-3).
+  void _placeAdded(MapFeatureInfo place) {
+    widget.pick.onAdded?.call(place);
+    setState(() {
+      _added.add(place.name);
+      _chosen.add(place.id);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -179,11 +198,15 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(PlaceWords.noneOnMap),
                 Text(
-                  pick.words.addThem,
-                  style: Theme.of(context).secondaryText,
+                  pick.words.chosenText(
+                    chosen: 0,
+                    offered: 0,
+                    some: groups.notThere.any(pick.words.picks),
+                  ),
                 ),
+                if (pick.words.drawIt case final drawIt?)
+                  Text(drawIt, style: Theme.of(context).secondaryText),
               ],
             ),
           )
@@ -220,6 +243,24 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
           ),
           ...tiles(groups.deleted, deleted: true),
         ],
+        if (pick.words.addedType != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: AddPlaceButton(
+              propertyId: pick.propertyId,
+              words: pick.words,
+              onAdded: _placeAdded,
+            ),
+          ),
+        if (_added.isNotEmpty)
+          Padding(
+            key: const ValueKey('places-added'),
+            padding: const EdgeInsets.fromLTRB(20, 4, 16, 0),
+            child: Text(
+              PlaceWords.added(_added),
+              style: Theme.of(context).secondaryText,
+            ),
+          ),
       ],
     );
   }

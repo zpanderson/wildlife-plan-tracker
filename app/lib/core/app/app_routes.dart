@@ -71,11 +71,14 @@ abstract final class AppRoutes {
   /// [accuracyMeters] is a GPS point's accuracy. Opening it makes the
   /// property current first (F10). With [year], the past year in view: the
   /// form asks when the feature was there, and Save adds it to that year's
-  /// map (S05-11 AC1, AC6).
+  /// map (S05-11 AC1, AC6). With [type] (a type's stored name) and [name],
+  /// it opens with them filled in (S12-3).
   static String newMapFeature(
     String propertyId, {
     required String geometry,
     double? accuracyMeters,
+    String? type,
+    String? name,
     int? year,
   }) => Uri(
     path: newMapFeaturePath,
@@ -83,9 +86,26 @@ abstract final class AppRoutes {
       'propertyId': propertyId,
       'geometry': geometry,
       'accuracy': ?accuracyMeters?.toString(),
+      'type': ?type,
+      'name': ?name,
       formYearParam: ?year?.toString(),
     },
   ).toString();
+
+  /// The map of [propertyId] under a cross, for placing a new point of
+  /// [type] by hand (S12-3): "Place point" opens [newMapFeature] there. It
+  /// gives back what that form does.
+  static String placeNewPoint(
+    String propertyId, {
+    required String type,
+    required String name,
+  }) => Uri(
+    path: placeNewPointPath,
+    queryParameters: {'propertyId': propertyId, 'type': type, 'name': name},
+  ).toString();
+
+  /// The path of [placeNewPoint].
+  static const placeNewPointPath = '/map-features/place';
 
   /// The path of [newMapFeature].
   static const newMapFeaturePath = '/map-features/new';

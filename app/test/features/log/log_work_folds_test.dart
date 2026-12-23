@@ -61,8 +61,8 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  // S12-2: brush management's places give its acres, so the amount is the
-  // row of places, which takes "Location on map"'s place too.
+  // S12-2: brush management's places would give its acres, so their row is
+  // above the amount and in "Location on map"'s place.
   testWidgets('S08-4 L2: the first screen is the date, "Took more than one '
       'day?", the amount, notes and photos; hours, cost, who did it and '
       'receipts are under a closed "More details"', (tester) async {
@@ -74,7 +74,7 @@ void main() {
       find.byKey(const ValueKey('date-Date')),
       _rangeLink,
       placesRow,
-      typeNumberLink,
+      _shown('Acres'),
       _shown('Notes'),
       find.text('Photos'),
       _fold,
@@ -100,8 +100,6 @@ void main() {
     expect(find.text('Receipts and documents'), findsNothing);
     // The essentials are on the first screen of a phone, above Save.
     final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
-    expect(tester.getRect(typeNumberLink).bottom, lessThan(save.top));
-    await typeANumber(tester);
     expect(tester.getRect(_shown('Acres')).bottom, lessThan(save.top));
     expect(
       tester.getRect(_shown('Acres')).bottom,
@@ -186,7 +184,6 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, _fold);
     expect(_open(tester), isTrue, reason: 'an error keeps it open');
-    await typeANumber(tester);
     await tester.enterText(_shown('Acres'), '5');
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(find.byType(EntryFormScreen), findsOneWidget);
@@ -217,7 +214,6 @@ void main() {
     expect(find.byKey(const ValueKey('date-Date')), findsOneWidget);
 
     await _tap(tester, _rangeLink);
-    await typeANumber(tester);
     await tester.enterText(_shown('Acres'), '5');
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     final saved = (await app.db.select(app.db.logEntries).get()).single;
@@ -311,8 +307,6 @@ void main() {
           '"$label", with no unit at its end, never "Amount", "each" or '
           '"done"', (tester) async {
         await openWith(tester, fields);
-        // S12-2: places that give the amount are offered first.
-        if (label == 'Acres' || label == 'Boxes') await typeANumber(tester);
         expect(find.widgetWithText(TextFormField, label), findsOneWidget);
         expect(find.text('Amount'), findsNothing);
         final decoration = amountDecoration(tester);

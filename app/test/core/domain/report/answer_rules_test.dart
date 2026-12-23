@@ -384,7 +384,10 @@ void main() {
                 rule != 'workSummary' &&
                 // S10-3 (2026-12-22, O89): the food plots' "Size:" is of
                 // what stands, so an answer to it carries.
-                rule != 'largestAmount' &&
+                rule != 'placesAmount' &&
+                // S13-2 (2026-12-23): nest boxes, bat houses and raptor
+                // poles stand too, and carried before the map gave them.
+                !key.startsWith('pwd888.shelter.nest_boxes.') &&
                 !census.contains(rule));
         if (isFact) expect(spec.carry, isFalse, reason: key);
       }

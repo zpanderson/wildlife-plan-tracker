@@ -404,6 +404,28 @@ void main() {
     });
   });
 
+  test('S13-2 (D16): a point of a type only a newer version knows, as v0.8.2 '
+      'finds "batHouse", is on the map as "Other point" under its own name; '
+      'renamed, it keeps its type, so the newer version still knows it; given '
+      'another type, it has that one', () async {
+    await rawFeature('f-new', 'windmill', toGeoJson(_point));
+    final read = (await features.watchForProperty(propertyId).first).single;
+    expect(read.info.type, MapFeatureType.otherPoint);
+    expect(read.info.geometry, _point);
+    expect(read.info.name, read.row.name);
+
+    Future<String> savedAs(MapFeatureType type) async => (await features.update(
+      'f-new',
+      MapFeatureFields(type: type, name: 'By the creek'),
+    )).row.type;
+    expect(await savedAs(MapFeatureType.otherPoint), 'windmill');
+    expect(await savedAs(MapFeatureType.batHouse), 'batHouse');
+    expect(
+      (await features.getFeature('f-new'))!.info.type,
+      MapFeatureType.batHouse,
+    );
+  });
+
   group('S03-7 AC17: history on a feature\'s shape only', () {
     test('S03-7 AC17: an update that changes the shape writes one changes '
         'row with the earlier text; one that changes only the name writes '

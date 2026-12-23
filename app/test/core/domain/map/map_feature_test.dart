@@ -19,8 +19,8 @@ final area = AreaGeometry.ring([
 void main() {
   group('S03-6 AC8: MapFeatureType', () {
     // S04-8 AC1 added Trap and Erosion structure before "Other point":
-    // 19 types.
-    test('S03-6 AC8, S04-8 AC1: the 19 types of section 1\'s table and '
+    // 19 types. S13-2 added Bat house and Raptor pole after Nest box: 21.
+    test('S03-6 AC8, S04-8 AC1: the 21 types of section 1\'s table and '
         "design 4.4's new types, with kind, label, default name and "
         'suggested activity', () {
       const point = GeometryKind.point;
@@ -44,6 +44,18 @@ void main() {
               point,
               'Nest box or bird house',
               'Nest box',
+              Activity.supplementalShelter,
+            ),
+            MapFeatureType.batHouse: (
+              point,
+              'Bat house',
+              'Bat house',
+              Activity.supplementalShelter,
+            ),
+            MapFeatureType.raptorPole: (
+              point,
+              'Raptor pole',
+              'Raptor pole',
               Activity.supplementalShelter,
             ),
             MapFeatureType.blindOrStand: (
@@ -113,7 +125,7 @@ void main() {
             ),
             MapFeatureType.otherArea: (area, 'Other area', 'Area', null),
           };
-      expect(MapFeatureType.values, hasLength(19));
+      expect(MapFeatureType.values, hasLength(21));
       expect(MapFeatureType.values, expected.keys.toList());
       for (final type in MapFeatureType.values) {
         expect(

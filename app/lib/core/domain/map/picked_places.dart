@@ -189,6 +189,9 @@ final class PlaceWords {
 
   GeometryKind get _kind => places.types.first.kind;
 
+  /// Whether [place] is of the practice's types.
+  bool picks(MapFeatureInfo place) => places.types.contains(place.type);
+
   /// What is picked, "Boxes", "Food plots", "Fence", "Areas": the practice's
   /// count word when the places are counted, else their type, else their
   /// kind.
@@ -197,36 +200,82 @@ final class PlaceWords {
       return amountFieldLabel(PracticeUnit.each, word: countWord);
     }
     return switch (places.types) {
-      [MapFeatureType.nestBox] => 'Nest boxes',
+      [MapFeatureType.nestBox, ...] => 'Nest boxes',
       [MapFeatureType.fence] => 'Fence',
       [final type] => '${type.defaultName}s',
       _ => '${MapFeatureType.otherOf(_kind).defaultName}s',
     };
   }
 
+  /// The row's label, always its own beside the amount's: "Boxes on the
+  /// map".
+  String get rowLabel => '$label on the map';
+
   /// The list's title: "Choose boxes".
   String get chooseTitle => 'Choose ${_lower(label)}';
 
   /// The row with [chosen] of [offered] ticked: "12 of 14 chosen", "None of
-  /// 14 chosen"; [noneOnMap] with none to offer.
-  String chosenText({required int chosen, required int offered}) => offered == 0
-      ? noneOnMap
+  /// 14 chosen". With none to offer, [noneThatDay] when there are [some] on
+  /// the map on other dates, else [noneOnMap].
+  String chosenText({
+    required int chosen,
+    required int offered,
+    bool some = false,
+  }) => offered == 0
+      ? (some ? noneThatDay : noneOnMap)
       : '${chosen == 0 ? 'None' : formatNumber(chosen)} of '
             '${formatNumber(offered)} chosen';
 
   static const noneOnMap = 'None on the map yet';
 
-  /// Under [noneOnMap]: how to put one there, or go on without.
-  String get addThem {
-    final add = _kind == GeometryKind.point
-        ? 'Add them on the Map tab'
-        : 'Draw it on the Map tab';
-    return switch (places.measure) {
-      null => '$add.',
-      PlaceMeasure.count => '$add, or type the number now.',
-      final measure => '$add, or type the ${measure.unit.label} now.',
-    };
+  static const noneThatDay = 'None there on that date';
+
+  /// Under [noneOnMap] for areas and lines, which are drawn on the Map tab:
+  /// how to put one there, or go on without. Null for points, which
+  /// [addHere] adds.
+  String? get drawIt => _kind == GeometryKind.point
+      ? null
+      : switch (places.measure) {
+          null => 'Draw it on the Map tab.',
+          final measure =>
+            'Draw it on the Map tab, or type the ${measure.unit.label} now.',
+        };
+
+  /// The type "Add a box here" adds (S12-3): the first the practice picks;
+  /// null for areas and lines.
+  MapFeatureType? get addedType =>
+      _kind == GeometryKind.point ? places.types.first : null;
+
+  /// One of the places, in the plan's word when they are counted: "box",
+  /// "trap".
+  String get _one => switch (countWord) {
+    final word? when places.measure == PlaceMeasure.count => word.one,
+    _ => _lower(places.types.first.defaultName),
+  };
+
+  /// "Add a box here".
+  String get addHere =>
+      'Add ${'aeiou'.contains(_one[0]) ? 'an' : 'a'} $_one here';
+
+  /// The name of a new place among the property's [names]: the next number
+  /// after "Box 13", or after "Nest box 13" where the map's own name is the
+  /// one in use.
+  String newName(Iterable<String> names) {
+    final byWord = '${_one[0].toUpperCase()}${_one.substring(1)}';
+    final byType = places.types.first.defaultName;
+    final start =
+        highestNumberOf(byType, names) > highestNumberOf(byWord, names)
+        ? byType
+        : byWord;
+    return nextNumberedName(start, names);
   }
+
+  /// Once [names] were added from the form or its list: they are saved.
+  static String added(List<String> names) => names.length == 1
+      ? '${names.single} is on the map now. It stays there even if you '
+            "don't save this entry."
+      : '${cappedList(names)} are on the map now. They stay there even if '
+            "you don't save this entry.";
 
   /// [amount] in words: "12 boxes", "2.5 acres".
   String amountText(double amount) =>

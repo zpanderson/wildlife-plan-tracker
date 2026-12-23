@@ -170,10 +170,19 @@ const proposed = {
   'pwd888.erosion.revegetation.date': 'workDates',
   'pwd888.water.marsh_wetland.date': 'workDates',
   // S10-3 (2026-12-22, O89): never the two seasons' acres added.
-  'pwd888.food.food_plots.size': 'largestAmount acres',
+  // S13-2 (2026-12-23): each plot once, when plots were picked.
+  'pwd888.food.food_plots.size': 'placesAmount acres',
   'pwd888.food.food_plots.cool_season': 'workLogged food_plots_cool_season',
   'pwd888.food.food_plots.warm_season': 'workLogged food_plots_warm_season',
   'pwd888.food.feeders_minerals.feeders': 'featureCount feeder',
+  // S13-2: from the map.
+  'pwd888.shelter.nest_boxes.cavity': 'featureAny nestBox',
+  'pwd888.shelter.nest_boxes.cavity.number': 'featureCount nestBox',
+  'pwd888.shelter.nest_boxes.bat_boxes': 'featureAny batHouse',
+  'pwd888.shelter.nest_boxes.bat_boxes.number': 'featureCount batHouse',
+  'pwd888.shelter.nest_boxes.raptor_poles': 'featureAny raptorPole',
+  'pwd888.shelter.nest_boxes.raptor_poles.number': 'featureCount raptorPole',
+  'pwd888.census.stand_counts.stands': 'placesAmount blindOrStand',
   'pwd888.shelter.fence_line.length': 'loggedAmount miles',
   'pwd888.shelter.hay_meadow.acres': 'loggedAmount acres',
   'pwd888.shelter.half_cutting.acreage': 'loggedAmount acres',
@@ -207,15 +216,35 @@ List<String> logoNamers(Directory dir) => [
       file.path,
 ];
 
+/// The Word files that may be in the repository, by SHA-256: an invented form
+/// ("Our Test Form") saved by LibreOffice for S14-2's reader tests, holding
+/// nothing of TPWD's or of anyone's plan. A new or changed file fails the
+/// checks below until someone has looked inside it and named it here.
+const _ourWordSamples = {
+  'form.doc':
+      '4437f4c5a692041fdfe70c96f4603e5eeca0e59df16e6ff55b27f655bdbfc368',
+  'form.docx':
+      '207d317d2641363154169cce277cd1975d1bdf4be5207f2af323f3e970a8a38c',
+  'form_password.doc':
+      'e60023306e0a75f3ee8e05e278c7c5d2a2d2aa1e1ffa361d64efabcf4614be35',
+  'form_password.docx':
+      'ce3a140fc9e88d6b0b3f309899f5ba55113d229818a64e839e01f2da4378ca5c',
+};
+
+bool _isOurWordSample(File file) =>
+    _ourWordSamples[file.uri.pathSegments.last] ==
+    sha256.convert(file.readAsBytesSync()).toString();
+
 void main() {
   group('S06-2 AC1: the bundled form file', () {
-    test('S06-2 AC1: format 1, version 3, form pwd888, number "PWD 888-W7000" '
+    test('S06-2 AC1: format 1, version 4, form pwd888, number "PWD 888-W7000" '
         'and revision "07/08"', () {
       expect(form.format, 1);
       // S07-14 (2026-12-17): version 2 adds the census items' fill rules
       // (AC2 below holds that nothing else changed). S10-3 (2026-12-22):
-      // version 3 adds the rules over what entries say (O89, O90).
-      expect(form.version, 3);
+      // version 3 adds the rules over what entries say (O89, O90). S13-2
+      // (2026-12-23): version 4 adds those over the map (map-work.md 4.4).
+      expect(form.version, 4);
       expect(form.form, 'pwd888');
       expect(form.number, 'PWD 888-W7000');
       expect(form.revision, '07/08');
@@ -422,11 +451,6 @@ void main() {
           expect(f.fill!.known, isNotNull, reason: f.fullKey);
         }
       }
-      expect(
-        form.fieldByKey('pwd888.shelter.nest_boxes.cavity')!.fill,
-        isNull,
-        reason: 'nest boxes: a hint only (design 7)',
-      );
     });
 
     test('S06-2 AC1: "carry": Part III, the detail boxes and blanks and '
@@ -441,8 +465,13 @@ void main() {
             !_censusRules.contains(f.fill!.known);
         // S10-3 (2026-12-22, Q292, Q293): the food plots' "Size:" is what
         // stands, so an answer to it carries; what a job fills doesn't.
+        // S13-2 (2026-12-23): so are the nest boxes and the count stands,
+        // which carried before the map filled them.
         final carried =
             f.fullKey == 'pwd888.food.food_plots.size' ||
+            f.fullKey == 'pwd888.census.stand_counts.stands' ||
+            f.fullKey.startsWith('pwd888.shelter.nest_boxes.') &&
+                f.key != 'checked' ||
             !ruled &&
                 !f.fullKey.startsWith('pwd888.part1.') &&
                 !f.fullKey.startsWith('pwd888.part2.') &&
@@ -678,6 +707,21 @@ void main() {
   });
 
   group('S06-2 AC9: TPWD\'s files are not in the repository', () {
+    test('S14-2: the only Word files are our four samples, each held to its '
+        'contents', () {
+      for (final name in _ourWordSamples.keys) {
+        expect(_isOurWordSample(File('test/support/word/$name')), isTrue);
+      }
+      final dir = Directory.systemTemp.createTempSync('word_sample');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final sample = File('test/support/word/form.doc').readAsBytesSync();
+      final other = File('${dir.path}/other.doc')..writeAsBytesSync(sample);
+      final changed = File('${dir.path}/form.doc')
+        ..writeAsBytesSync([...sample, 0]);
+      expect(_isOurWordSample(other), isFalse, reason: 'another name');
+      expect(_isOurWordSample(changed), isFalse, reason: 'other contents');
+    });
+
     test('S06-2 AC9: no .doc or .docx file and no copy of TPWD\'s PWD-885 '
         'PDF is in the checkout', () {
       final root = Directory('..');
@@ -696,7 +740,7 @@ void main() {
           } else if (entity is File) {
             final lower = name.toLowerCase();
             if (lower.endsWith('.doc') || lower.endsWith('.docx')) {
-              found.add(entity.path);
+              if (!_isOurWordSample(entity)) found.add(entity.path);
             } else if (lower.endsWith('.pdf')) {
               final hash = sha256.convert(entity.readAsBytesSync()).toString();
               if (hash == pwd885PdfHash || lower.contains('885')) {
@@ -835,8 +879,7 @@ void main() {
                 bytes[0] == 0x50 &&
                 bytes[1] == 0x4B &&
                 latin1.decode(bytes).contains('word/document.xml');
-            if (isOle2 ||
-                isDocx ||
+            if (((isOle2 || isDocx) && !_isOurWordSample(entity)) ||
                 tpwd.contains(sha256.convert(bytes).toString())) {
               found.add(entity.path);
             }
@@ -895,6 +938,8 @@ void main() {
     /// back out (`censusSummary` back to `workSummary`), and what version 3
     /// changed put back (S10-3, 2026-12-22): a detail rule's field carries
     /// again, "Size:" adds the seasons' acres, and no item has `placeBy`.
+    /// What version 4 added comes out too (S13-2, 2026-12-23): the rules over
+    /// the map, each on a field that carries.
     Map<String, Object?> asVersionOne(Map<String, Object?> decoded) {
       void walk(List<Object?> fields) {
         for (final f in fields.cast<Map<String, Object?>>()) {
@@ -913,9 +958,17 @@ void main() {
             for (final MapEntry(:key, :value) in entries) {
               key == 'fill' ? f['carry'] = true : f[key] = value;
             }
-          } else if (fill?['rule'] == 'largestAmount') {
+          } else if (fill?['rule'] == 'placesAmount' &&
+              fill?['unit'] == 'acres') {
             f['fill'] = {'rule': 'loggedAmount', 'unit': 'acres'};
             f.remove('carry');
+          } else if (f['carry'] == true &&
+              const {
+                'featureAny',
+                'featureCount',
+                'placesAmount',
+              }.contains(fill?['rule'])) {
+            f.remove('fill');
           }
           walk((f['fields'] as List<Object?>?) ?? const []);
         }
@@ -940,7 +993,7 @@ void main() {
         '`workDate` and `workDates`', () {
       final decoded = jsonDecode(text) as Map<String, Object?>;
       expect(decoded['format'], 1);
-      expect(decoded['version'], 3);
+      expect(decoded['version'], 4);
       expect(censusFills(decoded), [
         'pwd888.census.spotlight.species censusSpecies',
         'pwd888.census.spotlight.route_length routeLength',
@@ -981,7 +1034,7 @@ void main() {
     });
 
     test('S07-14 AC2, S10-3: nothing else changed: with the census rules '
-        'and version 3\'s rules taken back out, the file is version 1 to the byte (its decoded text '
+        'and version 3\'s and 4\'s rules taken back out, the file is version 1 to the byte (its decoded text '
         'hashed as it was at v0.6.0), `layout` included', () {
       final canonical = jsonEncode(
         asVersionOne(jsonDecode(text) as Map<String, Object?>),

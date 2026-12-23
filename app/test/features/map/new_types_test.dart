@@ -1,4 +1,5 @@
-// S04-8 AC4: Trap and Erosion structure in the new point form, the filter
+// S04-8 AC4: Trap and Erosion structure (and, S13-2, Bat house and Raptor
+// pole) in the new point form, the filter
 // sheet's type chips and the legend.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +85,37 @@ void main() {
         'Erosion structure 1',
       );
       expect(selectedText(tester, activityField()), 'Erosion control');
+    });
+
+    testWidgets('S13-2: "Bat house" and "Raptor pole" follow "Nest box or '
+        'bird house" in the Type list, each with its picture, and preset '
+        'Supplemental shelter', (tester) async {
+      final map = PointTestApp();
+      await map.property('Rocking R');
+      await map.pump(tester);
+      await openMap(tester);
+      map.surface.longPress(p(30.76, -98.69));
+      await tester.pumpAndSettle();
+      final labels = await menuLabels(tester, typeField);
+      final first = labels.indexOf('Nest box or bird house');
+      expect(labels.sublist(first, first + 3), [
+        'Nest box or bird house',
+        'Bat house',
+        'Raptor pole',
+      ]);
+      final pictures = _typePictures(tester);
+      for (final (type, picture) in [
+        (MapFeatureType.batHouse, 'mdi:bat'),
+        (MapFeatureType.raptorPole, 'mdi:owl'),
+      ]) {
+        expect(pictures[type], picture);
+        await choose(tester, typeField, type.label);
+        expect(
+          tester.widget<TextFormField>(nameField).controller!.text,
+          '${type.label} 1',
+        );
+        expect(selectedText(tester, activityField()), 'Supplemental shelter');
+      }
     });
 
     testWidgets('S04-8 AC4: a second trap is "Trap 2"', (tester) async {

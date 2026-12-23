@@ -338,11 +338,11 @@ void main() {
         FillRuleName.propertyAdditionalCounties,
         FillRuleName.attachments,
       };
-      expect(FillRuleName.values.length - v060.length, 13);
+      expect(FillRuleName.values.length - v060.length, 15);
       final text = File('assets/forms/pwd_888.json').readAsStringSync();
       final old = parseFormDefinition(text, rules: v060);
       final now = parseFormDefinition(text);
-      expect(old.version, 3);
+      expect(old.version, 4);
       const newer = {
         'censusSpecies',
         'routeLength',
@@ -357,6 +357,9 @@ void main() {
         'detailEach',
         'amountWhere',
         'largestAmount',
+        // S13-2.
+        'featureAny',
+        'placesAmount',
       };
       var kept = 0;
       for (final field in old.allFields) {
@@ -373,7 +376,7 @@ void main() {
           );
         }
       }
-      expect(kept, 23 + 205 + 1);
+      expect(kept, 23 + 205 + 5);
     });
 
     test('S10-3: the detail rules\' parameters are read, and an item\'s '
@@ -408,6 +411,12 @@ void main() {
         },
         'where': {'rule': 'amountWhere', 'unit': 'miles', 'when': when},
         'largest': {'rule': 'largestAmount', 'unit': 'acres'},
+        'any_on_map': {'rule': 'featureAny', 'featureType': 'batHouse'},
+        'places_measured': {'rule': 'placesAmount', 'unit': 'acres'},
+        'places_counted': {
+          'rule': 'placesAmount',
+          'featureType': 'blindOrStand',
+        },
       };
       const unreadable = {
         'no_details': {'rule': 'detailChecked'},
@@ -432,6 +441,13 @@ void main() {
         },
         'no_unit': {'rule': 'amountWhere', 'when': when},
         'no_unit_either': {'rule': 'largestAmount'},
+        'any_of_what': {'rule': 'featureAny'},
+        'places_of_what': {'rule': 'placesAmount'},
+        'places_of_both': {
+          'rule': 'placesAmount',
+          'unit': 'acres',
+          'featureType': 'foodPlot',
+        },
       };
       final form = parseFormDefinition(
         formFile((json) {

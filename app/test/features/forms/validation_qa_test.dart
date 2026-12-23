@@ -33,7 +33,6 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/widgets/form_validation.dart';
 
 import '../../support/home_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/test_app.dart';
 
 // The table's messages, word for word.
@@ -550,7 +549,6 @@ void main() {
       ) async {
         useScreen(tester);
         final app = await openLogForm(tester);
-        await typeANumber(tester);
         await expectRows(
           tester,
           [

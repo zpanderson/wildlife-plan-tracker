@@ -12,7 +12,7 @@ suite.
 | Story | Design | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- | --- |
 | S13-1 A place counts once a year | B1 | L | §4.2, 4.3; D91 | Dev 4 | Ready for QA |
-| S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 4, after S13-1 | Todo |
+| S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 4, after S13-1 | Ready for QA |
 | S13-3 The map page | B3 | L | §4.6; D93 | Dev 3 | Ready for QA |
 | S13-4 The key and close-up pages | B4 | M | §4.6 | Dev 3 | Ready for QA |
 | S13-5 Entries not tied to the map | B5 | S | §4.1 | Dev 3 | Ready for QA |
@@ -37,6 +37,15 @@ v9; Q275 to Q281); links inside the PDF; drawing from Log work.
 **Changed tests:** `reminder_sync_trigger_test.dart`: writes to the map, links and details now reschedule reminders.
 **Not done here:** the pick list's "counts once this year". No schema change, no packages.
 **Verify:** tests named `S13-1`; by hand, clean the same boxes twice, then fix a plot's shape and open its entry.
+
+**S13-2** (2026-12-23). `batHouse` and `raptorPole` (`map_feature.dart`), pictures `mdi:bat` and `mdi:owl` from the set the library already uses; `nest_boxes` picks all three types (`practices.json` version 9). Form version 4: `featureAny`, and `placesAmount` with `unit` (each place once across the item's practices) or `featureType` (how many the entries name).
+**"Size:"** is never less than the larger season's acres, so a typed season beside a picked one isn't lost. The owner's plot, worked three times, prints 2.
+**Chosen:** a box a person unticks has no number from the map; stands count one deleted since; "Number of stands" reads the places entries name ("Location on map"), since stand counts have no picked amount.
+**To know:** these lines still copy from last year (as before), so a copied number wins over the map until "Use the app's value". They print from the map even in a year with no nest box work, as "Number of feeders" does.
+**Older versions** read the types as "Other point" and keep the stored name.
+**Changed tests:** the pinned lists of types, pictures, rules and file versions; `carry` for these lines; "nest boxes: a hint only" is gone, since the map fills them now.
+**Not done here:** Log work and its pick list. No schema change, no packages.
+**Verify:** tests named `S13-2`; by hand, add a bat house and a raptor pole, then read the form's nest box line.
 
 **S13-3** (2026-12-23). `YearReport.map` holds the year's places by number, `layoutMapPage` places the page, `pdf_map_figure.dart` draws it; `MapPageImagery` fetches missing tiles beside the photo copies, 60 s at most, "Stop" ends it.
 **Measured:** 36 tiles of 722 KB make a page of 732 KB (2.7 KB plain); JPEG tiles go in byte for byte. The tiles were made at 20 KB each; real ones weren't measured.

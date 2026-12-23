@@ -446,7 +446,7 @@ def part8_target(entry, item):
     else:
         target = dict(beside='words')
     only = names.NARROWED.get(key) or entry['catalogKeys']
-    if only and only != item['catalogKeys']:
+    if key in names.NARROWED or only and only != item['catalogKeys']:
         target['catalogKeys'] = only
     return target
 

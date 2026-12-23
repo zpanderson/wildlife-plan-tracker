@@ -552,4 +552,38 @@ void main() {
       },
     );
   });
+
+  test('S13-2: a plot disked and planted in the warm season, then planted '
+      'in the cool season, is "Size: 2" once, from the database to the form; '
+      'its bat house is on the form too', () async {
+    final ranch = _Ranch();
+    await ranch.seed();
+    final shape = squareArea(0.0008735);
+    final acres = storedAcres(shape);
+    final plot = await ranch.place('North', MapFeatureType.foodPlot, shape);
+    await ranch.place(
+      'Bat house 1',
+      MapFeatureType.batHouse,
+      PointGeometry(gp(30.75, -98.67)),
+    );
+    for (final (practice, month) in [
+      ('Warm-season plots', 3),
+      ('Warm-season plots', 4),
+      ('Cool-season plots', 9),
+    ]) {
+      await ranch.log(
+        practice,
+        DateTime.utc(2026, month, 3),
+        acres,
+        places: [plot],
+        fromMap: true,
+      );
+    }
+    final report = await ranch.report(2026);
+    expect(acres, 2);
+    expect(_field(report, 'food.food_plots.size'), '2');
+    expect(_field(report, 'shelter.nest_boxes.bat_boxes'), 'yes');
+    expect(_field(report, 'shelter.nest_boxes.bat_boxes.number'), '1');
+    expect(_field(report, 'shelter.nest_boxes.cavity'), '');
+  });
 }
