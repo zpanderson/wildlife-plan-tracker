@@ -125,7 +125,8 @@ final class PlanFormTarget {
   final PracticeWords? beside;
 
   /// The practices this answer speaks for, when they aren't simply its
-  /// item's [PlanFormItem.catalogKeys]. Empty for the item's.
+  /// item's [PlanFormItem.catalogKeys]. Empty for the item's. An item with
+  /// such answers is a practice for sure only when one of them names it.
   final List<String> catalogKeys;
 }
 

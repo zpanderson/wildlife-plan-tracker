@@ -15,7 +15,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | --- | --- | --- | --- | --- | --- |
 | S14-1 TPWD's plan form (PWD-885) as data | L | §6.3; D97, D99 | Dev 5 | none | Ready for QA |
 | S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Ready for QA |
-| S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Todo |
+| S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Ready for QA |
 | S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 6 | S14-3 | Todo |
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 5 | S14-1 | Todo |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 5 | S14-3, S14-5 | Todo |
@@ -89,3 +89,12 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
 - By hand: TPWD's blank gives 556 empty; the three filled copies give 42, 131 and 131 answers, all exact, `.doc` and `.docx`, each file under 0.2 s here. `truth.json` skips fields 2 and 547 (LibreOffice's floating frames), so its numbers are shifted.
 - Verify: `flutter test test/core/reading` (30 tests). LibreOffice wrote `test/support/word/`, from an invented form.
 - Not read: Word's own check box and drop-down fields (the form has none), headers, footers and text boxes. Not checked: a `.docx` saved by Word itself (Q305).
+
+**S14-3** (Dev 5). `readPlan(form, answers, lists:, today:)` in `core/domain/plan_reading/plan_proposals.dart` gives a `PlanReading` (`plan_reading.dart`); `PlanAnswers.word(WordFieldsRead)` takes S14-2's fields. The seam is `core/reading/plan_reader.dart`.
+- `plan_shape.dart` finds each part by its own wording. A test deletes each of the 556 fields in turn: only its part goes unread, and no other answer moves.
+- By hand: TPWD's blank gives nothing, the PWD-888's Word file is another form, and the example copy gives what was typed.
+- Different from §6.2: a `PlanReader` reads one file, not a list, because the Attach step has a line per file.
+- Changed in S14-1's data: "Miscellaneous Counts" is the camera survey only when "Remote detection (i.e., cameras)" is ticked; otherwise it starts unticked.
+- Assumed: one year fills start and end; the company fills "Prepared by"; practices of an activity not ticked in Part V start unticked; "3 acres" in a blank that prints no unit still starts unticked.
+- Verify: `flutter test test/core/domain/plan_reading test/core/catalog`. Focused tests only. `word_fields.dart` is S14-2's, copied as it is.
+- Not done: no provider and no reader wired up; that is S14-4.
