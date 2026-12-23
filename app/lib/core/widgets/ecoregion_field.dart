@@ -11,10 +11,15 @@ class EcoregionField extends ConsumerWidget {
     super.key,
     required this.location,
     required this.onChanged,
+    this.note,
   });
 
   final PropertyLocation location;
   final ValueChanged<PropertyLocation> onChanged;
+
+  /// Said under the ecoregion when nothing else is, e.g. where it came
+  /// from (S14-4).
+  final String? note;
 
   /// The dropdown's value for "Not set" (no ecoregion key is empty).
   static const _notSet = '';
@@ -46,7 +51,7 @@ class EcoregionField extends ConsumerWidget {
       );
     }
     final ecoregions = data.requireValue;
-    final helper = ecoregionHelper(location, data: ecoregions);
+    final helper = ecoregionHelper(location, data: ecoregions) ?? note;
     // A key the data doesn't have shows as "Not set" (D02-5); the dropdown
     // needs its value to be one of its items.
     final key = location.ecoregionKey;

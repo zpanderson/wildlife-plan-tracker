@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/app/import_steps.dart';
+import '../../core/app/plan_reading_providers.dart';
 import '../../core/data/database.dart';
+import '../../core/data/plan_reading_service.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/plan_document.dart';
 import '../../core/domain/plan_labels.dart';
+import '../../core/domain/plan_reading/plan_says.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/discard_edit.dart';
 import '../../core/widgets/plan_files.dart';
@@ -79,7 +82,25 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     });
   }
 
-  void _goTo(int step) => setState(() => _step = step);
+  /// What "Use these" just saved (S14-4), for the Property step it opens:
+  /// the step fills its fields once, perhaps before the watched rows have
+  /// caught up. Dropped when another step opens.
+  PlanUsed? _used;
+
+  void _goTo(int step) => setState(() {
+    _step = step;
+    _used = null;
+  });
+
+  /// Answers read from the plan were saved: on to the Property step, which
+  /// shows them and asks for what the form doesn't.
+  void _afterReading(PlanUsed used) {
+    if (!mounted) return;
+    setState(() {
+      _step = 2;
+      _used = used;
+    });
+  }
 
   /// Back on steps 2–5 goes to the previous step; on step 1 it closes.
   void _back() {
@@ -204,6 +225,10 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
         ? null
         : ref.watch(planDocumentsProvider(draft.id));
     final documents = files?.value ?? const <Document>[];
+    // Kept here so a file is read once for all the steps (S14-4).
+    final says = draft == null
+        ? const PlanSays([])
+        : ref.watch(planSaysProvider(draft.id));
     final filesLoading = files == null || (!files.hasValue && !files.hasError);
     if (_unavailable) {
       return _frame(
@@ -260,7 +285,7 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
           Expanded(
             child: KeyedSubtree(
               key: ValueKey('import-step-$step'),
-              child: _stepContent(step, draft, property, documents),
+              child: _stepContent(step, draft, property, documents, says),
             ),
           ),
         ],
@@ -295,21 +320,35 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     PlanVersion draft,
     Property property,
     List<Document> documents,
+    PlanSays says,
   ) {
     void next() => _goTo(step + 1);
     return switch (step) {
-      1 => AttachStep(draft: draft, documents: documents, onNext: next),
-      2 => PropertyStep(
+      1 => AttachStep(
         draft: draft,
-        property: property,
+        documents: documents,
+        mode: widget.mode,
+        onNext: next,
+        onUsed: _afterReading,
+      ),
+      2 => PropertyStep(
+        draft: _used?.draft ?? draft,
+        property: _used?.property ?? property,
+        says: says,
         onBack: _back,
         onNext: next,
       ),
-      3 => ActivitiesStep(draft: draft, onBack: _back, onNext: next),
+      3 => ActivitiesStep(
+        draft: draft,
+        says: says,
+        onBack: _back,
+        onNext: next,
+      ),
       4 => PracticesStep(
         draft: draft,
         propertyId: property.id,
         mode: widget.mode,
+        says: says,
         onBack: _back,
         onNext: next,
       ),

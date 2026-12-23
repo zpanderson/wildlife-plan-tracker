@@ -16,7 +16,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-1 TPWD's plan form (PWD-885) as data | L | §6.3; D97, D99 | Dev 5 | none | Ready for QA |
 | S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Ready for QA |
 | S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Ready for QA |
-| S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Todo |
+| S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Ready for QA |
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Todo |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 6 | S14-3, S14-5 | Todo |
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Todo |
@@ -98,3 +98,11 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
 - Assumed: one year fills start and end; the company fills "Prepared by"; practices of an activity not ticked in Part V start unticked; "3 acres" in a blank that prints no unit still starts unticked.
 - Verify: `flutter test test/core/domain/plan_reading test/core/catalog`. Focused tests only. `word_fields.dart` is S14-2's, copied as it is.
 - Not done: no provider and no reader wired up; that is S14-4.
+
+**S14-4** (Dev 7). `reading_card.dart` and `plan_reading_screen.dart` in `features/import/`; rules in `core/domain/plan_reading/plan_offers.dart`, texts in `plan_reading_texts.dart`; the save in `core/data/plan_reading_service.dart` (one transaction, through the existing saves).
+- A new reader joins `planReadersProvider` (`core/app/plan_reading_providers.dart`). Until then the card's PDF and scan rows say "Can't be read yet. Kept with your plan, and you type it in."; with a reader, the texts above show. No Google notice yet (D98).
+- What is entered wins: a value starts ticked only where nothing is entered; a difference is shown unticked. New practices start ticked only in a draft with none. A plan's owner of another name is added by a tick, never swapped in.
+- Practices under an activity that isn't chosen ask "Add this activity too?" first, and the save refuses them without it. "Use these" opens the Property step, as the form gives no wildlife acres. `PropertyStepValues.startYear` can now be null, for a plan with no year; the step still requires it.
+- About credits the PWD-885 after the PWD-888 (Q304).
+- Changed tests: the four About tests that list or measure its rows (one more row and link); two plan-files helpers use a taller screen, as each file has a line now. `TestApp` reads the plan form from disk; `test/support/plan_word_files.dart` makes filled forms.
+- Verify: `flutter test test/features/import/plan_reading_test.dart test/core/domain/plan_reading test/core/reading test/core/data/plan_reading_service_test.dart`. Focused tests only, no full run; not tried on a phone or with a file saved by Word itself (Q305).

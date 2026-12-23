@@ -22,6 +22,7 @@ import 'core/widgets/photo_list.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
 import 'features/import/import_wizard_screen.dart';
+import 'features/import/plan_reading_screen.dart';
 import 'features/import/practice_editor_screen.dart';
 import 'features/log/census/tally_screen.dart';
 import 'features/log/entries_screen.dart';
@@ -513,8 +514,17 @@ GoRouter buildRouter({
   errorBuilder: (_, _) => const NotFoundScreen(),
 );
 
-/// The catalog and practice editor routes under the wizard of [mode].
+/// The catalog, practice editor and "Read from your plan" routes under the
+/// wizard of [mode].
 List<RouteBase> _wizardRoutes(WizardMode mode) => [
+  GoRoute(
+    path: 'reading/:documentId',
+    builder: (_, state) => PlanReadingScreen(
+      propertyId: state.pathParameters['propertyId']!,
+      documentId: state.pathParameters['documentId']!,
+      mode: mode,
+    ),
+  ),
   GoRoute(
     path: 'catalog',
     redirect: (_, state) => _activityParam(state) == null
