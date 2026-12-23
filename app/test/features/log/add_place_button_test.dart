@@ -355,6 +355,28 @@ void main() {
       await _tapShown(tester, addPlace);
       expect(find.byType(FeatureFormScreen), findsOneWidget, reason: 'inside');
     });
+
+    testWidgets('S12-3: with no boundary, a phone far from the property\'s '
+        'places opens the cross too (D12-1)', (tester) async {
+      final practice = await ranch(tester);
+      await box('Box 13');
+      map.location.result = const LocationFound(
+        latitude: 31,
+        longitude: -99,
+        accuracyMeters: 5,
+      );
+      await logWork(tester, practice);
+      await openPlaces(tester);
+      await _tapShown(tester, addPlace);
+      expect(find.byType(PlacePointScreen), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(await places(), hasLength(1));
+
+      map.location.result = _here;
+      await _tapShown(tester, addPlace);
+      expect(find.byType(FeatureFormScreen), findsOneWidget, reason: 'near');
+    });
   });
 
   testWidgets('S12-3: a practice whose places only say where adds one from '

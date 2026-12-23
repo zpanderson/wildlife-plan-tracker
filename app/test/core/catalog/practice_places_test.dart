@@ -73,7 +73,11 @@ const _groups = [
     picked: 'Erosion structure',
     gives: 'A count',
   ),
-  (keys: ['brush_piles_slash', 'snags'], picked: 'Any point', gives: 'A count'),
+  (
+    keys: ['brush_piles_slash', 'snags'],
+    picked: 'Other point',
+    gives: 'A count',
+  ),
   (keys: ['water_source_checks'], picked: 'Water source', gives: 'Nothing'),
   (
     keys: [
@@ -121,7 +125,7 @@ Set<MapFeatureType>? _typesOf(String text) => switch (text) {
   'Burn unit' => {MapFeatureType.burnUnit},
   'Brush treatment' => {MapFeatureType.brushTreatment},
   'Pasture, then any area' || 'Any area' => _all(GeometryKind.area),
-  'Any point' => _all(GeometryKind.point),
+  'Other point' => {MapFeatureType.otherPoint},
   'Fence' => {MapFeatureType.fence},
   'Nest box' => {MapFeatureType.nestBox},
   'Feeder' => {MapFeatureType.feeder},
