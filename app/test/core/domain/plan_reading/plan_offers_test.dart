@@ -384,6 +384,11 @@ void main() {
           "This kind of file can't be read yet. It's kept with your plan.";
       expect(readingLine(null), notYet);
       expect(line(PlanReadOutcome.otherKind), notYet);
+      expect(
+        line(PlanReadOutcome.scan),
+        "This PDF is a picture of the pages, so the app can't read it yet. "
+        "It's kept with your plan.",
+      );
     });
 
     test('S14-4: the card says a kind works only once a reader takes it', () {

@@ -7,11 +7,14 @@ import '../data/database.dart';
 import '../data/mappers.dart';
 import '../data/providers.dart';
 import '../data/watch_providers.dart';
+import '../domain/plan_reading/plan_form.dart';
 import '../domain/plan_reading/plan_proposals.dart';
 import '../domain/plan_reading/plan_reading.dart';
 import '../domain/plan_reading/plan_says.dart';
 import '../domain/plan_reading/word_fields.dart';
 import '../platform/file_store.dart';
+import '../platform/pdf_pages.dart' show pdfTextProvider;
+import '../reading/pdf_plan_reader.dart';
 import '../reading/plan_reader.dart';
 import '../reading/word_fields_reader.dart';
 import '../reading/word_plan_reader.dart';
@@ -23,28 +26,37 @@ final wordFieldsReaderProvider =
     Provider<Future<WordReading> Function(String path)>((ref) => readWordFile);
 
 /// The readers of an attached plan (S14-4; plan-reading design 6.2), best
-/// first: the first that takes a file's kind reads it. A PDF's and a scan's
-/// join here (S14-6, S14-8), and the Attach step's card and file lines then
-/// say so.
-final planReadersProvider = Provider<List<PlanReader>>(
-  (ref) => [
-    WordPlanReader(
-      form: () => ref.read(planFormProvider.future),
-      lists: () async {
-        final counties = await ref.read(countyDirectoryProvider.future);
-        return PlanLists(
-          county: (text) => switch (counties.matchCounty(text)) {
-            final county? => (fips: county.fips, name: county.name),
-            null => null,
-          },
-          ecoregions: await ref.read(ecoregionDataProvider.future),
-        );
+/// first: the first that takes a file's kind reads it. A scan's joins here
+/// (S14-8), and the Attach step's card and file lines then say so.
+final planReadersProvider = Provider<List<PlanReader>>((ref) {
+  Future<PlanForm> form() => ref.read(planFormProvider.future);
+  Future<PlanLists> lists() async {
+    final counties = await ref.read(countyDirectoryProvider.future);
+    return PlanLists(
+      county: (text) => switch (counties.matchCounty(text)) {
+        final county? => (fips: county.fips, name: county.name),
+        null => null,
       },
-      today: () => ref.read(todayProvider),
+      ecoregions: await ref.read(ecoregionDataProvider.future),
+    );
+  }
+
+  DateTime today() => ref.read(todayProvider);
+  return [
+    WordPlanReader(
+      form: form,
+      lists: lists,
+      today: today,
       readFile: ref.watch(wordFieldsReaderProvider),
     ),
-  ],
-);
+    PdfPlanReader(
+      form: form,
+      lists: lists,
+      today: today,
+      text: ref.watch(pdfTextProvider),
+    ),
+  ];
+});
 
 /// An attached file as [planFileReadingProvider] knows it. A replaced file
 /// is another row, so what this names never changes.

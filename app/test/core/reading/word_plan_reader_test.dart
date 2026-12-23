@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/app/plan_reading_providers.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/plan_reading.dart';
+import 'package:wildlife_plan_tracker/core/reading/pdf_plan_reader.dart';
 import 'package:wildlife_plan_tracker/core/reading/plan_reader.dart';
 import 'package:wildlife_plan_tracker/core/reading/word_fields_reader.dart';
 import 'package:wildlife_plan_tracker/core/reading/word_plan_reader.dart';
@@ -95,9 +96,12 @@ void main() {
     expect(reading.outcome, PlanReadOutcome.unreadable);
   });
 
-  test('S14-4: the Word reader is the only one so far', () {
+  test('S14-4, S14-6: Word files and PDFs have readers', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    expect(container.read(planReadersProvider).single, isA<WordPlanReader>());
+    expect(container.read(planReadersProvider), [
+      isA<WordPlanReader>(),
+      isA<PdfPlanReader>(),
+    ]);
   });
 }

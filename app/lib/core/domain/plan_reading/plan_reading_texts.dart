@@ -78,8 +78,10 @@ String readingLine(PlanReading? reading) => switch (reading?.outcome) {
   PlanReadOutcome.unreadable =>
     "This file couldn't be read. It may be damaged or need a password. It's "
         'kept with your plan.',
+  PlanReadOutcome.scan =>
+    "This PDF is a picture of the pages, so the app can't read it yet. It's "
+        'kept with your plan.',
   PlanReadOutcome.otherKind ||
-  PlanReadOutcome.scan ||
   null => "This kind of file can't be read yet. It's kept with your plan.",
 };
 

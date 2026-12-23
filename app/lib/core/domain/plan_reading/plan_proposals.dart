@@ -50,7 +50,9 @@ abstract final class ReadDoubts {
   static const notCityStateZip = "This isn't a city, a state and a ZIP code.";
   static const twoBoxes = 'More than one box is ticked.';
   static const notATick = 'This box has words in it, not an X.';
-  static const pickPractice = 'This can be more than one practice. Pick one.';
+  static const pickPractice =
+      "The form doesn't say which practice this is. Pick one. You can add "
+      'another in the Practices step.';
   static const notNamed =
       "The app's practice may not be the one your plan means here.";
   static const boxEmpty =

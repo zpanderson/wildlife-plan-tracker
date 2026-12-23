@@ -74,6 +74,8 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
 
 ## Handoffs
 
+**S14-6, joined** (main session). `PdfPlanReader` is in `planReadersProvider`, loading the form and lists only for a PDF with text, so the card's PDF row and the file lines now speak for PDFs. A PDF of pictures says "This PDF is a picture of the pages, so the app can't read it yet." Where a line of the form could be two practices, the screen says to pick one and add another in the Practices step.
+
 **S14-10** (main session). QA's observation on v0.9.0: with 10 nest boxes copied from last year and 1 on the map, the form says 1 and nothing said so. `_fewerOnMap` in `report_advice.dart` gives one note a line, only when the map has fewer, never a block. Verify: the test named `S14-10`; by hand, copy last year's answers, add one box to the map and open the report.
 
 **S14-1** (Dev 5). `app/assets/forms/pwd_885.json` (204,776 bytes): 556 fields (312 boxes, 204 blanks, 40 one-point), 540 anchors, 58 items. Model `core/domain/plan_reading/plan_form.dart`, parser `core/catalog/plan_form_file.dart`, `planFormProvider`.

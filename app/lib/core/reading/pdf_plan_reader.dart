@@ -21,8 +21,9 @@ final class PdfPlanReader implements PlanReader {
     required this.text,
   });
 
-  final PlanForm form;
-  final PlanLists lists;
+  /// TPWD's form and the lists, loaded once a PDF with text needs them.
+  final Future<PlanForm> Function() form;
+  final Future<PlanLists> Function() lists;
 
   /// The day it is, for the plan's years.
   final DateTime Function() today;
@@ -42,6 +43,7 @@ final class PdfPlanReader implements PlanReader {
       if (read is! PdfTextPages) {
         return const PlanReading.notRead(PlanReadOutcome.unreadable);
       }
+      final form = await this.form();
       return switch (await _placed(form, read)) {
         PlanTextIsScan() => const PlanReading.notRead(PlanReadOutcome.scan),
         PlanTextOtherForm() => const PlanReading.notRead(
@@ -50,7 +52,7 @@ final class PdfPlanReader implements PlanReader {
         PlanTextAnswers(:final answers) => readPlan(
           form,
           answers,
-          lists: lists,
+          lists: await lists(),
           today: today(),
         ),
       };

@@ -39,8 +39,8 @@ void main() {
   tearDownAll(() => folder.deleteSync(recursive: true));
 
   PdfPlanReader reader([PdfText? text]) => PdfPlanReader(
-    form: planForm,
-    lists: planLists,
+    form: () async => planForm,
+    lists: () async => planLists,
     today: () => DateTime.utc(2026, 12, 23),
     text: text ?? PdfiumPdfPages(cacheFolder: () async => folder),
   );

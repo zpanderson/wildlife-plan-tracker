@@ -19,6 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_reading/word_fields.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/platform/pdf_pages.dart';
 import 'package:wildlife_plan_tracker/features/import/plan_reading_screen.dart';
 
 import '../../support/plan_word_files.dart';
@@ -27,6 +28,15 @@ import '../../support/test_app.dart';
 const _useThese = 'Use these';
 const _notYet =
     "This kind of file can't be read yet. It's kept with your plan.";
+
+/// Every PDF needs a password.
+final class _LockedPdf implements PdfText {
+  const _LockedPdf();
+
+  @override
+  Future<PdfTextRead> read(String path, {required int maxPages}) async =>
+      const PdfTextNotRead(PdfNotReadReason.password);
+}
 
 void _tall(WidgetTester tester, {double height = 5200}) {
   tester.view.physicalSize = Size(800, height);
@@ -143,9 +153,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Works best.'), findsOneWidget);
-      // Only Word is read so far, so the card doesn't promise the others,
-      // and says nothing of the scan reader's statistics (D98).
-      expect(find.textContaining("Can't be read yet."), findsNWidgets(2));
+      expect(find.textContaining('Works for most answers.'), findsOneWidget);
+      // No scan is read so far, so the card doesn't promise one, and says
+      // nothing of that reader's statistics (D98).
+      expect(find.textContaining("Can't be read yet."), findsOneWidget);
       expect(find.textContaining('Google'), findsNothing);
     });
 
@@ -156,13 +167,16 @@ void main() {
       final (:app, property: _, draft: _) = await _start(
         files: const ['Plan.docx', 'Plan.pdf', 'Page 1.jpg', 'Old.rtf'],
       );
-      await _openWizard(
-        tester,
-        app,
-        readsWordAs(filledPlanDocx({'part2.total_acreage': '500'})),
-      );
+      await _openWizard(tester, app, [
+        ...readsWordAs(filledPlanDocx({'part2.total_acreage': '500'})),
+        pdfTextProvider.overrideWithValue(const _LockedPdf()),
+      ]);
       expect(find.text("TPWD's plan form: 1 answer found"), findsOneWidget);
-      expect(find.text(_notYet), findsNWidgets(3));
+      expect(
+        find.textContaining('It may be damaged or need a password.'),
+        findsOneWidget,
+      );
+      expect(find.text(_notYet), findsNWidgets(2));
       expect(find.text('Review them'), findsOneWidget);
       await tapVisible(tester, find.text('Next'));
       expect(field('Plan start year'), findsOneWidget);
