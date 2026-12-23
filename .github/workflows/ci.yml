@@ -458,11 +458,16 @@ jobs:
           WPT_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           WPT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           WPT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        # One retry, as for the debug build (sqlite3's download).
+        # One retry soon, as for the debug build (sqlite3's download), and one
+        # after a longer wait: Maven Central's 429 outlasted 90 seconds (v0.8.1).
         run: |
           flutter build apk --release || {
-            echo "::warning::The release build failed; retrying once in 30 seconds."
+            echo "::warning::The release build failed; retrying in 30 seconds."
             sleep 30
+            flutter build apk --release
+          } || {
+            echo "::warning::It failed again; one last try in 4 minutes."
+            sleep 240
             flutter build apk --release
           }
 
