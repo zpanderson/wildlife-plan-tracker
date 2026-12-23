@@ -83,7 +83,9 @@ void main() {
     // counted `each`, and to no other.
     // S11-4 (2026-12-23): version 7 adds `amountHelp` to every practice
     // counted `each` or `head`, and to the two counted in miles of fence.
-    expect(doc['version'], 7);
+    // S12-1 (2026-12-23): version 8 adds `places` to every practice but
+    // the five with nothing of their own on the map.
+    expect(doc['version'], 8);
     expect(doc['updated'], '2026-12-23');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
@@ -93,6 +95,14 @@ void main() {
         'defaultUnit',
         if (p['defaultUnit'] == 'each') 'countWord',
         if (p['defaultUnit'] case 'each' || 'head' || 'miles') 'amountHelp',
+        if (!const {
+          'aerial_counts',
+          'track_scent_stations',
+          'harvest_records',
+          'browse_surveys',
+          'nongame_species_surveys',
+        }.contains(p['key']))
+          'places',
         'defaultWindow',
         'defaultFrequency',
         'tpwdRef',

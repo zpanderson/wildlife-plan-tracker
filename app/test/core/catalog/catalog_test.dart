@@ -132,9 +132,10 @@ void main() {
   // S06-16 AC1: version 5 adds two practices (51), on 2026-12-10.
   // S08-9: version 6 adds what `each` practices count, on 2026-12-21.
   // S11-4: version 7 adds the amount's help, on 2026-12-23.
+  // S12-1: version 8 adds what a practice picks on the map, the same day.
   test('S01-3 AC1: the bundled file parses to 51 practices with metadata', () {
     expect(catalog.practices, hasLength(51));
-    expect(catalog.version, 7);
+    expect(catalog.version, 8);
     expect(catalog.updated, '2026-12-23');
     expect(catalog.source.trim(), isNotEmpty);
   });
@@ -449,22 +450,24 @@ void main() {
       expect(catalog.countWordOf('no_such_practice'), isNull);
     });
 
-    // S11-4 (2026-12-23): the bundled file is version 7, which adds
-    // `amountHelp` to version 6's words.
-    test('S08-9, S11-4: version 7 is version 5 with the words and the '
-        "amount's help added: nothing else changes", () {
+    // S11-4 (2026-12-23): version 7 adds `amountHelp` to version 6's words.
+    // S12-1 (2026-12-23): the bundled file is version 8, which adds
+    // `places`.
+    test('S08-9, S11-4, S12-1: version 8 is version 5 with the words, the '
+        "amount's help and the places added: nothing else changes", () {
       List<Map<String, Object?>> practicesIn(String path) =>
           ((jsonDecode(File(path).readAsStringSync())
                       as Map<String, Object?>)['practices']!
                   as List<Object?>)
               .cast<Map<String, Object?>>();
       final v5 = practicesIn('test/core/catalog/fixtures/practices_v5.json');
-      final v7 = practicesIn('assets/catalog/practices.json');
-      expect(v7, hasLength(v5.length));
+      final v8 = practicesIn('assets/catalog/practices.json');
+      expect(v8, hasLength(v5.length));
       for (final (i, before) in v5.indexed) {
-        final after = {...v7[i]}
+        final after = {...v8[i]}
           ..remove('countWord')
-          ..remove('amountHelp');
+          ..remove('amountHelp')
+          ..remove('places');
         expect(after, before, reason: '${before['key']}');
       }
     });
