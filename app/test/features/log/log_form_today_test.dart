@@ -18,7 +18,6 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_providers.dart';
 
 import '../../support/home_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
 import 'log_work_test.dart' show dateText, saveForm, storedEntries;
@@ -63,7 +62,6 @@ void main() {
       await app.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
       expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-      await typeANumber(tester);
       await tester.enterText(field('Acres'), '7');
       await tester.enterText(field('Notes'), 'North pasture');
 
@@ -114,7 +112,6 @@ void main() {
       );
       expect(appBarText('Log work'), findsOneWidget);
       expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-      await typeANumber(tester);
       await tester.enterText(field('Acres'), '3');
 
       app.now = localAt(2027, 1, 1, 0, 0, 5);

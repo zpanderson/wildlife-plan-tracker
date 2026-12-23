@@ -19,6 +19,12 @@ Finder get typeNumberLink => find.byKey(const ValueKey('places-type-number'));
 /// "Use the map: 12 boxes".
 Finder get useMapLink => find.byKey(const ValueKey('places-use-map'));
 
+/// "Add a box here" (S12-3).
+Finder get addPlace => find.byKey(const ValueKey('places-add'));
+
+/// "Box 14 is on the map now. …".
+Finder get placesAdded => find.byKey(const ValueKey('places-added'));
+
 /// The list's row of the feature with [id].
 Finder placeTile(String id) => find.byKey(ValueKey('picker-feature-$id'));
 

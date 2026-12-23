@@ -104,4 +104,18 @@ void main() {
     expect(source.dateChanged('2', _two, _none), '2');
     expect(saved('5').dateChanged('5', _two, _three), '5');
   });
+
+  test(
+    'S12-2: with no place to follow the field shows at once: a number '
+    'typed there stays when a place is added, and an empty one follows it',
+    () {
+      final typed = AmountSource(measured: true, isNew: true)..typed();
+      expect(typed.follows, isFalse);
+      expect(typed.isFromPlaces('12'), isFalse);
+      expect(typed.placesChanged('12', _two), '12');
+      final cleared = AmountSource(measured: true, isNew: true)..typed();
+      expect(cleared.placesChanged('', _two), '2');
+      expect(cleared.follows, isTrue);
+    },
+  );
 }

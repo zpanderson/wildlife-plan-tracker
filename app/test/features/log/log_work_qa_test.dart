@@ -27,7 +27,6 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../support/discard_helpers.dart';
 import '../../support/home_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
 
@@ -126,7 +125,6 @@ void main() {
         await app.pump(tester);
         await openForm(tester, 'Brush management', Activity.habitatControl);
 
-        await typeANumber(tester);
         await tester.enterText(field('Acres'), '10,000,000.01');
         await tester.enterText(field('Hours worked'), '10,000.5');
         await tester.enterText(field('Cost'), '10,000,000.01');
@@ -202,7 +200,6 @@ void main() {
         await pickDay(tester, 'End date', 2, months: 1);
         expect(dateText(tester, 'Start date'), 'Dec 30, 2025');
         expect(dateText(tester, 'End date'), 'Jan 2, 2026');
-        await typeANumber(tester);
         await tester.enterText(field('Acres'), '15');
         await saveForm(tester);
         expect(
@@ -250,7 +247,6 @@ void main() {
         expect(find.text('Activities met in 2025'), findsOneWidget);
         await openForm(tester, 'Brush management', Activity.habitatControl);
         expect(dateText(tester, 'Date'), 'Dec 31, 2025');
-        await typeANumber(tester);
         await tester.enterText(field('Acres'), '10');
         await saveForm(tester);
         final onTime = (await storedEntries(app)).single;
@@ -277,7 +273,6 @@ void main() {
 
         await openForm(tester, 'Brush management', Activity.habitatControl);
         expect(dateText(tester, 'Date'), 'Dec 31, 2025');
-        await typeANumber(tester);
         await tester.enterText(field('Acres'), '5');
         await saveForm(tester);
         final late = (await storedEntries(app))
@@ -576,7 +571,6 @@ void main() {
       final (app, _, _) = await appWithPlan(brushAndSpotlight());
       await app.pump(tester);
       await openForm(tester, 'Brush management', Activity.habitatControl);
-      await typeANumber(tester);
       await tester.enterText(field('Acres'), '12.5');
       final save = find.widgetWithText(FilledButton, 'Save');
       await tester.tap(save);
@@ -596,7 +590,6 @@ void main() {
         final (app, _, _) = await appWithPlan(brushAndSpotlight());
         await app.pump(tester);
         await openForm(tester, 'Brush management', Activity.habitatControl);
-        await typeANumber(tester);
         await tester.enterText(field('Acres'), '12.5');
         await tester.pageBack();
         await tester.pumpAndSettle();

@@ -75,6 +75,7 @@ import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/measurement_editor.dart';
 import 'package:wildlife_plan_tracker/features/map/not_on_map_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/place_point_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/places_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/property_marker_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/visible_acres_screen.dart';
@@ -441,6 +442,18 @@ final barSurfaces = <BarSurface>[
       (w) => AppRoutes.newMapFeature(
         w.property.id,
         geometry: toGeoJson(PointGeometry(gp(30.75, -98.67))),
+      ),
+    ),
+  ),
+  BarSurface(
+    'Place a new point',
+    'route AppRoutes.placeNewPointPath',
+    shows: find.byType(PlacePointScreen),
+    open: push(
+      (w) => AppRoutes.placeNewPoint(
+        w.property.id,
+        type: 'nestBox',
+        name: 'Box 1',
       ),
     ),
   ),

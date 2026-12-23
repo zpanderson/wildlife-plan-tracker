@@ -30,7 +30,6 @@ import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import '../../support/census_form_helpers.dart';
 import '../../support/discard_helpers.dart';
 import '../../support/form_discard_helpers.dart' show refuseWrites;
-import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart' show pushTo;
 import '../../support/test_app.dart';
 
@@ -175,7 +174,6 @@ void main() {
         'its acres, and the answer is saved with the entry', (tester) async {
       final (app, _, plots) = await _ranch(tester, _foodPlots);
       await pushTo(tester, AppRoutes.logPractice(plots.practiceKey));
-      await typeANumber(tester);
       _expectOrder(tester, [
         _entryField('Acres'),
         _question('food_plot.crops'),
@@ -210,7 +208,6 @@ void main() {
       await tapShown(tester, _option('brush.method', 'dozer'));
       await tapShown(tester, _option('brush.method', 'chemical'));
       await tapShown(tester, _done);
-      await typeANumber(tester);
       _expectOrder(tester, [
         _entryField('Acres'),
         _question('brush.method'),
@@ -280,11 +277,7 @@ void main() {
             0,
           );
         }
-        // The date's link, the amount, then notes one gap below it. S12-2:
-        // the burn's acres are offered from the map first.
-        if (location == AppRoutes.logPractice(burn.practiceKey)) {
-          await typeANumber(tester);
-        }
+        // The date's link, the amount, then notes one gap below it.
         final amount = tester.getRect(
           find
               .byType(TextFormField)
@@ -306,7 +299,6 @@ void main() {
       );
       await pushTo(tester, AppRoutes.logPractice(plots.practiceKey));
       expect(_question('food_plot.crops'), findsNothing);
-      await typeANumber(tester);
       await _type(tester, _entryField('Acres'), '2');
       await tapSave(tester);
       expect(await liveEntries(app), hasLength(1));
@@ -393,7 +385,6 @@ void main() {
         'detail row', (tester) async {
       final (app, _, brush) = await _ranch(tester, _brush);
       await pushTo(tester, AppRoutes.logPractice(brush.practiceKey));
-      await typeANumber(tester);
       await _type(tester, _entryField('Acres'), '5');
       await tapSave(tester);
       expect(await liveEntries(app), hasLength(1));
@@ -772,7 +763,6 @@ void main() {
         'entry; an error takes its place while it shows', (tester) async {
       final (app, _, boxes) = await _ranch(tester, nestBoxes);
       await pushTo(tester, AppRoutes.logPractice(boxes.practiceKey));
-      await typeANumber(tester);
       final amount = _entryField('Boxes');
       Finder help() =>
           find.descendant(of: amount, matching: find.text(boxesHelp));

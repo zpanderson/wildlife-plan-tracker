@@ -41,7 +41,6 @@ import 'package:wildlife_plan_tracker/core/widgets/open_link.dart';
 import '../../support/fixture_ecoregions.dart';
 import '../../support/home_helpers.dart';
 import '../../support/location_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/source_links.dart';
 import '../../support/test_app.dart';
 
@@ -805,7 +804,6 @@ void main() {
         await tester.tap(find.widgetWithText(FloatingActionButton, 'Log work'));
         await tester.pumpAndSettle();
         await tapVisible(tester, find.text('Brush management'));
-        await typeANumber(tester);
         await tester.ensureVisible(field('Acres'));
         await tester.enterText(field('Acres'), '2,000');
         await tester.pumpAndSettle();
