@@ -1028,6 +1028,38 @@ void main() {
     });
   });
 
+  test('S14-10: a number from the map lower than the copied answer it '
+      'replaced: one note with both; none for one as high, one typed, or one '
+      'under a box a person unticked', () {
+    final boxes = _k('shelter.nest_boxes.cavity');
+    final bats = _k('shelter.nest_boxes.bat_boxes');
+    List<String> notes({
+      Map<String, int> copiedFrom = const {},
+      Map<String, String?> answers = const {},
+    }) => [
+      for (final advice in reportAdvice(
+        reportOf(
+          features: [
+            mapFeature('n', MapFeatureType.nestBox, 1),
+            mapFeature('b', MapFeatureType.batHouse, 1),
+          ],
+          answers: {'$boxes.number': '10', '$bats.number': '1', ...answers},
+          copiedFrom: copiedFrom,
+        ),
+        today: reportToday,
+      ))
+        if (advice.text.contains('from your map')) advice.text,
+    ];
+    final copied = {'$boxes.number': 2025, '$bats.number': 2025};
+    expect(notes(copiedFrom: copied), [
+      'Nest boxes, "Cavity type": the form says 1, from your map. The answer '
+          "copied from 2025 was 10. If some aren't on the map yet, add them, "
+          'or type the number on the form.',
+    ]);
+    expect(notes(), isEmpty);
+    expect(notes(copiedFrom: copied, answers: {boxes: answerNo}), isEmpty);
+  });
+
   test("S13-3: the map page's imagery isn't on the phone: a note, only when "
       'the year has a map page', () {
     List<Advice> notes(YearReport report, {required bool missing}) => [

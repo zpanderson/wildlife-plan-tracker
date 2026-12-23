@@ -22,6 +22,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Todo |
 | S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Todo |
 | S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Todo |
+| S14-10 A note when the map has fewer than last year's answer | S | D13-1; NFR-15 | Main session | none | Ready for QA |
 
 S14-1 to S14-4 are the Word path and can ship alone. If S14-8 misses its bar,
 S14-7 and S14-8 stay out (§6.8).
@@ -72,6 +73,8 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
   one, with invented answers.
 
 ## Handoffs
+
+**S14-10** (main session). QA's observation on v0.9.0: with 10 nest boxes copied from last year and 1 on the map, the form says 1 and nothing said so. `_fewerOnMap` in `report_advice.dart` gives one note a line, only when the map has fewer, never a block. Verify: the test named `S14-10`; by hand, copy last year's answers, add one box to the map and open the report.
 
 **S14-1** (Dev 5). `app/assets/forms/pwd_885.json` (204,776 bytes): 556 fields (312 boxes, 204 blanks, 40 one-point), 540 anchors, 58 items. Model `core/domain/plan_reading/plan_form.dart`, parser `core/catalog/plan_form_file.dart`, `planFormProvider`.
 - Scripts in `tool/forms/`: `measure_pwd885.py` (rerun on freshly fetched files: same bytes), `show_pwd885.py`, `fill_pwd885.py`; how to run them is in its README.

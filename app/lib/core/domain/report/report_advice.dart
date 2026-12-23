@@ -18,7 +18,7 @@ import 'form_definition.dart';
 import 'form_values.dart';
 import 'printable_text.dart';
 import 'report_inputs.dart';
-import 'report_review.dart' show bareLabel, missingLineCount;
+import 'report_review.dart' show bareLabel, labelOver, missingLineCount;
 import 'year_report.dart';
 
 export 'printable_text.dart' show UnprintablePlace;
@@ -151,6 +151,7 @@ List<Advice> reportAdvice(
       ),
     ..._copied(filled),
     ..._copiedDiffers(filled),
+    ..._fewerOnMap(report, filled),
     for (final line in filled.ownLines)
       if (line.reason == OwnLineReason.severalCandidates)
         Advice.note(
@@ -303,6 +304,29 @@ List<Advice> _copiedDiffers(FilledForm filled) => [
         'Copied from $from: "${field.value}". This year\'s counts give '
         '"${field.appValue}".',
       ),
+];
+
+/// "Nest boxes, "Bat boxes": the form says 1, from your map. The answer
+/// copied from 2025 was 10. …" (S14-10): one note for each number counted on
+/// the map that a larger copied answer gave way to (D13-1), since places not
+/// drawn yet would be left out of the form.
+List<Advice> _fewerOnMap(YearReport report, FilledForm filled) => [
+  for (final item in filled.items)
+    for (final field in item.fields)
+      if ((report.answers[field.key], int.tryParse(field.value))
+          case (
+            ReportAnswerInfo(:final value?, copiedFromYear: final from?),
+            final onMap?,
+          )
+          when field.source == FormValueSource.map)
+        if (int.tryParse(value) case final before? when before > onMap)
+          Advice.note(
+            '${item.item.title}, "'
+            '${bareLabel(labelOver(field.field, item.item.fields) ?? '')}": '
+            'the form says $onMap, from your map. The answer copied from '
+            "$from was $before. If some aren't on the map yet, add them, or "
+            'type the number on the form.',
+          ),
 ];
 
 /// Before a build whose map page lacks imagery on this phone (S13-3;
