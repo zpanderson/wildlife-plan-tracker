@@ -67,7 +67,7 @@
       "key": "riparian",
       "catalogKeys": ["riparian_wetland_management"],
       "questions": [
-        { "key": "where", "kind": "choices", "ask": "first", "label": "Where was the work?", "help": "This decides where the work goes on the form.", "options": [
+        { "key": "where", "kind": "choices", "ask": "first", "label": "Where was the work?", "help": "Pick both if you worked in both.", "options": [
           { "key": "riparian", "label": "Along a creek, river or draw" },
           { "key": "wetland", "label": "In a wetland or marsh" }
         ] },
@@ -238,7 +238,7 @@
       "key": "predator",
       "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
       "questions": [
-        { "key": "species", "kind": "choices", "ask": "first", "label": "Which animals?", "help": "This decides where the work goes on the form.", "options": [
+        { "key": "species", "kind": "choices", "ask": "first", "label": "Which animals?", "help": "Pick every kind you worked on in this entry.", "options": [
           { "key": "coyotes", "label": "Coyotes" },
           { "key": "raccoon", "label": "Raccoons" },
           { "key": "skunk", "label": "Skunks" },
@@ -432,7 +432,7 @@
       "key": "forage",
       "catalogKeys": ["forage_grazing_burning_reseeding"],
       "questions": [
-        { "key": "work", "kind": "choices", "ask": "first", "label": "What was the work?", "help": "This decides where the work goes on the form.", "options": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What was the work?", "help": "Pick everything you did.", "options": [
           { "key": "grazing_management", "label": "Grazing management" },
           { "key": "prescribed_burning", "label": "Prescribed burning" },
           { "key": "range_enhancement", "label": "Range reseeding" }
@@ -601,7 +601,7 @@
       "key": "nongame",
       "catalogKeys": ["nongame_species_surveys"],
       "questions": [
-        { "key": "kind", "kind": "choices", "ask": "first", "label": "Which wildlife?", "help": "Nongame is wildlife that isn't hunted, such as songbirds, lizards and bats. This decides where the work goes on the form.", "options": [
+        { "key": "kind", "kind": "choices", "ask": "first", "label": "Which wildlife?", "help": "Nongame isn't hunted, such as songbirds and bats. Protected species are on a state or federal list, such as the Texas horned lizard.", "options": [
           { "key": "nongame", "label": "Nongame wildlife" },
           { "key": "protected_species", "label": "Endangered, threatened or protected" }
         ] },

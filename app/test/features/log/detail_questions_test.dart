@@ -678,8 +678,8 @@ void main() {
     const surveyHelp =
         'Usually 1. Each time you go out and look is one survey.';
     const animalsHelp =
-        "Nongame is wildlife that isn't hunted, such as songbirds, lizards "
-        'and bats. This decides where the work goes on the form.';
+        "Nongame isn't hunted, such as songbirds and bats. Protected species "
+        'are on a state or federal list, such as the Texas horned lizard.';
     const methodHelp =
         'What you did to find them, such as walking a route, listening for '
         'calls or checking nest boxes.';
