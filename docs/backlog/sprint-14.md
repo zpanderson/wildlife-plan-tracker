@@ -14,12 +14,12 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | Story | Size | Reads | Who | After | Status |
 | --- | --- | --- | --- | --- | --- |
 | S14-1 TPWD's plan form (PWD-885) as data | L | §6.3; D97, D99 | Dev 5 | none | Todo |
-| S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Todo |
+| S14-2 Word fields from `.doc` and `.docx` | M | §4 finding 4, 6.4 | Dev 6 | none | Ready for QA |
 | S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 6 | S14-1's keys | Todo |
 | S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 6 | S14-3 | Todo |
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 5 | S14-1 | Todo |
 | S14-6 PDF text by place | L | §6.5; D100 | Dev 5 | S14-3, S14-5 | Todo |
-| S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | S14-4 | Todo |
+| S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Todo |
 | S14-8 Reading a scan | L | §6.6; D101 | Dev 5 | S14-6, S14-7 | Todo |
 | S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Todo |
 
@@ -72,3 +72,11 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
   one, with invented answers.
 
 ## Handoffs
+
+**S14-2** (Dev 6)
+- `readWordFile(path)` (isolate) and `readWordBytes(bytes)` in `core/reading/word_fields_reader.dart` never throw. They give `WordFieldsRead` or `WordNotRead(reason)`, in `core/domain/plan_reading/word_fields.dart`; the parsers are in `core/reading/word/`.
+- Fields count from 1, as `pwd_885.json`'s `n`. Wording comes tidied (runs of white space are one space or line break), alike from both formats; all 557 pieces equal S14-1's draft `shape.wording` once line breaks are spaces.
+- Also read, beyond `word_doc.py`: text deleted under tracked changes is left out, Wingdings check marks are read, and an embedded Word document is ignored.
+- By hand: TPWD's blank gives 556 empty; the three filled copies give 42, 131 and 131 answers, all exact, `.doc` and `.docx`, each file under 0.2 s here. `truth.json` skips fields 2 and 547 (LibreOffice's floating frames), so its numbers are shifted.
+- Verify: `flutter test test/core/reading` (30 tests). LibreOffice wrote `test/support/word/`, from an invented form.
+- Not read: Word's own check box and drop-down fields (the form has none), headers, footers and text boxes. Not checked: a `.docx` saved by Word itself (Q305).
