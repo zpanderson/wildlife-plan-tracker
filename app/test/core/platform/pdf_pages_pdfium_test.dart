@@ -3,13 +3,14 @@
 // report's empty pages swapped for an attached PDF's own, read back with
 // PDFium, and AC2, a damaged file and one that needs a password (written by
 // `test/support/pdf_password.dart`, since `pdf` writes no encryption); AC9,
-// the built file's properties. S06-24 AC1: an insert told to stop at any of
+// the built file's properties. S14-6: a PDF's text. S06-24 AC1: an insert told to stop at any of
 // its checks leaves no file.
 //
 // PDFium is the library pdfium_dart's build hook fetches for the host
 // (`flutter test` builds it with the tests). The adapter is given a cache
 // folder, since `path_provider` has no implementation under `flutter test`.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
@@ -17,6 +18,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx_engine/pdfrx_engine.dart' as engine;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/page_text.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/attached_pdfs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_inputs.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/year_report.dart';
@@ -93,6 +95,95 @@ void main() {
       await pages.count(await attachedPdf('two', 2)),
       const PdfPagesCounted(2),
     );
+  });
+
+  group('S14-6: a PDF\'s text', () {
+    test('comes with each letter\'s place from the page\'s top left, as many '
+        'pages as asked for', () async {
+      final document = pw.Document();
+      for (final word in ['Hill', 'Creek', 'Tank']) {
+        document.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.letter,
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Padding(
+              padding: const pw.EdgeInsets.only(left: 72, top: 100),
+              child: pw.Text(
+                '$word 7',
+                style: const pw.TextStyle(fontSize: 20),
+              ),
+            ),
+          ),
+        );
+      }
+      final file = File('${dir.path}/words.pdf')
+        ..writeAsBytesSync(await document.save());
+      final read = await pages.read(file.path, maxPages: 2);
+      final [first, second] = (read as PdfTextPages).pages;
+      String text(PageText page) =>
+          page.letters.map((letter) => letter.text).join().trim();
+      expect([text(first), text(second)], ['Hill 7', 'Creek 7']);
+      expect((first.width, first.height), (612, 792));
+      expect(first.isPicture, isFalse);
+      final h = first.letters.first.place;
+      expect(h.left, inInclusiveRange(72, 75));
+      expect(h.top, inInclusiveRange(100, 110));
+      expect(h.height, inInclusiveRange(12, 16));
+      expect(first.letters[1].place.left, greaterThan(h.right));
+    });
+
+    test('says when a picture covers the page', () async {
+      Future<bool> isPicture(double share) async {
+        final document = pw.Document();
+        document.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.letter,
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Stack(
+              children: [
+                pw.Positioned(
+                  left: 0,
+                  top: 0,
+                  child: pw.Image(
+                    pw.RawImage(
+                      bytes: Uint8List(4 * 4 * 4),
+                      width: 4,
+                      height: 4,
+                    ),
+                    width: 612,
+                    height: 792 * share,
+                    fit: pw.BoxFit.fill,
+                  ),
+                ),
+                pw.Text('What a scanner read'),
+              ],
+            ),
+          ),
+        );
+        final file = File('${dir.path}/picture.pdf')
+          ..writeAsBytesSync(await document.save());
+        final read = await pages.read(file.path, maxPages: 1);
+        return (read as PdfTextPages).pages.single.isPicture;
+      }
+
+      expect(await isPicture(1), isTrue);
+      expect(await isPicture(0.4), isFalse);
+    });
+
+    test('isn\'t read from a damaged file, or one that needs a '
+        'password', () async {
+      final text = File('${dir.path}/text.pdf')..writeAsStringSync('Not a PDF');
+      final locked = File('${dir.path}/locked.pdf')
+        ..writeAsBytesSync(passwordPdf());
+      for (final (path, reason) in [
+        (text.path, PdfNotReadReason.damaged),
+        ('${dir.path}/none.pdf', PdfNotReadReason.damaged),
+        (locked.path, PdfNotReadReason.password),
+      ]) {
+        final read = await pages.read(path, maxPages: 1);
+        expect((read as PdfTextNotRead).reason, reason, reason: path);
+      }
+    });
   });
 
   test('S06-15 AC2: a damaged file, or one that isn\'t a PDF, is damaged; '

@@ -18,7 +18,7 @@ files are fetched by `tool/forms/fetch_forms.py` and never committed.
 | S14-3 From answers to proposals | M | §3, 6.2, 6.4; D94 to D96 | Dev 5 | S14-1 | Ready for QA |
 | S14-4 The card, the file lines, "Read from your plan" and "Use these" | L | §2, 6.1, texts below | Dev 7 | S14-3 | Todo |
 | S14-5 Test pages drawn from the data file | M | §6.7 | Dev 6 | S14-1 | Ready for QA |
-| S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Todo |
+| S14-6 PDF text by place | L | §6.5; D100 | Dev 8 | S14-3, S14-5 | Ready for QA |
 | S14-7 Page pictures and the text recognizer | M | §6.6, 6.7; D98, O96 | Dev 6 | none (its notice is S14-4's) | Todo |
 | S14-8 Reading a scan | L | §6.6; D101 | Dev 6 | S14-6, S14-7 | Todo |
 | S14-9 What works, from the measurements | S | §2, 6.8 | Main session | all | Todo |
@@ -104,3 +104,11 @@ damaged or need a password. It's kept with your plan." None of them stops Next.
 - `PlanTextOrder.byCell` (default) is LibreOffice's order, the one behind the two wrong answers; `byLine` mixes the lines of a row's answers. Empty fields hold en spaces, as in the real files.
 - By hand: with the 131 answers of `made2` and of `made3`, 30 of 31 wrapped answers break at the same words as in LibreOffice's PDFs, and both run to 11 pages; the other is on the part of a page LibreOffice lost.
 - Verify: `flutter test test/core/reading/plan_pages_test.dart` (19 tests). Not drawn, as the data file lacks them: logo, frames, gray headings, italics. No handwriting, and no PDF saved by Word was compared.
+
+**S14-6** (Dev 8). `PdfPlanReader(form:, lists:, today:, text:)` in `core/reading/pdf_plan_reader.dart`; S14-4 gives it `ref.watch(pdfTextProvider)`. The finding is in `core/domain/plan_reading/`: `plan_text_answers.dart`, `plan_row_finder.dart`, `plan_form_rows.dart`, `page_lines.dart`, `page_text.dart`; every tolerance, with its reason, is in `plan_text_limits.dart`.
+- Drawn set (8 sets, both orders): 3,688 exact, 358 to check, 0 unread, 0 wrong; the blank is empty; the app's PWD-888 is refused.
+- By hand, LibreOffice's PDFs, exact / to check / unread / wrong: `made` 41/0/1/0, `made2` 100/13/18/0, `made3` 100/15/16/0; five more fills (652 answers) 546/72/34/0. TPWD's own blank: nothing read, nothing unread. TPWD's PWD-888: refused. The unread are around what LibreOffice lost or cut at a page's end.
+- Changed in S14-3's code: a PDF answer over several lines gives no number or list name (§6.5, 5), and a part with no field read is in `partsNotRead`. In `pdf_pages.dart`: `PdfText`, beside `PdfPages`.
+- Not as S14-5 says: in LibreOffice a cut row's answer can go on under its label, and so did the row of "Length of dam" in mid-page. Such rows are left unread.
+- Verify: `flutter test test/core/domain/plan_reading test/core/reading test/core/platform/pdf_pages_pdfium_test.dart`. An 11-page file takes about 0.25 s here, off the main isolate.
+- Not checked: a PDF saved by Word, or a phone. Answers added as PDF comments aren't in a page's text, so such a file reads as empty. `PlanReading` can't say that part of a part went unread.

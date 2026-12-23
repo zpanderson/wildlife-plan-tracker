@@ -10,6 +10,9 @@
 // Where PDFium doesn't load, it reads as [NoPdfPages] does: no PDF, so every
 // attached PDF stays listed as "Sent separately".
 //
+// It also reads a PDF's text, each letter with its place, for the plan
+// reader ([PdfText], S14-6).
+//
 // pdfrx 3.7.0 and pdfrx_engine 0.10.7 bring pdfium_dart, pdfium_flutter,
 // rxdart and synchronized (approved by the owner, O72).
 import 'dart:async';
@@ -20,6 +23,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
+import '../domain/plan_reading/page_text.dart';
+import '../domain/plan_reading/plan_form.dart';
+import '../domain/plan_reading/plan_text_limits.dart';
 import '../domain/report/attached_pdfs.dart';
 
 /// Why a PDF's pages weren't read. For the log; every reason lists the PDF
@@ -119,6 +125,33 @@ abstract interface class PdfPages {
   });
 }
 
+/// What reading a PDF's text gave.
+sealed class PdfTextRead {
+  const PdfTextRead();
+}
+
+/// The text of the PDF's [pages], in order.
+final class PdfTextPages extends PdfTextRead {
+  const PdfTextPages(this.pages);
+
+  final List<PageText> pages;
+}
+
+/// The PDF can't be read, for [reason].
+final class PdfTextNotRead extends PdfTextRead {
+  const PdfTextNotRead(this.reason);
+
+  final PdfNotReadReason reason;
+}
+
+/// Reads a PDF's text (S14-6). The file is untrusted input (F7).
+abstract interface class PdfText {
+  /// The text of the first [maxPages] pages of the PDF at [path]. Never
+  /// throws: a file that can't be read, for any reason, gives
+  /// [PdfTextNotRead].
+  Future<PdfTextRead> read(String path, {required int maxPages});
+}
+
 /// [PdfPages] with no PDF reader: every PDF is [PdfNotReadReason
 /// .unavailable] and nothing is put in, so attached PDFs are listed as
 /// "Sent separately".
@@ -160,7 +193,7 @@ final class NoPdfPages implements PdfPages {
 /// temporary folder unless given. It is set before pdfrx is initialized,
 /// so pdfrx never asks `path_provider` for it itself: under `flutter test`
 /// `path_provider` has no implementation, and PDFium would not load.
-final class PdfiumPdfPages implements PdfPages {
+final class PdfiumPdfPages implements PdfPages, PdfText {
   PdfiumPdfPages({Future<Directory> Function()? cacheFolder})
     : _cacheFolder = cacheFolder ?? getTemporaryDirectory;
 
@@ -198,6 +231,63 @@ final class PdfiumPdfPages implements PdfPages {
     } finally {
       await _disposeQuietly(document);
     }
+  }
+
+  /// pdfrx reads each page's text in an isolate of its own.
+  @override
+  Future<PdfTextRead> read(String path, {required int maxPages}) async {
+    if (!await _loaded()) {
+      return const PdfTextNotRead(PdfNotReadReason.unavailable);
+    }
+    PdfDocument? document;
+    try {
+      document = await PdfDocument.openFile(path);
+      if (document.pages.isEmpty) {
+        return const PdfTextNotRead(PdfNotReadReason.damaged);
+      }
+      return PdfTextPages([
+        for (final page in document.pages.take(maxPages)) await _textOf(page),
+      ]);
+    } on PdfPasswordException {
+      return const PdfTextNotRead(PdfNotReadReason.password);
+    } on Object {
+      return const PdfTextNotRead(PdfNotReadReason.damaged);
+    } finally {
+      await _disposeQuietly(document);
+    }
+  }
+
+  static Future<PageText> _textOf(PdfPage page) async {
+    final PdfPage(:width, :height) = page;
+    final text = await page.loadText();
+    // One rectangle for each of the text's UTF-16 units, but for a letter
+    // beyond them, which has one for its two: then nothing lines up.
+    final letters = text?.fullText.runes.toList() ?? const [];
+    final places = text?.charRects ?? const [];
+    if (letters.length != places.length) {
+      throw const FormatException('Letters without places');
+    }
+    final covered = [
+      for (final image in await page.loadImages())
+        image.bounds.width * image.bounds.height,
+    ].fold(0.0, (most, area) => area > most ? area : most);
+    return PageText(
+      width: width,
+      height: height,
+      isPicture: covered >= width * height * PlanTextLimits.pictureCover,
+      letters: [
+        for (final (i, letter) in letters.indexed)
+          PageLetter(
+            String.fromCharCode(letter),
+            FormRect(
+              places[i].left,
+              height - places[i].top,
+              places[i].right,
+              height - places[i].bottom,
+            ),
+          ),
+      ],
+    );
   }
 
   @override
@@ -278,3 +368,6 @@ Future<void> _disposeQuietly(PdfDocument? document) async {
 /// The attached PDFs' reader the build uses (S06-15): PDFium's. Tests
 /// override it with `FakePdfPages` (`test/support/pdf_page_fakes.dart`).
 final pdfPagesProvider = Provider<PdfPages>((ref) => PdfiumPdfPages());
+
+/// The plan reader's text of a PDF (S14-6): PDFium's. Tests override it.
+final pdfTextProvider = Provider<PdfText>((ref) => PdfiumPdfPages());

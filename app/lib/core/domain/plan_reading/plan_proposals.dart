@@ -183,11 +183,25 @@ final class _Proposals {
     if (placed.besideOther.contains(answer.field.number)) {
       return ReadDoubts.besideOther;
     }
-    if (readBy == PlanReadBy.pdf && answer.text.contains('\n')) {
-      return ReadDoubts.severalLines;
-    }
+    if (_isWrapped(answer)) return ReadDoubts.severalLines;
     return null;
   }
+
+  /// Whether [answer] is a PDF's lines, which can have lost a space or a
+  /// letter where they break.
+  bool _isWrapped(_Filled answer) =>
+      readBy == PlanReadBy.pdf && answer.text.contains('\n');
+
+  /// The fields that take a number or a name on a list, which an answer
+  /// over several lines never gives (design 6.5, step 5).
+  static const _exactWords = {
+    PlanField.planStartYear,
+    PlanField.planTargetSpecies,
+    PlanField.propertyCounty,
+    PlanField.propertyAdditionalCounties,
+    PlanField.propertyTotalAcres,
+    PlanField.propertyEcoregion,
+  };
 
   static bool _fills(PlanFormField field, PlanField target) =>
       field.target?.fill.contains(target) ?? false;
@@ -268,6 +282,9 @@ final class _Proposals {
     }
     if (saysNothing(text)) {
       return _add(answer, field, why: ReadDoubts.saysNothing);
+    }
+    if (_isWrapped(answer) && _exactWords.contains(field)) {
+      return _add(answer, field, why: ReadDoubts.severalLines);
     }
     final line = cleanSingleLine(text);
     switch (field) {
@@ -684,6 +701,7 @@ final class _Proposals {
     if (several && written.any((a) => a.field.target!.catalogKeys.isEmpty)) {
       return amount(why: ReadDoubts.twoPractices);
     }
+    if (written.any(_isWrapped)) return amount(why: ReadDoubts.severalLines);
     final numbers = [for (final a in written) numberOnly(a.text, unit)];
     if (numbers.contains(null)) {
       return amount(
