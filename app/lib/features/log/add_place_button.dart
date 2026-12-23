@@ -11,8 +11,10 @@ import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
-import '../../core/domain/map/logged_site.dart';
+import '../../core/domain/map/inner_point.dart';
+import '../../core/domain/map/logged_site.dart' show findingPositionLabel;
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/near_property.dart';
 import '../../core/domain/map/new_feature_saved.dart';
 import '../../core/domain/map/picked_places.dart';
 import '../../core/platform/location_service.dart';
@@ -99,20 +101,31 @@ class _AddPlaceButtonState extends ConsumerState<AddPlaceButton>
     if (mounted && saved is NewFeatureSaved) widget.onAdded(saved.feature);
   }
 
-  /// The phone's position, unless it is outside the property's boundary: a
-  /// box logged from the kitchen table isn't at the table.
+  /// The phone's position, unless it is away from the property: a box logged
+  /// from the kitchen table isn't at the table.
   Future<LocationFound?> _onProperty() async {
     final location = ref.read(locationServiceProvider);
     final properties = ref.read(propertyRepositoryProvider);
     final found = await location.currentPosition(timeout: addPlacePositionWait);
     if (found is! LocationFound) return null;
     final property = await properties.getById(widget.propertyId);
-    final status = loggedSiteStatus(
+    if (!mounted) return null;
+    final atProperty = isAtProperty(
       GeoPoint(found.latitude, found.longitude),
-      found.accuracyMeters,
-      readBoundary(property?.boundary).area,
+      boundary: readBoundary(property?.boundary).area,
+      places: [
+        for (final feature
+            in ref.read(propertyMapFeaturesProvider(widget.propertyId)).value ??
+                const <StoredMapFeature>[])
+          if (feature.deletedAt == null) feature.info,
+      ],
+      point: propertyMapPoint(
+        boundary: property?.boundary,
+        mapPoint: property?.mapPoint,
+        addressPoint: property?.addressPoint,
+      ).point,
     );
-    return status == LoggedSiteStatus.outside ? null : found;
+    return atProperty ? found : null;
   }
 
   @override
