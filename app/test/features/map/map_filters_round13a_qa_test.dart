@@ -411,12 +411,12 @@ void main() {
       expect(tester.takeException(), isNull);
       // Each point type has its row, after every activity's; "Other point"
       // has none (S04-6 AC7). Trap and Erosion structure are points too
-      // (S04-8 AC1).
+      // (S04-8 AC1), as are Bat house and Raptor pole (S13-2).
       final pointTypes = [
         for (final t in MapFeatureType.values)
           if (t.kind == GeometryKind.point && t != MapFeatureType.otherPoint) t,
       ];
-      expect(pointTypes, hasLength(9));
+      expect(pointTypes, hasLength(11));
       final keys = legendKeys(tester);
       expect(keys.where((k) => k.startsWith('legend-type-')).toList(), [
         for (final t in pointTypes) 'legend-type-${t.name}',

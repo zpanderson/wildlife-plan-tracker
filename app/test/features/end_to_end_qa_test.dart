@@ -35,7 +35,6 @@ import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import '../support/food_plot_year.dart';
 import '../support/home_helpers.dart';
 import '../support/location_helpers.dart';
-import '../support/places_helpers.dart';
 import '../support/report_build_fakes.dart' show FakeReportBuilder;
 import '../support/report_review_helpers.dart'
     show ReviewWorld, showInReview, tapInReview;
@@ -246,7 +245,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Brush management'));
       await tester.pumpAndSettle();
-      await typeANumber(tester);
       await tester.enterText(field('Acres'), '40');
       await save(tester);
       expect(find.text('Entry saved'), findsOneWidget);
@@ -432,7 +430,6 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(inPicker(find.text('OK')));
           await tester.pumpAndSettle();
-          await typeANumber(tester);
           await tester.enterText(field('Acres'), '2');
           await save(tester);
         }

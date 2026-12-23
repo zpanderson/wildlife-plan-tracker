@@ -666,10 +666,10 @@ final class _Filler {
 
   FilledItem _fillItem(FormPart part, FormItem item) {
     final works = _itemWork[item.key] ?? const <_Work>[];
-    final fields = [
+    final fields = _withoutUnticked(item.fields, {
       for (final field in _walk(item.fields))
-        _fill(field, _ruleValue(field, part, item)),
-    ];
+        field.fullKey: _fill(field, _ruleValue(field, part, item)),
+    });
     return FilledItem(
       item: item,
       fields: fields,
@@ -679,6 +679,30 @@ final class _Filler {
       hasWork: works.any((work) => work.isWorked),
     );
   }
+
+  /// The [filled] fields of [defs] in order, but for what the map gives
+  /// under a box a person unticked (S13-2): "no bat boxes" has no number.
+  List<FilledField> _withoutUnticked(
+    List<FormFieldDef> defs,
+    Map<String, FilledField> filled, {
+    bool unticked = false,
+  }) => [
+    for (final def in defs)
+      if (filled[def.fullKey]! case final field) ...[
+        unticked && field.source == FormValueSource.map
+            ? FilledField(field: def, value: '', source: FormValueSource.none)
+            : field,
+        ..._withoutUnticked(
+          def.fields,
+          filled,
+          unticked:
+              unticked ||
+              def.kind == FormFieldKind.check &&
+                  field.isAnswered &&
+                  !field.isChecked,
+        ),
+      ],
+  ];
 
   /// The lines of [item] its [works] leave blank (S10-6). A rule that names
   /// its practices reads their work wherever it is placed, so "Method of
@@ -747,6 +771,28 @@ final class _Filler {
     rule.when,
   );
 
+  /// How many features of type [featureType] were on the year's map.
+  int _onMap(String? featureType) => report.mapFeatures
+      .where((feature) => feature.type.name == featureType)
+      .length;
+
+  /// How many places of type [featureType] the entries of [works] name,
+  /// each once, those deleted since included; empty for none.
+  String _placesNamed(List<_Work> works, String featureType) {
+    final entries = {
+      for (final work in works)
+        for (final entry in work.entries) entry.id,
+    };
+    final count = report.workByPlace.entries
+        .where(
+          (place) =>
+              report.placeTypes[place.key]?.name == featureType &&
+              place.value.any((work) => entries.contains(work.entry.id)),
+        )
+        .length;
+    return count == 0 ? '' : '$count';
+  }
+
   _AppValue _ruleValue(FormFieldDef field, FormPart part, FormItem item) {
     final rule = field.fill;
     final known = rule?.known;
@@ -779,10 +825,32 @@ final class _Filler {
         if (number == null) return _noValue;
         return log(workDateText(_spans(works), number));
       case FillRuleName.featureCount:
-        final count = report.mapFeatures
-            .where((feature) => feature.type.name == rule.featureType)
-            .length;
+        final count = _onMap(rule.featureType);
         return (value: count == 0 ? '' : '$count', source: FormValueSource.map);
+      case FillRuleName.featureAny:
+        return (
+          value: _onMap(rule.featureType) == 0 ? '' : answerYes,
+          source: FormValueSource.map,
+        );
+      case FillRuleName.placesAmount:
+        if (rule.featureType case final type?) {
+          return log(_placesNamed(works, type));
+        }
+        final unit = PracticeUnit.values.asNameMap()[rule.unit];
+        if (unit == null) return _noValue;
+        return log(
+          largestAmountText([
+            for (final work in works) _totals(work),
+            {
+              unit: distinctPlacesAmount(
+                [for (final work in works) ...work.entries],
+                report.pickedPlaces,
+                year: report.year,
+                unit: unit,
+              ),
+            },
+          ], unit),
+        );
       case FillRuleName.workSummary:
         final activity = part.activity;
         final scope = rule.scope == 'activity' && activity != null

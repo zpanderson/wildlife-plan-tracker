@@ -193,7 +193,7 @@ void main() {
       final ids = await boxes(3);
       await logWork(tester, practice);
       expect(placesRowTexts(tester), ['None of 3 chosen']);
-      expect(find.text('Boxes'), findsOneWidget, reason: "the row's label");
+      expect(find.text('Boxes on the map'), findsOneWidget);
       expect(_field('Boxes'), findsNothing);
       expect(placesAmountLine, findsNothing);
       expect(typeNumberLink, findsOneWidget);
@@ -325,7 +325,8 @@ void main() {
       final late = await box('Box 1', since: DateTime.utc(2026, 11, 25));
       final entry = await logged(tester, practice, january);
       await pushTo(tester, AppRoutes.editEntry(entry.id));
-      expect(placesRowTexts(tester), ['None on the map yet']);
+      expect(placesRowTexts(tester), ['None there on that date']);
+      expect(_field('Boxes'), findsOneWidget, reason: 'nothing to tick');
       await openPlaces(tester);
       await tickPlaces(tester, [late]);
       await donePlaces(tester);
@@ -341,19 +342,49 @@ void main() {
       expect(await map.linked(entry.id), {late});
     });
 
-    testWidgets('S12-2: with none on the map the row says so and how to go '
-        'on; nothing blocks Save', (tester) async {
+    testWidgets('S12-2, S12-3: with no plot on the map the row says so and '
+        'how to draw one, with no "Add", and the acres are typed straight '
+        'away', (tester) async {
       final practice = await ranch(tester, _plots);
       await logWork(tester, practice);
       expect(placesRowTexts(tester), ['None on the map yet']);
+      expect(find.text('Food plots on the map'), findsOneWidget);
       expect(
         find.text('Draw it on the Map tab, or type the acres now.'),
         findsOneWidget,
       );
-      await typeANumber(tester);
+      expect(typeNumberLink, findsNothing);
+      expect(addPlace, findsNothing);
       await _type(tester, 'Acres', '2');
+      await openPlaces(tester);
+      expect(
+        find.text('Draw it on the Map tab, or type the acres now.'),
+        findsOneWidget,
+      );
+      expect(addPlace, findsNothing);
+      await donePlaces(tester);
       await _save(tester);
       expect((await only(tester)).amount, 2);
+    });
+
+    testWidgets("S12-2: a practice in the plan's own words, in acres, with "
+        'nothing on the map: its acres are typed straight away', (
+      tester,
+    ) async {
+      final practice = await ranch(
+        tester,
+        _practice(
+          'Shred the back field',
+          Activity.habitatControl,
+          PracticeUnit.acres,
+          null,
+        ),
+      );
+      await logWork(tester, practice);
+      expect(find.text('Areas on the map'), findsOneWidget);
+      await _type(tester, 'Acres', '7');
+      await _save(tester);
+      expect((await only(tester)).amount, 7);
     });
 
     testWidgets('S12-2 (D92): saved with nothing picked and nothing typed', (
@@ -384,8 +415,20 @@ void main() {
       expect(find.byType(EntryFormScreen), findsNothing);
     });
 
-    testWidgets('S12-2: a practice whose places only say where keeps its '
-        'amount field, with the row above it', (tester) async {
+    testWidgets('S12-2: places that only say where: with none on the map '
+        'there is no row, and "Location on map" is under "More details"', (
+      tester,
+    ) async {
+      final practice = await ranch(tester, _hogs);
+      await box('Box 1');
+      await logWork(tester, practice);
+      expect(placesRow, findsNothing);
+      await _tapShown(tester, find.byKey(const ValueKey('more-details')));
+      expect(find.byKey(const ValueKey('location-on-map')), findsOneWidget);
+    });
+
+    testWidgets('S12-2: with a trap on the map its row is below the amount, '
+        'which stays typed, and in "Location on map"\'s place', (tester) async {
       final practice = await ranch(tester, _hogs);
       final trap = await map.add(
         property.id,
@@ -395,7 +438,11 @@ void main() {
         activity: Activity.predatorControl,
       );
       await logWork(tester, practice);
-      expect(find.text('Traps'), findsOneWidget);
+      expect(find.text('Traps on the map'), findsOneWidget);
+      expect(
+        tester.getTopLeft(placesRow).dy,
+        greaterThan(tester.getBottomLeft(_field('Head')).dy),
+      );
       expect(typeNumberLink, findsNothing);
       await openPlaces(tester);
       await tickPlaces(tester, [trap.id]);
@@ -403,6 +450,8 @@ void main() {
       expect(_text(tester, 'Head'), isEmpty);
       expect(useMapLink, findsNothing);
       await _type(tester, 'Head', '4');
+      await _tapShown(tester, find.byKey(const ValueKey('more-details')));
+      expect(find.byKey(const ValueKey('location-on-map')), findsNothing);
       await _save(tester);
       final entry = await only(tester);
       expect(entry.amount, 4);

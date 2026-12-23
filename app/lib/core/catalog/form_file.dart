@@ -307,7 +307,10 @@ FillRule _fill(Map<String, Object?> json, Set<FillRuleName> rules) {
     FillRuleName.detailSum ||
     FillRuleName.detailEach => details?.length != 1 || badCondition,
     FillRuleName.workDate => number is! int || number < 1,
-    FillRuleName.featureCount => featureType is! String,
+    FillRuleName.featureCount ||
+    FillRuleName.featureAny => featureType is! String,
+    // One or the other: what it adds up, or what it counts.
+    FillRuleName.placesAmount => (unit is String) == (featureType is String),
     FillRuleName.anyChecked => activity == null,
     FillRuleName.observedFrom => from is! String || from.isEmpty,
     FillRuleName.harvestHas => what is! String || what.isEmpty,

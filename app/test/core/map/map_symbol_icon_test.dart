@@ -175,11 +175,11 @@ void main() {
 
   group('S04-6 AC8: MapSymbolIcon', () {
     for (final size in [24.0, 32.0]) {
-      testWidgets('S04-6 AC8: each of the 93 path pictures at ${size.toInt()} '
+      testWidgets('S04-6 AC8: each of the 95 path pictures at ${size.toInt()} '
           'dp paints its color inside its box and nothing outside it', (
         tester,
       ) async {
-        expect(_paths, hasLength(93));
+        expect(_paths, hasLength(95));
         tester.view.physicalSize = const Size(2000, 2000);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);

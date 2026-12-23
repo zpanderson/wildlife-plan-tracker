@@ -303,22 +303,101 @@ void main() {
       );
     });
 
-    test('S12-2: with none on the map, what to do', () {
+    test(
+      'S12-2: the row is named apart from the amount: "Boxes on the map"',
+      () {
+        expect(
+          words(
+            [MapFeatureType.nestBox],
+            PlaceMeasure.count,
+            word: box,
+          ).rowLabel,
+          'Boxes on the map',
+        );
+        expect(
+          words([MapFeatureType.fence], PlaceMeasure.miles).rowLabel,
+          'Fence on the map',
+        );
+      },
+    );
+
+    test('S12-2, S12-3: with none on the map, areas and lines say to draw '
+        'them; points are added here', () {
+      final plots = words([MapFeatureType.foodPlot], PlaceMeasure.acres);
+      final fence = words([MapFeatureType.fence], PlaceMeasure.miles);
+      expect(plots.drawIt, 'Draw it on the Map tab, or type the acres now.');
+      expect(fence.drawIt, 'Draw it on the Map tab, or type the miles now.');
+      expect(plots.addedType, isNull);
+      expect(fence.addedType, isNull);
+      final boxes = words(
+        [MapFeatureType.nestBox],
+        PlaceMeasure.count,
+        word: box,
+      );
+      expect(boxes.drawIt, isNull);
+      expect(boxes.addedType, MapFeatureType.nestBox);
       expect(
-        words([MapFeatureType.foodPlot], PlaceMeasure.acres).addThem,
-        'Draw it on the Map tab, or type the acres now.',
+        boxes.chosenText(chosen: 0, offered: 0, some: true),
+        'None there on that date',
+      );
+    });
+
+    test('S12-3: "Add a box here", in the plan\'s word when they are counted, '
+        'else the map\'s', () {
+      expect(
+        words([MapFeatureType.nestBox], PlaceMeasure.count, word: box).addHere,
+        'Add a box here',
       );
       expect(
-        words([MapFeatureType.fence], PlaceMeasure.miles).addThem,
-        'Draw it on the Map tab, or type the miles now.',
+        words(
+          [MapFeatureType.waterSource],
+          PlaceMeasure.count,
+          word: const CountWord(one: 'overflow', other: 'overflows'),
+        ).addHere,
+        'Add an overflow here',
+      );
+      // "checks" counts checks, not water sources.
+      expect(
+        words(
+          [MapFeatureType.waterSource],
+          null,
+          word: const CountWord(one: 'check', other: 'checks'),
+        ).addHere,
+        'Add a water source here',
+      );
+      expect(words([MapFeatureType.trap], null).addHere, 'Add a trap here');
+      expect(
+        words(
+          PracticePlaces.any(GeometryKind.point).types,
+          PlaceMeasure.count,
+          word: const CountWord(one: 'snag', other: 'snags'),
+        ).addHere,
+        'Add a snag here',
+      );
+    });
+
+    test('S12-3: the next name goes on from the names in use', () {
+      final boxes = words(
+        [MapFeatureType.nestBox],
+        PlaceMeasure.count,
+        word: box,
+      );
+      expect(boxes.newName(const []), 'Box 1');
+      expect(boxes.newName(['Box 2', 'box 13', 'Gate 20']), 'Box 14');
+      expect(boxes.newName(['Nest box 3', 'Box by the gate']), 'Nest box 4');
+      expect(boxes.newName(['Nest box 3', 'Box 5']), 'Box 6');
+    });
+
+    test('S12-3: what was added stays on the map', () {
+      expect(
+        PlaceWords.added(['Box 14']),
+        "Box 14 is on the map now. It stays there even if you don't save this "
+        'entry.',
       );
       expect(
-        words([MapFeatureType.nestBox], PlaceMeasure.count, word: box).addThem,
-        'Add them on the Map tab, or type the number now.',
-      );
-      expect(
-        words([MapFeatureType.trap], null).addThem,
-        'Add them on the Map tab.',
+        PlaceWords.added(['Box 14', 'Box 15']),
+        'Box 14 and Box 15 are on the map now. They stay there even if you '
+        "don't save this entry.",
       );
     });
   });

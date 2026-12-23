@@ -1,4 +1,5 @@
-// S04-8: Trap and Erosion structure, two point types (design 4.4, O28).
+// Types added since v0.3.0: Trap and Erosion structure (S04-8; design 4.4,
+// O28), Bat house and Raptor pole (S13-2; map-work.md 4.4).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -6,24 +7,30 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 
-/// The names v0.3.0 knows: every type but the two new ones.
+/// The names v0.3.0 knows: every type but those added since.
 final _v030Names = {
   for (final type in MapFeatureType.values)
-    if (type != MapFeatureType.trap && type != MapFeatureType.erosionStructure)
+    if (!const {
+      MapFeatureType.trap,
+      MapFeatureType.erosionStructure,
+      MapFeatureType.batHouse,
+      MapFeatureType.raptorPole,
+    }.contains(type))
       type.name: type,
 };
 
 void main() {
   group('S04-8 AC1: the two types', () {
-    test('S04-8 AC1: 19 types; Trap and Erosion structure are points, after '
+    test('S04-8 AC1: 21 types; Trap and Erosion structure are points, after '
         'Gate and before "Other point", with their labels, default names and '
         'activities', () {
-      expect(MapFeatureType.values, hasLength(19));
+      // 19, and S13-2's two after Nest box.
+      expect(MapFeatureType.values, hasLength(21));
       final points = [
         for (final type in MapFeatureType.values)
           if (type.kind == GeometryKind.point) type,
       ];
-      expect(points, hasLength(10));
+      expect(points, hasLength(12));
       expect(points.sublist(points.length - 4), [
         MapFeatureType.gate,
         MapFeatureType.trap,
@@ -154,6 +161,57 @@ void main() {
         choices.pictureFor(MapSymbol.erosionStructure).id,
         'mdi:slope-downhill',
       );
+    });
+  });
+
+  group('S13-2: Bat house and Raptor pole', () {
+    const added = {
+      'batHouse': MapFeatureType.batHouse,
+      'raptorPole': MapFeatureType.raptorPole,
+    };
+
+    test('S13-2: their stored names are permanent, and they follow Nest box '
+        'as supplemental shelter points', () {
+      for (final MapEntry(key: name, value: type) in added.entries) {
+        expect(type.name, name);
+        expect(MapFeatureType.fromName(name, GeometryKind.point), type);
+        expect(type.suggestedActivity, Activity.supplementalShelter);
+      }
+      final first = MapFeatureType.nestBox.index;
+      expect(MapFeatureType.values.sublist(first, first + 3), [
+        MapFeatureType.nestBox,
+        MapFeatureType.batHouse,
+        MapFeatureType.raptorPole,
+      ]);
+      expect(
+        defaultFeatureName(MapFeatureType.batHouse, const []),
+        'Bat house 1',
+      );
+      expect(
+        defaultFeatureName(MapFeatureType.raptorPole, const ['Raptor pole 4']),
+        'Raptor pole 5',
+      );
+    });
+
+    test('S13-2: a version without them reads each as "Other point", and '
+        'keeps its name when another field is saved', () {
+      for (final name in added.keys) {
+        final readAs = MapFeatureType.fromName(
+          name,
+          GeometryKind.point,
+          known: _v030Names,
+        );
+        expect(readAs, MapFeatureType.otherPoint);
+        expect(
+          typeNameToStore(storedName: name, readAs: readAs, saved: readAs),
+          name,
+        );
+      }
+    });
+
+    test('S13-2: each has a picture of its own', () {
+      expect(SymbolChoices.none.pictureFor(MapSymbol.batHouse).id, 'mdi:bat');
+      expect(SymbolChoices.none.pictureFor(MapSymbol.raptorPole).id, 'mdi:owl');
     });
   });
 }

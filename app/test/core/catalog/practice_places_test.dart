@@ -56,7 +56,11 @@ const _groups = [
     picked: 'Fence',
     gives: 'Miles',
   ),
-  (keys: ['nest_boxes'], picked: 'Nest box', gives: 'A count'),
+  (
+    keys: ['nest_boxes'],
+    picked: 'Nest box, bat house, raptor pole',
+    gives: 'A count',
+  ),
   (keys: ['feeders_and_minerals'], picked: 'Feeder', gives: 'A count'),
   (
     keys: [
@@ -73,7 +77,11 @@ const _groups = [
     picked: 'Erosion structure',
     gives: 'A count',
   ),
-  (keys: ['brush_piles_slash', 'snags'], picked: 'Any point', gives: 'A count'),
+  (
+    keys: ['brush_piles_slash', 'snags'],
+    picked: 'Other point',
+    gives: 'A count',
+  ),
   (keys: ['water_source_checks'], picked: 'Water source', gives: 'Nothing'),
   (
     keys: [
@@ -121,9 +129,13 @@ Set<MapFeatureType>? _typesOf(String text) => switch (text) {
   'Burn unit' => {MapFeatureType.burnUnit},
   'Brush treatment' => {MapFeatureType.brushTreatment},
   'Pasture, then any area' || 'Any area' => _all(GeometryKind.area),
-  'Any point' => _all(GeometryKind.point),
+  'Other point' => {MapFeatureType.otherPoint},
   'Fence' => {MapFeatureType.fence},
-  'Nest box' => {MapFeatureType.nestBox},
+  'Nest box, bat house, raptor pole' => {
+    MapFeatureType.nestBox,
+    MapFeatureType.batHouse,
+    MapFeatureType.raptorPole,
+  },
   'Feeder' => {MapFeatureType.feeder},
   'Water source' => {MapFeatureType.waterSource},
   'Erosion structure' => {MapFeatureType.erosionStructure},
@@ -255,7 +267,7 @@ void main() {
 
     test('S12-1 (D16): an unknown type, measure or property is left out', () {
       final places = _read({
-        'types': ['batHouse', 'nestBox', 3],
+        'types': ['windmill', 'nestBox', 3],
         'measure': 'gallons',
         'later': true,
       })!;
@@ -274,7 +286,7 @@ void main() {
         <String, Object?>{'types': 'nestBox'},
         <String, Object?>{'types': <Object?>[]},
         <String, Object?>{
-          'types': ['batHouse'],
+          'types': ['windmill'],
         },
       ]) {
         expect(_read(bad), isNull, reason: '$bad');

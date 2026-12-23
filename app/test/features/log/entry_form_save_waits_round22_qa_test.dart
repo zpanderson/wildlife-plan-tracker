@@ -36,7 +36,6 @@ import '../../core/app/notification_discard_test.dart'
     show guardsOf, notesText, openLogForm, payloadFor, typeNotes;
 import '../../support/home_helpers.dart' show useTallScreen;
 import '../../support/photo_widget_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/schedule_helpers.dart';
 import '../../support/test_app.dart';
 import 'entry_documents_test.dart' show ranch;
@@ -180,7 +179,6 @@ void main() {
       final (app, home, _, location) = await _ranches();
       await app.pump(tester);
       await openLogForm(tester, app, home);
-      await typeANumber(tester);
       await typeNotes(tester, 'Burned the east unit');
       expect(_focused(tester, 'Notes'), isTrue);
       await tester.tap(_save);

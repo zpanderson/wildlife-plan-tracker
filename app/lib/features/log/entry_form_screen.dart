@@ -43,6 +43,7 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/map/amount_source.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/logged_site.dart';
+import '../../core/domain/map/map_feature.dart' show MapFeatureInfo;
 import '../../core/domain/map/picked_places.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/photos/photo_item.dart';
@@ -70,6 +71,7 @@ import 'census/census_part.dart';
 import 'census/census_parts.dart';
 import 'census/kind_choice_sheet.dart';
 import 'census/tally_screen.dart' show replaceWithTally;
+import 'add_place_button.dart';
 import 'detail_questions.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
@@ -550,6 +552,10 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   /// The questions about the job and their answers (S10-4), as the form
   /// opened with them.
   late final DetailAnswersController _answers;
+
+  /// The places added to the map from this form (S12-3). They are on the
+  /// map whether or not the entry is saved.
+  final _addedPlaces = <String, MapFeatureInfo>{};
 
   /// Whether the amount is the places' or a typed number (S12-2).
   late final AmountSource _amountSource;
@@ -1208,15 +1214,32 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     ];
   }
 
-  /// What the map makes of the chosen places on the form's date (S12-2).
-  PlacesAmount _mapAmount() => switch (widget.places) {
-    final places? => placesAmount(
-      places,
-      _chosenFeatures().map(namedFeatureOf),
-      _start,
-    ),
-    null => const PlacesAmount(),
-  };
+  /// What the map makes of the chosen places on the form's date (S12-2),
+  /// with one just added before the map is read again.
+  PlacesAmount _mapAmount() {
+    final places = widget.places;
+    if (places == null) return const PlacesAmount();
+    final read = _chosenFeatures();
+    final ids = {for (final feature in read) feature.id};
+    return placesAmount(places, [
+      for (final feature in read) namedFeatureOf(feature),
+      for (final place in _addedPlaces.values)
+        if (_featureIds.contains(place.id) && !ids.contains(place.id))
+          (info: place, deleted: false),
+    ], _start);
+  }
+
+  /// A place added from the form is on the map and chosen (S12-3).
+  void _placeAdded(MapFeatureInfo place) {
+    _addedPlaces[place.id] = place;
+    _choose({..._featureIds, place.id});
+  }
+
+  /// The places are [ids] now, and the amount follows them.
+  void _choose(Set<String> ids) => setState(() {
+    _featureIds = ids;
+    _amount.text = _amountSource.placesChanged(_amount.text, _mapAmount());
+  });
 
   /// New work's amount follows the map as it is read ("Log work here" names
   /// a place before the map is); a saved entry's only what the person
@@ -1243,14 +1266,15 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         entryId: widget.saved?.id,
         createdAt: widget.saved?.createdAt,
         position: _position?.point,
+        added: _addedNames,
+        onAdded: (place) {
+          if (mounted) setState(() => _addedPlaces[place.id] = place);
+        },
       ),
       chosen: _featureIds,
     );
     if (chosen == null || !mounted || setEquals(chosen, _featureIds)) return;
-    setState(() {
-      _featureIds = chosen;
-      _amount.text = _amountSource.placesChanged(_amount.text, _mapAmount());
-    });
+    _choose(chosen);
   }
 
   void _typeNumber() {
@@ -1824,7 +1848,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         .read(propertyMapFeaturesProvider(widget.propertyId))
         .value;
     if (known == null) return {..._featureIds};
-    final ids = {for (final feature in known) feature.id};
+    final ids = {for (final feature in known) feature.id, ..._addedPlaces.keys};
     return {
       for (final id in _featureIds)
         if (ids.contains(id)) id,
@@ -2242,9 +2266,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       ],
       if (part == null) ...[
         _rangeLink(),
-        if (widget.places case final places?)
-          _gap(_placesField(places, amount: amount, warning: warning)),
+        // With an amount from the map, the places come first; places that
+        // only say where come after it.
         if (widget.places?.measure == null) _gap(amount),
+        if (_shownPlaces() case final places?)
+          _gap(_placesField(places, amount: amount, warning: warning)),
         details,
         _gap(notes),
         photos,
@@ -2258,7 +2284,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             _gap(hours),
             _gap(cost),
             _gap(performedBy),
-            if (widget.places == null) _gap(_locationOnMap()),
+            if (_shownPlaces() == null) _gap(_locationOnMap()),
             _gap(receipts),
           ],
         ),
@@ -2289,7 +2315,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       _hours.text.trim().isNotEmpty ||
       _cost.text.trim().isNotEmpty ||
       _performedBy.text.trim().isNotEmpty ||
-      (widget.places == null && _featureIds.isNotEmpty) ||
+      (_shownPlaces() == null && _featureIds.isNotEmpty) ||
       _documents.items.isNotEmpty ||
       _answers.foldedHaveValue;
 
@@ -2302,6 +2328,28 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         EntryField.cost,
         EntryField.performedBy,
       ].any((field) => _error(field) != null);
+
+  List<String> get _addedNames => [
+    for (final place in _addedPlaces.values) place.name,
+  ];
+
+  /// What the form's places row picks; null when "Location on map" stands
+  /// in for it. Places that only say where have a row once one of their
+  /// types is on the map.
+  PracticePlaces? _shownPlaces() {
+    final places = widget.places;
+    if (places == null || places.measure != null) return places;
+    return _anyOnMap(places) ? places : null;
+  }
+
+  /// Whether a place [places] picks is on the property's map, on any date,
+  /// or is a deleted one this entry names.
+  bool _anyOnMap(PracticePlaces places) =>
+      (_propertyFeatures() ?? const {}).values.any(
+        (feature) =>
+            places.types.contains(feature.info.type) &&
+            (feature.deletedAt == null || _featureIds.contains(feature.id)),
+      );
 
   /// The places the practice picks, with their amount or [amount]'s field
   /// (S12-2), in place of the amount and of "Location on map".
@@ -2316,7 +2364,8 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       unit: practice.unit,
       countWord: practice.countWord,
     );
-    final features = _propertyFeatures() ?? const {};
+    final read = _propertyFeatures();
+    final features = read ?? const {};
     final chosen = [for (final id in _featureIds) ?features[id]];
     final offered = {
       for (final feature in placeGroups(
@@ -2334,19 +2383,30 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       for (final feature in chosen)
         if (places.types.contains(feature.info.type)) feature.id,
     };
+    final pickable = offered.union(chosenHere).length;
     return PlacesField(
       words: words,
       chosen: chosenHere.length,
-      offered: offered.union(chosenHere).length,
+      offered: pickable,
+      // Until the map is read, neither "none" nor the field shows.
+      onMap: read == null || _anyOnMap(places),
+      addPlace: words.addedType == null
+          ? null
+          : AddPlaceButton(
+              propertyId: widget.propertyId,
+              words: words,
+              onAdded: _placeAdded,
+            ),
+      added: _addedNames,
       names: linkedFeaturesText([
         for (final feature in chosen) linkedFeatureOf(feature),
       ]),
       onChoose: () => unawaited(_choosePlaces(words)),
-      decoration: _decoration(words.label),
+      decoration: _decoration(words.rowLabel),
       advice: entryFeaturesAdvice([
         for (final feature in chosen) namedFeatureOf(feature),
       ], date: _start),
-      follows: _amountSource.follows,
+      follows: _amountSource.follows && (read == null || pickable > 0),
       amount: readPositiveNumber(_amount.text).value,
       mapAmount: _mapAmount(),
       warning: warning,

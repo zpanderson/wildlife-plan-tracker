@@ -17,7 +17,6 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../support/home_helpers.dart';
-import '../../support/places_helpers.dart';
 import '../../support/source_links.dart';
 import '../../support/test_app.dart';
 import '../../support/test_dates.dart';
@@ -273,7 +272,6 @@ void main() {
         );
         expect(dateField('Date'), findsOneWidget);
         expect(find.byKey(const ValueKey('date-range-toggle')), findsOneWidget);
-        await typeANumber(tester);
         for (final label in ['Acres', 'Hours worked', 'Cost', 'Who did it']) {
           await tester.ensureVisible(field(label));
           expect(field(label), findsOneWidget, reason: label);
@@ -362,7 +360,6 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
-        await typeANumber(tester);
         await tester.enterText(field('Acres'), '12.5');
         await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
@@ -508,7 +505,6 @@ void main() {
       (tester) async {
         final app = await openBrushForm(tester);
 
-        await typeANumber(tester);
         Future<void> expectError(
           String label,
           String text,
@@ -825,7 +821,6 @@ void main() {
         await tester.tap(find.text('Brush management'));
         await tester.pumpAndSettle();
         expect(dateText(tester, 'Date'), 'Dec 31, 2025');
-        await typeANumber(tester);
         await tester.enterText(field('Acres'), '10');
         await saveForm(tester);
 
