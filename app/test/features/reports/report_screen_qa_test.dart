@@ -13,12 +13,14 @@
 //
 // QA Sprint 13 round 1 (2026-12-23), S13-2: both copies of last year's
 // answers in a year with work, places and answers of its own; and D13-1,
-// the same copy made before the year's work.
+// the same copy made before the year's work. Round 2, its fix: a box, work
+// deleted since, and last year's number typed again.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/report_providers.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/report_build_service.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -445,6 +447,55 @@ void main() {
         final field = line(tester, key);
         expect((field.value, field.copiedFromYear), (app, null), reason: key);
       }
+    });
+
+    testWidgets("QA S13-2 (round 2), D13-1: last year's \"no\" on a box gives "
+        "way with its number; work deleted brings last year's 7 back, marked "
+        'as copied; the same 7 typed stays over the work', (tester) async {
+      await seed();
+      await w.answer(2025, {'$nest.bat_boxes': 'no'});
+      await w.pump(tester);
+      await w.push(tester, AppRoutes.annualReport(w.ranch.id, 2026));
+      await tapInReview(tester, startFrom);
+      expect(line(tester, '$nest.bat_boxes').copiedFromYear, 2025);
+      await work();
+      await w.map.add(
+        w.ranch.id,
+        'Bat house 1',
+        PointGeometry(GeoPoint(30.75, -98.001)),
+        type: MapFeatureType.batHouse,
+      );
+      await tester.pumpAndSettle();
+      expect(line(tester, '$nest.bat_boxes').value, 'yes');
+      expect(line(tester, '$nest.bat_boxes.number').value, '1');
+      expect(line(tester, size).value, '2');
+
+      final entries = await w.app.entries.getForYear(w.ranch.id, 2026);
+      await w
+          .container(tester)
+          .read(entryServiceProvider)
+          .softDelete(entries.single.id);
+      await tester.pumpAndSettle();
+      expect(line(tester, size).value, '7');
+      expect(line(tester, size).copiedFromYear, 2025);
+
+      await work();
+      await tester.pumpAndSettle();
+      expect(line(tester, size).value, '2');
+      await w.push(
+        tester,
+        AppRoutes.reportItem(w.ranch.id, 2026, 'food.food_plots'),
+      );
+      final field = find.byKey(ValueKey('item-text-$size'));
+      await tester.ensureVisible(field);
+      await tester.enterText(
+        find.descendant(of: field, matching: find.byType(TextField)),
+        '7',
+      );
+      await tester.tap(find.byKey(const ValueKey('item-editor-save')));
+      await tester.pumpAndSettle();
+      expect(line(tester, size).value, '7');
+      expect(line(tester, size).copiedFromYear, isNull);
     });
   });
 }
