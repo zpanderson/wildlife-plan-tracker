@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/details/entry_answers.dart';
 import 'package:wildlife_plan_tracker/core/domain/details/work_details.dart';
 
+import '../../../support/report_fixtures.dart' show bundledWorkDetails;
+
 DetailQuestion _question(
   String key,
   DetailKind? kind, {
@@ -158,5 +160,76 @@ void main() {
       4,
     );
     expect(unreadableAnswerCount(_details, {'water.planted': 'no'}), 0);
+  });
+
+  group('S11-3: what an entry\'s answers say', () {
+    test('S11-3: each answer is its label and its words in the file\'s '
+        'order, a hidden one left out; a label that asks takes no colon', () {
+      final said = EntryAnswers.of(bundledWorkDetails, {
+        'food_plot.crops': 'Milo, cowpeas',
+        'brush.method': '["chemical","dozer"]',
+        'brush.herbicide': 'Remedy',
+        // Hidden: the pattern isn't strips.
+        'brush.pattern': 'block',
+        'brush.strip_width': '20 ft',
+        'pond.cubic_yards': '1250.5',
+      })!;
+      expect(
+        said.text,
+        'How was the brush cleared? Dozer, Herbicide. Herbicide: Remedy. '
+        'Pattern: Block. Soil moved, cubic yards: 1,250.5. '
+        'What did you plant? Milo, cowpeas.',
+      );
+      expect(said.unreadLine, isNull);
+      expect(
+        [for (final a in said.read) a.question.detailKey],
+        [
+          'brush.method',
+          'brush.herbicide',
+          'brush.pattern',
+          'pond.cubic_yards',
+          'food_plot.crops',
+        ],
+      );
+    });
+
+    test('S11-3: answers this build can\'t read are one line, after those '
+        'it can', () {
+      EntryAnswers said(Map<String, String> answers) =>
+          EntryAnswers.of(bundledWorkDetails, answers)!;
+      final one = said({'laser.angle': '3'});
+      expect(one.read, isEmpty);
+      expect(one.unreadLine, '1 answer from a newer version of the app');
+      expect(one.text, '1 answer from a newer version of the app.');
+      expect(
+        said({'laser.angle': '3', 'brush.method': '["dozer","laser"]'}).text,
+        'How was the brush cleared? Dozer. '
+        '2 answers from a newer version of the app.',
+      );
+    });
+
+    test('S11-3: an answer that ends as a sentence gets no second period', () {
+      for (final (typed, text) in [
+        ('Milo.', 'What did you plant? Milo.'),
+        ('Milo?', 'What did you plant? Milo?'),
+        ('Milo!', 'What did you plant? Milo!'),
+        ('Milo', 'What did you plant? Milo.'),
+      ]) {
+        expect(
+          EntryAnswers.of(bundledWorkDetails, {'food_plot.crops': typed})!.text,
+          text,
+        );
+      }
+    });
+
+    test('S11-3: nothing to show is null: no answers, only hidden ones, or '
+        'no questions file', () {
+      expect(EntryAnswers.of(bundledWorkDetails, const {}), isNull);
+      expect(
+        EntryAnswers.of(bundledWorkDetails, {'brush.strip_width': '20 ft'}),
+        isNull,
+      );
+      expect(EntryAnswers.of(null, {'food_plot.crops': 'Milo'}), isNull);
+    });
   });
 }

@@ -15,6 +15,7 @@ import '../details/work_details.dart';
 import '../entry_rules.dart';
 import '../plan_rules.dart';
 import 'form_definition.dart';
+import 'setup_lines.dart';
 
 /// One line of the form to fill in, or several filled together: the boxes
 /// of one question, a box with its blank.
@@ -182,25 +183,15 @@ final class MissingDetails {
   }
 
   /// [item]'s lines about the year's setup, each once.
-  List<_Line> _setupLines(FormItem item, Iterable<PlannedPracticeInfo> worked) {
-    final fields = {
-      for (final field in _walk(item.fields)) field.fullKey: field,
-    };
-    final lines = <String, _Line>{};
-    for (final practice in worked) {
-      for (final asked
-          in questions.setFor(practice.catalogKey)?.yearFirst ??
-              const <YearLines>[]) {
-        final here = [for (final key in asked.fields) ?fields[key]];
-        if (here.isEmpty) continue;
-        lines.putIfAbsent(
-          here.first.fullKey,
-          () => _Line(here, asked.label, isSetup: true),
-        );
-      }
-    }
-    return lines.values.toList();
-  }
+  List<_Line> _setupLines(
+    FormItem item,
+    Iterable<PlannedPracticeInfo> worked,
+  ) => [
+    for (final line in setupLinesOf(item, [
+      for (final practice in worked) ?questions.setFor(practice.catalogKey),
+    ]))
+      _Line([...line.fields], line.words, isSetup: true),
+  ];
 
   /// The entries of [work] with a question to answer, practice by practice,
   /// each in date order. Call it once every item's [linesOf] is worked out:

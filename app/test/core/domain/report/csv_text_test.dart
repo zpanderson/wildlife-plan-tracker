@@ -17,7 +17,8 @@ const _header =
     'Cost (USD),Performed by,Map features,Logged on site,Logged latitude,'
     'Logged longitude,Logged accuracy (m),Notes,Photos,Documents,'
     'Entered late,Plan version,Logged at (UTC),Last changed at (UTC),'
-    'Entry ID';
+    // S11-3 (2026-12-23): one new last column.
+    'Entry ID,Details';
 
 ExportedEntry _entry({
   String? practice = 'Brush management',
@@ -29,6 +30,7 @@ ExportedEntry _entry({
   bool? onSite = false,
   double? longitude = -98.6798765432,
   Iterable<String> features = const ['Feeder 1', 'Gate'],
+  String? details,
 }) => ExportedEntry(
   id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
   startDate: DateTime.utc(2026, 3, 1),
@@ -53,6 +55,7 @@ ExportedEntry _entry({
   planVersionNumber: 2,
   createdAt: DateTime.utc(2026, 3, 1, 23, 59, 59, 999, 999),
   updatedAt: DateTime.utc(2027, 1, 2, 3, 4, 5, 6),
+  details: details,
 );
 
 /// The cells of the one data line of [text], split by hand: the text
@@ -79,8 +82,32 @@ void main() {
         '2026-03-01,2026-03-04,Habitat control,Brush management,Planned,'
         '1234.5,acres,6,1234.56,,Feeder 1; Gate,No,30.75,-98.6798765432,'
         '4.25,,3,0,Yes,2,2026-03-01T23:59:59.999Z,2027-01-02T03:04:05.006Z,'
-        'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        // S11-3 (2026-12-23): then "Details", blank with no answers.
+        'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee,',
       );
+    });
+
+    test('S11-3: "Details" is the last cell, with quotes, commas, line '
+        'breaks and a formula start escaped as in the notes; every cell '
+        'before it is as without it', () {
+      final without = _row(csvText(entryColumns, [_entry()]));
+      for (final (details, cell) in [
+        (
+          'What did you plant? Milo, cowpeas.',
+          '"What did you plant? Milo, cowpeas."',
+        ),
+        ('Fertilized? Yes.', 'Fertilized? Yes.'),
+        ('Rate: 2" deep.', '"Rate: 2"" deep."'),
+        ('Rate: one\ntwo.', '"Rate: one\ntwo."'),
+        ('Rate: one\r\ntwo.', '"Rate: one\r\ntwo."'),
+        ('=1+1', "'=1+1"),
+      ]) {
+        expect(
+          _row(csvText(entryColumns, [_entry(details: details)])),
+          '$without$cell',
+          reason: details,
+        );
+      }
     });
 
     test('S06-3 AC3: given no rows, it is the byte order mark, the header '
@@ -345,7 +372,7 @@ void main() {
 
     test('QA S06-3 AC3, AC4 (round 1): rows full of commas, quotes, CR, LF, '
         'CRLF, edge spaces and tabs, formula starts, accents, emoji and a '
-        '2,000-character note read back by an RFC 4180 reader as 23 cells '
+        '2,000-character note read back by an RFC 4180 reader as 24 cells '
         'each, every text cell exactly its guarded raw value', () {
       final nasty = [
         'a,b',
@@ -378,6 +405,7 @@ void main() {
             practice: nasty[(i + 3) % nasty.length],
             performedBy: nasty[(i + 7) % nasty.length],
             features: [text, nasty[(i + 11) % nasty.length]],
+            details: nasty[(i + 5) % nasty.length],
           ),
       ];
       final text = csvText(entryColumns, entries);
@@ -396,7 +424,8 @@ void main() {
       expect(records.first, [for (final c in entryColumns) c.header]);
       for (final (i, entry) in entries.indexed) {
         final cells = records[i + 1];
-        expect(cells, hasLength(23), reason: 'row $i');
+        // S11-3 (2026-12-23): was 23, before "Details".
+        expect(cells, hasLength(24), reason: 'row $i');
         for (final (j, column) in entryColumns.indexed) {
           final raw = column.value(entry);
           final expected = raw == null
@@ -465,7 +494,7 @@ void main() {
         row,
         '2026-12-31,2027-01-01,Census counts,,Unplanned,0,head,-1.5,-0.05,,,Yes,'
         '-0.000001,-180,0,,0,0,No,,2026-12-31T23:30:00.250Z,'
-        '2027-01-01T00:00:00.001Z,id',
+        '2027-01-01T00:00:00.001Z,id,',
       );
     });
   });

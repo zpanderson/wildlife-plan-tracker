@@ -35,6 +35,12 @@ const _version1 = <(String, ColumnType)>[
   ('Entry ID', ColumnType.text),
 ];
 
+/// The columns added after version 1, in the order they came.
+const _added = [
+  // S11-3 (2026-12-23).
+  ('Details', ColumnType.text),
+];
+
 /// Whether [current] keeps [version1] as its prefix: the only change
 /// allowed is a column added at the end.
 bool _keepsVersion1(
@@ -61,6 +67,7 @@ ExportedEntry _entry({
   bool late = false,
   int? planVersion = 2,
   DateTime? created,
+  String? details,
 }) => ExportedEntry(
   id: id,
   startDate: start ?? DateTime.utc(2026, 3, 1),
@@ -85,6 +92,7 @@ ExportedEntry _entry({
   planVersionNumber: planVersion,
   createdAt: created ?? DateTime.utc(2026, 3, 1, 23, 59, 59, 999),
   updatedAt: DateTime.utc(2026, 3, 2, 0, 0, 0, 1),
+  details: details,
 );
 
 /// [entry]'s value under the column headed [header].
@@ -95,8 +103,12 @@ void main() {
   group('S06-3 AC1: the entries\' columns, version 1', () {
     test('S06-3 AC1: version 1 is design 6.9\'s 23 columns with their '
         'headers, types and order', () {
-      expect(entryColumns, hasLength(23));
-      expect([for (final c in entryColumns) (c.header, c.type)], _version1);
+      // S11-3 (2026-12-23): "Details" came after them, as D54 allows.
+      expect(_version1, hasLength(23));
+      expect(
+        [for (final c in entryColumns) (c.header, c.type)],
+        [..._version1, ..._added],
+      );
       expect(
         entryColumns
             .where((c) => c.fractionDigits != null)
@@ -123,8 +135,8 @@ void main() {
           (e) => e.practice,
         );
       final moved = [...entryColumns]
-        ..insert(0, entryColumns[22])
-        ..removeLast();
+        ..removeAt(22)
+        ..insert(0, entryColumns[22]);
       final removed = [...entryColumns]..removeAt(10);
       final retyped = [...entryColumns]
         ..[19] = ExportColumn<ExportedEntry>(
@@ -146,6 +158,16 @@ void main() {
       ]) {
         expect(_keepsVersion1(list, _version1), isFalse, reason: name);
       }
+    });
+
+    test('S11-3: "Details" is the last column, after "Entry ID", and gives '
+        'the entry\'s text; null with no answers', () {
+      expect(entryColumns[22].header, 'Entry ID');
+      expect(entryColumns[23].header, 'Details');
+      expect(entryColumns, hasLength(24));
+      const text = 'What did you plant? Milo, cowpeas.';
+      expect(_value(_entry(details: text), 'Details'), text);
+      expect(_value(_entry(), 'Details'), isNull);
     });
 
     test('S06-3 AC1: the list can\'t be changed at run time', () {

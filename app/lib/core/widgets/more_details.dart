@@ -70,6 +70,8 @@ const moreDetailsLabel = 'More details';
 /// when it turns true (a field under it holds a value when the form
 /// opens, S08-4 L2); the user can still close it. While [forceOpen] (a
 /// field under it has an error) it stays open and a tap doesn't close it.
+/// Each change of [openRequest] opens it (S11-2: the form filled a field
+/// under it), and the user can close it again.
 /// A setting that can't be read or written leaves it closed and the tap
 /// still works.
 class RememberedMoreDetails extends ConsumerStatefulWidget {
@@ -79,6 +81,7 @@ class RememberedMoreDetails extends ConsumerStatefulWidget {
     required this.children,
     this.openAtStart = false,
     this.forceOpen = false,
+    this.openRequest = 0,
     this.label = moreDetailsLabel,
     this.toggleKey = const ValueKey('more-details'),
     this.fieldsKey = const ValueKey('more-details-fields'),
@@ -88,6 +91,7 @@ class RememberedMoreDetails extends ConsumerStatefulWidget {
   final List<Widget> children;
   final bool openAtStart;
   final bool forceOpen;
+  final int openRequest;
   final String label;
   final Key toggleKey;
   final Key fieldsKey;
@@ -116,6 +120,7 @@ class _RememberedMoreDetailsState extends ConsumerState<RememberedMoreDetails> {
   void didUpdateWidget(RememberedMoreDetails old) {
     super.didUpdateWidget(old);
     if (widget.openAtStart && !old.openAtStart) _open = true;
+    if (widget.openRequest != old.openRequest) _open = true;
   }
 
   Future<void> _read() async {

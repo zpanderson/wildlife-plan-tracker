@@ -9,6 +9,7 @@ import '../../core/app/census_providers.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/catalog/catalog_provider.dart';
 import '../../core/catalog/work_details_provider.dart';
 import '../../core/data/attachment_service.dart' show DocumentChanges;
 import '../../core/data/census_service.dart';
@@ -32,6 +33,7 @@ import '../../core/domain/census/census_texts.dart';
 import '../../core/domain/document_kind.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
+import '../../core/domain/details/last_time.dart';
 import '../../core/domain/details/work_details.dart';
 import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
@@ -67,6 +69,7 @@ import 'detail_questions.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
+import 'setup_row.dart';
 import '../../core/widgets/destructive.dart';
 
 /// The "Log work" form (S01-11 AC3–AC11): for the planned practice
@@ -534,6 +537,9 @@ class _EntryFormState extends ConsumerState<_EntryForm>
 
   /// Whether "More details" is open (S07-7 AC6).
   var _moreOpen = false;
+
+  /// Opens the plain form's "More details" when it changes (S11-2).
+  var _openMoreRequest = 0;
 
   /// The amount as the form last proposed it, as shown: a harvest's
   /// "Counts as" follows its number harvested while it still holds this
@@ -1128,6 +1134,18 @@ class _EntryFormState extends ConsumerState<_EntryForm>
   }
 
   String? _error(EntryField field) => _validate()[field];
+
+  /// "Use these" (S11-2): the questions hold what [last] says, and "More
+  /// details" opens when one under it was filled. Nothing else of that
+  /// entry is copied.
+  void _useLastTime(LastTime last) {
+    _answers.fill(last.values);
+    if (!_answers.foldedHaveValue) return;
+    setState(() {
+      _moreOpen = true;
+      _openMoreRequest++;
+    });
+  }
 
   void _setStart(DateTime day) {
     _start = day;
@@ -1795,6 +1813,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     FieldWarning? warning,
   ) {
     final part = _part;
+    // S11-4: what the amount counts; the warning takes its place.
+    final help = ref
+        .watch(catalogProvider)
+        .value
+        ?.amountHelpOf(practice?.catalogKey, practice?.unit);
     final amount = practice != null
         ? TextFormField(
             autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -1824,6 +1847,9 @@ class _EntryFormState extends ConsumerState<_EntryForm>
                         ),
                   floatingLabelBehavior: FloatingLabelBehavior.always,
                   helper: warning,
+                  helperText: warning == null ? help : null,
+                  helperMaxLines: fieldHelpMaxLines,
+                  errorMaxLines: fieldHelpMaxLines,
                 ),
             onChanged: _amountChanged,
             validator: (_) => _error(EntryField.amount),
@@ -1902,10 +1928,23 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       textCapitalization: TextCapitalization.sentences,
     );
     // S03-16 AC1: below "Location on map".
-    final photos = PhotoSection(
-      items: _photos.items,
-      onOpen: _openPhoto,
-      onAdd: _addPhotos,
+    // S11-1: with the year's setup, of the entry's year, under them.
+    final photos = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _gap(
+          PhotoSection(
+            items: _photos.items,
+            onOpen: _openPhoto,
+            onAdd: _addPhotos,
+          ),
+        ),
+        SetupRow(
+          propertyId: widget.propertyId,
+          year: _start.year,
+          set: widget.details,
+        ),
+      ],
     );
     // S03-18 AC1: below "Photos"; changes apply with Save.
     final receipts = DocumentsSection(
@@ -1931,9 +1970,21 @@ class _EntryFormState extends ConsumerState<_EntryForm>
       ],
     );
     // S10-4: the first questions, and the folded ones.
-    final details = DetailQuestionsView(
-      answers: _answers,
-      place: DetailAsk.first,
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // S11-2: "Same as Apr 20, 2025?".
+        LastTimeOffer(
+          answers: _answers,
+          propertyId: widget.propertyId,
+          practiceKey: practice?.practiceKey,
+          date: _start,
+          entryId: widget.saved?.id,
+          createdAt: widget.saved?.createdAt,
+          onUse: _useLastTime,
+        ),
+        DetailQuestionsView(answers: _answers, place: DetailAsk.first),
+      ],
     );
     final foldedDetails = DetailQuestionsView(
       answers: _answers,
@@ -2020,7 +2071,7 @@ class _EntryFormState extends ConsumerState<_EntryForm>
             performedBy: _gap(performedBy),
             notes: _gap(notes),
             locationOnMap: _gap(_locationOnMap()),
-            photos: _gap(photos),
+            photos: photos,
             moreDetails: moreDetailsWith(const []),
             moreDetailsWith: moreDetailsWith,
             takePhoto: () =>
@@ -2040,11 +2091,12 @@ class _EntryFormState extends ConsumerState<_EntryForm>
         _gap(amount),
         details,
         _gap(notes),
-        _gap(photos),
+        photos,
         RememberedMoreDetails(
           form: logWorkMoreDetailsForm,
           openAtStart: _plainMoreHasValue,
           forceOpen: _plainMoreHasError,
+          openRequest: _openMoreRequest,
           children: [
             foldedDetails,
             _gap(hours),

@@ -148,6 +148,7 @@ DetailQuestion _question(
     label: _text(json, 'label', where),
     ask: ask,
     hint: _optionalText(json, 'hint', where),
+    help: readHelp(json['help']),
     options: kind == DetailKind.choice || kind == DetailKind.choices
         ? _options(json, where)
         : const [],

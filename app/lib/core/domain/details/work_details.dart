@@ -91,6 +91,7 @@ final class DetailQuestion {
     required this.label,
     required this.ask,
     this.hint,
+    this.help,
     List<DetailOption> options = const [],
     this.showWhen,
   }) : options = List.unmodifiable(
@@ -113,6 +114,10 @@ final class DetailQuestion {
 
   /// An example shown in the empty field.
   final String? hint;
+
+  /// One short sentence saying what to put in it, always in view under the
+  /// control (S11-4); null when the label says enough.
+  final String? help;
 
   /// Where it shows. A question an option reveals shows where the question
   /// that reveals it does.

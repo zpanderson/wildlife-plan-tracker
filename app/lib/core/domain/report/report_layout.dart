@@ -10,8 +10,8 @@
 /// the finished pages (a section's first page in the index, the footer's
 /// "Page 12 of 38") and the photos' pictures.
 ///
-/// **The layout rule (D53).** Text a person can make long (notes, captions,
-/// descriptions, file names, lists of map features) is a [ReportParagraph]:
+/// **The layout rule (D53).** Text a person can make long (notes, answers about
+/// a job, captions, descriptions, file names, lists of map features) is a [ReportParagraph]:
 /// a block of its own, one per paragraph, which the renderer puts straight
 /// into the page list, so it can cross a page. Every other block holds only
 /// values of 200 characters or fewer in its [ReportBlock.cells] (a row, a
@@ -920,6 +920,8 @@ final class _ReportLayouter {
         blocks
           ..add(const ReportGap(3))
           ..add(_paragraph(entryLineText(entry), style: ReportTextStyle.strong))
+          // What was said about the job (S11-3), then the notes.
+          ..addAll(_paragraphs(entry.exported.details, indent: entryIndent))
           ..addAll(_paragraphs(entry.entry.notes, indent: entryIndent));
         final photos = entry.photos;
         for (var i = 0; i < photos.length; i += thumbnailsPerRow) {

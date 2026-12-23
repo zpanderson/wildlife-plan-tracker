@@ -1,23 +1,38 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_theme.dart';
 import '../../core/data/entry_service.dart' show DetailChanges;
 import '../../core/domain/details/detail_values.dart';
 import '../../core/domain/details/entry_answers.dart';
+import '../../core/domain/details/last_time.dart';
 import '../../core/domain/details/work_details.dart';
 import '../../core/widgets/action_bar.dart';
+import 'entry_providers.dart';
 
 /// The most options a question shows as chips; with more, a row opens them
 /// as a checklist (S10-4; log details design 6.7).
 const maxDetailChips = 6;
+
+/// The most lines a field's help, or the error in its place, takes (S11-4):
+/// enough for the files' longest at 2.0x text on a 320 dp phone.
+const fieldHelpMaxLines = 20;
+
+/// The style of help that isn't a field's own: that of a field's.
+TextStyle? _helpStyle(ThemeData theme) => theme.textTheme.bodySmall?.copyWith(
+  color: theme.colorScheme.onSurfaceVariant,
+);
 
 /// The words on Log work's questions (S10-4) that aren't the file's.
 abstract final class DetailQuestionTexts {
   /// The row of a question with a checklist, not answered yet.
   static const chooseAny = 'Choose any that apply';
   static const chooseOne = 'Choose one';
+
+  /// Fills the questions in from last time (S11-2).
+  static const useThese = 'Use these';
 
   /// Closes the checklist.
   static const done = 'Done';
@@ -109,6 +124,26 @@ class DetailAnswersController extends ChangeNotifier {
     return answers;
   }
 
+  /// Whether the entry has an answer, this build's to read or not; one that
+  /// Save would clear is none.
+  bool get hasAnswer {
+    final set = this.set;
+    final answers = _answers;
+    return (set == null ? answers : answersToSave(set, answers)).isNotEmpty;
+  }
+
+  /// "Use these" (S11-2): every question holds what [values] says, as
+  /// stored, and nothing else. For a form with no answer of its own.
+  void fill(Map<String, String> values) {
+    for (final question in _chosen.keys) {
+      _chosen[question] = values[question.detailKey];
+    }
+    for (final MapEntry(key: question, value: field) in _texts.entries) {
+      field.text = detailFieldText(question, values[question.detailKey]);
+    }
+    notifyListeners();
+  }
+
   /// The questions that show at [place] now, top to bottom, each followed
   /// by those its options reveal (design 6.7).
   List<DetailQuestion> shownAt(DetailAsk place) {
@@ -179,6 +214,94 @@ class DetailAnswersController extends ChangeNotifier {
   }
 }
 
+/// "Same as Apr 20, 2025? Milo" with "Use these" (S11-2; design 6.7), above
+/// the first question: what the practice's entry before this one says. It
+/// shows only while this entry has no answer, and fills nothing until
+/// tapped; [onUse] then has the form fill it in.
+class LastTimeOffer extends ConsumerWidget {
+  const LastTimeOffer({
+    super.key,
+    required this.answers,
+    required this.propertyId,
+    required this.practiceKey,
+    required this.date,
+    this.entryId,
+    this.createdAt,
+    required this.onUse,
+  });
+
+  final DetailAnswersController answers;
+  final String propertyId;
+
+  /// Null for unplanned work, which has no last time.
+  final String? practiceKey;
+
+  /// The entry's date as the form has it now.
+  final DateTime date;
+
+  /// The edited entry's id and when it was logged; null for new work.
+  final String? entryId;
+  final DateTime? createdAt;
+  final void Function(LastTime last) onUse;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final set = answers.set;
+    final practiceKey = this.practiceKey;
+    if (set == null || set.questions.isEmpty || practiceKey == null) {
+      return const SizedBox.shrink();
+    }
+    final work = ref
+        .watch(
+          answeredWorkProvider((
+            propertyId: propertyId,
+            practiceKey: practiceKey,
+          )),
+        )
+        .value;
+    final last = work == null
+        ? null
+        : lastTime(
+            set,
+            work,
+            date: date,
+            entryId: entryId,
+            createdAt: createdAt,
+          );
+    if (last == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: answers,
+      builder: (context, _) {
+        if (answers.hasAnswer) return const SizedBox.shrink();
+        // The button is beside the words when both fit, else under them.
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.s),
+          child: Wrap(
+            key: const ValueKey('last-time'),
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.s,
+            children: [
+              Text(last.text, style: Theme.of(context).secondaryText),
+              TextButton(
+                key: const ValueKey('last-time-use'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(
+                    AppSpace.minTarget,
+                    AppSpace.minTarget,
+                  ),
+                ),
+                onPressed: () => onUse(last),
+                child: const Text(DetailQuestionTexts.useThese),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// The questions of [answers] at [place] (S10-4; design 6.7): under the
 /// amount, or first under "More details". Nothing when there are none.
 /// Nothing here is required; only a value's own shape is checked (6.10).
@@ -211,7 +334,8 @@ class DetailQuestionsView extends StatelessWidget {
 
 /// One question: its words, then its field, its chips or the row that opens
 /// its checklist. The words are above the control for every kind, so a long
-/// question wraps rather than being cut in a field's border.
+/// question wraps rather than being cut in a field's border. Its help, if
+/// it has any, is under the control (S11-4).
 class _QuestionView extends StatelessWidget {
   const _QuestionView({required this.answers, required this.question});
 
@@ -220,28 +344,44 @@ class _QuestionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final help = question.help;
+    final asChips = switch (question.kind) {
+      DetailKind.yesNo ||
+      DetailKind.choice ||
+      DetailKind.choices => question.options.length <= maxDetailChips,
+      DetailKind.text || DetailKind.number || null => false,
+    };
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.labelGap),
-          child: Text(question.label, style: Theme.of(context).labelText),
+          child: Text(
+            question.label,
+            style: Theme.of(context).labelText,
+            // Chips' help is heard with the question, before them.
+            semanticsLabel: asChips && help != null
+                ? '${question.label}\n$help'
+                : null,
+          ),
         ),
         switch (question.kind) {
           DetailKind.text || DetailKind.number || null => _field(),
-          _ when question.options.length > maxDetailChips => _row(context),
+          _ when !asChips => _row(context),
           _ => _chips(),
         },
+        if (asChips && help != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xs),
+            child: ExcludeSemantics(
+              child: Text(help, style: _helpStyle(Theme.of(context))),
+            ),
+          ),
       ],
     );
-    return switch (question.kind) {
-      // Chips are each their own button under the question.
-      DetailKind.yesNo || DetailKind.choice || DetailKind.choices
-          when question.options.length <= maxDetailChips =>
-        content,
-      // A screen reader hears the question with its field or its row.
-      _ => MergeSemantics(child: content),
-    };
+    // Chips are each their own button under the question. A screen reader
+    // hears the question with its field or its row, and the help too.
+    return asChips ? content : MergeSemantics(child: content);
   }
 
   Widget _field() {
@@ -251,8 +391,10 @@ class _QuestionView extends StatelessWidget {
       controller: answers.textOf(question),
       decoration: InputDecoration(
         hintText: question.hint,
+        helperText: question.help,
+        helperMaxLines: fieldHelpMaxLines,
         border: const OutlineInputBorder(),
-        errorMaxLines: 3,
+        errorMaxLines: fieldHelpMaxLines,
       ),
       validator: (text) => detailInputError(question, text ?? ''),
       onChanged: (_) => answers.typed(),
@@ -326,9 +468,11 @@ class _QuestionView extends StatelessWidget {
       ),
       borderRadius: BorderRadius.circular(4),
       child: InputDecorator(
-        decoration: const InputDecoration(
-          border: OutlineInputBorder(),
-          suffixIcon: Icon(Icons.chevron_right),
+        decoration: InputDecoration(
+          helperText: question.help,
+          helperMaxLines: fieldHelpMaxLines,
+          border: const OutlineInputBorder(),
+          suffixIcon: const Icon(Icons.chevron_right),
         ),
         child: Text(
           text ?? _unanswered(question),
@@ -407,6 +551,17 @@ class DetailChecklistSheet extends StatelessWidget {
                         style: Theme.of(context).screenTitleText,
                       ),
                     ),
+                    // Here too (S11-4): it explains the options' words.
+                    if (question.help case final help?)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpace.xl,
+                          0,
+                          AppSpace.xl,
+                          AppSpace.s,
+                        ),
+                        child: Text(help, style: _helpStyle(Theme.of(context))),
+                      ),
                     for (final option in question.options)
                       CheckboxListTile(
                         key: ValueKey(

@@ -45,6 +45,12 @@ DateTime? parseIsoDate(String text) {
 bool isCleanText(String text) =>
     text.isNotEmpty && text.trim() == text && !text.contains(RegExp(r'\s{2}'));
 
+/// The optional help text [value] of a field (S11-4), or null when it is
+/// missing or anything but clean text: help this build can't read is left
+/// out, and the file still loads.
+String? readHelp(Object? value) =>
+    value is String && isCleanText(value) ? value : null;
+
 /// Values that stand for "no value" and must be stored as null instead.
 const placeholderValues = {'n/a', 'na', 'none', 'unknown', 'tbd', '-', '--'};
 

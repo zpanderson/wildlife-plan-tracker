@@ -33,6 +33,10 @@
 // saved count does the same with its route changed; and a plain entry's
 // Save, which D07-4's fix left as it was (observation 24, as built).
 //
+// QA Sprint 11 round 1 (2026-12-23): S11-1, S11-2 and S11-4 on one form:
+// last time's answers used, the setup row's editor saved over the unsaved
+// form, then the entry saved, on Log work, Edit entry and a census form.
+//
 // 2026-12-17 (developer, S07-25): the "(as built, observation 17)" test of a
 // census entry stored with a date range is deleted (T3); S07-25's tests in
 // `census/census_form_test.dart` take its place (the end date is kept).
@@ -57,6 +61,7 @@ import 'package:wildlife_plan_tracker/core/data/census_fields.dart'
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/entry_detail_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart'
     show EntryFields;
@@ -76,9 +81,13 @@ import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 import '../../support/census_form_helpers.dart';
 import '../../support/count_form_helpers.dart'
     show CountRanch, chooseRoute, linksOf, routeChoice;
+import '../../support/discard_helpers.dart' show pageBackDiscarding;
+import '../../support/food_plot_year.dart'
+    show answerJob, cropsKey, foodPlotField, foodPlotPractices;
 import '../../support/harvest_helpers.dart'
     show HarvestRanch, harvestDetails, harvestField, openMoreDetails, typeInto;
 import '../../support/home_helpers.dart' show useTallScreen;
+import '../../support/report_review_helpers.dart' show ReviewWorld;
 import '../../support/schedule_helpers.dart';
 import '../../support/tally_helpers.dart'
     show activeRun, startCountingButton, tally;
@@ -851,6 +860,194 @@ void main() {
       );
       // As built: the south feeder's link is removed (D41 wants it kept).
       expect(await linksOf(ranch, entry.id), {ranch.feeder.id});
+    });
+  });
+
+  group('QA S11-1, S11-2, S11-4 (round 1): one entry with all of it', () {
+    final row = find.byKey(const ValueKey('setup-row'));
+    final useThese = find.byKey(const ValueKey('last-time-use'));
+    final editorSave = find.byKey(const ValueKey('item-editor-save'));
+    final useEarlier = find.byKey(const ValueKey('item-use-earlier'));
+    final crops = find.descendant(
+      of: find.byKey(const ValueKey('detail-$cropsKey')),
+      matching: find.byType(TextFormField),
+    );
+    Finder labeled(String label) => find.widgetWithText(TextFormField, label);
+    String textOf(WidgetTester tester, Finder field) =>
+        tester.widget<TextFormField>(field).controller!.text;
+    String rowText(WidgetTester tester) => tester
+        .widget<Text>(find.descendant(of: row, matching: find.byType(Text)))
+        .data!;
+
+    Future<void> type(WidgetTester tester, Finder field, String text) async {
+      await tester.ensureVisible(field);
+      await tester.enterText(field, text);
+      await tester.pumpAndSettle();
+    }
+
+    Future<Map<String, String>> answersOf(ReviewWorld w, String id) async =>
+        (await EntryDetailRepository(
+          w.app.db,
+          clock: w.app.clock,
+          currentUserId: () async => 'local:test-user',
+        ).forEntries([id]))[id] ??
+        const {};
+
+    /// Home Ranch with last year's planting of 7 acres, its answer and its
+    /// setup, pumped at Home.
+    Future<(ReviewWorld, PlannedPractice, LogEntry)> lastYear(
+      WidgetTester tester,
+    ) async {
+      final w = ReviewWorld();
+      w.ranch = await w.app.addProperty('Home Ranch');
+      await w.app.setLastProperty(w.ranch.id);
+      final (_, practices) = await w.app.addPlan(
+        w.ranch.id,
+        startYear: 2025,
+        practices: foodPlotPractices,
+      );
+      final old = await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: practices.first,
+        date: DateTime.utc(2025, 12, 31),
+        amount: 7,
+      );
+      await answerJob(w.app, old.id, 'Milo, cowpeas');
+      await w.answer(2025, {
+        foodPlotField('size'): '7',
+        foodPlotField('fenced'): 'no',
+        foodPlotField('irrigated'): 'yes',
+      });
+      await w.pump(tester);
+      return (w, practices.first, old);
+    }
+
+    testWidgets('QA S11-1, S11-2, S11-4 (round 1): Log work, then Edit entry, '
+        'with last time used and the setup saved in between: each Save writes '
+        'its own part only and nothing typed is lost', (tester) async {
+      final (w, practice, old) = await lastYear(tester);
+      await pushTo(tester, AppRoutes.logPractice(practice.practiceKey));
+      expect(find.text('Same as Dec 31, 2025? Milo, cowpeas'), findsOneWidget);
+      expect(find.text('List everything in the mix.'), findsOneWidget);
+      expect(rowText(tester), endsWith('in 2026 · 0 of 3 answered'));
+      await type(tester, labeled('Acres'), '2');
+      await type(tester, labeled('Notes'), 'North plot');
+      await tapShown(tester, useThese);
+      await type(tester, crops, 'Milo, cowpeas, lablab');
+
+      await tapShown(tester, row);
+      await tapShown(tester, useEarlier);
+      await tester.tap(editorSave);
+      await tester.pumpAndSettle();
+      expect(await liveEntries(w.app), hasLength(1), reason: 'not saved yet');
+      expect(rowText(tester), endsWith('in 2026 · 3 of 3 answered'));
+      expect(textOf(tester, labeled('Acres')), '2');
+      expect(textOf(tester, labeled('Notes')), 'North plot');
+      expect(textOf(tester, crops), 'Milo, cowpeas, lablab');
+
+      await tapSave(tester);
+      expect(_logForm, findsNothing);
+      final added = (await liveEntries(w.app))
+          .singleWhere((e) => e.id != old.id);
+      expect((added.amount, added.notes), (2, 'North plot'));
+      expect(await answersOf(w, added.id), {cropsKey: 'Milo, cowpeas, lablab'});
+      expect(await answersOf(w, old.id), {cropsKey: 'Milo, cowpeas'});
+      final setup = {
+        foodPlotField('size'): ('7', 2025),
+        foodPlotField('fenced'): ('no', 2025),
+        foodPlotField('irrigated'): ('yes', 2025),
+      };
+      expect(await w.storedAnswers(2026), setup);
+
+      // Edit entry: the setup's Save writes the setup; the entry's changes
+      // are then discarded.
+      await pushTo(tester, AppRoutes.editEntry(added.id));
+      expect(useThese, findsNothing, reason: 'it has an answer');
+      await type(tester, crops, '');
+      await tapShown(tester, useThese);
+      expect(textOf(tester, crops), 'Milo, cowpeas');
+      await tapShown(tester, row);
+      expect(useEarlier, findsNothing, reason: '2026 has answers now');
+      await tapShown(
+        tester,
+        find.byKey(ValueKey('item-choice-${foodPlotField('fenced-yes')}')),
+      );
+      await tester.tap(editorSave);
+      await tester.pumpAndSettle();
+      expect(textOf(tester, crops), 'Milo, cowpeas');
+      await pageBackDiscarding(tester);
+      expect(await answersOf(w, added.id), {cropsKey: 'Milo, cowpeas, lablab'});
+      expect(await w.storedAnswers(2026), {
+        ...setup,
+        foodPlotField('fenced'): ('yes', null),
+      });
+    });
+
+    testWidgets('QA S11-1, S11-2, S11-4 (round 1): a stand count with animals '
+        'typed keeps them over the setup; a nongame survey takes last time '
+        'with its counts typed; each saves its own', (tester) async {
+      final w = ReviewWorld();
+      w.ranch = await w.app.addProperty('Home Ranch');
+      await w.app.setLastProperty(w.ranch.id);
+      final (_, practices) = await w.app.addPlan(
+        w.ranch.id,
+        startYear: 2025,
+        practices: [
+          censusPractice('Stand counts', catalogKey: 'stand_counts'),
+          censusPractice('Songbirds', catalogKey: 'nongame_species_surveys'),
+        ],
+      );
+      final old = await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: practices[1],
+        date: DateTime.utc(2025, 5, 1),
+        amount: 1,
+      );
+      await answerJob(w.app, old.id, 'Listened', key: 'nongame.method');
+      await w.pump(tester);
+
+      // The stand count.
+      await pushTo(tester, AppRoutes.logPractice(practices[0].practiceKey));
+      await addOtherSurvey(tester);
+      if (countCell(deerDoes).evaluate().isEmpty) {
+        await countSpecies(tester, deerDoes.speciesKey);
+      }
+      await enterCount(tester, deerDoes, '4');
+      await type(tester, labeled('Notes'), 'East stand');
+      await tapShown(tester, row);
+      final stands = find.descendant(
+        of: find.byType(Scaffold).last,
+        matching: find.byType(TextFormField),
+      );
+      await type(tester, stands.first, '3');
+      await tester.tap(editorSave);
+      await tester.pumpAndSettle();
+      expect(rowText(tester), endsWith('1 of 1 answered'));
+      expect(find.text('East stand'), findsOneWidget);
+      await tapSave(tester);
+      final stand = (await liveEntries(w.app))
+          .singleWhere((e) => e.practiceKey == practices[0].practiceKey);
+      expect(stand.notes, 'East stand');
+      final survey = (await surveysOf(w.app, stand.id)).single;
+      expect(await countsOf(w.app, survey.id), {deerDoes: 4});
+      expect((await w.storedAnswers(2026)).values, [('3', null)]);
+
+      // The nongame survey.
+      await pushTo(tester, AppRoutes.logPractice(practices[1].practiceKey));
+      await addOtherSurvey(tester);
+      if (countCell(deerDoes).evaluate().isEmpty) {
+        await countSpecies(tester, deerDoes.speciesKey);
+      }
+      await enterCount(tester, deerDoes, '2');
+      expect(row, findsNothing);
+      await tapShown(tester, useThese);
+      await tapSave(tester);
+      final songbirds = (await liveEntries(w.app)).singleWhere(
+        (e) => e.practiceKey == practices[1].practiceKey && e.id != old.id,
+      );
+      expect(await answersOf(w, songbirds.id), {'nongame.method': 'Listened'});
+      final second = (await surveysOf(w.app, songbirds.id)).single;
+      expect(await countsOf(w.app, second.id), {deerDoes: 2});
     });
   });
 }

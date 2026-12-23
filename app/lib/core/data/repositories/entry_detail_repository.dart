@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/details/detail_values.dart';
+import '../../domain/details/last_time.dart';
 import '../../domain/details/work_details.dart';
 import '../../domain/ids.dart';
 import '../../domain/write_refusal.dart';
@@ -90,6 +91,42 @@ class EntryDetailRepository extends StampedRepository {
       details.addAll(_byEntry(await _answered(some).get()));
     }
     return details;
+  }
+
+  /// Property [propertyId]'s live entries of practice [practiceKey] that
+  /// have an answer (S11-2), in no order; emitted again whenever one
+  /// changes. Which of them is "last time" is `lastTime`'s to say.
+  Stream<List<AnsweredWork>> watchAnsweredWork(
+    String propertyId,
+    String practiceKey,
+  ) {
+    final d = db.entryDetails;
+    final e = db.logEntries;
+    final query =
+        db.select(d).join([innerJoin(e, e.id.equalsExp(d.logEntryId))])
+          ..where(
+            e.propertyId.equals(propertyId) &
+                e.practiceKey.equals(practiceKey) &
+                e.deletedAt.isNull() &
+                d.deletedAt.isNull() &
+                d.value.isNotNull(),
+          )
+          ..orderBy([OrderingTerm.asc(d.updatedAt), OrderingTerm.asc(d.id)]);
+    return query.watch().map((rows) {
+      final entries = {
+        for (final row in rows) row.readTable(e).id: row.readTable(e),
+      };
+      final answers = _byEntry([for (final row in rows) row.readTable(d)]);
+      return [
+        for (final entry in entries.values)
+          AnsweredWork(
+            entryId: entry.id,
+            date: entry.startDate,
+            createdAt: entry.createdAt,
+            answers: answers[entry.id]!,
+          ),
+      ];
+    });
   }
 
   /// The live, answered rows of [entryIds]. Of two rows for one question

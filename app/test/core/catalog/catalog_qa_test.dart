@@ -81,8 +81,10 @@ void main() {
     // S06-16 AC1: version 5 adds two practices, on 2026-12-10.
     // S08-9 (2026-12-21): version 6 adds `countWord` to every practice
     // counted `each`, and to no other.
-    expect(doc['version'], 6);
-    expect(doc['updated'], '2026-12-21');
+    // S11-4 (2026-12-23): version 7 adds `amountHelp` to every practice
+    // counted `each` or `head`, and to the two counted in miles of fence.
+    expect(doc['version'], 7);
+    expect(doc['updated'], '2026-12-23');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
         'key',
@@ -90,6 +92,7 @@ void main() {
         'name',
         'defaultUnit',
         if (p['defaultUnit'] == 'each') 'countWord',
+        if (p['defaultUnit'] case 'each' || 'head' || 'miles') 'amountHelp',
         'defaultWindow',
         'defaultFrequency',
         'tpwdRef',
