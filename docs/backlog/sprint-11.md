@@ -17,6 +17,7 @@ that reads or prints a date). CI runs the full suite.
 | S11-1 "About your …" on Log work (S10-7) | M | §6.7 | Dev 1 | Todo |
 | S11-2 "Same as last time?" (S10-8) | S | §6.7 | Dev 1 | Todo |
 | S11-3 Details in Work by activity and the CSV (S10-9) | M | §6.9 | Dev 2 | Todo |
+| S11-4 Every unclear field says what to put in it (O91) | M | O91; below | Texts: main session. Code: Dev 1, after S11-2 | Todo |
 
 ### S11-1 "About your …" on Log work
 
@@ -57,6 +58,22 @@ that reads or prints a date). CI runs the full suite.
 3. The block and the column show what the Entry screen shows, from the same
    function: hidden answers left out, an unreadable one as its one line.
    [unit]
+
+### S11-4 Every unclear field says what to put in it (O91)
+
+The help is always in view, under the field, in one short sentence. A phone
+shows a tooltip only on a long press, which nobody finds.
+
+1. A question's `help` in `work_details.json` shows under its field, chips or
+   checklist row, and is read with it by a screen reader. A question without
+   `help` looks as it does today. [widget]
+2. The amount has help too, by practice, where its label alone doesn't say
+   what to count ("Surveys", "Checks"). [widget]
+3. "Method" on nongame surveys asks "How did you survey?". [unit]
+4. Every text and number question, and every amount counted in "each" or
+   "head", has help or is in a named list of those that need none. [unit]
+5. At 2.0x text on a 320 dp phone the help wraps and nothing is cut. An error
+   takes the help's place while it shows. [widget]
 
 ## Out of scope
 
