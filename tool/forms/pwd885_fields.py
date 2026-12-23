@@ -286,10 +286,13 @@ DATES = {
 }
 DATE_RULES = {'workDate', 'workDates'}
 
-# Part VIII's fields that speak for one of their item's practices.
+# Part VIII's fields that speak for one of their item's practices. The app's
+# one practice for "Miscellaneous Counts" is the camera survey, which only
+# this one of its kinds of count is.
 NARROWED = {
     'food.food_plots.cool_season': ['food_plots_cool_season'],
     'food.food_plots.cool_season.crops': ['food_plots_cool_season'],
     'food.food_plots.warm_season': ['food_plots_warm_season'],
     'food.food_plots.warm_season.crops': ['food_plots_warm_season'],
+    'census.miscellaneous.remote_detection': ['camera_survey'],
 }
