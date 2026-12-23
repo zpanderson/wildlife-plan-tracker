@@ -42,9 +42,11 @@ void main() {
   );
   final questions = [for (final set in details.sets) ...set.questions];
 
-  test('S10-2: version 1 asks 91 questions about a job, 41 of them first, '
+  // S11-4 (2026-12-23): version 2 adds help and rewords three labels; the
+  // questions are version 1's.
+  test('S10-2: version 2 asks 91 questions about a job, 41 of them first, '
       '17 folded and 33 with an option (O90)', () {
-    expect(details.version, 1);
+    expect(details.version, 2);
     expect(questions, hasLength(91));
     expect(questions.where((q) => q.isAskedFirst), hasLength(41));
     expect(
@@ -53,6 +55,27 @@ void main() {
     );
     expect(questions.where((q) => q.showWhen != null), hasLength(33));
     expect(questions.map((q) => q.kind), isNot(contains(null)));
+  });
+
+  test('S11-4: every text and number question has help, or is named as '
+      'needing none; "Method" on nongame surveys asks "How did you '
+      'survey?"', () {
+    /// The questions whose label says enough, each with why. None today.
+    const needNone = <String, String>{};
+    expect({
+      for (final q in questions)
+        if (q.help == null &&
+            (q.kind == DetailKind.text || q.kind == DetailKind.number))
+          q.detailKey,
+    }, needNone.keys.toSet());
+    expect(questions.where((q) => q.help != null), hasLength(73));
+    final method = details.questionFor('nongame.method')!;
+    expect(method.label, 'How did you survey?');
+    expect(
+      method.help,
+      'What you did to find them, such as walking a route, listening for '
+      'calls or checking nest boxes.',
+    );
   });
 
   test("S10-2: version 1's keys, kinds and options, written out once, are "

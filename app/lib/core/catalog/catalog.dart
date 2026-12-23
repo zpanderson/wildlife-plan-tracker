@@ -54,6 +54,7 @@ final class CatalogPractice {
     this.tpwdRef,
     this.references = const [],
     this.countWord,
+    this.amountHelp,
   });
 
   final String key;
@@ -78,6 +79,10 @@ final class CatalogPractice {
   /// (S08-9, Q283): the file's optional `countWord`. Absent, or not two
   /// non-empty words, it is null and amounts read "done".
   final CountWord? countWord;
+
+  /// What an entry's amount counts, in [defaultUnit] (S11-4): the file's
+  /// optional `amountHelp`, "How many ponds you built or repaired."
+  final String? amountHelp;
 
   @override
   String toString() => 'CatalogPractice($key)';
@@ -125,6 +130,14 @@ final class Catalog {
   /// (a custom practice), a key the catalog doesn't have, or no word.
   CountWord? countWordOf(String? key) =>
       key == null ? null : _byKey[key]?.countWord;
+
+  /// The help under the amount of an entry for the practice with catalog
+  /// [key], counted in [unit] (S11-4). Null as for [countWordOf], and when
+  /// the plan counts it in another unit than the help speaks of.
+  String? amountHelpOf(String? key, PracticeUnit? unit) {
+    final practice = key == null ? null : _byKey[key];
+    return practice?.defaultUnit == unit ? practice?.amountHelp : null;
+  }
 }
 
 final _keyPattern = RegExp(r'^[a-z][a-z0-9_]*$');
@@ -243,6 +256,7 @@ CatalogPractice _parsePractice(Object? raw, int index, Set<String> seenKeys) {
         ? field('references', _parseReferences)
         : const [],
     countWord: _readCountWord(raw['countWord']),
+    amountHelp: readHelp(raw['amountHelp']),
   );
 }
 

@@ -9,6 +9,7 @@ import '../../core/app/census_providers.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/catalog/catalog_provider.dart';
 import '../../core/catalog/work_details_provider.dart';
 import '../../core/data/attachment_service.dart' show DocumentChanges;
 import '../../core/data/census_service.dart';
@@ -1795,6 +1796,11 @@ class _EntryFormState extends ConsumerState<_EntryForm>
     FieldWarning? warning,
   ) {
     final part = _part;
+    // S11-4: what the amount counts; the warning takes its place.
+    final help = ref
+        .watch(catalogProvider)
+        .value
+        ?.amountHelpOf(practice?.catalogKey, practice?.unit);
     final amount = practice != null
         ? TextFormField(
             autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -1824,6 +1830,9 @@ class _EntryFormState extends ConsumerState<_EntryForm>
                         ),
                   floatingLabelBehavior: FloatingLabelBehavior.always,
                   helper: warning,
+                  helperText: warning == null ? help : null,
+                  helperMaxLines: fieldHelpMaxLines,
+                  errorMaxLines: fieldHelpMaxLines,
                 ),
             onChanged: _amountChanged,
             validator: (_) => _error(EntryField.amount),

@@ -131,10 +131,11 @@ void main() {
   // S03-32 AC3: version 4 changes only `source`, on 2026-12-02.
   // S06-16 AC1: version 5 adds two practices (51), on 2026-12-10.
   // S08-9: version 6 adds what `each` practices count, on 2026-12-21.
+  // S11-4: version 7 adds the amount's help, on 2026-12-23.
   test('S01-3 AC1: the bundled file parses to 51 practices with metadata', () {
     expect(catalog.practices, hasLength(51));
-    expect(catalog.version, 6);
-    expect(catalog.updated, '2026-12-21');
+    expect(catalog.version, 7);
+    expect(catalog.updated, '2026-12-23');
     expect(catalog.source.trim(), isNotEmpty);
   });
 
@@ -448,18 +449,22 @@ void main() {
       expect(catalog.countWordOf('no_such_practice'), isNull);
     });
 
-    test('S08-9: version 6 is version 5 with the words added: nothing else '
-        'changes', () {
+    // S11-4 (2026-12-23): the bundled file is version 7, which adds
+    // `amountHelp` to version 6's words.
+    test('S08-9, S11-4: version 7 is version 5 with the words and the '
+        "amount's help added: nothing else changes", () {
       List<Map<String, Object?>> practicesIn(String path) =>
           ((jsonDecode(File(path).readAsStringSync())
                       as Map<String, Object?>)['practices']!
                   as List<Object?>)
               .cast<Map<String, Object?>>();
       final v5 = practicesIn('test/core/catalog/fixtures/practices_v5.json');
-      final v6 = practicesIn('assets/catalog/practices.json');
-      expect(v6, hasLength(v5.length));
+      final v7 = practicesIn('assets/catalog/practices.json');
+      expect(v7, hasLength(v5.length));
       for (final (i, before) in v5.indexed) {
-        final after = {...v6[i]}..remove('countWord');
+        final after = {...v7[i]}
+          ..remove('countWord')
+          ..remove('amountHelp');
         expect(after, before, reason: '${before['key']}');
       }
     });
@@ -483,6 +488,58 @@ void main() {
         <String, Object?>{'one': '', 'other': 'boxes'},
         <String, Object?>{'one': ' box', 'other': 'boxes'},
         <String, Object?>{'one': 'box', 'other': 2},
+      ]) {
+        expect(read(bad), isNull, reason: '$bad');
+      }
+    });
+  });
+
+  group("S11-4: the amount's help (amountHelp, O91)", () {
+    /// The practices counted in "each" or "head" whose label alone says
+    /// what to count, each with why. None today.
+    const needNone = <String, String>{};
+
+    test('S11-4: every amount counted in "each" or "head" has help, or is '
+        'named as needing none', () {
+      expect({
+        for (final p in catalog.practices)
+          if (p.amountHelp == null &&
+              (p.defaultUnit == PracticeUnit.each ||
+                  p.defaultUnit == PracticeUnit.head))
+            p.key,
+      }, needNone.keys.toSet());
+    });
+
+    test('S11-4: it is found by the catalog key and in the unit it speaks '
+        'of only', () {
+      const boxes = 'How many boxes you put up, cleaned or fixed.';
+      expect(catalog.amountHelpOf('nest_boxes', PracticeUnit.each), boxes);
+      expect(catalog.amountHelpOf('nest_boxes', PracticeUnit.acres), isNull);
+      expect(catalog.amountHelpOf('nest_boxes', null), isNull);
+      expect(
+        catalog.amountHelpOf('brush_management', PracticeUnit.acres),
+        isNull,
+      );
+      expect(catalog.amountHelpOf(null, PracticeUnit.each), isNull);
+      expect(catalog.amountHelpOf(null, null), isNull);
+      expect(catalog.amountHelpOf('no_such', PracticeUnit.each), isNull);
+    });
+
+    test('S11-4: the field is optional; anything but clean text reads as '
+        'absent and the file still loads', () {
+      String? read(Object? value) =>
+          parseCatalog(catalogJson(edit: (p) => p['amountHelp'] = value))
+              .practices
+              .single
+              .amountHelp;
+      expect(parseCatalog(catalogJson()).practices.single.amountHelp, isNull);
+      expect(read('How many acres burned.'), 'How many acres burned.');
+      for (final bad in <Object?>[
+        null,
+        '',
+        ' padded',
+        3,
+        <String, Object?>{'text': 'x'},
       ]) {
         expect(read(bad), isNull, reason: '$bad');
       }

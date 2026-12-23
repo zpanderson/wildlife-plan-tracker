@@ -89,7 +89,8 @@ void main() {
         // S02-22 made the bundled catalog version 3, S03-32 version 4,
         // S06-16 version 5 and S08-9 version 6 (2026-12-21); it keeps these
         // four version 2 values.
-        expect(v2.version, 6);
+        // S11-4 made it version 7 (2026-12-23), with the same defaults.
+        expect(v2.version, 7);
         expect(v2.byKey(c.key)!.defaultWindow, c.v2Window);
         expect(v2.byKey(c.key)!.defaultFrequency, c.v2Frequency);
 
