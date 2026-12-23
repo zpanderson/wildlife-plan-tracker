@@ -12,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 import 'package:wildlife_plan_tracker/core/widgets/coverage_banner.dart';
 
 import '../../support/home_helpers.dart';
+import '../../support/marked_entry_helpers.dart';
 import '../../support/test_app.dart';
 
 void main() {
@@ -871,6 +872,65 @@ void main() {
       await tester.tap(add);
       await tester.pumpAndSettle();
       expect(appBarText('Add property'), findsOneWidget);
+    });
+  });
+
+  group('S13-1: a place counts once', () {
+    testWidgets('S13-1: 12 boxes cleaned in January and in August read "12 of '
+        '14 boxes · 2 entries" and aren\'t Done; typed amounts add up as '
+        'before', (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan([
+        PracticeFields(
+          activity: Activity.supplementalShelter,
+          description: 'Nest boxes',
+          unit: PracticeUnit.each,
+          targetAmount: 14,
+          catalogKey: 'nest_boxes',
+        ),
+        practiceFields('Brush management', Activity.habitatControl, target: 60),
+      ]);
+      final [boxes, brush] = practices;
+      final places = await addBoxes(app, property.id, 12);
+      final entries = [
+        for (final date in [
+          DateTime.utc(2026, 1, 14),
+          DateTime.utc(2026, 8, 9),
+        ])
+          await app.logWork(
+            propertyId: property.id,
+            practice: boxes,
+            date: date,
+            amount: 12,
+          ),
+      ];
+      for (final month in [2, 3]) {
+        await app.logWork(
+          propertyId: property.id,
+          practice: brush,
+          date: DateTime.utc(2026, month),
+          amount: 10,
+        );
+      }
+      await app.pump(tester);
+      expect(inRow(boxes, find.text('24 of 14 boxes')), findsOneWidget);
+      expect(inRow(boxes, find.text('Done')), findsOneWidget);
+
+      // The entries say their amount is their places.
+      for (final entry in entries) {
+        await markFromPlaces(app, entry, places);
+      }
+      await tester.pumpAndSettle();
+      expect(
+        inRow(boxes, find.text('12 of 14 boxes · 2 entries')),
+        findsOneWidget,
+      );
+      expect(inRow(boxes, find.text('Started')), findsOneWidget);
+      expect(inRow(brush, find.text('20 of 60 acres')), findsOneWidget);
+      expect(
+        textsIn(tester, activityRow(Activity.supplementalShelter)).last,
+        'Started',
+      );
     });
   });
 }

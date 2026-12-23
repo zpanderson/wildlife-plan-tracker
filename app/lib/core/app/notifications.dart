@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../catalog/catalog_provider.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
 import '../data/reminder_sync.dart';
@@ -41,15 +42,21 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
     // The phone's local time now (D2: the clock is UTC; the wall clock is
     // its local reading).
     now: () => clock().toLocal(),
+    catalog: () => ref.read(catalogProvider.future),
   );
 });
 
 /// The writes that can change a reminder (S03-5 AC6): entries, done marks,
 /// plans and their practices, properties, chores and this phone's
-/// settings.
+/// settings; and since S13-1 the places an entry's amount is worked out
+/// from: its mark, its links and the map's features.
 Stream<Object?> reminderWrites(AppDatabase db) => db.tableUpdates(
   TableUpdateQuery.onAllTables([
     db.logEntries,
+    db.entryDetails,
+    db.entryFeatures,
+    db.mapFeatures,
+    db.mapFeaturePlacements,
     db.practiceCompletions,
     db.planVersions,
     db.plannedPractices,

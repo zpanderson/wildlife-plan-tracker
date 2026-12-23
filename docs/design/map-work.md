@@ -216,8 +216,10 @@ only matters once two versions share data (sync). The new build leaves
 year's amount is:
 
 - each distinct place picked by the year's entries that say "from
-  places", counted once, as it last was in the year (D37): 1 for a point,
-  its acres for an area, its miles for a line;
+  places", counted once: 1 for a point, its acres for an area, its miles
+  for a line. It counts at the largest size it had on a day it was worked
+  (S13-1), so ground added after the last work isn't claimed and a plot
+  that shrank takes nothing back;
 - plus the amount of every other entry, as today.
 
 It is one pure function in `core/domain/`, `countedOnce(entries, links,

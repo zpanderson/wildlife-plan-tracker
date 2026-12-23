@@ -18,6 +18,7 @@ import '../details/entry_answers.dart';
 import '../details/work_details.dart';
 import '../entry_rules.dart';
 import '../map/boundary.dart';
+import '../map/counted_once.dart';
 import '../map/geo_point.dart';
 import '../map/logged_site.dart';
 import '../map/map_feature.dart';
@@ -240,6 +241,7 @@ final class YearReport {
     Iterable<LeftOutPlacePhotos> leftOutPlacePhotos = const [],
     Iterable<ReportDocument> propertyDocuments = const [],
     this.hasPlanFiles = false,
+    this.pickedPlaces = const {},
   }) : answers = Map.unmodifiable(answers),
        owners = List.unmodifiable(owners),
        work = List.unmodifiable(work),
@@ -378,6 +380,10 @@ final class YearReport {
   final Map<String, Map<String, String>> entryDetails;
   final WorkDetails? workDetails;
 
+  /// `ReportInputs.pickedPlaces`: the entries of [work] hold what was logged,
+  /// so whoever adds them up counts them with `countedOnce` first (S13-1).
+  final Map<String, PickedPlaces> pickedPlaces;
+
   /// The package's sections, in order (design 6.7): the form and the cover
   /// always; the summary with a plan in effect; the work, census, map, photos
   /// and documents when there is any. Expenses are absent.
@@ -420,7 +426,7 @@ YearReport buildYearReport(
           year: year,
           today: today,
           plan: plan,
-          entries: infos,
+          entries: countedOnce(infos, inputs.pickedPlaces, year: year).entries,
           completions: inputs.completions,
           savedPractice: plans.latestPractice,
           retired: retired,
@@ -651,6 +657,7 @@ YearReport buildYearReport(
         }),
     propertyDocuments: propertyDocuments,
     hasPlanFiles: inputs.hasPlanFiles,
+    pickedPlaces: inputs.pickedPlaces,
   );
 }
 

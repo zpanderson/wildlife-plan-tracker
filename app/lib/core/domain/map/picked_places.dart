@@ -37,6 +37,14 @@ double? _measured(PlaceMeasure measure, Geometry? shape) => switch (measure) {
     shape is LineGeometry ? lengthMeters(shape) / metersPerMile : null,
 };
 
+/// What [measure] makes of [place] for work on [date] ([placeShapeOn]); null
+/// when it can't be measured.
+double? placeMeasureOn(
+  PlaceMeasure measure,
+  NamedFeature place,
+  DateTime date,
+) => _measured(measure, placeShapeOn(place, date));
+
 /// What the map makes of the places chosen for an entry.
 final class PlacesAmount {
   const PlacesAmount({this.amount, this.unmeasured = const []});
@@ -64,7 +72,7 @@ PlacesAmount placesAmount(
   final unmeasured = <String>[];
   for (final place in chosen) {
     if (!places.types.contains(place.info.type)) continue;
-    final value = _measured(measure, placeShapeOn(place, date));
+    final value = placeMeasureOn(measure, place, date);
     if (value == null) {
       unmeasured.add(place.info.name);
     } else {

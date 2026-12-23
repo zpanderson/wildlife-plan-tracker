@@ -11,7 +11,7 @@ suite.
 
 | Story | Design | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- | --- |
-| S13-1 A place counts once a year | B1 | L | §4.2, 4.3; D91 | Dev 4 | Todo |
+| S13-1 A place counts once a year | B1 | L | §4.2, 4.3; D91 | Dev 4 | Ready for QA |
 | S13-2 Form lines from the map; bat houses and raptor poles as map types | B2 | M | §4.4 | Dev 4, after S13-1 | Todo |
 | S13-3 The map page | B3 | L | §4.6; D93 | Dev 3 | Ready for QA |
 | S13-4 The key and close-up pages | B4 | M | §4.6 | Dev 3 | Ready for QA |
@@ -28,6 +28,15 @@ Target species and waterer kinds from the map, and box-by-box checks (schema
 v9; Q275 to Q281); links inside the PDF; drawing from Log work.
 
 ## Handoffs
+
+**S13-1** (2026-12-23). `countedOnce` (`core/domain/map/counted_once.dart`) gives each entry what it adds (`EntryInfo.yearAmount`); its own line keeps `amount`. `LogEntryRepository.watchYearWork` reads entries, marks and places together; Home and Entries share that stream. `counted_once_scan_test.dart` holds every caller to it.
+**For the pick list:** `countedYearProvider(...).workAt(practiceKey, placeId)` gives the entries and dates that count a place.
+**Differs from §4.3, to confirm:** a place counts at the largest it was on a day it was worked, not "as it last was in the year": growing later adds nothing nobody worked, shrinking takes nothing back.
+**Chosen:** a deleted or unreadable place counts as what its entry logged beyond its other places, once. On the form each item counts its own entries. "· 2 entries" shows only when a place was worked again.
+**As designed, worth knowing:** a corrected shape changes the year's amount at once, before "Update amount".
+**Changed tests:** `reminder_sync_trigger_test.dart`: writes to the map, links and details now reschedule reminders.
+**Not done here:** the pick list's "counts once this year". No schema change, no packages.
+**Verify:** tests named `S13-1`; by hand, clean the same boxes twice, then fix a plot's shape and open its entry.
 
 **S13-3** (2026-12-23). `YearReport.map` holds the year's places by number, `layoutMapPage` places the page, `pdf_map_figure.dart` draws it; `MapPageImagery` fetches missing tiles beside the photo copies, 60 s at most, "Stop" ends it.
 **Measured:** 36 tiles of 722 KB make a page of 732 KB (2.7 KB plain); JPEG tiles go in byte for byte. The tiles were made at 20 KB each; real ones weren't measured.

@@ -3,6 +3,11 @@ import 'plan_rules.dart';
 import 'practice_unit.dart';
 import 'retired_practices.dart';
 
+/// What an entry whose amount is its places adds to its year's amount
+/// (S13-1, D91; `countedOnce`): [adds] is what its places measure that no
+/// earlier entry counted, and [again] whether one of them had counted.
+typedef CountedAmount = ({double adds, bool again});
+
 /// The parts of a log entry the year, late and progress rules need.
 final class EntryInfo {
   EntryInfo({
@@ -16,6 +21,7 @@ final class EntryInfo {
     this.description,
     this.createdAt,
     this.deletedAt,
+    this.counted,
   }) : endDate = endDate ?? startDate;
 
   final String id;
@@ -29,6 +35,9 @@ final class EntryInfo {
 
   /// Last day of the work; equal to [startDate] for a single day.
   final DateTime endDate;
+
+  /// The amount as logged: what the entry's own line shows. A year's total
+  /// adds up [yearAmount].
   final double? amount;
   final PracticeUnit? unit;
 
@@ -40,6 +49,28 @@ final class EntryInfo {
 
   /// Set when the entry was deleted (soft delete).
   final DateTime? deletedAt;
+
+  /// What it adds to its year when that isn't its [amount]: set by
+  /// `countedOnce` for an entry whose amount is its places, else null.
+  final CountedAmount? counted;
+
+  /// What it adds to its year's amount, in [unit].
+  double? get yearAmount => counted?.adds ?? amount;
+
+  /// This entry, counted toward its year as [counted].
+  EntryInfo countedAs(CountedAmount counted) => EntryInfo(
+    id: id,
+    activity: activity,
+    startDate: startDate,
+    endDate: endDate,
+    practiceKey: practiceKey,
+    amount: amount,
+    unit: unit,
+    description: description,
+    createdAt: createdAt,
+    deletedAt: deletedAt,
+    counted: counted,
+  );
 
   /// The year the entry counts toward: the year of its start date.
   int get year => startDate.year;

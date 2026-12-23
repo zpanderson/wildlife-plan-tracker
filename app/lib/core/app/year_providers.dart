@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../catalog/catalog_provider.dart';
 import '../data/mappers.dart';
 import '../data/watch_providers.dart';
+import '../data/year_work.dart';
 import '../domain/dashboard.dart';
 import '../domain/entry_list.dart';
+import '../domain/map/counted_once.dart';
 import '../domain/plan_rules.dart';
 import 'census_providers.dart';
 import 'current_property.dart';
@@ -136,22 +138,46 @@ final shownYearProvider = Provider.autoDispose<int>((ref) {
   return offeredYear(years, selected);
 });
 
+/// A property's entries of a year as they count toward it, each place once
+/// for a practice (S13-1, D91). It waits for the catalog, which says what a
+/// practice picks, only when an entry's amount is its places.
+final countedYearProvider = Provider.autoDispose
+    .family<AsyncValue<CountedYear>, PropertyYear>((ref, key) {
+      final plans = ref.watch(propertyPlansProvider(key.propertyId));
+      final work = ref.watch(yearWorkProvider(key));
+      final pending = _pending([plans, work]);
+      if (pending != null) return pending;
+      final hasPlaces = work.requireValue.places.isNotEmpty;
+      final catalog = hasPlaces ? ref.watch(catalogProvider) : null;
+      if (catalog != null && !catalog.hasValue && !catalog.hasError) {
+        return const AsyncLoading();
+      }
+      return AsyncData(
+        countedWork(
+          work.requireValue,
+          year: key.year,
+          plans: plans.requireValue,
+          catalog: catalog?.value,
+        ),
+      );
+    });
+
 /// Home's dashboard for a property and year (S01-10): the year's plan,
 /// entries and done marks, through the S01-4 and S01-5 rules.
 final yearDashboardProvider = Provider.autoDispose
     .family<AsyncValue<YearDashboard>, PropertyYear>((ref, key) {
       final plans = ref.watch(propertyPlansProvider(key.propertyId));
-      final entries = ref.watch(entriesForYearProvider(key));
+      final counted = ref.watch(countedYearProvider(key));
       final completions = ref.watch(completionsForYearProvider(key));
       final today = ref.watch(todayProvider);
-      final pending = _pending([plans, entries, completions]);
+      final pending = _pending([plans, counted, completions]);
       if (pending != null) return pending;
       return AsyncData(
         buildYearDashboard(
           year: key.year,
           today: today,
           plan: plans.requireValue.forYear(key.year, today),
-          entries: [for (final e in entries.requireValue) e.toInfo()],
+          entries: counted.requireValue.entries,
           completions: [for (final c in completions.requireValue) c.toInfo()],
           savedPractice: plans.requireValue.latestPractice,
           retired: plans.requireValue.retiredIn(key.year, today),
@@ -180,12 +206,12 @@ final yearPlanProvider = Provider.autoDispose
 final entryRowsProvider = Provider.autoDispose
     .family<AsyncValue<List<EntryRow>>, PropertyYear>((ref, key) {
       final yearPlan = ref.watch(yearPlanProvider(key));
-      final entries = ref.watch(entriesForYearProvider(key));
+      final work = ref.watch(yearWorkProvider(key));
       final today = ref.watch(todayProvider);
-      final pending = _pending([yearPlan, entries]);
+      final pending = _pending([yearPlan, work]);
       if (pending != null) return pending;
       final (:plans, :plan) = yearPlan.requireValue;
-      final infos = [for (final e in entries.requireValue) e.toInfo()];
+      final infos = [for (final e in work.requireValue.entries) e.toInfo()];
       // S07-7 AC10: the census entries' lines, in one query for the list.
       final lines = watchCensusLines(ref, key.propertyId, infos);
       if (!lines.hasValue) return const AsyncLoading();
