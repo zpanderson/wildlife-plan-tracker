@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/import_steps.dart';
+import '../../core/app/plan_reading_providers.dart';
 import '../../core/app/today.dart';
 import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
@@ -17,6 +18,9 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/frequency.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_labels.dart';
+import '../../core/domain/plan_reading/plan_form.dart' show PracticeWords;
+import '../../core/domain/plan_reading/plan_reading.dart';
+import '../../core/domain/plan_reading/plan_reading_texts.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/practice_unit.dart';
@@ -365,6 +369,19 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       inAcres: unit == PracticeUnit.acres,
       totalAcres: totalAcres,
     );
+    // What the attached plan says of this practice (S14-4): its words beside
+    // the amount and the months, and a mark while the amount is still its.
+    final says = ref.watch(planSaysProvider(widget.draftId));
+    final catalogKey = existing == null
+        ? widget.catalogEntry?.key
+        : existing.catalogKey;
+    final read = says.practices(widget.activity, catalogKey);
+    final amountFromPlan = says.amount(
+      widget.activity,
+      catalogKey,
+      readPositiveNumber(_target.text).value,
+      unit,
+    );
     final monthItems = [
       for (var month = 1; month <= 12; month++)
         DropdownMenuItem(value: month, child: Text(monthShortName(month))),
@@ -417,7 +434,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     decoration: _decoration('Target amount').copyWith(
                       suffixText: unit?.label,
                       helper: targetWarning == null
-                          ? null
+                          ? (amountFromPlan
+                                ? const Text(fromYourPlanLabel)
+                                : null)
                           : FieldWarning(targetWarning),
                     ),
                     // The warning follows the amount as it is typed (AC9).
@@ -427,6 +446,16 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                       decimal: true,
                     ),
                   ),
+                ),
+                _PlanWords(
+                  key: const ValueKey('plan-words-amount'),
+                  words: [
+                    for (final practice in read) ...[
+                      ...?practice.amount?.written,
+                      for (final words in practice.words)
+                        if (!_besideMonths(words)) words,
+                    ],
+                  ],
                 ),
                 _gap(
                   DropdownButtonFormField<PracticeUnit>(
@@ -500,6 +529,14 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     ],
                   ),
                 ),
+                _PlanWords(
+                  key: const ValueKey('plan-words-months'),
+                  words: [
+                    for (final practice in read)
+                      for (final words in practice.words)
+                        if (_besideMonths(words)) words,
+                  ],
+                ),
                 _gap(
                   DropdownButtonFormField<FrequencyKind>(
                     autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -572,6 +609,11 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     );
   }
 
+  /// The plan's dates, and its "Additional Information", which often says
+  /// when; its other words go beside the amount.
+  static bool _besideMonths(ReadWords words) =>
+      words.kind == PracticeWords.dates || words.kind == PracticeWords.notes;
+
   static InputDecoration _decoration(String label) => InputDecoration(
     labelText: label,
     border: const OutlineInputBorder(),
@@ -580,6 +622,30 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+/// The attached plan's own words about a practice (S14-4), or nothing.
+class _PlanWords extends StatelessWidget {
+  const _PlanWords({super.key, required this.words});
+
+  final List<ReadWords> words;
+
+  @override
+  Widget build(BuildContext context) {
+    if (words.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(yourPlanSaysLabel, style: theme.textTheme.labelLarge),
+          for (final line in words)
+            Text(otherWords(line), style: theme.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
 }
 
 /// The advice under the window preview while a catalog practice keeps the

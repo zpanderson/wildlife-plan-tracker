@@ -14,10 +14,15 @@ class CountyField extends ConsumerWidget {
     super.key,
     required this.location,
     required this.onChanged,
+    this.note,
   });
 
   final PropertyLocation location;
   final ValueChanged<PropertyLocation> onChanged;
+
+  /// Said under the county when nothing else is, e.g. where it came from
+  /// (S14-4).
+  final String? note;
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     final county = await CountyPickerScreen.open(
@@ -38,7 +43,7 @@ class CountyField extends ConsumerWidget {
         ? "The county list couldn't be loaded."
         : location.hasUnpickedCounty
         ? unpickedCountyHelper
-        : null;
+        : note;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Semantics(

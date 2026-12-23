@@ -12,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
 import 'package:wildlife_plan_tracker/features/settings/about_screen.dart';
@@ -21,6 +22,7 @@ import '../../support/fake_map_surface.dart' show diskBaseLayers;
 import '../../support/fixture_ecoregions.dart'
     show diskCountyDirectory, fixtureEcoregionData;
 import '../../support/test_app.dart';
+import '../../support/plan_answer_fixtures.dart' show planForm;
 
 final bundled = parseCatalog(
   File('assets/catalog/practices.json').readAsStringSync(),
@@ -47,6 +49,7 @@ Future<void> pumpAbout(
         ecoregionDataProvider.overrideWith((ref) => fixtureEcoregionData()),
         catalogProvider.overrideWith((ref) => catalog),
         baseLayersProvider.overrideWith((ref) => diskBaseLayers()),
+        planFormProvider.overrideWith((ref) => planForm),
         linkOpenerProvider.overrideWithValue(opener),
       ],
       child: MaterialApp(
@@ -64,8 +67,9 @@ Future<void> pumpAbout(
 // row (the state and county lines), so the whole list is still built.
 // Changed on 2026-12-08 (S06-2 AC8): 6,400 px, for the annual report
 // form's row.
+// Changed on 2026-12-23 (S14-4): 7,000 px, for the plan form's row.
 void useTallScreen(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 6400);
+  tester.view.physicalSize = const Size(1080, 7000);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
 }

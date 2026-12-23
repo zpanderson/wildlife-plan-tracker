@@ -1,0 +1,491 @@
+// S14-4: reading a landowner's plan on screen (plan-reading design 6.1;
+// D94, D96; O95): the Attach step's card and file lines, "Read from your
+// plan", "Use these", and the wizard's "From your plan". Every answer is
+// invented.
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/app/plan_reading_providers.dart';
+import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_reading/word_fields.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/features/import/plan_reading_screen.dart';
+
+import '../../support/plan_word_files.dart';
+import '../../support/test_app.dart';
+
+const _useThese = 'Use these';
+const _notYet =
+    "This kind of file can't be read yet. It's kept with your plan.";
+
+void _tall(WidgetTester tester, {double height = 5200}) {
+  tester.view.physicalSize = Size(800, height);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// "Home Ranch" as [fields] give it, with an empty draft and [files]
+/// attached, at the Attach step.
+Future<({TestApp app, Property property, PlanVersion draft})> _start({
+  PropertyFields fields = const PropertyFields(name: 'Home Ranch'),
+  List<OwnerFields> owners = const [],
+  List<String> files = const ['Plan.docx'],
+  PlanVersionsCompanion? draft,
+  List<PracticeFields> practices = const [],
+}) async {
+  final app = TestApp();
+  final property = await app.propertyService.save(
+    fields: fields,
+    owners: owners,
+  );
+  await app.setLastProperty(property.id);
+  final version = await app.plans.getOrCreateDraft(property.id);
+  await app.plans.updateDraft(
+    version.id,
+    draft ?? const PlanVersionsCompanion(importStep: Value(1)),
+  );
+  for (final practice in practices) {
+    await app.plans.addPractice(version.id, practice);
+  }
+  if (files.isNotEmpty) {
+    await app.importService.attachFiles(version.id, [
+      for (final name in files) pickedFile(name),
+    ]);
+  }
+  return (app: app, property: property, draft: version);
+}
+
+Future<void> _openWizard(
+  WidgetTester tester,
+  TestApp app,
+  List<Override> overrides,
+) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [...app.overrides, ...overrides],
+      child: const WildlifePlanTrackerApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tapVisible(tester, find.text('Continue'));
+}
+
+Future<void> _openReading(
+  WidgetTester tester,
+  TestApp app, [
+  Map<String, String> filled = ranchPlan,
+]) async {
+  await _openWizard(tester, app, readsWordAs(filledPlanDocx(filled)));
+  await tapVisible(tester, find.text('Review them'));
+}
+
+/// The tick of the row titled [title].
+Finder _tick(String title) => find.widgetWithText(CheckboxListTile, title);
+
+bool _ticked(WidgetTester tester, String title) =>
+    tester.widget<CheckboxListTile>(_tick(title)).value!;
+
+String? _helper(WidgetTester tester, String label) => tester
+    .widget<TextField>(
+      find.descendant(of: field(label), matching: find.byType(TextField)),
+    )
+    .decoration
+    ?.helperText;
+
+PracticeFields _burning({double? amount}) => PracticeFields(
+  activity: Activity.habitatControl,
+  description: 'Prescribed burning',
+  unit: PracticeUnit.acres,
+  targetAmount: amount,
+  catalogKey: 'prescribed_burning',
+);
+
+void main() {
+  group('S14-4: the Attach step', () {
+    testWidgets('S14-4: the card says what reading is for above the buttons, '
+        'and on a tap what works', (tester) async {
+      _tall(tester, height: 1600);
+      final (:app, property: _, draft: _) = await _start(files: const []);
+      await _openWizard(tester, app, const []);
+      expect(find.text('What the app can read'), findsOneWidget);
+      expect(
+        find.text(
+          "If your plan is on TPWD's form (PWD 885), the app can read it and "
+          'fill in a draft for you to check.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('reading-card-more')), findsNothing);
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('reading-card'))).dy,
+        lessThan(tester.getTopLeft(find.text('Choose documents')).dy),
+      );
+
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('reading-card-toggle')),
+      );
+      expect(
+        find.text(
+          'Your county, acres, target species, activities and practices. '
+          "Nothing is used until you've checked it.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Works best.'), findsOneWidget);
+      // Only Word is read so far, so the card doesn't promise the others,
+      // and says nothing of the scan reader's statistics (D98).
+      expect(find.textContaining("Can't be read yet."), findsNWidgets(2));
+      expect(find.textContaining('Google'), findsNothing);
+    });
+
+    testWidgets('S14-4: each file has its line; none stops Next', (
+      tester,
+    ) async {
+      _tall(tester, height: 1600);
+      final (:app, property: _, draft: _) = await _start(
+        files: const ['Plan.docx', 'Plan.pdf', 'Page 1.jpg', 'Old.rtf'],
+      );
+      await _openWizard(
+        tester,
+        app,
+        readsWordAs(filledPlanDocx({'part2.total_acreage': '500'})),
+      );
+      expect(find.text("TPWD's plan form: 1 answer found"), findsOneWidget);
+      expect(find.text(_notYet), findsNWidgets(3));
+      expect(find.text('Review them'), findsOneWidget);
+      await tapVisible(tester, find.text('Next'));
+      expect(field('Plan start year'), findsOneWidget);
+    });
+
+    for (final (reason, line) in [
+      (
+        WordNotReadReason.password,
+        "This file couldn't be read. It may be damaged or need a password. "
+            "It's kept with your plan.",
+      ),
+      (WordNotReadReason.notWord, _notYet),
+    ]) {
+      testWidgets('S14-4: a file that can\'t be read (${reason.name}) says '
+          'so, and Next works', (tester) async {
+        _tall(tester, height: 1600);
+        final (:app, property: _, draft: _) = await _start();
+        await _openWizard(tester, app, [
+          wordFieldsReaderProvider.overrideWithValue(
+            (_) async => WordNotRead(reason),
+          ),
+        ]);
+        expect(find.text(line), findsOneWidget);
+        expect(find.text('Review them'), findsNothing);
+        await tapVisible(tester, find.text('Next'));
+        expect(field('Plan start year'), findsOneWidget);
+        expect(find.textContaining('From your plan'), findsNothing);
+      });
+    }
+
+    testWidgets('S14-4: while a file is still being read, Next works', (
+      tester,
+    ) async {
+      _tall(tester, height: 1600);
+      final (:app, property: _, draft: _) = await _start();
+      await _openWizard(tester, app, [
+        planFileReadingProvider.overrideWith(
+          (ref, file) => Future.any(const []),
+        ),
+      ]);
+      expect(find.text('Reading this file…'), findsOneWidget);
+      await tapVisible(tester, find.text('Next'));
+      expect(field('Plan start year'), findsOneWidget);
+    });
+  });
+
+  group('S14-4: "Read from your plan"', () {
+    testWidgets('S14-4: every value has the plan\'s words and where they '
+        'are; exact ones start ticked, the rest say why not', (tester) async {
+      _tall(tester);
+      final (:app, property: _, draft: _) = await _start();
+      await _openReading(tester, app);
+
+      for (final heading in [
+        'Property',
+        'Activities',
+        'Practices',
+        'Property details',
+      ]) {
+        expect(find.text(heading), findsOneWidget, reason: heading);
+      }
+      expect(_ticked(tester, 'Total acres: 500'), isTrue);
+      expect(
+        find.text('Your plan says "500" at "Total Acreage" (Part II).'),
+        findsOneWidget,
+      );
+      expect(_ticked(tester, 'Prescribed burning'), isTrue);
+      expect(_ticked(tester, 'Target: 40 acres'), isTrue);
+      expect(find.textContaining('January, after a rain'), findsOneWidget);
+      expect(find.textContaining('North pasture'), findsOneWidget);
+      // "about 60" is shown with why it isn't used, and has no tick.
+      expect(find.text('Target: enter it yourself'), findsOneWidget);
+      expect(_tick('Target: enter it yourself'), findsNothing);
+      expect(find.textContaining('says "about 60"'), findsOneWidget);
+      expect(find.text("This isn't only a number."), findsOneWidget);
+    });
+
+    testWidgets('S14-4: nothing is saved before "Use these", and leaving '
+        'saves nothing', (tester) async {
+      _tall(tester);
+      final (:app, :property, :draft) = await _start();
+      await _openReading(tester, app);
+      await tapVisible(tester, _tick('Total acres: 500'));
+      await tapVisible(tester, _tick('Total acres: 500'));
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Review them'), findsOneWidget);
+      expect((await app.properties.getById(property.id))!.totalAcres, isNull);
+      final after = (await app.plans.getVersion(draft.id))!;
+      expect(after.startYear, isNull);
+      expect(after.activities, isEmpty);
+      expect(await app.plans.getPractices(draft.id), isEmpty);
+    });
+
+    testWidgets('S14-4: a practice with choices asks, and is saved as the '
+        'one picked', (tester) async {
+      _tall(tester);
+      final (:app, property: _, :draft) = await _start();
+      await _openReading(tester, app);
+      expect(find.text('Which practice is this?'), findsOneWidget);
+      final radios = tester
+          .widgetList<RadioListTile<String>>(find.byType(RadioListTile<String>))
+          .toList();
+      expect(radios, hasLength(3));
+      final group = find.byType(RadioGroup<String>);
+      expect(tester.widget<RadioGroup<String>>(group).groupValue, isNull);
+
+      await tapVisible(tester, find.byWidget(radios.first));
+      expect(
+        tester.widget<RadioGroup<String>>(group).groupValue,
+        radios.first.value,
+      );
+      await tapVisible(tester, find.text(_useThese));
+      expect(
+        [for (final p in await app.plans.getPractices(draft.id)) p.catalogKey],
+        unorderedEquals([
+          'prescribed_burning',
+          'brush_management',
+          'spotlight_counts',
+          radios.first.value,
+        ]),
+      );
+    });
+
+    testWidgets('S14-4: practices whose activity isn\'t chosen ask for it '
+        'before anything is saved', (tester) async {
+      _tall(tester);
+      final (:app, property: _, :draft) = await _start();
+      await _openReading(tester, app);
+      await tapVisible(tester, _tick(Activity.habitatControl.label));
+      await tapVisible(tester, find.text(_useThese));
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.textContaining(Activity.habitatControl.label),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Go back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanReadingScreen), findsOneWidget);
+      expect(await app.plans.getPractices(draft.id), isEmpty);
+
+      await tapVisible(tester, find.text(_useThese));
+      await tester.tap(find.text('Add and use'));
+      await tester.pumpAndSettle();
+      expect(await app.plans.getPractices(draft.id), hasLength(3));
+      expect(
+        (await app.plans.getVersion(draft.id))!.activities,
+        contains(Activity.habitatControl),
+      );
+      // And they outlive the Activities step's own save.
+      await tester.enterText(field('Wildlife acres'), '300');
+      await tapVisible(tester, find.text('Next'));
+      await tapVisible(tester, find.text('Next'));
+      expect(await app.plans.getPractices(draft.id), hasLength(3));
+    });
+
+    testWidgets('S14-4: a value the steps would refuse is stopped here with '
+        'their words, and nothing is saved', (tester) async {
+      _tall(tester);
+      final (:app, :property, :draft) = await _start(
+        fields: const PropertyFields(
+          name: 'Home Ranch',
+          totalAcres: 900,
+          wildlifeAcres: 700,
+        ),
+      );
+      await _openReading(tester, app);
+      expect(find.textContaining('You have 900 acres.'), findsOneWidget);
+      expect(_ticked(tester, 'Total acres: 500'), isFalse);
+      await tapVisible(tester, _tick('Total acres: 500'));
+      await tapVisible(tester, find.text(_useThese));
+      expect(
+        find.textContaining("Wildlife acres can't be more than total acres."),
+        findsOneWidget,
+      );
+      expect((await app.properties.getById(property.id))!.totalAcres, 900);
+      expect((await app.plans.getVersion(draft.id))!.startYear, isNull);
+
+      await tapVisible(tester, _tick('Total acres: 500'));
+      await tapVisible(tester, find.text(_useThese));
+      expect(find.byType(PlanReadingScreen), findsNothing);
+      expect((await app.properties.getById(property.id))!.totalAcres, 900);
+    });
+
+    testWidgets('S14-4: a half-finished draft read again keeps everything '
+        'typed, and shows the difference', (tester) async {
+      _tall(tester);
+      final (:app, :property, :draft) = await _start(
+        fields: const PropertyFields(
+          name: 'Home Ranch',
+          county: 'Burnet County',
+          countyFips: '48053',
+          totalAcres: 800,
+          legalDescription: 'My own words',
+        ),
+        owners: const [OwnerFields(name: 'Jane Doe', phone: '555')],
+        draft: const PlanVersionsCompanion(
+          importStep: Value(1),
+          startYear: Value(2026),
+          targetSpecies: Value(['Quail']),
+          activities: Value([Activity.habitatControl]),
+        ),
+        practices: [_burning(amount: 25)],
+      );
+      await _openReading(tester, app);
+      expect(
+        find.text(
+          "You have My own words. Tick this to use the plan's instead.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('You have 25 acres.'), findsOneWidget);
+      // Only what was empty is ticked.
+      await tapVisible(tester, find.text(_useThese));
+
+      final after = (await app.properties.getById(property.id))!;
+      expect(
+        (after.countyFips, after.totalAcres, after.legalDescription),
+        ('48053', 800, 'My own words'),
+      );
+      expect(after.ecoregionKey, 'edwards_plateau');
+      final owner = (await app.owners.getForProperty(property.id)).single;
+      expect((owner.name, owner.phone), ('Jane Doe', '555'));
+      final version = (await app.plans.getVersion(draft.id))!;
+      expect(version.startYear, 2026);
+      expect(version.targetSpecies, ['Quail']);
+      expect(version.activities, [Activity.habitatControl]);
+      final practice = (await app.plans.getPractices(draft.id)).single;
+      expect(practice.targetAmount, 25);
+    });
+
+    testWidgets('S14-4: a tick replaces what was typed, and only that', (
+      tester,
+    ) async {
+      _tall(tester);
+      final (:app, :property, :draft) = await _start(
+        fields: const PropertyFields(name: 'Home Ranch', totalAcres: 800),
+        draft: const PlanVersionsCompanion(
+          importStep: Value(1),
+          activities: Value([Activity.habitatControl]),
+        ),
+        practices: [_burning(amount: 25)],
+      );
+      await _openReading(tester, app);
+      await tapVisible(tester, _tick('Target: 40 acres'));
+      await tapVisible(tester, find.text(_useThese));
+      expect((await app.properties.getById(property.id))!.totalAcres, 800);
+      final practice = (await app.plans.getPractices(draft.id)).single;
+      expect(practice.targetAmount, 40);
+    });
+  });
+
+  testWidgets('S14-4: "From your plan" shows while a field is the plan\'s, '
+      'and goes when it is changed', (tester) async {
+    _tall(tester, height: 2600);
+    final (:app, property: _, draft: _) = await _start();
+    await _openReading(tester, app);
+    await tapVisible(tester, find.text(_useThese));
+
+    expect(_helper(tester, 'Total acres'), startsWith('From your plan'));
+    expect(_helper(tester, 'Plan start year'), 'From your plan');
+    expect(_helper(tester, 'Wildlife acres') ?? '', isNot(contains('From')));
+    await tester.enterText(field('Plan start year'), '2028');
+    await tester.pumpAndSettle();
+    expect(_helper(tester, 'Plan start year'), isNull);
+    await tester.enterText(field('Plan start year'), '2027');
+    await tester.pumpAndSettle();
+    expect(_helper(tester, 'Plan start year'), 'From your plan');
+  });
+
+  testWidgets('S14-4: from attaching a Word form to the finished plan', (
+    tester,
+  ) async {
+    _tall(tester);
+    final (:app, :property, :draft) = await _start(files: const []);
+    final Uint8List bytes = filledPlanDocx(ranchPlan);
+    await _openWizard(tester, app, readsWordAs(bytes));
+    app.picker.next = pickedFile('My plan.docx');
+    await tapVisible(tester, find.text('Choose documents'));
+    expect(
+      find.text("TPWD's plan form: ${ranchPlan.length} answers found"),
+      findsOneWidget,
+    );
+    await tapVisible(tester, find.text('Review them'));
+    await tapVisible(tester, find.text(_useThese));
+
+    // The Property step, filled in; the form doesn't give this one.
+    await tester.enterText(field('Wildlife acres'), '300');
+    await tapVisible(tester, find.text('Next'));
+    expect(find.text('From your plan'), findsWidgets);
+    await tapVisible(tester, find.text('Next'));
+    expect(find.text('Prescribed burning'), findsOneWidget);
+    expect(find.textContaining('From your plan'), findsWidgets);
+
+    // The editor shows the form's words beside the amount and the months.
+    await tapVisible(tester, find.text('Prescribed burning'));
+    expect(find.byKey(const ValueKey('plan-words-amount')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('plan-words-months')),
+        matching: find.textContaining('January, after a rain'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    await tapVisible(tester, find.text('Next'));
+    await tapVisible(tester, find.text('Save plan'));
+
+    final plan = (await app.plans.getVersion(draft.id))!;
+    expect(plan.status, PlanVersionStatus.active);
+    expect((plan.startYear, plan.endYear), (2027, 2031));
+    expect(plan.targetSpecies, ['Deer', 'Turkey']);
+    expect(await app.plans.getPractices(draft.id), hasLength(3));
+    final saved = (await app.properties.getById(property.id))!;
+    expect((saved.totalAcres, saved.wildlifeAcres), (500, 300));
+    expect(saved.legalDescription, 'Abstract 1, Survey 2');
+    expect(saved.owners, ['Pat Sample']);
+    expect(saved.accountNumbers, ['R12345']);
+  });
+}

@@ -52,6 +52,7 @@ import 'package:wildlife_plan_tracker/core/widgets/species_picker.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/catalog_picker_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/import_wizard_screen.dart';
+import 'package:wildlife_plan_tracker/features/import/plan_reading_screen.dart';
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/detail_questions.dart';
 import 'package:wildlife_plan_tracker/features/log/census/kind_choice_sheet.dart';
@@ -100,6 +101,7 @@ import 'food_plot_year.dart';
 import 'photo_widget_helpers.dart';
 import 'plan_edit_helpers.dart'
     show burning, hogControl, nextStep, spotlightCounts, waterChecks;
+import 'plan_word_files.dart';
 import 'route_visibility_helpers.dart' show routeLine;
 import 'test_app.dart';
 
@@ -731,6 +733,24 @@ final barSurfaces = <BarSurface>[
       ),
     ),
   ),
+  // S14-4 (2026-12-23): what "Review them" opens under a read plan.
+  BarSurface(
+    'Read from your plan',
+    "route 'reading/:documentId'",
+    shows: find.descendant(
+      of: find.byType(PlanReadingScreen),
+      matching: find.byType(CheckboxListTile),
+    ),
+    open: (tester, w) async {
+      final draft = await w.app.plans.getOrCreateDraft(w.other.id);
+      await w.app.importService.attachFiles(draft.id, [
+        pickedFile('My plan.docx'),
+      ]);
+      final file = (await w.app.planDocuments.documentsFor(draft.id)).single;
+      await w.photos.pump(tester, more: readsWordAs(filledPlanDocx(ranchPlan)));
+      await pushTo(tester, AppRoutes.planReading(w.other.id, file.id));
+    },
+  ),
   BarSurface(
     'Edit plan: a new practice',
     "route 'practices/new'",
@@ -1317,6 +1337,9 @@ final barSurfaces = <BarSurface>[
     'dialog features/import/import_wizard_screen.dart '
         '_ImportWizardState._discard',
     'dialog features/import/new_version_dialog.dart showNewVersionDialog',
+    // S14-4 (2026-12-23): "Add these activities too?".
+    'dialog features/import/plan_reading_screen.dart '
+        '_ReadingFormState._askActivities',
     'dialog features/import/practice_editor_screen.dart '
         '_PracticeFormState._delete',
     'dialog features/log/entry_form_screen.dart _EntryFormState._confirmLeave',
