@@ -15,6 +15,7 @@ import '../details/entry_answers.dart';
 import '../entry_rules.dart';
 import '../plan_rules.dart';
 import '../practice_progress.dart';
+import '../map/counted_once.dart';
 import '../practice_unit.dart';
 import '../three_of_seven.dart';
 import 'answer_rules.dart';
@@ -462,13 +463,19 @@ final class _Filler {
     done: _done.contains(practice.practiceKey),
   );
 
+  /// [entries] with a place counted once for a practice (S13-1, D91), among
+  /// these entries alone: an item's amount is what its own entries worked,
+  /// though another item's worked there too.
+  List<EntryInfo> _once(Iterable<EntryInfo> entries) =>
+      countedOnce(entries, report.pickedPlaces, year: report.year).entries;
+
   /// The total of [work] in its practice's unit, as Home sums it
   /// (`evaluatePractice`). Amounts are never added across practices (O89).
   UnitTotals _totals(_Work work) {
     final total = evaluatePractice(
       practice: work.practice,
       year: report.year,
-      entries: work.entries,
+      entries: _once(work.entries),
     ).loggedTotal;
     return total == 0 ? const {} : {work.practice.unit: total};
   }
@@ -809,7 +816,14 @@ final class _Filler {
       case FillRuleName.amountWhere:
         final unit = PracticeUnit.values.asNameMap()[rule.unit];
         if (unit == null) return _noValue;
-        return log(amountWhereText(_scope(rule, works), unit));
+        return log(
+          amountWhereText([
+            for (final entry in _once([
+              for (final DetailedEntry(:entry) in _scope(rule, works)) entry,
+            ]))
+              DetailedEntry(entry, const {}),
+          ], unit),
+        );
       case FillRuleName.anyChecked:
         // Worked out once Part IV is (run's second pass).
         return _noValue;

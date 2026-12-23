@@ -15,6 +15,7 @@ import '../details/work_details.dart';
 import '../document_kind.dart';
 import '../entry_rules.dart';
 import '../map/boundary.dart';
+import '../map/counted_once.dart';
 import '../map/geo_point.dart';
 import '../map/map_feature.dart';
 import '../map/placement.dart';
@@ -316,6 +317,7 @@ final class ReportInputs {
     this.entryDetails = const {},
     this.workDetails,
     this.hasPlanFiles = false,
+    this.pickedPlaces = const {},
   }) : owners = List.unmodifiable(owners),
        accounts = List.unmodifiable(accounts),
        entries = List.unmodifiable(entries),
@@ -417,4 +419,9 @@ final class ReportInputs {
   /// Whether the property has files of its plan's own (`planSource`), which
   /// no report includes: the review says so (S12-4).
   final bool hasPlanFiles;
+
+  /// The places of the entries whose amount is their places, by entry id: a
+  /// place counts once in the year's amounts (S13-1, `countedOnce`). An
+  /// entry's own line keeps what it logged.
+  final Map<String, PickedPlaces> pickedPlaces;
 }

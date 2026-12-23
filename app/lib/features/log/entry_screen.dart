@@ -116,6 +116,44 @@ class _EntryScreenState extends ConsumerState<EntryScreen>
     return said == null ? null : _Answers(said);
   }
 
+  /// The map against the amount (S13-1), or null when they agree or the
+  /// amount isn't the entry's places.
+  Widget? _mapCheck(LogEntry entry) {
+    final check = ref.watch(entryMapCheckProvider(entry.id));
+    final advice = [?check?.deletedAdvice, ?check?.measureAdvice];
+    if (advice.isEmpty) return null;
+    return Padding(
+      key: const ValueKey('entry-map-check'),
+      padding: const EdgeInsets.only(bottom: AppSpace.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final a in advice) AdviceView(a),
+          if (check?.mapAmount case final amount?)
+            TextButton(
+              key: const ValueKey('entry-update-amount'),
+              onPressed: _deleting
+                  ? null
+                  : () => unawaited(_updateAmount(entry.id, amount)),
+              child: const Text(EntryTexts.updateAmount),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// "Update amount" (S13-1): the entry says what the map measures now.
+  Future<void> _updateAmount(String entryId, double amount) async {
+    final messenger = _messengerKey.currentState;
+    final service = ref.read(entryServiceProvider);
+    final saved = await saveOrSay(
+      messenger,
+      () => service.updateAmount(entryId, amount),
+    );
+    if (!saved || messenger == null || !messenger.mounted) return;
+    messenger.showSnackBar(const SnackBar(content: Text(EntryTexts.updated)));
+  }
+
   /// Opens the viewer at [item], in its saved mode (S03-16 AC6, AC9).
   Future<void> _openPhoto(String entryId, PhotoItem item) async {
     final result = await context.push<Object?>(
@@ -233,6 +271,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen>
               )
             : null,
         detail: shown.detail,
+        mapCheck: _mapCheck(entry),
         answers: _answers(entry),
         // S07-7 AC8: a census entry's counts, under its fields.
         census: CensusEntryView(
@@ -348,6 +387,7 @@ class _EntryDetails extends StatelessWidget {
   const _EntryDetails({
     this.continueCounting,
     required this.detail,
+    this.mapCheck,
     this.answers,
     required this.census,
     required this.location,
@@ -361,6 +401,9 @@ class _EntryDetails extends StatelessWidget {
   final Widget? continueCounting;
 
   final EntryDetail detail;
+
+  /// What the map says of the amount, under it (S13-1), or null.
+  final Widget? mapCheck;
 
   /// "Details" (S10-5), or null with none.
   final Widget? answers;
@@ -454,6 +497,7 @@ class _EntryDetails extends StatelessWidget {
           ),
         const Divider(height: 32),
         ?_field('amount', EntryTexts.amount, detail.amountText),
+        ?mapCheck,
         ?_field('hours', EntryTexts.hours, detail.hoursText),
         ?_field('cost', EntryTexts.cost, detail.costText),
         ?_field('performed-by', EntryTexts.performedBy, detail.performedBy),

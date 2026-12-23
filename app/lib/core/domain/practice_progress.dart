@@ -46,6 +46,7 @@ final class PracticeProgress {
     required this.entryCount,
     required this.loggedTotal,
     required this.markedDone,
+    required this.workedAgain,
   });
 
   final PlannedPracticeInfo practice;
@@ -56,8 +57,13 @@ final class PracticeProgress {
   final int entryCount;
 
   /// The sum of the year's amounts logged in the practice's unit, rounded to
-  /// 2 decimal places. Amounts in another unit are left out.
+  /// 2 decimal places. Amounts in another unit are left out. A place worked
+  /// again counts once (S13-1; [EntryInfo.yearAmount]).
   final double loggedTotal;
+
+  /// Whether an entry worked a place that had counted already, so
+  /// [loggedTotal] is less than the entries' amounts and says why.
+  final bool workedAgain;
 
   /// Whether a no-target practice is marked done for [year]. Always false
   /// for a practice with a target, whose marks are ignored.
@@ -78,13 +84,15 @@ final class PracticeProgress {
   }
 
   /// "40 of 60 acres" (LOG-6), "12 of 12 boxes" or "2 of 3 done" for
-  /// `each` (S08-9); null without a target.
+  /// `each` (S08-9); null without a target. With a place worked again,
+  /// "12 of 12 boxes · 2 entries" (S13-1).
   String? get progressLabel {
     final target = practice.targetAmount;
     if (!hasTarget || target == null) return null;
     return '${formatting.formatNumber(loggedTotal)} of '
         '${formatting.formatNumber(target)} '
-        '${amountWord(practice.unit, target, word: practice.countWord)}';
+        '${amountWord(practice.unit, target, word: practice.countWord)}'
+        '${workedAgain ? ' · $entryCountLabel' : ''}';
   }
 
   /// "No entries", "1 entry" or `"<n> entries"`.
@@ -110,8 +118,9 @@ int _hundredths(double value) => (value * 100).round();
 /// The status and progress of [practice] in [year] (LOG-5, LOG-6).
 ///
 /// Counts the [entries] for the practice's key that start in [year] and are
-/// not deleted. Amounts in another unit are not added to the total but the
-/// entry still counts as work logged.
+/// not deleted. They come from `countedOnce` (S13-1, D91), so that a place
+/// worked twice counts once. Amounts in another unit are not added to the
+/// total but the entry still counts as work logged.
 ///
 /// With a target: Not started with no entries, Done when the rounded total
 /// reaches the rounded target, otherwise In progress. Manual marks are
@@ -126,6 +135,7 @@ PracticeProgress evaluatePractice({
 }) {
   var entryCount = 0;
   var sum = 0.0;
+  var workedAgain = false;
   for (final entry in entries) {
     if (entry.isDeleted ||
         entry.year != year ||
@@ -133,8 +143,11 @@ PracticeProgress evaluatePractice({
       continue;
     }
     entryCount++;
-    final amount = entry.amount;
-    if (amount != null && entry.unit == practice.unit) sum += amount;
+    final amount = entry.yearAmount;
+    if (amount != null && entry.unit == practice.unit) {
+      sum += amount;
+      workedAgain |= entry.counted?.again ?? false;
+    }
   }
   // Round once, after summing, so 0.7 + 0.1 (0.7999…) reaches 0.8.
   final hundredths = _hundredths(sum);
@@ -172,6 +185,7 @@ PracticeProgress evaluatePractice({
     entryCount: entryCount,
     loggedTotal: loggedTotal,
     markedDone: markedDone,
+    workedAgain: workedAgain,
   );
 }
 

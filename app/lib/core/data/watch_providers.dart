@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'database.dart';
 import 'providers.dart';
 import 'repositories/local_settings_repository.dart';
+import 'year_work.dart';
 
 /// Retry policy for watched database rows: none. Reading the same database
 /// again doesn't fix a failed query, and Riverpod's default retry would keep
@@ -92,12 +93,14 @@ final savedPracticesProvider = StreamProvider.autoDispose
     );
 
 /// The property's entries that start in the year, newest first (S01-6
-/// AC12). Only that year is queried (NFR-3).
-final entriesForYearProvider = StreamProvider.autoDispose
-    .family<List<LogEntry>, PropertyYear>(
+/// AC12), with the places of those whose amount is their places (S13-1).
+/// Only that year is queried (NFR-3). Home and Entries share it, so each
+/// keeps the other up to date.
+final yearWorkProvider = StreamProvider.autoDispose
+    .family<YearWork, PropertyYear>(
       (ref, key) => ref
           .watch(logEntryRepositoryProvider)
-          .watchForYear(key.propertyId, key.year),
+          .watchYearWork(key.propertyId, key.year),
       retry: noRetry,
     );
 

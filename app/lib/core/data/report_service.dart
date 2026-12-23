@@ -33,6 +33,7 @@ import 'repositories/plan_repository.dart';
 import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/report_answer_repository.dart';
+import 'year_work.dart';
 
 /// What "Start from last year" did (S06-4 AC5): the year it copied from
 /// and how many answers it copied ("Copied 37 answers from 2025.", S06-9).
@@ -148,7 +149,8 @@ class ReportService {
           );
     }
 
-    final entries = await _entries.getForYear(propertyId, year);
+    final work = await _entries.getYearWork(propertyId, year);
+    final entries = work.entries;
     final entryIds = [for (final entry in entries) entry.id];
     final links = entryIds.isEmpty
         ? const <EntryFeature>[]
@@ -242,6 +244,11 @@ class ReportService {
         state.fileId: state,
     };
 
+    final plans = PropertyPlans(
+      versions: [for (final version in versions) version.toInfo()],
+      practicesByVersion: practices,
+    );
+
     return ReportInputs(
       year: year,
       property: ReportProperty(
@@ -278,10 +285,8 @@ class ReportService {
             },
           ),
       ],
-      plans: PropertyPlans(
-        versions: [for (final version in versions) version.toInfo()],
-        practicesByVersion: practices,
-      ),
+      plans: plans,
+      pickedPlaces: pickedPlacesIn(work, plans: plans, catalog: catalog),
       entries: [
         for (final entry in entries)
           ReportEntry(

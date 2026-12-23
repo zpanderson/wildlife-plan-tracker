@@ -295,4 +295,45 @@ void main() {
       status: PracticeStatus.done,
     ));
   });
+
+  group('S13-1: entries counted once', () {
+    final entries = [
+      logged(40).countedAs((adds: 40, again: false)),
+      logged(40).countedAs((adds: 0, again: true)),
+    ];
+
+    test('S13-1: the total is what they add, and the label says how many '
+        'entries there are', () {
+      final result = progress(brush(), entries);
+      expect(result.loggedTotal, 40);
+      expect(result.status, PracticeStatus.inProgress);
+      expect(result.entryCount, 2);
+      expect(result.progressLabel, '40 of 60 acres · 2 entries');
+    });
+
+    test('S13-1: with no place worked again, the label is as it was', () {
+      final result = progress(brush(), [entries.first, logged(5)]);
+      expect(result.progressLabel, '45 of 60 acres');
+      expect(
+        progress(brush(), [logged(40), logged(40)]).progressLabel,
+        '80 of 60 acres',
+      );
+    });
+
+    test('S13-1: work in another unit, or another year, says nothing of '
+        'entries', () {
+      final feet = logged(
+        9,
+        unit: PracticeUnit.miles,
+      ).countedAs((adds: 0, again: true));
+      final before = logged(
+        9,
+        on: DateTime.utc(2025, 12, 31),
+      ).countedAs((adds: 0, again: true));
+      expect(
+        progress(brush(), [entries.first, feet, before]).progressLabel,
+        '40 of 60 acres',
+      );
+    });
+  });
 }

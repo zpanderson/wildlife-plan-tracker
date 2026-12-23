@@ -638,5 +638,22 @@ void main() {
         '3 entries',
       );
     });
+
+    test('S13-1: a retired practice counts what its entries add', () {
+      EntryInfo burn(String id, double adds, {required bool again}) => entry(
+        id,
+        'K1',
+        Activity.habitatControl,
+        d(2026, 3, 10),
+        amount: 25,
+      ).countedAs((adds: adds, again: again));
+      expect(
+        retiredProgressLabel(retired, 2026, [
+          burn('a', 25, again: false),
+          burn('b', 0, again: true),
+        ]),
+        '25 of 200 acres · 2 entries',
+      );
+    });
   });
 }

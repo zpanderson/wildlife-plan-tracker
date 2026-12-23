@@ -3,14 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app/census_providers.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
+import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/data/year_work.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/details/entry_marks.dart';
 import '../../core/domain/details/last_time.dart';
 import '../../core/domain/entry_detail.dart';
+import '../../core/domain/map/entry_map_check.dart';
 import '../../core/domain/map/feature_details.dart';
 
 /// The log entry with this id; null when there is none or it is deleted
@@ -120,6 +124,31 @@ final entryAnswersProvider = StreamProvider.autoDispose
           ref.watch(entryDetailRepositoryProvider).watchForEntry(entryId),
       retry: noRetry,
     );
+
+/// The entry with this id against the map as it is now (S13-1); null while
+/// something loads, and for an entry whose amount isn't its places.
+final entryMapCheckProvider = Provider.autoDispose
+    .family<EntryMapCheck?, String>((ref, id) {
+      final mark = ref.watch(entryAnswersProvider(id)).value?[amountFromKey];
+      if (mark != amountFromPlaces) return null;
+      final entry = ref.watch(entryProvider(id)).value;
+      final places = ref.watch(entryLinkedFeaturesProvider(id)).value;
+      final catalog = ref.watch(catalogProvider).value;
+      if (entry == null || places == null || catalog == null) return null;
+      final plans = ref.watch(propertyPlansProvider(entry.propertyId)).value;
+      if (plans == null) return null;
+      final key = entry.practiceKey;
+      final picked = pickedPlacesIn(
+        (entries: [entry], places: {id: places}),
+        plans: plans,
+        catalog: catalog,
+      );
+      return entryMapCheck(
+        entry.toInfo(),
+        picked[id]!,
+        countWord: key == null ? null : plans.latestPractice(key)?.countWord,
+      );
+    });
 
 /// The entries of a practice with something said about the job (S11-2): what
 /// "Same as last time?" chooses from.

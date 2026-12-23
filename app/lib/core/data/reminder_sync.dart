@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../catalog/catalog.dart';
 import '../domain/dashboard.dart';
 import '../domain/month_day.dart';
 import '../domain/plan_rules.dart';
@@ -23,6 +24,7 @@ import 'repositories/plan_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/reminder_repository.dart';
 import 'repositories/stamped_repository.dart' show CurrentUserId;
+import 'year_work.dart';
 
 /// Brings the phone's scheduled notifications in line with the database
 /// (S03-5): builds the S03-2 and S03-3 inputs for every property, plans the
@@ -45,6 +47,7 @@ class ReminderSync {
     required this._settings,
     required this._currentUserId,
     required this._now,
+    this._catalog,
     this.horizonDays = defaultHorizonDays,
   });
 
@@ -60,6 +63,11 @@ class ReminderSync {
   /// The phone's local date and time now, as a wall-clock value
   /// (`planned_notification.dart`).
   final DateTime Function() _now;
+
+  /// Reads the practice catalog, which says what a practice picks on the map
+  /// (S13-1). Asked only when an entry's amount is its places; without it,
+  /// or when it can't be read, places are told apart but not measured.
+  final Future<Catalog> Function()? _catalog;
 
   /// How many days ahead reminders are scheduled (S03-5 notes: 90).
   final int horizonDays;
@@ -227,13 +235,18 @@ class ReminderSync {
     );
     final progress = <int, List<PracticeProgress>>{};
     for (final year in years) {
-      final entries = await _entries.getForYear(property.id, year);
+      final work = await _entries.getYearWork(property.id, year);
       final marks = await _completions.getCompletions(property.id, year);
       progress[year] = scheduleProgress(
         plans: plans,
         year: year,
         today: today,
-        entries: [for (final e in entries) e.toInfo()],
+        entries: countedWork(
+          work,
+          year: year,
+          plans: plans,
+          catalog: work.places.isEmpty ? null : await _readCatalog(),
+        ).entries,
         completions: [for (final c in marks) c.toInfo()],
       );
     }
@@ -254,6 +267,14 @@ class ReminderSync {
           ?_choreOf(row),
       ],
     );
+  }
+
+  Future<Catalog?> _readCatalog() async {
+    try {
+      return await _catalog?.call();
+    } on Object {
+      return null;
+    }
   }
 
   /// [row] as the rules read it, or null when its fields don't make a

@@ -137,8 +137,8 @@ void main() {
   });
 
   group('S03-5 AC6: the writes that reschedule', () {
-    test('S03-5 AC6: a write to any of the seven tables is heard, and '
-        'others aren\'t', () async {
+    test('S03-5 AC6: a write to any of the tables a reminder is worked '
+        'out from is heard, and others aren\'t', () async {
       final app = TestApp();
       final db = app.db;
       final heard = <int>[];
@@ -147,6 +147,11 @@ void main() {
       addTearDown(subscription.cancel);
       for (final drift.TableInfo<drift.Table, Object?> table in [
         db.logEntries,
+        // S13-1: a place counts once, so the marks, links and map count.
+        db.entryDetails,
+        db.entryFeatures,
+        db.mapFeatures,
+        db.mapFeaturePlacements,
         db.practiceCompletions,
         db.planVersions,
         db.plannedPractices,
@@ -162,7 +167,7 @@ void main() {
       final before = heard.length;
       for (final drift.TableInfo<drift.Table, Object?> table in [
         db.documents,
-        db.mapFeatures,
+        db.photos,
         db.changes,
       ]) {
         db.notifyUpdates({drift.TableUpdate.onTable(table)});

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/activity.dart';
+import '../../domain/details/entry_marks.dart';
 import '../../domain/entry_validation.dart';
 import '../../domain/map/logged_site.dart' show LoggedFix;
 import '../../domain/number_input.dart';
@@ -9,6 +10,8 @@ import '../../domain/practice_unit.dart';
 import '../converters.dart';
 import '../database.dart';
 import '../mappers.dart';
+import '../year_work.dart';
+import 'map_feature_repository.dart';
 import 'stamped_repository.dart';
 
 /// The fields of a log entry (LOG-2 subset), for adding or updating one.
@@ -27,6 +30,20 @@ final class EntryFields {
     this.performedBy,
     this.notes,
   }) : endDate = endDate ?? startDate;
+
+  /// [entry]'s fields as stored, with [amount] in place of its own.
+  EntryFields.of(LogEntry entry, {required this.amount})
+    : propertyId = entry.propertyId,
+      practiceKey = entry.practiceKey,
+      activity = entry.activity,
+      startDate = entry.startDate,
+      endDate = entry.endDate,
+      unit = entry.unit,
+      description = entry.description,
+      hours = entry.hours,
+      costCents = entry.costCents,
+      performedBy = entry.performedBy,
+      notes = entry.notes;
 
   final String propertyId;
 
@@ -214,6 +231,81 @@ class LogEntryRepository extends StampedRepository {
       (e) => OrderingTerm.desc(e.createdAt),
       (e) => OrderingTerm.desc(e.id),
     ]);
+
+  /// [watchForYear] with the places of the entries whose amount is their
+  /// places (S13-1). Emits again whenever an entry, what it says of its
+  /// amount, its places or where they are on the map changes.
+  Stream<YearWork> watchYearWork(String propertyId, int year) =>
+      _yearWork(propertyId, year).watch().asyncMap(_readYearWork);
+
+  /// [watchYearWork], read once.
+  Future<YearWork> getYearWork(String propertyId, int year) async =>
+      _readYearWork(await _yearWork(propertyId, year).get());
+
+  /// The year's entries, each with its places' ids when it is marked. The
+  /// features are joined only so that a change to them is noticed:
+  /// [_readYearWork] reads each once, however many entries name it.
+  JoinedSelectStatement<HasResultSet, dynamic> _yearWork(
+    String propertyId,
+    int year,
+  ) {
+    final mark = db.entryDetails;
+    final link = db.entryFeatures;
+    return _forYear(propertyId, year).join([
+      leftOuterJoin(
+        mark,
+        mark.logEntryId.equalsExp(db.logEntries.id) &
+            mark.detailKey.equals(amountFromKey) &
+            mark.value.equals(amountFromPlaces) &
+            mark.deletedAt.isNull(),
+      ),
+      leftOuterJoin(
+        link,
+        link.logEntryId.equalsExp(mark.logEntryId) & link.deletedAt.isNull(),
+      ),
+      leftOuterJoin(
+        db.mapFeatures,
+        db.mapFeatures.id.equalsExp(link.mapFeatureId),
+        useColumns: false,
+      ),
+      leftOuterJoin(
+        db.mapFeaturePlacements,
+        db.mapFeaturePlacements.mapFeatureId.equalsExp(db.mapFeatures.id),
+        useColumns: false,
+      ),
+    ]);
+  }
+
+  Future<YearWork> _readYearWork(List<TypedResult> rows) async {
+    final entries = <String, LogEntry>{};
+    final placeIds = <String, Set<String>>{};
+    for (final row in rows) {
+      final entry = row.readTable(db.logEntries);
+      entries.putIfAbsent(entry.id, () => entry);
+      if (row.readTableOrNull(db.entryDetails) == null) continue;
+      final ids = placeIds[entry.id] ??= {};
+      final link = row.readTableOrNull(db.entryFeatures);
+      if (link != null) ids.add(link.mapFeatureId);
+    }
+    final wanted = {for (final ids in placeIds.values) ...ids};
+    final features = wanted.isEmpty
+        ? const <StoredMapFeature>[]
+        : storedFeatures(
+            db,
+            await (db.select(db.mapFeatures).join([livePlacementsJoin(db)])
+                  ..where(db.mapFeatures.id.isIn(wanted))
+                  ..orderBy(livePlacementsOrder(db)))
+                .get(),
+          );
+    final byId = {for (final feature in features) feature.id: feature};
+    return (
+      entries: entries.values.toList(),
+      places: {
+        for (final MapEntry(key: id, value: ids) in placeIds.entries)
+          id: [for (final placeId in ids) ?byId[placeId]],
+      },
+    );
+  }
 
   /// The keys of the practices the property has entries for, by their
   /// newest entry's `createdAt`, newest first (S01-11 AC2's "Recent").
