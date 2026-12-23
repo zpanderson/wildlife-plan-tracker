@@ -1,0 +1,222 @@
+/// What the app says about reading an attached plan (S14-4; the sprint
+/// file's Texts, O95): what it is for, how well each kind of file works,
+/// what became of each file, and where an answer is on the form.
+library;
+
+import '../text_input.dart';
+import 'plan_form.dart';
+import 'plan_reading.dart';
+
+/// The card on the Attach step.
+const readingCardTitle = 'What the app can read';
+const readingCardText =
+    "If your plan is on TPWD's form (PWD 885), the app can read it and fill "
+    'in a draft for you to check.';
+const readingFillsHeading = 'Fills in for you';
+const readingFillsText =
+    'Your county, acres, target species, activities and practices. Nothing is '
+    "used until you've checked it.";
+const readingEnterHeading = 'You still enter';
+const readingEnterText =
+    'Wildlife acres, how often you do each practice, and most targets. The '
+    "form doesn't ask for them.";
+const readingKindsHeading = 'How well each kind of file works';
+
+/// A kind of plan file, as the card tells how well it works.
+typedef ReadingKind = ({String file, String line});
+
+/// The card's rows, best first. A PDF's and a scan's say what reading them
+/// is worth only once the app has a reader for them ([readsPdf],
+/// [readsScan]); until then they say they can't be read, as the line under
+/// such a file does.
+List<ReadingKind> readingKinds({
+  required bool readsPdf,
+  required bool readsScan,
+}) => [
+  (
+    file: 'Word file (.doc or .docx)',
+    line: 'Works best. Answers typed into the form are read exactly.',
+  ),
+  (
+    file: 'PDF saved from the Word file',
+    line: readsPdf
+        ? 'Works for most answers. Check each one; some may be left out.'
+        : _notYet,
+  ),
+  (
+    file: 'Scan or photo of a typed form',
+    line: readsScan
+        ? 'Basic. Every answer starts unchecked, for you to confirm.'
+        : _notYet,
+  ),
+  (file: 'Handwriting', line: 'Not tested. Plan to type it in.'),
+  (
+    file: 'Any other plan',
+    line: 'Kept with your plan but not read. You type it in.',
+  ),
+];
+
+const _notYet = "Can't be read yet. Kept with your plan, and you type it in.";
+
+/// The line under a file while it is read.
+const readingFileText = 'Reading this file…';
+
+/// The button under a plan form that was read.
+const reviewReadingLabel = 'Review them';
+
+/// The line under an attached file: [reading], or null when no reader takes
+/// its kind.
+String readingLine(PlanReading? reading) => switch (reading?.outcome) {
+  PlanReadOutcome.read => switch (reading!.answered) {
+    0 => "TPWD's plan form: no answers found. It's kept with your plan.",
+    1 => "TPWD's plan form: 1 answer found",
+    final count => "TPWD's plan form: $count answers found",
+  },
+  PlanReadOutcome.otherForm =>
+    "This isn't TPWD's plan form, so the app can't read it. It's kept with "
+        'your plan.',
+  PlanReadOutcome.unreadable =>
+    "This file couldn't be read. It may be damaged or need a password. It's "
+        'kept with your plan.',
+  PlanReadOutcome.scan =>
+    "This PDF is a picture of the pages, so the app can't read it yet. It's "
+        'kept with your plan.',
+  PlanReadOutcome.otherKind ||
+  null => "This kind of file can't be read yet. It's kept with your plan.",
+};
+
+/// The screen that lists what a plan says.
+const readFromPlanTitle = 'Read from your plan';
+const readFromPlanText =
+    'Check each answer against your plan. Nothing is saved until you tap '
+    '"Use these", and only what is ticked is used.';
+const usePlanLabel = 'Use these';
+const nothingFoundText =
+    'The app found nothing it can use on this form. Type your plan in.';
+const propertyDetailsHeading = 'Property details';
+const propertyDetailsText =
+    "Kept with the property, for its forms. The steps don't ask for them.";
+const practicesReadText =
+    "Months and how often come from the app's catalog, not your plan. Check "
+    'them in the Practices step.';
+const alsoWrittenHeading = 'Also written on your plan';
+const alsoWrittenText = "The app has no place for these, so they aren't used.";
+const noneOfTheseLabel = 'None of these';
+const planUseFailedMessage =
+    "Your plan's answers couldn't be saved. Try again.";
+
+/// A value the plan's words gave none for.
+const enterItYourself = 'enter it yourself';
+
+/// The name of the app's field [field], as its form has it.
+String planFieldLabel(PlanField field) => switch (field) {
+  PlanField.planStartYear => 'Plan start year',
+  PlanField.planEndYear => 'Plan end year',
+  PlanField.planTargetSpecies => 'Target species',
+  PlanField.planPreparer => 'Prepared by',
+  PlanField.planActivities => 'Activity',
+  PlanField.propertyName => 'Property name',
+  PlanField.propertyCounty => 'County',
+  PlanField.propertyAdditionalCounties => 'Additional county',
+  PlanField.propertyTotalAcres => 'Total acres',
+  PlanField.propertyEcoregion => 'Ecoregion',
+  PlanField.propertyLocationDescription => 'Location',
+  PlanField.propertyLegalDescription => 'Legal description',
+  PlanField.propertyHighFence => 'High fence',
+  PlanField.propertyHighFenceNote => 'High fence note',
+  PlanField.accountNumber => 'Appraisal account number',
+  PlanField.ownerName => 'Owner',
+  PlanField.ownerMailingStreet => "Owner's mailing address",
+  PlanField.ownerMailingCity => "Owner's city",
+  PlanField.ownerMailingState => "Owner's state",
+  PlanField.ownerMailingZip => "Owner's ZIP",
+  PlanField.ownerPhone => "Owner's phone",
+  PlanField.practiceCatalogKey => 'Practice',
+  PlanField.practiceTargetAmount => 'Target',
+};
+
+/// The fields the wizard's Property step asks for; the plan's other values,
+/// but its activities, are the property's details.
+const propertyStepPlanFields = {
+  PlanField.propertyCounty,
+  PlanField.propertyTotalAcres,
+  PlanField.propertyEcoregion,
+  PlanField.planStartYear,
+  PlanField.planEndYear,
+  PlanField.planTargetSpecies,
+  PlanField.planPreparer,
+};
+
+/// The mark on a field that is still what the plan says.
+const fromYourPlanLabel = 'From your plan';
+
+/// Above the plan's own words in the practice editor.
+const yourPlanSaysLabel = 'Your plan says';
+
+/// Asked before practices are saved under activities that aren't chosen.
+String addActivitiesQuestion(int count) =>
+    count == 1 ? 'Add this activity too?' : 'Add these activities too?';
+
+String addActivitiesText(List<String> activities) =>
+    'You chose practices under ${joinWithAnd(activities)}, which '
+    '${activities.length == 1 ? "isn't one of" : "aren't among"} the '
+    "plan's "
+    'activities you chose. The app keeps practices only under chosen '
+    'activities.';
+
+/// The parts nothing was read from.
+String partsNotReadText(List<PlanFormPart> parts) {
+  final names = joinWithAnd([for (final part in parts) _title(part)]);
+  final one = parts.length == 1;
+  return "$names ${one ? "doesn't" : "don't"} match TPWD's form in this "
+      "file, so ${one ? "it wasn't" : "they weren't"} read. Enter what "
+      '${one ? 'it says' : 'they say'} yourself.';
+}
+
+/// Activities with practices ticked that Part V leaves out.
+String mismatchText(List<String> activities) =>
+    'Part VIII of your plan has practices under ${joinWithAnd(activities)}, '
+    "but Part V doesn't tick ${activities.length == 1 ? 'it' : 'them'}.";
+
+String _title(PlanFormPart part) => '"${_bare(part.title)}"';
+
+final _partNumber = RegExp(r'^(?:Part )?([IVX]+)\.');
+
+/// "Part II" for a field of it, "Part VIII" for a practice's, and the page
+/// for a part the form doesn't number.
+String partOnForm(PlanForm form, PlanFormField field) {
+  if (field.item != null) return 'Part VIII';
+  final title = form.parts
+      .where((part) => part.key == field.part)
+      .firstOrNull
+      ?.title;
+  final number = title == null ? null : _partNumber.firstMatch(title)?[1];
+  return number == null ? 'page ${field.anchor?.page}' : 'Part $number';
+}
+
+/// The form's wording for a field, without its colon.
+String labelOnForm(PlanFormField field) {
+  final group = field.group;
+  final label = _bare(field.label);
+  return group == null ? label : '${_bare(group)}: $label';
+}
+
+String _bare(String text) => text.replaceAll(RegExp(r'[\s:.]+$'), '');
+
+/// The plan's words and where they are: `Your plan says "500" at "Total
+/// Acreage" (Part II).`
+String writtenOnForm(PlanForm form, PlanFormField field, String asWritten) =>
+    'Your plan ${field.kind == PlanFormFieldKind.box ? 'has' : 'says'} '
+    '"$asWritten" at "${labelOnForm(field)}" (${partOnForm(form, field)}).';
+
+/// Other words of the plan, under what they answer: `Location: north
+/// pasture`; a ticked box's own wording; or only the words.
+String otherWords(ReadWords words) {
+  final field = words.field;
+  final label = field == null ? words.label : labelOnForm(field);
+  if (label == null || label.isEmpty) return words.text;
+  return words.ticked ? label : '${_bare(label)}: ${words.text}';
+}
+
+/// An item's title as printed, without its colon.
+String titleOnForm(PlanFormItem item) => _bare(item.title);

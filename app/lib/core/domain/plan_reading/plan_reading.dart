@@ -21,6 +21,10 @@ enum PlanReadOutcome {
 
   /// It couldn't be opened: damaged, or it needs a password.
   unreadable,
+
+  /// It is another kind of file than its name says, such as rich text named
+  /// `.doc`: it may be the form, but the app can't tell (S14-4).
+  otherKind,
 }
 
 /// How far a value can be trusted (D95).

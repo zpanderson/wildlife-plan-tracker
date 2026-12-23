@@ -11,6 +11,9 @@ import '../../core/data/repositories/property_repository.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_input.dart';
+import '../../core/domain/plan_reading/plan_form.dart' show PlanField;
+import '../../core/domain/plan_reading/plan_reading_texts.dart';
+import '../../core/domain/plan_reading/plan_says.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/widgets/acreage_notice.dart';
@@ -51,12 +54,17 @@ class PropertyStep extends ConsumerStatefulWidget {
     super.key,
     required this.draft,
     required this.property,
+    this.says = const PlanSays([]),
     required this.onBack,
     required this.onNext,
   });
 
   final PlanVersion draft;
   final Property property;
+
+  /// What the attached plan says: a field that is still that says "From
+  /// your plan" (S14-4).
+  final PlanSays says;
   final VoidCallback onBack;
   final VoidCallback onNext;
 
@@ -193,6 +201,9 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
           CountyField(
             location: _location,
             onChanged: (value) => setState(() => _location = value),
+            note: _mark(
+              _says.value(PlanField.propertyCounty, _location.countyFips),
+            ),
           ),
           DistrictSection(location: _location),
           _field(
@@ -205,6 +216,10 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             ).total,
             keyboard: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => _wildlifeKey.currentState?.validate(),
+            fromPlan: (text) => _says.number(
+              PlanField.propertyTotalAcres,
+              readPositiveNumber(text).value,
+            ),
           ),
           _field(
             _wildlifeAcres,
@@ -229,6 +244,9 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
           EcoregionField(
             location: _location,
             onChanged: (value) => setState(() => _location = value),
+            note: _mark(
+              _says.value(PlanField.propertyEcoregion, _location.ecoregionKey),
+            ),
           ),
           const SizedBox(height: 8),
           Text('Plan', style: headingStyle),
@@ -241,6 +259,7 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             // The end year follows the start year once the user has
             // reached it (S02-7 AC6, D02-6).
             onChanged: (_) => revalidateDependent(_endYearKey.currentState),
+            fromPlan: (text) => _says.value(PlanField.planStartYear, text),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -257,12 +276,15 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
               validator: (text) =>
                   planEndYearError(text, startYear: _validStartYear),
               keyboard: TextInputType.number,
+              fromPlan: (text) => _says.value(PlanField.planEndYear, text),
             ),
           _field(
             _targetSpecies,
             'Target species',
             helper: 'Separate with commas',
             validator: targetSpeciesError,
+            fromPlan: (text) =>
+                _says.list(PlanField.planTargetSpecies, cleanSpecies(text)),
           ),
           if (_preparedByOwner)
             _ownersAsPreparer()
@@ -272,6 +294,7 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
               'Prepared by',
               words: true,
               validator: preparerError,
+              fromPlan: (text) => _says.value(PlanField.planPreparer, text),
             ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -291,6 +314,10 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
       ),
     );
   }
+
+  PlanSays get _says => widget.says;
+
+  static String? _mark(bool fromPlan) => fromPlan ? fromYourPlanLabel : null;
 
   /// The property's stored values that break a blocking rule, in fields the
   /// step doesn't show (S03-31 AC11). The step saves without them, and the
@@ -343,27 +370,38 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     GlobalKey<FormFieldState<String>>? fieldKey,
     ValueChanged<String>? onChanged,
     Widget? helperWidget,
+    bool Function(String text)? fromPlan,
   }) {
+    String? help(String text) {
+      final parts = [?_mark(fromPlan?.call(text) ?? false), ?helper];
+      return parts.isEmpty ? null : parts.join(' · ');
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: TextFormField(
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        key: fieldKey,
-        controller: controller,
-        onChanged: onChanged,
-        decoration: InputDecoration(
-          labelText: label,
-          helperText: helperWidget == null ? helper : null,
-          helper: helperWidget,
-          border: const OutlineInputBorder(),
-          errorMaxLines: 3,
+      // "From your plan" goes as soon as the text differs (S14-4).
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => TextFormField(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          key: fieldKey,
+          controller: controller,
+          onChanged: onChanged,
+          decoration: InputDecoration(
+            labelText: label,
+            helperText: helperWidget == null ? help(controller.text) : null,
+            helper: helperWidget,
+            helperMaxLines: 3,
+            border: const OutlineInputBorder(),
+            errorMaxLines: 3,
+          ),
+          validator: validator == null ? null : (text) => validator(text ?? ''),
+          keyboardType: keyboard,
+          textCapitalization: words
+              ? TextCapitalization.words
+              : TextCapitalization.none,
+          textInputAction: TextInputAction.next,
         ),
-        validator: validator == null ? null : (text) => validator(text ?? ''),
-        keyboardType: keyboard,
-        textCapitalization: words
-            ? TextCapitalization.words
-            : TextCapitalization.none,
-        textInputAction: TextInputAction.next,
       ),
     );
   }

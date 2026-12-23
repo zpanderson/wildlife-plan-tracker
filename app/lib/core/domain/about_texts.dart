@@ -5,6 +5,7 @@ library;
 import 'package:intl/intl.dart';
 
 import 'formatting.dart';
+import 'plan_reading/plan_form.dart';
 import 'report/form_definition.dart';
 
 /// The menu item and the screen's title (S03-20 AC1).
@@ -98,6 +99,21 @@ const annualReportFormFailedMessage =
     credits: [source.credit, ?logo?.credit],
   );
 }
+
+/// The row of TPWD's plan form (S14-4, Q304) when its file can't be loaded.
+const planFormFailedMessage = "The plan form couldn't be loaded.";
+
+/// About's row for TPWD's plan form, whose filled copies the app reads
+/// (S14-4, Q304), built from the form's file as [formSourceRow] builds the
+/// report form's: "Wildlife Management Plan (PWD-885, 07/08)", its
+/// publisher and TPWD's credit for the wording. It carries no logo.
+({String name, String publisher, List<String> credits}) planFormSourceRow(
+  PlanForm form,
+) => (
+  name: 'Wildlife Management Plan (${form.code}, ${form.edition})',
+  publisher: form.publisher,
+  credits: [form.credit],
+);
 
 /// The row of the state outline and county lines (S04-17 AC9) when their
 /// file can't be loaded.

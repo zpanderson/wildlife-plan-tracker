@@ -1,13 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/import_steps.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/plan_import_service.dart';
+import '../../core/data/plan_reading_service.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/plan_document.dart';
 import '../../core/platform/plan_file_picker.dart';
 import '../../core/widgets/plan_files.dart';
+import 'reading_card.dart';
 import 'wizard_layout.dart';
 import '../../core/widgets/destructive.dart';
 
@@ -16,20 +19,29 @@ enum _FileAction { moveUp, moveDown, replace, remove }
 /// Step 1: attach the plan's files, documents and page photos in one
 /// ordered list, or continue without them (S01-8, S02-10, S02-11). Each
 /// pick is copied and attached at once; reordering, replacing and removing
-/// are saved at once too.
+/// are saved at once too. A card says what the app can read, and a line
+/// under each file what came of reading it (S14-4).
 class AttachStep extends ConsumerStatefulWidget {
   const AttachStep({
     super.key,
     required this.draft,
     required this.documents,
+    this.mode = WizardMode.importPlan,
     required this.onNext,
+    required this.onUsed,
   });
 
   final PlanVersion draft;
 
   /// The draft's files, in their order.
   final List<Document> documents;
+
+  /// The wizard the step is in.
+  final WizardMode mode;
   final VoidCallback onNext;
+
+  /// Answers read from a file were saved to the draft (S14-4).
+  final ValueChanged<PlanUsed> onUsed;
 
   @override
   ConsumerState<AttachStep> createState() => _AttachStepState();
@@ -208,6 +220,10 @@ class _AttachStepState extends ConsumerState<AttachStep> {
                 _fileRow(documents, index, key: ValueKey(documents[index].id)),
           ),
         ),
+        const SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+          sliver: SliverToBoxAdapter(child: ReadingCard()),
+        ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           sliver: SliverToBoxAdapter(
@@ -248,48 +264,59 @@ class _AttachStepState extends ConsumerState<AttachStep> {
     return Card(
       key: key,
       margin: const EdgeInsets.only(bottom: 8),
-      child: PlanFileTile(
-        document: document,
-        onTap: () => openPlanDocument(context, ref, document),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PopupMenuButton<_FileAction>(
-              tooltip: 'File options',
-              enabled: !_busy,
-              onSelected: (action) => _onAction(action, document, index),
-              itemBuilder: (_) => [
-                if (index > 0)
-                  const PopupMenuItem(
-                    value: _FileAction.moveUp,
-                    child: Text('Move up'),
-                  ),
-                if (index < last)
-                  const PopupMenuItem(
-                    value: _FileAction.moveDown,
-                    child: Text('Move down'),
-                  ),
-                const PopupMenuItem(
-                  value: _FileAction.replace,
-                  child: Text('Replace'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PlanFileTile(
+            document: document,
+            onTap: () => openPlanDocument(context, ref, document),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PopupMenuButton<_FileAction>(
+                  tooltip: 'File options',
+                  enabled: !_busy,
+                  onSelected: (action) => _onAction(action, document, index),
+                  itemBuilder: (_) => [
+                    if (index > 0)
+                      const PopupMenuItem(
+                        value: _FileAction.moveUp,
+                        child: Text('Move up'),
+                      ),
+                    if (index < last)
+                      const PopupMenuItem(
+                        value: _FileAction.moveDown,
+                        child: Text('Move down'),
+                      ),
+                    const PopupMenuItem(
+                      value: _FileAction.replace,
+                      child: Text('Replace'),
+                    ),
+                    const PopupMenuItem(
+                      value: _FileAction.remove,
+                      child: Text('Remove'),
+                    ),
+                  ],
                 ),
-                const PopupMenuItem(
-                  value: _FileAction.remove,
-                  child: Text('Remove'),
-                ),
+                if (documents.length >= 2)
+                  ReorderableDragStartListener(
+                    index: index,
+                    enabled: !_busy,
+                    child: const SizedBox.square(
+                      dimension: 48,
+                      child: Icon(Icons.drag_handle),
+                    ),
+                  ),
               ],
             ),
-            if (documents.length >= 2)
-              ReorderableDragStartListener(
-                index: index,
-                enabled: !_busy,
-                child: const SizedBox.square(
-                  dimension: 48,
-                  child: Icon(Icons.drag_handle),
-                ),
-              ),
-          ],
-        ),
+          ),
+          PlanFileLine(
+            document: document,
+            propertyId: widget.draft.propertyId,
+            mode: widget.mode,
+            onUsed: widget.onUsed,
+          ),
+        ],
       ),
     );
   }
@@ -303,7 +330,9 @@ class _AttachStepState extends ConsumerState<AttachStep> {
           'Attach your plan so you can read it while you type it in. You can '
           'skip this.',
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        const ReadingCard(),
+        const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _busy ? null : () => _add(PlanFileKind.document),
           icon: const Icon(Icons.attach_file),

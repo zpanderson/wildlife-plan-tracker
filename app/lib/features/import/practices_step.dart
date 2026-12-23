@@ -13,6 +13,8 @@ import '../../core/domain/activity.dart';
 import '../../core/domain/count_word.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_input.dart';
+import '../../core/domain/plan_reading/plan_reading_texts.dart';
+import '../../core/domain/plan_reading/plan_says.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/widgets/advice_view.dart';
@@ -27,6 +29,7 @@ class PracticesStep extends ConsumerStatefulWidget {
     required this.draft,
     required this.propertyId,
     this.mode = WizardMode.importPlan,
+    this.says = const PlanSays([]),
     required this.onBack,
     required this.onNext,
   });
@@ -37,6 +40,9 @@ class PracticesStep extends ConsumerStatefulWidget {
   /// The wizard the step is in; its editor and catalog open in the same
   /// one (S02-13).
   final WizardMode mode;
+
+  /// What the attached plan says (S14-4).
+  final PlanSays says;
   final VoidCallback onBack;
   final VoidCallback onNext;
 
@@ -100,6 +106,7 @@ class _PracticesStepState extends ConsumerState<PracticesStep> {
                   if (practice.activity == activity) practice,
               ],
               countWordOf: (key) => catalog?.countWordOf(key),
+              says: widget.says,
             ),
       ],
       actions: stepActions(
@@ -119,6 +126,7 @@ class _ActivitySection extends StatelessWidget {
     required this.activity,
     required this.practices,
     required this.countWordOf,
+    required this.says,
   });
 
   final String propertyId;
@@ -128,6 +136,15 @@ class _ActivitySection extends StatelessWidget {
 
   /// What the catalog practice with this key counts (S08-9).
   final CountWord? Function(String? catalogKey) countWordOf;
+  final PlanSays says;
+
+  /// Whether [practice] is still the attached plan's (S14-4).
+  bool _fromPlan(PlannedPractice practice) => says.practice(
+    practice.activity,
+    practice.catalogKey,
+    practice.targetAmount,
+    practice.unit,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -160,10 +177,13 @@ class _ActivitySection extends StatelessWidget {
                   ?practice.location,
                   // "Only in 2025 and 2027" (S02-15 AC4).
                   ?formatPracticeYears(practice.years),
+                  if (_fromPlan(practice)) fromYourPlanLabel,
                 ].join('\n'),
               ),
               isThreeLine:
-                  practice.location != null || practice.years.isNotEmpty,
+                  practice.location != null ||
+                  practice.years.isNotEmpty ||
+                  _fromPlan(practice),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push(
                 AppRoutes.editPractice(propertyId, practice.id, mode: mode),

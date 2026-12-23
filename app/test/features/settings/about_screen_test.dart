@@ -27,6 +27,7 @@ import 'package:wildlife_plan_tracker/features/settings/about_screen.dart';
 import '../../support/fake_map_surface.dart' show diskBaseLayers;
 import '../../support/fixture_ecoregions.dart' show diskCountyDirectory;
 import '../../support/test_app.dart';
+import '../../support/plan_answer_fixtures.dart' show planForm;
 
 // Fixture data: none of it is the bundled files' text, so the screen is
 // shown to read whatever the files say.
@@ -173,6 +174,7 @@ Future<void> pumpAbout(
         formDefinitionProvider.overrideWith(
           (ref) => load(failForm, fixtureForm),
         ),
+        planFormProvider.overrideWith((ref) => planForm),
         linkOpenerProvider.overrideWithValue(opener),
       ],
       child: MaterialApp(
@@ -413,6 +415,15 @@ void main() {
           'https://forms.example/fixture.doc',
           'Information courtesy Fixture agency © 2022',
           'Artwork courtesy Fixture agency © 2022',
+          // Changed on 2026-12-23 (S14-4, Q304): the plan form's row, from
+          // the app's own file, after the report form's: its wording is
+          // carried as data to read filled copies by.
+          'Wildlife Management Plan (PWD-885, 07/08)',
+          'Texas Parks and Wildlife Department',
+          'Retrieved Dec 8, 2026',
+          'https://tpwd.texas.gov/publications/pwdforms/media/'
+              'pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.doc',
+          'Information courtesy Texas Parks and Wildlife Department © 2008',
           'Fixture imagery credit',
           'Retrieved Nov 24, 2026',
           'https://tiles.example/credit',

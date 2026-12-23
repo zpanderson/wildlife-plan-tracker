@@ -14,6 +14,7 @@ import 'package:wildlife_plan_tracker/core/app/app_licenses.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/form_file_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart'
     show linkOpenerProvider;
 import 'package:wildlife_plan_tracker/core/domain/about_texts.dart';
@@ -32,6 +33,7 @@ import 'about_screen_test.dart'
         linkButton,
         texts,
         useTallScreen;
+import '../../support/plan_answer_fixtures.dart' show planForm;
 
 const censusRow =
     'State outline and county lines: U.S. Census Bureau, 2023 cartographic '
@@ -55,6 +57,7 @@ Future<void> pumpAbout(
         baseLayersProvider.overrideWith((ref) => fixtureLayers),
         if (referenceLines != null)
           referenceLinesProvider.overrideWith((ref) => referenceLines()),
+        planFormProvider.overrideWith((ref) => planForm),
         linkOpenerProvider.overrideWithValue(opener),
       ],
       child: MaterialApp(
