@@ -476,20 +476,26 @@ List<MarkerGroup> _groupsOn(
 /// A close-up being chosen: where it looks, the spots it is for, and all it
 /// shows in the order to number them.
 final class _CloseUp {
-  _CloseUp(this.fit, this.members, this.order, this.score);
+  _CloseUp(this.fit, this.members, this.order, this.worked);
 
   final MapFit fit;
   final Set<int> members;
   final List<int> order;
 
-  /// How many places it shows apart.
-  final int score;
+  /// How many of [members] were worked in the year.
+  final int worked;
+
+  /// Whether it goes before [other]: more worked places, then more places.
+  bool isBefore(_CloseUp other) => worked == other.worked
+      ? members.length > other.members.length
+      : worked > other.worked;
 }
 
-/// The close-ups of [groups]' shared markers, at most [maxCloseUps]: first
-/// the one that shows the most places apart. One that also shows another
-/// marker's places apart is that marker's too. A marker whose places no
-/// close-up could part has none.
+/// The close-ups of [groups]' shared markers, at most [maxCloseUps]: only
+/// of those with a place worked in the year, since the report shows what was
+/// done, and first those with the most worked places, then the most places.
+/// One that also shows another such marker's places apart is that marker's
+/// too. A marker whose places no close-up could part has none.
 List<_CloseUp> _chooseCloseUps(
   MapFit whole,
   List<_Spot> spots,
@@ -497,7 +503,7 @@ List<_CloseUp> _chooseCloseUps(
 ) {
   final left = [
     for (final group in groups)
-      if (group.isShared) group,
+      if (group.isShared && group.members.any((i) => spots[i].worked)) group,
   ];
   final digits = mapNumberWidth('${spots.length}');
   // Each marker's view, and the markers on it.
@@ -537,12 +543,10 @@ List<_CloseUp> _chooseCloseUps(
         for (final other in left)
           if (other.members.every(alone.contains)) ...other.members,
       };
-      final score = members.where(alone.contains).length;
-      if (best == null || score > best.score) {
-        best = _CloseUp(fit, members, [
-          for (final marker in on) ...marker.members,
-        ], score);
-      }
+      final closeUp = _CloseUp(fit, members, [
+        for (final marker in on) ...marker.members,
+      ], members.where((i) => spots[i].worked).length);
+      if (best == null || closeUp.isBefore(best)) best = closeUp;
     }
     if (best == null) break;
     final found = best;
@@ -554,8 +558,8 @@ List<_CloseUp> _chooseCloseUps(
 
 /// Where a close-up of [members] looks: near enough that the nearest two
 /// are [closeUpSpacing] apart and at least twice as near as [whole], as far
-/// as all of them fit and [closeUpMaxZoom] allows. Null when it would be no nearer than [whole],
-/// or all of them are at one point.
+/// as all of them fit and [closeUpMaxZoom] allows. Null when it would be no
+/// nearer than [whole], or all of them are at one point.
 MapFit? _closeUpFit(MapFit whole, List<_Spot> spots, List<int> members) {
   var nearest = double.infinity;
   for (final (k, i) in members.indexed) {

@@ -37,7 +37,7 @@ v9; Q275 to Q281); links inside the PDF; drawing from Log work.
 
 **S13-4** (2026-12-23). `marker_groups.dart` decides which markers share one, `report_map.dart` numbers them and picks the close-ups, `map_key.dart` words the key, `report_layout.dart` lays it out.
 **Key:** the practice as the plan or entry words it, Log work's first answer in words (60 characters at most) in parentheses, then the dates. At most 3 kinds of work and 4 dates each, then "and 48 more" and "Work by activity lists every entry."
-**Close-ups:** the fullest groups first, four at most; one page can serve two groups. Places at one spot, and groups past the four, keep a shared marker ("5 to 9") listed in the key. Each map has imagery, or not, by its own tiles.
+**Close-ups:** only for a group with a place worked in the year; the most worked places first, then the most places, four at most. One page can serve two such groups. Groups with no work, places at one spot, and groups past the four keep a shared marker ("5 to 9") listed in the key. Each map has imagery, or not, by its own tiles.
 **Photos:** a place's photos moved from Photos to its row in the key; a place not on the map keeps its photos in Photos.
 **Measured:** 500 long entries, five maps with imagery (40 made tiles of 20 KB): 244 pages, 2.4 MB, 4.6 s on this machine, not a phone. The size estimate adds 300 KB a close-up. Larger ranches took up to 102 tiles.
 **Changed tests:** the S13-3 key rows (size and work added) and one section list (a place's photo alone no longer makes a Photos section). The icons' authors now print under the map, not under the list.

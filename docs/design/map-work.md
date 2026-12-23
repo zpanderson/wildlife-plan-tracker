@@ -312,7 +312,9 @@ wins (D50).
 - **One page or more.** Page one is always the whole property. One pure
   function (as D29's grouping) finds numbers that would cover each other
   at page scale and adds a close-up page for each such group, four at
-  most; the rest share a marker listed as "5 to 9" in the key.
+  most; the rest share a marker listed as "5 to 9" in the key. A group gets
+  a close-up only if at least one of its places was worked in the report's
+  year, those with the most worked places first, then the most places.
 - **File size.** A page is about 30 tiles; they go in as the JPEG files
   they are, not re-encoded (to be confirmed with `pdf` in the story).
   Expect under 1 MB a page; the story measures it and the estimate and

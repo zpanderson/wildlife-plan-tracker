@@ -194,7 +194,10 @@ void main() {
   });
 
   test("S13-4: a build gets every map's tiles, the close-ups' too", () async {
-    final crowded = ranchReport(places: fortyPlaces()).map!;
+    final crowded = ranchReport(
+      places: fortyPlaces(),
+      worked: fortyWorked(),
+    ).map!;
     final every = ranchImagery().tilesFor(crowded);
     expect({for (final t in every) t.z}.length, greaterThan(1));
     final page = (await imagery(tile).tilesFor(crowded))!;

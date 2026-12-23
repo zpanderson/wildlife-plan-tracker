@@ -27,6 +27,7 @@ import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart'
@@ -1044,6 +1045,32 @@ void main() {
             if (block is ReportPhotoBlock) block.photoId,
       ];
       expect(printed..sort(), ['p1', 'p2']);
+    });
+
+    test('S13-4: a group with no work keeps its line in the key, with no '
+        '"see close-up", and adds no page', () {
+      final blocks = mapBlocks(
+        ranchReport(
+          places: [
+            for (final (i, east) in [0.3, 0.304, 0.8, 0.804].indexed)
+              ranchPlace(
+                '$i',
+                MapFeatureType.nestBox,
+                PointGeometry(ranchPoint(east, 0.5)),
+              ),
+          ],
+          worked: ['3'],
+        ),
+      );
+      expect(
+        texts(blocks),
+        containsAllInOrder([
+          '1, 2: one marker on the map',
+          '3, 4: one marker on the map; see close-up 1',
+          'Close-up 1: places 3, 4',
+        ]),
+      );
+      expect(blocks.whereType<ReportMapFigure>(), hasLength(2));
     });
 
     test("S13-4: the pictures' authors are named under the map, before the "

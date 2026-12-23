@@ -315,17 +315,22 @@ void main() {
       expect(map.closeUpOf(shared), same(closeUp));
     });
 
-    test('S13-4: four close-ups at most, the fullest groups first, in the '
-        'order of their numbers; the others keep a shared marker', () {
-      final map = ranch([
+    test('S13-4: four close-ups at most, those with the most worked places '
+        'first, then the most places, in the order of their numbers; the '
+        'others keep a shared marker', () {
+      final places = [
         ...cluster('a', 0.1, 0.9, count: 2),
         ...cluster('b', 0.8, 0.9, count: 5),
         ...cluster('c', 0.1, 0.5, count: 4),
         ...cluster('d', 0.8, 0.5, count: 3),
         ...cluster('e', 0.1, 0.1, count: 6),
         ...cluster('f', 0.8, 0.1, count: 2, apart: 0.003),
-      ]);
-      expect(numbersOn(map.view), [
+      ];
+      List<String> closeUpsWith(Set<String> worked) => [
+        for (final c in ranch(places, worked).closeUps)
+          '${c.number}: ${c.numbers}',
+      ];
+      expect(numbersOn(ranch(places).view), [
         '1, 2',
         '3 to 7',
         '8 to 11',
@@ -333,19 +338,43 @@ void main() {
         '15 to 20',
         '21, 22',
       ]);
-      expect(
-        [for (final c in map.closeUps) (c.number, c.numbers)],
-        [(1, '3 to 7'), (2, '8 to 11'), (3, '12 to 14'), (4, '15 to 20')],
-      );
+      // One worked place each: the most places.
+      expect(closeUpsWith({'a0', 'b0', 'c0', 'd0', 'e0', 'f0'}), [
+        '1: 3 to 7',
+        '2: 8 to 11',
+        '3: 12 to 14',
+        '4: 15 to 20',
+      ]);
+      // Two worked in each small group: before a bigger one with one.
+      expect(closeUpsWith({'a0', 'a1', 'b0', 'c0', 'd0', 'e0', 'f0', 'f1'}), [
+        '1: 1, 2',
+        '2: 3 to 7',
+        '3: 15 to 20',
+        '4: 21, 22',
+      ]);
+    });
+
+    test('S13-4: a group with no work that year has no close-up, however '
+        'few there are; it keeps its shared marker', () {
+      final places = [
+        ...cluster('a', 0.1, 0.9, count: 6),
+        ...cluster('b', 0.8, 0.5, count: 2),
+      ];
+      final map = ranch(places, {'b1'});
+      expect(numbersOn(map.view), ['1 to 6', '7, 8']);
+      expect(map.closeUps.single.numbers, '7, 8');
       expect(map.closeUpOf(map.view.markers.first), isNull);
-      expect(map.closeUpOf(map.view.markers.last), isNull);
+      expect(ranch(places).closeUps, isEmpty);
     });
 
     test('S13-4: two groups near each other share one close-up', () {
-      final map = ranch([
-        ...cluster('a', 0.5, 0.5, count: 2, apart: 0.02),
-        ...cluster('b', 0.5, 0.42, count: 2, apart: 0.02),
-      ]);
+      final map = ranch(
+        [
+          ...cluster('a', 0.5, 0.5, count: 2, apart: 0.02),
+          ...cluster('b', 0.5, 0.42, count: 2, apart: 0.02),
+        ],
+        {'a0', 'b0'},
+      );
       expect(numbersOn(map.view), ['1, 2', '3, 4']);
       expect(map.closeUps.single.numbers, '1 to 4');
       expect(numbersOn(map.closeUps.single.view), ['1', '2', '3', '4']);
@@ -354,23 +383,26 @@ void main() {
     test(
       'S13-4: places at one spot have no close-up: none could part them',
       () {
-        final map = ranch([
-          for (final id in ['a', 'b', 'c'])
-            ranchPlace(
-              id,
-              MapFeatureType.feeder,
-              PointGeometry(ranchPoint(0.4, 0.4)),
-            ),
-        ]);
+        final map = ranch(
+          [
+            for (final id in ['a', 'b', 'c'])
+              ranchPlace(
+                id,
+                MapFeatureType.feeder,
+                PointGeometry(ranchPoint(0.4, 0.4)),
+              ),
+          ],
+          {'a', 'b', 'c'},
+        );
         expect(numbersOn(map.view), ['1 to 3']);
         expect(map.closeUps, isEmpty);
       },
     );
 
     test('S13-4: with 40 places, and with other crowded ranches, every '
-        'place has one number, on every map it is on; every shared marker '
-        "either has a close-up with some of its places apart or can't "
-        'have one', () {
+        'place has one number, on every map it is on; every shared '
+        'marker with work has a close-up with some of its places apart, '
+        'unless there are four already', () {
       final random = Random(9);
       final ranches = [
         fortyPlaces(),
@@ -413,6 +445,10 @@ void main() {
         }
         for (final marker in map.view.markers.where((m) => m.isShared)) {
           final closeUp = map.closeUpOf(marker);
+          if (!marker.worked) {
+            expect(closeUp, isNull, reason: 'ranch $index');
+            continue;
+          }
           if (closeUp == null) {
             expect(
               map.closeUps,
@@ -434,7 +470,7 @@ void main() {
 
     test('S13-4: the tiles are those of every map, each once; a close-up has '
         'imagery by its own tiles alone', () {
-      final map = ranch(fortyPlaces());
+      final map = ranch(fortyPlaces(), fortyWorked().toSet());
       expect(map.closeUps, hasLength(4));
       final imagery = ranchImagery();
       final all = imagery.tilesFor(map);
@@ -455,7 +491,7 @@ void main() {
 
     test('S13-4: what "Save imagery for offline use" keeps is enough for '
         'the close-ups too', () {
-      final map = ranch(fortyPlaces());
+      final map = ranch(fortyPlaces(), fortyWorked().toSet());
       final saved = planTiles(ranchBoundary, maxNativeZoom: 16, minZoom: 12);
       for (final view in map.views) {
         expect(

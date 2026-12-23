@@ -288,7 +288,7 @@ void main() {
     });
 
     test('S13-4: each close-up page adds its imagery to the estimate', () {
-      final report = ranchReport(places: fortyPlaces());
+      final report = ranchReport(places: fortyPlaces(), worked: fortyWorked());
       expect(report.map!.closeUps, hasLength(4));
       expect(
         estimatedPdfBytes(report, pdfsGoIn: true),
