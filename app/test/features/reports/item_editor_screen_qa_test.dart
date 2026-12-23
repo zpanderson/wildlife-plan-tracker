@@ -29,6 +29,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/form_values.dart';
+import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart';
 import 'package:wildlife_plan_tracker/features/reports/item_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/reports/report_screen.dart';
 
@@ -328,9 +329,11 @@ void main() {
       };
     }
 
-    testWidgets('QA S11-1 AC4 (round 1): left without Save, no line changes; '
-        "after Save, \"Use the app's value\" brings back the acres logged and "
-        'leaves the other copied lines', (tester) async {
+    // S13-2 (2026-12-23): the copy put last year's 7 over the acres logged,
+    // and "Use the app's value" brought them back; it now leaves them.
+    testWidgets('QA S11-1 AC4 (round 1), S13-2: left without Save, no line '
+        'changes; Save writes the lines copied, and the acres logged were '
+        "never last year's", (tester) async {
       w.ranch = await w.app.addProperty('Home Ranch');
       await w.app.setLastProperty(w.ranch.id);
       final (_, practices) = await w.app.addPlan(
@@ -352,7 +355,8 @@ void main() {
 
       await tester.tap(useEarlier);
       await tester.pumpAndSettle();
-      expect(typed(tester, size), '7');
+      expect(typed(tester, size), '2');
+      expect(find.text(copiedFromText(2025)), findsOneWidget);
       await pageBackDiscarding(tester);
       expect(lines(tester), before);
       expect(await w.storedAnswers(2026), isEmpty);
@@ -365,18 +369,42 @@ void main() {
       await tester.tap(useEarlier);
       await tester.pumpAndSettle();
       await save(tester);
-      expect(lines(tester), {...before, size: '7', fenced: 'no'});
+      expect(lines(tester), {...before, fenced: 'no'});
+      expect(await w.storedAnswers(2026), {fenced: ('no', 2025)});
+    });
 
-      await w.push(
-        tester,
-        AppRoutes.reportItem(w.ranch.id, 2026, 'food.food_plots'),
+    testWidgets("S13-2: last year's acres copied by an earlier version stay "
+        "until \"Use the app's value\", which leaves the other copied "
+        'lines', (tester) async {
+      w.ranch = await w.app.addProperty('Home Ranch');
+      await w.app.setLastProperty(w.ranch.id);
+      final (_, practices) = await w.app.addPlan(
+        w.ranch.id,
+        startYear: 2025,
+        practices: foodPlotPractices,
       );
+      await w.app.logWork(
+        propertyId: w.ranch.id,
+        practice: practices.first,
+        date: DateTime.utc(2026, 1, 1),
+        amount: 2,
+      );
+      await w.answer(2025, {size: '7', fenced: 'no'});
+      // As the copy was: no line was left to the app.
+      await w.service.startFromYear(
+        w.form,
+        w.ranch.id,
+        2026,
+        appFilled: (_) => const {},
+      );
+      await openEditor(tester, 'food.food_plots');
+      expect(lines(tester), containsPair(size, '7'));
+      expect(typed(tester, size), '7');
       expect(useEarlier, findsNothing);
       await tester.tap(find.byKey(ValueKey('item-use-app-$size')));
       await tester.pumpAndSettle();
       expect(typed(tester, size), '2');
       await save(tester);
-      expect(lines(tester), {...before, fenced: 'no'});
       expect(await w.storedAnswers(2026), {
         size: (null, null),
         fenced: ('no', 2025),

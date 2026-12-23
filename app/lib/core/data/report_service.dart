@@ -39,6 +39,11 @@ import 'year_work.dart';
 /// and how many answers it copied ("Copied 37 answers from 2025.", S06-9).
 typedef CopiedAnswers = ({int fromYear, int copied});
 
+/// The keys of the fields the app has a value for in the year copied into,
+/// once the `item_for` answers [placing] are copied too (`appFilledKeys`;
+/// S13-2). Last year's answers to these aren't copied.
+typedef AppFilledKeys = Set<String> Function(Map<String, String> placing);
+
 /// The annual report's reads and writes that span tables (reports design
 /// 6.5, 6.6): "Start from last year" (S06-4) and the year's inputs
 /// (S06-5).
@@ -581,6 +586,8 @@ class ReportService {
   /// - into fields of [year] with no live row or a null value: an answer
   ///   already there, the empty one ("Blank on purpose") included, and a
   ///   row with a key this build doesn't know are left as they are;
+  /// - but never over a value the app has for [year] ([appFilled]; S13-2),
+  ///   which would hide this year's work behind last year's answer;
   /// - marking each copy with the year it came from.
   ///
   /// The ids are derived (D1), so running it twice, or on two phones from
@@ -592,8 +599,9 @@ class ReportService {
   Future<CopiedAnswers?> startFromYear(
     FormDefinition form,
     String propertyId,
-    int year,
-  ) async {
+    int year, {
+    required AppFilledKeys appFilled,
+  }) async {
     if (year > answers.today().year) {
       throw WriteRefused(WriteRefusalReason.invalid, '$year is in the future');
     }
@@ -608,7 +616,13 @@ class ReportService {
       }
       final from = await latestEarlierYear(form, propertyId, year);
       if (from == null) return null;
-      final rows = await _toCopy(form, propertyId, from: from, to: year);
+      final rows = await _toCopy(
+        form,
+        propertyId,
+        from: from,
+        to: year,
+        appFilled: appFilled,
+      );
       for (final row in rows) {
         await answers.putAnswer(
           propertyId,
@@ -630,11 +644,18 @@ class ReportService {
   Future<int?> yearToStartFrom(
     FormDefinition form,
     String propertyId,
-    int year,
-  ) => db.transaction(() async {
+    int year, {
+    required AppFilledKeys appFilled,
+  }) => db.transaction(() async {
     final from = await latestEarlierYear(form, propertyId, year);
     if (from == null) return null;
-    final rows = await _toCopy(form, propertyId, from: from, to: year);
+    final rows = await _toCopy(
+      form,
+      propertyId,
+      from: from,
+      to: year,
+      appFilled: appFilled,
+    );
     return rows.isEmpty ? null : from;
   });
 
@@ -647,8 +668,9 @@ class ReportService {
     FormDefinition form,
     String propertyId,
     int year,
-    Set<String> fields,
-  ) => db.transaction(() async {
+    Set<String> fields, {
+    required AppFilledKeys appFilled,
+  }) => db.transaction(() async {
     final now = await answers.getYear(propertyId, year);
     if (now.any(
       (row) =>
@@ -659,23 +681,30 @@ class ReportService {
     }
     final from = await latestEarlierYear(form, propertyId, year, only: fields);
     if (from == null) return null;
-    final rows = await _toCopy(form, propertyId, from: from, to: year);
-    final copied = {
-      for (final row in rows)
-        if (fields.contains(row.fieldKey)) row.fieldKey: row.value!,
-    };
+    final rows = await _toCopy(
+      form,
+      propertyId,
+      from: from,
+      to: year,
+      appFilled: appFilled,
+      only: fields,
+    );
+    final copied = {for (final row in rows) row.fieldKey: row.value!};
     return copied.isEmpty ? null : (fromYear: from, answers: copied);
   });
 
   /// The answers of year [from] that a copy into year [to] takes: those
-  /// [form] carries whose field [to] has no value for. By field key, then
-  /// id (getYear's order): with two live rows for one key, which only a
+  /// [form] carries whose field has no answer in [to] and that the app has
+  /// nothing for ([appFilled]); of [only] alone, when given. By field key,
+  /// then id (getYear's order): with two live rows for one key, which only a
   /// merge could leave, the first that reads as an answer.
   Future<List<ReportAnswer>> _toCopy(
     FormDefinition form,
     String propertyId, {
     required int from,
     required int to,
+    required AppFilledKeys appFilled,
+    Set<String>? only,
   }) async {
     final answered = {
       for (final row in await answers.getYear(propertyId, to))
@@ -684,11 +713,22 @@ class ReportService {
     final rows = <String, ReportAnswer>{};
     for (final row in await answers.getYear(propertyId, from)) {
       final key = row.fieldKey;
-      if (answered.contains(key) || !readsAsAnswer(form, key, row.value)) {
+      if (answered.contains(key) ||
+          (only != null && !only.contains(key)) ||
+          !readsAsAnswer(form, key, row.value)) {
         continue;
       }
       if (answerSpec(form, key)!.carry) rows.putIfAbsent(key, () => row);
     }
-    return rows.values.toList();
+    // The items chosen for practices decide what the app fills, so they
+    // count as copied first.
+    final filled = appFilled({
+      for (final MapEntry(:key, value: row) in rows.entries)
+        if (itemForPartsOf(form, key) != null) key: row.value!,
+    });
+    return [
+      for (final row in rows.values)
+        if (!filled.contains(row.fieldKey)) row,
+    ];
   }
 }

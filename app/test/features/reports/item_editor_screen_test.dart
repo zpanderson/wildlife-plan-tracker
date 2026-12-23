@@ -11,6 +11,9 @@ import 'package:wildlife_plan_tracker/core/catalog/form_file.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/report/report_review.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
@@ -197,6 +200,72 @@ void main() {
         '$plots.fenced': ('no', 2025),
         '$plots.additional': ('By the creek', 2025),
       });
+    });
+
+    /// Last year's bat house lines, with [species], and 2026's [bats] on the
+    /// map.
+    Future<void> lastYearsBoxes(int bats, {String? species}) async {
+      await w.seedRanch();
+      await w.answer(2025, {
+        '$nest.bat_boxes': 'yes',
+        '$nest.bat_boxes.number': '5',
+        '$nest.target_species': ?species,
+      });
+      for (var i = 1; i <= bats; i++) {
+        await w.map.add(
+          w.ranch.id,
+          'Bat house $i',
+          PointGeometry(GeoPoint(30.75, -98 - i / 1000)),
+          type: MapFeatureType.batHouse,
+        );
+      }
+    }
+
+    testWidgets('S13-2: "Use 2025\'s answers" leaves the lines the map fills '
+        "this year, and copies those it doesn't", (tester) async {
+      await lastYearsBoxes(2, species: 'Bluebirds');
+      await openItem(tester, 'shelter.nest_boxes');
+      await tester.tap(useEarlier);
+      await tester.pumpAndSettle();
+      expect(typed(tester, '$nest.bat_boxes.number'), '2');
+      expect(checked(tester, '$nest.bat_boxes'), isTrue);
+      expect(typed(tester, '$nest.target_species'), 'Bluebirds');
+      await save(tester);
+      expect(await w.storedAnswers(2026), {
+        '$nest.target_species': ('Bluebirds', 2025),
+      });
+    });
+
+    testWidgets('S13-2: with no such places on the map, "Use 2025\'s answers" '
+        'copies every line', (tester) async {
+      await lastYearsBoxes(0, species: 'Bluebirds');
+      await openItem(tester, 'shelter.nest_boxes');
+      await tester.tap(useEarlier);
+      await tester.pumpAndSettle();
+      expect(typed(tester, '$nest.bat_boxes.number'), '5');
+      await save(tester);
+      expect(await w.storedAnswers(2026), {
+        '$nest.bat_boxes': ('yes', 2025),
+        '$nest.bat_boxes.number': ('5', 2025),
+        '$nest.target_species': ('Bluebirds', 2025),
+      });
+    });
+
+    testWidgets('S13-2: with an answer typed this year there is still no '
+        'offer', (tester) async {
+      await lastYearsBoxes(2, species: 'Bluebirds');
+      await w.answer(2026, {'$nest.bat_boxes.number': '3'});
+      await openItem(tester, 'shelter.nest_boxes');
+      expect(useEarlier, findsNothing);
+      expect(typed(tester, '$nest.bat_boxes.number'), '3');
+    });
+
+    testWidgets('S13-2: no offer when the app fills every line last year '
+        'answered', (tester) async {
+      await lastYearsBoxes(2);
+      await openItem(tester, 'shelter.nest_boxes');
+      expect(typed(tester, '$nest.bat_boxes.number'), '2');
+      expect(useEarlier, findsNothing);
     });
 
     testWidgets('S11-1 AC4: what it filled in is a change: leaving asks, and '
@@ -528,7 +597,12 @@ void main() {
         'is edited; Save then clears its mark', (tester) async {
       await w.seedRanch();
       await w.answer(2025, {'pwd888.part3.association_name': 'Llano Co-op'});
-      await w.service.startFromYear(w.form, w.ranch.id, 2026);
+      await w.service.startFromYear(
+        w.form,
+        w.ranch.id,
+        2026,
+        appFilled: (_) => const {},
+      );
       await openEditor(tester, 'part3');
       const key = 'pwd888.part3.association_name';
       final copied = find.byKey(const ValueKey('item-copied-$key'));

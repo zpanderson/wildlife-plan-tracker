@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_theme.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/details/last_time.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/map/feature_details.dart' show featureMeasure;
+import '../../core/domain/map/counted_once.dart' show CountedYear;
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
@@ -28,6 +30,9 @@ abstract final class PlacePickerTexts {
 
   /// "Worked Jan 3", for a day of the entry's year.
   static String worked(DateTime day) => 'Worked ${formatMonthDay(day)}';
+
+  /// After [worked], when ticking the place again adds nothing (S13-2).
+  static const countsOnce = 'counts once this year';
 }
 
 /// The entry a place list is for: whose places it ticks, and when.
@@ -40,6 +45,7 @@ final class PlacePick {
     this.entryId,
     this.createdAt,
     this.position,
+    this.measures = true,
     this.added = const [],
     this.onAdded,
   });
@@ -59,6 +65,10 @@ final class PlacePick {
 
   /// Where the phone is, for "Nearest first"; null when not known.
   final GeoPoint? position;
+
+  /// Whether the entry's amount is its places' once one is ticked, and not a
+  /// number typed in its form.
+  final bool measures;
 
   /// The names of the places added from this form so far (S12-3), and what
   /// hears of one added here: they are on the map whatever becomes of the
@@ -168,6 +178,14 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
             .value ??
         const <PlacedWork>[];
     final worked = workedThatYear(work, date: pick.date, entryId: pick.entryId);
+    final counted = ref
+        .watch(
+          countedYearProvider((
+            propertyId: pick.propertyId,
+            year: pick.date.year,
+          )),
+        )
+        .value;
     final position = pick.position;
     final offered = position != null && _nearestFirst
         ? nearestFirst(groups.offered, position, pick.date)
@@ -184,7 +202,12 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
           deleted: deleted,
           chosen: _chosen.contains(place.id),
           onChanged: (on) => _tick([place.id], on: on ?? false),
-          detail: _detail(place, worked[place.id], deleted: deleted),
+          detail: _detail(
+            place,
+            worked[place.id],
+            counted: counted,
+            deleted: deleted,
+          ),
         ),
     ];
 
@@ -326,16 +349,17 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
   }
 
   /// Under a place's name: its size on the entry's date, and when it was
-  /// worked on that year. Null for neither.
+  /// worked on that year, with "counts once this year" when picking it
+  /// again would add nothing to what is [counted] (S13-2). Null for neither.
   String? _detail(
     MapFeatureInfo place,
     DateTime? worked, {
+    required CountedYear? counted,
     required bool deleted,
   }) {
-    final shape = placeShapeOn((
-      info: place,
-      deleted: deleted,
-    ), widget.pick.date);
+    final pick = widget.pick;
+    final named = (info: place, deleted: deleted);
+    final shape = placeShapeOn(named, pick.date);
     final size = shape == null || shape is PointGeometry
         ? null
         : featureMeasure(
@@ -346,7 +370,21 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
               geometry: shape,
             ),
           ).text;
-    final parts = [?size, if (worked != null) PlacePickerTexts.worked(worked)];
+    final again =
+        pick.measures &&
+        (counted?.countsAlready(
+              pick.practiceKey,
+              named,
+              picks: pick.words.places,
+              date: pick.date,
+              entryId: pick.entryId,
+            ) ??
+            false);
+    final parts = [
+      ?size,
+      if (worked != null) PlacePickerTexts.worked(worked),
+      if (worked != null && again) PlacePickerTexts.countsOnce,
+    ];
     return parts.isEmpty ? null : parts.join(' · ');
   }
 

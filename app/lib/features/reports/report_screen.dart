@@ -410,11 +410,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
 
   /// "Start from 2025's answers" and the menu's "Copy answers from 2025"
   /// (S06-9 AC4): one service call that copies the latest earlier year's
-  /// carried answers into the fields still unanswered.
+  /// carried answers into the fields still unanswered that the app leaves
+  /// blank.
   void _copyAnswers(YearReport report) => _writeAnswers(
     () => ref
         .read(reportServiceProvider)
-        .startFromYear(report.form, widget.propertyId, report.year)
+        .startFromYear(
+          report.form,
+          widget.propertyId,
+          report.year,
+          appFilled: appFilledIn(report),
+        )
         .then(
           (copied) => copied == null
               ? null
