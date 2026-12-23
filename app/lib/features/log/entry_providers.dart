@@ -9,6 +9,7 @@ import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/details/last_time.dart';
 import '../../core/domain/entry_detail.dart';
 import '../../core/domain/map/feature_details.dart';
 
@@ -117,5 +118,15 @@ final entryAnswersProvider = StreamProvider.autoDispose
     .family<Map<String, String>, String>(
       (ref, entryId) =>
           ref.watch(entryDetailRepositoryProvider).watchForEntry(entryId),
+      retry: noRetry,
+    );
+
+/// The entries of a practice with something said about the job (S11-2): what
+/// "Same as last time?" chooses from.
+final answeredWorkProvider = StreamProvider.autoDispose
+    .family<List<AnsweredWork>, ({String propertyId, String practiceKey})>(
+      (ref, key) => ref
+          .watch(entryDetailRepositoryProvider)
+          .watchAnsweredWork(key.propertyId, key.practiceKey),
       retry: noRetry,
     );

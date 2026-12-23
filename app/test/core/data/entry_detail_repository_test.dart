@@ -7,6 +7,7 @@ import 'package:wildlife_plan_tracker/core/data/census_service.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/entry_detail_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/write_refusal.dart';
 
@@ -62,6 +63,58 @@ void main() {
     ),
     (at: c.stamps.now, by: 'phone-2'),
   );
+
+  group('S11-2 AC1: watchAnsweredWork', () {
+    EntryFields plots(DateTime date, {String? of, String key = 'warm'}) =>
+        EntryFields(
+          propertyId: of ?? ranch,
+          practiceKey: key,
+          activity: Activity.supplementalFood,
+          startDate: date,
+        );
+    Future<LogEntry> logged(
+      DateTime date,
+      String? crops, {
+      String? of,
+      String key = 'warm',
+    }) => c.entryService.add(
+      plots(date, of: of, key: key),
+      detailChanges: _changes({'food_plot.crops': crops}),
+    );
+    Future<Map<String, Map<String, String>>> work() async => {
+      for (final entry in await details.watchAnsweredWork(ranch, 'warm').first)
+        entry.entryId: entry.answers,
+    };
+
+    test('S11-2 AC1: the practice\'s live entries with an answer, each with '
+        'its date and when it was logged; not one deleted, one unanswered, '
+        "another practice's or another property's", () async {
+      final other = await c.property('Other Ranch');
+      final april = await logged(DateTime.utc(2025, 4, 20), 'Milo');
+      final may = await logged(DateTime.utc(2025, 5, 20), 'Cowpeas');
+      final june = await logged(DateTime.utc(2025, 6, 20), 'Lablab');
+      await logged(DateTime.utc(2025, 7, 20), null);
+      await logged(DateTime.utc(2025, 8, 20), 'Oats', key: 'cool');
+      await logged(DateTime.utc(2025, 9, 20), 'Wheat', of: other);
+      expect((await work()).keys, {april.id, may.id, june.id});
+      await c.entryService.softDelete(june.id);
+      await c.entryService.update(
+        may.id,
+        plots(DateTime.utc(2025, 5, 20)),
+        featureIds: const [],
+        detailChanges: _changes(
+          {'food_plot.crops': null},
+          opened: {'food_plot.crops': 'Cowpeas'},
+        ),
+      );
+      final left =
+          (await details.watchAnsweredWork(ranch, 'warm').first).single;
+      expect(left.entryId, april.id);
+      expect(left.date, DateTime.utc(2025, 4, 20));
+      expect(left.createdAt, april.createdAt);
+      expect(left.answers, {'food_plot.crops': 'Milo'});
+    });
+  });
 
   group('S10-1: applyChanges', () {
     test('S10-1: a new entry stores each answer in its written form, with the '

@@ -7,6 +7,10 @@ import '../../domain/write_refusal.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
+/// An earlier year's answers that a form shows unsaved (S11-1's "Use 2025's
+/// answers"): the year, and each value as stored, by field key.
+typedef EarlierAnswers = ({int fromYear, Map<String, String> answers});
+
 /// A year's answers to the annual report's fields (S06-1; RPT-9, RPT-10,
 /// D50; reports design 6.2): the rows of `report_answers`.
 ///
@@ -89,16 +93,21 @@ class ReportAnswerRepository extends StampedRepository {
   ///
   /// The changed fields are validated first: one refusal refuses the whole
   /// save, writing nothing. They are written in one transaction.
+  ///
+  /// With [copied], what the editor filled in from an earlier year (S11-1):
+  /// a written answer that is still the copied one is marked as copied from
+  /// that year, as "Start from last year" marks it.
   Future<void> saveAnswers(
     FormDefinition form, {
     required String propertyId,
     required int year,
     required Map<String, String?> opened,
     required Map<String, String?> values,
+    EarlierAnswers? copied,
   }) => _save(form, propertyId, year, {
     for (final MapEntry(:key, :value) in values.entries)
       if (!_sameAnswer(form, key, opened[key], value)) key: value,
-  });
+  }, copied: copied);
 
   /// "Keep" on a copied answer (S06-4 AC4, S06-9): its copy mark is cleared
   /// and its value stays. Writes nothing when the row has no mark, or there
@@ -176,8 +185,9 @@ class ReportAnswerRepository extends StampedRepository {
     FormDefinition form,
     String propertyId,
     int year,
-    Map<String, String?> values,
-  ) async {
+    Map<String, String?> values, {
+    EarlierAnswers? copied,
+  }) async {
     final cleaned = <String, String?>{};
     for (final MapEntry(:key, :value) in values.entries) {
       _check(form, year, key, value);
@@ -188,7 +198,19 @@ class ReportAnswerRepository extends StampedRepository {
     await db.transaction(() async {
       await _requireProperty(propertyId);
       for (final MapEntry(:key, :value) in cleaned.entries) {
-        await putAnswer(propertyId, year, key, value, s);
+        final isCopy =
+            value != null &&
+            copied != null &&
+            copied.answers.containsKey(key) &&
+            _sameAnswer(form, key, copied.answers[key], value);
+        await putAnswer(
+          propertyId,
+          year,
+          key,
+          value,
+          s,
+          copiedFromYear: isCopy ? copied.fromYear : null,
+        );
       }
     });
   }

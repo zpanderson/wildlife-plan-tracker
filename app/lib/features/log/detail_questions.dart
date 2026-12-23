@@ -1,13 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_theme.dart';
 import '../../core/data/entry_service.dart' show DetailChanges;
 import '../../core/domain/details/detail_values.dart';
 import '../../core/domain/details/entry_answers.dart';
+import '../../core/domain/details/last_time.dart';
 import '../../core/domain/details/work_details.dart';
 import '../../core/widgets/action_bar.dart';
+import 'entry_providers.dart';
 
 /// The most options a question shows as chips; with more, a row opens them
 /// as a checklist (S10-4; log details design 6.7).
@@ -18,6 +21,9 @@ abstract final class DetailQuestionTexts {
   /// The row of a question with a checklist, not answered yet.
   static const chooseAny = 'Choose any that apply';
   static const chooseOne = 'Choose one';
+
+  /// Fills the questions in from last time (S11-2).
+  static const useThese = 'Use these';
 
   /// Closes the checklist.
   static const done = 'Done';
@@ -109,6 +115,26 @@ class DetailAnswersController extends ChangeNotifier {
     return answers;
   }
 
+  /// Whether the entry has an answer, this build's to read or not; one that
+  /// Save would clear is none.
+  bool get hasAnswer {
+    final set = this.set;
+    final answers = _answers;
+    return (set == null ? answers : answersToSave(set, answers)).isNotEmpty;
+  }
+
+  /// "Use these" (S11-2): every question holds what [values] says, as
+  /// stored, and nothing else. For a form with no answer of its own.
+  void fill(Map<String, String> values) {
+    for (final question in _chosen.keys) {
+      _chosen[question] = values[question.detailKey];
+    }
+    for (final MapEntry(key: question, value: field) in _texts.entries) {
+      field.text = detailFieldText(question, values[question.detailKey]);
+    }
+    notifyListeners();
+  }
+
   /// The questions that show at [place] now, top to bottom, each followed
   /// by those its options reveal (design 6.7).
   List<DetailQuestion> shownAt(DetailAsk place) {
@@ -176,6 +202,94 @@ class DetailAnswersController extends ChangeNotifier {
       field.dispose();
     }
     super.dispose();
+  }
+}
+
+/// "Same as Apr 20, 2025? Milo" with "Use these" (S11-2; design 6.7), above
+/// the first question: what the practice's entry before this one says. It
+/// shows only while this entry has no answer, and fills nothing until
+/// tapped; [onUse] then has the form fill it in.
+class LastTimeOffer extends ConsumerWidget {
+  const LastTimeOffer({
+    super.key,
+    required this.answers,
+    required this.propertyId,
+    required this.practiceKey,
+    required this.date,
+    this.entryId,
+    this.createdAt,
+    required this.onUse,
+  });
+
+  final DetailAnswersController answers;
+  final String propertyId;
+
+  /// Null for unplanned work, which has no last time.
+  final String? practiceKey;
+
+  /// The entry's date as the form has it now.
+  final DateTime date;
+
+  /// The edited entry's id and when it was logged; null for new work.
+  final String? entryId;
+  final DateTime? createdAt;
+  final void Function(LastTime last) onUse;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final set = answers.set;
+    final practiceKey = this.practiceKey;
+    if (set == null || set.questions.isEmpty || practiceKey == null) {
+      return const SizedBox.shrink();
+    }
+    final work = ref
+        .watch(
+          answeredWorkProvider((
+            propertyId: propertyId,
+            practiceKey: practiceKey,
+          )),
+        )
+        .value;
+    final last = work == null
+        ? null
+        : lastTime(
+            set,
+            work,
+            date: date,
+            entryId: entryId,
+            createdAt: createdAt,
+          );
+    if (last == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: answers,
+      builder: (context, _) {
+        if (answers.hasAnswer) return const SizedBox.shrink();
+        // The button is beside the words when both fit, else under them.
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.s),
+          child: Wrap(
+            key: const ValueKey('last-time'),
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.s,
+            children: [
+              Text(last.text, style: Theme.of(context).secondaryText),
+              TextButton(
+                key: const ValueKey('last-time-use'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(
+                    AppSpace.minTarget,
+                    AppSpace.minTarget,
+                  ),
+                ),
+                onPressed: () => onUse(last),
+                child: const Text(DetailQuestionTexts.useThese),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 

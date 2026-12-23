@@ -98,13 +98,16 @@ final class DetailAnswer {
 List<DetailAnswer> readAnswers(
   WorkDetails details,
   Map<String, String> answers,
-) => [
-  for (final set in details.sets)
-    for (final question in shownQuestions(set, answers))
-      if (answers[question.detailKey] case final value?
-          when isDetailAnswered(question, value))
-        DetailAnswer(question, value),
-];
+) => [for (final set in details.sets) ...readSetAnswers(set, answers)];
+
+/// [readAnswers], to the questions of [set] alone.
+List<DetailAnswer> readSetAnswers(DetailSet set, Map<String, String> answers) =>
+    [
+      for (final question in shownQuestions(set, answers))
+        if (answers[question.detailKey] case final value?
+            when isDetailAnswered(question, value))
+          DetailAnswer(question, value),
+    ];
 
 /// How many of the [answers] this build can't read, wholly or in part
 /// ("1 answer from a newer version of the app").

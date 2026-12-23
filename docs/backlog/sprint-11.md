@@ -14,8 +14,8 @@ that reads or prints a date). CI runs the full suite.
 
 | Story | Size | Reads | Who | Status |
 | --- | --- | --- | --- | --- |
-| S11-1 "About your …" on Log work (S10-7) | M | §6.7 | Dev 1 | Todo |
-| S11-2 "Same as last time?" (S10-8) | S | §6.7 | Dev 1 | Todo |
+| S11-1 "About your …" on Log work (S10-7) | M | §6.7 | Dev 1 | Ready for QA |
+| S11-2 "Same as last time?" (S10-8) | S | §6.7 | Dev 1 | Ready for QA |
 | S11-3 Details in Work by activity and the CSV (S10-9) | M | §6.9 | Dev 2 | Todo |
 
 ### S11-1 "About your …" on Log work
@@ -63,6 +63,23 @@ that reads or prints a date). CI runs the full suite.
 A typed count word for hand-entered practices, nest boxes, sync.
 
 ## Handoffs
+
+**S11-1** (Dev 1, 2026-12-23). The row is `features/log/setup_row.dart`, placed
+with Photos in the form, so every form has it. Its lines, the review's "Missing"
+and the editor's order come from one new file,
+`core/domain/report/setup_lines.dart`; a line the log fills in counts as
+answered, as on the review. "Use 2025's answers" fills the open editor
+**unsaved**; Save writes what wasn't changed since as "Copied from 2025". It
+copies what "Start from last year" would, for the item only, and goes once
+something is typed. Tests: `setup_row_test`, `item_editor_screen_test`, data.
+
+**S11-2** (Dev 1, 2026-12-23). `lastTime` in `core/domain/details/last_time.dart`
+is pure, for LOG-4; the line is `LastTimeOffer` in `detail_questions.dart`.
+Assumed: two entries of one day go by when each was logged, so today's second
+can repeat the first, and an edited entry looks only at those logged before it.
+An option this build doesn't know isn't copied. In the line, a number or a yes
+or no has its question's words. Tests: `last_time_test`, `last_time_offer_test`,
+`entry_detail_repository_test`. No new surface, package or stored name.
 
 ## Open questions
 
