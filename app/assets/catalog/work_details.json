@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 1,
-  "updated": "2026-12-22",
+  "version": 2,
+  "updated": "2026-12-23",
   "form": "pwd888",
   "sets": [
     {
@@ -25,12 +25,12 @@
       "key": "reseeding",
       "catalogKeys": ["range_reseeding"],
       "questions": [
-        { "key": "method", "kind": "choices", "ask": "first", "label": "How was it seeded?", "options": [
+        { "key": "method", "kind": "choices", "ask": "first", "label": "How was it seeded?", "help": "Native hay is cut hay spread with its seed still in it.", "options": [
           { "key": "broadcast", "label": "Broadcast" },
           { "key": "drilled", "label": "Drilled" },
           { "key": "native_hay", "label": "Native hay" }
         ] },
-        { "key": "mixture", "kind": "text", "ask": "first", "label": "Seed mix" },
+        { "key": "mixture", "kind": "text", "ask": "first", "label": "Seed mix", "help": "The seed you used, such as little bluestem and sideoats grama." },
         { "key": "fertilized", "kind": "yesNo", "ask": "more", "label": "Fertilized?" },
         { "key": "weed_control", "kind": "yesNo", "ask": "more", "label": "Weed control needed to get it established?" }
       ]
@@ -39,7 +39,7 @@
       "key": "brush",
       "catalogKeys": ["brush_management"],
       "questions": [
-        { "key": "method", "kind": "choices", "ask": "first", "label": "How was the brush cleared?", "options": [
+        { "key": "method", "kind": "choices", "ask": "first", "label": "How was the brush cleared?", "help": "Pick everything you used. A Rhome disc is a heavy disc plow.", "options": [
           { "key": "grubber", "label": "Grubber" },
           { "key": "chain", "label": "Chain" },
           { "key": "roller_chopper", "label": "Roller chopper/aerator" },
@@ -51,23 +51,23 @@
           { "key": "other", "label": "Other machine or tool" },
           { "key": "chemical", "label": "Herbicide" }
         ] },
-        { "key": "other_method", "kind": "text", "label": "Other method", "showWhen": { "question": "method", "options": ["other"] } },
-        { "key": "herbicide", "kind": "text", "label": "Herbicide", "showWhen": { "question": "method", "options": ["chemical"] } },
-        { "key": "rate", "kind": "text", "label": "Rate", "showWhen": { "question": "method", "options": ["chemical"] } },
-        { "key": "pattern", "kind": "choice", "ask": "more", "label": "Pattern", "options": [
+        { "key": "other_method", "kind": "text", "label": "Other method", "help": "What you used, in a few words.", "showWhen": { "question": "method", "options": ["other"] } },
+        { "key": "herbicide", "kind": "text", "label": "Herbicide", "help": "The product's name, from its label.", "showWhen": { "question": "method", "options": ["chemical"] } },
+        { "key": "rate", "kind": "text", "label": "Rate", "help": "How much you applied, such as 2 pints per acre.", "showWhen": { "question": "method", "options": ["chemical"] } },
+        { "key": "pattern", "kind": "choice", "ask": "more", "label": "Pattern", "help": "Block is one solid area. Mosaic is scattered patches. Strips are long rows with brush left between.", "options": [
           { "key": "block", "label": "Block" },
           { "key": "mosaic", "label": "Mosaic" },
           { "key": "strips", "label": "Strips" }
         ] },
-        { "key": "strip_width", "kind": "text", "label": "Strip width", "showWhen": { "question": "pattern", "options": ["strips"] } },
-        { "key": "strip_length", "kind": "text", "label": "Strip length", "showWhen": { "question": "pattern", "options": ["strips"] } }
+        { "key": "strip_width", "kind": "text", "label": "Strip width", "help": "How wide each cleared strip is, such as 50 feet.", "showWhen": { "question": "pattern", "options": ["strips"] } },
+        { "key": "strip_length", "kind": "text", "label": "Strip length", "help": "How long the strips are, such as 300 yards.", "showWhen": { "question": "pattern", "options": ["strips"] } }
       ]
     },
     {
       "key": "riparian",
       "catalogKeys": ["riparian_wetland_management"],
       "questions": [
-        { "key": "where", "kind": "choices", "ask": "first", "label": "Where was the work?", "options": [
+        { "key": "where", "kind": "choices", "ask": "first", "label": "Where was the work?", "help": "This decides where the work goes on the form.", "options": [
           { "key": "riparian", "label": "Along a creek, river or draw" },
           { "key": "wetland", "label": "In a wetland or marsh" }
         ] },
@@ -80,24 +80,24 @@
           { "key": "planted_shrubs", "label": "Planted shrubs" },
           { "key": "planted_herbaceous", "label": "Planted grasses or forbs" }
         ] },
-        { "key": "season", "kind": "text", "label": "Season livestock were kept off", "showWhen": { "question": "work", "options": ["deferred_all", "deferred_part"] } },
-        { "key": "trees", "kind": "text", "label": "Trees planted", "showWhen": { "question": "work", "options": ["planted_trees"] } },
-        { "key": "shrubs", "kind": "text", "label": "Shrubs planted", "showWhen": { "question": "work", "options": ["planted_shrubs"] } },
-        { "key": "herbaceous", "kind": "text", "label": "Grasses and forbs planted", "showWhen": { "question": "work", "options": ["planted_herbaceous"] } },
-        { "key": "wetland_work", "kind": "choices", "label": "What did you do in the wetland?", "showWhen": { "question": "where", "options": ["wetland"] }, "options": [
+        { "key": "season", "kind": "text", "label": "Season livestock were kept off", "help": "When livestock were kept off, such as March to September.", "showWhen": { "question": "work", "options": ["deferred_all", "deferred_part"] } },
+        { "key": "trees", "kind": "text", "label": "Trees planted", "help": "The kinds you planted, such as pecan and bur oak.", "showWhen": { "question": "work", "options": ["planted_trees"] } },
+        { "key": "shrubs", "kind": "text", "label": "Shrubs planted", "help": "The kinds you planted, such as buttonbush.", "showWhen": { "question": "work", "options": ["planted_shrubs"] } },
+        { "key": "herbaceous", "kind": "text", "label": "Grasses and forbs planted", "help": "The kinds you planted, such as switchgrass and eastern gamagrass.", "showWhen": { "question": "work", "options": ["planted_herbaceous"] } },
+        { "key": "wetland_work", "kind": "choices", "label": "What did you do in the wetland?", "help": "Moist soil is ground drained and reflooded so wetland plants make seed.", "showWhen": { "question": "where", "options": ["wetland"] }, "options": [
           { "key": "seasonal_water", "label": "Provided seasonal water" },
           { "key": "permanent_water", "label": "Provided permanent water" },
           { "key": "moist_soil", "label": "Managed moist soil" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "wetland_other", "kind": "text", "label": "Other wetland work", "showWhen": { "question": "wetland_work", "options": ["other"] } }
+        { "key": "wetland_other", "kind": "text", "label": "Other wetland work", "help": "What you did, in a few words.", "showWhen": { "question": "wetland_work", "options": ["other"] } }
       ]
     },
     {
       "key": "species_of_concern",
       "catalogKeys": ["species_of_concern_habitat"],
       "questions": [
-        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "help": "Nest parasites are birds that lay in other birds' nests, such as cowbirds.", "options": [
           { "key": "fencing", "label": "Fencing" },
           { "key": "firebreaks", "label": "Firebreaks" },
           { "key": "prescribed_burning", "label": "Prescribed burning" },
@@ -106,7 +106,7 @@
           { "key": "ungulate_control", "label": "Controlled deer or exotics" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "other", "kind": "text", "label": "Other work", "showWhen": { "question": "work", "options": ["other"] } }
+        { "key": "other", "kind": "text", "label": "Other work", "help": "What you did, in a few words.", "showWhen": { "question": "work", "options": ["other"] } }
       ]
     },
     {
@@ -117,20 +117,20 @@
           { "key": "vegetation", "label": "Plants" },
           { "key": "animals", "label": "Animals" }
         ] },
-        { "key": "species", "kind": "text", "ask": "first", "label": "Which species?" },
-        { "key": "method", "kind": "text", "ask": "first", "label": "How?" }
+        { "key": "species", "kind": "text", "ask": "first", "label": "Which species?", "help": "What you removed, such as King Ranch bluestem, axis deer or nutria." },
+        { "key": "method", "kind": "text", "ask": "first", "label": "How?", "help": "How you did it, such as spraying, grubbing, trapping or shooting." }
       ]
     },
     {
       "key": "restoration",
       "catalogKeys": ["wildlife_restoration"],
       "questions": [
-        { "key": "what", "kind": "choices", "ask": "first", "label": "What was restored?", "options": [
+        { "key": "what", "kind": "choices", "ask": "first", "label": "What was restored?", "help": "Wildlife means bringing a species back to the land.", "options": [
           { "key": "habitat", "label": "Habitat" },
           { "key": "wildlife", "label": "Wildlife" }
         ] },
-        { "key": "species", "kind": "text", "ask": "first", "label": "Target species" },
-        { "key": "method", "kind": "text", "ask": "more", "label": "How?" }
+        { "key": "species", "kind": "text", "ask": "first", "label": "Which species is it for?", "help": "The animal the work is meant to help, such as northern bobwhite." },
+        { "key": "method", "kind": "text", "ask": "more", "label": "How?", "help": "What you did, such as planting native grass or releasing animals." }
       ]
     },
     {
@@ -142,8 +142,8 @@
           { "key": "replace_sections", "label": "Replaced sections of net-wire with barbed wire" },
           { "key": "replace_entire", "label": "Replaced entire net-wire fence with barbed wire" }
         ] },
-        { "key": "fold_gap", "kind": "text", "label": "Gap width, folded-up bottom", "showWhen": { "question": "technique", "options": ["fold_up_bottom"] } },
-        { "key": "sections_gap", "kind": "text", "label": "Gap width, replaced sections", "showWhen": { "question": "technique", "options": ["replace_sections"] } },
+        { "key": "fold_gap", "kind": "text", "label": "Gap width, folded-up bottom", "help": "The size of the opening under the fence, such as 18 inches.", "showWhen": { "question": "technique", "options": ["fold_up_bottom"] } },
+        { "key": "sections_gap", "kind": "text", "label": "Gap width, replaced sections", "help": "The size of the opening in the fence, such as 20 feet.", "showWhen": { "question": "technique", "options": ["replace_sections"] } },
         { "key": "species", "kind": "choices", "ask": "more", "label": "Which animals is it for?", "options": [
           { "key": "pronghorn", "label": "Pronghorn antelope" },
           { "key": "bighorn_sheep", "label": "Bighorn sheep" }
@@ -154,9 +154,9 @@
       "key": "pond",
       "catalogKeys": ["pond_construction"],
       "questions": [
-        { "key": "surface_acres", "kind": "number", "ask": "first", "label": "Surface area, acres" },
-        { "key": "cubic_yards", "kind": "number", "ask": "more", "label": "Soil moved, cubic yards" },
-        { "key": "dam_length", "kind": "number", "ask": "more", "label": "Dam length, feet" }
+        { "key": "surface_acres", "kind": "number", "ask": "first", "label": "Surface area, acres", "help": "The pond's size when it's full, such as 0.5." },
+        { "key": "cubic_yards", "kind": "number", "ask": "more", "label": "Soil moved, cubic yards", "help": "How much soil was dug or moved. Your contractor's bill may show it." },
+        { "key": "dam_length", "kind": "number", "ask": "more", "label": "Dam length, feet", "help": "From one end of the dam to the other." }
       ]
     },
     {
@@ -164,7 +164,7 @@
       "catalogKeys": ["gully_shaping"],
       "about": "your gully project",
       "questions": [
-        { "key": "seeding_mix", "kind": "text", "ask": "first", "label": "Seed mix used" }
+        { "key": "seeding_mix", "kind": "text", "ask": "first", "label": "Seed mix used", "help": "The seed used to cover the bare ground, such as a native grass mix." }
       ],
       "yearFirst": [
         { "label": "Total acres the project will treat", "fields": ["erosion.gully_shaping.total_acres"] }
@@ -174,7 +174,7 @@
       "key": "revegetation",
       "catalogKeys": ["bank_revegetation"],
       "questions": [
-        { "key": "techniques", "kind": "choices", "ask": "first", "label": "What did you use?", "options": [
+        { "key": "techniques", "kind": "choices", "ask": "first", "label": "What did you use?", "help": "Filter strips are grass that catches runoff. Rip-rap is loose rock that holds a bank.", "options": [
           { "key": "native_hay_bales", "label": "Native hay bales" },
           { "key": "fencing", "label": "Fencing" },
           { "key": "filter_strips", "label": "Filter strips" },
@@ -183,14 +183,14 @@
           { "key": "stream_crossings", "label": "Stream crossings" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "other", "kind": "text", "label": "Other technique", "showWhen": { "question": "techniques", "options": ["other"] } }
+        { "key": "other", "kind": "text", "label": "Other technique", "help": "What you used, in a few words.", "showWhen": { "question": "techniques", "options": ["other"] } }
       ]
     },
     {
       "key": "critical_area",
       "catalogKeys": ["critical_area_planting"],
       "questions": [
-        { "key": "purpose", "kind": "choices", "ask": "first", "label": "What was it for?", "options": [
+        { "key": "purpose", "kind": "choices", "ask": "first", "label": "What was it for?", "help": "Mottes are small clumps of shrubs. CRP is the Conservation Reserve Program.", "options": [
           { "key": "windbreak", "label": "Establish windbreak" },
           { "key": "shrub_mottes", "label": "Establish shrub mottes" },
           { "key": "plant_diversity", "label": "Improve plant diversity" },
@@ -204,7 +204,7 @@
       "key": "dike",
       "catalogKeys": ["dike_levee_management"],
       "questions": [
-        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "help": "A water control structure is a gate or pipe that sets the water level.", "options": [
           { "key": "reshaping", "label": "Reshaped or repaired erosion damage" },
           { "key": "revegetating", "label": "Revegetated or stabilized levee areas" },
           { "key": "water_control", "label": "Put in a water control structure" },
@@ -216,29 +216,29 @@
       "key": "diversion",
       "catalogKeys": ["water_diversion"],
       "questions": [
-        { "key": "type", "kind": "choice", "ask": "first", "label": "Type", "options": [
+        { "key": "type", "kind": "choice", "ask": "first", "label": "What kind of diversion?", "help": "A channel is dug. A ridge is built up.", "options": [
           { "key": "channel", "label": "Channel" },
           { "key": "ridge", "label": "Ridge" }
         ] },
-        { "key": "length", "kind": "number", "ask": "first", "label": "Length, feet" },
-        { "key": "slope", "kind": "choice", "ask": "more", "label": "Slope", "options": [
+        { "key": "length", "kind": "number", "ask": "first", "label": "Length, feet", "help": "From one end of the diversion to the other." },
+        { "key": "slope", "kind": "choice", "ask": "more", "label": "Slope", "help": "Level holds the water in place. Graded carries it to an outlet.", "options": [
           { "key": "level", "label": "Level" },
           { "key": "graded", "label": "Graded" }
         ] },
-        { "key": "vegetated", "kind": "yesNo", "ask": "more", "label": "Planted?" },
+        { "key": "vegetated", "kind": "yesNo", "ask": "more", "label": "Planted?", "help": "Whether you seeded or planted the diversion." },
         { "key": "cover", "kind": "choices", "label": "Planted with", "showWhen": { "question": "vegetated", "options": ["yes"] }, "options": [
           { "key": "native", "label": "Native plants" },
           { "key": "crop", "label": "Crop" }
         ] },
-        { "key": "native_species", "kind": "text", "label": "Native plants", "showWhen": { "question": "cover", "options": ["native"] } },
-        { "key": "crop", "kind": "text", "label": "Crop", "showWhen": { "question": "cover", "options": ["crop"] } }
+        { "key": "native_species", "kind": "text", "label": "Native plants", "help": "The kinds you planted, such as sideoats grama.", "showWhen": { "question": "cover", "options": ["native"] } },
+        { "key": "crop", "kind": "text", "label": "Crop", "help": "What you planted, such as oats or wheat.", "showWhen": { "question": "cover", "options": ["crop"] } }
       ]
     },
     {
       "key": "predator",
       "catalogKeys": ["predator_management", "predator_control_pre_fawning"],
       "questions": [
-        { "key": "species", "kind": "choices", "ask": "first", "label": "Which animals?", "options": [
+        { "key": "species", "kind": "choices", "ask": "first", "label": "Which animals?", "help": "This decides where the work goes on the form.", "options": [
           { "key": "coyotes", "label": "Coyotes" },
           { "key": "raccoon", "label": "Raccoons" },
           { "key": "skunk", "label": "Skunks" },
@@ -254,7 +254,7 @@
           { "key": "poison_collars", "label": "Poison collars (licensed applicator)" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "other_method", "kind": "text", "label": "Other method", "showWhen": { "question": "method", "options": ["other"] } }
+        { "key": "other_method", "kind": "text", "label": "Other method", "help": "What you used, in a few words.", "showWhen": { "question": "method", "options": ["other"] } }
       ]
     },
     {
@@ -266,7 +266,7 @@
           { "key": "shooting", "label": "Shooting" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "other_method", "kind": "text", "label": "Other method", "showWhen": { "question": "method", "options": ["other"] } }
+        { "key": "other_method", "kind": "text", "label": "Other method", "help": "What you used, in a few words.", "showWhen": { "question": "method", "options": ["other"] } }
       ]
     },
     {
@@ -279,7 +279,7 @@
           { "key": "baiting", "label": "Baiting" },
           { "key": "scare_tactics", "label": "Scare tactics" }
         ] },
-        { "key": "scare_tactics", "kind": "text", "label": "Scare tactics used", "showWhen": { "question": "method", "options": ["scare_tactics"] } }
+        { "key": "scare_tactics", "kind": "text", "label": "Scare tactics used", "help": "What you used, such as noise makers or reflective tape.", "showWhen": { "question": "method", "options": ["scare_tactics"] } }
       ]
     },
     {
@@ -287,7 +287,7 @@
       "catalogKeys": ["troughs_and_drinkers", "well_windmill_overflow"],
       "about": "your waterers",
       "questions": [
-        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "help": "Pick everything you did.", "options": [
           { "key": "waterer", "label": "Put in, cleaned or fixed a trough or guzzler" },
           { "key": "new_well", "label": "Drilled a well" },
           { "key": "windmill", "label": "Put in or fixed a windmill" },
@@ -298,10 +298,10 @@
           { "key": "trough", "label": "Changed a trough for wildlife" },
           { "key": "pipeline_change", "label": "Changed pipeline" }
         ] },
-        { "key": "well_depth", "kind": "text", "label": "Well depth", "showWhen": { "question": "work", "options": ["new_well"] } },
-        { "key": "well_flow", "kind": "text", "label": "Gallons per minute", "showWhen": { "question": "work", "options": ["new_well"] } },
-        { "key": "pipe_size", "kind": "text", "label": "Pipe size", "showWhen": { "question": "work", "options": ["pipeline"] } },
-        { "key": "pipe_length", "kind": "text", "label": "Pipe length", "showWhen": { "question": "work", "options": ["pipeline"] } }
+        { "key": "well_depth", "kind": "text", "label": "Well depth", "help": "How deep the well is, such as 350 feet.", "showWhen": { "question": "work", "options": ["new_well"] } },
+        { "key": "well_flow", "kind": "text", "label": "Gallons per minute", "help": "How fast the well pumps. The driller's report shows it.", "showWhen": { "question": "work", "options": ["new_well"] } },
+        { "key": "pipe_size", "kind": "text", "label": "Pipe size", "help": "The pipe's diameter, such as 2 inches.", "showWhen": { "question": "work", "options": ["pipeline"] } },
+        { "key": "pipe_length", "kind": "text", "label": "Pipe length", "help": "How much pipe was laid, such as 800 feet.", "showWhen": { "question": "work", "options": ["pipeline"] } }
       ],
       "yearFirst": [
         { "label": "Which kinds of waterers do you have, and how many of each?", "fields": [
@@ -366,7 +366,7 @@
       "key": "marsh",
       "catalogKeys": ["marsh_wetland_development"],
       "questions": [
-        { "key": "work", "kind": "choices", "ask": "first", "label": "What kind of work?", "options": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What kind of work?", "help": "A greentree reservoir is timber flooded in winter for ducks.", "options": [
           { "key": "greentree_reservoirs", "label": "Greentree reservoirs" },
           { "key": "roost_pond", "label": "Shallow roost pond development" },
           { "key": "flooded_crops", "label": "Seasonally flooded crops" },
@@ -388,7 +388,7 @@
           { "key": "clean_out", "label": "Spring clean out" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "other", "kind": "text", "label": "Other work", "showWhen": { "question": "work", "options": ["other"] } }
+        { "key": "other", "kind": "text", "label": "Other work", "help": "What you did, in a few words.", "showWhen": { "question": "work", "options": ["other"] } }
       ]
     },
     {
@@ -396,7 +396,7 @@
       "catalogKeys": ["food_plots_warm_season", "food_plots_cool_season"],
       "about": "your food plots",
       "questions": [
-        { "key": "crops", "kind": "text", "ask": "first", "label": "What did you plant?", "hint": "Milo, cowpeas, wheat, oats" }
+        { "key": "crops", "kind": "text", "ask": "first", "label": "What did you plant?", "help": "List everything in the mix.", "hint": "Milo, cowpeas, wheat, oats" }
       ],
       "yearFirst": [
         { "label": "Total acres in food plots", "fields": ["food.food_plots.size"] },
@@ -421,7 +421,7 @@
       "key": "tame_pasture",
       "catalogKeys": ["tame_pasture_old_fields_cropland"],
       "questions": [
-        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "help": "Overseeding is sowing into a pasture that's already growing.", "options": [
           { "key": "overseeding", "label": "Overseeded legumes or small grains" },
           { "key": "disturbance", "label": "Disked, mowed or shredded" },
           { "key": "no_till", "label": "Conservation/no-till" }
@@ -432,7 +432,7 @@
       "key": "forage",
       "catalogKeys": ["forage_grazing_burning_reseeding"],
       "questions": [
-        { "key": "work", "kind": "choices", "ask": "first", "label": "What was the work?", "options": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What was the work?", "help": "This decides where the work goes on the form.", "options": [
           { "key": "grazing_management", "label": "Grazing management" },
           { "key": "prescribed_burning", "label": "Prescribed burning" },
           { "key": "range_enhancement", "label": "Range reseeding" }
@@ -449,7 +449,7 @@
           { "key": "vetch", "label": "Vetch" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "other", "kind": "text", "label": "Other species", "showWhen": { "question": "species", "options": ["other"] } }
+        { "key": "other", "kind": "text", "label": "Other species", "help": "The legume you used, such as Illinois bundleflower.", "showWhen": { "question": "species", "options": ["other"] } }
       ]
     },
     {
@@ -473,11 +473,11 @@
       "key": "brush_piles",
       "catalogKeys": ["brush_piles_slash"],
       "questions": [
-        { "key": "type", "kind": "choices", "ask": "first", "label": "What did you leave?", "options": [
+        { "key": "type", "kind": "choices", "ask": "first", "label": "What did you leave?", "help": "Slash is cut limbs and tops left where they fell.", "options": [
           { "key": "brush_piles", "label": "Brush piles" },
           { "key": "slash", "label": "Slash" }
         ] },
-        { "key": "per_acre", "kind": "number", "ask": "more", "label": "About how many per acre?" }
+        { "key": "per_acre", "kind": "number", "ask": "more", "label": "About how many per acre?", "help": "Count the piles in one typical acre." }
       ]
     },
     {
@@ -490,14 +490,14 @@
           { "key": "forbs", "label": "Forbs" },
           { "key": "grasses", "label": "Grasses" }
         ] },
-        { "key": "initial", "kind": "yesNo", "ask": "more", "label": "First-time planting?" }
+        { "key": "initial", "kind": "yesNo", "ask": "more", "label": "First-time planting?", "help": "Yes if it's the first time you've planted along this fence." }
       ]
     },
     {
       "key": "hay_meadow",
       "catalogKeys": ["hay_meadow_pasture_cover"],
       "questions": [
-        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "options": [
+        { "key": "work", "kind": "choices", "ask": "first", "label": "What did you do?", "help": "Pick everything you did.", "options": [
           { "key": "deferred_mowing", "label": "Put off mowing" },
           { "key": "mowing", "label": "Mowing" },
           { "key": "no_till", "label": "No till/minimum till" },
@@ -507,42 +507,42 @@
           { "key": "shelterbelts", "label": "Shelterbelts" },
           { "key": "crp_lands", "label": "Conservation Reserve Program lands management" }
         ] },
-        { "key": "period", "kind": "text", "label": "When was mowing put off?", "showWhen": { "question": "work", "options": ["deferred_mowing"] } },
+        { "key": "period", "kind": "text", "label": "When was mowing put off?", "help": "The dates you held off mowing, such as April 1 to July 15.", "showWhen": { "question": "work", "options": ["deferred_mowing"] } },
         { "key": "vegetation", "kind": "choices", "ask": "more", "label": "Kind of plants", "options": [
           { "key": "annual", "label": "Annual" },
           { "key": "perennial", "label": "Perennial" }
         ] },
-        { "key": "mixture", "kind": "text", "ask": "more", "label": "Species and percent of the mix" }
+        { "key": "mixture", "kind": "text", "ask": "more", "label": "Species and percent of the mix", "help": "What grows there and how much of each, such as 60% bermudagrass and 40% clover." }
       ]
     },
     {
       "key": "half_cutting",
       "catalogKeys": ["half_cutting"],
       "questions": [
-        { "key": "cuts", "kind": "number", "ask": "first", "label": "How many half-cuts?" }
+        { "key": "cuts", "kind": "number", "ask": "first", "label": "How many half-cuts?", "help": "Count the trees or shrubs you cut partway and bent over so they stay alive." }
       ]
     },
     {
       "key": "woody",
       "catalogKeys": ["woody_cover_planting"],
       "questions": [
-        { "key": "species", "kind": "text", "ask": "first", "label": "What did you plant?" },
-        { "key": "pattern", "kind": "choice", "ask": "more", "label": "Pattern", "options": [
+        { "key": "species", "kind": "text", "ask": "first", "label": "What did you plant?", "help": "The trees or shrubs you planted, such as Mexican plum and flameleaf sumac." },
+        { "key": "pattern", "kind": "choice", "ask": "more", "label": "Pattern", "help": "Block is one solid area. Mosaic is scattered patches. Strips are long rows.", "options": [
           { "key": "block", "label": "Block" },
           { "key": "mosaic", "label": "Mosaic" },
           { "key": "strips", "label": "Strips" }
         ] },
-        { "key": "strip_width", "kind": "text", "label": "Strip width", "showWhen": { "question": "pattern", "options": ["strips"] } },
-        { "key": "spacing", "kind": "text", "ask": "more", "label": "Spacing" }
+        { "key": "strip_width", "kind": "text", "label": "Strip width", "help": "How wide each planted strip is, such as 20 feet.", "showWhen": { "question": "pattern", "options": ["strips"] } },
+        { "key": "spacing", "kind": "text", "ask": "more", "label": "Spacing", "help": "How far apart the plants are, such as 10 feet." }
       ]
     },
     {
       "key": "snags",
       "catalogKeys": ["snags"],
       "questions": [
-        { "key": "species", "kind": "text", "ask": "first", "label": "Tree species" },
-        { "key": "size", "kind": "text", "ask": "more", "label": "Size" },
-        { "key": "per_acre", "kind": "number", "ask": "more", "label": "About how many per acre?" }
+        { "key": "species", "kind": "text", "ask": "first", "label": "Tree species", "help": "The dead or dying trees you kept for wildlife, such as cedar elm." },
+        { "key": "size", "kind": "text", "ask": "more", "label": "Size", "help": "About how big they are, such as 14 inches across." },
+        { "key": "per_acre", "kind": "number", "ask": "more", "label": "About how many per acre?", "help": "Count the snags in one typical acre." }
       ]
     },
     {
@@ -567,7 +567,7 @@
           { "key": "half", "label": "50%" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "percent", "kind": "text", "label": "Percent flown", "showWhen": { "question": "area", "options": ["other"] } }
+        { "key": "percent", "kind": "text", "label": "Percent flown", "help": "About how much of the property, such as 25%.", "showWhen": { "question": "area", "options": ["other"] } }
       ]
     },
     {
@@ -580,7 +580,7 @@
           { "key": "deer", "label": "Deer" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "other", "kind": "text", "label": "Other animals", "showWhen": { "question": "animals", "options": ["other"] } }
+        { "key": "other", "kind": "text", "label": "Other animals", "help": "What you were tracking, such as feral hogs.", "showWhen": { "question": "animals", "options": ["other"] } }
       ]
     },
     {
@@ -594,18 +594,18 @@
           { "key": "quail", "label": "Quail" },
           { "key": "other", "label": "Other" }
         ] },
-        { "key": "other", "kind": "text", "label": "Other animals", "showWhen": { "question": "species", "options": ["other"] } }
+        { "key": "other", "kind": "text", "label": "Other animals", "help": "What you were counting, such as javelina.", "showWhen": { "question": "species", "options": ["other"] } }
       ]
     },
     {
       "key": "nongame",
       "catalogKeys": ["nongame_species_surveys"],
       "questions": [
-        { "key": "kind", "kind": "choices", "ask": "first", "label": "Which wildlife?", "options": [
+        { "key": "kind", "kind": "choices", "ask": "first", "label": "Which wildlife?", "help": "Nongame is wildlife that isn't hunted, such as songbirds, lizards and bats. This decides where the work goes on the form.", "options": [
           { "key": "nongame", "label": "Nongame wildlife" },
           { "key": "protected_species", "label": "Endangered, threatened or protected" }
         ] },
-        { "key": "method", "kind": "text", "ask": "first", "label": "Method" }
+        { "key": "method", "kind": "text", "ask": "first", "label": "How did you survey?", "help": "What you did to find them, such as walking a route, listening for calls or checking nest boxes." }
       ]
     }
   ]
