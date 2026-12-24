@@ -434,7 +434,8 @@ void main() {
       );
       expect(
         line(PlanReadOutcome.unclear, [PlanPageProblem.turned]),
-        'This page looks turned. Turn it the right way up and add it again.',
+        "This page couldn't be read. If it's a page of TPWD's plan form, turn "
+        'it the right way up and add it again.',
       );
       expect(
         line(PlanReadOutcome.unclear, [null, PlanPageProblem.unsure]),

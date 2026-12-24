@@ -112,7 +112,8 @@ String photoProblemText(PlanPageProblem problem) => switch (problem) {
   PlanPageProblem.unclear =>
     'Too unclear to read. Replace it with a new photo.',
   PlanPageProblem.turned =>
-    'Looks turned. Turn it the right way up and add it again.',
+    "Couldn't be read. If it's a page of the form, turn it the right way up "
+        'and add it again.',
   PlanPageProblem.notTheForm => "Not a page of TPWD's plan form",
   PlanPageProblem.unsure || PlanPageProblem.failed => "Couldn't be read",
 };
@@ -168,9 +169,11 @@ List<String> pagesNotReadTexts(List<PlanPageNotRead> pages) {
     ?about(
       PlanPageProblem.turned,
       (pages, one) =>
-          '$pages ${one ? 'looks' : 'look'} turned. Turn '
-          '${one ? 'it' : 'them'} the right way up and add '
-          '${one ? 'it' : 'them'} again.',
+          // A map in the plan has words both ways too, and isn't turned
+          // (D14-8).
+          "$pages couldn't be read. If ${one ? "it's a page" : "they're pages"} "
+          "of TPWD's plan form, turn ${one ? 'it' : 'them'} the right way up "
+          'and add ${one ? 'it' : 'them'} again.',
     ),
     ?about(
       PlanPageProblem.notTheForm,

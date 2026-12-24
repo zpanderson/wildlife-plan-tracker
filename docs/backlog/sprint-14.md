@@ -61,8 +61,8 @@ says the same.
 **Under each file:** "TPWD's plan form: 41 answers found" with **Review them**; "A
 scan" with **Read this scan**; "A page photo" with **Read this photo**; "Reading
 page 3 of 10…" with **Stop**, which keeps the pages read: "6 pages aren't read
-yet." with **Read the other 6 pages**; "This page looks turned. Turn it the right
-way up and add it again."; "Page 3 is too unclear to read. Retake it flat, in
+yet." with **Read the other 6 pages**; "This page couldn't be read. If
+it's a page of TPWD's plan form, turn it the right way up and add it again."; "Page 3 is too unclear to read. Retake it flat, in
 good light, filling the frame."; "Page 3 couldn't be read. If it's a page of
 TPWD's plan form, retake it flat, in good light, filling the frame.", when it has
 some of the form's wording but can't be placed; "This isn't TPWD's plan form, so the app can't
@@ -77,8 +77,8 @@ photos**; "Reading photo 4 of 10…" with **Stop**; then the plan's one line, wi
 "IMG_2.jpg" is too unclear to read. Retake it flat, in good light, filling the
 frame." and **Review them**. After a retake or an added photo: "1 photo isn't read
 yet." with **Read 1 more photo**. Under a photo, only what is to be done about it:
-"Too unclear to read. Replace it with a new photo.", "Looks turned. Turn it the
-right way up and add it again.", "Not a page of TPWD's plan
+"Too unclear to read. Replace it with a new photo.", "Couldn't be read. If it's a
+page of the form, turn it the right way up and add it again.", "Not a page of TPWD's plan
 form", "Couldn't be read" or "Not read yet". Where two photos of a page differ:
 "Two photos of this page give different answers. Check it against your plan."
 

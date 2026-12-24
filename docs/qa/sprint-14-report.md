@@ -157,7 +157,7 @@ turned page, how long a page takes on a phone, and a PDF saved by Word itself (Q
 
 ## Round 4: round 3's fixes retested (2026-12-24, commit 33db382)
 
-**S14-7, S14-8 and S14-9: Done. D14-5, D14-6 and D14-7 are fixed. One new minor defect, D14-8.**
+**S14-7, S14-8 and S14-9: Done. D14-5, D14-6 and D14-7 are fixed. One new minor defect, D14-8, since fixed.**
 
 - **D14-5: fixed.** Page 1 turned a quarter, a half and three quarters gives the upright page's answers
   (`scan_reader_qa_test`), and so do three other recorded pages (`plan_scan_answers_test`). CI run 51501708780, real ML Kit on
@@ -174,7 +174,9 @@ turned page, how long a page takes on a phone, and a PDF saved by Word itself (Q
   doesn't look like TPWD's plan form, so it wasn't read." Actual: "Page 11 looks turned. Turn it the right way up and
   add it again.", which can't help. A developer test pins this for few words on purpose. Seen with invented words, not a real map. Test: "(as built)" in
   `scan_reader_qa_test`.
+  **Fixed** by the main session: both now say "Page 11 couldn't be read. If it's a page of TPWD's plan form, turn it the
+  right way up and add it again." The test is renamed and holds the text.
 
 Ran: 130 focused tests in five files, all passed; `flutter analyze` clean. The full suite is CI's (run 51505643192,
-unfinished when this was written). "(as built)": D14-8, open. Not tested: as in round 3, but for turned pages, which
+unfinished when this was written). "(as built)": none left from this round. Not tested: as in round 3, but for turned pages, which
 the emulator has now read.

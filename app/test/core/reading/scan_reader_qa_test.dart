@@ -195,8 +195,8 @@ void main() {
   });
 
   // A plan often has a map attached, whose names run along roads and fences.
-  test('QA S14-8 D14-8 (as built), round 4: a map with words in two '
-      'directions is said to look turned', () async {
+  test('QA S14-8 D14-8, round 4: a map with words in two directions is to be '
+      "turned only if it's a page of the form", () async {
     PageLine words(String text, int x, int y, {bool isDown = false}) {
       final long = text.length * 14;
       final corners = isDown
@@ -232,6 +232,15 @@ void main() {
       ],
     );
     expect(page.problem, PlanPageProblem.turned);
+    expect(
+      pagesNotReadTexts([
+        (page: 11, of: 11, photo: null, problem: page.problem!),
+      ]),
+      [
+        "Page 11 couldn't be read. If it's a page of TPWD's plan form, turn it "
+            'the right way up and add it again.',
+      ],
+    );
   });
 }
 
