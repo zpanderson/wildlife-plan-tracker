@@ -20,6 +20,10 @@ abstract final class PlanTextLimits {
   /// picture. A letterhead or a map is less.
   static const pictureCover = 0.8;
 
+  /// How many of a page's letters, from 0 to 1, are on pictures, whatever
+  /// their size, when the page is more than that a picture too.
+  static const lettersOnPictures = 0.5;
+
   /// How many of a file's pages are read. The form has 10, and is seldom
   /// over 20 with long answers and pages attached.
   static const pagesRead = 60;

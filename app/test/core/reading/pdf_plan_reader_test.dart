@@ -144,6 +144,24 @@ void main() {
     }
   });
 
+  test('D14-3: words over a scanner\'s pictures are never read as typed, '
+      'however it stores the page', () async {
+    final pages = layOutPlan(planForm, {
+      'part1.year': '2027',
+      'part1.owner_name': 'Pat Example',
+      'part1.account_number': 'LIano Tract',
+    }, PlanPageFonts.fromFiles());
+    expect(
+      (await read(await planPagesPdf(pages))).outcome,
+      PlanReadOutcome.read,
+    );
+    for (final as in ScannedAs.values) {
+      final reading = await read(await planPagesPdf(pages, scannedAs: as));
+      expect(reading.outcome, PlanReadOutcome.scan, reason: as.name);
+      expect(reading.values, isEmpty, reason: as.name);
+    }
+  });
+
   test('S14-6: a file that can\'t be opened is unreadable, and nothing is '
       'thrown', () async {
     expect(

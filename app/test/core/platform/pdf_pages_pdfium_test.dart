@@ -132,8 +132,9 @@ void main() {
       expect(first.letters[1].place.left, greaterThan(h.right));
     });
 
-    test('says when a picture covers the page', () async {
-      Future<bool> isPicture(double share) async {
+    test('says when a picture covers the page, or most of its words '
+        '(D14-3)', () async {
+      Future<bool> isPicture(double share, {double wordsAt = 0}) async {
         final document = pw.Document();
         document.addPage(
           pw.Page(
@@ -155,7 +156,11 @@ void main() {
                     fit: pw.BoxFit.fill,
                   ),
                 ),
-                pw.Text('What a scanner read'),
+                pw.Positioned(
+                  left: 0,
+                  top: wordsAt,
+                  child: pw.Text('What a scanner read'),
+                ),
               ],
             ),
           ),
@@ -167,7 +172,9 @@ void main() {
       }
 
       expect(await isPicture(1), isTrue);
-      expect(await isPicture(0.4), isFalse);
+      expect(await isPicture(0.4), isTrue);
+      // A letterhead or a map, with the words under it.
+      expect(await isPicture(0.4, wordsAt: 400), isFalse);
     });
 
     test('isn\'t read from a damaged file, or one that needs a '

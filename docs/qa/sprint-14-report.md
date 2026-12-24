@@ -84,3 +84,19 @@ no answer missing, because of a row at a page's end; TPWD's own PDF, which Word 
 
 Ran: 212 focused tests (Chicago), all passed; `flutter analyze` and `dart format` clean. The full suite is
 CI's (run 51465683700, unfinished when this was written). "(as built)" tests: none remain.
+
+## D14-3: a scanner's hidden words read as typed (2026-12-24, found after v0.10.0)
+
+**Major; fixed in v0.10.1.** Found by Developer 6 while building S14-8, not by QA's rounds.
+
+- **Steps:** attach a PDF of the PWD-885 whose pages are strips, patches or a picture inside margins, with the
+  scanner's own words unseen on top. **Expected:** a scan, with nothing ticked. **Actual in v0.10.0:** read as
+  typed, so "LIano" for "Llano" started ticked. Only a page that is one picture over at least 80% was caught.
+- **Fix:** a page is also a picture when more than half its letters are on pictures (`PdfiumPdfPages`,
+  `PlanTextLimits.lettersOnPictures`).
+- **Evidence:** `pdf_plan_reader_test` (four ways to store a page; fails without the fix) and
+  `pdf_pages_pdfium_test`. By hand, 287 PDFs read before and after: the 38 scanned ones became scans, and the
+  other 249 gave the same outcome and count, in the same time.
+- **Not tested:** a PDF from a real copier or scanning app; hidden words over outlines instead of pictures.
+
+Also in v0.10.1: "etc." alone and answers that start with "call" or "ask" start unticked (`plan_ticks_test`).
